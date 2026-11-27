@@ -58,7 +58,7 @@ function carThud(s){
 
 /* horns: a twin-tone horn (two soft tones a major third apart, G4 + B4) through a gentle low-pass filter, so it
    stays easy on earphones. pitch scales it per car type (vans lower, hatchbacks and sports cars higher). */
-let hornWave=null,myHorn=null;
+let hornWave=null,myHorn=null,hornOn=false;  // hornOn: you're honking (people react to it)
 function hornVoice(pitch){
   if(!hornWave){const h=new Float32Array([0,1,0.5,0.32,0.22,0.14,0.09,0.05]);hornWave=actx.createPeriodicWave(h,new Float32Array(h.length));}
   const g=actx.createGain(),lp=actx.createBiquadFilter(),pan=actx.createStereoPanner(),os=[392,494].map(f=>{const o=actx.createOscillator();o.setPeriodicWave(hornWave);o.frequency.value=f*pitch;o.connect(lp);o.start();return o;});
@@ -77,7 +77,7 @@ function carHorn(p,pitch,double){
 }
 // your horn: sounds for as long as you hold it (key 2, or the Horn button on touch screens)
 function updateHorn(on){
-  if(!actx)return;const t=actx.currentTime;
+  hornOn=on;if(!actx)return;const t=actx.currentTime;
   if(on&&!myHorn)myHorn=hornVoice(player.car.T.pitch);
   if(myHorn){myHorn.g.gain.setTargetAtTime(on?0.11:0,t,0.012);if(!on){const h=myHorn;myHorn=null;h.os.forEach(o=>o.stop(t+0.1));}}
 }

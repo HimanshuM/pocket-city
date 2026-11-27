@@ -8,6 +8,7 @@ function walk(dt,inp){
   if(m>0.01){mx/=m;mz/=m;p.h+=wrapA(Math.atan2(-mx,-mz)-p.h)*(1-Math.exp(-dt*12));}
   const t={x:p.x+mx*sp*dt,z:p.z+mz*sp*dt};
   pushBoxes(t,0.4,gatherBoxes(t.x,t.z));for(const c of nearCars(t.x,t.z,6))pushCarOBB(t,0.4,c);
+  for(const q of peds)if(q.ok){const g=q.man.g.position,dx=t.x-g.x,dz=t.z-g.z,d=Math.hypot(dx,dz);if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}  // people are solid
   const moved=Math.hypot(t.x-p.x,t.z-p.z)/Math.max(dt,1e-4);p.x=t.x;p.z=t.z;
   const gy=groundY(p.x,p.z);if(inp.jump&&p.y<=gy+0.01)p.vy=6.5;
   p.vy-=20*dt;p.y+=p.vy*dt;if(p.y<=gy){p.y=gy;p.vy=0;}
