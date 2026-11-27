@@ -137,6 +137,11 @@ function oncomingClear(c,len){
   const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):busy(player.x,player.z));
 }
 const _near=[],_pa={x:0,z:0};
+// are you (or your car) stopped right behind a traffic car, i.e. just part of a queue?
+function youAreQueued(){
+  const pc=player.car,o=pc?pc.obj.position:player,h=pc?pc.h:player.h,fx=-Math.sin(h),fz=-Math.cos(h);
+  return traffic.some(t=>{const rx=t.obj.position.x-o.x,rz=t.obj.position.z-o.z,a=rx*fx+rz*fz;return a>0&&a<10&&Math.abs(rx*-fz+rz*fx)<1.6;});
+}
 // the first obstacle along the car's path: [free road ahead of its front bumper, what it is, the object (null = you on foot)]
 function firstHit(c,near){
   const clear=c.T.hw*0.85;
@@ -170,8 +175,11 @@ function updateTraffic(dt,F){
         const h=firstHit(c,near);if(h[0]>8||(h[1]&&typeof h[1]==='object')){[gap,blocker,hitObj]=h;break;}
         if(turning)[c.nd,c.E,c.P,c.X,c.len]=old;else[c.nd,c.next]=old;}}
     c.bk=!blocker?null:typeof blocker==='string'?blocker:'car';  // what's holding us up: 'you', 'parked' or 'car'
-    // impatient drivers: held up by you or a car left in the road, honk after a few seconds, then every few seconds
-    if((c.bk==='you'||c.bk==='parked')&&c.v<0.5&&gap<6){c.honk=(c.honk??2.5+R0()*2)-dt;if(c.honk<=0){carHorn(q,c.T.pitch,R0()<0.4);c.honk=3+R0()*5;}}
+    // impatient drivers: held up by you or a car left in the road, honk after a few seconds, then every few seconds.
+    // Not while our light ahead is red or yellow (you're probably waiting at it too), and not when you're just
+    // queuing behind other traffic. Once it turns green and you still don't move, they honk.
+    const redAhead=c.mode==='road'&&hasSignals(c.node[0]+c.d[0],c.node[1]+c.d[1])&&signalAt(c.node[0]+c.d[0],c.node[1]+c.d[1],c.d[0]?1:0)!=='g';
+    if((c.bk==='you'||c.bk==='parked')&&c.v<0.5&&gap<6&&!redAhead&&!(c.bk==='you'&&youAreQueued())){c.honk=(c.honk??2.5+R0()*2)-dt;if(c.honk<=0){carHorn(q,c.T.pitch,R0()<0.4);c.honk=3+R0()*5;}}
     else c.honk=null;
     let target=gap<1.5?0:gap<8?c.cruise*0.35:c.cruise;
     // a car coming toward us in our lane (one that's overtaking): stop well short so it has room to pull back in
