@@ -55,6 +55,50 @@ void main(){float r=length(vUv);if(r>1.0)discard;
   gl_FragColor=vec4(col*1.2,(ring*0.55+drop*0.7)*vA);}`});
 const splashes=new THREE.Mesh(splGeo,splMat);splashes.frustumCulled=false;splashes.visible=false;splashes.renderOrder=3;scene.add(splashes);
 
+/* tyre spray: on wet ground, moving cars near the camera (yours too) throw up a mist behind their rear wheels. The
+   puffs are a pool of SPRAY_N points simulated here (thrown back and up, slowed by the air, growing and fading),
+   all drawn in one go and sized in metres like the light halos. */
+const SPRAY_N=1500,spP=new Float32Array(SPRAY_N*3),spV=new Float32Array(SPRAY_N*3),spAge=new Float32Array(SPRAY_N),spLife=new Float32Array(SPRAY_N);
+const spSize=new Float32Array(SPRAY_N),spA=new Float32Array(SPRAY_N);let spNext=0;
+const sprayGeo=new THREE.BufferGeometry();
+sprayGeo.setAttribute('position',new THREE.BufferAttribute(spP,3).setUsage(THREE.DynamicDrawUsage));
+sprayGeo.setAttribute('psize',new THREE.BufferAttribute(spSize,1).setUsage(THREE.DynamicDrawUsage));
+sprayGeo.setAttribute('palpha',new THREE.BufferAttribute(spA,1).setUsage(THREE.DynamicDrawUsage));
+const sprayMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{scale:haloMat.uniforms.scale,col:{value:new THREE.Color()}},
+  vertexShader:`attribute float psize,palpha;uniform float scale;varying float vA;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;
+  gl_PointSize=min(psize*scale/max(-mv.z,0.1),400.0);vA=palpha;}`,
+  fragmentShader:`uniform vec3 col;varying float vA;void main(){vec2 p=gl_PointCoord*2.0-1.0;float r=dot(p,p);if(r>1.0)discard;
+  gl_FragColor=vec4(col,vA*(1.0-r)*(1.0-r)*(1.0-r));}`});  // very soft edges, so puffs blend into a mist
+const spray=new THREE.Points(sprayGeo,sprayMat);spray.frustumCulled=false;spray.renderOrder=3;scene.add(spray);
+function updateSpray(dt){
+  // new puffs from the rear wheels of moving cars
+  if(wet>0.15){const cp=camera.position,cars=player.car?[player.car,...traffic]:traffic;
+    for(const c of cars){const o=c.obj.position,v=Math.hypot(c.v,c.vl||0);if(v<5||Math.abs(o.x-cp.x)>45||Math.abs(o.z-cp.z)>45)continue;
+      const T=c.T,s=Math.sin(c.h),co=Math.cos(c.h),rate=wet*clamp((v-5)/20,0,1)*(hq?60:25);
+      c.spAcc=(c.spAcc||0)+rate*dt;
+      while(c.spAcc>=1){c.spAcc--;
+        // (spread along the stretch the wheel covered this frame, so a slow frame doesn't leave gaps)
+        const back0=R0()*v*dt;
+        for(const lx of [-T.wx,T.wx]){const i=spNext;spNext=(spNext+1)%SPRAY_N;
+          spP[i*3]=o.x+lx*co+(T.wz+T.wr+back0)*s;spP[i*3+1]=o.y+0.15;spP[i*3+2]=o.z-lx*s+(T.wz+T.wr+back0)*co;
+          // thrown backwards (a share of the car's speed), up, and a little to the side
+          const back=v*(0.12+R0()*0.15),side=(R0()-0.5)*1.6+Math.sign(lx)*0.6;
+          spV[i*3]=s*back+co*side;spV[i*3+1]=1+R0()*1.8;spV[i*3+2]=co*back-s*side;
+          spAge[i]=0;spLife[i]=0.6+R0()*0.6;}}}}
+  // move, grow and fade
+  let live=0;
+  for(let i=0;i<SPRAY_N;i++){if(spLife[i]<=0){spA[i]=0;continue;}
+    spAge[i]+=dt;const t=spAge[i]/spLife[i];if(t>=1){spLife[i]=0;spA[i]=0;continue;}live++;
+    const d=Math.exp(-dt*2.2);spV[i*3]*=d;spV[i*3+2]*=d;spV[i*3+1]=spV[i*3+1]*d-3*dt;
+    spP[i*3]+=spV[i*3]*dt;spP[i*3+1]=Math.max(0.05,spP[i*3+1]+spV[i*3+1]*dt);spP[i*3+2]+=spV[i*3+2]*dt;
+    spSize[i]=0.7+t*2.2;spA[i]=0.13*Math.sin(Math.PI*Math.min(1,t*1.6+0.1))*(1-t);}
+  spray.visible=live>0;
+  // misty white, a little lighter than the haze, so it shows day and night
+  sprayMat.uniforms.col.value.copy(scene.fog.color).multiplyScalar(1.4).addScalar(0.12);
+  for(const a of ['position','psize','palpha'])sprayGeo.attributes[a].needsUpdate=true;
+}
+
 const _wg=new THREE.Color();
 // a rainy sky: colours pulled toward a cool grey of the same brightness
 const greyOut=(c,k)=>{const l=c.r*0.3+c.g*0.59+c.b*0.11;c.lerp(_wg.setRGB(l*0.78,l*0.8,l*0.86),k);};
@@ -67,6 +111,7 @@ function updateWeather(dt){
   nlU.nlWet.value=wet;nlU.nlSky.value.copy(scene.fog.color);  // puddles mirror the sky (greyed below while it rains)
   // wet roads are shinier in daylight too
   groundMat.specular.setScalar(lerp(0.067,0.3,wet));groundMat.shininess=lerp(8,50,wet);
+  updateSpray(dt);
   if(rain<=0.001){rainLines.visible=splashes.visible=false;scene.fog.near=70;scene.fog.far=R*CH-12;return;}
   const u=skyMat.uniforms,k=rain;
   greyOut(u.top.value,0.85*k);greyOut(u.hor.value,0.85*k);u.top.value.multiplyScalar(1-0.25*k);u.hor.value.multiplyScalar(1-0.12*k);
