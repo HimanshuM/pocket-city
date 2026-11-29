@@ -124,7 +124,7 @@ function industrial(k){
 function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;return m;}
 function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),G:new GB(),boxes:[],cars:[],signals:[],lamps:[],ox,oz,r,type:'city'},P=k.P;
+  const k={B:new GB(),P:new GB(),G:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],ox,oz,r,type:'city'},P=k.P;
   const custom=CUSTOM[key],dist=districtAt(cx,cz),coast=!custom&&(dist==='shore'||dist==='sea');
   if(!coast){  // the raised lot and its curbs
     P.box(0,0,0,LOT*2,0.2,LOT*2,0xb9b2a5);
@@ -133,19 +133,20 @@ function makeChunk(cx,cz){
   if(custom){k.type='custom';custom(k);}
   else if(dist==='shore')shore(k,cx);
   else if(dist==='sea')k.type='sea';
-  else if(dist!=='industrial'&&r()<(dist==='residential'?0.1:0.13)){k.type='park';park(k);}
-  else if(dist==='residential'){k.type='residential';residential(k);}
+  else if(dist!=='industrial'&&r()<(dist==='residential'?0.1:0.13)){k.type='park';if(r()<0.5)parkDrive(k);else park(k);}
+  else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else city(k,1+3.2*Math.exp(-Math.hypot(ox,oz)/240));
   if(!coast)for(const sx of [-1,1])for(const sz of [-1,1]){lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false)].filter(Boolean);
   meshes.forEach(m=>grp.add(m));scene.add(grp);
-  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,type:k.type,peds:!coast};
+  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,lanes:k.lanes,type:k.type,peds:!coast};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}
   if(!custom&&!coast) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
-    if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r));
-    placeCar(c,ox+sx*35+(sx?0:al),oz+sz*35+(sz?0:al),Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
+    if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*35+(sx?0:al),z=oz+sz*35+(sz?0:al);
+    if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)){disposeCar(c);continue;}  // don't park across a lane's mouth
+    placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
   chunks.set(key,ch);
 }
 function unloadChunk(ch){scene.remove(ch.grp);ch.meshes.forEach(m=>m.geometry.dispose());ch.parked.forEach(disposeCar);chunks.delete(ch.key);}
