@@ -20,15 +20,57 @@ function spawnPed(p,F,init){
     const cx=fcx+((R0()*5)|0)-2,cz=fcz+((R0()*5)|0)-2,ch=chunks.get(cx+','+cz);if(!ch||!ch.peds)continue;
     const s=R0()*256,[lx,lz]=pathAt(s),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
     if(!init&&Math.hypot(ox+lx-F.x,oz+lz-F.z)<30)continue;
-    Object.assign(p,{key:ch.key,ox,oz,s,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,ok:true});p.man.g.visible=true;return;}
+    Object.assign(p,{key:ch.key,ox,oz,s,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true});p.man.g.visible=true;return;}
   p.ok=false;p.man.g.visible=false;}
 // is the spot (x,z) free for pedestrian p? Checks you, your car, cars on or beside the pavement, and other people.
+// On a crossing, a car that's waiting for people gets a smaller margin, so they can walk past its nose.
 const _pc=[];
 function pedSpotFree(p,x,z,cars,others){
   if(!player.car&&Math.hypot(x-player.x,z-player.z)<0.85)return false;
-  for(const c of cars)if(obbDist(x,z,c)<0.5)return false;
+  for(const c of cars)if(obbDist(x,z,c)<(p.cr&&c.bk==='ped'?0.3:0.5))return false;
   for(const o of others)if(Math.hypot(x-o.man.g.position.x,z-o.man.g.position.z)<0.6)return false;
   return true;
+}
+
+/* crossing the road: at a corner of the pavement loop, people sometimes cross to the next block on the zebra
+   crossing. They wait at the kerb until the walk signal (walkAt) shows, cross, and join that block's loop. */
+const CORNERS=[[-1,-1],[1,-1],[1,1],[-1,1]];  // pavement corner i is at loop position s = i*64
+const cornerIdx=(sx,sz)=>sz<0?(sx<0?0:1):(sx>0?2:3);
+function startCross(p,ci,x,z){
+  const [sx,sz]=CORNERS[ci],cx=Math.round(p.ox/CH-0.5),cz=Math.round(p.oz/CH-0.5),nx=cx+(sx>0?1:0),nz=cz+(sz>0?1:0);
+  if(!hasSignals(nx,nz))return;
+  const ax=R0()<0.5,ncx=cx+(ax?sx:0),ncz=cz+(ax?0:sz),nch=chunks.get(ncx+','+ncz);if(!nch||!nch.peds)return;
+  // the walking line runs 16 m from this corner to the far one; w is the sideways spot on the 3 m wide zebra,
+  // kept clear of the lamp post at its outer edge
+  const c={dx:ax?sx:0,dz:ax?0:sz,px:ax?0:sx,pz:ax?sz:0,ew:ax?0:1,nx,nz,u:0,go:false,back:false,blockT:0,
+    x0:p.ox+sx*(ax?32:31.9),z0:p.oz+sz*(ax?31.9:32),cs:ci*64,nkey:ncx+','+ncz,nox:(ncx+0.5)*CH,noz:(ncz+0.5)*CH,ns:cornerIdx(ax?-sx:sx,ax?sz:-sz)*64};
+  c.w=c.w0=-1.2+R0()*1.5;p.cr=c;
+  p.offx+=x-(c.x0+c.px*c.w);p.offz+=z-(c.z0+c.pz*c.w);  // glide from the walking line onto the crossing
+}
+// one step along the crossing; returns the walking speed (0 while waiting) and sets p.cx/p.cz/p.ch
+function crossStep(p,dt,spd,cars,others){
+  const c=p.cr,at=(u,w,o)=>{o[0]=c.x0+c.dx*u+c.px*w;o[1]=c.z0+c.dz*u+c.pz*w;return o;},_a=[0,0];
+  let v=0,dir=c.back?-1:1;
+  if(!c.go&&!c.back&&c.u>=1.5){c.u=1.5;if(walkAt(c.nx,c.nz,c.ew)==='w')c.go=true;}  // at the kerb: wait for "walk"
+  if(c.go||c.back||c.u<1.5){
+    // hurry once the signal starts flashing; step around people and cars like on the pavement
+    v=spd*(c.go&&!c.back&&walkAt(c.nx,c.nz,c.ew)!=='w'?1.7:1.15);
+    const fx=c.dx*dir,fz=c.dz*dir,right=Math.sign(-fz*c.px+fx*c.pz)||1;
+    const free=w=>{for(const d of [0.7,1.4])if(!pedSpotFree(p,...at(c.u+dir*d,w,_a),cars,others))return false;return true;};
+    let ok=false;for(const w of [c.w0,c.w0+right*1.1,c.w0-right*1.1])if(w>=-1.5&&w<=0.35&&free(w)){c.wT=w;ok=true;break;}
+    c.w+=clamp((c.wT??c.w)-c.w,-1.6*dt,1.6*dt);
+    if(!ok||!pedSpotFree(p,...at(c.u+dir*0.45,c.w,_a),cars,others)){v=0;c.blockT+=dt;
+      // blocked: give up and go back (before stepping off, or after a long wait out in the road)
+      if(c.blockT>(c.go?4:2.5)){c.back=!c.back;c.blockT=0;}}
+    else c.blockT=0;
+    c.u+=dir*v*dt;}
+  const [x,z]=at(c.u,c.w,_a);p.cx=x;p.cz=z;p.ch=c.go||c.back||c.u<1.5?Math.atan2(-c.dx*dir,-c.dz*dir):Math.atan2(-c.dx,-c.dz);
+  // reached the far corner (or back at the start): join that block's pavement loop
+  if(c.u>=16||(c.back&&c.u<=0)){const far=c.u>=16;
+    if(far&&!chunks.has(c.nkey)){c.back=true;return v;}
+    if(far){p.key=c.nkey;p.ox=c.nox;p.oz=c.noz;p.s=c.ns;}else p.s=c.cs;
+    const [lx,lz]=pathAt(p.s);p.cx=p.ox+lx;p.cz=p.oz+lz;p.offx+=x-p.cx;p.offz+=z-p.cz;p.lat=p.latT=0;p.cr=null;p.crCool=6;}
+  return v;
 }
 function updatePeds(dt,F){
   const pc=player.car;
@@ -46,6 +88,9 @@ function updatePeds(dt,F){
     // whole pavement is blocked, wait, and after 2 s turn around.
     const cars=_pc;cars.length=0;for(const c of nearCars(cur.x,cur.z,8))cars.push(c);if(pc&&Math.abs(pc.obj.position.x-cur.x)<8&&Math.abs(pc.obj.position.z-cur.z)<8)cars.push(pc);
     const others=peds.filter(o=>o!==p&&o.ok&&Math.abs(o.man.g.position.x-cur.x)<3&&Math.abs(o.man.g.position.z-cur.z)<3);
+    let x,z,h;
+    if(p.cr){spd=crossStep(p,dt,spd,cars,others);x=p.cx;z=p.cz;h=p.ch;}
+    else{
     const [l0x,l0z]=pathAt(p.s),[l1x,l1z]=pathAt((p.s+p.dir*0.6+256)%256),tx=l1x-l0x,tz=l1z-l0z,[nx,nz]=pathOut(p.s);
     const right=Math.sign(-tz*nx+tx*nz)||1;  // which way along the outward normal is "to my right"
     const free=lat=>{for(const d of [0.7,1.4]){const [ax,az]=pathAt((p.s+p.dir*d+256)%256),[mx,mz]=pathOut((p.s+p.dir*d+256)%256);
@@ -55,11 +100,16 @@ function updatePeds(dt,F){
     p.lat+=clamp(p.latT-p.lat,-1.6*dt,1.6*dt);
     const nearAhead=(()=>{const [ax,az]=pathAt((p.s+p.dir*0.45+256)%256),[mx,mz]=pathOut((p.s+p.dir*0.45+256)%256);return pedSpotFree(p,p.ox+ax+mx*p.lat,p.oz+az+mz*p.lat,cars,others);})();
     if(!go||!nearAhead){spd=0;p.blockT+=dt;if(p.blockT>2){p.dir=-p.dir;p.blockT=0;}}else p.blockT=0;
-    p.s=(p.s+p.dir*spd*dt+256)%256;
-    const [lx,lz]=pathAt(p.s),[ax,az]=pathAt((p.s+p.dir*0.6+256)%256),[ox,oz]=pathOut(p.s),dec=Math.exp(-dt*1.5);
-    p.offx*=dec;p.offz*=dec;p.vy-=20*dt;p.hy=Math.max(0,p.hy+p.vy*dt);if(p.hy===0)p.vy=0;
-    const x=p.ox+lx+ox*p.lat+p.offx,z=p.oz+lz+oz*p.lat+p.offz;
-    p.man.g.position.set(x,groundY(x,z)+p.hy,z);p.man.g.rotation.y=Math.atan2(-(ax-lx),-(az-lz));
+    const s0=p.s;p.s=(p.s+p.dir*spd*dt+256)%256;
+    const [lx,lz]=pathAt(p.s),[ax,az]=pathAt((p.s+p.dir*0.6+256)%256),[ox,oz]=pathOut(p.s);
+    x=p.ox+lx+ox*p.lat;z=p.oz+lz+oz*p.lat;h=Math.atan2(-(ax-lx),-(az-lz));
+    // passing a corner: sometimes cross the road there
+    const k0=Math.floor(s0/64),k1=Math.floor(p.s/64);p.crCool-=dt;
+    if(k0!==k1&&p.crCool<=0&&R0()<0.4){startCross(p,p.dir>0?k1:k0,x,z);if(p.cr){x=p.cr.x0+p.cr.px*p.cr.w;z=p.cr.z0+p.cr.pz*p.cr.w;}}
+    }
+    const dec=Math.exp(-dt*1.5);p.offx*=dec;p.offz*=dec;p.vy-=20*dt;p.hy=Math.max(0,p.hy+p.vy*dt);if(p.hy===0)p.vy=0;
+    x+=p.offx;z+=p.offz;
+    p.man.g.position.set(x,groundY(x,z)+p.hy,z);p.man.g.rotation.y=h;
     animPerson(p.man,spd,dt);
     if(Math.hypot(x-F.x,z-F.z)>190)p.ok=false;
   }

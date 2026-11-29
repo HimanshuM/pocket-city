@@ -136,16 +136,18 @@ function oncomingClear(c,len){
   for(const o of freeCars)if(busy(o.obj.position.x,o.obj.position.z))return false;
   const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):busy(player.x,player.z));
 }
-const _near=[],_pa={x:0,z:0};
+const _near=[],_ppl=[],_cross=[],_pa={x:0,z:0};
 // are you (or your car) stopped right behind a traffic car, i.e. just part of a queue?
 function youAreQueued(){
   const pc=player.car,o=pc?pc.obj.position:player,h=pc?pc.h:player.h,fx=-Math.sin(h),fz=-Math.cos(h);
   return traffic.some(t=>{const rx=t.obj.position.x-o.x,rz=t.obj.position.z-o.z,a=rx*fx+rz*fz;return a>0&&a<10&&Math.abs(rx*-fz+rz*fx)<1.6;});
 }
 // the first obstacle along the car's path: [free road ahead of its front bumper, what it is, the object (null = you on foot)]
-function firstHit(c,near){
+// ppl: positions of people out on a crossing nearby; the car stops with room to spare for them ('ped')
+function firstHit(c,near,ppl){
   const clear=c.T.hw*0.85;
   for(let k=1;k<=16;k++){const dist=k*0.9;pathAhead(c,dist,_pa);
+    for(const g of ppl)if(Math.hypot(_pa.x-g.x,_pa.z-g.z)<clear+1.6)return [dist-c.T.hl,'ped',null];
     for(let i=0;i<near.length;i+=2){const o=near[i+1];
       if(o?obbDist(_pa.x,_pa.z,o)<clear:Math.hypot(_pa.x-player.x,_pa.z-player.z)<clear+0.5)return [dist-c.T.hl,near[i],o];}}
   return [1e9,null,null];
@@ -153,6 +155,8 @@ function firstHit(c,near){
 function updateTraffic(dt,F){
   if(traffic.length<MAXT)spawnTraffic(null,F,false);
   const pc=player.car;
+  // people out on a zebra crossing (walking across, or turning back once they've stepped off the kerb)
+  _cross.length=0;for(const p of peds)if(p.ok&&p.cr&&(p.cr.go||p.cr.back&&p.cr.u>1.5))_cross.push(p.man.g.position);
   for(const c of traffic){
     const q=c.obj.position;
     // look along the path we're about to drive (including the curve through the next junction) for the first thing
@@ -163,7 +167,8 @@ function updateTraffic(dt,F){
     if(pc)near.push('you',pc);else near.push('you',null);
     for(const o of freeCars)if(close(o))near.push('parked',o);
     for(const o of traffic)if(o!==c&&close(o)&&(c.ignore<=0||o.mode!=='turn'||o.bk!=='car'))near.push(o,o);
-    let [gap,blocker,hitObj]=firstHit(c,near);
+    const ppl=_ppl;ppl.length=0;for(const g of _cross)if(Math.abs(g.x-q.x)<22&&Math.abs(g.z-q.z)<22)ppl.push(g);
+    let [gap,blocker,hitObj]=firstHit(c,near,ppl);
     // something standing in the junction ahead (you, your car, a car left there): try another way through it
     const still=blocker==='parked'||(blocker==='you'&&(!pc||Math.abs(pc.v)<0.5));
     // (works on the approach, or just after entering the junction, by switching to another exit's curve)
@@ -172,9 +177,9 @@ function updateTraffic(dt,F){
       const [dx,dz]=c.d,node=turning?c.node:c.next.node,old=turning?[c.nd,c.E,c.P,c.X,c.len]:[c.nd,c.next];
       for(const nd of [[dx,dz],[-dz,dx],[dz,-dx]])if(node[1]+nd[1]<=COAST_CZ&&(nd[0]!==c.nd[0]||nd[1]!==c.nd[1])){
         const G=turnGeom(node,c.d,nd);c.nd=nd;if(turning){c.E=G.E;c.P=G.P;c.X=G.X;c.len=G.len;}else c.next=G;
-        const h=firstHit(c,near);if(h[0]>8||(h[1]&&typeof h[1]==='object')){[gap,blocker,hitObj]=h;break;}
+        const h=firstHit(c,near,ppl);if(h[0]>8||(h[1]&&typeof h[1]==='object')){[gap,blocker,hitObj]=h;break;}
         if(turning)[c.nd,c.E,c.P,c.X,c.len]=old;else[c.nd,c.next]=old;}}
-    c.bk=!blocker?null:typeof blocker==='string'?blocker:'car';  // what's holding us up: 'you', 'parked' or 'car'
+    c.bk=!blocker?null:typeof blocker==='string'?blocker:'car';  // what's holding us up: 'you', 'parked', 'ped' or 'car'
     // impatient drivers: held up by you or a car left in the road, honk after a few seconds, then every few seconds.
     // Not while our light ahead is red or yellow (you're probably waiting at it too), and not when you're just
     // queuing behind other traffic. Once it turns green and you still don't move, they honk.
@@ -191,11 +196,12 @@ function updateTraffic(dt,F){
         const key=nx+','+nz;if(st==='y'&&c.v*c.v/12>=dd&&dd>-0.5)c.goJ=key;  // too close to stop on yellow: commit to going
         // (a car still pulling back into its lane after overtaking finishes that first)
         if(st!=='g'&&dd>-0.5&&c.goJ!==key&&c.lo<0.5&&(st==='r'||c.v*c.v/12<dd)){target=Math.min(target,dd<=0.3?0:Math.sqrt(10*dd));c.waitLight=true;}}}
-    // queueing behind a car that waits at a light isn't "stuck", so it never pushes through the queue. Only a real
+    // queueing behind a car that waits at a light (or for people crossing) isn't "stuck", so it never pushes through the queue. Only a real
     // queue counts (same road, same direction), and anything still waiting after 30 s may unstick as a safety net.
-    const o=typeof blocker==='object'?blocker:null;c.queued=!!(o&&gap<8&&o.mode==='road'&&c.mode==='road'&&o.d[0]===c.d[0]&&o.d[1]===c.d[1]&&(o.waitLight||o.queued));
+    const o=typeof blocker==='object'?blocker:null;c.queued=!!(o&&gap<8&&o.mode==='road'&&c.mode==='road'&&o.d[0]===c.d[0]&&o.d[1]===c.d[1]&&(o.waitLight||o.queued||o.bk==='ped'));
     c.wait=c.v<0.3?(c.wait||0)+dt:0;
-    if(c.v<0.3&&target===0&&((!c.waitLight&&!c.queued)||c.wait>30))c.stuck+=dt;else c.stuck=0;
+    // (giving way to people on a crossing isn't stuck either)
+    if(c.v<0.3&&target===0&&((!c.waitLight&&!c.queued&&c.bk!=='ped')||c.wait>30))c.stuck+=dt;else c.stuck=0;
     if(c.stuck>3.5){c.ignore=2.5;c.stuck=0;} c.ignore-=dt;
     // overtaking: held up for 1.5 s mid-block by something that isn't moving and isn't traffic (you, your car, a car
     // left in the road), with the oncoming lane clear and room to finish before the junction: swing out, pass, pull in
