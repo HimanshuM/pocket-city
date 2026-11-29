@@ -5,7 +5,7 @@
 // down in a wide cone; headlights are narrower beams pointing ahead. Lights at the edge of the list fade out with
 // distance, so nothing pops on or off. In daytime the list is empty and the extra shader work stops.
 const NL=32,NL_CARS=10;
-const nlU={nlP:{value:[]},nlD:{value:[]},nlC:{value:[]},nlN:{value:0},nlWet:{value:0}};
+const nlU={nlP:{value:[]},nlD:{value:[]},nlC:{value:[]},nlN:{value:0},nlWet:{value:0},nlSky:{value:new THREE.Color()}};
 for(let i=0;i<NL;i++){nlU.nlP.value.push(new THREE.Vector4());nlU.nlD.value.push(new THREE.Vector4());nlU.nlC.value.push(new THREE.Vector3());}
 // wet (0..1): how much this material darkens and mirrors the lights when the ground is wet after rain (nlWet)
 function addNightLights(mat,wet=0){
@@ -24,7 +24,19 @@ function addNightLights(mat,wet=0){
     sh.fragmentShader=`${wet?'#define NL_WET '+wet.toFixed(2):''}
 varying vec3 vNlW;varying vec3 vNlN;
 uniform vec4 nlP[${NL}];uniform vec4 nlD[${NL}];uniform vec3 nlC[${NL}];uniform int nlN;uniform float nlWet;
-vec3 nlSpec;
+vec3 nlSpec;float nlPud;
+#ifdef NL_WET
+// puddles: patches where a smooth noise pattern (fixed in the world) rises above a level that drops as the ground gets
+// wetter, so they grow in the rain and shrink as it dries. Only on low, flat ground (roads, pavements), not roofs.
+uniform vec3 nlSky;
+float nlH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float nlNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+  return mix(mix(nlH(i),nlH(i+vec2(1.0,0.0)),f.x),mix(nlH(i+vec2(0.0,1.0)),nlH(i+vec2(1.0,1.0)),f.x),f.y);}
+float nlPuddle(){
+  if(vNlW.y>0.35||normalize(vNlN).y<0.9||nlWet<0.01)return 0.0;
+  float n=nlNoise(vNlW.xz*0.23)*0.7+nlNoise(vNlW.xz*0.8+7.3)*0.3,t=1.0-0.3*nlWet;
+  return smoothstep(t,t+0.03,n);}
+#endif
 vec3 nightLights(){
   vec3 s=vec3(0.0),n=normalize(vNlN);nlSpec=vec3(0.0);
   #ifdef NL_WET
@@ -45,8 +57,8 @@ vec3 nightLights(){
   }
   return s;}
 `+sh.fragmentShader
-      .replace('#include <color_fragment>','#include <color_fragment>\n#ifdef NL_WET\ndiffuseColor.rgb*=1.0-0.3*NL_WET*nlWet;\n#endif')  // wet surfaces look darker
-      .replace('#include <envmap_fragment>','outgoingLight+=diffuseColor.rgb*nightLights();\n#ifdef NL_WET\noutgoingLight+=nlSpec*NL_WET*nlWet*1.2;\n#endif\n#include <envmap_fragment>');
+      .replace('#include <color_fragment>','#include <color_fragment>\n#ifdef NL_WET\nnlPud=nlPuddle();diffuseColor.rgb*=1.0-0.3*NL_WET*nlWet-0.45*nlPud;\n#endif')  // wet surfaces look darker
+      .replace('#include <envmap_fragment>','outgoingLight+=diffuseColor.rgb*nightLights();\n#ifdef NL_WET\noutgoingLight+=nlSpec*NL_WET*nlWet*1.2*(1.0+2.5*nlPud);\nvec3 nlV=normalize(cameraPosition-vNlW);outgoingLight+=nlSky*nlPud*(0.03+0.3*pow(1.0-max(nlV.y,0.0),6.0));\n#endif\n#include <envmap_fragment>');
   };
   mat.customProgramCacheKey=()=>'nightlights'+wet+(prev?'+'+prev.toString():'');
   mat.needsUpdate=true;
