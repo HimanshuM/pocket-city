@@ -43,7 +43,9 @@ function slopeQuad(P,q,col){let area=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+
 // the ring's edge line where they meet (and nothing flickers where they overlap). A piece that joins a ring is
 // trimmed to end just inside the ring's outer edge, and its own markings stop at that edge, so the ring's markings
 // carry on across the joint. Where a piece reaches the street, a short ramp (a dropped kerb) runs down to it.
-function drawLane(k,pts,closed,layer,rings,avoid=[]){
+// own (optional): a test for which points belong to this block, when one long road crosses several blocks (each
+// block draws the segments whose middle is in it); bound: how far from the block centre lamps may stand.
+function drawLane(k,pts,closed,layer,rings,avoid=[],own=null,bound=31){
   const all=pts,hw=LANE_W/2,y=LANE_Y+layer*0.012,inRing=(p,m)=>rings.some(([x,z,R])=>Math.hypot(p[0]-x,p[1]-z)<R+hw+m);
   if(!closed&&rings.length){let a=0,e=pts.length;while(e>2&&inRing(pts[e-2],-0.6))e--;while(a<e-2&&inRing(pts[a+1],-0.6))a++;pts=pts.slice(a,e);}
   const {P}=k,n=pts.length,L=[];
@@ -52,16 +54,17 @@ function drawLane(k,pts,closed,layer,rings,avoid=[]){
     L.push([-dz/l,dx/l]);}
   const at=(i,o)=>[pts[i][0]+L[i][0]*o,pts[i][1]+L[i][1]*o];
   for(let i=0;i<n-1;i++){
+    if(own&&!own([(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2]))continue;
     upQuad(P,at(i,-hw),at(i,hw),at(i+1,hw),at(i+1,-hw),y,0x3b3e45);                        // asphalt
     if(!closed&&(inRing(pts[i],0)||inRing(pts[i+1],0)))continue;                          // (no markings inside a ring)
     for(const s of [-1,1])upQuad(P,at(i,s*(hw-0.35)),at(i,s*(hw-0.2)),at(i+1,s*(hw-0.2)),at(i+1,s*(hw-0.35)),y+0.008,0xd9d9d4);  // edge lines
     if(i%3===0&&i+2<n)upQuad(P,at(i,-0.08),at(i,0.08),at(i+2,0.08),at(i+2,-0.08),y+0.008,0xf2c443);}  // dashed centre line
   // dropped kerbs: at an end on the lot edge, a ramp 2 m out over the kerb down to the street, widening a little
-  if(!closed)for(const [i,j] of [[0,1],[n-1,n-2]]){const p=pts[i];if(Math.max(Math.abs(p[0]),Math.abs(p[1]))<33.5)continue;
+  if(!closed)for(const [i,j] of [[0,1],[n-1,n-2]]){const p=pts[i];if(Math.max(Math.abs(p[0]),Math.abs(p[1]))<33.5||(own&&!own(p)))continue;
     const tx=p[0]-pts[j][0],tz=p[1]-pts[j][1],tl=Math.hypot(tx,tz)||1,ox=tx/tl*2.2,oz=tz/tl*2.2,[nx,nz]=L[i],w2=hw+1.3;
     slopeQuad(P,[[p[0]-nx*hw,y,p[1]-nz*hw],[p[0]+nx*hw,y,p[1]+nz*hw],[p[0]+ox+nx*w2,0.012,p[1]+oz+nz*w2],[p[0]+ox-nx*w2,0.012,p[1]+oz-nz*w2]],0x3b3e45);}
   // lamps every ~28 m along alternate sides, just off the edge
-  for(let i=6,s=1;i<n-4;i+=17,s=-s){const [x,z]=at(i,s*(hw+1));if(Math.abs(x)<31&&Math.abs(z)<31&&!inRing([x,z],-hw-1.5)&&!(avoid.length&&lanesDist(x,z,avoid)<hw+1.5))lamp(k,x,z);}
+  for(let i=6,s=1;i<n-4;i+=17,s=-s){const [x,z]=at(i,s*(hw+1));if(Math.abs(x)<bound&&Math.abs(z)<bound&&(!own||own(pts[i]))&&!inRing([x,z],-hw-1.5)&&!(avoid.length&&lanesDist(x,z,avoid)<hw+1.5))lamp(k,x,z);}
   k.lanes.push(all.map(([x,z])=>[k.ox+x,k.oz+z]));  // for the minimap, and to keep street-side things off it
 }
 // build a layout, turned to a random side (0-3 quarter turns); returns its centre lines and its rings

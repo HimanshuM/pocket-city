@@ -60,6 +60,6 @@ const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
 const glowMat=new THREE.MeshBasicMaterial({color:0x8a8270,vertexColors:true});  // k.G boxes: white = normal lamp glow, other colours tint it
 const carLightMat=new THREE.MeshBasicMaterial({vertexColors:true});
 const groundTex=makeGround(); groundTex.repeat.set(10,10);
-const groundMat=new THREE.MeshPhongMaterial({map:groundTex,specular:0x111111,shininess:8});
+const groundMat=new THREE.MeshPhongMaterial({map:groundTex,specular:0x111111,shininess:8,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});  // always behind what's built on it, even far away
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(CH*10,CH*10),groundMat);
 ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
