@@ -1,6 +1,6 @@
 /* ---------- sound: engine, tyre screech and crashes, all made in the browser (no audio files) ---------- */
 // Browsers only allow sound after the player clicks or presses a key, so initAudio() runs on the first input.
-let actx=null,master=null,eng=null,screech=null,noiseBuf=null,lastThud=0,muted=false;
+let actx=null,master=null,eng=null,screech=null,rainSnd=null,noiseBuf=null,lastThud=0,muted=false;
 try{muted=localStorage.getItem('pocketCity.muted')==='1';}catch(e){}
 function initAudio(){
   if(actx){if(actx.state==='suspended'&&!document.hidden)actx.resume();return;}
@@ -22,6 +22,10 @@ function initAudio(){
   const src=actx.createBufferSource(),bp=actx.createBiquadFilter(),sg=actx.createGain();
   src.buffer=noiseBuf;src.loop=true;bp.type='bandpass';bp.frequency.value=1700;bp.Q.value=6;sg.gain.value=0;
   src.connect(bp);bp.connect(sg);sg.connect(master);src.start();screech={bp,g:sg};
+  // rain: a soft hiss of filtered noise (muffled to a drum on the roof when you're in a car)
+  const rs=actx.createBufferSource(),hp=actx.createBiquadFilter(),rl=actx.createBiquadFilter(),rg=actx.createGain();
+  rs.buffer=noiseBuf;rs.loop=true;rs.playbackRate.value=0.83;hp.type='highpass';hp.frequency.value=450;rl.type='lowpass';rl.frequency.value=4500;rl.Q.value=0.5;rg.gain.value=0;
+  rs.connect(hp);hp.connect(rl);rl.connect(rg);rg.connect(master);rs.start();rainSnd={lp:rl,g:rg};
 }
 function setMuted(m){muted=m;if(master)master.gain.setTargetAtTime(m?0:0.7,actx.currentTime,0.05);try{localStorage.setItem('pocketCity.muted',m?'1':'0');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!actx)return;if(document.hidden)actx.suspend();else actx.resume();});
@@ -30,6 +34,7 @@ const GEARS=[0,8,15,22,29,40];  // m/s where each of the 5 gears starts
 function updateAudio(dt,inp){
   if(!actx)return;const c=player.car,t=actx.currentTime;
   updateHorn(!!(c&&playing()&&inp.horn));
+  rainSnd.g.gain.setTargetAtTime(playing()?rain*(c?0.07:0.1):0,t,0.5);rainSnd.lp.frequency.setTargetAtTime(c?1800:4500,t,0.2);
   if(!c||!playing()){eng.g.gain.setTargetAtTime(0,t,0.15);screech.g.gain.setTargetAtTime(0,t,0.05);return;}
   // gears are spread over each car's own top speed; pitch makes vans deeper and sports cars higher
   const sp=Math.abs(c.v)*34/c.T.top,thr=Math.abs(inp.y);let gi=0;while(gi<4&&sp>GEARS[gi+1])gi++;

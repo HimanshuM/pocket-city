@@ -5,9 +5,10 @@
 // down in a wide cone; headlights are narrower beams pointing ahead. Lights at the edge of the list fade out with
 // distance, so nothing pops on or off. In daytime the list is empty and the extra shader work stops.
 const NL=32,NL_CARS=10;
-const nlU={nlP:{value:[]},nlD:{value:[]},nlC:{value:[]},nlN:{value:0}};
+const nlU={nlP:{value:[]},nlD:{value:[]},nlC:{value:[]},nlN:{value:0},nlWet:{value:0}};
 for(let i=0;i<NL;i++){nlU.nlP.value.push(new THREE.Vector4());nlU.nlD.value.push(new THREE.Vector4());nlU.nlC.value.push(new THREE.Vector3());}
-function addNightLights(mat){
+// wet (0..1): how much this material darkens and mirrors the lights when the ground is wet after rain (nlWet)
+function addNightLights(mat,wet=0){
   const prev=mat.onBeforeCompile;
   mat.onBeforeCompile=(sh,r)=>{
     if(prev)prev(sh,r);Object.assign(sh.uniforms,nlU);
@@ -19,22 +20,38 @@ function addNightLights(mat){
   #endif
   vNlW=(modelMatrix*nlw).xyz;vNlN=normalize(mat3(modelMatrix)*nln);`);
     // nlP: position + range; nlD: direction + cone edge (cosine); nlC: colour x brightness
-    sh.fragmentShader=`varying vec3 vNlW;varying vec3 vNlN;
-uniform vec4 nlP[${NL}];uniform vec4 nlD[${NL}];uniform vec3 nlC[${NL}];uniform int nlN;
+    // when wet, a shiny reflection of each light is added too (spec), so lamps and headlights streak on the road
+    sh.fragmentShader=`${wet?'#define NL_WET '+wet.toFixed(2):''}
+varying vec3 vNlW;varying vec3 vNlN;
+uniform vec4 nlP[${NL}];uniform vec4 nlD[${NL}];uniform vec3 nlC[${NL}];uniform int nlN;uniform float nlWet;
+vec3 nlSpec;
 vec3 nightLights(){
-  vec3 s=vec3(0.0),n=normalize(vNlN);
+  vec3 s=vec3(0.0),n=normalize(vNlN);nlSpec=vec3(0.0);
+  #ifdef NL_WET
+  vec3 V=normalize(cameraPosition-vNlW);
+  #endif
   for(int i=0;i<${NL};i++){if(i>=nlN)break;
     vec3 L=nlP[i].xyz-vNlW;float d=length(L);if(d>nlP[i].w)continue;L/=d;
     float att=1.0-d/nlP[i].w;att*=att;
     float cone=smoothstep(nlD[i].w,nlD[i].w+0.15,dot(-L,nlD[i].xyz));
-    s+=nlC[i]*att*cone*(0.45+0.55*max(dot(n,L),0.0));}  // softened so the road catches low headlight beams
+    s+=nlC[i]*att*cone*(0.45+0.55*max(dot(n,L),0.0));  // softened so the road catches low headlight beams
+    #ifdef NL_WET
+    // a wet road mirrors a light as a long streak running toward you: tight from side to side (compass direction
+    // of the reflection vs. the view), loose up and down. Only flat, upward-facing ground reflects like this.
+    vec3 R=reflect(-L,n);float az=pow(max(dot(normalize(R.xz+1e-4),normalize(V.xz+1e-4)),0.0),160.0);
+    nlSpec+=nlC[i]*sqrt(att)*cone*az*pow(max(dot(R,V),0.0),3.0)*smoothstep(0.7,0.95,n.y)
+      *(nlD[i].w>0.5?0.3:1.0);  // headlights (narrow cones) reflect softer than lamps
+    #endif
+  }
   return s;}
-`+sh.fragmentShader.replace('#include <envmap_fragment>','outgoingLight+=diffuseColor.rgb*nightLights();\n#include <envmap_fragment>');
+`+sh.fragmentShader
+      .replace('#include <color_fragment>','#include <color_fragment>\n#ifdef NL_WET\ndiffuseColor.rgb*=1.0-0.3*NL_WET*nlWet;\n#endif')  // wet surfaces look darker
+      .replace('#include <envmap_fragment>','outgoingLight+=diffuseColor.rgb*nightLights();\n#ifdef NL_WET\noutgoingLight+=nlSpec*NL_WET*nlWet*1.2;\n#endif\n#include <envmap_fragment>');
   };
-  mat.customProgramCacheKey=()=>'nightlights'+(prev?'+'+prev.toString():'');
+  mat.customProgramCacheKey=()=>'nightlights'+wet+(prev?'+'+prev.toString():'');
   mat.needsUpdate=true;
 }
-[facadeMat,propMat,crowdMat,groundMat].forEach(addNightLights);
+addNightLights(facadeMat);addNightLights(crowdMat);addNightLights(propMat,0.55);addNightLights(groundMat,1);  // roads and pavements get wet
 
 /* halos: a soft glow around every lit lamp, headlight, tail light and traffic signal. They're all points in one
    buffer, drawn in one go with additive blending (light adds up), and sized in metres so they shrink with distance. */

@@ -7,7 +7,7 @@ for(let i=0;i<MAXT;i++)spawnTraffic(null,focus(),true);
 for(let i=0;i<MAXP;i++){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};spawnPed(p,focus(),true);peds.push(p);}
 player.man.g.position.set(player.x,player.y,player.z);
 camera.position.set(player.x,4,player.z+7);
-window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;}};
+window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain};
 let last=performance.now(),frame=0;
 function loop(now){
   requestAnimationFrame(loop);
@@ -15,7 +15,7 @@ function loop(now){
   const inp=readInput();
   if(player.car)drive(dt,inp);else walk(dt,inp);
   const F=focus();
-  updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,F,now);updateNightLights();updateAudio(dt,inp);updateWater(dt,F);
+  updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,F,now);updateWeather(dt);updateNightLights();updateAudio(dt,inp);updateWater(dt,F);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();
