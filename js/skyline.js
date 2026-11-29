@@ -1,0 +1,70 @@
+/* ---------- distant skyline: a cheap stand-in for the city beyond the streaming edge ---------- */
+// Blocks 2 to 6 rings past the loaded area (about 400-700 m away) are drawn as plain boxes: tall towers downtown and
+// in city districts (the same height formula as the real generator), low houses, warehouses, the landmarks, and
+// nothing over the sea. It's one mesh, rebuilt only when you move into another block. Its own shader paints it as a
+// hazy silhouette in the fog colour, with lit windows at night, and lets rain hide it.
+const SKY_IN=R+2,SKY_OUT=R+6;
+const skyMatFar=new THREE.ShaderMaterial({
+  uniforms:{fogCol:{value:new THREE.Color()},night:{value:0},haze:{value:0.6},camP:{value:new THREE.Vector3()}},
+  vertexShader:`attribute float seed;varying vec3 vW,vN;varying float vSeed;
+void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vN=normal;vSeed=seed;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform vec3 fogCol,camP;uniform float night,haze;varying vec3 vW,vN;varying float vSeed;
+float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+  // body: a darker, slightly blue version of the haze, with a little shading so the faces read as 3D
+  vec3 body=fogCol*vec3(0.5,0.55,0.64)*(1.0+vN.x*0.07+vN.z*0.04+vN.y*0.1);
+  float d=distance(vW.xz,camP.xz),hz=clamp(haze+(d-400.0)/1600.0,0.0,0.97);
+  vec3 c=mix(body,fogCol,hz);
+  // windows: a 4 m x 3.5 m grid on the walls; some are lit at night (more in some buildings than others)
+  if(abs(vN.y)<0.5&&night>0.01){
+    vec2 g=vec2(abs(vN.x)>0.5?vW.z:vW.x,vW.y)/vec2(4.0,3.5),f=fract(g),cell=floor(g);
+    float win=step(0.22,f.x)*step(f.x,0.78)*step(0.25,f.y)*step(f.y,0.72)*step(1.0,cell.y);
+    float lit=step(hs(cell+vSeed*91.7),0.18+0.3*fract(vSeed*7.3));
+    c+=vec3(1.0,0.82,0.55)*win*lit*night*0.75*(1.0-hz*0.55);}
+  gl_FragColor=vec4(c,1.0);}`});
+const skyline=new THREE.Mesh(new THREE.BufferGeometry(),skyMatFar);scene.add(skyline);
+camera.far=1300;camera.updateProjectionMatrix();  // far enough to see the outer ring of the skyline
+
+// the boxes standing in for one block (local coordinates from its centre); k = a block's own random numbers
+function farBlock(cx,cz,add){
+  const key=cx+','+cz,dist=districtAt(cx,cz),r=rng(hash2(cx*3+11,cz*5-7));
+  if(key==='1,-1'){  // Pocket Tower
+    let y=0.2;for(const [w,f] of [[28,3],[20,22],[16,16],[12,10]]){add(0,y,0,w,f*3.5,w);y+=f*3.5+0.5;}
+    add(0,y,0,8,4,8);add(0,y+4,0,5,2,5);add(0,y+6,0,0.8,22,0.8);return;}
+  if(key==='3,-2'){for(const s of [-1,1]){add(s*24,0,0,8,14,44);add(0,0,s*20,40,14,8);}return;}  // the stadium's stands
+  if(key==='-1,0'){add(0,0,0,30,14,22);add(0,14,0,10,8,10);return;}  // City Hall
+  if(key==='0,0'||dist==='shore'||dist==='sea')return;
+  if(dist==='residential'){const n=4+(r()*3|0);for(let i=0;i<n;i++)add((r()-0.5)*50,0,(r()-0.5)*50,8+r()*5,4+r()*4,8+r()*5);return;}
+  if(dist==='industrial'){add((r()-0.5)*20,0,(r()-0.5)*20,30+r()*10,9+r()*5,22+r()*8);if(r()<0.6)add((r()-0.5)*50,0,(r()-0.5)*50,3,22+r()*10,3);return;}
+  if(r()<0.13)return;  // a park
+  // city and downtown: a 2-3 x 2-3 grid of towers, taller near the centre of the map
+  const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,ht=1+3.2*Math.exp(-Math.hypot(ox,oz)/240),nx=r()<0.5?2:3,nz=r()<0.5?2:3,pw=(BLD*2-(nx-1)*2.5)/nx,pd=(BLD*2-(nz-1)*2.5)/nz;
+  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){if(r()<0.15)continue;
+    const floors=Math.max(2,Math.round((2+r()*5)*ht*(0.55+r()*0.9))),w=pw-0.5-r()*2.5,d=pd-0.5-r()*2.5,px=-BLD+pw/2+i*(pw+2.5),pz=-BLD+pd/2+j*(pd+2.5);
+    add(px,0,pz,w,floors*3.5,d);
+    if(floors>9&&r()<0.65){const f2=Math.max(2,Math.round(floors*(0.25+r()*0.35)));add(px,floors*3.5,pz,w*0.55,f2*3.5,d*0.55);}}
+}
+// rebuild the skyline mesh around block (pcx,pcz): five faces per box (no bottoms), with a per-building seed
+let skyKey='';
+function buildSkyline(pcx,pcz){
+  const pos=[],nor=[],sd=[],idx=[];let seed=0;
+  const face=(a,b,c,d,n)=>{const v=pos.length/3;pos.push(...a,...b,...c,...d);for(let i=0;i<4;i++){nor.push(...n);sd.push(seed);}idx.push(v,v+1,v+2,v,v+2,v+3);};
+  const box=(x,y,z,w,h,d)=>{const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,y1=y+h;
+    face([x0,y,z1],[x1,y,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]);face([x1,y,z0],[x0,y,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1]);
+    face([x1,y,z1],[x1,y,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0]);face([x0,y,z0],[x0,y,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]);
+    face([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0]);};
+  for(let i=-SKY_OUT;i<=SKY_OUT;i++)for(let j=-SKY_OUT;j<=SKY_OUT;j++){if(Math.max(Math.abs(i),Math.abs(j))<SKY_IN)continue;
+    const cx=pcx+i,cz=pcz+j,ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
+    farBlock(cx,cz,(x,y,z,w,h,d)=>{seed=(seed*0.61803+0.37)%1;box(ox+x,y,oz+z,w,h,d);});}
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  g.setAttribute('seed',new THREE.Float32BufferAttribute(sd,1));g.setIndex(idx);g.computeBoundingSphere();
+  skyline.geometry.dispose();skyline.geometry=g;
+}
+// every frame, after the weather has set the fog colour
+function updateSkyline(F){
+  const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH),key=pcx+','+pcz;
+  if(key!==skyKey){skyKey=key;buildSkyline(pcx,pcz);}
+  const u=skyMatFar.uniforms;u.fogCol.value.copy(scene.fog.color);u.night.value=night;u.camP.value.copy(camera.position);
+  u.haze.value=0.45+0.5*rain;  // rain hides it in the murk
+}
