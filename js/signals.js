@@ -26,12 +26,14 @@ const sigLamps=new THREE.InstancedMesh(new THREE.BoxGeometry(0.3,0.3,0.06),new T
 sigLamps.frustumCulled=false;sigLamps.setColorAt(0,new THREE.Color());sigLamps.count=0;scene.add(sigLamps);
 const SIG_COL={g:new THREE.Color(0x3dff6a),y:new THREE.Color(0xffc21a),r:new THREE.Color(0xff2a2a),w:new THREE.Color(0xd6fff0),d:new THREE.Color(0xff7a1a),off:new THREE.Color(0x2a1a10)},SIG_Y={r:3.55,y:3.25,g:2.95};
 const _sm=new THREE.Matrix4(),_sq=new THREE.Quaternion(),_sp=new THREE.Vector3(),_s1=new THREE.Vector3(1,1,1),_sy=new THREE.Vector3(0,1,0);
+// which lamp of a head (or walk signal) is lit: a SIG_COL key ('off' = a flashing walk signal's dark half)
+function sigLampState(s){
+  if(!s.walk)return signalAt(s.nx,s.nz,s.ew);
+  const st=walkAt(s.nx,s.nz,s.ew);return st==='f'?(signalT%0.8<0.4?'d':'off'):st;}
 function updateSignals(dt){
   signalT=(signalT+dt)%(SIG_CYCLE*1000);let n=0;
-  const blink=signalT%0.8<0.4;
   for(const ch of chunks.values())for(const s of ch.signals){if(n>=1200)break;
-    let st;if(s.walk){st=walkAt(s.nx,s.nz,s.ew);st=st==='f'?(blink?'d':'off'):st;_sp.set(s.x,1.97,s.z);}
-    else{st=signalAt(s.nx,s.nz,s.ew);_sp.set(s.x,SIG_Y[st],s.z);}_sq.setFromAxisAngle(_sy,Math.atan2(s.fx,s.fz));
+    const st=sigLampState(s);_sp.set(s.x,s.walk?1.97:SIG_Y[st],s.z);_sq.setFromAxisAngle(_sy,Math.atan2(s.fx,s.fz));
     sigLamps.setMatrixAt(n,_sm.compose(_sp,_sq,_s1));sigLamps.setColorAt(n,SIG_COL[st]);n++;}
   sigLamps.count=n;sigLamps.instanceMatrix.needsUpdate=true;sigLamps.instanceColor.needsUpdate=true;
 }
