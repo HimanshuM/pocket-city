@@ -10,18 +10,62 @@ function makePerson(shirt,pants,skin,hair){
   scene.add(g);return m;}
 function animPerson(m,speed,dt){m.phase+=dt*speed*2.4;const a=Math.min(1,speed/1.5)*0.65,s=Math.sin(m.phase)*a;
   m.legL.rotation.x=s;m.legR.rotation.x=-s;m.armL.rotation.x=-s*0.9;m.armR.rotation.x=s*0.9;}
-const peds=[],MAXP=36;
+const peds=[],MAXP=72;
+/* the crowd is drawn with instancing: every pedestrian's torso, head, hair, legs and arms share one mesh per part,
+   so the whole crowd costs 5 draw calls instead of 5 per person. A pedestrian (makePed) is just a position,
+   heading and limb angles; drawPeds() writes them into the instance slots every frame. (You, the player, still
+   use the ordinary model from makePerson.) */
+// (its own material: three.js r128 won't switch a material shared with ordinary meshes over to instance colours)
+const crowdMat=new THREE.MeshLambertMaterial({vertexColors:true});
+function crowdPart(boxes,n){
+  const B=new GB();boxes(B);const m=new THREE.InstancedMesh(B.build(),crowdMat,n);
+  m.setColorAt(0,new THREE.Color());m.count=0;m.castShadow=true;m.frustumCulled=false;scene.add(m);return m;}
+const CROWD={  // white parts are tinted per person by the instance colour; the eyes stay dark
+  torso:crowdPart(B=>B.box(0,0.82,0,0.62,0.72,0.36,0xffffff),MAXP),
+  head:crowdPart(B=>{B.box(0,1.56,0,0.42,0.42,0.42,0xffffff);B.box(-0.1,1.74,-0.215,0.07,0.07,0.02,0x1a1a1a);B.box(0.1,1.74,-0.215,0.07,0.07,0.02,0x1a1a1a);},MAXP),
+  hair:crowdPart(B=>{B.box(0,1.96,0.03,0.46,0.12,0.46,0xffffff);B.box(0,1.62,0.18,0.46,0.36,0.1,0xffffff);},MAXP),
+  leg:crowdPart(B=>B.box(0,-0.82,0,0.24,0.82,0.264,0xffffff),MAXP*2),
+  arm:crowdPart(B=>B.box(0,-0.68,0,0.17,0.68,0.187,0xffffff),MAXP*2)};
+function makePed(shirt,pants,skin,hair){
+  const limb=()=>({rotation:{x:0}}),C=h=>new THREE.Color(h);
+  return {g:new THREE.Object3D(),legL:limb(),legR:limb(),armL:limb(),armR:limb(),phase:0,col:[C(shirt),C(pants),C(skin),C(hair)]};}
+const _pm=new THREE.Matrix4();
+function drawPeds(){
+  let n=0,l=0;const {torso,head,hair,leg,arm}=CROWD;
+  for(const p of peds){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;
+    torso.setMatrixAt(n,M);torso.setColorAt(n,cs);head.setMatrixAt(n,M);head.setColorAt(n,ck);hair.setMatrixAt(n,M);hair.setColorAt(n,ch);n++;
+    // limbs swing from the hip and shoulder: person matrix x joint position x rotation
+    const limb=(o,x,y,a,col)=>{o.setMatrixAt(l,_pm.makeRotationX(a.rotation.x).setPosition(x,y,0).premultiply(M));o.setColorAt(l,col);};
+    limb(leg,-0.16,0.82,m.legL,cp);limb(arm,-0.41,1.52,m.armL,cs);l++;
+    limb(leg,0.16,0.82,m.legR,cp);limb(arm,0.41,1.52,m.armR,cs);l++;}
+  for(const o of [torso,head,hair])o.count=n;leg.count=arm.count=l;
+  for(const o of [torso,head,hair,leg,arm]){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}
+}
 const pathAt=s=>{const side=Math.floor(s/64)%4,t=s%64-32;return side===0?[t,-32]:side===1?[32,t]:side===2?[-t,32]:[-32,-t];};
 // outward (toward the street) direction of the pavement loop at loop position s
 const pathOut=s=>{const side=Math.floor(s/64)%4;return side===0?[0,-1]:side===1?[1,0]:side===2?[0,1]:[-1,0];};
+// how busy a block's pavements are: downtown is crowded, the suburbs and industry quiet, the seafront busy by day
+function pedWeight(ch){
+  if(ch.cz===COAST_CZ)return 0.85*(1-0.8*night);
+  if(!ch.peds)return 0;const d=districtAt(ch.cx,ch.cz);return d==='downtown'?1:d==='city'?0.5:d==='residential'?0.25:0.12;}
+// on the shore, people walk straight lines along x (local z), continuing into the next shore block when it has the
+// same kind of path: 'walk' the paved walkway (every shore block), 'prom' the sea side of a promenade, 'sand' the
+// beach near the waterline. The lines dodge the palms, lamps, benches and umbrellas.
+const SHORE_LINES={walk:-31,prom:-27.5,sand:-8.6};
+const lineOk=(lk,ch)=>!!ch&&ch.cz===COAST_CZ&&(lk==='walk'||(lk==='sand')===(ch.type==='beach'));
 function spawnPed(p,F,init){
   const fcx=Math.floor(F.x/CH),fcz=Math.floor(F.z/CH);
-  for(let tries=0;tries<12;tries++){
-    const cx=fcx+((R0()*5)|0)-2,cz=fcz+((R0()*5)|0)-2,ch=chunks.get(cx+','+cz);if(!ch||!ch.peds)continue;
-    const s=R0()*256,[lx,lz]=pathAt(s),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
+  for(let tries=0;tries<24;tries++){
+    const cx=fcx+((R0()*5)|0)-2,cz=fcz+((R0()*5)|0)-2,ch=chunks.get(cx+','+cz);if(!ch||R0()>=pedWeight(ch))continue;
+    const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;let s,ln=null,lk=null,lx,lz;
+    if(cz===COAST_CZ){lk=R0()<0.5?'walk':ch.type==='beach'?'sand':'prom';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
+    else{s=R0()*256;[lx,lz]=pathAt(s);}
     if(!init&&Math.hypot(ox+lx-F.x,oz+lz-F.z)<30)continue;
-    Object.assign(p,{key:ch.key,ox,oz,s,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true});p.man.g.visible=true;return;}
+    Object.assign(p,{key:ch.key,ox,oz,s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true});p.man.g.visible=true;return;}
   p.ok=false;p.man.g.visible=false;}
+// a point on a person's path s metres along (pavement loop or shore line), and the sideways direction there
+const pPos=(p,s)=>p.ln!==null?[s,p.ln]:pathAt((s%256+256)%256);
+const pOut=(p,s)=>p.ln!==null?[0,-1]:pathOut((s%256+256)%256);
 // is the spot (x,z) free for pedestrian p? Checks you, your car, cars on or beside the pavement, and other people.
 // On a crossing, a car that's waiting for people gets a smaller margin, so they can walk past its nose.
 const _pc=[];
@@ -68,7 +112,7 @@ function crossStep(p,dt,spd,cars,others){
   // reached the far corner (or back at the start): join that block's pavement loop
   if(c.u>=16||(c.back&&c.u<=0)){const far=c.u>=16;
     if(far&&!chunks.has(c.nkey)){c.back=true;return v;}
-    if(far){p.key=c.nkey;p.ox=c.nox;p.oz=c.noz;p.s=c.ns;}else p.s=c.cs;
+    if(far){p.key=c.nkey;p.ox=c.nox;p.oz=c.noz;p.s=c.ns;}else p.s=c.cs;p.ln=null;
     const [lx,lz]=pathAt(p.s);p.cx=p.ox+lx;p.cz=p.oz+lz;p.offx+=x-p.cx;p.offz+=z-p.cz;p.lat=p.latT=0;p.cr=null;p.crCool=6;}
   return v;
 }
@@ -91,21 +135,26 @@ function updatePeds(dt,F){
     let x,z,h;
     if(p.cr){spd=crossStep(p,dt,spd,cars,others);x=p.cx;z=p.cz;h=p.ch;}
     else{
-    const [l0x,l0z]=pathAt(p.s),[l1x,l1z]=pathAt((p.s+p.dir*0.6+256)%256),tx=l1x-l0x,tz=l1z-l0z,[nx,nz]=pathOut(p.s);
+    const [l0x,l0z]=pPos(p,p.s),[l1x,l1z]=pPos(p,p.s+p.dir*0.6),tx=l1x-l0x,tz=l1z-l0z,[nx,nz]=pOut(p,p.s);
     const right=Math.sign(-tz*nx+tx*nz)||1;  // which way along the outward normal is "to my right"
-    const free=lat=>{for(const d of [0.7,1.4]){const [ax,az]=pathAt((p.s+p.dir*d+256)%256),[mx,mz]=pathOut((p.s+p.dir*d+256)%256);
+    const free=lat=>{for(const d of [0.7,1.4]){const [ax,az]=pPos(p,p.s+p.dir*d),[mx,mz]=pOut(p,p.s+p.dir*d);
       if(!pedSpotFree(p,p.ox+ax+mx*lat,p.oz+az+mz*lat,cars,others))return false;}return true;};
     let go=false;
     for(const lat of [0,right*1.3,-right*1.3,right*2.1])if(free(lat)){p.latT=lat;go=true;break;}
     p.lat+=clamp(p.latT-p.lat,-1.6*dt,1.6*dt);
-    const nearAhead=(()=>{const [ax,az]=pathAt((p.s+p.dir*0.45+256)%256),[mx,mz]=pathOut((p.s+p.dir*0.45+256)%256);return pedSpotFree(p,p.ox+ax+mx*p.lat,p.oz+az+mz*p.lat,cars,others);})();
+    const nearAhead=(()=>{const [ax,az]=pPos(p,p.s+p.dir*0.45),[mx,mz]=pOut(p,p.s+p.dir*0.45);return pedSpotFree(p,p.ox+ax+mx*p.lat,p.oz+az+mz*p.lat,cars,others);})();
     if(!go||!nearAhead){spd=0;p.blockT+=dt;if(p.blockT>2){p.dir=-p.dir;p.blockT=0;}}else p.blockT=0;
-    const s0=p.s;p.s=(p.s+p.dir*spd*dt+256)%256;
-    const [lx,lz]=pathAt(p.s),[ax,az]=pathAt((p.s+p.dir*0.6+256)%256),[ox,oz]=pathOut(p.s);
+    const s0=p.s;p.s+=p.dir*spd*dt;
+    if(p.ln===null)p.s=(p.s+256)%256;
+    else if(Math.abs(p.s)>36&&Math.sign(p.s)===p.dir){
+      // end of the line in this block: walk on into the next shore block if its path continues, else turn back
+      const ncx=Math.round(p.ox/CH-0.5)+p.dir,nch=chunks.get(ncx+','+COAST_CZ);
+      if(!lineOk(p.lk,nch))p.dir=-p.dir;else if(Math.abs(p.s)>=40){p.key=nch.key;p.ox+=p.dir*CH;p.s-=p.dir*CH;}}
+    const [lx,lz]=pPos(p,p.s),[ax,az]=pPos(p,p.s+p.dir*0.6),[ox,oz]=pOut(p,p.s);
     x=p.ox+lx+ox*p.lat;z=p.oz+lz+oz*p.lat;h=Math.atan2(-(ax-lx),-(az-lz));
-    // passing a corner: sometimes cross the road there
+    // passing a corner of the pavement loop: sometimes cross the road there
     const k0=Math.floor(s0/64),k1=Math.floor(p.s/64);p.crCool-=dt;
-    if(k0!==k1&&p.crCool<=0&&R0()<0.4){startCross(p,p.dir>0?k1:k0,x,z);if(p.cr){x=p.cr.x0+p.cr.px*p.cr.w;z=p.cr.z0+p.cr.pz*p.cr.w;}}
+    if(p.ln===null&&k0!==k1&&p.crCool<=0&&R0()<0.4){startCross(p,p.dir>0?k1:k0,x,z);if(p.cr){x=p.cr.x0+p.cr.px*p.cr.w;z=p.cr.z0+p.cr.pz*p.cr.w;}}
     }
     const dec=Math.exp(-dt*1.5);p.offx*=dec;p.offz*=dec;p.vy-=20*dt;p.hy=Math.max(0,p.hy+p.vy*dt);if(p.hy===0)p.vy=0;
     x+=p.offx;z+=p.offz;
@@ -113,4 +162,5 @@ function updatePeds(dt,F){
     animPerson(p.man,spd,dt);
     if(Math.hypot(x-F.x,z-F.z)>190)p.ok=false;
   }
+  drawPeds();
 }
