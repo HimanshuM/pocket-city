@@ -37,28 +37,40 @@ function upQuad(P,a,b,c,d,y,col){
   const q=[a,b,c,d];let area=0;for(let i=0;i<4;i++){const [x0,z0]=q[i],[x1,z1]=q[(i+1)%4];area+=x0*z1-x1*z0;}
   if(area>0)q.reverse();P.quad(q.map(([x,z])=>[x,y,z]),[0,1,0],col);
 }
+// a sloped face (corners with their own heights), wound to face up
+function slopeQuad(P,q,col){let area=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4];area+=a[0]*b[2]-b[0]*a[2];}if(area>0)q=q.slice().reverse();P.quad(q,[0,1,0],col);}
 // draw one piece of lane along a centre line. layer lifts pieces that join a ring above it, so their asphalt covers
-// the ring's edge line where they meet (and nothing flickers where they overlap).
-function drawLane(k,pts,closed,layer){
-  const {P}=k,n=pts.length,L=[],hw=LANE_W/2,y=LANE_Y+layer*0.012;
+// the ring's edge line where they meet (and nothing flickers where they overlap). A piece that joins a ring is
+// trimmed to end just inside the ring's outer edge, and its own markings stop at that edge, so the ring's markings
+// carry on across the joint. Where a piece reaches the street, a short ramp (a dropped kerb) runs down to it.
+function drawLane(k,pts,closed,layer,rings,avoid=[]){
+  const all=pts,hw=LANE_W/2,y=LANE_Y+layer*0.012,inRing=(p,m)=>rings.some(([x,z,R])=>Math.hypot(p[0]-x,p[1]-z)<R+hw+m);
+  if(!closed&&rings.length){let a=0,e=pts.length;while(e>2&&inRing(pts[e-2],-0.6))e--;while(a<e-2&&inRing(pts[a+1],-0.6))a++;pts=pts.slice(a,e);}
+  const {P}=k,n=pts.length,L=[];
   for(let i=0;i<n;i++){
     const a=pts[closed&&i===0?n-2:Math.max(0,i-1)],b=pts[closed&&i===n-1?1:Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;
     L.push([-dz/l,dx/l]);}
   const at=(i,o)=>[pts[i][0]+L[i][0]*o,pts[i][1]+L[i][1]*o];
   for(let i=0;i<n-1;i++){
     upQuad(P,at(i,-hw),at(i,hw),at(i+1,hw),at(i+1,-hw),y,0x3b3e45);                        // asphalt
+    if(!closed&&(inRing(pts[i],0)||inRing(pts[i+1],0)))continue;                          // (no markings inside a ring)
     for(const s of [-1,1])upQuad(P,at(i,s*(hw-0.35)),at(i,s*(hw-0.2)),at(i+1,s*(hw-0.2)),at(i+1,s*(hw-0.35)),y+0.008,0xd9d9d4);  // edge lines
     if(i%3===0&&i+2<n)upQuad(P,at(i,-0.08),at(i,0.08),at(i+2,0.08),at(i+2,-0.08),y+0.008,0xf2c443);}  // dashed centre line
+  // dropped kerbs: at an end on the lot edge, a ramp 2 m out over the kerb down to the street, widening a little
+  if(!closed)for(const [i,j] of [[0,1],[n-1,n-2]]){const p=pts[i];if(Math.max(Math.abs(p[0]),Math.abs(p[1]))<33.5)continue;
+    const tx=p[0]-pts[j][0],tz=p[1]-pts[j][1],tl=Math.hypot(tx,tz)||1,ox=tx/tl*2.2,oz=tz/tl*2.2,[nx,nz]=L[i],w2=hw+1.3;
+    slopeQuad(P,[[p[0]-nx*hw,y,p[1]-nz*hw],[p[0]+nx*hw,y,p[1]+nz*hw],[p[0]+ox+nx*w2,0.012,p[1]+oz+nz*w2],[p[0]+ox-nx*w2,0.012,p[1]+oz-nz*w2]],0x3b3e45);}
   // lamps every ~28 m along alternate sides, just off the edge
-  for(let i=6,s=1;i<n-4;i+=17,s=-s){const [x,z]=at(i,s*(hw+1));if(Math.abs(x)<31&&Math.abs(z)<31)lamp(k,x,z);}
-  k.lanes.push(pts.map(([x,z])=>[k.ox+x,k.oz+z]));  // for the minimap, and to keep street-side things off it
+  for(let i=6,s=1;i<n-4;i+=17,s=-s){const [x,z]=at(i,s*(hw+1));if(Math.abs(x)<31&&Math.abs(z)<31&&!inRing([x,z],-hw-1.5)&&!(avoid.length&&lanesDist(x,z,avoid)<hw+1.5))lamp(k,x,z);}
+  k.lanes.push(all.map(([x,z])=>[k.ox+x,k.oz+z]));  // for the minimap, and to keep street-side things off it
 }
 // build a layout, turned to a random side (0-3 quarter turns); returns its centre lines and its rings
 function buildLane(k,shape){
   const r=k.r,rot=r()*4|0,turn=([x,z])=>rot===0?[x,z]:rot===1?[-z,x]:rot===2?[-x,-z]:[z,-x],lines=[],rings=[];
-  for(const p of LANE_SHAPES[shape]){
-    if(p.ring){const [x,z]=turn(p.ring),pts=laneRing(x,z,p.ring[2]);drawLane(k,pts,true,0);lines.push(pts);rings.push([x,z,p.ring[2]]);}
-    else{const pts=laneCurve(p.cp.map(turn));drawLane(k,pts,false,LANE_SHAPES[shape].some(q=>q.ring)?1:0);lines.push(pts);}}
+  // rings first, so the pieces that join them know where they are (and the rings keep their lamps off those pieces)
+  const curves=LANE_SHAPES[shape].filter(p=>!p.ring).map(p=>laneCurve(p.cp.map(turn)));
+  for(const p of LANE_SHAPES[shape])if(p.ring){const [x,z]=turn(p.ring),pts=laneRing(x,z,p.ring[2]);drawLane(k,pts,true,0,[],curves);lines.push(pts);rings.push([x,z,p.ring[2]]);}
+  for(const pts of curves){drawLane(k,pts,false,rings.length?1:0,rings);lines.push(pts);}
   return {lines,rings};
 }
 // is a w x d footprint at (x,z) clear of the lane (plus a margin) and inside the block's lot?
