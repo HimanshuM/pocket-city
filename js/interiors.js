@@ -146,7 +146,7 @@ const INTERIORS={
     K.light(-2,-D/2-2,H);K.light(4,-D/2-2,H);
     return {spawn:[0,D/2-1.3],exit:[0,D/2-0.5]};},
   // an office lobby: reception desk, lifts, a waiting area, columns and plants
-  office(K){const {r}=K,W=18,D=14,H=4.5,wall=pick([0xe7eef2,0xf1ebe1,0xdfe3e8],r),flo=pick([0xd8d4cc,0xc4c8cf,0xe8e4dc],r);
+  office(K,door){const {r}=K,W=18,D=14,H=4.5,wall=pick([0xe7eef2,0xf1ebe1,0xdfe3e8],r),flo=pick([0xd8d4cc,0xc4c8cf,0xe8e4dc],r);
     K.floor(-W/2,-D/2,W/2,D/2,flo);K.ceiling(-W/2,-D/2,W/2,D/2,H,0xf4f4f0);
     K.wallX(D/2,-W/2,W/2,H,wall);K.wallX(-D/2,-W/2,W/2,H,wall);K.wallZ(-W/2,-D/2,D/2,H,wall);K.wallZ(W/2,-D/2,D/2,H,wall,[[0.6,1.8,1]]);
     // a meeting room through the side door: a long table with chairs, a screen, a window and a plant
@@ -163,7 +163,8 @@ const INTERIORS={
     K.box(-7,0,2,0.9,0.45,3,pick(FABRIC,r),true);K.box(-7.3,0.45,2,0.25,0.5,3,0x3e3a36);K.box(-5.8,0,2,0.8,0.35,0.8,0x6b4a2f,true);
     for(const [x,z] of [[-8.2,-6.2],[8.2,-6.2],[8.2,6],[-8.2,6]])K.plant(x,z,1.2);
     for(const x of [-5,0,5])for(const z of [-3,3])K.light(x,z,H);
-    return {spawn:[0,D/2-1.3],exit:[0,D/2-0.5]};},
+    const lifts=door.roof?{lift:[3.5*K.fx,-D/2+1.4],liftSpawn:[3.5*K.fx,-D/2+2.4]}:{};  // the lifts go up to the roof
+    return Object.assign({spawn:[0,D/2-1.3],exit:[0,D/2-0.5]},lifts);},
   // an apartment block: an entrance hall with mailboxes and a lift, stairs up to a landing with neighbours' doors,
   // and one flat whose door is open
   apartment(K){const {r}=K,W=10,D=10,H=3.2,UY=H+0.2,TOP=UY+3,wall=pick(WALLS,r),flo=pick([0xbfb6a8,0x9c7550,0xd8cbb5],r);
@@ -330,16 +331,17 @@ function exitInterior(){
     player.x=d.x;player.z=d.z;player.y=groundY(d.x,d.z);player.h=Math.atan2(-d.ox,-d.oz);scene.add(player.man.g);player.man.g.visible=true;player.man.g.position.set(player.x,player.y,player.z);
     cam.yaw=player.h;cam.pitch=0.3;camera.position.set(player.x+d.ox*-4,3,player.z+d.oz*-4);viewScene=scene;carThud(0.06);});
 }
-// Pocket Tower's lift: from the lobby up to the real deck on top of the tower (in the city, so the view is live),
+// The lifts (Pocket Tower and office towers): from the lobby up to the real deck or roof on top of the tower (in the city, so the view is live),
 // and back down to the lobby. On the deck you walk on its floor among its own boxes (player.deck), like indoors.
 function liftUp(){
   fadeSwap(()=>{
-    DECK.door=clearInterior();player.deck=DECK;player.x=DECK.spawn[0];player.z=DECK.spawn[1];player.y=DECK.y;player.vy=0;player.h=Math.PI;
+    const dk=curInt.door.roof||DECK;  // an office tower's roof, or Pocket Tower's deck
+    dk.door=clearInterior();player.deck=dk;player.x=dk.spawn[0];player.z=dk.spawn[1];player.y=dk.y;player.vy=0;player.h=Math.PI;
     scene.add(player.man.g);player.man.g.visible=true;player.man.g.position.set(player.x,player.y,player.z);
     cam.yaw=Math.PI+0.9;cam.pitch=0.25;camera.position.set(player.x+Math.sin(cam.yaw)*5,player.y+2.5,player.z+Math.cos(cam.yaw)*5);viewScene=scene;carThud(0.06);});
 }
-const liftDown=()=>enterInterior(DECK.door,true);
-const nearLift=()=>player.deck?Math.hypot(player.x-DECK.lift[0],player.z-DECK.lift[1])<1.6:
+const liftDown=()=>enterInterior(player.deck.door,true);
+const nearLift=()=>player.deck?Math.hypot(player.x-player.deck.lift[0],player.z-player.deck.lift[1])<1.6:
   !!(curInt&&curInt.lift&&Math.hypot(player.x-curInt.lift[0],player.z-curInt.lift[1])<1.8);
 const nearExit=()=>curInt&&player.y<1&&Math.hypot(player.x-curInt.exit[0],player.z-curInt.exit[1])<1.6;
 // each frame: from the deck, push the fog back; while inside, windows show the sky, and the ceiling lights fill the night-light slots

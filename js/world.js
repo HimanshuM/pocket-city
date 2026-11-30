@@ -41,6 +41,20 @@ function towerDoor(k,px,pz,w,d,floors){
   if(ww>0.8)for(const t of [-1,1]){const c=t*(1.5+ww/2);k.G.box(lx+ox*0.06+(ax?0:c),0.7,lz+oz*0.06+(ax?c:0),ax?0.1:ww,2,ax?ww:0.1,0xe8d9b8);q(c,0.55,0.12,ww+0.2,0.15,0x3e444c);}
   shopAwning(k,lx,lz,ox,oz,aw,2.95,col);shopSign(k,lx,lz,ox,oz,Math.min(fw*0.5,5),3.45,col);
   return dr;}
+// an office tower's roof, reached by the lifts in its lobby: a low wall round the edge, a lift house in one corner
+// (doors facing +z, a lamp, a red warning light), roof machinery in the opposite corner. dr.roof keeps it in world
+// coordinates for walking up there (player.deck), like Pocket Tower's DECK: the floor height, what you bump into,
+// where the lift lets you out and where you press E to go down. (px,pz,w,d: the top level's middle and size; y: its top)
+function officeRoof(k,dr,px,pz,w,d,y){
+  const {P,G}=k,X=k.ox,Z=k.oz,hw=w/2,hd=d/2,b=(x,z,hx,hz,h)=>[X+x-hx,Z+z-hz,X+x+hx,Z+z+hz,y+h];
+  for(const s of [-1,1]){P.box(px,y,pz+s*(hd-0.15),w,1.1,0.3,0xa8a49a);P.box(px+s*(hw-0.15),y,pz,0.3,1.1,d,0xa8a49a);}
+  const lx=px-hw+1.9,lz=pz-hd+1.9,mx=px+hw-1.8,mz=pz+hd-1.8;
+  P.box(lx,y,lz,2.6,3,2.6,0x8a8f99);P.box(lx,y+3,lz,2.9,0.2,2.9,0x6b6f7a);P.box(lx,y,lz+1.32,1.4,2.3,0.06,0xb8bdc4);P.box(lx,y,lz+1.36,0.03,2.3,0.03,0x6b6f7a);
+  G.box(lx,y+2.55,lz+1.36,0.5,0.18,0.06,0xffffff);G.box(lx+1,y+3.2,lz-1,0.4,0.4,0.4,0xff3030);
+  P.box(mx,y,mz,2.2,1.3,2.2,0x9aa1aa);P.box(mx,y+1.3,mz,1.2,0.15,1.2,0x6b6f7a);
+  dr.roof={x:X+px,z:Z+pz,y,spawn:[X+lx,Z+lz+2.4],lift:[X+lx,Z+lz+1.9],
+    boxes:[b(px,pz+hd-0.15,hw,0.15,1.1),b(px,pz-hd+0.15,hw,0.15,1.1),b(px+hw-0.15,pz,0.15,hd,1.1),b(px-hw+0.15,pz,0.15,hd,1.1),b(lx,lz,1.3,1.3,3.2),b(mx,mz,1.1,1.1,1.45)]};
+}
 function bench(k,x,z,alongX){k.P.box(x,0.25,z,alongX?2.4:0.7,0.5,alongX?0.7:2.4,0x8a5a3a);}
 function city(k,dt){
   const {B,P,r}=k,nx=r()<0.5?2:3,nz=r()<0.5?2:3,gap=2.5,pw=(BLD*2-(nx-1)*gap)/nx,pd=(BLD*2-(nz-1)*gap)/nz;
@@ -52,11 +66,12 @@ function city(k,dt){
     // towers are mostly glass or art deco; shorter buildings mix brick, classic, ribbon windows and deco
     const fs=floors>12?pick(['glass','glass','deco','classic'],r):pick(['brick','brick','classic','classic','ribbon','deco'],r);
     const col=fs==='glass'?pick(GLASS_COLS,r):fs==='brick'?pick(BRICK_COLS,r):pick(BCOLS,r);
-    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);towerDoor(k,px,pz,w,d,floors);
-    let top=h+0.65;
+    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);const dr=towerDoor(k,px,pz,w,d,floors);
+    let top=h+0.65,rw=w,rd=d;
     if(floors>9&&r()<0.65){const w2=w*(0.45+r()*0.25),d2=d*(0.45+r()*0.25),f2=Math.max(2,Math.round(floors*(0.25+r()*0.35)));
-      B.box(px,top,pz,w2,f2*3.5,d2,shade(col,1.06),fs);top+=f2*3.5;P.box(px,top,pz,w2+0.3,0.4,d2+0.3,shade(col,0.82));top+=0.4;k.boxes[k.boxes.length-1][4]=top;}
-    if(r()<0.55)P.box(px+(r()-0.5)*w*0.3,top,pz+(r()-0.5)*d*0.3,1.5+r()*2,1.1,1.5+r()*2,0x9aa1aa);
+      B.box(px,top,pz,w2,f2*3.5,d2,shade(col,1.06),fs);top+=f2*3.5;P.box(px,top,pz,w2+0.3,0.4,d2+0.3,shade(col,0.82));top+=0.4;k.boxes[k.boxes.length-1][4]=top;rw=w2;rd=d2;}
+    if(r()<0.55){const ax=px+(r()-0.5)*w*0.3,az=pz+(r()-0.5)*d*0.3,a=1.5+r()*2,c=1.5+r()*2;if(dr.kind!=='office')P.box(ax,top,az,a,1.1,c,0x9aa1aa);}
+    if(dr.kind==='office')officeRoof(k,dr,px,pz,rw,rd,top);  // offices: a roof you can go up to
   }
   for(const t of [-21,-7,7,21]){ if(r()<0.5)tree(k,33,t,0.8); if(r()<0.5)tree(k,-33,t,0.8); if(r()<0.5)tree(k,t,33,0.8); if(r()<0.5)tree(k,t,-33,0.8); }
 }
