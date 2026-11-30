@@ -2,15 +2,39 @@
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
+// the height of a walkable surface at (x,z), or null if it isn't there: a flat area (y), or a flight of stairs (a
+// smooth slope from its bottom edge b to its top t along x or z, raised half a step so your feet sit on the step
+// edges). Indoor floors (js/interiors.js) and outdoor raised areas (ch.raised) both use these.
+function surfH(f,x,z){
+  if(x<f.x0||x>f.x1||z<f.z0||z>f.z1)return null;if(!f.ax)return f.y;
+  const p=f.ax==='x'?x:z,u=clamp((p-f.b)/(f.t-f.b)+0.5/f.n,0,1);return f.y0+(f.y1-f.y0)*u;}
+// the raised areas that might be under (x,z): its block's, plus the railway row's (station platforms reach over the street)
+function raisedAt(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),a=chunks.get(cx+','+cz);
+  const b=cz!==RAIL_CZ&&z>RAIL_Z-12&&z<RAIL_Z?chunks.get(cx+','+RAIL_CZ):null;
+  return b&&b.raised.length?(a&&a.raised.length?a.raised.concat(b.raised):b.raised):a?a.raised:[];}
 // raised (0.2) on blocks and pavements, 0 on roads; in a parkway, the grass also covers the removed streets (pwCover);
-// plus any raised areas a block registered (steps, platforms: ch.raised), where the highest one counts
-const groundY=(x,z)=>{if(z>COAST_Z)return coastY(x,z);const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,c=pwCover(cx,cz);
+// plus raised areas (steps, platforms, stairs: ch.raised). y is the height of your feet: the highest surface at most
+// a step above them counts, so you can walk under a platform as well as on it. Without y (cars, people, tyre marks)
+// only low ones (up to 1.5 m, like steps) count.
+const groundY=(x,z,y)=>{if(z>COAST_Z)return coastY(x,z);const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,c=pwCover(cx,cz);
   let g=c?(lx>c[0]&&lx<c[1]&&lz>c[2]&&lz<c[3]?0.2:0):(Math.abs(lx)<LOT&&Math.abs(lz)<LOT)?0.2:0;
-  const ch=chunks.get(cx+','+cz);if(ch&&ch.raised.length)for(const s of ch.raised)if(x>s[0]&&x<s[2]&&z>s[1]&&z<s[3]&&s[4]>g)g=s[4];
+  const lim=y===undefined?1.5:y+0.5;
+  for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}
   return g;};
+// outdoors, like intBlocked indoors: the side of a flight of stairs, or the edge of a raised area too high to step
+// onto but too low to walk under, blocks you
+function outBlocked(x,z,y){for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h>y+0.5&&(s.ax?s.y0<y+0.5:h<y+2))return true;}return false;}
 // a raised area you walk up onto (a step, a platform): its top is at y. Walking lifts you onto it; cars should be
 // kept off with something solid (bollards), since they'd only climb it too
-function raised(k,lx,lz,hx,hz,y){k.raised.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,y]);}
+function raised(k,lx,lz,hx,hz,y){k.raised.push({x0:k.ox+lx-hx,z0:k.oz+lz-hz,x1:k.ox+lx+hx,z1:k.oz+lz+hz,y});}
+// outdoor stairs (drawn as solid steps down to y0) along x or z: across from c0 to c1, rising from b (y0) to t (y1)
+function stairsOut(k,ax,c0,c1,b,t,y0,y1,col){const n=Math.max(2,Math.round((y1-y0)/0.19)),{P}=k;
+  for(let i=0;i<n;i++){const p0=b+(t-b)*i/n,p1=b+(t-b)*(i+1)/n,m=(p0+p1)/2,l=Math.abs(p1-p0),h=(y1-y0)*(i+1)/n,c=(c0+c1)/2,w=Math.abs(c1-c0),cl=i&1?col:shade(col,0.94);
+    if(ax==='x')P.box(m,y0,c,l,h,w,cl);else P.box(c,y0,m,w,h,l,cl);}
+  k.raised.push(ax==='x'?{x0:k.ox+Math.min(b,t),x1:k.ox+Math.max(b,t),z0:k.oz+Math.min(c0,c1),z1:k.oz+Math.max(c0,c1),ax,b:k.ox+b,t:k.ox+t,y0,y1,n}
+    :{x0:k.ox+Math.min(c0,c1),x1:k.ox+Math.max(c0,c1),z0:k.oz+Math.min(b,t),z1:k.oz+Math.max(b,t),ax,b:k.oz+b,t:k.oz+t,y0,y1,n});}
+// something solid that's up off the ground (a railing on a platform): it only blocks things at its height
+function solidUp(k,lx,lz,hx,hz,top,bottom){k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,top,bottom]);}
 // a short post that stops cars but not people (put them about 1.5 m apart)
 function bollard(k,lx,lz){k.P.box(lx,0.2,lz,0.28,0.85,0.28,0x6b6f7a);k.P.box(lx,1.05,lz,0.34,0.08,0.34,0x3e444c);solid(k,lx,lz,0.14,0.14,1.1);}
 function solid(k,lx,lz,hx,hz,h){k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,h]);}
@@ -182,13 +206,14 @@ function industrial(k){
 function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;return m;}
 function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),G:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],ox,oz,r,type:'city'},P=k.P;
+  const k={B:new GB(),P:new GB(),G:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],ox,oz,r,type:'city'},P=k.P;
   const custom=CUSTOM[key],dist=districtAt(cx,cz),coast=!custom&&(dist==='shore'||dist==='sea'),pw=!custom&&!coast&&parkwayAt(cx,cz);
   if(!coast&&!pw){  // the raised lot and its curbs
     P.box(0,0,0,LOT*2,0.2,LOT*2,0xb9b2a5);
     P.box(0,0,LOT-0.15,LOT*2,0.24,0.3,0x8f897e);P.box(0,0,-LOT+0.15,LOT*2,0.24,0.3,0x8f897e);
     P.box(LOT-0.15,0,0,0.3,0.24,LOT*2,0x8f897e);P.box(-LOT+0.15,0,0,0.3,0.24,LOT*2,0x8f897e);}
   if(custom){k.type='custom';custom(k);}
+  else if(cz===RAIL_CZ&&isStation(cx))stationBlock(k,cx);  // a railway station (js/rail.js)
   else if(pw)parkwayBlock(k,cx,cz,pw);  // part of a parkway (js/parkway.js)
   else if(dist==='shore')shore(k,cx);
   else if(dist==='sea')k.type='sea';
@@ -196,12 +221,12 @@ function makeChunk(cx,cz){
   else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=1+3.2*Math.exp(-Math.hypot(ox,oz)/240);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
-  if(cz===RAIL_CZ)railBlock(k);  // the railway viaduct along this block's north street (js/rail.js)
+  if(cz===RAIL_CZ)railBlock(k,isStation(cx));  // the railway viaduct along this block's north street (js/rail.js)
   if(!coast&&!pw)for(const sx of [-1,1])for(const sz of [-1,1]){lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false)].filter(Boolean);
   meshes.forEach(m=>grp.add(m));scene.add(grp);
-  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,lanes:k.lanes,doors:k.doors,raised:k.raised,type:k.type,peds:!coast&&!pw,cover:k.cover};
+  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,type:k.type,peds:!coast&&!pw,cover:k.cover};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}
   if(!custom&&!coast&&!pw) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*35+(sx?0:al),z=oz+sz*35+(sz?0:al);

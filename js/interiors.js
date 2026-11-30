@@ -285,11 +285,7 @@ const INTERIORS={
     return {spawn:[0,D/2-1.6],exit:[0,D/2-0.6],lift:[0,-D/2+1.5],liftSpawn:[0,-D/2+2.6]};}};
 
 /* ---- floors and stairs: where you stand indoors ---- */
-// the height of a walkable surface at (x,z), or null if it isn't there: an upper floor, or a flight of stairs (a
-// smooth slope from its bottom edge to its top, raised half a step so your feet sit on the step edges)
-function surfH(f,x,z){
-  if(x<f.x0||x>f.x1||z<f.z0||z>f.z1)return null;if(!f.ax)return f.y;
-  const p=f.ax==='x'?x:z,u=clamp((p-f.b)/(f.t-f.b)+0.5/f.n,0,1);return f.y0+(f.y1-f.y0)*u;}
+// (surfH, the height of a walkable surface at a point, is in js/world.js: outdoor raised areas use it too)
 // the floor under someone whose feet are at y: the highest surface at most a step (0.5 m) above them (ground is 0)
 function intFloor(ins,x,z,y){let g=0;for(const f of ins.surfs){const h=surfH(f,x,z);if(h!==null&&h<=y+0.5&&h>g)g=h;}return g;}
 // a surface too high to step onto but too low to walk under (the side of the stairs, the edge of an upper floor) blocks you

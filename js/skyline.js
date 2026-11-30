@@ -28,6 +28,7 @@ camera.far=1300;camera.updateProjectionMatrix();  // far enough to see the outer
 // the boxes standing in for one block (local coordinates from its centre); k = a block's own random numbers
 function farBlock(cx,cz,add){
   const key=cx+','+cz,dist=districtAt(cx,cz),r=rng(hash2(cx*3+11,cz*5-7));
+  if(cz===RAIL_CZ&&isStation(cx)){add(0,0,-19,24,12.5,22);add(0,8.6,-HALF,64,4,15);}
   if(cz===RAIL_CZ){add(0,7.4,-HALF,CH,1.7,8.2);for(const x of [-24,8])add(x,0,-HALF,1.2,7.4,1.2);}  // the railway viaduct
   if(key==='1,-1'){  // Pocket Tower
     let y=0.2;for(const [w,f] of TOWER_TIERS){add(0,y,0,w,f*3.5,w);y+=f*3.5+0.5;}

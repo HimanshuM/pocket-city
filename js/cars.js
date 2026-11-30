@@ -135,7 +135,7 @@ function oncomingClear(c,len){
   const busy=(x,z)=>{const rx=x-ox,rz=z-oz,a=rx*dx+rz*dz;return a>-4&&a<len&&Math.abs(rx*dz-rz*dx)<1.6;};  // 1.6 m: in that lane, not parked at its kerb
   for(const o of traffic)if(o!==c&&busy(o.obj.position.x,o.obj.position.z))return false;
   for(const o of freeCars)if(busy(o.obj.position.x,o.obj.position.z))return false;
-  const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):busy(player.x,player.z));
+  const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):player.y<3&&busy(player.x,player.z));
 }
 const _near=[],_ppl=[],_cross=[],_pa={x:0,z:0};
 // are you (or your car) stopped right behind a traffic car, i.e. just part of a queue?
@@ -165,7 +165,7 @@ function updateTraffic(dt,F){
     // of our front bumper. Traffic never drives through traffic, except a car stuck inside a junction behind other
     // traffic (gridlock, once we've been stuck 3.5 s). A car held up by you or a parked car is never driven through.
     const near=_near;near.length=0;const close=o=>Math.abs(o.obj.position.x-q.x)<22&&Math.abs(o.obj.position.z-q.z)<22;
-    if(pc)near.push('you',pc);else near.push('you',null);
+    if(pc)near.push('you',pc);else if(player.y<3&&!player.inside&&!player.deck)near.push('you',null);  // (not you up on a platform or roof)
     for(const o of freeCars)if(close(o))near.push('parked',o);
     for(const o of traffic)if(o!==c&&close(o)&&(c.ignore<=0||o.mode!=='turn'||o.bk!=='car'))near.push(o,o);
     const ppl=_ppl;ppl.length=0;for(const g of _cross)if(Math.abs(g.x-q.x)<22&&Math.abs(g.z-q.z)<22)ppl.push(g);

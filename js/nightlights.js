@@ -112,11 +112,12 @@ function updateNightLights(){
       U.nlD.value[n].set(-s*0.99,-0.12,-co*0.99,0.74);U.nlC.value[n].copy(HEAD_COL).multiplyScalar(3.6*k);n++;}
     // street lamps: a wide cone pointing down from the lamp head
     _cand.length=0;
-    for(const ch of chunks.values())for(let i=0;i<ch.lamps.length;i+=2){const x=ch.lamps[i],z=ch.lamps[i+1];_cand.push([Math.hypot(x-fx,z-fz),x,z]);}
+    for(const ch of chunks.values()){for(let i=0;i<ch.lamps.length;i+=2){const x=ch.lamps[i],z=ch.lamps[i+1];_cand.push([Math.hypot(x-fx,z-fz),x,z,6,15,1]);}
+      for(let i=0;i<ch.hlamps.length;i+=5){const x=ch.hlamps[i],z=ch.hlamps[i+2];_cand.push([Math.hypot(x-fx,z-fz),x,z,ch.hlamps[i+1],ch.hlamps[i+3],ch.hlamps[i+4]]);}}  // (lights up on stations etc.: x, y, z, reach, strength)
     _cand.sort((a,b)=>a[0]-b[0]);
     const slots=maxN-n,lampFar=_cand.length>slots?_cand[slots][0]:1e9;
-    for(let i=0;i<Math.min(slots,_cand.length);i++){const [d,x,z]=_cand[i],k=on*clamp((lampFar-d)/18,0,1);if(k<=0)continue;
-      U.nlP.value[n].set(x,6,z,15);U.nlD.value[n].set(0,-1,0,0.05);U.nlC.value[n].copy(LAMP_COL).multiplyScalar(1.7*k);n++;}
+    for(let i=0;i<Math.min(slots,_cand.length);i++){const [d,x,z,y,reach,str]=_cand[i],k=on*str*clamp((lampFar-d)/18,0,1);if(k<=0)continue;
+      U.nlP.value[n].set(x,y,z,reach);U.nlD.value[n].set(0,-1,0,0.05);U.nlC.value[n].copy(LAMP_COL).multiplyScalar(1.7*k);n++;}
     // halos: every lamp head, the traffic signals, and the head and tail lights of moving traffic (and yours)
     for(const ch of chunks.values()){
       for(let i=0;i<ch.lamps.length;i+=2)halo(ch.lamps[i],6.15,ch.lamps[i+1],5,0.72*on,0.58*on,0.36*on);
