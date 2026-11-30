@@ -228,7 +228,8 @@ function shipDecks(P,G,GL,boxes,surfs,ceils,lamps,r,man,funnel){
     boxes.push([Math.min(x0,x1),z-0.45,Math.max(x0,x1),z+0.45,B+1,B-0.1]);}}
   light(0,C-0.12,-24);
   // cabins either side of the corridor (forward and aft of the gallery round the stairwell), each with its door open
-  carpet(-2.2,-14,2.2,33,B,0x7a2f3f);carpet(-W2,-1,W2,13,B,0x7a2f3f);
+  carpet(-2.2,-14,2.2,-1,B,0x7a2f3f);carpet(-2.2,13,2.2,33,B,0x7a2f3f);
+  for(const [x0,z0,x1,z1] of [[-W2,-1,W2,1],[-W2,11,W2,13],[-W2,1,-1.6,11],[1.6,1,W2,11]])carpet(x0,z0,x1,z1,B,0x7a2f3f);  // (not over the stairwell)
   const cabins=(z0,z1,n)=>{for(const s of [-1,1]){const L=(z1-z0)/n,gaps=[];
     for(let i=0;i<n;i++){const za=z0+i*L,zm=za+L/2;gaps.push([zm-0.6,zm+0.6]);if(i)wall('x',za,s>0?2.2:-W2,s>0?W2:-2.2,B,3,[],false,PAN);
       carpet(s>0?2.3:-W2,za,s>0?W2:-2.3,za+L,B+0.01,0x5a7f9a);solid(s*5.9,B,zm,2.6,0.55,2.2,0xf4f1ea);P.box(s*7.05,B+0.55,zm,0.5,0.3,1.8,0xffffff);
