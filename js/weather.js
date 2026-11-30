@@ -43,7 +43,7 @@ void main(){
   float c=t*(1.4+h1(seed*7.3))+seed*10.0,ph=fract(c),id=floor(c)+seed*131.0;
   vec2 p=camP.xz+(vec2(h1(id),h1(id+17.1))-0.5)*36.0;
   vec2 l=mod(p,80.0)-40.0;float y=(abs(l.x)<${LOT}.0&&abs(l.y)<${LOT}.0)?0.2:0.0;
-  if(p.y>${COAST_Z}.0)y=-50.0;
+  if(p.y>${COAST_Z}.0&&p.y<${FAR_Z}.0)y=-50.0;
   float sz=0.06+ph*0.3;
   vUv=position.xz;vPh=ph;
   vA=amt*(1.0-smoothstep(10.0,18.0,distance(p,camP.xz)))*step(h1(id+5.0),amt);  // fewer splashes in light rain

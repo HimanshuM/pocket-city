@@ -1,13 +1,14 @@
 /* ---------- HUD and minimap ---------- */
 const map=$('map'),mg=map.getContext('2d');
-const MAP_COLS={park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',railland:'#8fbf72',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
+const MAP_COLS={oldtown:'#e3c29b',park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',railland:'#8fbf72',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
 function drawMap(F){
   sizeMap();const W=map.width,sc=W/240;mg.setTransform(1,0,0,1,0,0);mg.fillStyle='#2f3238';mg.fillRect(0,0,W,W);
   mg.translate(W/2,W/2);mg.rotate(cam.yaw);mg.scale(sc,sc);mg.translate(-F.x,-F.z);
   for(const ch of chunks.values()){const x0=ch.cx*CH+ROADW,z0=ch.cz*CH+ROADW;if(Math.abs(x0+LOT-F.x)>220||Math.abs(z0+LOT-F.z)>220)continue;
     if(ch.type==='sea'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,CH);continue;}
-    if(ch.type==='beach'||ch.type==='promenade'){const wl=ch.type==='beach'?34:18;  // land, then sea from the waterline
+    if(ch.type==='harbour'||ch.type==='waterfront'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,HALF-26);mg.fillStyle='#d8cdb8';mg.fillRect(ch.cx*CH,ch.cz*CH+HALF-26,CH,26+LOT);}  // Port Amber's quay
+    else if(ch.type==='beach'||ch.type==='promenade'){const wl=ch.type==='beach'?34:18;  // land, then sea from the waterline
       mg.fillStyle=ch.type==='beach'?'#e9d7a6':'#d8cdb8';mg.fillRect(ch.cx*CH,z0,CH,wl-ROADW);mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH+wl,CH,CH-wl);}
     else if(ch.cover){const [a,b,c,d]=ch.cover,ox=ch.cx*CH+HALF,oz=ch.cz*CH+HALF;mg.fillStyle=MAP_COLS[ch.type]||MAP_COLS.parkway;mg.fillRect(ox+a,oz+c,b-a,d-c);}  // parkway: grass over the removed streets
     else{mg.fillStyle=MAP_COLS[ch.type]||'#bdb5a6';mg.fillRect(x0,z0,LOT*2,LOT*2);}
@@ -57,6 +58,7 @@ function drawMap(F){
 function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+  {const nm=player.z>FAR_Z-1500?'Port Amber':'Pocket City';if($('brand').textContent!==nm)$('brand').textContent=nm;}  // which city you're in (the sea's halfway point divides them)
   $('mode').textContent=player.bus?'Bus '+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.train?'Train · '+(ride.t.wait>0?'at '+ride.t.atName:'next: '+ride.t.nextName):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';

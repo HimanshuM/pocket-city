@@ -3,12 +3,18 @@
 A list of things we could add to the world, so they're easy to come back to. Nothing here is promised or
 planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when it's done.
 
+## Port Amber and getting there (in progress)
+- [x] Port Amber, a second city across the sea (out of sight, ~3.2 km south): old town, quay, warm colours.
+- [ ] Cruise terminals: a quay with a terminal building in each city.
+- [ ] Two cruise ships on a timetable (~4 min crossing) that you can board, walk around and ride across.
+- [ ] People on Port Amber's quay; a landmark or two there (a church square, a lighthouse).
+- [ ] Airport (with flights between the two cities).
+
 ## New places to visit
 - [ ] **More on the pier:** people strolling and queuing, more rides (bumper cars, a small roller coaster),
       fireworks at night.
 - [ ] **A river through the city:** bridges for cars and the railway, riverside walks, boats drifting along.
 - [ ] **Harbour with boats you can drive:** a marina, a ferry crossing back and forth, a lighthouse on a breakwater.
-- [ ] **Airport:** a runway with planes taking off and landing overhead, and a terminal.
 - [ ] **Hills:** a hilly district with winding roads, a lookout point and roads to jump off (a big change: the
       ground is flat everywhere today).
 

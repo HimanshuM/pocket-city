@@ -45,13 +45,13 @@ function setupBusLines(){
     for(let k=0;k<c.length;k++){const a=c[k],b=c[(k+1)%c.length],dx=Math.sign(b[0]-a[0]),dz=Math.sign(b[1]-a[1]),p=a.slice();
       while(p[0]!==b[0]||p[1]!==b[1]){nodes.push(p.slice());p[0]+=dx;p[1]+=dz;}}
     L.nodes=nodes;L.dirs=nodes.map((p,i)=>{const q=nodes[(i+1)%nodes.length];return [q[0]-p[0],q[1]-p[1]];});
-    L.ok=L.dirs.every((d,i)=>roadOpen(nodes[i],d)&&Math.max(nodes[i][1],nodes[i][1]+d[1])<=COAST_CZ);
+    L.ok=L.dirs.every((d,i)=>roadOpen(nodes[i],d)&&roadRowOk(nodes[i][1],nodes[i][1]+d[1]));
     if(!L.ok)console.warn('bus line '+L.name+' crosses a closed street');
     L.stopAt={};L.stops=[];
     // every other street, skipping a street another line already stops on (same side) and blocks without a pavement
     for(let i=0,next=0;i<nodes.length;i++){if(i<next)continue;const [nx,nz]=nodes[i],[dx,dz]=L.dirs[i],rx=-dz,rz=dx,a=6+BUS_STOP_S,X=nx*CH+dx*a,Z=nz*CH+dz*a;
       const bcx=Math.floor((X+rx*8.6)/CH),bcz=Math.floor((Z+rz*8.6)/CH);
-      if(BUS_STOPS.some(o=>o.node[0]===nx&&o.node[1]===nz&&o.d[0]===dx&&o.d[1]===dz)||parkwayAt(bcx,bcz)||yardAt(bcx,bcz)||bcz>=COAST_CZ)continue;
+      if(BUS_STOPS.some(o=>o.node[0]===nx&&o.node[1]===nz&&o.d[0]===dx&&o.d[1]===dz)||parkwayAt(bcx,bcz)||yardAt(bcx,bcz)||bcz>=COAST_CZ&&bcz<=FAR_CZ)continue;
       next=i+2;
       const st={line:L,i,node:nodes[i],d:L.dirs[i],s:BUS_STOP_S,x:X+rx*4.5,z:Z+rz*4.5,door:[X+dx*4.35+rx*5.9,Z+dz*4.35+rz*5.9],
         shelter:[X+dx*4.4+rx*8.6,Z+dz*4.4+rz*8.6],wait:[X+dx*4.4+rx*7.3,Z+dz*4.4+rz*7.3],along:[dx,dz],out:[-rx,-rz],face:Math.atan2(rx,rz)};

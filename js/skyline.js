@@ -40,12 +40,14 @@ function farBlock(cx,cz,add){
   if(key==='0,1'){add(0,0,6,44,17.7,20);return;}  // your home
   if(key==='-1,0'){add(0,0,0,30,14,22);add(0,14,0,10,8,10);return;}  // City Hall
   if(key==='0,0'||dist==='shore'||dist==='sea')return;
+  if(dist==='quay'){if(quayType(cx)==='harbour')add((r()-0.5)*40,0,10,9,5.7,6);return;}  // Port Amber's quay: a hut at most
+  if(dist==='oldtown'){for(const s of [-1,1]){for(const t of [-20,0,20]){add(t,0,s*24.5,20,7+r()*7,11);add(s*24.5,0,t*0.63,11,7+r()*7,12.6);}}return;}  // terraces round a courtyard
   if(parkwayAt(cx,cz)){for(let i=0;i<3;i++)add((r()-0.5)*50,0,(r()-0.5)*50,9+r()*4,4+r()*5,9+r()*4);return;}  // parkways: a few low houses
   if(dist==='residential'){const n=4+(r()*3|0);for(let i=0;i<n;i++)add((r()-0.5)*50,0,(r()-0.5)*50,8+r()*5,4+r()*4,8+r()*5);return;}
   if(dist==='industrial'){add((r()-0.5)*20,0,(r()-0.5)*20,30+r()*10,9+r()*5,22+r()*8);if(r()<0.6)add((r()-0.5)*50,0,(r()-0.5)*50,3,22+r()*10,3);return;}
   if(r()<0.13)return;  // a park
   // city and downtown: a 2-3 x 2-3 grid of towers, taller near the centre of the map
-  const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,ht=1+3.2*Math.exp(-Math.hypot(ox,oz)/240),nx=r()<0.5?2:3,nz=r()<0.5?2:3,pw=(BLD*2-(nx-1)*2.5)/nx,pd=(BLD*2-(nz-1)*2.5)/nz;
+  const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,ht=cityHt(ox,oz),nx=r()<0.5?2:3,nz=r()<0.5?2:3,pw=(BLD*2-(nx-1)*2.5)/nx,pd=(BLD*2-(nz-1)*2.5)/nz;
   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){if(r()<0.15)continue;
     const floors=Math.max(2,Math.round((2+r()*5)*ht*(0.55+r()*0.9))),w=pw-0.5-r()*2.5,d=pd-0.5-r()*2.5,px=-BLD+pw/2+i*(pw+2.5),pz=-BLD+pd/2+j*(pd+2.5);
     add(px,0,pz,w,floors*3.5,d);

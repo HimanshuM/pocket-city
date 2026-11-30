@@ -49,7 +49,7 @@ const pathOut=s=>{const side=Math.floor(s/64)%4;return side===0?[0,-1]:side===1?
 // how busy a block's pavements are: downtown is crowded, the suburbs and industry quiet, the seafront busy by day
 function pedWeight(ch){
   if(ch.cz===COAST_CZ)return 0.85*(1-0.8*night);
-  if(!ch.peds)return 0;const d=districtAt(ch.cx,ch.cz);return d==='downtown'?1:d==='city'?0.5:d==='residential'?0.25:0.12;}
+  if(!ch.peds)return 0;const d=districtAt(ch.cx,ch.cz);return d==='downtown'?1:d==='oldtown'?0.8:d==='city'?0.5:d==='residential'?0.25:0.12;}
 // on the shore, people walk straight lines along x (local z), continuing into the next shore block when it has the
 // same kind of path: 'walk' the paved walkway (every shore block), 'prom' the sea side of a promenade, 'sand' the
 // beach near the waterline. The lines dodge the palms, lamps, benches and umbrellas.

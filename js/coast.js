@@ -65,14 +65,15 @@ function makeWaterTex(){
   for(let i=0;i<420;i++){const v=r()<0.5?'rgba(255,255,255,.9)':'rgba(170,200,215,.55)';g.fillStyle=v;g.fillRect(r()*256,r()*256,6+r()*22,2);}
   return canvasTex(c);
 }
-const waterTex=makeWaterTex();waterTex.repeat.set(100,50);
-const water=new THREE.Mesh(new THREE.PlaneGeometry(1600,800),new THREE.MeshPhongMaterial({color:0x2b7ea8,specular:0x9fc4d6,shininess:70,map:waterTex}));
+const waterTex=makeWaterTex();waterTex.repeat.set(100,100);
+const water=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),new THREE.MeshPhongMaterial({color:0x2b7ea8,specular:0x9fc4d6,shininess:70,map:waterTex}));
 water.rotation.x=-Math.PI/2;water.receiveShadow=true;scene.add(water);
-// hide the city's road-textured ground plane over the sea
+// hide the city's road-textured ground plane over the sea (between the two cities: hidden only where it's past both planes)
 renderer.localClippingEnabled=true;
-groundMat.clippingPlanes=[new THREE.Plane(new THREE.Vector3(0,0,-1),COAST_Z)];
+groundMat.clippingPlanes=[new THREE.Plane(new THREE.Vector3(0,0,-1),COAST_Z),new THREE.Plane(new THREE.Vector3(0,0,1),-FAR_Z)];groundMat.clipIntersection=true;
 function updateWater(dt,F){
-  water.position.set(Math.round(F.x/CH)*CH,SEA_Y,COAST_Z+400);
+  // (it follows you out to sea, but never past either shore: from one city you can't see the other)
+  water.position.set(Math.round(F.x/CH)*CH,SEA_Y,clamp(Math.round(F.z/CH)*CH,COAST_Z+800,FAR_Z-800));
   waterTex.offset.x+=dt*0.004;waterTex.offset.y+=dt*0.0025;
   // the sea only shines with sunlight: a flat plane would turn the moon's reflection into a glowing blob
   water.material.specular.setHex(0x9fc4d6).multiplyScalar(1-night);

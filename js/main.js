@@ -15,7 +15,10 @@ for(let i=0;i<OPT.crowd;i++)addPed();
 initTrains(focus());initBuses();
 player.man.g.position.set(player.x,player.y,player.z);
 camera.position.set(player.x,4,player.z+7);
-window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,saveGame,trains};
+window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,saveGame,trains,
+  // jump somewhere on foot (for testing): goTo(x, z), or portAmber() for the city across the sea
+  goTo(x,z){if(player.car||player.inside||player.train||player.bus||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
+  portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);}};
 let last=performance.now(),frame=0;
 function loop(now){
   requestAnimationFrame(loop);

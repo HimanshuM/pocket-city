@@ -11,6 +11,12 @@ if (!window.THREE) {
 /* ---------- world constants ---------- */
 const CH = 80, HALF = 40, ROADW = 6, LOT = 34, BLD = 30;  // chunk size, road half-width, lot half-size, building zone
 const COAST_CZ = 4, COAST_Z = COAST_CZ*CH + HALF - LOT;  // shore block row (seaside road along its north edge); shore surfaces start at z = COAST_Z
+// Port Amber, the city across the sea (js/port.js): block row FAR_CZ is its quay (its seaside road along the row's
+// south edge), and the land goes on south from there. The sea is everything between COAST_Z and FAR_Z (the quay edge).
+const FAR_CZ = 44, FAR_Z = FAR_CZ*CH + HALF - 26;
+const atSea=z=>z>COAST_Z&&z<FAR_Z;
+// is the street between node rows a and b on land (not running into the sea)?
+const roadRowOk=(a,b)=>Math.max(a,b)<=COAST_CZ||Math.min(a,b)>=FAR_CZ+1;
 // the player's settings (the screen is in js/settings.js): read here, because some are needed while the game loads.
 // PRESETS are the Low / Medium / High starting points; OPT is what's in use (saved in localStorage)
 const SETTINGS_KEY='pocketCity.settings';
@@ -35,6 +41,10 @@ const AWN=[0xe8483c,0x2f8f83,0xf2b33d,0x3f6fd9,0xffffff];
 const GREENS=[0x5c9e48,0x4f8f3f,0x6aab4f,0x7cb85a];
 const GLASS_COLS=[0xc4d6e6,0xb3c9da,0xd2dce6,0xbcc8d2,0xa8bfd0,0xd6dde3], BRICK_COLS=[0xc0705a,0xb5604a,0xa85a48,0xc98a6a,0x9c5c4c,0xd09a7a];
 const HOUSE_COLS=[0xf3e7d3,0xe9c9a8,0xcfe0e8,0xf1d6d6,0xd8e4c8,0xf5e1a4,0xe0d4ec,0xfbf8f2], ROOF_COLS=[0x9c4a3a,0x6e4b3a,0x4a5563,0x7a3f3f,0x5b6b4a];
+// Port Amber's warm colours: whitewash, ochre, apricot, salmon, pale blue, and terracotta roofs
+const WARM_COLS=[0xfbf4e6,0xf6cf6e,0xf0a860,0xec8f72,0xf9e08e,0xe07a58,0xa8dcc4,0x9cc8ec,0xf3aeb0,0xfff6e8], TERRA_COLS=[0xb5532f,0xc0643a,0xa8492c,0x9c5236,0xb8603e];
+// the palettes block generators pick from: makeChunk switches them for the block it's building
+let HOUSE_PAL=HOUSE_COLS, ROOF_PAL=ROOF_COLS, B_PAL=BCOLS;
 const IND_COLS=[0x9aa3ab,0xb7a58a,0x7d8a96,0xa15c3e,0xc9c3b6], CONT_COLS=[0xc0392b,0x2e6da4,0x3f8f5a,0xd98e04,0x8e44ad,0x7f8c8d];
 const CAR_COLS=[0xd94141,0x3f7fd9,0xf2f2f2,0x2b2d33,0xf2b33d,0x3fae6a,0x8a5cd6,0xa7b1bc,0xe86f2d,0x1f4d7a];
 const SKINS=[0xf1c9a5,0xd9a77e,0xa87554,0x7a4f35,0xe8b996], HAIRS=[0x2b1d14,0x5a3a22,0x111111,0xc9a15a,0x8a8a8a];
