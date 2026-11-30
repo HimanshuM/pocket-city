@@ -47,6 +47,9 @@ function yardBlock(k){
   const steps=(ax,c0,c1,b,t,y0,y1,col)=>{const along=(b+t)/2;
     for(let s=Math.floor(c0/CH)*CH;s<c1;s+=CH){const p=Math.max(c0,s),q=Math.min(c1,s+CH);if(q-p<0.3)continue;const m=(p+q)/2;
       if(ax==='x'?mine(along,m):mine(m,along)){const ox=k.ox,oz=k.oz;ax==='x'?stairsOut(k,'x',p-oz,q-oz,b-ox,t-ox,y0,y1,col):stairsOut(k,'z',p-ox,q-ox,b-oz,t-oz,y0,y1,col);}}};
+  // a plain shed wall (no windows) from (x0,z0) to (x1,z1), h tall: sheet cladding with an upright rib every 4 m
+  const shedWall=(x0,z0,x1,z1,h,col)=>{const ax=z0===z1,len=Math.abs(ax?x1-x0:z1-z0),x=(x0+x1)/2,z=(z0+z1)/2,n=Math.round(len/4);
+    box('P',x,0.2,z,ax?len:0.5,h,ax?0.5:len,col);for(let i=0;i<=n;i++){const t=-len/2+i*len/n;box('P',ax?x+t:x,0.2,ax?z:z+t,ax?0.3:0.8,h,ax?0.8:0.3,shade(col,0.85));}};
   // a parked wagon or coach on a siding, centred at (x,z) along x (ax) or z; returns its length
   const wagon=(x,z,ax,kind,col)=>{const L=kind==='coach'?14:kind==='tank'?11:13,b=(dx,y,dz,sl,sy,sw,c,g='P')=>box(g,x+(ax?dx:dz),0.57+y,z+(ax?dz:dx),ax?sl:sw,sy,ax?sw:sl,c);
     for(const e of [-1,1])b(e*(L/2-2.4),-0.3,0,2.4,0.7,2.2,0x2b2d33);b(0,0.4,0,L-0.6,0.4,2.6,0x3e3a36);
@@ -82,8 +85,8 @@ function yardBlock(k){
   parked(false,708,112,200,['tank','box']);parked(false,703,104,190,['flat','flat','box']);parked(false,698,104,195,['coach']);
   parked(false,693,112,160,['coach']);parked(false,688,108,150,['coach']);
   // the depot shed (x 679.5-696.5, z 104-166): brick sides, an end wall, open toward the ladder, lights inside
-  for(const x of [679.5,696.5]){box('B',x,0.2,135,0.5,8,62,BRICK,'brick');wall(x-0.25,104,x+0.25,166,8.2);}
-  box('B',688,0.2,104,17.5,8,0.5,BRICK,'brick');box('P',688,8.2,135,18.4,0.5,63,0x5a6068);box('P',688,8.7,135,4,0.6,58,0x9fc3d8);
+  for(const x of [679.5,696.5]){shedWall(x,104,x,166,8,0x8f6a55);wall(x-0.25,104,x+0.25,166,8.2);}
+  shedWall(679.5,104,696.5,104,8,0x8f6a55);box('P',688,8.2,135,18.4,0.5,63,0x5a6068);under(688,135,18.4,63,8.2,0x6b6f7a);box('P',688,8.7,135,4,0.6,58,0x9fc3d8);
   for(const z of [112,128,144,160])hl(688,7,z,10,0.35);
   // east, off the westbound main line: five carriage sidings with parked trains
   track(line(776,238.1,806,204),0.21);
@@ -93,12 +96,13 @@ function yardBlock(k){
   track(line(776,241.9,806,276),0.21);
   for(const z of [250,256,262,268,274]){const x0=776+(z-241.9)*30/34.1;track(line(x0,z,868,z));buffers(868.4,z,true,1);}
   parked(true,256,795,866,['flat','tank','box']);parked(true,268,806,866,['flat','flat','tank']);parked(true,274,812,850,['box']);
-  box('B',825,0.2,296,70,7,22,0xb7a58a,'ribbon');box('P',825,7.2,296,71,0.5,23,0x6b6f7a);
+  box('P',825,0.2,296,70,7,22,0xb7a58a);for(let x=792;x<=858;x+=6)box('P',x,0.2,296,0.4,7,22.4,0x9c8d73);box('P',800,0.2,284.9,6,4.5,0.1,0x5a5f68);box('P',836,0.2,284.9,6,4.5,0.1,0x5a5f68);  // (loading doors)
+  box('P',825,7.2,296,71,0.5,23,0x6b6f7a);
   // north-east: the maintenance depot, a big hall with four tracks in, fed by a lead off the northbound track
   track([...line(NS_E,178,745,160),...line(745,160,762,150).slice(1)],0.21);
   for(const z of [116,126,136,146]){track([...line(762,150,775,z),...line(775,z,856,z).slice(1)]);buffers(856.4,z,true,1);}
-  for(const z of [111,151]){box('B',816,0.2,z,92,10,0.6,0x8a9098,'ribbon');wall(770,z-0.3,862,z+0.3,10.2);}
-  box('B',862,0.2,131,0.6,10,40.6,0x8a9098,'ribbon');box('P',816,10.2,131,94,0.5,42,0x5a6068);
+  for(const z of [111,151]){shedWall(770,z,862,z,10,0x8a9098);wall(770,z-0.3,862,z+0.3,10.2);}
+  shedWall(862,111,862,151,10,0x8a9098);box('P',816,10.2,131,94,0.5,42,0x5a6068);under(816,131,94,42,10.2,0x6b6f7a);
   for(const x of [786,806,826,846]){box('P',x,10.7,131,6,0.8,36,0x9fc3d8);hl(x,9,126,12,0.35);hl(x,9,140,12,0.35);}
   box('P',771,7.2,131,0.6,3,41,0x8a9098);  // (over the doorways)
   parked(true,126,790,855,['coach']);parked(true,146,800,855,['coach']);
