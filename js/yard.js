@@ -25,6 +25,8 @@ function yardBlock(k){
   const clip=(x0,z0,x1,z1)=>{const a=Math.max(x0,X0),b=Math.min(x1,X1),c=Math.max(z0,Z0),d=Math.min(z1,Z1);return a<b&&c<d?[a,c,b,d]:null;};
   const flat=(x0,z0,x1,z1,y)=>{const c=clip(x0,z0,x1,z1);if(c)k.raised.push({x0:c[0],z0:c[1],x1:c[2],z1:c[3],y});};
   const wall=(x0,z0,x1,z1,top,bot=0)=>{const c=clip(x0,z0,x1,z1);if(c)k.boxes.push([c[0],c[1],c[2],c[3],top,bot]);};
+  // the underside of a roof or deck (boxes have no bottom face, so roofs you stand under need one)
+  const under=(x,z,sx,sz,y,col)=>{if(mine(x,z))downQuad(k.P,x-sx/2-k.ox,z-sz/2-k.oz,x+sx/2-k.ox,z+sz/2-k.oz,y,col);};
   const hl=(x,y,z,reach,str)=>{if(mine(x,z))k.hlamps.push(x,y,z,reach,str);};
   const lampAt=(x,z)=>{if(mine(x,z))lamp(k,x-k.ox,z-k.oz);};
   // a straight line cut into short pieces (so each block draws its own share), and an arc
@@ -121,7 +123,7 @@ function yardBlock(k){
     box('P',(PX0+PX1)/2,0.2,zm,PX1-PX0,PY-0.2,z1-z0,STONE);flat(PX0,z0,PX1,z1,PY);
     box('P',(PX0+PX1)/2,PY,edge+io*0.25,PX1-PX0,0.012,0.3,0xf2c443);wall(PX0,edge-0.05,PX1,edge+0.05,PY+1.6,PY);
     const zp=zm+io*1.3;for(const x of [672,684,696,708]){box('P',x,PY,zp,0.25,3,0.25,DARK);wall(x-0.15,zp-0.15,x+0.15,zp+0.15,PY+3,PY);}
-    box('P',690,PY+3,zm,44,0.25,4.8,DARK);for(let x=672;x<=708;x+=7.2){box('G',x,PY+2.9,zm,3,0.1,0.35,0xffffff);hl(x,PY+2.8,zm,8,0.4);}
+    box('P',690,PY+3,zm,44,0.25,4.8,DARK);under(690,zm,44,4.8,PY+3,0x5a6068);for(let x=672;x<=708;x+=7.2){box('G',x,PY+2.9,zm,3,0.1,0.35,0xffffff);hl(x,PY+2.8,zm,8,0.4);}
     for(const x of [678,690,702]){box('P',x,PY,zm+io*1.4,2,0.45,0.55,0x8a5a3a);wall(x-1,zm+io*1.4-0.28,x+1,zm+io*1.4+0.28,PY+0.9,PY);}
     box('P',696,PY+2.2,zm,3.2,0.75,0.12,0x24272d);box('G',696,PY+2.27,zm,2.9,0.6,0.15,0xffb347);
     for(const x of [684,708]){box('P',x,PY+2.05,zm,3.4,0.8,0.1,BLUE);box('G',x,PY+2.15,zm,3,0.6,0.14,0xfff6ea);}
@@ -131,15 +133,15 @@ function yardBlock(k){
   steps('z',668,674,252.8,249.6,0.2,PY,STEP);
   // the footbridge between them, with stairs on each platform
   steps('x',246.9,249.4,667,659.2,PY,BY,STEP);steps('x',230.6,233.1,667,659.2,PY,BY,STEP);
-  box('P',657.6,BY-0.4,240,3.2,0.4,19.4,0xa8a49a);flat(656,230.4,659.2,249.6,BY);
+  box('P',657.6,BY-0.4,240,3.2,0.4,19.4,0xa8a49a);under(657.6,240,3.2,19.4,BY-0.4,0x8a867d);flat(656,230.4,659.2,249.6,BY);
   railing(656.05,230.4,656.05,249.6,BY);railing(659.15,233.1,659.15,246.9,BY);
-  box('P',657.6,BY+2.6,240,3.8,0.2,19.8,DARK);for(const z of [234,240,246])hl(657.6,BY+2.4,z,8,0.35);
+  box('P',657.6,BY+2.6,240,3.8,0.2,19.8,DARK);under(657.6,240,3.8,19.8,BY+2.6,0x5a6068);for(const z of [234,240,246])hl(657.6,BY+2.4,z,8,0.35);
   // the bay platforms either side of the north-south tracks, ending at the concourse
   for(const [x0,x1,edge] of [[710.5,716.4,716.4],[723.6,729.5,723.6]]){const xm=(x0+x1)/2,io=edge===x1?-1:1;
     box('P',xm,0.2,273.6,x1-x0,PY-0.2,48,STONE);flat(x0,249.6,x1,BAY_END+0.1,PY);
     box('P',edge+io*0.25,PY,273.6,0.3,0.012,48,0xf2c443);wall(edge-0.05,243.6,edge+0.05,BAY_END,PY+1.6,PY);
     const xp=xm+io*1.3;for(const z of [258,270,282,294]){box('P',xp,PY,z,0.25,3,0.25,DARK);wall(xp-0.15,z-0.15,xp+0.15,z+0.15,PY+3,PY);}
-    box('P',xm,PY+3,275,4.8,0.25,46,DARK);for(let z=256;z<=294;z+=7.6){box('G',xm,PY+2.9,z,0.35,0.1,3,0xffffff);hl(xm,PY+2.8,z,8,0.4);}
+    box('P',xm,PY+3,275,4.8,0.25,46,DARK);under(xm,275,4.8,46,PY+3,0x5a6068);for(let z=256;z<=294;z+=7.6){box('G',xm,PY+2.9,z,0.35,0.1,3,0xffffff);hl(xm,PY+2.8,z,8,0.4);}
     box('P',xm+io*1.4,PY,266,0.55,0.45,2,0x8a5a3a);wall(xm+io*1.4-0.28,265,xm+io*1.4+0.28,267,PY+0.9,PY);
     railing(edge===x1?x0:x1,249.6,edge===x1?x0:x1,BAY_END,PY);}
   railing(723.6,249.65,729.5,249.65,PY);
@@ -147,7 +149,7 @@ function yardBlock(k){
   box('P',723,0.2,304.3,44,PY-0.2,13.4,STONE);flat(701,BAY_END,745,311,PY);wall(716.4,BAY_END-0.1,723.6,BAY_END+0.1,PY+1.6,PY);
   steps('z',708,738,314,311,0.2,PY,STEP);railing(701,BAY_END+0.05,710.5,BAY_END+0.05,PY);railing(729.5,BAY_END+0.05,745,BAY_END+0.05,PY);
   for(const s of [-1,1]){const x=723+s*22.2;box('B',x,0.2,304,0.6,9,14.6,BRICK,'brick');wall(x-0.3,297,x+0.3,311.3,9.2);}
-  box('P',723,9.2,304,46,0.5,15.4,0x5a6068);box('P',723,9.7,304,20,1.2,10,0x9fc3d8);
+  box('P',723,9.2,304,46,0.5,15.4,0x5a6068);under(723,304,46,15.4,9.2,0xe8e4dc);box('P',723,9.7,304,20,1.2,10,0x9fc3d8);
   for(const x of [712,723,734])for(const z of [301,307])hl(x,6.5,z,12,0.6);
   for(const x of [713,733])box('G',x,8.2,303,2.2,0.1,6,0xffffff);
   if(mine(723,311.8))shopSign(k,723-k.ox,311.8-k.oz,0,1,12,7.2,BLUE);
