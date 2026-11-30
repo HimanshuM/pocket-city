@@ -19,19 +19,19 @@ function palm(k,x,z){
   P.box(tx,y-0.1,z,3.6,0.18,0.9,g);P.box(tx,y-0.1,z,0.9,0.18,3.6,g);P.box(tx,y+0.05,z,2.4,0.16,2.4,shade(g,1.15));
   P.box(tx,y-0.5,z,0.5,0.4,0.5,0x6b4a2f);solid(k,x,z,0.25,0.25,y);
 }
-function walkway(k,depth,lampZ){  // paving from the curb, with palms on the road side and lamps on the sea side
+function walkway(k,depth,lampZ){  // (k.pier: the pier starts here, so keep its middle clear)  // paving from the curb, with palms on the road side and lamps on the sea side
   const {P,r}=k;
   P.box(0,0,-34+depth/2,80,0.2,depth,PAVE);P.box(0,0,-33.85,80,0.24,0.3,0x8f897e);P.box(0,0.2,-34+depth/2,80,0.02,1.2,0xc4b59a);
-  for(const x of [-32,-16,0,16,32]){lamp(k,x,lampZ);if(r()<0.8)palm(k,x+8,-32.3);}
+  for(const x of [-32,-16,0,16,32]){if(!(k.pier&&x===0))lamp(k,x,lampZ);if(r()<0.8&&!(k.pier&&Math.abs(x+8)<9))palm(k,x+8,-32.3);}
 }
 function promenade(k){
   const {P,r}=k;
   walkway(k,12,-23.4);
   P.box(0,-2.4,-21.7,80,2.6,0.6,0xb8ae9c);  // sea wall
-  for(let x=-40;x<=40;x+=2.5)P.box(x,0.2,-22.2,0.1,1.1,0.1,0xe8e8e8);
-  P.box(0,1.25,-22.2,80,0.07,0.07,0xe8e8e8);P.box(0,0.75,-22.2,80,0.05,0.05,0xe8e8e8);solid(k,0,-22.2,40,0.2,1.3);
+  for(let x=-40;x<=40;x+=2.5)if(!(k.pier&&Math.abs(x)<6.5))P.box(x,0.2,-22.2,0.1,1.1,0.1,0xe8e8e8);
+  for(const [a,b] of k.pier?[[-40,-6.2],[6.2,40]]:[[-40,40]]){const m=(a+b)/2,w=b-a;P.box(m,1.25,-22.2,w,0.07,0.07,0xe8e8e8);P.box(m,0.75,-22.2,w,0.05,0.05,0xe8e8e8);solid(k,m,-22.2,w/2,0.2,1.3);}
   for(const x of [-24,-8,8,24])bench(k,x,-25,true);
-  if(r()<0.6){const x=(r()-0.5)*50,z=4+r()*20,c=pick([0xf4f4f0,0x3f6fd9,0xe8483c],r);  // a moored boat
+  if(r()<0.6&&!k.pier){const x=(r()-0.5)*50,z=4+r()*20,c=pick([0xf4f4f0,0x3f6fd9,0xe8483c],r);  // a moored boat
     P.box(x,SEA_Y-0.3,z,2.2,0.8,5.5,c);P.box(x,SEA_Y+0.5,z+0.6,1.6,1,2,0xf4f4f0);P.box(x,SEA_Y+0.5,z-2.4,2.2,0.1,0.6,0x8a6a45);}
 }
 function beach(k,cx){
@@ -43,11 +43,12 @@ function beach(k,cx){
   P.box(0,SEA_Y-0.02,-5,80,0.05,1.6,0xeef6f8);  // foam at the waterline
   // a line of buoys marks how far you can wade
   for(let x=-38;x<=38;x+=4)P.box(x,SEA_Y-0.2,8,0.5,0.45,0.5,0xff7a1a);
-  P.box(0,SEA_Y+0.05,8,80,0.04,0.04,0xf4f4f0);solid(k,0,8,40,0.3,2);
-  for(let n=0;n<7;n++){const x=(r()-0.5)*72,z=-25+r()*15,y=sandY(z),c=pick(AWN,r);  // umbrellas and towels
+  for(const [a,b] of k.pier?[[-40,-6],[6,40]]:[[-40,40]]){P.box((a+b)/2,SEA_Y+0.05,8,b-a,0.04,0.04,0xf4f4f0);solid(k,(a+b)/2,8,(b-a)/2,0.3,2);}
+  if(k.pier)k.boxes.push([k.ox-6,k.oz+7.7,k.ox+6,k.oz+8.3,0.5,-3]);  // (no wading out under the pier: the deck above is clear)
+  for(let n=0;n<7;n++){const x=(r()-0.5)*72,z=-25+r()*15,y=sandY(z),c=pick(AWN,r);if(k.pier&&Math.abs(x)<9)continue;  // umbrellas and towels
     P.box(x,y,z,0.1,2.4,0.1,0xf4f4f0);P.box(x,y+2.3,z,2.6,0.12,2.6,c);P.box(x,y+2.42,z,1.4,0.18,1.4,c);
     P.box(x+1.3,y,z+0.2,1,0.03,1.9,pick(SHIRTS,r));}
-  if(r()<0.6){const x=(r()-0.5)*50,z=-13,y=sandY(z);  // lifeguard tower
+  if(r()<0.6){let x=(r()-0.5)*50;const z=-13,y=sandY(z);if(k.pier&&Math.abs(x)<10)x+=x<0?-12:12;  // lifeguard tower
     for(const sx of [-1,1])for(const sz of [-1,1])P.box(x+sx*0.9,y,z+sz*0.9,0.18,2.6,0.18,0xf4f4f0);
     P.box(x,y+2.6,z,2.4,0.15,2.4,0xf4f4f0);P.box(x,y+2.75,z,1.8,1.4,1.8,0xe8483c);P.roof(x,y+4.15,z,2.4,0.8,2.4,0xf4f4f0,true);solid(k,x,z,1.2,1.2,5);}
   // rocks where the beach meets a promenade, so you can't wade round behind its sea wall
@@ -55,7 +56,7 @@ function beach(k,cx){
     for(let z=-21;z<=8;z+=2.4){const base=sandY(z)-0.3;P.box(s*38.6+(r()-0.5)*0.6,base,z,2+r()*0.8,0.6-base+r()*0.4,2.3,r()<0.5?0x8d8d86:0x7b7b74);}
     solid(k,s*38.6,-6.5,1.5,14.8,1.6);}
 }
-function shore(k,cx){k.type=shoreType(cx);if(k.type==='beach')beach(k,cx);else promenade(k);}
+function shore(k,cx){k.type=shoreType(cx);k.pier=cx===PIER_CX;if(k.type==='beach')beach(k,cx);else promenade(k);}
 
 /* the sea surface: one big plane that follows the player, with slowly drifting ripples */
 function makeWaterTex(){

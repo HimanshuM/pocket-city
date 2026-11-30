@@ -148,6 +148,7 @@ function updatePeds(dt,F){
     if(!go||!nearAhead){spd=0;p.blockT+=dt;if(p.blockT>2){p.dir=-p.dir;p.blockT=0;}}else p.blockT=0;
     const s0=p.s;p.s+=p.dir*spd*dt;
     if(p.ln===null)p.s=(p.s+256)%256;
+    else if(p.lk!=='walk'&&Math.round(p.ox/CH-0.5)===PIER_CX&&Math.abs(p.s)<9&&p.s*p.dir<0)p.dir=-p.dir;  // (the pier is in the way: turn back)
     else if(Math.abs(p.s)>36&&Math.sign(p.s)===p.dir){
       // end of the line in this block: walk on into the next shore block if its path continues, else turn back
       const ncx=Math.round(p.ox/CH-0.5)+p.dir,nch=chunks.get(ncx+','+COAST_CZ);

@@ -28,6 +28,10 @@ function drawMap(F){
   // the trains, in orange
   {mg.strokeStyle='#ff7a45';mg.lineWidth=3.4;mg.lineCap='butt';for(const t of trains){if(t.sleep||Math.hypot(t.ends[0]-F.x,t.ends[1]-F.z)>300)continue;
     mg.beginPath();mg.moveTo(t.ends[0],t.ends[1]);for(const c of carsInOrder(t))mg.lineTo(c.position.x,c.position.z);mg.lineTo(t.ends[2],t.ends[3]);mg.stroke();}}
+  // the pier and funfair: the deck in wood, the wheel as a short bar, the carousel as a circle
+  if(nearPier(F.x,F.z)||Math.abs(F.x-PIER_X)<240&&F.z>COAST_Z-240){mg.fillStyle='#c9a77c';mg.fillRect(PIER_NECK[0],PIER_NECK[1],PIER_NECK[2]-PIER_NECK[0],PIER_NECK[3]-PIER_NECK[1]);
+    mg.fillRect(PIER_FAIR[0],PIER_FAIR[1],PIER_FAIR[2]-PIER_FAIR[0],PIER_FAIR[3]-PIER_FAIR[1]);mg.fillStyle='#e8483c';mg.fillRect(WHEEL.x-WHEEL.R,WHEEL.z-2.5,WHEEL.R*2,5);
+    mg.beginPath();mg.arc(CAROUSEL.x,CAROUSEL.z,CAROUSEL.R,0,7);mg.fill();}
   // shops: a dot in the shop's colour (green grocery, brown café, pink clothes)
   mg.strokeStyle='#fff6ea';mg.lineWidth=1.2;for(const ch of chunks.values())for(const d of ch.doors)if(d.shop&&Math.abs(d.x-F.x)<130&&Math.abs(d.z-F.z)<130){
     mg.fillStyle=SHOP_CSS[d.shop];mg.beginPath();mg.arc(d.x,d.z,5,0,7);mg.fill();mg.stroke();}
@@ -48,10 +52,12 @@ function drawMap(F){
 function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
-  $('mode').textContent=player.train?'Train · '+(ride.t.wait>0?'at '+ride.t.atName:'next: '+ride.t.nextName):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h':(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
+  $('mode').textContent=player.wheel?'Big wheel':player.train?'Train · '+(ride.t.wait>0?'at '+ride.t.atName:'next: '+ride.t.nextName):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h':(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
-  if(player.train){near=ride.t.wait>0;text=coarse?'Tap Car to get off':'Press E to get off';}
+  if(player.wheel){near=!player.wheel.leave;text=coarse?'Tap Car to get off at the bottom':'Press E to get off at the bottom';}
+  else if(nearWheelGate()){near=true;text=coarse?'Tap Car to ride the big wheel':'Press E to ride the big wheel';}
+  else if(player.train){near=ride.t.wait>0;text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(boardableTrain()){near=true;text=coarse?'Tap Car to board':'Press E to board';}
   else if(player.inside){near=nearExit();text=coarse?'Tap Car to leave':'Press E to leave';
     if(!near&&nearLift()){near=true;text=coarse?'Tap Car to ride the lift up':'Press E to ride the lift up';}

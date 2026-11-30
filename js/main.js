@@ -1,6 +1,6 @@
 /* ---------- boot ---------- */
 // the point the city streams and simulates around: you, your car, or (indoors) the door you came in by
-const focus=()=>player.car?player.car.obj.position:player.inside?{x:player.inside.door.x,y:0,z:player.inside.door.z}:{x:player.x,y:player.y,z:player.z};
+const focus=()=>player.wheel?WHEEL_FOCUS:player.car?player.car.obj.position:player.inside?{x:player.inside.door.x,y:0,z:player.inside.door.z}:{x:player.x,y:player.y,z:player.z};
 // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
 const saved=loadGame();
 if(saved){dayT=saved.t;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
@@ -20,9 +20,9 @@ function loop(now){
   requestAnimationFrame(loop);
   const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;frame++;tickFps(raw);
   const inp=readInput();
-  if(player.train)rideStep();else if(player.car)drive(dt,inp);else walk(dt,inp);
+  if(player.wheel)wheelStep(dt);else if(player.train)rideStep();else if(player.car)drive(dt,inp);else walk(dt,inp);
   const F=focus();
-  updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateTrains(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateTrainSound();updateWater(dt,F);
+  updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateTrains(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateTrainSound();updateWater(dt,F);updatePier(dt,F);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();

@@ -2,7 +2,8 @@
 const camDir=new THREE.Vector3(),_camTgt=new THREE.Vector3();
 function look(mx,my){cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4,1.25);cam.lastLook=performance.now();}
 function updateCamera(dt,F,now){
-  if(player.train){rideCamera(dt);return;}  // riding a train (js/rail.js)
+  if(player.train){rideCamera(dt);return;}
+  if(player.wheel){wheelCamera(dt);return;}  // on the big wheel (js/pier.js)  // riding a train (js/rail.js)
   const c=player.car;
   const sp=c?Math.hypot(c.v,c.vl):0,fast=clamp(sp/34,0,1);
   if(c&&now-cam.lastLook>1200){

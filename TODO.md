@@ -1,0 +1,39 @@
+# Pocket City: ideas for later
+
+A list of things we could add to the world, so they're easy to come back to. Nothing here is promised or
+planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when it's done.
+
+## New places to visit
+- [ ] **More on the pier:** people strolling and queuing, more rides (bumper cars, a small roller coaster),
+      fireworks at night.
+- [ ] **A river through the city:** bridges for cars and the railway, riverside walks, boats drifting along.
+- [ ] **Harbour with boats you can drive:** a marina, a ferry crossing back and forth, a lighthouse on a breakwater.
+- [ ] **Airport:** a runway with planes taking off and landing overhead, and a terminal.
+- [ ] **Hills:** a hilly district with winding roads, a lookout point and roads to jump off (a big change: the
+      ground is flat everywhere today).
+
+## Making the city feel alive
+- [ ] **Buses:** real routes, bus stops with people waiting and getting on, and you can ride them like the train.
+- [ ] **Police cars and ambulances:** sirens, flashing lights, traffic pulling over.
+- [ ] **Motorbikes and scooters:** in traffic, and one you can ride.
+- [ ] **More street life:** café tables with people sitting, joggers, dog walkers, street vendors.
+- [ ] **A neon nightlife street:** glowing signs, busy at night, quiet by day.
+
+## New ways to get around
+- [ ] **Boats** (goes with the harbour).
+- [ ] **Helicopter:** fly over the city and land on the office roofs.
+- [ ] **Car radio:** a few made-up stations with music generated in the browser.
+
+## Smaller polish
+- [ ] Petrol stations, multi-storey car parks, road tunnels.
+- [ ] More weather: fog, thunderstorms, maybe snow.
+
+## Railway (paused)
+- [ ] Bends on the north-south line.
+- [ ] A second junction further north, or more lines.
+- [ ] A brighter railway yard at night.
+- [ ] Shorter waits at Harbour Junction's signal.
+
+## Done
+- [x] Pier and funfair with a big wheel you can ride, a carousel, a helter-skelter, stalls and lights at night.
+- [x] Elevated railway with stations, riding, bends, the railway yard, Harbour Junction and the north-south line.
