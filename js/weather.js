@@ -121,7 +121,7 @@ function updateWeather(dt){
   // the drops: a little lighter than the haze, so they show against it day and night
   rainTime+=dt;const m=rainMat.uniforms;m.t.value=rainTime;m.camP.value.copy(camera.position);
   m.col.value.copy(scene.fog.color).multiplyScalar(1.5).addScalar(0.1);m.alpha.value=0.45*k;
-  rainLines.visible=!(ride&&ride.view==="in")&&!(player.bus&&player.bus.view==="in")&&!(!player.car&&airIndoor(player.x,player.z));  // (no rain inside the carriage, the bus or the airport terminal)
+  rainLines.visible=!(ride&&ride.view==="in")&&!(player.bus&&player.bus.view==="in")&&!(!player.car&&airIndoor(player.x,player.z))&&!(player.plane&&player.plane.view==="in");  // (no rain inside the carriage, the bus or the airport terminal)
   rainGeo.setDrawRange(0,Math.round((OPT.weather?RAIN_N:RAIN_N*0.45)*(0.35+0.65*k))*2);
   splashes.visible=true;splMat.uniforms.amt.value=k;splGeo.instanceCount=OPT.weather?SPL_N:220;
   nlU.nlSky.value.copy(scene.fog.color);

@@ -11,7 +11,9 @@
 //  - landside (u < LAND_U) facing the station, a perimeter fence and a service road inside it
 // Each block draws only its own share of the plan (airportBlock), like the yard.
 const AIR={x0:10,z0:-24,w:29,h:13},AIR_X=800,AIR_Z=-1400,AIR_ROW=-18;
-const airportAt=(cx,cz)=>cx>=AIR.x0&&cx<AIR.x0+AIR.w&&cz>=AIR.z0&&cz<AIR.z0+AIR.h?AIR:null;
+// Port Amber Airport, smaller, on the land south-east of the old town (its plan is in world coordinates)
+const AIR2={x0:6,z0:46,w:6,h:18};
+const airportAt=(cx,cz)=>cx>=AIR.x0&&cx<AIR.x0+AIR.w&&cz>=AIR.z0&&cz<AIR.z0+AIR.h?AIR:cx>=AIR2.x0&&cx<AIR2.x0+AIR2.w&&cz>=AIR2.z0&&cz<AIR2.z0+AIR2.h?AIR2:null;
 const AIR_UE=AIR.w*CH,AIR_VE=AIR.h*CH/2;   // its size: u 0..AIR_UE, v -AIR_VE..AIR_VE
 const RWY={u0:280,u1:2180,hw:30,v:[-400,400],names:[['09L','27R'],['09R','27L']]};
 const TWY_V=250,TWY_HW=11.5,APRON={u0:320,u1:1500,v:TWY_V-TWY_HW},LAND_U=200,LAND_V=205;
@@ -21,7 +23,9 @@ const AY={grass:0.2,pave:0.26,rub:0.285,paint:0.31};                   // height
 // see-through glass for the terminal and piers (k.GL: one extra mesh in the airport's blocks)
 const airGlassMat=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:0.2,depthWrite:false});
 // is (x, z) under the terminal's roof, in a pier or a jet bridge? (no rain drawn there)
-function airIndoor(x,z){const u=x-AIR_X,v=z-AIR_Z,av=Math.abs(v);return u>200&&u<320&&av<120||u>320&&u<644&&Math.abs(av-90)<(u>620?13:21);}
+function airIndoor(x,z){const u=x-AIR_X,v=z-AIR_Z,av=Math.abs(v);return u>200&&u<320&&av<120||u>320&&u<644&&Math.abs(av-90)<(u>620?13:21)||x>884&&x<934&&z>4166&&z<4234;}
+// Port Amber's big buildings (world coordinates), for the skyline
+const AIR2_BIG=[[881,4163,937,4237,9.2],[852,4112,868,4128,6.4],[857,4117,863,4123,24.4]];
 // the big buildings as plain boxes [u0, v0, u1, v1, height], for the distant skyline (js/skyline.js)
 const AIR_BIG=[[190,-128,326,128,19.6],[320,-98,620,-82,12],[320,82,620,98,12],[620,-104,645,-76,12.3],[620,76,645,104,12.3],[30,-190,130,-62,14],
   [1060,-100,1380,-40,16.6],[1060,40,1180,110,26],[1240,40,1400,110,26],[1525,-30,1565,10,8.7],[1538,-17,1552,-3,53.3],[1544.7,-10.3,1545.3,-9.7,62]];
@@ -40,13 +44,14 @@ function glyphs(str,o,right,up,cw,ch,gap,cell){const Wd=str.length*3*cw+(str.len
 function flatQuad(G,p,col){const [a,b,c]=p,cr=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);G.quad(cr>0?p:p.slice().reverse(),[0,1,0],col);}
 
 function airportBlock(k){
+  const A=airportAt(Math.round(k.ox/CH-0.5),Math.round(k.oz/CH-0.5)),[OX,OZ]=A===AIR?[AIR_X,AIR_Z]:[0,0];  // (Port Amber's is laid out in world coordinates)
   const X0=k.ox-HALF,X1=k.ox+HALF,Z0=k.oz-HALF,Z1=k.oz+HALF,mine=(x,z)=>x>=X0&&x<X1&&z>=Z0&&z<Z1;
   const cx=Math.round(k.ox/CH-0.5),cz=Math.round(k.oz/CH-0.5),[c0,c1,c2,c3]=pwCover(cx,cz);
   k.type='airport';k.cover=[c0,c1,c2,c3];
   k.P.box((c0+c1)/2,0,(c2+c3)/2,c1-c0,AY.grass,c3-c2,cx&1?0x78a95b:0x80b062);  // grass, mown in stripes
-  const W=(u,v)=>[AIR_X+u,AIR_Z+v],rgb=c=>[((c>>16)&255)/255,((c>>8)&255)/255,(c&255)/255];
+  const W=(u,v)=>[OX+u,OZ+v],rgb=c=>[((c>>16)&255)/255,((c>>8)&255)/255,(c&255)/255];
   // the kit, in airport coordinates, cut to this block. rect: a flat box from (u0,v0) to (u1,v1), y0 up to y1
-  const rect=(u0,v0,u1,v1,y0,y1,col,g='P',wall)=>{const a=Math.max(AIR_X+Math.min(u0,u1),X0),b=Math.min(AIR_X+Math.max(u0,u1),X1),c=Math.max(AIR_Z+Math.min(v0,v1),Z0),d=Math.min(AIR_Z+Math.max(v0,v1),Z1);
+  const rect=(u0,v0,u1,v1,y0,y1,col,g='P',wall)=>{const a=Math.max(OX+Math.min(u0,u1),X0),b=Math.min(OX+Math.max(u0,u1),X1),c=Math.max(OZ+Math.min(v0,v1),Z0),d=Math.min(OZ+Math.max(v0,v1),Z1);
     if(b-a<0.01||d-c<0.01)return null;k[g].box((a+b)/2-k.ox,y0,(c+d)/2-k.oz,b-a,y1-y0,d-c,col,wall);return [a,c,b,d];};
   // pavement you drive on (raised a little above the grass; mc = its minimap colour), and paint on it
   const pave=(u0,v0,u1,v1,col,mc)=>{const q=rect(u0,v0,u1,v1,AY.grass,AY.pave,col);if(!q)return;
@@ -68,6 +73,52 @@ function airportBlock(k){
       if(mine(x,z))fence(k,x-k.ox,z-k.oz,q-p,ax);}};
   const TW=0x4f5258,TWM='#5d6066',RW=0x45484e,RWM='#4c4f56',CON=0xb3b1aa,YEL=0xf2c443,WHITE=0xf2f2ee;
 
+  /* ---- the buildings ---- */
+  const r=rng(55117),GLS=0xcfe6f5,MUL=0x3e444c,ROOF=0xd9d7d1,CONC=0xc9c5bc,PAVE=0xcfc9bf,ROAD=0x4a4d52,UNDER=0xe8e6e0;
+  const clipW=(u0,v0,u1,v1)=>{const a=Math.max(OX+Math.min(u0,u1),X0),b=Math.min(OX+Math.max(u0,u1),X1),c=Math.max(OZ+Math.min(v0,v1),Z0),d=Math.min(OZ+Math.max(v0,v1),Z1);return a<b&&c<d?[a,c,b,d]:null;};
+  // something solid (top, and a bottom for things up in the air), somewhere to walk at height y, a roof's underside
+  const sol=(u0,v0,u1,v1,top,bot=0)=>{const q=clipW(u0,v0,u1,v1);if(q)k.boxes.push([q[0],q[1],q[2],q[3],top,bot]);};
+  const flat=(u0,v0,u1,v1,y)=>{const q=clipW(u0,v0,u1,v1);if(q)k.raised.push({x0:q[0],z0:q[1],x1:q[2],z1:q[3],y});};
+  // (seen from below but lit as if it faced up, on the mesh that takes no shadows: a down-facing face would be dark)
+  const under=(u0,v0,u1,v1,y,col=UNDER)=>{const q=clipW(u0,v0,u1,v1);if(!q)return;const [a,c,b,d]=[q[0]-k.ox,q[1]-k.oz,q[2]-k.ox,q[3]-k.oz];k.I.quad([[a,y,c],[b,y,c],[b,y,d],[a,y,d]],[0,1,0],col);};
+  // build the insides of the terminal and the piers on k.I (no shadows fall on it), by pointing k.P at it for a while
+  const indoor=f=>{const P0=k.P;k.P=k.I;f();k.P=P0;};
+  const walkway=(u0,v0,u1,v1,col=PAVE)=>{if(rect(u0,v0,u1,v1,AY.grass,0.36,col))k.paved.push(['#cfc9bf',[W(u0,v0),W(u1,v0),W(u1,v1),W(u0,v1)].map(([x,z])=>[clamp(x,X0,X1),clamp(z,Z0,Z1)])]);flat(u0,v0,u1,v1,0.36);};
+  const road=(u0,v0,u1,v1)=>pave(u0,v0,u1,v1,ROAD,'#3a3d42');
+  const at=(u,v,f)=>{const [x,z]=W(u,v);if(mine(x,z))f(x-k.ox,z-k.oz,x,z);};
+  // a see-through glass wall (panes on k.GL, mullions every 3 m, a frame): along v at u = c (ax 'v') or along u at
+  // v = c, from y0 up to y1; gaps [g0, g1, h] are openings h tall (doors, the piers), with glass above them
+  const pane=(ax,c,a0,a1,y0,y1,gaps=[])=>{const R=(p0,p1,t,ya,yb,col,g)=>ax==='v'?rect(c-t,p0,c+t,p1,ya,yb,col,g):rect(p0,c-t,p1,c+t,ya,yb,col,g);
+    const S=(p0,p1,ya,yb)=>ax==='v'?sol(c-0.2,p0,c+0.2,p1,yb,ya):sol(p0,c-0.2,p1,c+0.2,yb,ya);
+    let a=a0;for(const [g0,g1] of gaps.concat([[a1,a1]])){if(g0-a>0.01){R(a,g0,0.04,y0,y1,GLS,'GL');S(a,g0,y0,y1);}a=g1;}
+    for(const [g0,g1,h] of gaps){if(y0+h<y1-0.01){R(g0,g1,0.04,y0+h,y1,GLS,'GL');S(g0,g1,y0+h,y1);}R(g0,g1,0.14,y0+h,y0+h+0.2,MUL);for(const e of [g0,g1])R(e-0.1,e+0.1,0.14,y0,y0+h,MUL);}
+    for(let m=a0;m<=a1+0.01;m+=3)if(!gaps.some(([g0,g1])=>m>g0-0.2&&m<g1+0.2))R(m-0.07,m+0.07,0.1,y0,y1,MUL);
+    R(a0,a1,0.12,y0,y0+0.12,MUL);R(a0,a1,0.12,y1-0.25,y1,MUL);};
+  // people baked into the scenery (js/cruise.js: bakePerson), each with its own random numbers so every block agrees;
+  // chance: how likely they're there
+  let pid=0;const man=(u,v,y,fx,fz,pose,crew=false,chance=1)=>{const rr=rng(9001+pid++);if(rr()>chance)return;
+    at(u,v,(lx,lz)=>{bakePerson(k.P,lx,y,lz,fx,fz,pose,rr,crew);if(!crew&&pose==='stand'&&rr()<0.5)k.P.box(lx-fz*0.55,y,lz+fx*0.55,0.45,0.7,0.3,pick([0x2b2d33,0x3f6fd9,0xc0392b,0x5a6068,0x8a5a3a],rr));});};  // (a suitcase)
+  // a row of n seats along u from u0, at v, facing (0, fz), on the floor at y; some taken
+  const seatRow=(u0,n,v,y,fz,busy=0.3,col=0x2f5fbf)=>{rect(u0,v-0.3,u0+n,v+0.3,y+0.1,y+0.45,col);rect(u0,v-fz*0.3-0.06,u0+n,v-fz*0.3+0.06,y+0.45,y+1,col);
+    rect(u0+0.2,v-0.1,u0+n-0.2,v+0.1,y,y+0.1,MUL);sol(u0,v-0.35,u0+n,v+0.35,y+1,y);for(let i=0;i<n;i++)man(u0+i+0.5,v,y,0,fz,'sit',false,busy);};
+  // a ceiling light: a glowing panel that lights the floor below at night (k.hlamps)
+  const ceilLight=(u,v,y,reach,str=0.35)=>{rect(u-0.6,v-0.6,u+0.6,v+0.6,y-0.08,y,0xffffff,'G');at(u,v,(lx,lz,x,z)=>k.hlamps.push(x,y-0.3,z,reach,str));};
+  // a slope you walk along v (the jet bridges), from y0 at vb to y1 at vt
+  const slope=(u0,u1,vb,vt,y0,y1)=>{const q=clipW(u0,Math.min(vb,vt),u1,Math.max(vb,vt));if(q)k.raised.push({x0:q[0],z0:q[1],x1:q[2],z1:q[3],ax:'z',b:OZ+vb,t:OZ+vt,y0,y1,n:40});};
+  // a lit sign on a wall facing (nu, nv): characters cw x chh a cell, on a dark panel (bg), centred at (u, v, y)
+  const sign=(str,u,v,y,nu,nv,cw,chh,col=0xfff6ea,bg=0x24272d)=>{const L=str.length*4*cw+cw,ru=nv,pu=u+nu*0.2,pv=v+nv*0.2;
+    if(bg!==null){if(ru)rect(pu-L/2,pv-0.15,pu+L/2,pv+0.15,y-3.4*chh,y+3.4*chh,bg);else rect(pu-0.15,pv-L/2,pu+0.15,pv+L/2,y-3.4*chh,y+3.4*chh,bg);}
+    glyphs(str,[u+nu*0.42,v+nv*0.42,y],[ru,-nu,0],[0,0,1],cw,chh,cw,(a,b,yy)=>{const e=cw*0.45,t=chh*0.45;
+      if(ru)rect(a-e,b-0.06,a+e,b+0.06,yy-t,yy+t,col,'G');else rect(a-0.06,b-e,a+0.06,b+e,yy-t,yy+t,col,'G');});};
+  // a car baked into the scenery (car parks): body and cabin, along u or v
+  const bakedCar=(u,v,y,alongU,col)=>{const L=4.3,Wd=1.8;
+    if(alongU){rect(u-L/2,v-Wd/2,u+L/2,v+Wd/2,y+0.3,y+1.0,col);rect(u-1.2,v-0.8,u+1.1,v+0.8,y+1.0,y+1.55,0x2b3440);}
+    else{rect(u-Wd/2,v-L/2,u+Wd/2,v+L/2,y+0.3,y+1.0,col);rect(u-0.8,v-1.2,u+0.8,v+1.1,y+1.0,y+1.55,0x2b3440);}};
+  // a floodlight mast for the apron (it lights the ground around it at night)
+  const mast=(u,v)=>at(u,v,(lx,lz,x,z)=>{k.P.box(lx,AY.pave,lz,0.7,24,0.7,0x8a9098);k.P.box(lx,24,lz,3.4,1.2,1.4,MUL);k.G.box(lx,23.75,lz,3,0.25,1.1,0xffffff);
+    k.hlamps.push(x,23.5,z,48,0.45);k.glows.push(x,23.7,z,4,0.7,0.65,0.5);solid(k,lx,lz,0.35,0.35,25);});
+
+  if(A===AIR){
   /* the runways */
   for(let ri=0;ri<2;ri++){const V=RWY.v[ri],{u0,u1}=RWY,out=ri?1:-1;  // out: away from the middle of the airport
     pave(u0,V-RWY.hw,u1,V+RWY.hw,RW,RWM);
@@ -133,52 +184,7 @@ function airportBlock(k){
   for(const s of [-1,1])pave(15,s>0?LAND_V+4:-SV+3.5,22,s>0?SV-3.5:-LAND_V-4,SR,TWM);
   for(const sx of [-1,1])for(const sz of [-1,1]){  // corners on the outer edge only
     const edge=(sx<0&&cx===AIR.x0)||(sx>0&&cx===AIR.x0+AIR.w-1)||(sz<0&&cz===AIR.z0)||(sz>0&&cz===AIR.z0+AIR.h-1);
-    if(edge&&!(cx===AIR.x0&&sx<0&&Math.abs(k.oz+sz*(LOT-1.2)-AIR_Z)<LAND_V))lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));}
-
-  /* ---- the buildings ---- */
-  const r=rng(55117),GLS=0xcfe6f5,MUL=0x3e444c,ROOF=0xd9d7d1,CONC=0xc9c5bc,PAVE=0xcfc9bf,ROAD=0x4a4d52,UNDER=0xe8e6e0;
-  const clipW=(u0,v0,u1,v1)=>{const a=Math.max(AIR_X+Math.min(u0,u1),X0),b=Math.min(AIR_X+Math.max(u0,u1),X1),c=Math.max(AIR_Z+Math.min(v0,v1),Z0),d=Math.min(AIR_Z+Math.max(v0,v1),Z1);return a<b&&c<d?[a,c,b,d]:null;};
-  // something solid (top, and a bottom for things up in the air), somewhere to walk at height y, a roof's underside
-  const sol=(u0,v0,u1,v1,top,bot=0)=>{const q=clipW(u0,v0,u1,v1);if(q)k.boxes.push([q[0],q[1],q[2],q[3],top,bot]);};
-  const flat=(u0,v0,u1,v1,y)=>{const q=clipW(u0,v0,u1,v1);if(q)k.raised.push({x0:q[0],z0:q[1],x1:q[2],z1:q[3],y});};
-  // (seen from below but lit as if it faced up, on the mesh that takes no shadows: a down-facing face would be dark)
-  const under=(u0,v0,u1,v1,y,col=UNDER)=>{const q=clipW(u0,v0,u1,v1);if(!q)return;const [a,c,b,d]=[q[0]-k.ox,q[1]-k.oz,q[2]-k.ox,q[3]-k.oz];k.I.quad([[a,y,c],[b,y,c],[b,y,d],[a,y,d]],[0,1,0],col);};
-  // build the insides of the terminal and the piers on k.I (no shadows fall on it), by pointing k.P at it for a while
-  const indoor=f=>{const P0=k.P;k.P=k.I;f();k.P=P0;};
-  const walkway=(u0,v0,u1,v1,col=PAVE)=>{if(rect(u0,v0,u1,v1,AY.grass,0.36,col))k.paved.push(['#cfc9bf',[W(u0,v0),W(u1,v0),W(u1,v1),W(u0,v1)].map(([x,z])=>[clamp(x,X0,X1),clamp(z,Z0,Z1)])]);flat(u0,v0,u1,v1,0.36);};
-  const road=(u0,v0,u1,v1)=>pave(u0,v0,u1,v1,ROAD,'#3a3d42');
-  const at=(u,v,f)=>{const [x,z]=W(u,v);if(mine(x,z))f(x-k.ox,z-k.oz,x,z);};
-  // a see-through glass wall (panes on k.GL, mullions every 3 m, a frame): along v at u = c (ax 'v') or along u at
-  // v = c, from y0 up to y1; gaps [g0, g1, h] are openings h tall (doors, the piers), with glass above them
-  const pane=(ax,c,a0,a1,y0,y1,gaps=[])=>{const R=(p0,p1,t,ya,yb,col,g)=>ax==='v'?rect(c-t,p0,c+t,p1,ya,yb,col,g):rect(p0,c-t,p1,c+t,ya,yb,col,g);
-    const S=(p0,p1,ya,yb)=>ax==='v'?sol(c-0.2,p0,c+0.2,p1,yb,ya):sol(p0,c-0.2,p1,c+0.2,yb,ya);
-    let a=a0;for(const [g0,g1] of gaps.concat([[a1,a1]])){if(g0-a>0.01){R(a,g0,0.04,y0,y1,GLS,'GL');S(a,g0,y0,y1);}a=g1;}
-    for(const [g0,g1,h] of gaps){if(y0+h<y1-0.01){R(g0,g1,0.04,y0+h,y1,GLS,'GL');S(g0,g1,y0+h,y1);}R(g0,g1,0.14,y0+h,y0+h+0.2,MUL);for(const e of [g0,g1])R(e-0.1,e+0.1,0.14,y0,y0+h,MUL);}
-    for(let m=a0;m<=a1+0.01;m+=3)if(!gaps.some(([g0,g1])=>m>g0-0.2&&m<g1+0.2))R(m-0.07,m+0.07,0.1,y0,y1,MUL);
-    R(a0,a1,0.12,y0,y0+0.12,MUL);R(a0,a1,0.12,y1-0.25,y1,MUL);};
-  // people baked into the scenery (js/cruise.js: bakePerson), each with its own random numbers so every block agrees;
-  // chance: how likely they're there
-  let pid=0;const man=(u,v,y,fx,fz,pose,crew=false,chance=1)=>{const rr=rng(9001+pid++);if(rr()>chance)return;
-    at(u,v,(lx,lz)=>{bakePerson(k.P,lx,y,lz,fx,fz,pose,rr,crew);if(!crew&&pose==='stand'&&rr()<0.5)k.P.box(lx-fz*0.55,y,lz+fx*0.55,0.45,0.7,0.3,pick([0x2b2d33,0x3f6fd9,0xc0392b,0x5a6068,0x8a5a3a],rr));});};  // (a suitcase)
-  // a row of n seats along u from u0, at v, facing (0, fz), on the floor at y; some taken
-  const seatRow=(u0,n,v,y,fz,busy=0.3,col=0x2f5fbf)=>{rect(u0,v-0.3,u0+n,v+0.3,y+0.1,y+0.45,col);rect(u0,v-fz*0.3-0.06,u0+n,v-fz*0.3+0.06,y+0.45,y+1,col);
-    rect(u0+0.2,v-0.1,u0+n-0.2,v+0.1,y,y+0.1,MUL);sol(u0,v-0.35,u0+n,v+0.35,y+1,y);for(let i=0;i<n;i++)man(u0+i+0.5,v,y,0,fz,'sit',false,busy);};
-  // a ceiling light: a glowing panel that lights the floor below at night (k.hlamps)
-  const ceilLight=(u,v,y,reach,str=0.35)=>{rect(u-0.6,v-0.6,u+0.6,v+0.6,y-0.08,y,0xffffff,'G');at(u,v,(lx,lz,x,z)=>k.hlamps.push(x,y-0.3,z,reach,str));};
-  // a slope you walk along v (the jet bridges), from y0 at vb to y1 at vt
-  const slope=(u0,u1,vb,vt,y0,y1)=>{const q=clipW(u0,Math.min(vb,vt),u1,Math.max(vb,vt));if(q)k.raised.push({x0:q[0],z0:q[1],x1:q[2],z1:q[3],ax:'z',b:AIR_Z+vb,t:AIR_Z+vt,y0,y1,n:40});};
-  // a lit sign on a wall facing (nu, nv): characters cw x chh a cell, on a dark panel (bg), centred at (u, v, y)
-  const sign=(str,u,v,y,nu,nv,cw,chh,col=0xfff6ea,bg=0x24272d)=>{const L=str.length*4*cw+cw,ru=nv,pu=u+nu*0.2,pv=v+nv*0.2;
-    if(bg!==null){if(ru)rect(pu-L/2,pv-0.15,pu+L/2,pv+0.15,y-3.4*chh,y+3.4*chh,bg);else rect(pu-0.15,pv-L/2,pu+0.15,pv+L/2,y-3.4*chh,y+3.4*chh,bg);}
-    glyphs(str,[u+nu*0.42,v+nv*0.42,y],[ru,-nu,0],[0,0,1],cw,chh,cw,(a,b,yy)=>{const e=cw*0.45,t=chh*0.45;
-      if(ru)rect(a-e,b-0.06,a+e,b+0.06,yy-t,yy+t,col,'G');else rect(a-0.06,b-e,a+0.06,b+e,yy-t,yy+t,col,'G');});};
-  // a car baked into the scenery (car parks): body and cabin, along u or v
-  const bakedCar=(u,v,y,alongU,col)=>{const L=4.3,Wd=1.8;
-    if(alongU){rect(u-L/2,v-Wd/2,u+L/2,v+Wd/2,y+0.3,y+1.0,col);rect(u-1.2,v-0.8,u+1.1,v+0.8,y+1.0,y+1.55,0x2b3440);}
-    else{rect(u-Wd/2,v-L/2,u+Wd/2,v+L/2,y+0.3,y+1.0,col);rect(u-0.8,v-1.2,u+0.8,v+1.1,y+1.0,y+1.55,0x2b3440);}};
-  // a floodlight mast for the apron (it lights the ground around it at night)
-  const mast=(u,v)=>at(u,v,(lx,lz,x,z)=>{k.P.box(lx,AY.pave,lz,0.7,24,0.7,0x8a9098);k.P.box(lx,24,lz,3.4,1.2,1.4,MUL);k.G.box(lx,23.75,lz,3,0.25,1.1,0xffffff);
-    k.hlamps.push(x,23.5,z,48,0.45);k.glows.push(x,23.7,z,4,0.7,0.65,0.5);solid(k,lx,lz,0.35,0.35,25);});
+    if(edge&&!(cx===AIR.x0&&sx<0&&Math.abs(k.oz+sz*(LOT-1.2)-OZ)<LAND_V))lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));}
 
   /* the terminal: a glass hall under one big roof, a canopy over the kerb, its name in lights. Two floors: the
      check-in hall (full height) and baggage reclaim at the back on the ground, and above the back half (L1) security
@@ -224,7 +230,7 @@ function airportBlock(k){
   rect(249.4,-12,249.8,12,9.2,13.8,0x24272d);sign('DEPARTURES',249.2,0,13.1,-1,0,0.16,0.18,0xffd46b,null);
   for(let i=0;i<7;i++){const y=12.2-i*0.45;for(const [a,b] of [[-11,-6],[-5,3],[4,8],[9,11]])rect(249.25,a,249.4,a+(b-a)*(0.5+0.5*r()),y-0.12,y+0.1,0xfff1d0,'G');}
   // the grand staircase up to security, with a balustrade each side
-  at(260,0,()=>stairsOut(k,'x',AIR_Z-10-k.oz,AIR_Z+10-k.oz,AIR_X+250-k.ox,AIR_X+270-k.ox,AY.pave,L1,0xd8d2c4));
+  at(260,0,()=>stairsOut(k,'x',OZ-10-k.oz,OZ+10-k.oz,OX+250-k.ox,OX+270-k.ox,AY.pave,L1,0xd8d2c4));
   for(const e of [-1,1])for(let i=0;i<5;i++){const ua=250+i*4,y=AY.pave+(L1-AY.pave)*(i+1)/5;rect(ua,e*10.2-0.2,ua+4,e*10.2+0.2,AY.pave,y+1,0xd8d2c4);sol(ua,e*10.2-0.25,ua+4,e*10.2+0.25,y+1.1);}
 
   /* the upper floor (L1) over the back half: the edge over the hall has a glass balustrade, open where the stairs come up */
@@ -268,7 +274,7 @@ function airportBlock(k){
   for(let u=12;u<150;u+=12){for(const s of [-1,1]){rect(u-0.15,s*2.8-0.15,u+0.15,s*2.8+0.15,0.36,4.2,MUL);sol(u-0.15,s*2.8-0.15,u+0.15,s*2.8+0.15,4.2);}
     rect(u-0.4,-0.4,u+0.4,0.4,4.1,4.2,0xffffff,'G');at(u,0,(lx,lz,x,z)=>k.hlamps.push(x,4,z,8,0.35));}
   for(let u=22;u<146;u+=16)for(const s of [-1,1])at(u,s*18,(lx,lz)=>tree(k,lx,lz,0.9));
-  if(mine(AIR_X+10,AIR_Z))for(let x=-45.4;x<-34.6;x+=1.2)k.P.box(x+0.3,0,0,0.6,0.02,6,0xf2f2ee);     // and over the street, to the station
+  if(mine(OX+10,OZ))for(let x=-45.4;x<-34.6;x+=1.2)k.P.box(x+0.3,0,0,0.6,0.02,6,0xf2f2ee);     // and over the street, to the station
   rect(21,-55,23,-53,AY.grass,9,0x2f3e5a);sol(21,-55,23,-53,9);sign('AIRPORT',20.8,-54,6.5,-1,0,0.3,0.35,0xffffff,0x2f3e5a);
   // the multi-storey car park: four decks and a roof, cars on every level (part of the scenery), lit at night
   {const P0=30,P1=130,Q0=-190,Q1=-62;road(70,-62,82,-46);rect(P0,Q0,P1,Q1,AY.grass,AY.pave,CONC);
@@ -379,4 +385,73 @@ function airportBlock(k){
   for(const [c,d] of [[1725,-170],[1815,-170],[1725,-110],[1815,-110]]){
     rect(c-11,d-5,c+11,d+5,AY.grass,14,0xf1f1ee);rect(c-5,d-11,c+5,d+11,AY.grass,14,0xf1f1ee);rect(c-9,d-9,c+9,d+9,AY.grass,14,0xf1f1ee);
     rect(c-8,d-8,c+8,d+8,14,14.8,0xb8bec6);rect(c-11.1,d-1,c+11.1,d+1,6,7,0x2f5fbf);sol(c-11,d-11,c+11,d+11,14.8);}
+  }else{
+  /* Port Amber Airport (world coordinates): one runway along z (18/36: planes land heading south, in over the sea,
+     and take off heading north), a parallel taxiway, a small apron with two stands where you walk out to the plane
+     and up its airstairs, a plaster terminal under a terracotta roof, a little control tower, two car parks */
+  const RX=600,RZ0=3720,RZ1=5080,TXX=700,ST=[4180,4220],PLS=0xf1e4cf,TERRA=0xc0623a;
+  pave(RX-30,RZ0,RX+30,RZ1,RW,RWM);
+  for(const s of [-1,1])paint(RX+s*22-0.45,RZ0,RX+s*22+0.45,RZ1);
+  for(let z=RZ0+110;z<RZ1-130;z+=50)paint(RX-0.45,z,RX+0.45,z+30);
+  for(let z=RZ0;z<=RZ1+0.1;z+=60)for(const s of [-1,1])light(RX+s*24,z,0xfff1d0);
+  for(const [dir,T,name] of [[1,RZ0,'18'],[-1,RZ1,'36']]){const at=d=>T+dir*d;
+    paint(RX-22,at(0.5),RX+22,at(1.7));
+    for(let i=0;i<6;i++)for(const s of [-1,1]){const xx=RX+s*(3+i*3.5);paint(xx-0.9,at(6),xx+0.9,at(36));}
+    text(name,RX,at(70),0,dir);for(const s of [-1,1])paint(RX+s*5,at(300),RX+s*11,at(345));
+    rect(RX-7,at(180),RX+7,at(700),AY.pave,AY.rub,0x36383d);for(let x=RX-22;x<=RX+22.1;x+=4)light(x,at(-2),0x40ff70);}
+  {const [x,z]=[RX-70,RZ0+260];if(mine(x,z)){const lx=x-k.ox,lz=z-k.oz;k.P.box(lx,0.5,lz,0.16,6,0.16,0xd8d2c4);  // a windsock
+    for(let i=0;i<5;i++){const s=1.1-i*0.15;k.P.box(lx,5.7-s/2-i*0.12,lz+0.7+i*0.75,s,s,0.75,i&1?0xffffff:0xff6a1f);}}}
+  // the taxiway beside it, joined to the runway at both ends and at the exit (4780); blue edge lights
+  pave(TXX-11.5,3748.5,TXX+11.5,5071.5,TW,TWM);paint(TXX-0.25,3760,TXX+0.25,5060,YEL);
+  for(const z of [3760,4780,5060]){pave(RX+30,z-11.5,TXX-11.5,z+11.5,TW,TWM);paint(RX+30,z-0.25,TXX,z+0.25,YEL);}
+  for(let z=3790;z<5040;z+=30){if([3760,4780,5060].every(c=>Math.abs(z-c)>16))light(TXX-12.5,z,0x3f7fff,0.25,0.26,1);if(z<4120||z>4280)light(TXX+12.5,z,0x3f7fff,0.25,0.26,1);}
+  for(const o of [-1.8,-0.6])paint(660+o-0.15,5048.5,660+o+0.15,5071.5,YEL);for(const o of [0.6,1.8])for(let z=5048.5;z<5071;z+=2)paint(660-o-0.15,z,660-o+0.15,z+1,YEL);  // holding point
+  // the apron: two stands nose-in to the terminal, each with airstairs to the plane's front door
+  pave(TXX+11.5,4130,884,4270,CON,'#a9a7a0');
+  for(let x=TXX+31.5;x<884;x+=20)rect(x-0.06,4130,x+0.06,4270,AY.pave,AY.pave+0.012,0x9c9a93);
+  ST.forEach((zc,i)=>{paint(TXX+12,zc-0.2,874,zc+0.2,YEL);paint(873.8,zc-3,874.2,zc+3,YEL);text(String(i+1),830,zc+9,1,0,1.8,1,1);
+    const s0=872.2,s1=873.8,zb=zc-9.6,zt=zc-3.4;
+    at(873,zc-6,()=>stairsOut(k,'z',s0-k.ox,s1-k.ox,zb-k.oz,zt-k.oz,AY.pave,3.5,0xd8dbe0));
+    rect(s0,zt,s1,zc-2.2,3.1,3.5,0xd8dbe0);flat(s0,zt,s1,zc-2.2,3.5);under(s0,zt,s1,zc-2.2,3.1,0x8a9098);
+    for(const x of [s0-0.08,s1+0.08]){for(let j=0;j<6;j++){const za=zb+(zt-zb)*j/6,zz=zb+(zt-zb)*(j+1)/6,yy=AY.pave+(3.5-AY.pave)*(j+1)/6;
+        rect(x-0.04,za,x+0.04,zz,yy+0.85,yy+0.95,0xe8b830);rect(x-0.04,za,x+0.04,za+0.08,yy-0.3,yy+0.9,0xe8b830);sol(x-0.07,za,x+0.07,zz,yy+1,0);}
+      rect(x-0.04,zt,x+0.04,zc-2.2,4.35,4.45,0xe8b830);sol(x-0.07,zt,x+0.07,zc-2.2,4.5,3.4);}
+    for(const x of [s0,s1-0.15])rect(x,zt,x+0.15,zt+0.15,AY.pave,3.1,0x8a9098);rect(871.6,zc-3.2,874.4,zc-2.4,AY.pave,1.4,0xe8b830);});
+  // the control tower, by the apron
+  {rect(852,4112,868,4128,AY.grass,6,PLS);sol(852,4112,868,4128,6);rect(851.5,4111.5,868.5,4128.5,6,6.4,TERRA);
+   rect(857,4117,863,4123,6.4,20,PLS);sol(857,4117,863,4123,24.4);rect(855.5,4115.5,864.5,4124.5,20,20.4,PLS);under(855.5,4115.5,864.5,4124.5,20,0xd8d2c4);
+   rect(855.8,4115.8,864.2,4124.2,20.4,23.6,GLS,'GL');for(const [a,b] of [[855.8,4115.8],[864.2,4115.8],[855.8,4124.2],[864.2,4124.2]])rect(a-0.15,b-0.15,a+0.15,b+0.15,20.4,23.6,MUL);
+   rect(855,4115,865,4125,23.6,24.4,TERRA);rect(859.8,4119.8,860.2,4120.2,24.4,28,MUL);rect(859.7,4119.7,860.3,4120.3,28,28.4,0xff3030,'G');at(860,4120,(lx,lz,x,z)=>k.glows.push(x,28.2,z,2.5,1,0.15,0.1));}
+  // the terminal: one hall under a terracotta roof, an arcade along its front, doors to the apron. Inside: the
+  // ticket desk, security, a little café, and the lounge by the gates
+  indoor(()=>{const x0=884,x1=934,z0=4166,z1=4234,H=5;
+    pave(x0,z0,x1,z1,0xe6dcc8,'#d8cdb8');
+    pane('v',x0,z0,z1,AY.pave,H,[[4181,4187,3],[4217,4223,3]]);pane('v',x1,z0,z1,AY.pave,H,[[4195,4205,3]]);
+    for(const z of [z0,z1]){rect(x0,z-0.25,x1,z+0.25,AY.pave,H,PLS);sol(x0,z-0.25,x1,z+0.25,H);}
+    rect(x0-3,z0-3,x1+3,z1+3,H,H+0.25,PLS);under(x0-3,z0-3,x1+3,z1+3,H,0xf4efe6);sol(x0-3,z0-3,x1+3,z1+3,H+4.2,H);
+    at((x0+x1)/2,(z0+z1)/2,(lx,lz)=>k.P.roof(lx,H+0.25,lz,x1-x0+6.4,4,z1-z0+6.4,TERRA,false,PLS));
+    for(let z=4170;z<=4230;z+=6)if(Math.abs(z-4200)>5){rect(936.7,z-0.3,937.3,z+0.3,AY.pave,H,PLS);sol(936.7,z-0.3,937.3,z+0.3,H);}
+    sign('PORT AMBER AIRPORT',x1+0.35,4200,4.2,1,0,0.2,0.24,0xffffff,0x8a3a2a);
+    rect(890,4170,904,4171.2,AY.pave,1.1,0x8a5a3a);sol(890,4170,904,4171.2,1.1);man(894,4168.6,AY.pave,0,1,'stand',true);man(900,4168.6,AY.pave,0,1,'stand',true);
+    sign('TICKETS',897,z0+0.3,3.4,0,1,0.22,0.26,0xffffff,TERRA);
+    pane('v',906,z0,z1,AY.pave,2.6,[[4198,4202,2.3],[4214,4218,2.3]]);rect(905.7,4197.6,906.3,4202.4,2.5,2.7,0x3fbf6a,'G');
+    rect(907,4194.5,915,4195.8,AY.pave,0.85,0x8a9098);sol(907,4194.5,915,4195.8,0.9);man(907.6,4200,AY.pave,-1,0,'stand',true);man(911,4193.6,AY.pave,0,1,'stand',true);
+    sign('SECURITY',906.35,4200,3.6,1,0,0.18,0.2,0xffffff,0x2f5fbf);sign('EXIT',905.65,4216,3.6,-1,0,0.18,0.2,0xffffff,0x3f9f5a);
+    for(const [z,f] of [[4176,1],[4228,-1]])seatRow(888,12,z,AY.pave,f,0.4,0x8a3a2a);
+    for(const [z,n] of [[4184,'GATE 1'],[4220,'GATE 2']])sign(n,x0+0.4,z,3.7,1,0,0.16,0.2,0xffffff,TERRA);
+    rect(920,4226,930,4227.2,AY.pave,1.1,0x8a5a3a);sol(920,4226,930,4227.2,1.1);man(925,4228.4,AY.pave,0,-1,'stand',true);sign('CAFE',925,z1-0.3,3.4,0,-1,0.22,0.26,0xffffff,0x8a5a3a);
+    for(const x of [916,924])for(const z of [4212,4218]){rect(x-0.6,z-0.6,x+0.6,z+0.6,AY.pave,0.75,0xf4f1ea);sol(x-0.6,z-0.6,x+0.6,z+0.6,0.75);for(const e of [-1,1])man(x+e*1.05,z,AY.pave,-e,0,'sit',false,0.5);}
+    for(const [x,z] of [[930,4172],[930,4186],[912,4172]]){rect(x-0.7,z-0.7,x+0.7,z+0.7,AY.pave,0.6,0xb86a4a);sol(x-0.7,z-0.7,x+0.7,z+0.7,0.6);at(x,z,(lx,lz)=>tree(k,lx,lz,0.6));}
+    for(let j=0;j<6;j++)man(910+j*3.6,4180+(j%3)*12,AY.pave,j&1?1:-1,0,'stand',false,0.6);
+    for(const x of [890,902,914,926])for(const z of [4176,4192,4208,4224])ceilLight(x,z,H,10,0.35);});
+  // landside: the forecourt along the street, two car parks, the fence round the airfield
+  walkway(937.5,4140,954,4260);
+  for(const [a,b] of [[4084,4160],[4240,4316]]){pave(900,a,951,b,ROAD,'#45484e');
+    for(let z=a+6;z<b-3;z+=12)for(let x=903;x<948;x+=2.8){const c=pick(CAR_COLS,r);if(r()<0.5)bakedCar(x,z,AY.pave-0.2,false,c);}
+    at(925,(a+b)/2,(lx,lz)=>lamp(k,lx,lz));}
+  for(const z of [4150,4250])for(let x=940;x<954;x+=7)at(x,z,(lx,lz)=>tree(k,lx,lz,0.8));
+  const FN=3688.5,FS=5111.5,FW=488.5,FE=951.5;
+  fenceLine(FW,FN,FE,FN);fenceLine(FW,FS,FE,FS);fenceLine(FW,FN,FW,FS);fenceLine(FE,FN,FE,4076);fenceLine(FE,4324,FE,FS);
+  fenceLine(890,4076,FE,4076);fenceLine(890,4324,FE,4324);fenceLine(890,4076,890,4166);fenceLine(890,4234,890,4324);
+  }
 }

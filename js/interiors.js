@@ -343,6 +343,7 @@ const nearExit=()=>curInt&&player.y<1&&Math.hypot(player.x-curInt.exit[0],player
 // each frame: from the deck, push the fog back; while inside, windows show the sky, and the ceiling lights fill the night-light slots
 function updateInterior(){
   if(player.deck){scene.fog.near+=150;scene.fog.far*=3.2;}  // up on the deck you can see across the city
+  else if(player.plane){const h=clamp(player.y/150,0,1);scene.fog.near+=300*h;scene.fog.far*=1+3*h;}  // flying: you see far across the city and the sea
   else if(player.wheel){const h=clamp((player.y-4)/30,0,1);scene.fog.near+=100*h;scene.fog.far*=1+1.6*h;}  // higher up the big wheel, you see further
   if(!curInt)return;
   winMat.color.copy(skyMat.uniforms.hor.value).lerp(skyMat.uniforms.top.value,0.3).multiplyScalar(1.15);

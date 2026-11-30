@@ -219,7 +219,7 @@ function makeChunk(cx,cz){
     P.box(0,0,LOT-0.15,LOT*2,0.24,0.3,0x8f897e);P.box(0,0,-LOT+0.15,LOT*2,0.24,0.3,0x8f897e);
     P.box(LOT-0.15,0,0,0.3,0.24,LOT*2,0x8f897e);P.box(-LOT+0.15,0,0,0.3,0.24,LOT*2,0x8f897e);}
   if(custom){k.type='custom';custom(k);}
-  else if(yd)(yd===AIR?airportBlock:yardBlock)(k);  // the railway yard and Harbour Junction (js/yard.js), or the airport (js/airport.js)
+  else if(yd)(yd===AIR||yd===AIR2?airportBlock:yardBlock)(k);  // the railway yard and Harbour Junction (js/yard.js), or the airport (js/airport.js)
   else if(cz===RAIL_CZ&&isStation(cx))stationBlock(k,cx);
   else if(cx===NS_CX&&nsStationRow(cz))stationBlock(k,cz,true);  // a north-south line station, facing its street  // a railway station (js/rail.js)
   else if(bendRow(cx)===cz)railLand(k);  // a bend of the railway crosses this block (js/rail.js)

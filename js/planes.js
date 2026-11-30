@@ -15,7 +15,9 @@ const PLANE_LIV=[{col:0x1aa6a6,eng:0x1aa6a6},{col:0xe8892b,eng:0xd8d2c4},{col:0x
 const AIR_GATES=[];
 for(const [s,L] of [[-1,'A'],[1,'B']])[365,425,485,545].forEach((g,i)=>{for(const outer of [1,0]){const d=outer?s:-s,fv=s*90+d*8;
   AIR_GATES.push({name:L+(outer?i+1:i+5),u:g,d,cv:fv+d*25,lane:outer?s*172:0,h:Math.atan2(0,d),plane:null});}});
+for(const G of AIR_GATES)G.shuttle=G.name==='B1'||G.name==='B2';  // (the shuttles' gates: js/flights.js)
 const LANE_LOCK=new Map([[-172,null],[0,null],[172,null]]);
+const RW_PC={d:[-1,0],td:[PLN.td,400]};  // landing on 27L: which way, and where the wheels touch
 let RWY_LOCK=null,PLANES=[],planeId=0,nextArrival=8;
 
 /* the model, facing -z, its wheels on y = 0: a fuselage (nose and tail in steps), low swept wings, two engines,
@@ -29,7 +31,7 @@ function slab(G,top,bot,col,up=[0,1,0]){pface(G,top,up,col);pface(G,bot,up.map(v
 function planeGeo(L){
   const B=new GB(),G=new GB(),WH=0xf4f4f0,BELLY=0xc8ccd2,WING=0xd8dbe0,DARK=0x1d2530,C=L.col;
   const part=(x,y,z,sx,sy,sz,col)=>{B.box(x,y,z,sx,sy,sz,col);downQuad(B,x-sx/2,z-sz/2,x+sx/2,z+sz/2,y,col);};  // (with its underside: planes are seen from below)
-  part(0,2.2,-1.75,3.9,4,27.5,WH);B.box(0,2.18,-1.75,3.94,0.62,27.3,BELLY);B.box(0,3.82,-1.75,3.95,0.3,27.4,C);  // fuselage, belly, cheatline
+  part(0,2.2,-1.75,3.9,4,27.5,WH);B.box(0,2.18,-1.75,3.94,0.62,27.3,BELLY);for(const s of [-1,1])B.box(s*1.965,3.82,-1.75,0.04,0.3,27.4,C);  // fuselage, belly, the stripe along each side (thin, so it doesn't cut across the cabin)
   for(const [z0,z1,w,h,y] of [[-15.5,-17,3.6,3.6,2.4],[-17,-18.3,3,2.9,2.75],[-18.3,-19,1.9,1.8,3.2],[12,14.5,3.6,3.5,2.6],[14.5,17,2.8,2.6,3.5],[17,19,1.6,1.5,4.5]])
     part(0,y,(z0+z1)/2,w,h,Math.abs(z1-z0),WH);
   B.box(0,4.7,-17.75,3.04,0.5,0.9,DARK);B.box(0,4.6,-18.32,2.3,0.55,0.06,DARK);  // cockpit windows
@@ -56,7 +58,7 @@ const PLANE_MESH=PLANE_LIV.map(L=>{const [b,g]=planeGeo(L),mb=new THREE.Instance
   for(const m of [mb,mg]){m.frustumCulled=false;m.count=0;scene.add(m);}mb.castShadow=true;mb.receiveShadow=true;return [mb,mg];});
 const GEAR_MESH=new THREE.InstancedMesh(gearGeo(),planeMat,PLN.max*PLANE_LIV.length);GEAR_MESH.frustumCulled=false;GEAR_MESH.count=0;GEAR_MESH.castShadow=true;scene.add(GEAR_MESH);
 // parked planes are solid (their fuselage you can walk under, their engines you can't); see STRUCTS (js/pier.js)
-const PLANE_STRUCT={raised:[],boxes:[],lamps:[],built:true,near:(x,z)=>x>AIR_X-60&&x<AIR_X+AIR_UE+60&&Math.abs(z-AIR_Z)<AIR_VE+60};
+const PLANE_STRUCT={raised:[],boxes:[],lamps:[],built:true,near:(x,z)=>x>AIR_X-60&&x<AIR_X+AIR_UE+60&&Math.abs(z-AIR_Z)<AIR_VE+60||x>480&&x<960&&z>3680&&z<5120};  // (both airports)
 STRUCTS.push(PLANE_STRUCT);
 
 /* ground paths */
@@ -79,25 +81,27 @@ function planePathNear(P,u,v){let best=1e9,bd=0;
   return bd;}
 const RWY_HOLD=[2168.5,-310];  // where departures wait for 27R
 // an arrival's path: the rollout on 27L, the high-speed exit at u 1100, west along the south taxiway, up the spine,
-// into the gate's lane and onto its stand; with a hold before the lane (it must be free)
+// into the gate's lane and onto its stand; it waits on the taxiway, before turning up the spine, until the lane is
+// free (so waiting arrivals never block the spine)
 function arrivalPath(G){const P=planePath([[PLN.td,400],[1152,400],[892,250],[PLN.tx,250],[PLN.tx,G.lane],[G.u,G.lane],[G.u,G.cv]]);
-  P.fastEnd=planePathNear(P,1152,400);
-  P.holds=[{d:planePathNear(P,PLN.tx,G.lane+60)-2,ok:q=>LANE_LOCK.get(G.lane)===null||LANE_LOCK.get(G.lane)===q,pass:q=>LANE_LOCK.set(G.lane,q)}];return P;}
+  P.fastEnd=planePathNear(P,1152,400);P.end='gate';
+  P.holds=[{d:planePathNear(P,PLN.tx+95,250),ok:q=>LANE_LOCK.get(G.lane)===null||LANE_LOCK.get(G.lane)===q,pass:q=>LANE_LOCK.set(G.lane,q)}];return P;}
 // a departure: pushed back out of its stand into the lane (tail toward the terminal), then out along the lane, north
 // up the spine to the north taxiway, east to the end of 27R, the holding point, and onto the runway
 function pushPath(G){const ue=Math.max(G.u-35,342);return planePath([[G.u,G.cv],[G.u,G.lane],[ue,G.lane]],18);}
-function departurePath(G,ue){const P=planePath([[ue,G.lane],[PLN.tx,G.lane],[PLN.tx,-250],[2168.5,-250],[2168.5,-400],[2080,-400]]);
+function departurePath(G,ue){const P=planePath([[ue,G.lane],[PLN.tx,G.lane],[PLN.tx,-250],[2168.5,-250],[2168.5,-400],[2080,-400]]);P.end='roll';P.rd=[-1,0];
   P.holds=[{d:planePathNear(P,PLN.tx-55,G.lane),ok:q=>spineClear(G.lane,q),pass:q=>{if(LANE_LOCK.get(G.lane)===q)LANE_LOCK.set(G.lane,null);}},
     {d:planePathNear(P,...RWY_HOLD),ok:q=>RWY_LOCK===null||RWY_LOCK===q,pass:q=>{RWY_LOCK=q;}}];return P;}
 // is the spine near where a lane joins it free of moving planes (planes waiting at a hold don't count)?
 const spineClear=(lane,q)=>!PLANES.some(o=>o!==q&&o.gr&&o.v>0.3&&Math.abs(o.pu-PLN.tx)<30&&Math.abs(o.pv-lane)<70);
 
 /* the planes */
-function newPlane(L,ph,pu,pv,h){const q={id:planeId++,L,ph,pu,pv,h,y:0,pitch:0,v:0,d:0,P:null,rev:false,gr:false,gear:true,G:null,t:0,hold:0};PLANES.push(q);return q;}
+function newPlane(L,ph,pu,pv,h){const q={id:planeId++,L,ph,pu,pv,h,y:0,pitch:0,roll:0,v:0,d:0,P:null,rev:false,gr:false,gear:true,G:null,t:0,hold:0,legs:0};PLANES.push(q);return q;}
 function initPlanes(){
   const r=rng(31337);
   // most gates have a plane, leaving at different times
-  for(const G of AIR_GATES)if(r()<0.75){const q=newPlane(r()*3|0,'gate',G.u,G.cv,G.h);q.G=G;G.plane=q;q.t=15+r()*420;}
+  initShuttles();  // (js/flights.js)
+  for(const G of AIR_GATES)if(!G.shuttle&&r()<0.75){const q=newPlane(r()*3|0,'gate',G.u,G.cv,G.h);q.G=G;G.plane=q;q.t=15+r()*420;}
   // planes parked out on the remote stands, at the cargo terminal and outside a hangar (these stay put)
   for(const s of [-1,1])[700,760,820,880,940].forEach(u=>{if(r()<0.6)newPlane(r()*3|0,'parked',u,s*59,s<0?Math.PI:0);});
   for(const u of [1110,1190,1270,1350])if(r()<0.8)newPlane(3,'parked',u,-125,Math.PI);
@@ -107,27 +111,30 @@ function initPlanes(){
 function planeBlocked(q){const mh=q.h+(q.rev?Math.PI:0),mx=-Math.sin(mh),mz=-Math.cos(mh);
   const look=(du,dv,R,W)=>{const dist=Math.hypot(du,dv);if(dist>R||dist<0.5)return false;return (du*mx+dv*mz)/dist>0.7&&Math.abs(du*mz-dv*mx)<W;};
   for(const o of PLANES){if(o===q||!o.gr&&o.ph!=='roll')continue;if(look(o.pu-q.pu,o.pv-q.pv,72,28)){if(o.blk===q&&o.id<q.id)continue;return o;}}  // (two waiting for each other: the older one goes)
-  const P=player.car?player.car.obj.position:player;if(Math.abs(P.y||0)<4&&look(P.x-AIR_X-q.pu,P.z-AIR_Z-q.pv,45,player.car?22:20))return 'you';
+  const P=player.car?player.car.obj.position:player;if(!player.plane&&Math.abs(P.y||0)<4&&look(P.x-AIR_X-q.pu,P.z-AIR_Z-q.pv,45,player.car?22:20))return 'you';
   return null;}
 const _pd=new THREE.Object3D();
 function updatePlanes(dt){
   if(!PLANES.length)initPlanes();
   // a new arrival every 40-70 s, to a free gate, once the approach is clear
   nextArrival-=dt;
-  if(nextArrival<=0){const free=AIR_GATES.filter(G=>!G.plane);
-    if(free.length&&!PLANES.some(o=>o.ph==='app'&&o.pu>PLN.td+2200)){const G=pick(free,R0),q=newPlane(R0()*3|0,'app',PLN.td+3800,400,Math.PI/2);
-      q.G=G;G.plane=q;q.v=PLN.app;q.y=3800*PLN.glide;q.pitch=0.05;}
+  if(nextArrival<=0){const free=AIR_GATES.filter(G=>!G.plane&&!G.shuttle);
+    if(free.length&&!PLANES.some(o=>o.ph==='app'&&o.pu>PLN.td+2200)&&!shuttleInbound('PC')){const G=pick(free,R0),q=newPlane(R0()*3|0,'app',PLN.td+3800,400,Math.PI/2);
+      q.G=G;G.plane=q;q.v=PLN.app;q.rw=RW_PC;q.ax=3800;q.y=3800*PLN.glide;q.pitch=0.05;}
     nextArrival=40+R0()*30;}
   for(const q of PLANES){const G=q.G;q.gr=q.ph==='push'||q.ph==='taxi';
-    if(q.ph==='gate'){q.t-=dt;if(q.t<=0&&LANE_LOCK.get(G.lane)===null){LANE_LOCK.set(G.lane,q);q.ph='push';q.P=pushPath(G);q.d=0;q.v=0;q.rev=true;q.hold=0;}}
-    else if(q.ph==='app'){  // down the glide path, the flare, touchdown
-      q.v=Math.max(66,q.v-dt*0.3);q.pu-=q.v*dt;const x=q.pu-PLN.td;
+    if(q.ph==='gate'&&q.shuttle)shuttleGate(q,dt);
+    else if(q.ph==='gate'){q.t-=dt;if(q.t<=0&&LANE_LOCK.get(G.lane)===null){LANE_LOCK.set(G.lane,q);q.ph='push';q.P=pushPath(G);q.d=0;q.v=0;q.rev=true;q.hold=0;}}
+    else if(q.ph==='app'){  // down the glide path to the runway (q.rw), the flare, touchdown
+      const {d:[du,dv],td}=q.rw;q.v=Math.max(66,q.v-dt*0.3);q.ax-=q.v*dt;const x=q.ax;
+      q.pu=td[0]-du*x;q.pv=td[1]-dv*x;q.h=Math.atan2(-du,-dv);q.roll*=Math.exp(-dt*2);
       q.y=x>130?x*PLN.glide:6.8*Math.pow(Math.max(0,x)/130,2);q.pitch=x>130?0.05:0.05+0.06*(1-x/130);
-      if(x<=0){q.ph='taxi';q.P=arrivalPath(G);q.d=0;q.hold=0;q.rev=false;q.y=0;}}
+      if(x<=0){q.ph='taxi';q.P=q.shuttle&&q.dest==='PA'?paArrivalPath(q):arrivalPath(G);q.d=0;q.hold=0;q.rev=false;q.y=0;}}
     else if(q.ph==='roll'){  // the take-off run: faster and faster, then lift the nose and climb away
-      q.v+=dt*(q.v<PLN.vr?2.4:1.5);q.pu-=q.v*dt;
+      q.v+=dt*(q.v<PLN.vr?2.4:1.5);q.pu+=q.rd[0]*q.v*dt;q.pv+=q.rd[1]*q.v*dt;
       if(q.v>=PLN.vr){q.pitch=Math.min(0.14,q.pitch+dt*0.06);q.y+=q.v*dt*Math.max(0,Math.sin(q.pitch)-0.03);}
-      if(q.y>15){q.ph='climb';}}
+      if(q.y>15){if(q.shuttle)startFlight(q);else q.ph='climb';}}  // (a shuttle flies on to the other city: js/flights.js)
+    else if(q.ph==='fly')flyStep(q,dt);
     else if(q.ph==='climb'){q.v=Math.min(88,q.v+dt*1.2);q.pu-=q.v*dt;q.y+=q.v*dt*PLN.climb;q.pitch=Math.max(0.12,q.pitch-dt*0.02);
       if(q.y>40)q.gear=false;if(RWY_LOCK===q&&q.y>20)RWY_LOCK=null;if(q.pu<-3200)q.gone=true;}
     else if(q.gr){  // on the ground, along a path: pushback, taxiing, the rollout after landing
@@ -142,22 +149,25 @@ function updatePlanes(dt){
       q.d+=q.v*dt;q.pitch*=Math.exp(-dt*3);
       const [u,v,h]=planePathAt(P,q.d);q.pu=u;q.pv=v;q.h=h+(q.rev?Math.PI:0);
       if(q.d>=P.len-0.05&&q.v<0.2){
-        if(q.rev){q.rev=false;q.ph='taxi';q.P=departurePath(G,u);q.d=0;q.hold=0;}
-        else if(P.holds&&P.holds.length===2){q.ph='roll';q.v=0;G.plane=null;}  // (lined up: off it goes, and its gate is free)
-        else{q.ph='gate';q.t=240+R0()*300;if(LANE_LOCK.get(G.lane)===q)LANE_LOCK.set(G.lane,null);}}}  // (parked at its gate)
+        if(q.rev){q.rev=false;q.ph='taxi';q.P=q.at==='PA'?paDeparturePath(q):departurePath(G,u);q.d=0;q.hold=0;}
+        else if(P.end==='roll'){q.ph='roll';q.v=0;q.rd=P.rd;q.legs++;if(q.shuttle)shuttleRoll(q);else G.plane=null;}  // (lined up: off it goes, and its gate is free)
+        else{q.ph='gate';q.t=240+R0()*300;if(LANE_LOCK.get(G.lane)===q)LANE_LOCK.set(G.lane,null);if(q.shuttle)shuttleParked(q);}}}  // (parked at its gate)
   }
   if(PLANES.some(q=>q.gone))PLANES=PLANES.filter(q=>!q.gone);
   // draw them, and the parked ones are solid
-  const n=PLANE_LIV.map(()=>0);let ng=0;PLANE_STRUCT.boxes.length=0;
+  const n=PLANE_LIV.map(()=>0),ng2=PLANE_LIV.map(()=>0);let ng=0;PLANE_STRUCT.boxes.length=0;
   for(const q of PLANES){const x=AIR_X+q.pu,z=AIR_Z+q.pv,M=PLANE_MESH[q.L];
     if(Math.hypot(x-camera.position.x,z-camera.position.z)>3000||n[q.L]>=PLN.max)continue;
-    _pd.position.set(x,q.y+(q.y<0.5?AY.pave:0),z);_pd.rotation.set(q.pitch,q.h,0,'YXZ');_pd.updateMatrix();
-    M[0].setMatrixAt(n[q.L],_pd.matrix);M[1].setMatrixAt(n[q.L],_pd.matrix);n[q.L]++;
+    _pd.position.set(x,q.y+(q.y<0.5?AY.pave:0),z);_pd.rotation.set(q.pitch,q.h,q.roll,'YXZ');_pd.updateMatrix();
+    const rid=player.plane&&player.plane.q===q,inside=rid&&player.plane.view==='in';
+    M[0].setMatrixAt(n[q.L],_pd.matrix);n[q.L]++;if(!inside)M[1].setMatrixAt(ng2[q.L]++,_pd.matrix);
+    if(rid){const C=cabinMesh();C.matrix.copy(_pd.matrix);C.matrixWorldNeedsUpdate=true;C.visible=inside;}
     if(q.gear)GEAR_MESH.setMatrixAt(ng++,_pd.matrix);
     if(q.ph==='gate'||q.ph==='parked'){const ax=Math.abs(Math.sin(q.h))<0.5,b=(cu,cv,hu,hv,top,bot)=>{const [du,dv]=ax?[cu,cv]:[cv,cu],[eu,ev]=ax?[hu,hv]:[hv,hu];PLANE_STRUCT.boxes.push([x+du-eu,z+dv-ev,x+du+eu,z+dv+ev,top,bot]);};
       const f=ax?-Math.cos(q.h):-Math.sin(q.h);  // which way the nose points along its axis
       b(0,0,2,19,6.5,2.2);b(0,f*12,0.6,0.6,2.4,0);for(const s of [-1,1])b(s*5.6,f*3.8,1,2.4,3,0.9);b(0,f*-1.2,17,4,3.9,2.5);}}
-  PLANE_MESH.forEach(([mb,mg],i)=>{mb.count=mg.count=n[i];mb.instanceMatrix.needsUpdate=mg.instanceMatrix.needsUpdate=true;});
+  if(cabin&&!player.plane)cabin.visible=false;
+  PLANE_MESH.forEach(([mb,mg],i)=>{mb.count=n[i];mg.count=ng2[i];mb.instanceMatrix.needsUpdate=mg.instanceMatrix.needsUpdate=true;});
   GEAR_MESH.count=ng;GEAR_MESH.instanceMatrix.needsUpdate=true;
 }
 // their lights at night: navigation lights, a flashing beacon, strobes and landing lights when they're flying
@@ -185,7 +195,8 @@ function updatePlaneSound(){
   for(const q of PLANES){const pw=q.ph==='roll'||q.ph==='climb'?1:q.ph==='app'?0.55:q.gr&&q.v>0.3?0.22:0;if(!pw)continue;
     const d=Math.hypot(L.x-AIR_X-q.pu,(L.y-q.y)*0.8,L.z-AIR_Z-q.pv);loud=Math.max(loud,pw/(1+(d/70)**2));}
   if(inT)loud*=0.45;
+  if(player.plane){const q=player.plane.q,pw=q.ph==='roll'?1:q.ph==='fly'||q.ph==='app'?0.6:q.gr&&q.v>0.3?0.3:0.12;loud=(0.15+0.3*pw)*(player.plane.view==='in'?1:1.6);}  // (aboard: a steady hum, louder on take-off)
   const t=actx.currentTime,on=playing()?1:0;
-  planeSnd.roar.g.gain.setTargetAtTime(on*loud*0.9,t,0.2);planeSnd.roar.fl.frequency.setTargetAtTime((inT?220:320)+loud*700,t,0.3);
+  planeSnd.roar.g.gain.setTargetAtTime(on*loud*0.9,t,0.2);planeSnd.roar.fl.frequency.setTargetAtTime((inT||player.plane&&player.plane.view==='in'?220:320)+loud*700,t,0.3);
   planeSnd.whine.g.gain.setTargetAtTime(on*loud*(inT?0.04:0.22),t,0.2);
 }

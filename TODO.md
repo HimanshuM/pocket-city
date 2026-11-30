@@ -16,7 +16,8 @@ planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when 
 - [x] Airport, stage 2: terminal, piers with 16 gates and jet bridges, cargo, hangars, tower, fire station, fuel farm, car parks.
 - [x] Airport, stage 3: inside the terminal (check-in, security, shops, gate lounges, walk-through jet bridges).
 - [x] Airport, stage 4: planes parked, taxiing, taking off and landing (with their lights and sound).
-- [ ] Airport, stage 5: Port Amber's airport and flights between the cities as a passenger.
+- [x] Airport, stage 5: Port Amber's airport and flights between the cities as a passenger.
+- [ ] Flights: people walking through the terminals and boarding with you; buying something on board.
 
 ## New places to visit
 - [ ] **More on the pier:** people strolling and queuing, more rides (bumper cars, a small roller coaster),
