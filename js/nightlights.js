@@ -97,11 +97,15 @@ function updateNightLights(){
     if(player.deck&&player.deck.lamps)for(const [x,y,z] of player.deck.lamps){if(n>=maxN-4)break;
       U.nlP.value[n].set(x,y,z,7);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].copy(LAMP_COL).multiplyScalar(1.2*on);n++;halo(x,y,z,1.4,0.6*on,0.5*on,0.32*on);}
     // traffic headlights (and yours): a beam from the front of the car, angled slightly down
+    // your car first: a longer, brighter beam (per pixel like every other light, so it lights big flat walls too)
+    if(player.car){const c=player.car,s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position;
+      U.nlP.value[n].set(q.x-s*(c.T.hl+0.2),q.y+0.8,q.z-co*(c.T.hl+0.2),58);
+      U.nlD.value[n].set(-s*0.995,-0.09,-co*0.995,0.8);U.nlC.value[n].copy(HEAD_COL).multiplyScalar(2.5*on);n++;}
     _cand.length=0;const cars=player.car?[player.car,...traffic]:traffic;
     for(const c of cars){const q=c.obj.position;_cand.push([Math.hypot(q.x-fx,q.z-fz),c]);}
     _cand.sort((a,b)=>a[0]-b[0]);
     const lastCar=_cand[Math.min(maxCars,_cand.length-1)],carFar=_cand.length>maxCars?lastCar[0]:1e9;
-    for(let i=0;i<Math.min(maxCars,_cand.length);i++){const [d,c]=_cand[i];if(c===player.car)continue;  // yours has a real spotlight
+    for(let i=0;i<Math.min(maxCars,_cand.length);i++){const [d,c]=_cand[i];if(c===player.car)continue;  // (yours is above)
       const k=on*clamp((carFar-d)/15,0,1);if(k<=0)continue;
       const s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position;
       U.nlP.value[n].set(q.x-s*(c.T.hl+0.2),q.y+0.75,q.z-co*(c.T.hl+0.2),30);

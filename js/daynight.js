@@ -27,5 +27,5 @@ function updateSky(dt,F){
   carLightMat.color.setScalar(lerp(0.5,1,night));
   // bloom: by day only the brightest things glow (the sun, white walls in full light); at night lights bleed more
   bloomAmt=lerp(0.15,0.5,night);bloomThr=lerp(0.95,0.64,night);
-  starMat.opacity=night;headlight.intensity=player.car?night*2.4:0;
+  starMat.opacity=night;
 }

@@ -1,6 +1,5 @@
 /* ---------- player ---------- */
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14)};
-const headlight=new THREE.SpotLight(0xfff2cc,0,70,0.55,0.5,1.2);headlight.position.set(0,1,-2.3);headlight.target.position.set(0,0,-20);scene.add(headlight,headlight.target);
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
   const p=player,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
@@ -65,8 +64,8 @@ function interact(){
     for(const side of [-1,1]){const t={x:pos.x+side*co*(c.T.hw+1.2),z:pos.z-side*s*(c.T.hw+1.2)};
       const blocked=gatherBoxes(t.x,t.z).some(b=>t.x>b[0]-0.4&&t.x<b[2]+0.4&&t.z>b[1]-0.4&&t.z<b[3]+0.4);
       if(!blocked||side===1){p.x=t.x;p.z=t.z;break;}}
-    c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);c.src='free';freeCars.push(c);scene.add(headlight,headlight.target);headlight.intensity=0;
+    c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);c.src='free';freeCars.push(c);
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
   let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
-  if(!best)return;carThud(0.12);detach(best);p.car=best;p.myCar=best;headlight.position.set(0,1,-best.T.hl);best.obj.add(headlight,headlight.target);p.man.g.visible=false;cam.lastLook=0;
+  if(!best)return;carThud(0.12);detach(best);p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;
 }
