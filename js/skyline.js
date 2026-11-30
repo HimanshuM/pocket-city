@@ -29,7 +29,8 @@ camera.far=1300;camera.updateProjectionMatrix();  // far enough to see the outer
 function farBlock(cx,cz,add){
   const key=cx+','+cz,dist=districtAt(cx,cz),r=rng(hash2(cx*3+11,cz*5-7));
   if(cx===NS_CX&&cz<YARD.z0){if(nsStationRow(cz)){add(-19,0,0,22,12.5,24);add(-40,8.6,0,15,4,64);}add(-40,7.4,0,8.2,1.7,CH);for(const z of [-24,8])add(-40,0,z,1.2,7.4,1.2);}  // the north-south line
-  if(airportAt(cx,cz))return;  // the airport: flat
+  if(airportAt(cx,cz)){for(const [u0,v0,u1,v1,h] of AIR_BIG){const x=AIR_X+(u0+u1)/2,z=AIR_Z+(v0+v1)/2;  // the airport: flat, but for its big buildings
+    if(Math.floor(x/CH)===cx&&Math.floor(z/CH)===cz)add(x-(cx+0.5)*CH,0,z-(cz+0.5)*CH,u1-u0,h,v1-v0);}return;}
   if(yardAt(cx,cz)){add(0,0,0,40,2.5,60);add(0,0,0,60,2,12);if(cx===8&&cz===1)add(8,0,-5,18,8.5,62);return;}  // the railway yard: low trains and sheds
   if(cz===RAIL_CZ&&isStation(cx)){add(0,0,-19,24,12.5,22);add(0,8.6,-HALF,64,4,15);}
   if(cz===RAIL_CZ&&bendRow(cx)===null){add(0,7.4,-HALF,CH,1.7,8.2);for(const x of [-24,8])add(x,0,-HALF,1.2,7.4,1.2);}  // the railway viaduct

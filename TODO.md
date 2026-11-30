@@ -12,7 +12,11 @@ planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when 
 - [x] Passengers who walk about the ship and sit, get off at the end of the trip, new ones boarding; one-trip tickets; boarding stairs.
 - [ ] Buying something in the café or shop aboard.
 - [ ] A landmark or two in Port Amber (a church square, a lighthouse).
-- [ ] Airport (with flights between the two cities).
+- [x] Airport, stage 1: the airfield (two runways with markings and lights, taxiways, apron, fence).
+- [x] Airport, stage 2: terminal, piers with 16 gates and jet bridges, cargo, hangars, tower, fire station, fuel farm, car parks.
+- [ ] Airport, stage 3: inside the terminal (check-in, security, shops, gate lounges).
+- [ ] Airport, stage 4: planes parked, taxiing, taking off and landing.
+- [ ] Airport, stage 5: Port Amber's airport and flights between the cities as a passenger.
 
 ## New places to visit
 - [ ] **More on the pier:** people strolling and queuing, more rides (bumper cars, a small roller coaster),
