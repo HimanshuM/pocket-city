@@ -112,7 +112,7 @@ function laneHouses(k){
     B.box(x,0.2,z,sx,h,sz,col,'house');P.roof(x,0.2+h,z,sx+0.8,2+r()*1.2,sz+0.8,pick(ROOF_COLS,r),!fx,col);solid(k,x,z,sx/2,sz/2,0.2+h+3.2);
     // the front faces the lane (toward -n): a door, and a path to the lane edge; sometimes a car on it
     const fdx=fx?-Math.sign(nx):0,fdz=fx?0:-Math.sign(nz),fx0=x+fdx*sx/2,fz0=z+fdz*sz/2,gap=Math.max(0.5,lanesDist(fx0,fz0,lines)-LANE_W/2);
-    P.box(fx0+fdx*0.05,0.2,fz0+fdz*0.05,fx?0.12:1.2,2.3,fx?1.2:0.12,0x6b4a2f);door(k,fx0,fz0,fdx,fdz,'house');
+    P.box(fx0+fdx*0.05,0.2,fz0+fdz*0.05,fx?0.12:1.2,2.3,fx?1.2:0.12,0x6b4a2f);door(k,fx0,fz0,fdx,fdz,'house',h>4?2:1);
     P.box(fx0+fdx*gap/2,0.2,fz0+fdz*gap/2,fx?gap:3,0.08,fx?3:gap,0x8e8a84);
     if(gap>4.8&&r()<0.3){const c=makeCar(pick(CAR_COLS,r),pickCarType(r));placeCar(c,k.ox+fx0+fdx*gap/2,k.oz+fz0+fdz*gap/2,Math.atan2(-fdx,-fdz));k.cars.push(c);}}
   // trees wherever there's room

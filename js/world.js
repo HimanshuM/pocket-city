@@ -10,8 +10,9 @@ function tree(k,lx,lz,s=1){const g=pick(GREENS,k.r);
   k.P.box(lx,0.2,lz,0.45*s,2.3*s,0.45*s,0x6b4a2f);k.P.box(lx,0.2+2*s,lz,2.6*s,1.9*s,2.6*s,g);k.P.box(lx,0.2+3.7*s,lz,1.7*s,1.3*s,1.7*s,shade(g,1.15));
   solid(k,lx,lz,0.3*s,0.3*s,5*s);}
 function lamp(k,lx,lz){k.lamps.push(k.ox+lx,k.oz+lz);k.P.box(lx,0.2,lz,0.22,6.2,0.22,0x3e444c);k.P.box(lx,6.35,lz,0.9,0.14,0.9,0x3e444c);k.G.box(lx,6.1,lz,0.62,0.25,0.62,0xffffff);solid(k,lx,lz,0.2,0.2,6.5);}
-// a door into an interior (js/interiors.js): (lx,lz) on the wall, (ox,oz) pointing out; you stand 0.9 m outside it
-function door(k,lx,lz,ox,oz,kind){const x=k.ox+lx,z=k.oz+lz;k.doors.push({x:x+ox*0.9,z:z+oz*0.9,ox,oz,kind,seed:hash2(Math.round(x*10),Math.round(z*10))});}
+// a door into an interior (js/interiors.js): (lx,lz) on the wall, (ox,oz) pointing out; you stand 0.9 m outside it.
+// floors: how many storeys the building has (a two-storey house gets stairs and an upstairs)
+function door(k,lx,lz,ox,oz,kind,floors=1){const x=k.ox+lx,z=k.oz+lz;k.doors.push({x:x+ox*0.9,z:z+oz*0.9,ox,oz,kind,floors,seed:hash2(Math.round(x*10),Math.round(z*10))});}
 // a tower's entrance: a glass door with a canopy on the side facing the nearest street; offices in tall towers,
 // shops or flats in the others
 function towerDoor(k,px,pz,w,d,floors){
@@ -89,7 +90,7 @@ function residential(k){
     P.box(px,0.2,pz,pw-0.8,0.06,pw-0.8,pick(GREENS,r));
     const w=8+r()*3,d=7+r()*2,h=(r()<0.55?2:1)*3.5,rh=2+r()*1.2,col=pick(HOUSE_COLS,r),[hx,hz]=at(-2,0),[sx,sz]=dims(w,d);
     B.box(hx,0.2,hz,sx,h,sz,col,'house');P.roof(hx,0.2+h,hz,sx+0.8,rh,sz+0.8,pick(ROOF_COLS,r),ax,col);solid(k,hx,hz,sx/2,sz/2,0.2+h+rh);
-    pbox(d/2-1.95,0.2,0,1.2,2.3,0.12,0x6b4a2f);door(k,...at(d/2-2,0),fx,fz,'house');  // front door
+    pbox(d/2-1.95,0.2,0,1.2,2.3,0.12,0x6b4a2f);door(k,...at(d/2-2,0),fx,fz,'house',h>4?2:1);  // front door
     const db=(r()<0.5?-1:1)*(w/2+1.8),front=d/2-2;
     pbox(3.8,0.2,db,3,0.08,11.6,0x8e8a84);  // driveway
     pbox((front+9.6)/2,0.2,0,1.2,0.08,9.6-front,0xcfc7b8);  // front path

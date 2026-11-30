@@ -8,11 +8,13 @@ function walk(dt,inp){
   if(m>0.01){mx/=m;mz/=m;p.h+=wrapA(Math.atan2(-mx,-mz)-p.h)*(1-Math.exp(-dt*12));}
   const t={x:p.x+mx*sp*dt,z:p.z+mz*sp*dt};
   const ins=p.inside||p.deck;  // indoors or on the tower deck: only its own walls and furniture, a flat floor, no cars or people
-  pushBoxes(t,0.4,ins?ins.boxes:gatherBoxes(t.x,t.z));if(!ins)for(const c of nearCars(t.x,t.z,6))pushCarOBB(t,0.4,c);
+  pushBoxes(t,0.4,p.inside?intBoxes(p.inside,p.y):ins?ins.boxes:gatherBoxes(t.x,t.z));
+  if(p.inside&&intBlocked(p.inside,t.x,t.z,p.y)){  // the side of a staircase or the edge of a floor: slide along it, or stop
+    if(!intBlocked(p.inside,t.x,p.z,p.y))t.z=p.z;else if(!intBlocked(p.inside,p.x,t.z,p.y))t.x=p.x;else{t.x=p.x;t.z=p.z;}}if(!ins)for(const c of nearCars(t.x,t.z,6))pushCarOBB(t,0.4,c);
   if(!ins)for(const q of peds)if(q.ok){const g=q.man.g.position,dx=t.x-g.x,dz=t.z-g.z,d=Math.hypot(dx,dz);if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}  // people are solid
   const moved=Math.hypot(t.x-p.x,t.z-p.z)/Math.max(dt,1e-4);p.x=t.x;p.z=t.z;
-  const gy=p.inside?0:p.deck?p.deck.y:groundY(p.x,p.z);if(inp.jump&&p.y<=gy+0.01)p.vy=6.5;
-  p.vy-=20*dt;p.y+=p.vy*dt;if(p.y<=gy){p.y=gy;p.vy=0;}
+  const gy=p.inside?intFloor(p.inside,p.x,p.z,p.y):p.deck?p.deck.y:groundY(p.x,p.z);if(inp.jump&&p.y<=gy+0.01)p.vy=6.5;
+  p.vy-=20*dt;p.y+=p.vy*dt;if(p.y<=gy||(p.inside&&p.vy<=0&&p.y-gy<0.45)){p.y=gy;p.vy=0;}  // (indoors you walk down stairs instead of hopping)
   p.man.g.position.set(p.x,p.y,p.z);p.man.g.rotation.y=p.h;animPerson(p.man,p.y>gy+0.05?0:moved,dt);
 }
 function carCollide(c){

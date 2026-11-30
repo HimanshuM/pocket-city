@@ -21,27 +21,46 @@ function downQuad(G,x0,z0,x1,z1,y,col){G.quad([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0
 /* the builder every layout uses. All x positions go through fx (the layout may be mirrored), and everything is
    built around (0,0) with the entrance in the front wall at z = +D/2; you come in facing -z. */
 function interiorKit(seed){
-  const r=rng(seed),fx=r()<0.5?-1:1,G=new GB(),L=new GB(),Wn=new GB(),boxes=[],lights=[],people=[];
-  const K={r,fx,G,boxes,lights,people,
-    // a box; solid (true, or a height) also blocks walking and the camera
-    box(x,y,z,sx,sy,sz,col,solid){x*=fx;G.box(x,y,z,sx,sy,sz,col);if(solid)boxes.push([x-sx/2,z-sz/2,x+sx/2,z+sz/2,solid===true?y+sy:solid]);},
+  const r=rng(seed),fx=r()<0.5?-1:1,G=new GB(),L=new GB(),Wn=new GB(),boxes=[],lights=[],people=[],surfs=[];
+  const mx=(a,b)=>[Math.min(a*fx,b*fx),Math.max(a*fx,b*fx)];  // an x range, mirrored
+  const K={r,fx,G,boxes,lights,people,surfs,
+    // a box; solid (true, or a top height) also blocks walking and the camera, between its bottom (y) and top
+    box(x,y,z,sx,sy,sz,col,solid){x*=fx;G.box(x,y,z,sx,sy,sz,col);if(solid)boxes.push([x-sx/2,z-sz/2,x+sx/2,z+sz/2,solid===true?y+sy:solid,y]);},
+    // an upper floor you can walk on: a 0.2 m slab whose top is at y, with a ceiling face underneath
+    slab(x0,z0,x1,z1,y,col,ceil=0xf4f1ea){const [a,b]=mx(x0,x1);G.box((a+b)/2,y-0.2,(z0+z1)/2,b-a,0.2,z1-z0,col);downQuad(G,a,z0,b,z1,y-0.2,ceil);surfs.push({x0:a,z0,x1:b,z1,y});},
+    // a flight of stairs from (bottom) to (top) along z or x, between two side lines, rising y0 -> y1. The steps are
+    // drawn as solid blocks down to y0; walking follows a smooth slope over them (see intFloor)
+    stairsZ(x0,x1,zb,zt,y0,y1,col){const n=Math.max(2,Math.round((y1-y0)/0.19)),[a,b]=mx(x0,x1);
+      for(let i=0;i<n;i++){const t0=zb+(zt-zb)*i/n,t1=zb+(zt-zb)*(i+1)/n;G.box((a+b)/2,y0,(t0+t1)/2,b-a,(y1-y0)*(i+1)/n,Math.abs(t1-t0),i&1?col:shade(col,0.94));}
+      surfs.push({x0:a,z0:Math.min(zb,zt),x1:b,z1:Math.max(zb,zt),ax:'z',b:zb,t:zt,y0,y1,n});},
+    stairsX(z0,z1,xb,xt,y0,y1,col){const n=Math.max(2,Math.round((y1-y0)/0.19)),b0=xb*fx,t0=xt*fx;
+      for(let i=0;i<n;i++){const p0=b0+(t0-b0)*i/n,p1=b0+(t0-b0)*(i+1)/n;G.box((p0+p1)/2,y0,(z0+z1)/2,Math.abs(p1-p0),(y1-y0)*(i+1)/n,z1-z0,i&1?col:shade(col,0.94));}
+      surfs.push({x0:Math.min(b0,t0),z0,x1:Math.max(b0,t0),z1,ax:'x',b:b0,t:t0,y0,y1,n});},
+    // a balustrade (a low solid wall you can't fall past) from (x0,z0) to (x1,z1) on the floor at y
+    rail(x0,z0,x1,z1,y,col=0xf4f1ea){const x=(x0+x1)/2,z=(z0+z1)/2,sx=Math.max(0.1,Math.abs(x1-x0)),sz=Math.max(0.1,Math.abs(z1-z0));
+      K.box(x,y,z,sx,0.95,sz,col,y+1.2);K.box(x,y+0.95,z,sx+0.04,0.07,sz+0.04,0x6b4a2f);},
     floor(x0,z0,x1,z1,col){G.box((x0+x1)/2*fx,-0.1,(z0+z1)/2,Math.abs(x1-x0),0.1,z1-z0,col);},
     ceiling(x0,z0,x1,z1,y,col){const a=x0*fx,b=x1*fx;downQuad(G,Math.min(a,b),z0,Math.max(a,b),z1,y,col);},
-    // a wall along x (at z) or along z (at x), with doorway gaps [from, to] (2.4 m tall openings)
-    wallX(z,x0,x1,H,col,gaps=[]){let a=x0;for(const [g0,g1] of gaps.concat([[x1,x1]])){if(g0-a>0.01)K.box((a+g0)/2,0,z,g0-a,H,0.25,col,true);if(g0<x1)K.box((g0+g1)/2,2.4,z,g1-g0,H-2.4,0.25,col);a=g1;}},
-    wallZ(x,z0,z1,H,col,gaps=[]){let a=z0;for(const [g0,g1] of gaps.concat([[z1,z1]])){if(g0-a>0.01)K.box(x,0,(a+g0)/2,0.25,H,g0-a,col,true);if(g0<z1)K.box(x,2.4,(g0+g1)/2,0.25,H-2.4,g1-g0,col);a=g1;}},
+    // a wall along x (at z) or along z (at x), standing on the floor at y0, with doorway gaps [from, to, leaf]
+    // (2.4 m tall openings). leaf = +1 or -1 adds a door standing open on that side of the wall
+    wallX(z,x0,x1,H,col,gaps=[],y0=0){let a=x0;for(const [g0,g1,leaf] of gaps.concat([[x1,x1]])){if(g0-a>0.01)K.box((a+g0)/2,y0,z,g0-a,H,0.25,col,true);
+      if(g0<x1){K.box((g0+g1)/2,y0+2.4,z,g1-g0,H-2.4,0.25,col);K.box((g0+g1)/2,y0+2.35,z,g1-g0+0.2,0.07,0.3,0x8a6a4a);
+        if(leaf){const w=g1-g0;K.box(g0+0.05,y0,z+leaf*(w/2+0.14),0.06,2.3,w-0.06,0x9c7550,true);K.box(g0+0.16,y0+1,z+leaf*(w-0.1),0.1,0.06,0.06,0xd9b25c);}}a=g1;}},
+    wallZ(x,z0,z1,H,col,gaps=[],y0=0){let a=z0;for(const [g0,g1,leaf] of gaps.concat([[z1,z1]])){if(g0-a>0.01)K.box(x,y0,(a+g0)/2,0.25,H,g0-a,col,true);
+      if(g0<z1){K.box(x,y0+2.4,(g0+g1)/2,0.25,H-2.4,g1-g0,col);K.box(x,y0+2.35,(g0+g1)/2,0.3,0.07,g1-g0+0.2,0x8a6a4a);
+        if(leaf){const w=g1-g0;K.box(x+leaf*(w/2+0.14),y0,g0+0.05,w-0.06,2.3,0.06,0x9c7550,true);K.box(x+leaf*(w-0.1),y0+1,g0+0.16,0.06,0.06,0.1,0xd9b25c);}}a=g1;}},
     // a window pane on the inside of a wall: along x (at z) or along z (at x), showing the sky
     winX(z,x,w,y0,y1){Wn.box(x*fx,y0,z,w,y1-y0,0.3,0);},
     winZ(x,z,w,y0,y1){Wn.box(x*fx,y0,z,0.3,y1-y0,w,0);},
     // a ceiling light: a glowing fixture, and a pool of light on the floor below (the night-light shader)
     glow(x,y,z,sx,sy,sz){L.box(x*fx,y,z,sx,sy,sz,0xffffff);},  // something lit: a sign, a lift's floor display
     light(x,z,y){L.box(x*fx,y-0.06,z,0.9,0.06,0.9,0xffffff);lights.push([x*fx,y-0.2,z]);},
-    plant(x,z,s=1){K.box(x,0,z,0.6*s,0.6*s,0.6*s,0x8a6a4a,true);K.box(x,0.6*s,z,0.9*s,0.9*s,0.9*s,pick(GREENS,r));K.box(x,1.5*s,z,0.55*s,0.5*s,0.55*s,shade(pick(GREENS,r),1.15));},
+    plant(x,z,s=1,y=0){K.box(x,y,z,0.6*s,0.6*s,0.6*s,0x8a6a4a,true);K.box(x,y+0.6*s,z,0.9*s,0.9*s,0.9*s,pick(GREENS,r));K.box(x,y+1.5*s,z,0.55*s,0.5*s,0.55*s,shade(pick(GREENS,r),1.15));},
     // a person standing still (a shopkeeper, a clerk), facing heading h
-    person(x,z,h){const p=makePerson(pick(SHIRTS,r),pick(PANTS,r),pick(SKINS,r),pick(HAIRS,r));scene.remove(p.g);p.g.position.set(x*fx,0,z);p.g.rotation.y=fx<0?-h:h;people.push(p);},
-    chairs(x,z,sx,sz){for(const [a,b] of [[-1,0],[1,0],[0,-1],[0,1]]){
-      const cx=x+a*(sx/2+0.45),cz=z+b*(sz/2+0.45);if(a?sz>0.6:sx>0.6)K.box(cx,0,cz,0.5,0.45,0.5,0x6b4a2f,0.9);}},
-    table(x,z,sx,sz,col){K.box(x,0,z,sx,0.75,sz,col,true);K.chairs(x,z,sx,sz);},
+    person(x,z,h,y=0){const p=makePerson(pick(SHIRTS,r),pick(PANTS,r),pick(SKINS,r),pick(HAIRS,r));scene.remove(p.g);p.g.position.set(x*fx,y,z);p.g.rotation.y=fx<0?-h:h;people.push(p);},
+    chairs(x,z,sx,sz,y=0){for(const [a,b] of [[-1,0],[1,0],[0,-1],[0,1]]){
+      const cx=x+a*(sx/2+0.45),cz=z+b*(sz/2+0.45);if(a?sz>0.6:sx>0.6)K.box(cx,y,cz,0.5,0.45,0.5,0x6b4a2f,y+0.9);}},
+    table(x,z,sx,sz,col,y=0){K.box(x,y,z,sx,0.75,sz,col,true);K.chairs(x,z,sx,sz,y);},
     build(){const g=new THREE.Group();for(const [b,m] of [[G,propMat],[L,lampMat],[Wn,winMat]])if(b.i.length)g.add(new THREE.Mesh(b.build(),m));
       for(const p of people)g.add(p.g);return g;}};
   return K;
@@ -50,27 +69,55 @@ function interiorKit(seed){
 /* ---- the layouts ---- */
 const WALLS=[0xf1ebe1,0xe7eef2,0xf3e6d4,0xe4ecdf,0xf2dede,0xe9e4f0],FLOORS=[0xb48a5e,0x9c7550,0xc9a477,0x8a6b4f,0xd8cbb5],FABRIC=[0x3f6fd9,0x7a4a3a,0x2f8f83,0x6b6f7a,0xb8534a,0xd9a441];
 const INTERIORS={
-  // a house: living room at the front, kitchen and bedroom behind
-  house(K){const {r}=K,W=12,D=10,H=3,wall=pick(WALLS,r),flo=pick(FLOORS,r),fab=pick(FABRIC,r);
-    K.floor(-W/2,-D/2,W/2,D/2,flo);K.ceiling(-W/2,-D/2,W/2,D/2,H,0xf4f1ea);
-    K.wallX(D/2,-W/2,W/2,H,wall);K.wallX(-D/2,-W/2,W/2,H,wall);K.wallZ(-W/2,-D/2,D/2,H,wall);K.wallZ(W/2,-D/2,D/2,H,wall);
-    K.wallX(0,-W/2,W/2,H,wall,[[-2,-0.8],[1.2,2.4]]);K.wallZ(0,-D/2,0,H,wall);  // the back rooms, with doorways
-    K.box(3.5,0,D/2-0.16,1.2,2.3,0.08,0x6b4a2f);K.box(3.5,0.001,D/2-0.9,1.6,0.02,1,0x8a3a2a);  // front door and doormat
-    for(const x of [-3.5,0.5])K.winX(D/2-0.16,x,1.8,1,2.2);K.winZ(-W/2+0.16,-2.5,1.6,1,2.2);K.winZ(W/2-0.16,-2.5,1.6,1,2.2);K.winZ(-W/2+0.16,2.5,1.6,1,2.2);
-    // living room: rug, sofa facing the TV on the back wall, coffee table, a plant
+  // a house: a hall, living room, kitchen and a back room downstairs; a two-storey house (door.floors 2) has stairs
+  // up to a landing with a reading corner, two bedrooms and a bathroom
+  house(K,door){const {r}=K,W=12,D=10,H=3,UY=H+0.2,two=door.floors===2,TOP=two?UY+3:H,wall=pick(WALLS,r),wall2=pick(WALLS,r),flo=pick(FLOORS,r),fab=pick(FABRIC,r);
+    K.floor(-W/2,-D/2,W/2,D/2,flo);K.ceiling(-W/2,-D/2,W/2,D/2,TOP,0xf4f1ea);
+    K.wallX(D/2,-W/2,W/2,TOP,wall);K.wallX(-D/2,-W/2,W/2,TOP,wall);K.wallZ(-W/2,-D/2,D/2,TOP,wall);K.wallZ(W/2,-D/2,D/2,TOP,wall);
+    // downstairs rooms: living room (front left), kitchen (back left), hall (front right), a back room (back right)
+    K.wallX(0,-W/2,1,H,wall,[[-0.9,0.2,1]]);K.wallZ(1,-D/2,D/2,H,wall,[[2,3.2,-1],[-1.3,-0.2]]);K.wallX(-1.5,1,W/2,H,wall2,[[2,3,1]]);
+    K.box(3,0,D/2-0.16,1.2,2.3,0.08,0x6b4a2f);K.box(3,0.001,D/2-0.9,1.6,0.02,1,0x8a3a2a);  // front door and doormat
+    for(const x of [-3.5,-0.5])K.winX(D/2-0.16,x,1.8,1,2.2);K.winZ(-W/2+0.16,-2.5,1.6,1,2.2);K.winZ(-W/2+0.16,2.8,1.6,1,2.2);K.winZ(W/2-0.16,-3.2,1.4,1,2.2);
+    // living room: rug, sofa facing the TV, coffee table, bookcase, a plant
     K.box(-3,0.001,2.5,4.4,0.02,3,shade(fab,1.3));
     K.box(-3,0,4,2.8,0.45,0.9,fab,true);K.box(-3,0.45,4.35,2.8,0.5,0.22,shade(fab,0.85));
-    K.box(-3,0,2.4,1.3,0.4,0.7,0x6b4a2f,true);K.box(-3.5,0,0.45,2,0.5,0.45,0x3e3a36,true);K.box(-3.5,0.5,0.35,1.5,0.85,0.06,0x15171c);
-    K.plant(-5.4,4.4);if(r()<0.6)K.box(-0.4,0,0.45,1.2,1.9,0.4,0x8a6a4a,true);  // and sometimes a bookcase
+    K.box(-3,0,2.4,1.3,0.4,0.7,0x6b4a2f,true);K.box(-3.6,0,0.45,2,0.5,0.45,0x3e3a36,true);K.box(-3.6,0.5,0.35,1.5,0.85,0.06,0x15171c);
+    K.plant(-5.4,4.4);K.box(-5.6,0,1,0.4,1.9,1.2,0x8a6a4a,true);
     // kitchen: counter with a hob and sink, fridge, table with chairs
     K.box(-3.3,0,-4.6,4.6,0.9,0.6,0xe8e4dc,true);K.box(-3.3,0.9,-4.6,4.6,0.04,0.62,pick([0x3e3a36,0xbfb6a8,0x6b6f7a],r));
     K.box(-4.5,0.94,-4.6,0.6,0.02,0.45,0x222222);K.box(-2.3,0.92,-4.6,0.6,0.04,0.4,0xb8bdc4);
-    K.box(-0.6,0,-4.55,0.8,1.9,0.7,0xf1f1f1,true);K.table(-3,-2,1.4,0.9,0x9c7550);
-    // bedroom: bed with a blanket and pillow, wardrobe, bedside table with a lamp
-    K.box(3.5,0,-3.4,1.8,0.45,2.2,0x6b4a2f,true);K.box(3.5,0.45,-3.2,1.75,0.15,1.7,pick(FABRIC,r));K.box(3.5,0.45,-4.2,1.2,0.18,0.45,0xf4f4f0);
-    K.box(5.6,0,-1.2,0.6,2,1.6,0x8a6a4a,true);K.box(2.2,0,-4.4,0.5,0.5,0.5,0x8a6a4a,true);K.box(2.2,0.5,-4.4,0.2,0.4,0.2,0xf2c443);
-    K.light(-3,2.5,H);K.light(-3,-2.5,H);K.light(3,-2.5,H);K.light(3,2.5,H);
-    return {spawn:[3.5*K.fx,D/2-1.3],exit:[3.5*K.fx,D/2-0.5]};},
+    K.box(-0.4,0,-4.55,0.8,1.9,0.7,0xf1f1f1,true);K.table(-3,-2,1.4,0.9,0x9c7550);
+    // hall: coats by the door, a shoe bench
+    K.box(1.4,0,4.3,0.35,0.45,1,0x8a6a4a,true);K.box(1.2,1.5,3.9,0.1,0.1,1.2,0x6b4a2f);for(const z of [3.5,3.9,4.3])K.box(1.3,0.9,z,0.25,0.65,0.3,pick(FABRIC,r));
+    K.light(-3,2.5,H);K.light(-3,-2.5,H);K.light(2.8,1.5,H);K.light(3.5,-3.2,H);
+    if(!two){  // the back room is a bedroom
+      K.box(3.5,0,-3.4,1.8,0.45,2.2,0x6b4a2f,true);K.box(3.5,0.45,-3.2,1.75,0.15,1.7,pick(FABRIC,r));K.box(3.5,0.45,-4.2,1.2,0.18,0.45,0xf4f4f0);
+      K.box(5.6,0,-2.7,0.6,2,1.6,0x8a6a4a,true);K.box(1.9,0,-4.4,0.5,0.5,0.5,0x8a6a4a,true);K.box(1.9,0.5,-4.4,0.2,0.4,0.2,0xf2c443);
+      K.plant(5.3,3.6,0.8);}
+    else{
+      // the back room is a utility room with a WC; the stairs climb along the hall's side wall
+      K.box(2,0,-4.55,0.65,0.85,0.65,0xf1f1f1,true);K.box(2,0.5,-4.21,0.4,0.4,0.02,0x2b2d33);K.box(3,0,-4.55,0.65,0.85,0.65,0xf1f1f1,true);
+      K.box(5.3,0,-4.3,0.45,0.42,0.65,0xf4f4f0,true);K.box(5.3,0,-4.7,0.45,0.85,0.2,0xf4f4f0);K.box(5.6,0.85,-2.4,0.45,0.08,0.6,0xf4f4f0);
+      K.stairsZ(4.6,5.88,3.5,-1.3,0,UY,shade(flo,0.9));
+      // upstairs: the floor (with the stairwell left open), a balustrade round the stairwell
+      K.slab(-W/2,-D/2,4.6,D/2,UY,flo);K.slab(4.6,-D/2,W/2,-1.3,UY,flo);K.slab(4.6,3.5,W/2,D/2,UY,flo);
+      K.rail(4.6,-1.3,4.6,3.5,UY);K.rail(4.6,3.5,W/2,3.5,UY);
+      K.wallZ(1,-D/2,D/2,3,wall2,[[2,3,-1],[-2.6,-1.6,-1]],UY);K.wallX(0,-W/2,1,3,wall2,[],UY);K.wallX(-3,1,W/2,3,0xe7eef2,[[2.2,3.2,1]],UY);
+      for(const x of [-3.5,-0.5,2.5])K.winX(D/2-0.16,x,1.6,UY+1,UY+2.2);K.winZ(-W/2+0.16,2.5,1.4,UY+1,UY+2.2);K.winZ(-W/2+0.16,-2.5,1.4,UY+1,UY+2.2);
+      // the front bedroom: a double bed, bedside table, wardrobe
+      K.box(-4.6,UY,2.5,2.2,0.45,1.8,0x6b4a2f,true);K.box(-4.4,UY+0.45,2.5,1.75,0.15,1.75,pick(FABRIC,r));K.box(-5.5,UY+0.45,2.5,0.45,0.18,1.3,0xf4f4f0);
+      K.box(-5.6,UY,4.3,0.5,0.5,0.5,0x8a6a4a,true);K.box(-5.6,UY+0.5,4.3,0.2,0.4,0.2,0xf2c443);K.box(-1.5,UY,4.6,1.6,2,0.6,0x8a6a4a,true);
+      // the back bedroom: a single bed, a desk, a toy box and a rug
+      K.box(-5.2,UY,-3.6,1,0.45,2,0x8a6a4a,true);K.box(-5.2,UY+0.45,-3.4,0.95,0.14,1.5,pick(FABRIC,r));K.box(-5.2,UY+0.45,-4.35,0.7,0.16,0.4,0xf4f4f0);
+      K.box(-1.2,UY,-4.6,1.4,0.75,0.6,0x9c7550,true);K.box(-1.2,UY,-3.9,0.5,0.45,0.5,0x3e3a36,UY+0.9);K.box(-3,UY,-0.5,1,0.5,0.6,pick(FABRIC,r),true);
+      K.box(-3,UY+0.002,-2.5,2.2,0.02,1.6,shade(pick(FABRIC,r),1.3));
+      // the bathroom: a bath, a toilet and a basin
+      K.box(3,UY,-4.5,2.6,0.55,0.85,0xf4f4f0,true);K.box(3,UY+0.5,-4.5,2.3,0.06,0.6,0x9fd0e6);
+      K.box(5.4,UY,-3.6,0.45,0.42,0.6,0xf4f4f0,true);K.box(1.6,UY,-4.6,0.55,0.85,0.45,0xf4f4f0,true);K.box(1.6,UY+1.3,-4.84,0.6,0.7,0.04,0xcfe3ef);
+      // the landing: a reading corner with an armchair, a bookcase and a plant
+      K.box(2,UY,1,0.9,0.45,0.9,fab,true);K.box(1.6,UY+0.45,1,0.2,0.5,0.9,shade(fab,0.85));K.box(2.8,UY,4.6,1.6,1.9,0.4,0x8a6a4a,true);K.plant(1.6,4.3,0.9,UY);
+      K.light(-3,2.5,UY+3);K.light(-3,-2.5,UY+3);K.light(3.4,-4,UY+3);K.light(2.6,1,UY+3);}
+    return {spawn:[3*K.fx,D/2-1.3],exit:[3*K.fx,D/2-0.5]};},
   // a shop: a grocery, a café or a clothes shop, with someone behind the counter
   shop(K){const {r}=K,W=14,D=10,H=3.6,kind=pick(['grocery','cafe','clothes'],r),wall=pick(WALLS,r);
     K.floor(-W/2,-D/2,W/2,D/2,pick([0xd8cbb5,0xbfb6a8,0x9c7550,0xe8e4dc],r));K.ceiling(-W/2,-D/2,W/2,D/2,H,0xf4f1ea);
@@ -104,17 +151,29 @@ const INTERIORS={
     for(const [x,z] of [[-8.2,-6.2],[8.2,-6.2],[8.2,6],[-8.2,6]])K.plant(x,z,1.2);
     for(const x of [-5,0,5])for(const z of [-3,3])K.light(x,z,H);
     return {spawn:[0,D/2-1.3],exit:[0,D/2-0.5]};},
-  // an apartment block's hallway: mailboxes, stairs, a lift, a bench
-  apartment(K){const {r}=K,W=10,D=10,H=3.2,wall=pick(WALLS,r);
-    K.floor(-W/2,-D/2,W/2,D/2,pick([0xbfb6a8,0x9c7550,0xd8cbb5],r));K.ceiling(-W/2,-D/2,W/2,D/2,H,0xf4f1ea);
-    K.wallX(D/2,-W/2,W/2,H,wall);K.wallX(-D/2,-W/2,W/2,H,wall);K.wallZ(-W/2,-D/2,D/2,H,wall);K.wallZ(W/2,-D/2,D/2,H,wall);
+  // an apartment block: an entrance hall with mailboxes and a lift, stairs up to a landing with neighbours' doors,
+  // and one flat whose door is open
+  apartment(K){const {r}=K,W=10,D=10,H=3.2,UY=H+0.2,TOP=UY+3,wall=pick(WALLS,r),flo=pick([0xbfb6a8,0x9c7550,0xd8cbb5],r);
+    K.floor(-W/2,-D/2,W/2,D/2,flo);K.ceiling(-W/2,-D/2,W/2,D/2,TOP,0xf4f1ea);
+    K.wallX(D/2,-W/2,W/2,TOP,wall);K.wallX(-D/2,-W/2,W/2,TOP,wall);K.wallZ(-W/2,-D/2,D/2,TOP,wall);K.wallZ(W/2,-D/2,D/2,TOP,wall);
     K.box(-2,0,D/2-0.16,1.2,2.3,0.08,0x6b4a2f);K.box(-2,0.001,D/2-0.9,1.4,0.02,0.9,0x5a5a5a);K.winX(D/2-0.16,2,2,1,2.3);
     for(let y=0;y<3;y++)for(let i=0;i<5;i++)K.box(-W/2+0.2,1+y*0.35,-1+i*0.45,0.25,0.3,0.4,0xb8bdc4,i===0&&y===0?1.1:false);  // mailboxes
     K.box(-W/2+0.2,0,0,0.25,1,2.4,0x9aa1aa,true);
-    for(let s=0;s<8;s++)K.box(3.6,0,-D/2+0.5+s*0.35,2,(s+1)*0.3,0.4,0xa89f90,true);  // stairs up to the flats
-    K.box(2.55,0,-2.5,0.06,1,3,0x6b6f7a,1);K.box(-2,0,-D/2+0.2,1.8,2.4,0.12,0xb8bdc4);  // handrail, lift
-    K.box(1,0,3.8,1.6,0.45,0.5,0x8a6a4a,true);K.plant(4.3,4.2,0.8);K.box(-W/2+0.18,1.2,3,0.04,0.9,1.2,0xe8e4dc);  // bench, plant, notice board
-    K.light(-1,-2,H);K.light(-1,2.5,H);K.light(3,0,H);
+    K.box(1,0,-D/2+0.2,1.8,2.4,0.12,0xb8bdc4);K.box(1,0,-D/2+0.27,0.03,2.4,0.03,0x6b6f7a);K.box(2.1,1.1,-D/2+0.22,0.18,0.3,0.06,0x2b2d33);  // the lift
+    K.box(0,0,3.8,1.6,0.45,0.5,0x8a6a4a,true);K.plant(-4.2,4.2,0.8);K.box(-W/2+0.18,1.2,3,0.04,0.9,1.2,0xe8e4dc);  // bench, plant, notice board
+    // the stairs along the right wall, up to the landing; the floor above has the stairwell left open
+    K.stairsZ(3.2,4.88,2.6,-2.4,0,UY,0xa89f90);
+    K.slab(-W/2,-D/2,3.2,D/2,UY,flo);K.slab(3.2,-D/2,W/2,-2.4,UY,flo);K.slab(3.2,2.6,W/2,D/2,UY,flo);
+    K.rail(3.2,-2.4,3.2,2.6,UY);K.rail(3.2,2.6,W/2,2.6,UY);
+    // the landing: neighbours' doors (closed, with numbers), a window, and a flat with its door open
+    K.wallZ(-1,-D/2,D/2,3,wall,[[1,2,-1]],UY);
+    K.box(1.2,UY,-D/2+0.16,1.1,2.3,0.08,0x6b4a2f);K.box(1.6,UY+1.9,-D/2+0.2,0.2,0.2,0.02,0xd9b25c);
+    K.box(1.2,UY,D/2-0.16,1.1,2.3,0.08,0x7a4a3a);K.box(1.6,UY+1.9,D/2-0.2,0.2,0.2,0.02,0xd9b25c);K.winZ(W/2-0.16,3.8,1.4,UY+1,UY+2.3);
+    // the open flat: a bed, a sofa, a little kitchen and a window
+    K.box(-4,UY,-3.6,1.6,0.45,2,0x6b4a2f,true);K.box(-4,UY+0.45,-3.4,1.55,0.14,1.5,pick(FABRIC,r));K.box(-4,UY+0.45,-4.4,1.1,0.16,0.4,0xf4f4f0);
+    K.box(-4.5,UY,1.5,0.8,0.45,2,pick(FABRIC,r),true);K.box(-4.8,UY+0.45,1.5,0.2,0.45,2,0x3e3a36);
+    K.box(-3,UY,4.6,2.6,0.9,0.6,0xe8e4dc,true);K.box(-3,UY+0.9,4.6,2.6,0.04,0.62,0x3e3a36);K.winZ(-W/2+0.16,-1,1.6,UY+1,UY+2.3);
+    K.light(-1,-2,H);K.light(-1,2.5,H);K.light(2,0,H);K.light(-3,-2,TOP);K.light(-3,2.5,TOP);K.light(1.5,-3,TOP);K.light(1.5,2.5,TOP);
     return {spawn:[-2*K.fx,D/2-1.3],exit:[-2*K.fx,D/2-0.5]};},
   // City Hall: a grand hall with a chequered floor, two rows of columns, the city seal, a clerk's desk and flags
   cityhall(K){const W=24,D=36,H=9,STONE=0xefe6d6,TRIM=0xd9cfbd;
@@ -183,6 +242,23 @@ const INTERIORS={
     for(const x of [-9,-3,3,9])for(const z of [-5,0.5,6])K.light(x,z,H);
     return {spawn:[0,D/2-1.6],exit:[0,D/2-0.6],lift:[0,-D/2+1.5],liftSpawn:[0,-D/2+2.6]};}};
 
+/* ---- floors and stairs: where you stand indoors ---- */
+// the height of a walkable surface at (x,z), or null if it isn't there: an upper floor, or a flight of stairs (a
+// smooth slope from its bottom edge to its top, raised half a step so your feet sit on the step edges)
+function surfH(f,x,z){
+  if(x<f.x0||x>f.x1||z<f.z0||z>f.z1)return null;if(!f.ax)return f.y;
+  const p=f.ax==='x'?x:z,u=clamp((p-f.b)/(f.t-f.b)+0.5/f.n,0,1);return f.y0+(f.y1-f.y0)*u;}
+// the floor under someone whose feet are at y: the highest surface at most a step (0.5 m) above them (ground is 0)
+function intFloor(ins,x,z,y){let g=0;for(const f of ins.surfs){const h=surfH(f,x,z);if(h!==null&&h<=y+0.5&&h>g)g=h;}return g;}
+// a surface too high to step onto but too low to walk under (the side of the stairs, the edge of an upper floor) blocks you
+function intBlocked(ins,x,z,y){for(const f of ins.surfs){const h=surfH(f,x,z);
+  if(h!==null&&h>y+0.5&&(f.ax?f.y0<y+0.5:h<y+2))return true;}return false;}  // (you can't walk under stairs: they're solid blocks)
+// the lowest ceiling above someone at height y at (x,z): the underside of an upper floor, or the top ceiling
+function intCeil(ins,x,z,y){let c=ins.ceil;for(const f of ins.surfs)if(!f.ax&&f.y-0.2>y+1&&x>=f.x0&&x<=f.x1&&z>=f.z0&&z<=f.z1)c=Math.min(c,f.y-0.2);return c;}
+// the solid boxes that matter at height y (things standing on your floor, not on the one above or below)
+const _ib=[];
+function intBoxes(ins,y){_ib.length=0;for(const b of ins.boxes)if(b[4]>y+0.35&&b[5]<y+1.7)_ib.push(b);return _ib;}
+
 /* ---- going in and out ---- */
 let curInt=null;  // the interior you're in: its group, collision boxes, lights and exit, and the door you came in by
 function nearDoor(x,z,rad=1.6){
@@ -195,8 +271,9 @@ const fadeEl=$('fade');let fading=false;
 function fadeSwap(fn){if(fading)return;fading=true;fadeEl.classList.add('on');setTimeout(()=>{fn();fadeEl.classList.remove('on');setTimeout(()=>{fading=false;},350);},380);}
 function enterInterior(door,byLift){
   fadeSwap(()=>{
-    const K=interiorKit(door.seed),info=INTERIORS[door.kind](K),g=K.build();g.position.set(IOX,0,IOZ);iScene.add(g);
-    curInt={door,group:g,boxes:K.boxes.map(b=>[b[0]+IOX,b[1]+IOZ,b[2]+IOX,b[3]+IOZ,b[4]]),lights:K.lights.map(([x,y,z])=>[x+IOX,y,z+IOZ]),
+    const K=interiorKit(door.seed),info=INTERIORS[door.kind](K,door),g=K.build();g.position.set(IOX,0,IOZ);iScene.add(g);
+    curInt={door,group:g,fx:K.fx,boxes:K.boxes.map(b=>[b[0]+IOX,b[1]+IOZ,b[2]+IOX,b[3]+IOZ,b[4],b[5]]),
+      surfs:K.surfs.map(f=>Object.assign({},f,{x0:f.x0+IOX,x1:f.x1+IOX,z0:f.z0+IOZ,z1:f.z1+IOZ},f.ax==='x'?{b:f.b+IOX,t:f.t+IOX}:f.ax?{b:f.b+IOZ,t:f.t+IOZ}:{})),lights:K.lights.map(([x,y,z])=>[x+IOX,y,z+IOZ]),
       exit:[info.exit[0]+IOX,info.exit[1]+IOZ],bed:info.bed&&[info.bed[0]+IOX,info.bed[1]+IOZ],lift:info.lift&&[info.lift[0]+IOX,info.lift[1]+IOZ],ceil:Math.max(...K.lights.map(l=>l[1]))+0.2};
     const sp=byLift?info.liftSpawn:info.spawn;
     player.inside=curInt;player.deck=null;player.x=sp[0]+IOX;player.z=sp[1]+IOZ;player.y=0;player.vy=0;player.h=byLift?Math.PI:0;
@@ -208,7 +285,7 @@ function clearInterior(){const d=curInt.door;iScene.remove(curInt.group);curInt.
 function exitInterior(){
   fadeSwap(()=>{
     const d=clearInterior();
-    player.x=d.x;player.z=d.z;player.y=groundY(d.x,d.z);player.h=Math.atan2(-d.ox,-d.oz);scene.add(player.man.g);player.man.g.position.set(player.x,player.y,player.z);
+    player.x=d.x;player.z=d.z;player.y=groundY(d.x,d.z);player.h=Math.atan2(-d.ox,-d.oz);scene.add(player.man.g);player.man.g.visible=true;player.man.g.position.set(player.x,player.y,player.z);
     cam.yaw=player.h;cam.pitch=0.3;camera.position.set(player.x+d.ox*-4,3,player.z+d.oz*-4);viewScene=scene;carThud(0.06);});
 }
 // Pocket Tower's lift: from the lobby up to the real deck on top of the tower (in the city, so the view is live),
@@ -216,13 +293,13 @@ function exitInterior(){
 function liftUp(){
   fadeSwap(()=>{
     DECK.door=clearInterior();player.deck=DECK;player.x=DECK.spawn[0];player.z=DECK.spawn[1];player.y=DECK.y;player.vy=0;player.h=Math.PI;
-    scene.add(player.man.g);player.man.g.position.set(player.x,player.y,player.z);
+    scene.add(player.man.g);player.man.g.visible=true;player.man.g.position.set(player.x,player.y,player.z);
     cam.yaw=Math.PI+0.9;cam.pitch=0.25;camera.position.set(player.x+Math.sin(cam.yaw)*5,player.y+2.5,player.z+Math.cos(cam.yaw)*5);viewScene=scene;carThud(0.06);});
 }
 const liftDown=()=>enterInterior(DECK.door,true);
 const nearLift=()=>player.deck?Math.hypot(player.x-DECK.lift[0],player.z-DECK.lift[1])<1.6:
   !!(curInt&&curInt.lift&&Math.hypot(player.x-curInt.lift[0],player.z-curInt.lift[1])<1.8);
-const nearExit=()=>curInt&&Math.hypot(player.x-curInt.exit[0],player.z-curInt.exit[1])<1.6;
+const nearExit=()=>curInt&&player.y<1&&Math.hypot(player.x-curInt.exit[0],player.z-curInt.exit[1])<1.6;
 // each frame: from the deck, push the fog back; while inside, windows show the sky, and the ceiling lights fill the night-light slots
 function updateInterior(){
   if(player.deck){scene.fog.near+=150;scene.fog.far*=3.2;}  // up on the deck you can see across the city

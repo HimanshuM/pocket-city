@@ -15,12 +15,14 @@ function updateCamera(dt,F,now){
   const up=Math.max(0,-cam.pitch),p=Math.max(0,cam.pitch),ku=Math.min(1,up/1.2);
   const ins=player.inside||player.deck,dist=(c?9.5+c.T.cam+Math.abs(c.v)*0.08:player.inside?4:5.5)*(1-0.35*ku),ty=F.y+(c?1.6:1.7);
   camDir.set(Math.sin(cam.yaw)*Math.cos(p),Math.sin(p),Math.cos(cam.yaw)*Math.cos(p));
-  const boxes=ins?ins.boxes:gatherBoxes(F.x,F.z);let d=dist;
-  for(let s=1;s<=dist;s+=0.6){const x=F.x+camDir.x*s,y=ty+camDir.y*s,z=F.z+camDir.z*s;
-    if(boxes.some(b=>y<b[4]&&x>b[0]-0.3&&x<b[2]+0.3&&z>b[1]-0.3&&z<b[3]+0.3)){d=Math.max(1.2,s-0.6);break;}}
+  const boxes=player.inside?player.inside.boxes:ins?ins.boxes:gatherBoxes(F.x,F.z);let d=dist;
+  const step=player.inside?0.25:0.6;
+  for(let s=player.inside?0.3:1;s<=dist;s+=step){const x=F.x+camDir.x*s,y=ty+camDir.y*s,z=F.z+camDir.z*s;
+    if(boxes.some(b=>y<b[4]&&!(y<b[5])&&x>b[0]-0.3&&x<b[2]+0.3&&z>b[1]-0.3&&z<b[3]+0.3)){d=player.inside?Math.max(0.3,s-0.3):Math.max(1.2,s-0.6);break;}}
+  if(player.inside)player.man.g.visible=d>0.9;  // in a tight spot indoors, look over your shoulder instead of through yourself
   const tx=F.x+camDir.x*d,tyy=ty+camDir.y*d-0.8*ku,tz=F.z+camDir.z*d,k=1-Math.exp(-dt*12);
   camera.position.set(lerp(camera.position.x,tx,k),Math.max(0.6,lerp(camera.position.y,tyy,k)),lerp(camera.position.z,tz,k));
-  if(player.inside)camera.position.y=Math.min(camera.position.y,ins.ceil-0.35);  // stay under the ceiling
+  if(player.inside)camera.position.y=Math.min(camera.position.y,intCeil(ins,camera.position.x,camera.position.z,F.y)-0.35);  // stay under the ceiling of your floor
   if(cam.shake>0){camera.position.x+=(R0()-0.5)*cam.shake*0.5;camera.position.y+=(R0()-0.5)*cam.shake*0.5;cam.shake=Math.max(0,cam.shake-dt*2.5);}
   if(up>0){const hx=F.x-camera.position.x,hz=F.z-camera.position.z,hl=Math.hypot(hx,hz)||1,cu=Math.cos(up)*10/hl;
     camera.lookAt(camera.position.x+hx*cu,camera.position.y+Math.sin(up)*10,camera.position.z+hz*cu);}
