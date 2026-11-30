@@ -163,7 +163,8 @@ function stationBlock(k,cx,swap=false){
   // the station is designed facing a street along x at local z = -40; with swap, x and z trade places, so the same
   // station faces a street along z at local x = -40 (the north-south line's stations)
   const S=swap?{P:(x,y,z,sx,sy,sz,c,w)=>k.P.box(z,y,x,sz,sy,sx,c,w),B:(x,y,z,sx,sy,sz,c,w)=>k.B.box(z,y,x,sz,sy,sx,c,w),G:(x,y,z,sx,sy,sz,c,w)=>k.G.box(z,y,x,sz,sy,sx,c,w),
-      dq:(x0,z0,x1,z1,y,c)=>k.P.quad([[z0,y,x0],[z0,y,x1],[z1,y,x1],[z1,y,x0]],[0,-1,0],c),raised:(x,z,hx,hz,y)=>raised(k,z,x,hz,hx,y),
+      dq:(x0,z0,x1,z1,y,c)=>k.P.quad([[z0,y,x0],[z1,y,x0],[z1,y,x1],[z0,y,x1]],[0,-1,0],c),  // (turning the station round mirrors it, so the corners go the other way round)
+      raised:(x,z,hx,hz,y)=>raised(k,z,x,hz,hx,y),
       solidUp:(x,z,hx,hz,t,b)=>solidUp(k,z,x,hz,hx,t,b),solid:(x,z,hx,hz,h)=>solid(k,z,x,hz,hx,h),stairs:(ax,...a)=>stairsOut(k,ax==='x'?'z':'x',...a),
       sign:(x,z,ox,oz,w,y,c)=>shopSign(k,z,x,oz,ox,w,y,c),bollard:(x,z)=>bollard(k,z,x),door:(x,z,w,d,f)=>towerDoor(k,z,x,d,w,f),tree:(x,z,sc)=>tree(k,z,x,sc),
       bench:(x,z,ax)=>bench(k,z,x,!ax),hl:(x,y,z,r,st)=>k.hlamps.push(k.ox+z,y,k.oz+x,r,st)}
@@ -195,11 +196,11 @@ function stationBlock(k,cx,swap=false){
   S.stairs('x',Z+5.5,Z+7.25,18,27,PY,BY,STEP);S.stairs('x',Z-7.25,Z-5.5,18,27,PY,BY,STEP);
   S.P(28.5,BY-0.4,Z,3,0.4,14.6,CON);S.dq(27,Z-7.3,30,Z+7.3,BY-0.4,0x8a867d);S.raised(28.5,Z,1.5,7.3,BY);
   railing(30,Z-7.3,30,Z+7.3,BY);railing(27,Z-5.5,27,Z+5.5,BY);railing(27,Z+7.3,30,Z+7.3,BY);railing(27,Z-7.3,30,Z-7.3,BY);
-  S.P(28.5,BY+2.7,Z,3.6,0.2,15,DARK);for(const [x,z] of [[27.1,Z-7.2],[29.9,Z-7.2],[27.1,Z+7.2],[29.9,Z+7.2]])S.P(x,BY,z,0.15,2.7,0.15,DARK);
+  S.P(28.5,BY+2.7,Z,3.6,0.2,15,DARK);S.dq(26.7,Z-7.5,30.3,Z+7.5,BY+2.7,0x5a6068);for(const [x,z] of [[27.1,Z-7.2],[29.9,Z-7.2],[27.1,Z+7.2],[29.9,Z+7.2]])S.P(x,BY,z,0.15,2.7,0.15,DARK);
   for(let z=-5;z<=5;z+=5){S.G(28.5,BY+2.6,Z+z,0.4,0.08,1.6,0xffffff);S.hl(28.5,BY+2.5,Z+z,8,0.4);}
   // the walkway from the south platform into the hall's upper floor
   S.P(0,8.6,-30.8,4,0.7,3.6,STONE);S.dq(-2,-32.6,2,-29,8.6,0x8a867d);S.raised(0,-30.8,2,1.8,PY);
-  railing(-2,-32.6,-2,-30.2,PY);railing(2,-32.6,2,-30.2,PY);S.P(0,PY+3,-31,4.6,0.2,4.2,DARK);
+  railing(-2,-32.6,-2,-30.2,PY);railing(2,-32.6,2,-30.2,PY);S.P(0,PY+3,-31,4.6,0.2,4.2,DARK);S.dq(-2.3,-33.1,2.3,-28.9,PY+3,0x5a6068);
   // the station hall: brick walls, a roof, two big entrances from the street and an opening up top for the walkway
   S.P(0,0.2,-19,23.6,0.04,21.6,0xd8d2c4);
   for(const [a,b,y0,y1] of [[-12,-10,0.2,12.5],[-10,-4,4.4,12.5],[-4,-2,0.2,12.5],[-2,2,0.2,8.6],[-2,2,12.1,12.5],[2,4,0.2,12.5],[4,10,4.4,12.5],[10,12,0.2,12.5]]){
