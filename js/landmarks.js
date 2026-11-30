@@ -9,7 +9,7 @@ const DECK_RAIL=9.1;  // the deck's railing, from the tower's middle
 // the deck, in world coordinates: what you bump into up there (railing, the lift house, telescopes, benches),
 // where the lift lets you out, and where you press E to go back down
 const DECK=(()=>{const X=1.5*CH,Z=-0.5*CH,y=DECK_Y,b=(x,z,hx,hz,h)=>[X+x-hx,Z+z-hz,X+x+hx,Z+z+hz,y+h],R=DECK_RAIL;
-  return {x:X,z:Z,y,spawn:[X,Z+5.8],lift:[X,Z+4.9],
+  return {x:X,z:Z,y,spawn:[X,Z+5.8],lift:[X,Z+4.9],lamps:[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,c])=>[X+a*(R-0.7),y+2.2,Z+c*(R-0.7)]),
     boxes:[b(0,R,R,0.1,1.2),b(0,-R,R,0.1,1.2),b(R,0,0.1,R,1.2),b(-R,0,0.1,R,1.2),b(0,0,4,4,40),
       b(-6.6,6.6,0.3,0.3,1.5),b(6.6,-6.6,0.3,0.3,1.5),b(-6.6,-6.6,0.3,0.3,1.5),b(6.6,6.6,0.3,0.3,1.5),
       b(0,-5.2,1.2,0.35,0.5),b(5.2,0,0.35,1.2,0.5),b(-5.2,0,0.35,1.2,0.5)]};})();

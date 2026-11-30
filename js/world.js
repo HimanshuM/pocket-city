@@ -52,7 +52,12 @@ function officeRoof(k,dr,px,pz,w,d,y){
   P.box(lx,y,lz,2.6,3,2.6,0x8a8f99);P.box(lx,y+3,lz,2.9,0.2,2.9,0x6b6f7a);P.box(lx,y,lz+1.32,1.4,2.3,0.06,0xb8bdc4);P.box(lx,y,lz+1.36,0.03,2.3,0.03,0x6b6f7a);
   G.box(lx,y+2.55,lz+1.36,0.5,0.18,0.06,0xffffff);G.box(lx+1,y+3.2,lz-1,0.4,0.4,0.4,0xff3030);
   P.box(mx,y,mz,2.2,1.3,2.2,0x9aa1aa);P.box(mx,y+1.3,mz,1.2,0.15,1.2,0x6b6f7a);
-  dr.roof={x:X+px,z:Z+pz,y,spawn:[X+lx,Z+lz+2.4],lift:[X+lx,Z+lz+1.9],
+  // small lamps on short posts along the wall, about every 5 m, lighting the roof at night (see updateNightLights)
+  const lamps=[],ring=[];for(const [ax,a0,a1,o] of [[1,-hw,hw,-hd],[1,-hw,hw,hd],[0,-hd,hd,-hw],[0,-hd,hd,hw]]){const n=Math.max(1,Math.round((a1-a0)/5));
+    for(let i=0;i<=n;i++){const t=a0+(a1-a0)*i/n,x=ax?t:o,z=ax?o:t;if(ring.some(([a,c])=>Math.abs(a-x)<1&&Math.abs(c-z)<1))continue;ring.push([x,z]);}}
+  for(const [x,z] of ring){const ix=px+x-Math.sign(x)*0.3,iz=pz+z-Math.sign(z)*0.3;if(Math.abs(ix-lx)<2&&Math.abs(iz-lz)<2)continue;
+    P.box(ix,y+1.1,iz,0.08,0.4,0.08,0x3e444c);G.box(ix,y+1.5,iz,0.24,0.16,0.24,0xffffff);lamps.push([X+ix,y+1.6,Z+iz]);}
+  dr.roof={x:X+px,z:Z+pz,y,lamps,spawn:[X+lx,Z+lz+2.4],lift:[X+lx,Z+lz+1.9],
     boxes:[b(px,pz+hd-0.15,hw,0.15,1.1),b(px,pz-hd+0.15,hw,0.15,1.1),b(px+hw-0.15,pz,0.15,hd,1.1),b(px-hw+0.15,pz,0.15,hd,1.1),b(lx,lz,1.3,1.3,3.2),b(mx,mz,1.1,1.1,1.45)]};
 }
 function bench(k,x,z,alongX){k.P.box(x,0.25,z,alongX?2.4:0.7,0.5,alongX?0.7:2.4,0x8a5a3a);}
