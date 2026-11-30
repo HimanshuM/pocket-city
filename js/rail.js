@@ -1,18 +1,44 @@
 /* ---------- the railway: an elevated line with trains ---------- */
-// One straight line runs east-west forever, on a viaduct above the street at z = RAIL_Z (one block in from the
-// seafront). Every block in the row just south of that street (cz = RAIL_CZ) draws its 80 m of viaduct: pillars on
-// the street's centre line (clear of the junctions), a concrete deck 8 m up, two tracks with sleepers and rails,
-// and low walls. Trains keep to the right like cars: eastbound on the south track, westbound on the north one.
-// A few trains run each way; like traffic, a train that gets far from you is moved back to come past again.
-const RAIL_CZ=3,RAIL_Z=RAIL_CZ*CH,DECK_TOP=8.2,RAIL_TOP=8.57,TRACK=1.9;  // (track centres: RAIL_Z -/+ TRACK)
+// One line runs east-west forever, on a viaduct 8 m up. Through every station it runs straight above the street at
+// z = RAIL_Z (one block in from the seafront); between two stations it may sweep away in one long, gentle bend, out
+// north over the next street (z = 160) or south over the seaside road (z = 320), and back (railZ). Straight
+// stretches are drawn by the block in row RAIL_CZ just south of that street (railBlock); a bend is drawn by the row of
+// blocks it crosses, which become railway land: grass and trees under the viaduct (railLand). The viaduct has
+// pillars clear of the junctions and traffic lanes, a concrete deck, two tracks with sleepers and rails, and low
+// walls. Trains keep to the right like cars: eastbound on the south track, westbound on the north one. A few
+// trains run each way; like traffic, a train that gets far from you is moved back to come past again.
+const RAIL_CZ=3,RAIL_Z=RAIL_CZ*CH,DECK_TOP=8.2,RAIL_TOP=8.57,TRACK=1.9;  // (track centres: either side of the line)
 const TRAIN_V=22,TRAIN_CARS=4,CAR_L=14,CAR_GAP=0.7;
 
 // stations: one every STATION_EVERY blocks along the line, each with a name (the one by the town square is Pocket Central)
-const STATION_EVERY=6,PLAT_Y=9.3,PLAT_HALF=32,BRIDGE_Y=14.6;
+const STATION_EVERY=7,PLAT_Y=9.3,PLAT_HALF=32,BRIDGE_Y=14.6;
 const STATION_NAMES=['Pocket Central','Harbour Road','Lighthouse','Seaview','Old Mill','Park Lane',"Fisher's Wharf",'Eastgate','Westfield','Northbank'];
 const isStation=cx=>((cx%STATION_EVERY)+STATION_EVERY)%STATION_EVERY===0;
 const stationX=cx=>(cx+0.5)*CH;  // the middle of its platforms
 const stationName=cx=>{const n=STATION_NAMES.length,i=Math.round(cx/STATION_EVERY);return STATION_NAMES[((i%n)+n)%n];};
+
+// the bends: between station n*S and the next one the line may swing D metres north (-) or south (+) and back, as
+// one smooth wave over the 6 blocks in between (a curve radius of about 150 m at its tightest). Never across a
+// landmark or a parkway. Just east of Pocket Central it bends north, just west of it, south to the sea.
+const BEND_L=(STATION_EVERY-1)*CH,_bends=new Map();
+function bendOf(n){
+  if(_bends.has(n))return _bends.get(n);
+  let D=n===0?-CH:n===-1?CH:0;
+  if(n!==0&&n!==-1){const v=rng(hash2(n*7+3,5151))();D=v<0.4?-CH:v<0.7?CH:0;}
+  const row=D<0?RAIL_CZ-1:RAIL_CZ;
+  if(D)for(let c=n*STATION_EVERY+1;c<(n+1)*STATION_EVERY;c++)if(CUSTOM[c+','+row]||parkwayAt(c,row)||isStation(c)&&row===RAIL_CZ)D=0;
+  _bends.set(n,D);return D;
+}
+// which row of blocks a bend in column cx crosses (null: the line is straight there)
+function bendRow(cx){if(isStation(cx))return null;const D=bendOf(Math.floor(cx/STATION_EVERY));return D?(D<0?RAIL_CZ-1:RAIL_CZ):null;}
+// the line's centre z at x, its slope dz/dx, and (railBack) the x reached going d metres back along it from x
+function _bendU(x){const n=Math.floor(x/(CH*STATION_EVERY)),D=bendOf(n),u=(x-(n*STATION_EVERY+1)*CH)/BEND_L;return u>0&&u<1&&D?[D,u]:null;}
+function railZ(x){const b=_bendU(x);return b?RAIL_Z+b[0]*(1-Math.cos(2*Math.PI*b[1]))/2:RAIL_Z;}
+function railSlope(x){const b=_bendU(x);return b?b[0]*Math.PI/BEND_L*Math.sin(2*Math.PI*b[1]):0;}
+function railBack(x,dir,d){while(d>1e-6){const st=Math.min(2,d),s=railSlope(x);x-=dir*st/Math.sqrt(1+s*s);d-=st;}return x;}
+// a point on a track (dir +1: the eastbound track, south of the centre line; -1 the westbound one) and the heading
+// of a train going that way there
+function trackAt(x,dir,out){const s=railSlope(x),l=Math.sqrt(1+s*s);out[0]=x-dir*TRACK*s/l;out[1]=railZ(x)+dir*TRACK/l;out[2]=Math.atan2(-dir,-dir*s);return out;}
 
 // this block's stretch of viaduct (k is a block in row RAIL_CZ; the street's centre line is its local z = -HALF).
 // At a station the edge walls leave room for the platforms, and the crossheads are wider to carry them.
@@ -26,6 +52,53 @@ function railBlock(k,station){
     for(const g of [-0.72,0.72])P.box(0,DECK_TOP+0.23,tz+g,CH,0.14,0.08,0x9aa1aa);}  // rails
   // pillars on the centre line, mid-block (the junctions at the block corners stay clear), with a crosshead on top
   for(const x of [-24,-8,8,24]){P.box(x,0,z,1.2,6.6,1.2,CON);P.box(x,6.6,z,1.6,0.8,station?15.4:7.4,CON);solid(k,x,z,0.6,0.6,7.4);}
+}
+
+// a bend's stretch of viaduct in this block's column, drawn as strips that follow the curve (local coordinates).
+// Pillars stand about every 12 m along it, but only where they're out of the way: never within 10 m of a
+// north-south street, and either right on an east-west street's centre line (between its lanes) or well inside the block.
+function railCurve(k){
+  const {P}=k,CON=0xa8a49a,C=[],N=[];
+  for(let x=-HALF;x<=HALF+0.01;x+=2){const s=railSlope(k.ox+x),l=Math.sqrt(1+s*s);C.push([x,railZ(k.ox+x)-k.oz]);N.push([-s/l,1/l]);}
+  const at=(i,o)=>[C[i][0]+N[i][0]*o,C[i][1]+N[i][1]*o];
+  // a vertical face along the bottom edge a-b, facing n (wound the same way as GB.box's sides)
+  const side=(a,b,y0,y1,n,col)=>{if((b[0]-a[0])*n[1]-(b[1]-a[1])*n[0]<0)[a,b]=[b,a];P.quad([[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]],[n[0],0,n[1]],col);};
+  // a strip across from offset o0 to o1 (o0 < o1), from y0 to y1: its top and both sides (and its underside)
+  const strip=(o0,o1,y0,y1,col,under)=>{for(let i=0;i<C.length-1;i++){const a0=at(i,o0),a1=at(i,o1),b0=at(i+1,o0),b1=at(i+1,o1),n=N[i];
+    upQuad(P,a0,a1,b1,b0,y1,col);side(a0,b0,y0,y1,[-n[0],-n[1]],col);side(a1,b1,y0,y1,n,col);
+    if(under){let q=[a0,a1,b1,b0],ar=0;for(let j=0;j<4;j++){const p=q[j],o=q[(j+1)%4];ar+=p[0]*o[1]-o[0]*p[1];}if(ar<0)q=q.reverse();P.quad(q.map(([x,z])=>[x,y0,z]),[0,-1,0],under);}}};
+  strip(-4.1,4.1,7.4,DECK_TOP,CON,0x8a867d);
+  for(const s of [-1,1]){strip(s<0?-4.05:3.85,s<0?-3.85:4.05,DECK_TOP,DECK_TOP+0.9,0xb8b2a6);strip(s<0?-4.1:3.8,s<0?-3.8:4.1,DECK_TOP+0.9,DECK_TOP+0.98,0x8a867d);
+    const t=s*TRACK;strip(t-1.5,t+1.5,DECK_TOP,DECK_TOP+0.15,0x6b655c);
+    for(const g of [-0.72,0.72])strip(t+g-0.04,t+g+0.04,DECK_TOP+0.23,DECK_TOP+0.37,0x9aa1aa);}
+  // an oriented box (sleepers, crossheads): centre (x,z), u along the line, w across it, from y0 to y1
+  const obox=(x,z,tx,tz,u,w,y0,y1,col)=>{const c=(a,b)=>[x+tx*a-tz*b,z+tz*a+tx*b],q=[c(-u,-w),c(u,-w),c(u,w),c(-u,w)];
+    upQuad(P,q[0],q[1],q[2],q[3],y1,col);for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],mx=(a[0]+b[0])/2-x,mz=(a[1]+b[1])/2-z,ml=Math.hypot(mx,mz)||1;side(a,b,y0,y1,[mx/ml,mz/ml],col);}};
+  let arc=0,nextS=0.8,nextP=6;
+  for(let i=0;i<C.length-1;i++){const [x0,z0]=C[i],[x1,z1]=C[i+1],l=Math.hypot(x1-x0,z1-z0),tx=(x1-x0)/l,tz=(z1-z0)/l;
+    while(nextS<arc+l){const f=(nextS-arc)/l,x=x0+(x1-x0)*f,z=z0+(z1-z0)*f;for(const s of [-1,1])obox(x-tz*s*TRACK,z+tx*s*TRACK,tx,tz,0.13,1.2,DECK_TOP+0.15,DECK_TOP+0.23,0x5a4a3a);nextS+=1.6;}
+    while(nextP<arc+l){const f=(nextP-arc)/l,x=x0+(x1-x0)*f,z=z0+(z1-z0)*f,wx=k.ox+x,wz=k.oz+z,mx=((wx%CH)+CH)%CH,mz=((wz%CH)+CH)%CH,offX=Math.min(mx,CH-mx),offZ=Math.min(mz,CH-mz);
+      if(offX>10&&(offZ<0.8||offZ>10.5)){P.box(x,0,z,1.2,6.6,1.2,CON);obox(x,z,tx,tz,0.8,3.7,6.6,7.4,CON);solid(k,x,z,0.6,0.6,7.4);nextP+=12;}else nextP+=1;}
+    arc+=l;}
+}
+// a block a bend crosses: railway land, grass with trees and a few bushes kept clear of the viaduct, and a little
+// brick signal box (or a substation behind a fence) wherever there's the most room
+function railLand(k){
+  const {P,B,r}=k;k.type='railland';
+  P.box(0,0.2,0,LOT*2-1,0.06,LOT*2-1,0x7fb35f);
+  const pts=[];for(let x=-HALF;x<=HALF;x+=2)pts.push([x,railZ(k.ox+x)-k.oz]);
+  const room=(x,z)=>laneDist(x,z,pts);
+  // the building first: the spot farthest from the line
+  let best=null,bd=0;for(let x=-20;x<=20;x+=5)for(let z=-20;z<=20;z+=5){const d=room(x,z);if(d>bd){bd=d;best=[x,z];}}
+  if(best&&bd>13){const [x,z]=best;
+    if(r()<0.6){B.box(x,0.26,z,7,6,5,pick(BRICK_COLS,r),'brick');P.box(x,6.26,z,7.6,0.4,5.6,0x4a4f58);solid(k,x,z,3.5,2.5,6.7);
+      k.G.box(x,3.6,z+2.52,5.4,1.4,0.04,0xffd9a0);}  // a signal box with a long lit window
+    else{P.box(x,0.26,z,8,0.15,8,0x9c968c);for(const [a,b] of [[-3.2,-3.2],[1.8,-2.2],[-2,2]])P.box(x+a,0.41,z+b,2.4,2.6,2.2,0x8f969e);
+      fence(k,x,z-4.5,10,true);fence(k,x,z+4.5,10,true);fence(k,x-5,z,9,false);fence(k,x+5,z,9,false);}}  // a substation
+  const used=best&&bd>13?[best]:[];
+  for(let i=0;i<34;i++){const x=(r()-0.5)*58,z=(r()-0.5)*58;if(room(x,z)<7.5||used.some(([a,b])=>Math.hypot(x-a,z-b)<8))continue;
+    if(r()<0.65)tree(k,x,z,0.8+r()*0.45);else{P.box(x,0.26,z,1.6,0.9,1.6,pick(GREENS,r));}}
+  railCurve(k);
 }
 
 /* a station block: platforms on both sides of the tracks (with canopies, lights, benches, boards and name signs),
@@ -87,7 +160,7 @@ function stationBlock(k,cx){
   for(const x of [-6,6])for(const z of [6,20])bench(k,x,z,true);
 }
 // is (x,z) on the street under the viaduct? (traffic doesn't overtake there: the pillars are on the centre line)
-const underRail=(x,z)=>Math.abs(z-RAIL_Z)<7;
+const underRail=(x,z)=>Math.abs(z-railZ(x))<7;
 
 /* ---- the trains ---- */
 // one car of a train, built facing -z around its middle, its floor on the rails. cab: the driving cab at the front
@@ -113,14 +186,20 @@ function makeTrain(){
   const g=new THREE.Group();
   for(let i=0;i<TRAIN_CARS;i++){const cab=i===0||i===TRAIN_CARS-1,[bg,lg]=cab?TRAIN_GEO.cab:TRAIN_GEO.car,c=new THREE.Group();
     const body=new THREE.Mesh(bg,propMat);body.castShadow=true;c.add(body,new THREE.Mesh(lg,glowMat));
-    c.position.z=i*(CAR_L+CAR_GAP);if(i===TRAIN_CARS-1)c.rotation.y=Math.PI;  // the last cab faces backwards
-    g.add(c);}
-  scene.add(g);return {g,x:0,dir:1,v:TRAIN_V,wait:0,at:null,done:null};
+    c.rotation.order='YXZ';g.add(c);}  // (turn, then lean into the bends)
+  scene.add(g);return {g,x:0,dir:1,v:TRAIN_V,wait:0,at:null,done:null,ends:[0,0,0,0]};
 }
-const TRAIN_LEN=TRAIN_CARS*(CAR_L+CAR_GAP)-CAR_GAP;
-// put a train on its track at x (dir +1 = eastbound, south track; -1 = westbound, north track); x is its front
-function placeTrain(t,x,dir){t.x=x;t.dir=dir;t.g.rotation.y=dir>0?-Math.PI/2:Math.PI/2;
-  t.g.position.set(x-dir*CAR_L/2,RAIL_TOP,RAIL_Z+dir*TRACK);}
+const TRAIN_LEN=TRAIN_CARS*(CAR_L+CAR_GAP)-CAR_GAP,_tp=[0,0,0],_tq=[0,0,0];
+// put a train on its track at x (dir +1 = eastbound, south track; -1 = westbound, north track); x is its front.
+// Each car is placed on its own along the curve (its middle on the track, facing along it), and leans a little
+// into a bend at speed. The last cab faces backwards. t.ends: the front and back of the train (for the minimap).
+function placeTrain(t,x,dir){t.x=x;t.dir=dir;
+  trackAt(x,dir,_tp);t.ends[0]=_tp[0];t.ends[1]=_tp[1];
+  let cx=x,done=0;const lean=0.6*t.v/TRAIN_V;
+  for(let i=0;i<TRAIN_CARS;i++){const back=CAR_L/2+i*(CAR_L+CAR_GAP),c=t.g.children[i];cx=railBack(cx,dir,back-done);done=back;
+    trackAt(cx,dir,_tp);trackAt(cx+dir*2,dir,_tq);const turn=wrapA(_tq[2]-_tp[2])/2*lean*10;  // (heading change per metre)
+    c.position.set(_tp[0],RAIL_TOP,_tp[1]);const last=i===TRAIN_CARS-1;c.rotation.y=_tp[2]+(last?Math.PI:0);c.rotation.z=clamp(last?-turn:turn,-0.07,0.07);}
+  trackAt(railBack(cx,dir,CAR_L/2),dir,_tp);t.ends[2]=_tp[0];t.ends[3]=_tp[1];}
 // two trains each way, spread out along the line around you
 function initTrains(F){for(const [dir,off] of [[1,-120],[1,-620],[-1,180],[-1,700]]){const t=makeTrain();placeTrain(t,F.x+off,dir);trains.push(t);}}
 // where a train stops at the station in block cx: its middle level with the platforms' middle
@@ -138,7 +217,7 @@ function updateTrains(dt,F){
       t.v=Math.min(t.v+TRAIN_ACC*dt,want);
       t.next=sc;
       if(dd<0.4&&t.v<0.8){t.x=stopX(sc,t.dir);t.v=0;t.wait=TRAIN_DWELL;t.at=sc;}}
-    t.x+=t.dir*t.v*dt;
+    {const s=railSlope(t.x);t.x+=t.dir*t.v*dt/Math.sqrt(1+s*s);}  // (its speed is along the curve)
     // once it's far past you, send it round again: back the other side of you, out of sight, to come past again
     if(t.dir*(t.x-F.x)>700+TRAIN_LEN){t.x=F.x-t.dir*(500+R0()*350);t.v=TRAIN_V;t.wait=0;t.done=null;}
     placeTrain(t,t.x,t.dir);t.g.visible=near;}
@@ -149,9 +228,11 @@ function updateTrains(dt,F){
 }
 let _lastStation=null;
 // halos for the trains' head and tail lights at night (called from updateNightLights)
+const _hv=new THREE.Vector3();
 function trainHalos(halo,on){
-  for(const t of trains){if(!t.g.visible)continue;const z=RAIL_Z+t.dir*TRACK,y=RAIL_TOP+1.15,fx=t.x,bx=t.x-t.dir*TRAIN_LEN;
-    for(const s of [-0.95,0.95]){halo(fx+t.dir*0.05,y,z+s,1.8,0.95*on,0.9*on,0.75*on);halo(bx-t.dir*0.05,y,z+s*0.4,0.9,0.8*on,0.06*on,0.04*on);}}
+  for(const t of trains){if(!t.g.visible)continue;const f=t.g.children[0],b=t.g.children[TRAIN_CARS-1];f.updateWorldMatrix(true,false);b.updateWorldMatrix(true,false);
+    for(const s of [-1,1]){_hv.set(s*0.95,1.15,-CAR_L/2-0.05);f.localToWorld(_hv);halo(_hv.x,_hv.y,_hv.z,1.8,0.95*on,0.9*on,0.75*on);
+      _hv.set(s*0.4,1.15,-CAR_L/2-0.05);b.localToWorld(_hv);halo(_hv.x,_hv.y,_hv.z,0.9,0.8*on,0.06*on,0.04*on);}}
 }
 // the rumble of trains going past: low filtered noise, louder the closer the nearest train is (muffled indoors)
 let trainSnd=null;
@@ -161,8 +242,9 @@ function updateTrainSound(){
     s.buffer=noiseBuf;s.loop=true;s.playbackRate.value=0.6;lp.type='lowpass';lp.frequency.value=260;lp.Q.value=0.7;g.gain.value=0;
     s.connect(lp);lp.connect(g);g.connect(master);s.start();trainSnd={g,lp};}
   const L=player.inside?null:camera.position;let loud=0;
-  if(L)for(const t of trains){const cx=clamp(L.x,Math.min(t.x,t.x-t.dir*TRAIN_LEN),Math.max(t.x,t.x-t.dir*TRAIN_LEN)),d=Math.hypot(L.x-cx,(L.y-RAIL_TOP)*0.7,L.z-(RAIL_Z+t.dir*TRACK));
-    loud=Math.max(loud,1/(1+(d/22)**2));}
+  if(L)for(const t of trains)for(const c of t.g.children){  // the distance to the nearest point of any car
+    const dx=L.x-c.position.x,dz=L.z-c.position.z,fx=-Math.sin(c.rotation.y),fz=-Math.cos(c.rotation.y),a=dx*fx+dz*fz,ca=clamp(a,-CAR_L/2,CAR_L/2);
+    const d=Math.hypot(dx-fx*ca,(L.y-RAIL_TOP)*0.7,dz-fz*ca);loud=Math.max(loud,1/(1+(d/22)**2));}
   if(ride)loud=Math.max(loud,0.12+0.3*ride.t.v/TRAIN_V);  // riding: a steady rumble that rises with speed
   const t=actx.currentTime;trainSnd.g.gain.setTargetAtTime(playing()?loud*0.55:0,t,0.15);
   trainSnd.lp.frequency.setTargetAtTime(220+loud*320,t,0.2);
@@ -236,7 +318,7 @@ function rideCamera(dt){
   const {t,car,seat}=ride;
   if(ride.view==='in'){car.updateWorldMatrix(true,false);_rv.set(seat[0]*0.95,2.32,seat[1]);car.localToWorld(_rv);camera.position.copy(_rv);
     const p=clamp(cam.pitch,-1.1,1.1);_rt.set(_rv.x-Math.sin(cam.yaw)*Math.cos(p),_rv.y-Math.sin(p),_rv.z-Math.cos(cam.yaw)*Math.cos(p));camera.lookAt(_rt);}
-  else{const mid=t.x-t.dir*TRAIN_LEN*0.4,p=Math.max(0.05,cam.pitch),d=30;_rt.set(mid,RAIL_TOP+2.5,RAIL_Z+t.dir*TRACK);
+  else{const a=t.g.children[1].position,b=t.g.children[2].position,p=Math.max(0.05,cam.pitch),d=30;_rt.set((a.x+b.x)/2,RAIL_TOP+2.5,(a.z+b.z)/2);
     _rv.set(_rt.x+Math.sin(cam.yaw)*Math.cos(p)*d,_rt.y+Math.sin(p)*d,_rt.z+Math.cos(cam.yaw)*Math.cos(p)*d);
     camera.position.lerp(_rv,1-Math.exp(-dt*8));camera.lookAt(_rt);}
   if(Math.abs(camera.fov-62)>0.05){camera.fov=lerp(camera.fov,62,0.1);camera.updateProjectionMatrix();}

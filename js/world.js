@@ -214,6 +214,7 @@ function makeChunk(cx,cz){
     P.box(LOT-0.15,0,0,0.3,0.24,LOT*2,0x8f897e);P.box(-LOT+0.15,0,0,0.3,0.24,LOT*2,0x8f897e);}
   if(custom){k.type='custom';custom(k);}
   else if(cz===RAIL_CZ&&isStation(cx))stationBlock(k,cx);  // a railway station (js/rail.js)
+  else if(bendRow(cx)===cz)railLand(k);  // a bend of the railway crosses this block (js/rail.js)
   else if(pw)parkwayBlock(k,cx,cz,pw);  // part of a parkway (js/parkway.js)
   else if(dist==='shore')shore(k,cx);
   else if(dist==='sea')k.type='sea';
@@ -221,7 +222,7 @@ function makeChunk(cx,cz){
   else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=1+3.2*Math.exp(-Math.hypot(ox,oz)/240);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
-  if(cz===RAIL_CZ)railBlock(k,isStation(cx));  // the railway viaduct along this block's north street (js/rail.js)
+  if(cz===RAIL_CZ&&bendRow(cx)===null)railBlock(k,isStation(cx));  // the railway viaduct along this block's north street (js/rail.js)
   if(!coast&&!pw)for(const sx of [-1,1])for(const sz of [-1,1]){lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false)].filter(Boolean);

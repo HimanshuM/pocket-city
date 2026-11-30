@@ -29,7 +29,8 @@ camera.far=1300;camera.updateProjectionMatrix();  // far enough to see the outer
 function farBlock(cx,cz,add){
   const key=cx+','+cz,dist=districtAt(cx,cz),r=rng(hash2(cx*3+11,cz*5-7));
   if(cz===RAIL_CZ&&isStation(cx)){add(0,0,-19,24,12.5,22);add(0,8.6,-HALF,64,4,15);}
-  if(cz===RAIL_CZ){add(0,7.4,-HALF,CH,1.7,8.2);for(const x of [-24,8])add(x,0,-HALF,1.2,7.4,1.2);}  // the railway viaduct
+  if(cz===RAIL_CZ&&bendRow(cx)===null){add(0,7.4,-HALF,CH,1.7,8.2);for(const x of [-24,8])add(x,0,-HALF,1.2,7.4,1.2);}  // the railway viaduct
+  if(bendRow(cx)===cz){for(let x=-35;x<=35;x+=10)add(x,7.4,railZ((cx+0.5)*CH+x)-(cz+0.5)*CH,10.5,1.7,8.2);return;}  // a bend, in short steps
   if(key==='1,-1'){  // Pocket Tower
     let y=0.2;for(const [w,f] of TOWER_TIERS){add(0,y,0,w,f*3.5,w);y+=f*3.5+0.5;}
     add(0,y,0,19,0.5,19);y+=0.5;add(0,y,0,8,4,8);add(0,y+4,0,5,2,5);add(0,y+6,0,0.8,22,0.8);return;}
