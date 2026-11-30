@@ -1,0 +1,70 @@
+/* ---------- settings: tune the detail so the game runs smoothly ---------- */
+// O (or the Settings button on the help card) opens the screen; G steps through the presets. Changes apply at once,
+// with the game still running behind the screen, so you can watch the FPS counter while you try them. OPT (the
+// values in use) and PRESETS live in js/util.js; everything is saved in localStorage.
+const SET_ROWS=[
+  ['scale','Resolution','How sharp the picture is. The biggest speed-up when lowered.',[[0.6,'60%'],[0.75,'75%'],[1,'100%'],[1.5,'Sharp']]],
+  ['shadows','Shadows','Shadows from the sun.',[[0,'Off'],[1,'Low'],[2,'High']]],
+  ['bloom','Glow','Soft glow around bright lights.',[[false,'Off'],[true,'On']]],
+  ['blur','Speed blur','Streaks when driving fast.',[[false,'Off'],[true,'On']]],
+  ['lights','Night lights','How many lamps and headlights light up the world at night.',[[8,'Few'],[16,'Some'],[32,'Many']]],
+  ['weather','Rain effects','Raindrops, splashes and tyre spray.',[[0,'Simple'],[1,'Full']]],
+  ['dist','Draw distance','How far around you the city is built.',[[2,'Near'],[3,'Normal'],[4,'Far']]],
+  ['traffic','Traffic','How many cars drive around.',[[14,'Light'],[22,'Normal'],[30,'Busy']]],
+  ['crowd','Pedestrians','How many people walk around.',[[30,'Few'],[48,'Some'],[72,'Many']]],
+  ['skyline','Distant skyline','The far-off city beyond the streets around you.',[[false,'Off'],[true,'On']]],
+  ['fps','Show FPS','Frames per second, top left. About 30 or more feels smooth.',[[false,'Off'],[true,'On']]]];
+const PRESET_NAMES={low:'Low',medium:'Medium',high:'High',custom:'Custom'};
+
+// which preset the current values match, if any
+function matchPreset(){for(const [k,p] of Object.entries(PRESETS))if(Object.keys(p).every(o=>OPT[o]===p[o]))return k;return 'custom';}
+function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(OPT));}catch(e){}}
+
+// resolution and shadows (also at start)
+let _shadowSize=0;
+function applyRender(){
+  renderer.setPixelRatio(Math.min(devicePixelRatio,OPT.scale));renderer.setSize(innerWidth,innerHeight);
+  const on=OPT.shadows>0,size=OPT.shadows>1?2048:1024;
+  if(on&&size!==_shadowSize){sun.shadow.mapSize.set(size,size);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}_shadowSize=size;}
+  if(renderer.shadowMap.enabled!==on){renderer.shadowMap.enabled=on;sun.castShadow=on;[facadeMat,propMat,groundMat,crowdMat].forEach(m=>m.needsUpdate=true);}
+  $('fps').style.display=OPT.fps?'':'none';
+}
+// the world: draw distance (the streaming fills in or drops blocks by itself), how many cars and people
+function applyWorld(){
+  R=OPT.dist;skyKey='';  // (rebuild the skyline for the new distance)
+  while(traffic.length>OPT.traffic)disposeCar(traffic.pop());
+  while(peds.length>OPT.crowd)peds.pop();while(peds.length<OPT.crowd)addPed();
+}
+function setOpt(key,val){OPT[key]=val;OPT.preset=matchPreset();applyRender();applyWorld();saveSettings();drawSettings();}
+function setPreset(name){Object.assign(OPT,PRESETS[name]);OPT.preset=name;applyRender();applyWorld();saveSettings();drawSettings();}
+// G: Low -> Medium -> High -> Low
+function cyclePreset(){const order=['low','medium','high'],i=order.indexOf(OPT.preset);setPreset(order[(i+1)%3]);toast('Graphics: '+PRESET_NAMES[OPT.preset]+' (O for settings)');}
+
+// the screen: a row of preset buttons, then one row per setting with a button for each choice
+function drawSettings(){
+  const pr=$('setPresets');pr.innerHTML='';
+  for(const k of ['low','medium','high']){const b=document.createElement('button');b.textContent=PRESET_NAMES[k];b.className=OPT.preset===k?'on':'';b.onclick=()=>setPreset(k);pr.appendChild(b);}
+  $('setPresetNote').textContent=OPT.preset==='custom'?'Custom: your own mix of settings.':'Low is the smoothest; High looks best.';
+  const rows=$('setRows');rows.innerHTML='';
+  for(const [key,label,help,choices] of SET_ROWS){
+    const row=document.createElement('div');row.className='setrow';
+    row.innerHTML=`<div><b>${label}</b><small>${help}</small></div>`;const seg=document.createElement('div');seg.className='seg';
+    for(const [v,t] of choices){const b=document.createElement('button');b.textContent=t;b.className=OPT[key]===v?'on':'';b.onclick=()=>setOpt(key,v);seg.appendChild(b);}
+    row.appendChild(seg);rows.appendChild(row);}
+}
+function showSettings(show){
+  $('settings').classList.toggle('hidden',!show);
+  if(show){drawSettings();if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;}
+}
+$('openSettings').addEventListener('click',()=>showSettings(true));
+$('setDone').addEventListener('click',()=>showSettings(false));
+
+// frames per second, averaged over half a second; and a one-time tip if the game is struggling
+let _fpsN=0,_fpsT=0,fpsNow=60,_slowT=0,_slowTold=false;
+function tickFps(rawDt){
+  _fpsN++;_fpsT+=rawDt;if(_fpsT<0.5)return;
+  fpsNow=_fpsN/_fpsT;_fpsN=0;_fpsT=0;if(OPT.fps)$('fps').textContent=Math.round(fpsNow)+' fps';
+  if(!_slowTold&&playing()){_slowT=fpsNow<26?_slowT+0.5:0;
+    if(_slowT>=12&&OPT.preset!=='low'){_slowTold=true;toast('Running slowly? Press O for settings (or G for a lower preset)');}}
+}
+applyRender();

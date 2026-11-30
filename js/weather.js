@@ -75,7 +75,7 @@ function updateSpray(dt){
   // new puffs from the rear wheels of moving cars
   if(wet>0.15){const cp=camera.position,cars=player.car?[player.car,...traffic]:traffic;
     for(const c of cars){const o=c.obj.position,v=Math.hypot(c.v,c.vl||0);if(v<5||Math.abs(o.x-cp.x)>45||Math.abs(o.z-cp.z)>45)continue;
-      const T=c.T,s=Math.sin(c.h),co=Math.cos(c.h),rate=wet*clamp((v-5)/20,0,1)*(hq?60:25);
+      const T=c.T,s=Math.sin(c.h),co=Math.cos(c.h),rate=wet*clamp((v-5)/20,0,1)*(OPT.weather?60:25);
       c.spAcc=(c.spAcc||0)+rate*dt;
       while(c.spAcc>=1){c.spAcc--;
         // (spread along the stretch the wheel covered this frame, so a slow frame doesn't leave gaps)
@@ -121,7 +121,7 @@ function updateWeather(dt){
   // the drops: a little lighter than the haze, so they show against it day and night
   rainTime+=dt;const m=rainMat.uniforms;m.t.value=rainTime;m.camP.value.copy(camera.position);
   m.col.value.copy(scene.fog.color).multiplyScalar(1.5).addScalar(0.1);m.alpha.value=0.45*k;
-  rainLines.visible=true;rainGeo.setDrawRange(0,Math.round((hq?RAIN_N:RAIN_N*0.45)*(0.35+0.65*k))*2);
-  splashes.visible=true;splMat.uniforms.amt.value=k;splGeo.instanceCount=hq?SPL_N:220;
+  rainLines.visible=true;rainGeo.setDrawRange(0,Math.round((OPT.weather?RAIN_N:RAIN_N*0.45)*(0.35+0.65*k))*2);
+  splashes.visible=true;splMat.uniforms.amt.value=k;splGeo.instanceCount=OPT.weather?SPL_N:220;
   nlU.nlSky.value.copy(scene.fog.color);
 }

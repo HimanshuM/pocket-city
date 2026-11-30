@@ -10,7 +10,7 @@
 </head>
 <body>
 <div id="stage"></div>
-<div id="hud"><div class="chip brand">Pocket City</div><div class="chip" id="clock">10:00</div><div class="chip" id="mode">On foot</div></div>
+<div id="hud"><div class="chip brand">Pocket City</div><div class="chip" id="clock">10:00</div><div class="chip" id="mode">On foot</div><div class="chip" id="fps" style="display:none">60 fps</div></div>
 <div id="stream" class="chip">Streaming…</div>
 <canvas id="map" width="300" height="300"></canvas>
 <div id="hint" class="chip">Press E to drive</div>
@@ -27,7 +27,8 @@
     <div><kbd>Space</kbd></div><div>Jump, or handbrake in a car</div>
     <div><kbd>E</kbd></div><div>Get in or out of the nearest car, or go into a building</div>
     <div><kbd>T</kbd></div><div>Hold to fast-forward the clock</div>
-    <div><kbd>G</kbd> <kbd>H</kbd></div><div>Graphics quality · this help screen</div>
+    <div><kbd>O</kbd> <kbd>G</kbd></div><div>Settings · switch graphics preset (Low, Medium, High)</div>
+    <div><kbd>H</kbd></div><div>This help screen</div>
     <div><kbd>2</kbd></div><div>Car horn (hold)</div>
     <div><kbd>M</kbd></div><div>Sound on or off</div>
     <div><kbd>R</kbd></div><div>Rain on or off (showers also come and go by themselves)</div>
@@ -39,7 +40,16 @@
     <div><kbd>Run</kbd></div><div>Hold to run, or handbrake in a car</div>
   </div>
   <button class="go" id="go">Start exploring</button>
+  <button class="ghost" id="openSettings">Settings</button>
   <p class="note" id="introNote">Your teal car is parked on the road just south of the square. Your home is the blue door just past it: sleep in your bed to save.</p>
+</div></div>
+
+<div id="settings" class="hidden"><div class="card setcard">
+  <h2>Settings</h2>
+  <p class="note">Changes apply straight away. If the game feels choppy, pick a lower preset or turn the resolution down. Turn on Show FPS to see the effect.</p>
+  <div class="seg presets" id="setPresets"></div><p class="note" id="setPresetNote"></p>
+  <div id="setRows"></div>
+  <button class="go" id="setDone">Done</button>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -69,6 +79,7 @@
 <script src="js/skyline.js"></script>
 <script src="js/interiors.js"></script>
 <script src="js/save.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

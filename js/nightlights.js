@@ -92,7 +92,7 @@ function updateNightLights(){
   let n=0,h=0;
   const halo=(x,y,z,size,r,g,b)=>{if(h>=HMAX)return;hPos[h*3]=x;hPos[h*3+1]=y;hPos[h*3+2]=z;hCol[h*3]=r;hCol[h*3+1]=g;hCol[h*3+2]=b;hSize[h]=size;h++;};
   if(on>0){
-    const maxN=hq?NL:16,maxCars=hq?NL_CARS:6;
+    const maxN=OPT.lights,maxCars=OPT.lights>=32?NL_CARS:OPT.lights>=16?6:3;  // (the 'Night lights' setting)
     // up on a roof or Pocket Tower's deck: its own lamps first (small pools of light all round you)
     if(player.deck&&player.deck.lamps)for(const [x,y,z] of player.deck.lamps){if(n>=maxN-4)break;
       U.nlP.value[n].set(x,y,z,7);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].copy(LAMP_COL).multiplyScalar(1.2*on);n++;halo(x,y,z,1.4,0.6*on,0.5*on,0.32*on);}

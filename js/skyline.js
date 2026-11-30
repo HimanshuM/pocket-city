@@ -3,7 +3,7 @@
 // in city districts (the same height formula as the real generator), low houses, warehouses, the landmarks, and
 // nothing over the sea. It's one mesh, rebuilt only when you move into another block. Its own shader paints it as a
 // hazy silhouette in the fog colour, with lit windows at night, and lets rain hide it.
-const SKY_IN=R+2,SKY_OUT=R+6;
+// (from R+2 to R+6 rings out; R is the draw distance setting, so these are worked out when it's built)
 const skyMatFar=new THREE.ShaderMaterial({
   uniforms:{fogCol:{value:new THREE.Color()},night:{value:0},haze:{value:0.6},camP:{value:new THREE.Vector3()}},
   vertexShader:`attribute float seed;varying vec3 vW,vN;varying float vSeed;
@@ -55,7 +55,7 @@ function buildSkyline(pcx,pcz){
     face([x0,y,z1],[x1,y,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]);face([x1,y,z0],[x0,y,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1]);
     face([x1,y,z1],[x1,y,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0]);face([x0,y,z0],[x0,y,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]);
     face([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0]);};
-  const sIn=player.deck?R+1:SKY_IN;  // from the deck you see further: start a ring nearer, around the blocks still loaded
+  const sIn=player.deck?R+1:R+2,SKY_OUT=R+6;  // from the deck you see further: start a ring nearer, around the blocks still loaded
   for(let i=-SKY_OUT;i<=SKY_OUT;i++)for(let j=-SKY_OUT;j<=SKY_OUT;j++){if(Math.max(Math.abs(i),Math.abs(j))<sIn)continue;
     const cx=pcx+i,cz=pcz+j;if(player.deck&&chunks.has(cx+','+cz))continue;
     const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
@@ -67,6 +67,7 @@ function buildSkyline(pcx,pcz){
 }
 // every frame, after the weather has set the fog colour
 function updateSkyline(F){
+  skyline.visible=OPT.skyline;if(!OPT.skyline)return;  // (the 'Distant skyline' setting)
   const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH),key=pcx+','+pcz+(player.deck?'d':'');
   if(key!==skyKey){skyKey=key;buildSkyline(pcx,pcz);}
   const u=skyMatFar.uniforms;u.fogCol.value.copy(scene.fog.color);u.night.value=night;u.camP.value.copy(camera.position);

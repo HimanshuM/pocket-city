@@ -11,7 +11,16 @@ if (!window.THREE) {
 /* ---------- world constants ---------- */
 const CH = 80, HALF = 40, ROADW = 6, LOT = 34, BLD = 30;  // chunk size, road half-width, lot half-size, building zone
 const COAST_CZ = 4, COAST_Z = COAST_CZ*CH + HALF - LOT;  // shore block row (seaside road along its north edge); shore surfaces start at z = COAST_Z
-const R = 3;                       // stream radius in chunks (7x7 around you)
+// the player's settings (the screen is in js/settings.js): read here, because some are needed while the game loads.
+// PRESETS are the Low / Medium / High starting points; OPT is what's in use (saved in localStorage)
+const SETTINGS_KEY='pocketCity.settings';
+const PRESETS={
+  low:   {scale:0.75,shadows:0,bloom:false,blur:false,lights:8, weather:0,dist:2,traffic:14,crowd:30,skyline:true},
+  medium:{scale:1,   shadows:1,bloom:false,blur:true, lights:16,weather:0,dist:3,traffic:22,crowd:48,skyline:true},
+  high:  {scale:1.5, shadows:2,bloom:true, blur:true, lights:32,weather:1,dist:3,traffic:30,crowd:72,skyline:true}};
+const OPT=Object.assign({preset:coarse?'low':'high',fps:false},PRESETS[coarse?'low':'high'],
+  (()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{};}catch(e){return {};}})());
+let R = OPT.dist;                  // stream radius in chunks (3 = 7x7 around you); the 'Draw distance' setting
 const SEED = 20261127, DAY_LEN = 1440;  // seconds per in-game day: 1 game minute = 1 real second, as in classic GTA
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};

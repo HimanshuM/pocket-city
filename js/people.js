@@ -30,6 +30,8 @@ function makePed(shirt,pants,skin,hair){
   const limb=()=>({rotation:{x:0}}),C=h=>new THREE.Color(h);
   return {g:new THREE.Object3D(),legL:limb(),legR:limb(),armL:limb(),armR:limb(),phase:0,col:[C(shirt),C(pants),C(skin),C(hair)]};}
 const _pm=new THREE.Matrix4();
+// one more person in the crowd (up to MAXP, the 'Pedestrians' setting picks how many)
+function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};spawnPed(p,focus(),true);peds.push(p);}
 function drawPeds(){
   let n=0,l=0;const {torso,head,hair,leg,arm}=CROWD;
   for(const p of peds){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;

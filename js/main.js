@@ -9,15 +9,15 @@ for(let rr=0;rr<=R;rr++)for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
   if(Math.max(Math.abs(i),Math.abs(j))!==rr)continue;const cx=Math.floor(player.x/CH)+i,cz=Math.floor(player.z/CH)+j;if(!chunks.has(cx+','+cz))makeChunk(cx,cz);}
 {const sc=saved&&saved.car,c=sc?makeCar(sc.col,sc.type):makeCar(0x19b3a6);
   if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,47,75,Math.PI/2);c.src='free';freeCars.push(c);}
-for(let i=0;i<MAXT;i++)spawnTraffic(null,focus(),true);
-for(let i=0;i<MAXP;i++){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};spawnPed(p,focus(),true);peds.push(p);}
+for(let i=0;i<OPT.traffic;i++)spawnTraffic(null,focus(),true);
+for(let i=0;i<OPT.crowd;i++)addPed();
 player.man.g.position.set(player.x,player.y,player.z);
 camera.position.set(player.x,4,player.z+7);
 window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,saveGame};
 let last=performance.now(),frame=0;
 function loop(now){
   requestAnimationFrame(loop);
-  const dt=Math.min(0.05,(now-last)/1000);last=now;frame++;
+  const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;frame++;tickFps(raw);
   const inp=readInput();
   if(player.car)drive(dt,inp);else walk(dt,inp);
   const F=focus();

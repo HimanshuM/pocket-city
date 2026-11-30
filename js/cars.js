@@ -1,5 +1,5 @@
 /* ---------- cars ---------- */
-const traffic=[],freeCars=[],MAXT=30;
+const traffic=[],freeCars=[];  // (how many traffic cars: OPT.traffic, the 'Traffic' setting)
 /* car types. Models face -z, y is the bottom of each box. hw/hl = half width/length (collisions), wr = wheel
    radius, wx/wz = wheel positions, top = top speed in m/s (x 3.6 = km/h), accel/steer/grip = handling,
    pitch = engine sound, cam = extra camera distance. */
@@ -154,7 +154,7 @@ function firstHit(c,near,ppl){
   return [1e9,null,null];
 }
 function updateTraffic(dt,F){
-  if(traffic.length<MAXT)spawnTraffic(null,F,false);
+  if(traffic.length<OPT.traffic)spawnTraffic(null,F,false);
   const pc=player.car;
   // people out on a zebra crossing (walking across, or turning back once they've stepped off the kerb)
   _cross.length=0;for(const p of peds)if(p.ok&&p.cr&&(p.cr.go||p.cr.back&&p.cr.u>1.5))_cross.push(p.man.g.position);
