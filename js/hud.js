@@ -61,11 +61,12 @@ function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
   {const nm=player.z>FAR_Z-1500?'Port Amber':'Pocket City';if($('brand').textContent!==nm)$('brand').textContent=nm;}  // which city you're in (the sea's halfway point divides them)
-  $('mode').textContent=player.ship?(S=>S.name+' · '+(S.dock?'at '+S.dock.name+' · sails '+clockStr(S.depart):'to '+S.to.name+' · arrives '+clockStr(S.arrive)))(player.ship.S):player.bus?'Bus '+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.train?'Train · '+(ride.t.wait>0?'at '+ride.t.atName:'next: '+ride.t.nextName):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
+  $('mode').textContent=player.ship?(S=>S.name+' · '+(S.dock?'at '+S.dock.name+' · sails '+clockStr(S.depart):'to '+S.to.name+' · arrives '+clockStr(S.arrive)))(player.ship.S):player.bus?'Bus '+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.train?'Train · '+(ride.t.wait>0?'at '+ride.t.atName:'next: '+ride.t.nextName):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot')+(player.ticket?' · ticket: '+player.ticket.to+' '+clockStr(player.ticket.sail):'');
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
   if(player.ship){near=!!player.ship.S.dock&&nearGangway();text=coarse?'Tap Car to go ashore':'Press E to go ashore';}
-  else if(boardableShip()){near=true;const S=boardableShip();text=(coarse?'Tap Car':'Press E')+' to board the '+S.name+' to '+S.to.name;}
+  else if(boardableShip()){near=true;const S=boardableShip();text=validTicket(S)?(coarse?'Tap Car':'Press E')+' to board the '+S.name+' to '+S.to.name:'You need a ticket: the ticket desk is inside';}
+  else if(nearTicketDesk()){near=true;const T=nearTicketDesk();text=(coarse?'Tap Car':'Press E')+' to buy a ticket to '+T.dest+' ('+clockStr(nextSailing(sailNow()))+' sailing)';}
   else if(player.bus){near=!!player.bus.c.bus.at;text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(boardableBus()){near=true;text=coarse?'Tap Car to get on the bus':'Press E to get on the bus';}
   else if(player.wheel){near=!player.wheel.leave;text=coarse?'Tap Car to get off at the bottom':'Press E to get off at the bottom';}

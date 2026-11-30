@@ -59,7 +59,8 @@ function drive(dt,inp){
 function interact(){
   if(!playing()||fading)return;const p=player;
   if(p.ship){shipExit();return;}  // aboard a cruise ship (js/cruise.js)
-  {const sb=boardableShip();if(sb){boardShip(sb);return;}}
+  {const sb=boardableShip();if(sb){if(validTicket(sb))boardShip(sb);else noTicket(sb);return;}}  // (only with a ticket)
+  {const td=nearTicketDesk();if(td){buyTicket(td);return;}}
   if(p.bus){busExit();return;}  // on a bus (js/bus.js)
   {const bb=boardableBus();if(bb){boardBus(bb);return;}}
   if(p.wheel){wheelExit();return;}  // on the big wheel (js/pier.js)

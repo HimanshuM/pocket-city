@@ -121,7 +121,7 @@ function busArrive(c,st,count){
   for(const p of peds){if(n<=0)break;if(p.ok&&Math.hypot(p.man.g.position.x-st.x,p.man.g.position.z-st.z)<120||p.bus)continue;
     const s=st.ls+(R0()-0.5)*2,[lx,lz]=pathAt((s+256)%256);
     Object.assign(p,{key:st.key,ox:st.ox,oz:st.oz,s:(s+256)%256,ln:null,lk:null,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:doorX-(st.ox+lx),offz:doorZ-(st.oz+lz),
-      panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:4,ok:true,bus:null,busCool:30});p.man.g.visible=true;n--;}
+      panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:4,ok:true,bus:null,busCool:30,tw:null});p.man.g.visible=true;n--;}
 }
 // a waiting person's step: wait at the stop, walk to the door of a bus standing there, get on (and vanish)
 function busPedStep(p,dt){

@@ -65,7 +65,7 @@ function spawnPed(p,F,init){
     else if(cz===FAR_CZ){lk=R0()<0.5?'qedge':'qfront';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
     else{s=R0()*256;[lx,lz]=pathAt(s);}
     if(!init&&Math.hypot(ox+lx-F.x,oz+lz-F.z)<30)continue;
-    Object.assign(p,{key:ch.key,ox,oz,s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0});p.man.g.visible=true;return;}
+    Object.assign(p,{key:ch.key,ox,oz,s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0,tw:null});p.man.g.visible=true;return;}
   p.ok=false;p.man.g.visible=false;}
 // a point on a person's path s metres along (pavement loop or shore line), and the sideways direction there
 const pPos=(p,s)=>p.ln!==null?[s,p.ln]:pathAt((s%256+256)%256);
@@ -137,7 +137,8 @@ function updatePeds(dt,F){
     const cars=_pc;cars.length=0;for(const c of nearCars(cur.x,cur.z,8))cars.push(c);if(pc&&Math.abs(pc.obj.position.x-cur.x)<8&&Math.abs(pc.obj.position.z-cur.z)<8)cars.push(pc);
     const others=peds.filter(o=>o!==p&&o.ok&&Math.abs(o.man.g.position.x-cur.x)<3&&Math.abs(o.man.g.position.z-cur.z)<3);
     let x,z,h;p.busCool=(p.busCool||0)-dt;
-    if(p.bus){const r=busPedStep(p,dt);if(!r)continue;[x,z,h,spd]=r;}  // waiting for a bus, or getting on (js/bus.js)
+    if(p.tw){const r=termPedStep(p,dt);if(!r)continue;[x,z,h,spd]=r;}  // walking through a cruise terminal (js/cruise.js)
+    else if(p.bus){const r=busPedStep(p,dt);if(!r)continue;[x,z,h,spd]=r;}  // waiting for a bus, or getting on (js/bus.js)
     else if(p.cr){spd=crossStep(p,dt,spd,cars,others);x=p.cx;z=p.cz;h=p.ch;}
     else{
     const [l0x,l0z]=pPos(p,p.s),[l1x,l1z]=pPos(p,p.s+p.dir*0.6),tx=l1x-l0x,tz=l1z-l0z,[nx,nz]=pOut(p,p.s);
