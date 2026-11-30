@@ -21,9 +21,9 @@ function downQuad(G,x0,z0,x1,z1,y,col){G.quad([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0
 /* the builder every layout uses. All x positions go through fx (the layout may be mirrored), and everything is
    built around (0,0) with the entrance in the front wall at z = +D/2; you come in facing -z. */
 function interiorKit(seed){
-  const r=rng(seed),fx=r()<0.5?-1:1,G=new GB(),L=new GB(),Wn=new GB(),boxes=[],lights=[],people=[],surfs=[];
+  const r=rng(seed),fx=r()<0.5?-1:1,G=new GB(),L=new GB(),Wn=new GB(),boxes=[],lights=[],people=[],surfs=[],ceils=[];
   const mx=(a,b)=>[Math.min(a*fx,b*fx),Math.max(a*fx,b*fx)];  // an x range, mirrored
-  const K={r,fx,G,boxes,lights,people,surfs,
+  const K={r,fx,G,boxes,lights,people,surfs,ceils,
     // a box; solid (true, or a top height) also blocks walking and the camera, between its bottom (y) and top
     box(x,y,z,sx,sy,sz,col,solid){x*=fx;G.box(x,y,z,sx,sy,sz,col);if(solid)boxes.push([x-sx/2,z-sz/2,x+sx/2,z+sz/2,solid===true?y+sy:solid,y]);},
     // an upper floor you can walk on: a 0.2 m slab whose top is at y, with a ceiling face underneath
@@ -40,7 +40,7 @@ function interiorKit(seed){
     rail(x0,z0,x1,z1,y,col=0xf4f1ea){const x=(x0+x1)/2,z=(z0+z1)/2,sx=Math.max(0.1,Math.abs(x1-x0)),sz=Math.max(0.1,Math.abs(z1-z0));
       K.box(x,y,z,sx,0.95,sz,col,y+1.2);K.box(x,y+0.95,z,sx+0.04,0.07,sz+0.04,0x6b4a2f);},
     floor(x0,z0,x1,z1,col){G.box((x0+x1)/2*fx,-0.1,(z0+z1)/2,Math.abs(x1-x0),0.1,z1-z0,col);},
-    ceiling(x0,z0,x1,z1,y,col){const a=x0*fx,b=x1*fx;downQuad(G,Math.min(a,b),z0,Math.max(a,b),z1,y,col);},
+    ceiling(x0,z0,x1,z1,y,col){const [a,b]=mx(x0,x1);downQuad(G,a,z0,b,z1,y,col);ceils.push([a,z0,b,z1,y]);},  // (the camera stays under it)
     // a wall along x (at z) or along z (at x), standing on the floor at y0, with doorway gaps [from, to, leaf]
     // (2.4 m tall openings). leaf = +1 or -1 adds a door standing open on that side of the wall
     wallX(z,x0,x1,H,col,gaps=[],y0=0){let a=x0;for(const [g0,g1,leaf] of gaps.concat([[x1,x1]])){if(g0-a>0.01)K.box((a+g0)/2,y0,z,g0-a,H,0.25,col,true);
@@ -121,7 +121,7 @@ const INTERIORS={
   // a shop: a grocery, a café or a clothes shop, with someone behind the counter
   shop(K){const {r}=K,W=14,D=10,H=3.6,kind=pick(['grocery','cafe','clothes'],r),wall=pick(WALLS,r);
     K.floor(-W/2,-D/2,W/2,D/2,pick([0xd8cbb5,0xbfb6a8,0x9c7550,0xe8e4dc],r));K.ceiling(-W/2,-D/2,W/2,D/2,H,0xf4f1ea);
-    K.wallX(D/2,-W/2,W/2,H,wall);K.wallX(-D/2,-W/2,W/2,H,wall);K.wallZ(-W/2,-D/2,D/2,H,wall);K.wallZ(W/2,-D/2,D/2,H,wall);
+    K.wallX(D/2,-W/2,W/2,H,wall);K.wallZ(-W/2,-D/2,D/2,H,wall);K.wallZ(W/2,-D/2,D/2,H,wall);
     K.box(0,0,D/2-0.16,1.6,2.4,0.08,0x2b2d33);K.box(0,0.001,D/2-0.9,1.8,0.02,1,0x5a5a5a);
     for(const x of [-4.4,4.4])K.winX(D/2-0.16,x,4.2,0.5,2.8);  // big shop windows
     // the counter, a till, and the shopkeeper behind it
@@ -136,11 +136,24 @@ const INTERIORS={
       for(let z=-2;z<=2;z+=0.5)K.box(x,0.6,z,0.12,1,0.45,pick(SHIRTS,r));}
       K.box(-6.8,0,1,0.08,2,1.2,0xcfe3ef);}  // a mirror
     K.plant(-6.3,4.2,0.9);for(const x of [-4,0,4])for(const z of [-2.5,2])K.light(x,z,H);
+    // the storeroom through the staff door at the back: shelves of boxes, crates, a desk with a computer
+    K.wallX(-D/2,-W/2,W/2,H,wall,[[4,5,-1]]);K.glow(4.5,2.6,-D/2+0.15,0.9,0.2,0.04);
+    K.floor(-W/2,-D/2-4,W/2,-D/2,0x9aa1aa);K.ceiling(-W/2,-D/2-4,W/2,-D/2,H,0xe8e4dc);
+    K.wallX(-D/2-4,-W/2,W/2,H,0xd9d2c4);K.wallZ(-W/2,-D/2-4,-D/2,H,0xd9d2c4);K.wallZ(W/2,-D/2-4,-D/2,H,0xd9d2c4);
+    for(const x of [-5,-1.5]){K.box(x,0,-D/2-3.6,3,2.4,0.6,0x9aa1aa,true);for(let y=0.2;y<2.3;y+=0.55)for(let t=-1.2;t<=1.2;t+=0.6)K.box(x+t,y,-D/2-3.6,0.5,0.4,0.5,0xc9a877);}
+    for(const [x,z,n] of [[2.5,-D/2-3.2,3],[3.3,-D/2-3.3,2],[-6.2,-D/2-1.2,2]])for(let i=0;i<n;i++)K.box(x,i*0.6,z,0.75,0.58,0.75,i&1?0xb08f5f:0xc9a877,i?false:n*0.6);
+    K.box(6,0,-D/2-2.5,1,0.75,1.6,0x8a6a4a,true);K.box(6.1,0.75,-D/2-2.5,0.06,0.45,0.7,0x15171c);K.box(5.2,0,-D/2-2.5,0.5,0.45,0.5,0x3e3a36,0.9);
+    K.light(-2,-D/2-2,H);K.light(4,-D/2-2,H);
     return {spawn:[0,D/2-1.3],exit:[0,D/2-0.5]};},
   // an office lobby: reception desk, lifts, a waiting area, columns and plants
   office(K){const {r}=K,W=18,D=14,H=4.5,wall=pick([0xe7eef2,0xf1ebe1,0xdfe3e8],r),flo=pick([0xd8d4cc,0xc4c8cf,0xe8e4dc],r);
     K.floor(-W/2,-D/2,W/2,D/2,flo);K.ceiling(-W/2,-D/2,W/2,D/2,H,0xf4f4f0);
-    K.wallX(D/2,-W/2,W/2,H,wall);K.wallX(-D/2,-W/2,W/2,H,wall);K.wallZ(-W/2,-D/2,D/2,H,wall);K.wallZ(W/2,-D/2,D/2,H,wall);
+    K.wallX(D/2,-W/2,W/2,H,wall);K.wallX(-D/2,-W/2,W/2,H,wall);K.wallZ(-W/2,-D/2,D/2,H,wall);K.wallZ(W/2,-D/2,D/2,H,wall,[[0.6,1.8,1]]);
+    // a meeting room through the side door: a long table with chairs, a screen, a window and a plant
+    K.floor(W/2,-4,W/2+7,6,0x6b6f7a);K.ceiling(W/2,-4,W/2+7,6,3.2,0xf4f4f0);
+    K.wallX(-4,W/2,W/2+7,3.2,0xe7eef2);K.wallX(6,W/2,W/2+7,3.2,0xe7eef2);K.wallZ(W/2+7,-4,6,3.2,0xe7eef2);K.winZ(W/2+6.84,1,5,0.8,2.6);
+    K.box(W/2+3.5,0,1,1.4,0.75,5,0xd9d2c4,true);for(let z=-1;z<=3;z+=1)for(const s of [-1,1])K.box(W/2+3.5+s*1.05,0,z,0.5,0.45,0.5,0x2b2d33,0.9);
+    K.box(W/2+3.5,1,-3.85,2.6,1.4,0.06,0x15171c);K.plant(W/2+6.3,5.3,0.9);K.light(W/2+3.5,-1,3.2);K.light(W/2+3.5,3,3.2);
     K.box(0,0,D/2-0.16,2.4,2.8,0.08,0x2b2d33);K.box(0,0.001,D/2-1,3,0.02,1.4,0x3e444c);
     for(const x of [-6,6])K.winX(D/2-0.16,x,4.5,0.4,3.8);K.winZ(-W/2+0.16,0,6,0.4,3.8);
     K.box(0,0.001,0,8,0.02,6,shade(flo,0.85));  // a stone inlay in the middle
@@ -175,22 +188,50 @@ const INTERIORS={
     K.box(-3,UY,4.6,2.6,0.9,0.6,0xe8e4dc,true);K.box(-3,UY+0.9,4.6,2.6,0.04,0.62,0x3e3a36);K.winZ(-W/2+0.16,-1,1.6,UY+1,UY+2.3);
     K.light(-1,-2,H);K.light(-1,2.5,H);K.light(2,0,H);K.light(-3,-2,TOP);K.light(-3,2.5,TOP);K.light(1.5,-3,TOP);K.light(1.5,2.5,TOP);
     return {spawn:[-2*K.fx,D/2-1.3],exit:[-2*K.fx,D/2-0.5]};},
-  // City Hall: a grand hall with a chequered floor, two rows of columns, the city seal, a clerk's desk and flags
-  cityhall(K){const W=24,D=36,H=9,STONE=0xefe6d6,TRIM=0xd9cfbd;
+  // City Hall: a grand hall with a chequered floor, two rows of columns, the city seal and a clerk's desk; twin
+  // staircases up to the council gallery at the back; the mayor's office and the records room through side doors
+  cityhall(K){const W=24,D=36,H=9,GY=4.5,STONE=0xefe6d6,TRIM=0xd9cfbd;
     for(let i=-6;i<6;i++)for(let j=-9;j<9;j++)K.box(i*2+1,-0.1,j*2+1,2,0.1,2,(i+j)&1?0xe8e2d6:0x3e3a36);
     K.ceiling(-W/2,-D/2,W/2,D/2,H,0xf4efe4);
-    K.wallX(D/2,-W/2,W/2,H,STONE);K.wallX(-D/2,-W/2,W/2,H,STONE);K.wallZ(-W/2,-D/2,D/2,H,STONE);K.wallZ(W/2,-D/2,D/2,H,STONE);
+    K.wallX(D/2,-W/2,W/2,H,STONE);K.wallX(-D/2,-W/2,W/2,H,STONE);K.wallZ(-W/2,-D/2,D/2,H,STONE,[[2.4,3.6,-1]]);K.wallZ(W/2,-D/2,D/2,H,STONE,[[2.4,3.6,1]]);
     K.box(0,0,D/2-0.16,3,4.2,0.1,0x6b4a2f);K.box(0,4.2,D/2-0.16,3.6,0.3,0.12,TRIM);K.box(0,0.001,D/2-1.3,4,0.02,2,0x8a2a2a);
     K.box(0,0.001,0,3,0.02,26,0x8a2a2a);  // a red carpet up the middle
     for(const x of [-7,7])for(let z=-14;z<=14;z+=7){K.box(x,0,z,1.4,0.4,1.4,TRIM,true);K.box(x,0.4,z,1,H-1,1,0xf6f1e8,true);K.box(x,H-0.6,z,1.4,0.6,1.4,TRIM);}
-    for(const x of [-11.84,11.84])for(let z=-12;z<=12;z+=6)K.winZ(x,z,2.4,2.5,7);
-    // the city seal on the floor, a clerk at the desk, flags and a portrait on the back wall, benches along the sides
+    for(const x of [-11.84,11.84])for(const z of [-12,-6,12])K.winZ(x,z,2.4,2.5,7);
+    // the city seal on the floor, benches along the sides
     for(const [s,c] of [[5,0xd9b25c],[4,0x3e3a36],[2.6,0xd9b25c]])K.box(0,0.002+s*0.0005,4,s,0.02,s,c);
+    for(const x of [-10.6,10.6])for(const z of [8,14])K.box(x,0,z,0.8,0.45,3,0x6b4a2f,true);
+    // twin staircases along the side walls, up to the gallery that spans the back of the hall
+    for(const s of [-1,1])K.stairsZ(s*9.6,s*11.88,-1,-10,0,GY,0xe4ddd0);
+    for(const s of [-1,1])for(let z=-9.5;z<-1;z+=1.1)K.box(s*9.6,(-1-z)/9*GY,z,0.12,0.9,0.12,0x6b4a2f);  // posts up the stairs' open side
+    K.slab(-W/2,-D/2,W/2,-10,GY,0x9c7550,0xf4efe4);K.rail(-9.6,-10,9.6,-10,GY,STONE);
+    // under the gallery: the clerk's desk with flags
     K.box(0,0,-13,8,1.2,1.4,0x6b4a2f,true);K.box(0,1.2,-13,8.2,0.08,1.5,TRIM);K.person(0,-14.3,Math.PI);
-    for(const [x,c] of [[-5,0x3f6fd9],[5,0xf2b33d]]){K.box(x,0,-17,0.15,5,0.15,0xdddddd,true);K.box(x+0.7,3.4,-17,1.4,1.4,0.04,c);}
-    K.box(0,3,-17.8,3.2,4,0.1,0xd9b25c);K.box(0,3.2,-17.75,2.8,3.6,0.06,0x3e5a7a);
-    for(const x of [-10.6,10.6])for(const z of [-8,0,8])K.box(x,0,z,0.8,0.45,3,0x6b4a2f,true);
-    for(const z of [-14,-7,0,7,14])K.light(0,z,H);for(const x of [-10,10])for(const z of [-10,10])K.light(x,z,H);
+    for(const [x,c] of [[-5,0x3f6fd9],[5,0xf2b33d]]){K.box(x,0,-16,0.15,3.6,0.15,0xdddddd,true);K.box(x+0.6,2.3,-16,1.2,1.1,0.04,c);}
+    for(const x of [-4,4])K.light(x,-14,GY-0.2);
+    // the council gallery: the speaker's desk under the portrait, a crescent of councillors' desks, flags
+    K.box(0,GY,-16.8,3,1.1,1,0x5a3a2e,true);K.box(0,GY+1.1,-16.8,3.2,0.06,1.1,TRIM);K.person(0,-17.6,Math.PI,GY);
+    K.box(0,GY+1.4,-17.8,3.2,3.4,0.1,0xd9b25c);K.box(0,GY+1.6,-17.75,2.8,3,0.06,0x3e5a7a);
+    for(const [x,c] of [[-3,0x3f6fd9],[3,0xf2b33d]]){K.box(x,GY,-17.2,0.12,3.4,0.12,0xdddddd,true);K.box(x+0.55,GY+2.2,-17.2,1.1,1,0.04,c);}
+    for(let i=-3;i<=3;i++){const a=i*0.4,x=Math.sin(a)*6.2,z=-17+Math.cos(a)*5.2;K.box(x,GY,z,1.4,0.75,0.6,0x6b4a2f,true);K.box(x,GY,z+0.75,0.5,0.45,0.5,0x8a2a2a,GY+0.9);
+      if(i%2===0)K.person(x,z+0.75,0,GY);}
+    K.box(0,GY+0.002,-14,12,0.02,6,0x8a2a2a);
+    // the mayor's office (one side): a big desk, the mayor, bookshelves, a sofa, a flag
+    K.floor(12,-3,20,9,0x8a6b4f);K.ceiling(12,-3,20,9,GY,0xf4efe4);
+    K.wallX(-3,12,20,GY,0xe9e1cf);K.wallX(9,12,20,GY,0xe9e1cf);K.wallZ(20,-3,9,GY,0xe9e1cf);K.winZ(19.84,3,3,1,3.6);
+    K.box(16.5,0,3,1.1,0.8,2.6,0x5a3a2e,true);K.box(16.5,0.8,3,1.2,0.05,2.7,0x3e3a36);K.box(17.7,0,3,0.6,0.5,0.6,0x2b2d33,1);K.person(18.2,3,Math.PI/2);
+    for(let x=13;x<=19;x+=1.5)K.box(x,0,-2.6,1.4,2.6,0.5,0x6b4a2f,true);for(let x=13;x<=19;x+=1.5)for(let y=0.4;y<2.5;y+=0.55)K.box(x,y,-2.33,1.2,0.4,0.05,pick(FABRIC,K.r));
+    K.box(14,0,7.8,2.6,0.45,0.9,0x8a2a2a,true);K.box(14,0.45,8.3,2.6,0.5,0.2,0x6b2020);K.box(14,0,6.4,1.2,0.4,0.7,0x6b4a2f,true);
+    K.box(19,0,-0.6,0.12,3,0.12,0xdddddd,true);K.box(19,1.8,-0.05,0.04,1,1.1,0x3f6fd9);K.plant(19.2,8.2);K.box(16,0.002,3,5,0.02,4,0x3e5a7a);
+    K.light(16,3,GY);K.light(16,7,GY);
+    // the records room (other side): shelves of files, a counter and a clerk
+    K.floor(-20,-3,-12,9,0xbfb6a8);K.ceiling(-20,-3,-12,9,GY,0xf4efe4);
+    K.wallX(-3,-20,-12,GY,0xe4ecdf);K.wallX(9,-20,-12,GY,0xe4ecdf);K.wallZ(-20,-3,9,GY,0xe4ecdf);K.winZ(-19.84,7,2,1,3.6);
+    for(const x of [-15,-17.5])K.box(x,0,0,0.6,2.4,5,0x9aa1aa,true);K.box(-19.6,0,1,0.6,2.4,6,0x9aa1aa,true);
+    for(const x of [-15,-17.5,-19.6])for(let y=0.3;y<2.3;y+=0.5)for(let z=-2;z<=2.6;z+=0.55)K.box(x+(x<-19?0.3:0),y,z,0.65,0.35,0.4,pick([0xd9c9a0,0xc9b48a,0xe8dcc0,0x8fa9c4],K.r));
+    K.box(-14,0,6.5,0.8,1.05,3,0x6b4a2f,true);K.person(-15,6.5,-Math.PI/2);K.box(-17,0,7.5,1.2,0.75,0.8,0x9c7550,true);
+    K.light(-16,1,GY);K.light(-16,6,GY);
+    for(const z of [-14,-6,0,7,14])K.light(0,z,H);for(const x of [-10,10])for(const z of [-14,10])K.light(x,z,H);
     return {spawn:[0,D/2-1.6],exit:[0,D/2-0.6]};},
   // your home: a flat with a living room, an open kitchen and a bedroom; E by the bed sleeps and saves the game
   home(K){const W=14,D=11,H=3,wall=0xf1ebe1,flo=0xb48a5e,fab=0x2f8f83;
@@ -253,8 +294,8 @@ function intFloor(ins,x,z,y){let g=0;for(const f of ins.surfs){const h=surfH(f,x
 // a surface too high to step onto but too low to walk under (the side of the stairs, the edge of an upper floor) blocks you
 function intBlocked(ins,x,z,y){for(const f of ins.surfs){const h=surfH(f,x,z);
   if(h!==null&&h>y+0.5&&(f.ax?f.y0<y+0.5:h<y+2))return true;}return false;}  // (you can't walk under stairs: they're solid blocks)
-// the lowest ceiling above someone at height y at (x,z): the underside of an upper floor, or the top ceiling
-function intCeil(ins,x,z,y){let c=ins.ceil;for(const f of ins.surfs)if(!f.ax&&f.y-0.2>y+1&&x>=f.x0&&x<=f.x1&&z>=f.z0&&z<=f.z1)c=Math.min(c,f.y-0.2);return c;}
+// the lowest ceiling above someone at height y at (x,z): a room's ceiling or the underside of an upper floor
+function intCeil(ins,x,z,y){let c=Infinity;for(const f of ins.ceils)if(f[4]>y+1&&x>=f[0]&&x<=f[2]&&z>=f[1]&&z<=f[3])c=Math.min(c,f[4]);for(const f of ins.surfs)if(!f.ax&&f.y-0.2>y+1&&x>=f.x0&&x<=f.x1&&z>=f.z0&&z<=f.z1)c=Math.min(c,f.y-0.2);return c===Infinity?ins.ceil:c;}
 // the solid boxes that matter at height y (things standing on your floor, not on the one above or below)
 const _ib=[];
 function intBoxes(ins,y){_ib.length=0;for(const b of ins.boxes)if(b[4]>y+0.35&&b[5]<y+1.7)_ib.push(b);return _ib;}
@@ -273,6 +314,7 @@ function enterInterior(door,byLift){
   fadeSwap(()=>{
     const K=interiorKit(door.seed),info=INTERIORS[door.kind](K,door),g=K.build();g.position.set(IOX,0,IOZ);iScene.add(g);
     curInt={door,group:g,fx:K.fx,boxes:K.boxes.map(b=>[b[0]+IOX,b[1]+IOZ,b[2]+IOX,b[3]+IOZ,b[4],b[5]]),
+      ceils:K.ceils.map(c=>[c[0]+IOX,c[1]+IOZ,c[2]+IOX,c[3]+IOZ,c[4]]),
       surfs:K.surfs.map(f=>Object.assign({},f,{x0:f.x0+IOX,x1:f.x1+IOX,z0:f.z0+IOZ,z1:f.z1+IOZ},f.ax==='x'?{b:f.b+IOX,t:f.t+IOX}:f.ax?{b:f.b+IOZ,t:f.t+IOZ}:{})),lights:K.lights.map(([x,y,z])=>[x+IOX,y,z+IOZ]),
       exit:[info.exit[0]+IOX,info.exit[1]+IOZ],bed:info.bed&&[info.bed[0]+IOX,info.bed[1]+IOZ],lift:info.lift&&[info.lift[0]+IOX,info.lift[1]+IOZ],ceil:Math.max(...K.lights.map(l=>l[1]))+0.2};
     const sp=byLift?info.liftSpawn:info.spawn;
