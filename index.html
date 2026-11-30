@@ -15,6 +15,7 @@
 <canvas id="map" width="300" height="300"></canvas>
 <div id="hint" class="chip">Press E to drive</div>
 <div id="fade"></div>
+<div id="toast" class="chip"></div>
 <div id="touch"><div id="joy"><div id="knob"></div></div><button class="tbtn" id="btnCar">Car</button><button class="tbtn" id="btnRun">Run</button><button class="tbtn" id="btnHorn">Horn</button></div>
 <div id="intro"><div class="card">
   <h1>Pocket <span>City</span></h1>
@@ -38,7 +39,7 @@
     <div><kbd>Run</kbd></div><div>Hold to run, or handbrake in a car</div>
   </div>
   <button class="go" id="go">Start exploring</button>
-  <p class="note">Your teal car is parked on the road just south of the square.</p>
+  <p class="note" id="introNote">Your teal car is parked on the road just south of the square. Your home is the blue door just past it: sleep in your bed to save.</p>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -67,6 +68,7 @@
 <script src="js/weather.js"></script>
 <script src="js/skyline.js"></script>
 <script src="js/interiors.js"></script>
+<script src="js/save.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

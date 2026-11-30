@@ -1,0 +1,25 @@
+/* ---------- saving: sleep in your bed at home ---------- */
+// The game is saved in the browser (localStorage) when you sleep: the time of day and your car (the last one you
+// drove: its type and colour). Next time you start, you're outside your home (HOME, js/landmarks.js) at that time,
+// with your car waiting in your parking bay.
+const SAVE_KEY='pocketCity.save';
+const nearBed=()=>!!(curInt&&curInt.bed&&Math.hypot(player.x-curInt.bed[0],player.z-curInt.bed[1])<1.6);
+function saveGame(){
+  const c=player.myCar;
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,t:dayT,car:c?{type:c.type,col:c.col}:null}));return true;}catch(e){return false;}
+}
+function loadGame(){
+  try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));return s&&s.v===1&&CAR_TYPES[s.car?s.car.type:'sedan']?s:null;}catch(e){return null;}
+}
+// a short message in the middle of the screen
+let toastT=0;
+function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),3200);}
+// sleep: fade out, sleep until 7:00 if it's evening or night (otherwise a 3-hour nap), save, wake up
+function sleep(){
+  if(fading)return;fading=true;fadeEl.classList.add('on');
+  setTimeout(()=>{
+    const h=dayT*24;dayT=h>=19||h<6?7/24:(dayT+3/24)%1;
+    const ok=saveGame(),hh=Math.floor(dayT*24),mm=Math.floor((dayT*24-hh)*60);
+    setTimeout(()=>{fadeEl.classList.remove('on');setTimeout(()=>{fading=false;},350);
+      toast(ok?`Slept until ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · Game saved`:'Could not save (browser storage is blocked)');},900);},400);
+}

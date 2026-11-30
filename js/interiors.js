@@ -133,6 +133,31 @@ const INTERIORS={
     for(const x of [-10.6,10.6])for(const z of [-8,0,8])K.box(x,0,z,0.8,0.45,3,0x6b4a2f,true);
     for(const z of [-14,-7,0,7,14])K.light(0,z,H);for(const x of [-10,10])for(const z of [-10,10])K.light(x,z,H);
     return {spawn:[0,D/2-1.6],exit:[0,D/2-0.6]};},
+  // your home: a flat with a living room, an open kitchen and a bedroom; E by the bed sleeps and saves the game
+  home(K){const W=14,D=11,H=3,wall=0xf1ebe1,flo=0xb48a5e,fab=0x2f8f83;
+    K.floor(-W/2,-D/2,W/2,D/2,flo);K.ceiling(-W/2,-D/2,W/2,D/2,H,0xf4f1ea);
+    K.wallX(D/2,-W/2,W/2,H,wall);K.wallX(-D/2,-W/2,W/2,H,wall);K.wallZ(-W/2,-D/2,D/2,H,wall);K.wallZ(W/2,-D/2,D/2,H,wall);
+    K.wallZ(-1,-D/2,0,H,0xe7eef2);K.wallX(0,-1,W/2,H,0xe7eef2,[[1.5,2.7]]);  // the bedroom, with a doorway
+    K.box(-4.5,0,D/2-0.16,1.2,2.3,0.08,0x3f6fd9);K.box(-4.5,0.001,D/2-0.9,1.6,0.02,1,0x8a3a2a);  // the blue front door and mat
+    K.winX(D/2-0.16,1,2.4,0.9,2.3);K.winX(D/2-0.16,4.6,2.4,0.9,2.3);K.winZ(W/2-0.16,-2.8,1.8,1,2.3);K.winZ(-W/2+0.16,2.6,1.6,1,2.3);
+    // living room: rug, a sofa facing the TV, coffee table, bookcase, a plant and a picture
+    K.box(4.2,0.001,2.6,3.6,0.02,3,0xd9a441);
+    K.box(2.4,0,2.6,0.9,0.45,2.6,fab,true);K.box(2.05,0.45,2.6,0.22,0.5,2.6,shade(fab,0.85));
+    K.box(4,0,2.6,0.7,0.4,1.2,0x6b4a2f,true);K.box(6.6,0,2.6,0.45,0.5,2,0x3e3a36,true);K.box(6.75,0.5,2.6,0.06,0.85,1.5,0x15171c);
+    K.box(-1.6,0,D/2-0.4,1.4,1.9,0.4,0x8a6a4a,true);for(let y=0.4;y<1.8;y+=0.45)K.box(-1.6,y,D/2-0.45,1.2,0.3,0.3,pick(FABRIC,K.r));
+    K.plant(6.3,4.9);K.box(-W/2+0.15,1.2,0.8,0.05,0.8,1.2,0xd9b25c);K.box(-W/2+0.18,1.28,0.8,0.04,0.64,1.04,0x3e5a7a);
+    // kitchen: counter with a hob and sink, fridge, and a table for two
+    K.box(-4,0,-D/2+0.35,5,0.9,0.6,0xe8e4dc,true);K.box(-4,0.9,-D/2+0.35,5,0.04,0.62,0x3e3a36);
+    K.box(-5.4,0.94,-D/2+0.35,0.6,0.02,0.45,0x222222);K.box(-2.8,0.92,-D/2+0.35,0.6,0.04,0.4,0xb8bdc4);
+    K.box(-W/2+0.45,0,-2.2,0.7,1.9,0.8,0xf1f1f1,true);K.table(-4,-2.2,1.2,0.9,0x9c7550);
+    // bedroom: your bed (with a pillow and blanket), bedside tables and lamps, a wardrobe and a desk with a computer
+    K.box(3.8,0,-4.2,2,0.45,2.2,0x6b4a2f,true);K.box(3.8,0.45,-3.9,1.95,0.16,1.6,0x3f6fd9);K.box(3.8,0.45,-4.9,1.5,0.18,0.5,0xf4f4f0);
+    K.box(3.8,0,-D/2+0.15,2.2,1.1,0.1,0x6b4a2f);
+    for(const x of [2.3,5.3]){K.box(x,0,-4.9,0.5,0.5,0.5,0x8a6a4a,true);K.box(x,0.5,-4.9,0.2,0.35,0.2,0xf2c443);}
+    K.box(W/2-0.4,0,-1.1,0.6,2,1.6,0x8a6a4a,true);
+    K.box(-0.25,0,-4,0.6,0.75,1.4,0x9c7550,true);K.box(-0.4,0.75,-4,0.06,0.45,0.7,0x15171c);K.box(0.35,0,-4,0.5,0.45,0.5,0x3e3a36,0.9);
+    K.light(-4,2.5,H);K.light(4,2.6,H);K.light(-4,-2.5,H);K.light(3.5,-2.6,H);
+    return {spawn:[-4.5*K.fx,D/2-1.3],exit:[-4.5*K.fx,D/2-0.5],bed:[3.8*K.fx,-2.4]};},
   // Pocket Tower's lobby: marble and gold, a scale model of the tower, reception, and four lifts up to the deck
   pockettower(K){const W=28,D=20,H=9.5,STONE=0xefe6d6,GOLD=0xd9b25c;
     for(let i=-7;i<7;i++)for(let j=-5;j<5;j++)K.box(i*2+1,-0.1,j*2+1,2,0.1,2,(i+j)&1?0xe4ddd0:0xd2c9b9);
@@ -172,7 +197,7 @@ function enterInterior(door,byLift){
   fadeSwap(()=>{
     const K=interiorKit(door.seed),info=INTERIORS[door.kind](K),g=K.build();g.position.set(IOX,0,IOZ);iScene.add(g);
     curInt={door,group:g,boxes:K.boxes.map(b=>[b[0]+IOX,b[1]+IOZ,b[2]+IOX,b[3]+IOZ,b[4]]),lights:K.lights.map(([x,y,z])=>[x+IOX,y,z+IOZ]),
-      exit:[info.exit[0]+IOX,info.exit[1]+IOZ],lift:info.lift&&[info.lift[0]+IOX,info.lift[1]+IOZ],ceil:Math.max(...K.lights.map(l=>l[1]))+0.2};
+      exit:[info.exit[0]+IOX,info.exit[1]+IOZ],bed:info.bed&&[info.bed[0]+IOX,info.bed[1]+IOZ],lift:info.lift&&[info.lift[0]+IOX,info.lift[1]+IOZ],ceil:Math.max(...K.lights.map(l=>l[1]))+0.2};
     const sp=byLift?info.liftSpawn:info.spawn;
     player.inside=curInt;player.deck=null;player.x=sp[0]+IOX;player.z=sp[1]+IOZ;player.y=0;player.vy=0;player.h=byLift?Math.PI:0;
     player.man.g.position.set(player.x,0,player.z);iScene.add(player.man.g);

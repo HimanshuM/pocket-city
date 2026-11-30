@@ -1,6 +1,6 @@
 /* ---------- HUD and minimap ---------- */
 const map=$('map'),mg=map.getContext('2d');
-const MAP_COLS={park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae';
+const MAP_COLS={park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae';
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
 function drawMap(F){
   sizeMap();const W=map.width,sc=W/240;mg.setTransform(1,0,0,1,0,0);mg.fillStyle='#2f3238';mg.fillRect(0,0,W,W);
@@ -17,6 +17,11 @@ function drawMap(F){
     mg.fillStyle='#867a6b';for(const b of ch.boxes)if(b[4]>6)mg.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);}
   mg.fillStyle='#ffffff';for(const c of traffic)mg.fillRect(c.obj.position.x-2,c.obj.position.z-2,4,4);
   mg.fillStyle='#19b3a6';for(const c of freeCars){mg.beginPath();mg.arc(c.obj.position.x,c.obj.position.z,4,0,7);mg.fill();}
+  // home: a blue house marker, kept on the map's rim when it's further away, so you can always find your way back
+  {let hx=HOME.door[0]-F.x,hz=HOME.door[1]-F.z;const d=Math.hypot(hx,hz);if(d>104){hx*=104/d;hz*=104/d;}
+   mg.save();mg.translate(F.x+hx,F.z+hz);mg.rotate(-cam.yaw);mg.fillStyle='#3f6fd9';mg.strokeStyle='#fff6ea';mg.lineWidth=1.5;
+   mg.beginPath();mg.arc(0,0,7,0,7);mg.fill();mg.stroke();mg.fillStyle='#fff6ea';
+   mg.beginPath();mg.moveTo(0,-4.2);mg.lineTo(4,-0.6);mg.lineTo(2.6,-0.6);mg.lineTo(2.6,3.4);mg.lineTo(-2.6,3.4);mg.lineTo(-2.6,-0.6);mg.lineTo(-4,-0.6);mg.closePath();mg.fill();mg.restore();}
   const h=player.car?player.car.h:player.h;mg.translate(F.x,F.z);mg.rotate(-h);
   mg.fillStyle='#ff7a45';mg.strokeStyle='#14171f';mg.lineWidth=1.5;mg.beginPath();mg.moveTo(0,-9);mg.lineTo(6.5,7);mg.lineTo(0,3.5);mg.lineTo(-6.5,7);mg.closePath();mg.fill();mg.stroke();
   // N marker on the rim, pointing to world north (-z); it travels around the edge as the map turns
@@ -31,7 +36,8 @@ function updateHud(){
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
   if(player.inside){near=nearExit();text=coarse?'Tap Car to leave':'Press E to leave';
-    if(!near&&nearLift()){near=true;text=coarse?'Tap Car to ride the lift up':'Press E to ride the lift up';}}
+    if(!near&&nearLift()){near=true;text=coarse?'Tap Car to ride the lift up':'Press E to ride the lift up';}
+    if(!near&&nearBed()){near=true;text=coarse?'Tap Car to sleep and save':'Press E to sleep and save';}}
   else if(player.deck){near=nearLift();text=coarse?'Tap Car to go down':'Press E to go down';}
   else if(!player.car&&playing()){if(nearDoor(player.x,player.z,1.4)){near=true;text=coarse?'Tap Car to go in':'Press E to go in';}
     else for(const c of nearCars(player.x,player.z,7))if(obbDist(player.x,player.z,c)<1.8){near=true;break;}}

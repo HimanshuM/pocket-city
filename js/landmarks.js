@@ -90,3 +90,30 @@ CUSTOM['3,-2']=k=>{
   }
   P.box(-30.5,9.7,0,1,6,14,0x2b2d33);G.box(-29.95,10.4,0,0.1,4.4,12.4,0x9fd4ff);  // scoreboard above the west entrance
 };
+
+// Your home: a brick apartment block just south of the town square, facing it (-z). Your flat is behind the blue
+// door; in front is a small car park where your own car waits for you (the yellow bay), and a garden behind.
+// HOME is in world coordinates: where you stand outside the door, and your parking bay (x, z, heading).
+const HOME={door:[0.5*CH,1.5*CH-4.9],car:[0.5*CH+7,1.5*CH-13,Math.PI]};
+CUSTOM['0,1']=k=>{
+  const {B,P,G,r}=k,BRICK=0xc98a6a;
+  k.type='home';
+  P.box(0,0.2,-19,62,0.04,30,0xcfc9bf);P.box(0,0.24,-19,3,0.02,30,0xe2dcd2);  // the forecourt, and a pale path to the door
+  P.box(0,0.2,23,66,0.06,18,0x6aab4f);                                         // the garden behind
+  // the building: five floors of brick, a roof ledge and a few rooftop boxes
+  B.box(0,0.2,6,44,17.5,20,BRICK,'brick');P.box(0,17.7,6,44.6,0.5,20.6,shade(BRICK,0.8));solid(k,0,6,22,10,18.2);
+  P.box(-12,18.2,8,6,2,5,0x9aa1aa);P.box(14,18.2,4,3,2.6,3,0x8a8f99);
+  // your front door: blue, with a canopy, a lit house number and a doormat
+  P.box(0,0.2,-4.05,1.6,2.5,0.1,0x3f6fd9);P.box(0,2.7,-4.05,2,0.2,0.12,0xf4f1ea);P.box(0,3,-4.9,3.4,0.15,1.8,0x3e444c);
+  G.box(1.4,2.2,-4.08,0.35,0.35,0.04,0xffd27a);P.box(0,0.26,-4.7,1.6,0.03,0.9,0x8a3a2a);door(k,0,-4,0,-1,'home');
+  // the car park: six bays (yours is yellow), with a few neighbours' cars
+  for(const x of [-14,-10.5,-7,7,10.5,14]){const yours=x===7,c=yours?0xf2c443:0xf4f4f0;
+    for(const s of [-1,1])P.box(x+s*1.75,0.245,-13,0.12,0.01,5,c);P.box(x,0.245,-15.45,3.5,0.01,0.12,c);
+    if(yours){P.box(x,0.245,-13,1.6,0.01,0.12,c);P.box(x,0.245,-13,0.12,0.01,1.6,c);}  // a cross marks your bay
+    else if(r()<0.5){const car=makeCar(pick(CAR_COLS,r),pickCarType(r));placeCar(car,k.ox+x,k.oz-13,Math.PI);k.cars.push(car);}}
+  // planters with shrubs by the door, benches, lamps along the forecourt, trees round the sides
+  for(const s of [-1,1]){P.box(s*3.2,0.2,-5.2,1.4,0.6,1.4,0x9aa1aa);P.box(s*3.2,0.8,-5.2,1.1,0.7,1.1,pick(GREENS,r));solid(k,s*3.2,-5.2,0.7,0.7,1.4);
+    bench(k,s*4.5,-24,true);lamp(k,s*20,-22);lamp(k,s*20,-7);
+    for(const z of [-26,-10,6,20])tree(k,s*28,z,0.9);}
+  for(const x of [-18,-6,6,18])tree(k,x,25,1);bench(k,0,24,true);
+};

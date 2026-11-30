@@ -32,6 +32,7 @@ function farBlock(cx,cz,add){
     let y=0.2;for(const [w,f] of TOWER_TIERS){add(0,y,0,w,f*3.5,w);y+=f*3.5+0.5;}
     add(0,y,0,19,0.5,19);y+=0.5;add(0,y,0,8,4,8);add(0,y+4,0,5,2,5);add(0,y+6,0,0.8,22,0.8);return;}
   if(key==='3,-2'){for(const s of [-1,1]){add(s*24,0,0,8,14,44);add(0,0,s*20,40,14,8);}return;}  // the stadium's stands
+  if(key==='0,1'){add(0,0,6,44,17.7,20);return;}  // your home
   if(key==='-1,0'){add(0,0,0,30,14,22);add(0,14,0,10,8,10);return;}  // City Hall
   if(key==='0,0'||dist==='shore'||dist==='sea')return;
   if(parkwayAt(cx,cz)){for(let i=0;i<3;i++)add((r()-0.5)*50,0,(r()-0.5)*50,9+r()*4,4+r()*5,9+r()*4);return;}  // parkways: a few low houses

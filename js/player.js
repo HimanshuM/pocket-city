@@ -56,7 +56,7 @@ function drive(dt,inp){
 }
 function interact(){
   if(!playing()||fading)return;const p=player;
-  if(p.inside){if(nearExit())exitInterior();else if(nearLift())liftUp();return;}  // indoors, E leaves (at the door you came in by) or takes the lift
+  if(p.inside){if(nearExit())exitInterior();else if(nearLift())liftUp();else if(nearBed())sleep();return;}  // indoors, E leaves (at the door you came in by) or takes the lift
   if(p.deck){if(nearLift())liftDown();return;}
   if(!p.car){const d=nearDoor(p.x,p.z,1.4);if(d){enterInterior(d);return;}}
   if(p.car){const c=p.car,pos=c.obj.position,co=Math.cos(c.h),s=Math.sin(c.h);
@@ -66,5 +66,5 @@ function interact(){
     c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);c.src='free';freeCars.push(c);scene.add(headlight,headlight.target);headlight.intensity=0;
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
   let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
-  if(!best)return;carThud(0.12);detach(best);p.car=best;headlight.position.set(0,1,-best.T.hl);best.obj.add(headlight,headlight.target);p.man.g.visible=false;cam.lastLook=0;
+  if(!best)return;carThud(0.12);detach(best);p.car=best;p.myCar=best;headlight.position.set(0,1,-best.T.hl);best.obj.add(headlight,headlight.target);p.man.g.visible=false;cam.lastLook=0;
 }
