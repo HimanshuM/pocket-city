@@ -211,7 +211,7 @@ function industrial(k){
 function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;return m;}
 function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),G:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],ox,oz,r,type:'city'},P=k.P;
+  const k={B:new GB(),P:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],ox,oz,r,type:'city'},P=k.P;
   const far=cz>=FAR_CZ;HOUSE_PAL=far?WARM_COLS:HOUSE_COLS;ROOF_PAL=far?TERRA_COLS:ROOF_COLS;B_PAL=far?WARM_COLS:BCOLS;  // Port Amber's warm colours
   const custom=CUSTOM[key],dist=districtAt(cx,cz),coast=!custom&&(dist==='shore'||dist==='sea'||dist==='quay'),yd=!custom&&(yardAt(cx,cz)||airportAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz);
   if(!coast&&!pw&&!yd){  // the raised lot and its curbs
@@ -237,7 +237,8 @@ function makeChunk(cx,cz){
   drawBusStops(k,cx,cz);  // (js/bus.js)
   if(!coast&&!pw&&!yd)for(const sx of [-1,1])for(const sz of [-1,1]){lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
-  const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false)].filter(Boolean);
+  const gl=meshOf(k.GL,airGlassMat,false),ins=meshOf(k.I,propMat,true);if(gl)gl.renderOrder=3;if(ins)ins.receiveShadow=false;  // (the airport's glass, and its insides: no shadows on them, so they're bright like a skylit hall)
+  const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false),gl,ins].filter(Boolean);
   meshes.forEach(m=>grp.add(m));scene.add(grp);
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd,cover:k.cover};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}

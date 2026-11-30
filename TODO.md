@@ -14,7 +14,7 @@ planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when 
 - [ ] A landmark or two in Port Amber (a church square, a lighthouse).
 - [x] Airport, stage 1: the airfield (two runways with markings and lights, taxiways, apron, fence).
 - [x] Airport, stage 2: terminal, piers with 16 gates and jet bridges, cargo, hangars, tower, fire station, fuel farm, car parks.
-- [ ] Airport, stage 3: inside the terminal (check-in, security, shops, gate lounges).
+- [x] Airport, stage 3: inside the terminal (check-in, security, shops, gate lounges, walk-through jet bridges).
 - [ ] Airport, stage 4: planes parked, taxiing, taking off and landing.
 - [ ] Airport, stage 5: Port Amber's airport and flights between the cities as a passenger.
 
