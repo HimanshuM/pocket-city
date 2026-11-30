@@ -1,6 +1,6 @@
 /* ---------- HUD and minimap ---------- */
 const map=$('map'),mg=map.getContext('2d');
-const MAP_COLS={park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',railland:'#8fbf72',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
+const MAP_COLS={park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',railland:'#8fbf72',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
 function drawMap(F){
   sizeMap();const W=map.width,sc=W/240;mg.setTransform(1,0,0,1,0,0);mg.fillStyle='#2f3238';mg.fillRect(0,0,W,W);
@@ -9,11 +9,12 @@ function drawMap(F){
     if(ch.type==='sea'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,CH);continue;}
     if(ch.type==='beach'||ch.type==='promenade'){const wl=ch.type==='beach'?34:18;  // land, then sea from the waterline
       mg.fillStyle=ch.type==='beach'?'#e9d7a6':'#d8cdb8';mg.fillRect(ch.cx*CH,z0,CH,wl-ROADW);mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH+wl,CH,CH-wl);}
-    else if(ch.cover){const [a,b,c,d]=ch.cover,ox=ch.cx*CH+HALF,oz=ch.cz*CH+HALF;mg.fillStyle=MAP_COLS.parkway;mg.fillRect(ox+a,oz+c,b-a,d-c);}  // parkway: grass over the removed streets
+    else if(ch.cover){const [a,b,c,d]=ch.cover,ox=ch.cx*CH+HALF,oz=ch.cz*CH+HALF;mg.fillStyle=MAP_COLS[ch.type]||MAP_COLS.parkway;mg.fillRect(ox+a,oz+c,b-a,d-c);}  // parkway: grass over the removed streets
     else{mg.fillStyle=MAP_COLS[ch.type]||'#bdb5a6';mg.fillRect(x0,z0,LOT*2,LOT*2);}
     // curvy lanes, drawn as thick road-coloured lines
     if(ch.lanes.length){mg.strokeStyle='#2f3238';mg.lineWidth=LANE_W;mg.lineCap='round';mg.lineJoin='round';
       for(const l of ch.lanes){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}
+    if(ch.rails.length){mg.strokeStyle='#6b6f78';mg.lineWidth=1.6;mg.lineCap='butt';for(const l of ch.rails){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}  // yard tracks
     mg.fillStyle='#867a6b';for(const b of ch.boxes)if(b[4]>6)mg.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);}
   // the railway: a grey band with the trains on it in orange
   if(Math.abs(F.z-RAIL_Z)<300){mg.lineCap='butt';mg.lineJoin='round';mg.beginPath();for(let x=Math.floor((F.x-200)/4)*4;x<F.x+204;x+=4)x<F.x-199?mg.moveTo(x,railZ(x)):mg.lineTo(x,railZ(x));

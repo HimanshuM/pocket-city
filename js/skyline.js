@@ -28,6 +28,7 @@ camera.far=1300;camera.updateProjectionMatrix();  // far enough to see the outer
 // the boxes standing in for one block (local coordinates from its centre); k = a block's own random numbers
 function farBlock(cx,cz,add){
   const key=cx+','+cz,dist=districtAt(cx,cz),r=rng(hash2(cx*3+11,cz*5-7));
+  if(yardAt(cx,cz)){add(0,0,0,40,2.5,60);add(0,0,0,60,2,12);if(cx===8&&cz===1)add(8,0,-5,18,8.5,62);return;}  // the railway yard: low trains and sheds
   if(cz===RAIL_CZ&&isStation(cx)){add(0,0,-19,24,12.5,22);add(0,8.6,-HALF,64,4,15);}
   if(cz===RAIL_CZ&&bendRow(cx)===null){add(0,7.4,-HALF,CH,1.7,8.2);for(const x of [-24,8])add(x,0,-HALF,1.2,7.4,1.2);}  // the railway viaduct
   if(bendRow(cx)===cz){for(let x=-35;x<=35;x+=10)add(x,7.4,railZ((cx+0.5)*CH+x)-(cz+0.5)*CH,10.5,1.7,8.2);return;}  // a bend, in short steps
