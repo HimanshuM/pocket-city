@@ -49,18 +49,20 @@ const pathOut=s=>{const side=Math.floor(s/64)%4;return side===0?[0,-1]:side===1?
 // how busy a block's pavements are: downtown is crowded, the suburbs and industry quiet, the seafront busy by day
 function pedWeight(ch){
   if(ch.cz===COAST_CZ)return 0.85*(1-0.8*night);
+  if(ch.cz===FAR_CZ)return 0.6*(1-0.8*night);  // Port Amber's quay
   if(!ch.peds)return 0;const d=districtAt(ch.cx,ch.cz);return d==='downtown'?1:d==='oldtown'?0.8:d==='city'?0.5:d==='residential'?0.25:0.12;}
 // on the shore, people walk straight lines along x (local z), continuing into the next shore block when it has the
 // same kind of path: 'walk' the paved walkway (every shore block), 'prom' the sea side of a promenade, 'sand' the
 // beach near the waterline. The lines dodge the palms, lamps, benches and umbrellas.
-const SHORE_LINES={walk:-31,prom:-27.5,sand:-8.6};
-const lineOk=(lk,ch)=>!!ch&&ch.cz===COAST_CZ&&(lk==='walk'||(lk==='sand')===(ch.type==='beach'));
+const SHORE_LINES={walk:-31,prom:-27.5,sand:-8.6,qedge:-19.6,qfront:32.3};  // (qedge, qfront: Port Amber's quay, by the water and along the pavement)
+const lineOk=(lk,ch)=>!!ch&&(lk[0]==='q'?ch.cz===FAR_CZ:ch.cz===COAST_CZ&&(lk==='walk'||(lk==='sand')===(ch.type==='beach')));
 function spawnPed(p,F,init){
   const fcx=Math.floor(F.x/CH),fcz=Math.floor(F.z/CH);
   for(let tries=0;tries<24;tries++){
     const cx=fcx+((R0()*5)|0)-2,cz=fcz+((R0()*5)|0)-2,ch=chunks.get(cx+','+cz);if(!ch||R0()>=pedWeight(ch))continue;
     const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;let s,ln=null,lk=null,lx,lz;
     if(cz===COAST_CZ){lk=R0()<0.5?'walk':ch.type==='beach'?'sand':'prom';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
+    else if(cz===FAR_CZ){lk=R0()<0.5?'qedge':'qfront';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
     else{s=R0()*256;[lx,lz]=pathAt(s);}
     if(!init&&Math.hypot(ox+lx-F.x,oz+lz-F.z)<30)continue;
     Object.assign(p,{key:ch.key,ox,oz,s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0});p.man.g.visible=true;return;}
@@ -149,10 +151,10 @@ function updatePeds(dt,F){
     if(!go||!nearAhead){spd=0;p.blockT+=dt;if(p.blockT>2){p.dir=-p.dir;p.blockT=0;}}else p.blockT=0;
     const s0=p.s;p.s+=p.dir*spd*dt;
     if(p.ln===null)p.s=(p.s+256)%256;
-    else if(p.lk!=='walk'&&Math.round(p.ox/CH-0.5)===PIER_CX&&Math.abs(p.s)<9&&p.s*p.dir<0)p.dir=-p.dir;  // (the pier is in the way: turn back)
+    else if(p.lk!=='walk'&&p.oz<FAR_Z&&Math.round(p.ox/CH-0.5)===PIER_CX&&Math.abs(p.s)<9&&p.s*p.dir<0)p.dir=-p.dir;  // (the pier is in the way: turn back)
     else if(Math.abs(p.s)>36&&Math.sign(p.s)===p.dir){
       // end of the line in this block: walk on into the next shore block if its path continues, else turn back
-      const ncx=Math.round(p.ox/CH-0.5)+p.dir,nch=chunks.get(ncx+','+COAST_CZ);
+      const ncx=Math.round(p.ox/CH-0.5)+p.dir,nch=chunks.get(ncx+','+Math.round(p.oz/CH-0.5));
       if(!lineOk(p.lk,nch))p.dir=-p.dir;else if(Math.abs(p.s)>=40){p.key=nch.key;p.ox+=p.dir*CH;p.s-=p.dir*CH;}}
     const [lx,lz]=pPos(p,p.s),[ax,az]=pPos(p,p.s+p.dir*0.6),[ox,oz]=pOut(p,p.s);
     x=p.ox+lx+ox*p.lat;z=p.oz+lz+oz*p.lat;h=Math.atan2(-(ax-lx),-(az-lz));

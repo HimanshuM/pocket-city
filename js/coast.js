@@ -5,7 +5,7 @@
 // (promenade). Sea level is y = -0.8; the city's ground plane is clipped away south of COAST_Z.
 const SEA_Y=-0.8,SHORE_OZ=(COAST_CZ+0.5)*CH,PAVE=0xd8cdb8;
 // beach or promenade, in pairs of blocks, the same on every visit
-const shoreType=cx=>rng(hash2(Math.floor(cx/2),4242))()<0.55?'beach':'promenade';
+const shoreType=cx=>termCol(cx)?'terminal':rng(hash2(Math.floor(cx/2),4242))()<0.55?'beach':'promenade';  // (the cruise terminal's two blocks: js/cruise.js)
 // beach sand height at local z: flat walkway, a gentle slope down to the waterline at -6, then the sea floor to the buoys at +8
 const sandY=lz=>lz<=-28?0.2:lz<=-6?0.2-(lz+28)/22:SEA_Y-(lz+6)/14*1.1;
 function coastY(x,z){
@@ -52,11 +52,11 @@ function beach(k,cx){
     for(const sx of [-1,1])for(const sz of [-1,1])P.box(x+sx*0.9,y,z+sz*0.9,0.18,2.6,0.18,0xf4f4f0);
     P.box(x,y+2.6,z,2.4,0.15,2.4,0xf4f4f0);P.box(x,y+2.75,z,1.8,1.4,1.8,0xe8483c);P.roof(x,y+4.15,z,2.4,0.8,2.4,0xf4f4f0,true);solid(k,x,z,1.2,1.2,5);}
   // rocks where the beach meets a promenade, so you can't wade round behind its sea wall
-  for(const s of [-1,1])if(shoreType(cx+s)==='promenade'){
+  for(const s of [-1,1])if(shoreType(cx+s)!=='beach'){
     for(let z=-21;z<=8;z+=2.4){const base=sandY(z)-0.3;P.box(s*38.6+(r()-0.5)*0.6,base,z,2+r()*0.8,0.6-base+r()*0.4,2.3,r()<0.5?0x8d8d86:0x7b7b74);}
     solid(k,s*38.6,-6.5,1.5,14.8,1.6);}
 }
-function shore(k,cx){k.type=shoreType(cx);k.pier=cx===PIER_CX;if(k.type==='beach')beach(k,cx);else promenade(k);}
+function shore(k,cx){k.type=shoreType(cx);k.pier=cx===PIER_CX;if(k.type==='beach')beach(k,cx);else if(k.type==='terminal')terminalShore(k);else promenade(k);}
 
 /* the sea surface: one big plane that follows the player, with slowly drifting ripples */
 function makeWaterTex(){

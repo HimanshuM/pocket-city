@@ -8,7 +8,7 @@ function drawMap(F){
   for(const ch of chunks.values()){const x0=ch.cx*CH+ROADW,z0=ch.cz*CH+ROADW;if(Math.abs(x0+LOT-F.x)>220||Math.abs(z0+LOT-F.z)>220)continue;
     if(ch.type==='sea'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,CH);continue;}
     if(ch.type==='harbour'||ch.type==='waterfront'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,HALF-26);mg.fillStyle='#d8cdb8';mg.fillRect(ch.cx*CH,ch.cz*CH+HALF-26,CH,26+LOT);}  // Port Amber's quay
-    else if(ch.type==='beach'||ch.type==='promenade'){const wl=ch.type==='beach'?34:18;  // land, then sea from the waterline
+    else if(ch.type==='beach'||ch.type==='promenade'||ch.type==='terminal'){const wl=ch.type==='beach'?34:18;  // land, then sea from the waterline
       mg.fillStyle=ch.type==='beach'?'#e9d7a6':'#d8cdb8';mg.fillRect(ch.cx*CH,z0,CH,wl-ROADW);mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH+wl,CH,CH-wl);}
     else if(ch.cover){const [a,b,c,d]=ch.cover,ox=ch.cx*CH+HALF,oz=ch.cz*CH+HALF;mg.fillStyle=MAP_COLS[ch.type]||MAP_COLS.parkway;mg.fillRect(ox+a,oz+c,b-a,d-c);}  // parkway: grass over the removed streets
     else{mg.fillStyle=MAP_COLS[ch.type]||'#bdb5a6';mg.fillRect(x0,z0,LOT*2,LOT*2);}
@@ -30,6 +30,8 @@ function drawMap(F){
   {mg.strokeStyle='#ff7a45';mg.lineWidth=3.4;mg.lineCap='butt';for(const t of trains){if(t.sleep||Math.hypot(t.ends[0]-F.x,t.ends[1]-F.z)>300)continue;
     mg.beginPath();mg.moveTo(t.ends[0],t.ends[1]);for(const c of carsInOrder(t))mg.lineTo(c.position.x,c.position.z);mg.lineTo(t.ends[2],t.ends[3]);mg.stroke();}}
   // the pier and funfair: the deck in wood, the wheel as a short bar, the carousel as a circle
+  for(const T of TERMS)if(T.built&&Math.abs(F.x-T.x)<300&&Math.abs(F.z-T.z0)<300){const z0=Math.min(T.z0,T.z0+T.s*BERTH_V);mg.fillStyle='#cfc8b8';mg.fillRect(T.x-TERM_U,z0,TERM_U*2,BERTH_V);
+    mg.fillStyle='#8fa3b5';mg.fillRect(T.x-32,Math.min(T.z0+T.s*6,T.z0+T.s*34),64,28);}  // the cruise terminals
   if(nearPier(F.x,F.z)||Math.abs(F.x-PIER_X)<240&&F.z>COAST_Z-240){mg.fillStyle='#c9a77c';mg.fillRect(PIER_NECK[0],PIER_NECK[1],PIER_NECK[2]-PIER_NECK[0],PIER_NECK[3]-PIER_NECK[1]);
     mg.fillRect(PIER_FAIR[0],PIER_FAIR[1],PIER_FAIR[2]-PIER_FAIR[0],PIER_FAIR[3]-PIER_FAIR[1]);mg.fillStyle='#e8483c';mg.fillRect(WHEEL.x-WHEEL.R,WHEEL.z-2.5,WHEEL.R*2,5);
     mg.beginPath();mg.arc(CAROUSEL.x,CAROUSEL.z,CAROUSEL.R,0,7);mg.fill();}

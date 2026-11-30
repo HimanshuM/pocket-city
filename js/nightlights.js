@@ -115,7 +115,7 @@ function updateNightLights(){
     _cand.length=0;
     for(const ch of chunks.values()){for(let i=0;i<ch.lamps.length;i+=2){const x=ch.lamps[i],z=ch.lamps[i+1];_cand.push([Math.hypot(x-fx,z-fz),x,z,6,15,1]);}
       for(let i=0;i<ch.hlamps.length;i+=5){const x=ch.hlamps[i],z=ch.hlamps[i+2];_cand.push([Math.hypot(x-fx,z-fz),x,z,ch.hlamps[i+1],ch.hlamps[i+3],ch.hlamps[i+4]]);}}
-    if(PIER.built)for(let i=0;i<PIER.lamps.length;i+=5){const L=PIER.lamps,x=L[i],z=L[i+2];_cand.push([Math.hypot(x-fx,z-fz),x,z,L[i+1],L[i+3],L[i+4]]);}  // (the pier's)  // (lights up on stations etc.: x, y, z, reach, strength)
+    for(const S of STRUCTS)if(S.built)for(let i=0;i<S.lamps.length;i+=5){const L=S.lamps,x=L[i],z=L[i+2];_cand.push([Math.hypot(x-fx,z-fz),x,z,L[i+1],L[i+3],L[i+4]]);}  // (the pier's)  // (lights up on stations etc.: x, y, z, reach, strength)
     _cand.sort((a,b)=>a[0]-b[0]);
     const slots=maxN-n,lampFar=_cand.length>slots?_cand[slots][0]:1e9;
     for(let i=0;i<Math.min(slots,_cand.length);i++){const [d,x,z,y,reach,str]=_cand[i],k=on*str*clamp((lampFar-d)/18,0,1);if(k<=0)continue;

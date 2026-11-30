@@ -19,7 +19,7 @@ function farDistrict(cx,cz){
   return type;
 }
 // a working harbour (boats, crates, a crane) or a waterfront (cafés, palms, benches), in pairs of blocks
-const quayType=cx=>rng(hash2(Math.floor(cx/2),777))()<0.5?'harbour':'waterfront';
+const quayType=cx=>termCol(cx)?'terminal':rng(hash2(Math.floor(cx/2),777))()<0.5?'harbour':'waterfront';  // (the cruise terminal's blocks: js/cruise.js)
 function quay(k,cx){
   const {B,P,r}=k,t=quayType(cx);k.type=t;
   P.box(0,0,4,80,0.2,60,t==='harbour'?0xbdb4a3:0xd8cdb8);  // the paving, from the quay edge to the kerb
@@ -27,10 +27,17 @@ function quay(k,cx){
   P.box(0,SEA_Y-1.3,-26.2,80,1.5-SEA_Y,0.4,0x9c917f);  // the quay wall
   P.box(0,0.2,-25.5,80,0.1,1,0xe6dcc8);  // stone coping along the edge
   // a chain on short posts along the edge, so you can't walk (or drive) off it
-  for(let x=-40;x<=40;x+=2.5)P.box(x,0.3,-25.4,0.16,0.9,0.16,0x3e444c);
-  P.box(0,1.0,-25.4,80,0.05,0.05,0x3e444c);P.box(0,0.65,-25.4,80,0.04,0.04,0x3e444c);solid(k,0,-25.4,40,0.25,1.2);
+  // (in front of the cruise terminal there's a gap where its deck joins the quay)
+  const g0=t==='terminal'?TERM_X-TERM_U-k.ox:99,g1=t==='terminal'?TERM_X+TERM_U-k.ox:99;
+  for(const [a,b] of [[-40,Math.min(40,Math.max(-40,g0))],[Math.max(-40,Math.min(40,g1)),40]]){if(b-a<0.5)continue;const m=(a+b)/2;
+    for(let x=a;x<=b+0.01;x+=2.5)P.box(x,0.3,-25.4,0.16,0.9,0.16,0x3e444c);
+    P.box(m,1.0,-25.4,b-a,0.05,0.05,0x3e444c);P.box(m,0.65,-25.4,b-a,0.04,0.04,0x3e444c);solid(k,m,-25.4,(b-a)/2,0.25,1.2);}
   for(const x of [-30,-10,10,30])lamp(k,x,-23);
-  if(t==='harbour'){
+  if(t==='terminal'){  // in front of the cruise terminal: a plaza with palms, benches and flower beds
+    for(const x of [-34,-18,18,34])palm(k,x,26);
+    for(const x of [-28,-12,12,28])bench(k,x,8,true);
+    for(const x of [-24,24]){P.box(x,0.2,16,8,0.5,3,0x9c917f);P.box(x,0.7,16,7.4,0.1,2.4,0x4f8f3f);for(let i=0;i<6;i++)P.box(x-3+i*1.2,0.8,16,0.5,0.3,0.5,pick([0xd8362f,0xe86aa0,0xe8b830,0xf4f4f0],r));solid(k,x,16,4,1.5,0.9);}
+  }else if(t==='harbour'){
     // fishing boats moored alongside, bow to stern
     for(let x=-30;x<30;x+=14+r()*6){if(r()<0.25)continue;const z=-30-r()*2,c=pick([0x2f6fd8,0xd8362f,0xf4f4f0,0x2e9b4f,0xe8b830],r),L=7+r()*3;
       P.box(x,SEA_Y-0.6,z,L,1.5,2.8,c);P.box(x,SEA_Y+0.9,z,L+0.1,0.15,2.9,0xf4f4f0);P.box(x+L*0.15,SEA_Y+1,z,2.4,1.8,2.1,0xf4f4f0);

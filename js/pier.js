@@ -11,8 +11,11 @@ const PIER_NECK=[PIER_X-6,330,PIER_X+6,470],PIER_FAIR=[PIER_X-50,470,PIER_X+50,5
 const WHEEL={x:PIER_X,y:21.3,z:545,R:17,n:16,period:70,a:0};  // the big wheel: hub, radius, gondolas, seconds per turn
 const CAROUSEL={x:PIER_X-28,z:528,R:7,a:0};
 const PIER={raised:[],boxes:[],lamps:[],built:false,meshes:[]};
+// structures over the water that aren't part of any block (the pier, the cruise terminals in js/cruise.js): each has
+// raised (surfaces), boxes (solids), lamps (night lights: x, y, z, reach, strength), built, and near(x,z)
+const STRUCTS=[PIER];
 const WHEEL_FOCUS={x:PIER_X,y:0,z:420};  // on the wheel the city is built around a point nearer the shore, so you see more of it
-const nearPier=(x,z)=>x>PIER_FAIR[0]-12&&x<PIER_FAIR[2]+12&&z>PIER_NECK[1]-6&&z<PIER_FAIR[3]+12;
+const nearPier=(x,z)=>x>PIER_FAIR[0]-12&&x<PIER_FAIR[2]+12&&z>PIER_NECK[1]-6&&z<PIER_FAIR[3]+12;PIER.near=nearPier;
 
 // one face, turned so it faces along n (GB.quad wants its corners counter-clockwise seen from outside)
 function oQuad(G,v,n,col){const e1=[v[1][0]-v[0][0],v[1][1]-v[0][1],v[1][2]-v[0][2]],e2=[v[2][0]-v[0][0],v[2][1]-v[0][1],v[2][2]-v[0][2]];
@@ -150,8 +153,10 @@ function updatePier(dt,F){
     _pirP.set(CAROUSEL.x+Math.cos(a)*rr,PIER_Y+bob,CAROUSEL.z-Math.sin(a)*rr);_pirQ.setFromEuler(_pirE.set(0,a+Math.PI,0));CAROUSEL.horses.setMatrixAt(i,_pirM.compose(_pirP,_pirQ,_pirS));}
   CAROUSEL.horses.instanceMatrix.needsUpdate=true;
 }
-// the pier's surfaces and solids where you are (empty lists away from it)
-const pierRaised=(x,z)=>PIER.built&&nearPier(x,z)?PIER.raised:[];
+// the surfaces of the structures over the water where you are (empty away from them)
+const _sR=[];
+function structRaised(x,z){let one=null,n=0;for(const S of STRUCTS)if(S.built&&S.near(x,z)){one=S.raised;n++;}
+  if(n<2)return one||_sR;const out=[];for(const S of STRUCTS)if(S.built&&S.near(x,z))out.push(...S.raised);return out;}
 
 /* ---- riding the big wheel ---- */
 // Stand on the platform under the wheel and press E: you climb into the gondola nearest the bottom and ride round

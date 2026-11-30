@@ -2,7 +2,7 @@
 const _boxes=[],_cars=[];
 function gatherBoxes(x,z){_boxes.length=0;const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=chunks.get((cx+i)+','+(cz+j));if(c)for(const b of c.boxes)_boxes.push(b);}
-  if(PIER.built&&nearPier(x,z))for(const b of PIER.boxes)_boxes.push(b);return _boxes;}
+  for(const S of STRUCTS)if(S.built&&S.near(x,z))for(const b of S.boxes)_boxes.push(b);return _boxes;}  // (the pier, the cruise terminals)
 function pushBoxes(p,r,boxes,y){for(const b of boxes){
   if(y!==undefined&&((b[5]||0)>y+1.7||b[4]<y+0.35))continue;  // (above your head, or below your feet)
   const qx=clamp(p.x,b[0],b[2]),qz=clamp(p.z,b[1],b[3]),dx=p.x-qx,dz=p.z-qz,d2=dx*dx+dz*dz;if(d2>=r*r)continue;

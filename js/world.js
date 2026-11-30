@@ -12,12 +12,12 @@ function surfH(f,x,z){
 function raisedAt(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),a=chunks.get(cx+','+cz);
   const b=cz!==RAIL_CZ&&z>RAIL_Z-12&&z<RAIL_Z?chunks.get(cx+','+RAIL_CZ):cx!==NS_CX&&Math.abs(x-NS_X)<14?chunks.get(NS_CX+','+cz):null;  // (and the north-south line's)
   const r=b&&b.raised.length?(a&&a.raised.length?a.raised.concat(b.raised):b.raised):a?a.raised:[];
-  return PIER.built&&nearPier(x,z)?r.concat(PIER.raised):r;}
+  const s=structRaised(x,z);return s.length?r.concat(s):r;}  // (the pier, the cruise terminals)
 // raised (0.2) on blocks and pavements, 0 on roads; in a parkway, the grass also covers the removed streets (pwCover);
 // plus raised areas (steps, platforms, stairs: ch.raised). y is the height of your feet: the highest surface at most
 // a step above them counts, so you can walk under a platform as well as on it. Without y (cars, people, tyre marks)
 // only low ones (up to 1.5 m, like steps) count.
-const groundY=(x,z,y)=>{if(atSea(z)){let g=coastY(x,z);const lim=y===undefined?1.5:y+0.5;for(const s of pierRaised(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}return g;}  // (the pier: js/pier.js)
+const groundY=(x,z,y)=>{if(atSea(z)){let g=coastY(x,z);const lim=y===undefined?1.5:y+0.5;for(const s of structRaised(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}return g;}  // (the pier: js/pier.js)
   const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,c=cz===FAR_CZ?QUAY_COVER:pwCover(cx,cz);  // (Port Amber's quay: paved right across)
   let g=c?(lx>c[0]&&lx<c[1]&&lz>c[2]&&lz<c[3]?0.2:0):(Math.abs(lx)<LOT&&Math.abs(lz)<LOT)?0.2:0;
   const lim=y===undefined?1.5:y+0.5;
