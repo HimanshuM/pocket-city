@@ -8,7 +8,7 @@
 // near the pier (nearPier). Its lights are added to the shore block's night lights (k.hlamps) when that's built.
 const PIER_CX=0,PIER_X=(PIER_CX+0.5)*CH,PIER_Y=1.0;
 const PIER_NECK=[PIER_X-6,330,PIER_X+6,470],PIER_FAIR=[PIER_X-50,470,PIER_X+50,565];
-const WHEEL={x:PIER_X,y:21.3,z:545,R:17,n:16,period:120,a:0};  // the big wheel: hub, radius, gondolas, seconds per turn
+const WHEEL={x:PIER_X,y:21.3,z:545,R:17,n:16,period:70,a:0};  // the big wheel: hub, radius, gondolas, seconds per turn
 const CAROUSEL={x:PIER_X-28,z:528,R:7,a:0};
 const PIER={raised:[],boxes:[],lamps:[],built:false,meshes:[]};
 const WHEEL_FOCUS={x:PIER_X,y:0,z:420};  // on the wheel the city is built around a point nearer the shore, so you see more of it
@@ -87,7 +87,8 @@ function buildPier(){
    solid(x-5.5,z-5.5,x+5.5,z+5.5,Y+16);light(x,Y+9,z-7,14,0.5);}
   // food stalls along the sides: striped roofs, a counter and a glowing sign
   const STALL=[[0xe8483c,'candy floss'],[0x2f8f83,'ice cream'],[0xd98e04,'hot dogs'],[0x8e44ad,'prizes'],[0x3f6fd9,'drinks'],[0xe8483c,'doughnuts']];
-  for(let i=0;i<6;i++){const s=i<3?1:-1,sx=PIER_X+s*34,z=FZ0+14+(i%3)*14,[col]=STALL[i],f=-s;  // two rows facing the middle (f: which way the front faces)P.box(sx,Y,z,3.4,2.6,4,0xf2efe8);P.box(sx+f*1.8,Y,z,0.5,1.1,4,col);
+  for(let i=0;i<6;i++){const s=i<3?1:-1,sx=PIER_X+s*34,z=FZ0+14+(i%3)*14,[col]=STALL[i],f=-s;  // two rows facing the middle (f: which way the front faces)
+    P.box(sx,Y,z,3.4,2.6,4,0xf2efe8);P.box(sx+f*1.8,Y,z,0.5,1.1,4,col);P.box(sx+f*1.71,Y+1.1,z,0.04,1.2,3.2,0x3e3328);  // booth, counter, the dark hatch behind it
     for(let k=0;k<5;k++)P.box(sx+f*0.4,Y+2.6+0.1,z-1.6+k*0.8,4.4,0.3,0.8,k&1?WHITE:col);
     G.box(sx+f*1.75,Y+2.2,z,0.06,0.4,3,0xfff1c4);solid(sx-2,z-2.1,sx+2,z+2.1,Y+3);light(sx+f*3,Y+3.5,z,9,0.45);}
   // festoon lights: bulbs on sagging strings between masts across the platform
@@ -153,13 +154,13 @@ function updatePier(dt,F){
 const pierRaised=(x,z)=>PIER.built&&nearPier(x,z)?PIER.raised:[];
 
 /* ---- riding the big wheel ---- */
-// Stand on the platform under the wheel and press E: you climb into the gondola nearest the bottom and go once
-// round (two minutes), looking out with the mouse: the city to the north, the sea to the south. V watches the
-// wheel from outside. E asks to get off: you step out next time your gondola reaches the bottom (after a full turn
-// you get off anyway). While riding, player.wheel = {i: your gondola, turned, leave, view}.
+// Stand on the platform under the wheel and press E: you climb into the gondola nearest the bottom and ride round
+// and round as long as you like, looking out with the mouse: the city to the north, the sea to the south. V watches
+// the wheel from outside. E asks to get off: you step out next time your gondola reaches the bottom.
+// While riding, player.wheel = {i: your gondola, turned, leave, view}.
 const nearWheelGate=()=>{const p=player;return PIER.built&&!p.car&&!p.inside&&!p.train&&!p.wheel&&Math.abs(p.x-WHEEL.x)<4.2&&Math.abs(p.z-WHEEL.z)<3.2&&p.y>1.2&&p.y<2;};
 const gondolaAngle=i=>WHEEL.a+i/WHEEL.n*Math.PI*2;
-const atBottom=i=>Math.abs(wrapA(gondolaAngle(i)+Math.PI/2))<0.06;
+const atBottom=i=>Math.abs(wrapA(gondolaAngle(i)+Math.PI/2))<0.1;
 function boardWheel(){
   fadeSwap(()=>{let best=0,bd=9;for(let i=0;i<WHEEL.n;i++){const d=Math.abs(wrapA(gondolaAngle(i)+Math.PI/2));if(d<bd){bd=d;best=i;}}
     player.wheel={i:best,turned:0,leave:false,view:'in'};player.man.g.visible=false;cam.yaw=0;cam.pitch=-0.05;carThud(0.05);
@@ -176,7 +177,7 @@ const _pirW=new THREE.Vector3(),_pirT=new THREE.Vector3();
 function wheelStep(dt){
   const w=player.wheel,p=player;gondolaSeat(w.i,_pirW);p.x=_pirW.x;p.y=_pirW.y;p.z=_pirW.z;p.man.g.position.copy(_pirW);
   if(fading)return;w.turned+=dt*Math.PI*2/WHEEL.period;
-  if((w.leave&&w.turned>0.3||w.turned>Math.PI*2-0.1)&&atBottom(w.i))leaveWheel();
+  if(w.leave&&w.turned>0.3&&atBottom(w.i))leaveWheel();
 }
 function wheelCamera(dt){
   const w=player.wheel;gondolaSeat(w.i,_pirW);
