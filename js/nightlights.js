@@ -123,6 +123,7 @@ function updateNightLights(){
     // halos: every lamp head, the traffic signals, and the head and tail lights of moving traffic (and yours)
     for(const ch of chunks.values()){
       for(let i=0;i<ch.lamps.length;i+=2)halo(ch.lamps[i],6.15,ch.lamps[i+1],5,0.72*on,0.58*on,0.36*on);
+      const g=ch.glows;for(let i=0;i<g.length;i+=7)halo(g[i],g[i+1],g[i+2],g[i+3],g[i+4]*on,g[i+5]*on,g[i+6]*on);  // the airport's runway and taxiway lights
       for(const s of ch.signals){const st=sigLampState(s);if(st==='off')continue;const c=SIG_COL[st];
         halo(s.x+s.fx*0.1,s.walk?1.97:SIG_Y[st],s.z+s.fz*0.1,s.walk?0.9:1.5,c.r*0.45*on,c.g*0.45*on,c.b*0.45*on);}}
     trainHalos(halo,on);

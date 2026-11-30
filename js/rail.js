@@ -123,7 +123,7 @@ const NS_X=720,NS_CX=9,NS_RAMP=[30,180],NS_GROUND=0.23;
 const NS_NAMES=['Market Street','Canal Row','North Park','Hilltop','Quarry Lane','Elm Cross','Mill Pond','Cathedral'];
 const nsStationRow=cz=>cz<=-4&&(((-4-cz)%STATION_EVERY)===0);
 const nsStationZ=cz=>(cz+0.5)*CH;
-const nsStationName=cz=>NS_NAMES[Math.round((-4-cz)/STATION_EVERY)%NS_NAMES.length];
+const nsStationName=cz=>cz===AIR_ROW?'Airport':NS_NAMES[Math.round((-4-cz)/STATION_EVERY)%NS_NAMES.length];
 function nsY(z){const [a,b]=NS_RAMP;return z<=a?DECK_TOP:z>=b?NS_GROUND:DECK_TOP-(DECK_TOP-NS_GROUND)*easeRamp((z-a)/(b-a));}
 // pillars on the street's centre line, clear of the junctions
 const nsPillarOk=(wx,wz)=>{const mz=((wz%CH)+CH)%CH;return Math.min(mz,CH-mz)>10;};

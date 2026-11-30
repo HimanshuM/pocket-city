@@ -15,7 +15,7 @@ function parkwayRegion(gx,gz){
     reg={x0:gx*PW_CELL+1+(r()*(PW_CELL-w-1)|0),z0:gz*PW_CELL+1+(r()*(PW_CELL-h-1)|0),w,h};
     // not downtown, not near the coast, and never over a landmark
     for(let i=0;i<w&&reg;i++)for(let j=0;j<h&&reg;j++){const cx=reg.x0+i,cz=reg.z0+j;
-      if(Math.hypot(cx+0.5,cz+0.5)<4.5||cz>=COAST_CZ-1||CUSTOM[cx+','+cz]||yardAt(cx,cz)||cx===NS_CX-1||cx===NS_CX)reg=null;}}  // (nor beside the north-south line)
+      if(Math.hypot(cx+0.5,cz+0.5)<4.5||cz>=COAST_CZ-1||CUSTOM[cx+','+cz]||yardAt(cx,cz)||airportAt(cx,cz)||cx===NS_CX-1||cx===NS_CX)reg=null;}}  // (nor beside the north-south line)
   if(reg)reg.seed=hash2(reg.x0*7+3,reg.z0*11-5);
   _pwCache.set(key,reg);return reg;
 }
@@ -27,7 +27,7 @@ function parkwayAt(cx,cz){
 // is the street from junction `node` one block in direction d open? (Closed if both blocks beside it are one parkway.)
 function roadOpen(node,d){
   const [nx,nz]=node,[dx,dz]=d;let a,b;
-  const at=(x,z)=>parkwayAt(x,z)||yardAt(x,z);  // (the railway yard has no streets inside either)
+  const at=(x,z)=>parkwayAt(x,z)||yardAt(x,z)||airportAt(x,z);  // (the railway yard and the airport have no streets inside either)
   if(dx){const x=Math.min(nx,nx+dx);a=at(x,nz-1);b=at(x,nz);}
   else{const z=Math.min(nz,nz+dz);a=at(nx-1,z);b=at(nx,z);}
   return !(a&&a===b);
@@ -37,7 +37,7 @@ function roadOpen(node,d){
 const _pwCover=new Map();
 function pwCover(cx,cz){
   const key=cx+','+cz;if(_pwCover.has(key))return _pwCover.get(key);
-  const reg=parkwayAt(cx,cz)||yardAt(cx,cz);let c=null;
+  const reg=parkwayAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz);let c=null;
   if(reg)c=[cx>reg.x0?-HALF:-LOT,cx<reg.x0+reg.w-1?HALF:LOT,cz>reg.z0?-HALF:-LOT,cz<reg.z0+reg.h-1?HALF:LOT];
   _pwCover.set(key,c);return c;
 }
