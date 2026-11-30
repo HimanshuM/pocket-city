@@ -90,8 +90,8 @@ function parkwayBlock(k,cx,cz,reg){
         const fl=2+(r()*2|0),h=fl*3.5,fs=pick(['brick','classic','ribbon'],r),col=fs==='brick'?pick(BRICK_COLS,r):pick(BCOLS,r);
         B.box(x,0.2,z,sx,h,sz,col,fs);P.box(x,0.2+h,z,sx+0.3,0.45,sz+0.3,shade(col,0.82));solid(k,x,z,sx/2,sz/2,h+0.65);
         const fdx=fx?-Math.sign(nx):0,fdz=fx?0:-Math.sign(nz),fx0=x+fdx*sx/2,fz0=z+fdz*sz/2;
-        P.box(fx0+fdx*0.6,3.3,fz0+fdz*0.6,fx?1.2:sx*0.8,0.18,fx?sz*0.8:1.2,pick(AWN,r));
-        P.box(fx0+fdx*0.05,0.2,fz0+fdz*0.05,fx?0.1:1.6,2.4,fx?1.6:0.1,0x2b2d33);door(k,fx0,fz0,fdx,fdz,'shop');
+        P.box(fx0+fdx*0.05,0.2,fz0+fdz*0.05,fx?0.1:1.6,2.4,fx?1.6:0.1,0x2b2d33);const sd=door(k,fx0,fz0,fdx,fdz,'shop'),sc=SHOP_COLS[sd.shop];
+        shopAwning(k,fx0,fz0,fdx,fdz,(fx?sz:sx)*0.8,2.95,sc);shopSign(k,fx0,fz0,fdx,fdz,Math.min((fx?sz:sx)*0.5,4.5),3.5,sc);
         P.box(fx0+fdx*1.9,0.2,fz0+fdz*1.9,fx?3.8:sx,0.05,fx?sz:3.8,0xcfc9bf);}
       else{  // a clump of trees
         const off=hw+4+r()*4,x=pts[i][0]+nx*off,z=pts[i][1]+nz*off;

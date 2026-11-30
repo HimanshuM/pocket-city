@@ -1,6 +1,6 @@
 /* ---------- HUD and minimap ---------- */
 const map=$('map'),mg=map.getContext('2d');
-const MAP_COLS={park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae';
+const MAP_COLS={park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
 function drawMap(F){
   sizeMap();const W=map.width,sc=W/240;mg.setTransform(1,0,0,1,0,0);mg.fillStyle='#2f3238';mg.fillRect(0,0,W,W);
@@ -15,6 +15,9 @@ function drawMap(F){
     if(ch.lanes.length){mg.strokeStyle='#2f3238';mg.lineWidth=LANE_W;mg.lineCap='round';mg.lineJoin='round';
       for(const l of ch.lanes){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}
     mg.fillStyle='#867a6b';for(const b of ch.boxes)if(b[4]>6)mg.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);}
+  // shops: a dot in the shop's colour (green grocery, brown café, pink clothes)
+  mg.strokeStyle='#fff6ea';mg.lineWidth=1.2;for(const ch of chunks.values())for(const d of ch.doors)if(d.shop&&Math.abs(d.x-F.x)<130&&Math.abs(d.z-F.z)<130){
+    mg.fillStyle=SHOP_CSS[d.shop];mg.beginPath();mg.arc(d.x,d.z,5,0,7);mg.fill();mg.stroke();}
   mg.fillStyle='#ffffff';for(const c of traffic)mg.fillRect(c.obj.position.x-2,c.obj.position.z-2,4,4);
   mg.fillStyle='#19b3a6';for(const c of freeCars){mg.beginPath();mg.arc(c.obj.position.x,c.obj.position.z,4,0,7);mg.fill();}
   // home: a blue house marker, kept on the map's rim when it's further away, so you can always find your way back

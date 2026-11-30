@@ -12,13 +12,35 @@ function tree(k,lx,lz,s=1){const g=pick(GREENS,k.r);
 function lamp(k,lx,lz){k.lamps.push(k.ox+lx,k.oz+lz);k.P.box(lx,0.2,lz,0.22,6.2,0.22,0x3e444c);k.P.box(lx,6.35,lz,0.9,0.14,0.9,0x3e444c);k.G.box(lx,6.1,lz,0.62,0.25,0.62,0xffffff);solid(k,lx,lz,0.2,0.2,6.5);}
 // a door into an interior (js/interiors.js): (lx,lz) on the wall, (ox,oz) pointing out; you stand 0.9 m outside it.
 // floors: how many storeys the building has (a two-storey house gets stairs and an upstairs)
-function door(k,lx,lz,ox,oz,kind,floors=1){const x=k.ox+lx,z=k.oz+lz;k.doors.push({x:x+ox*0.9,z:z+oz*0.9,ox,oz,kind,floors,seed:hash2(Math.round(x*10),Math.round(z*10))});}
+function door(k,lx,lz,ox,oz,kind,floors=1){const x=k.ox+lx,z=k.oz+lz,seed=hash2(Math.round(x*10),Math.round(z*10)),d={x:x+ox*0.9,z:z+oz*0.9,ox,oz,kind,floors,seed};
+  if(kind==='shop')d.shop=shopKind(seed);k.doors.push(d);return d;}
+// shops: what each one sells is fixed by its door's position, so the shopfront outside always matches the inside;
+// the colour of its awning and sign (and its dot on the minimap) shows the kind
+const SHOP_KINDS=['grocery','cafe','clothes'],SHOP_COLS={grocery:0x3f9e57,cafe:0x9a5f38,clothes:0xd9579a};
+const shopKind=seed=>SHOP_KINDS[seed%3];
+// a shop's sign: a lit panel in the shop's colour on a dark frame, on the wall at (lx,lz) facing (ox,oz), along the wall w wide
+function shopSign(k,lx,lz,ox,oz,w,y,col){const ax=ox!==0,at=(t,d)=>[lx+ox*d+(ax?0:t),lz+oz*d+(ax?t:0)];
+  k.P.box(lx+ox*0.06,y-0.08,lz+oz*0.06,ax?0.1:w+0.2,0.8,ax?w+0.2:0.1,0x24272d);k.G.box(lx+ox*0.13,y,lz+oz*0.13,ax?0.06:w,0.64,ax?w:0.06,col);
+  const n=Math.max(3,Math.floor(w/0.55)),lw=w*0.7/n;  // pale blocky 'lettering' across it
+  for(let i=0;i<n;i++){const [x,z]=at((i-(n-1)/2)*w*0.75/n,0.17),hh=0.26+((i*7)%3)*0.04;k.G.box(x,y+0.32-hh/2,z,ax?0.03:lw,hh,ax?lw:0.03,0xfff6ea);}}
+// a shop's striped awning over the front: a slanted-looking stack (a top sheet and a deep valance of stripes)
+function shopAwning(k,lx,lz,ox,oz,len,y,col){const ax=ox!==0,P=k.P,n=Math.max(4,Math.round(len/0.9)),sw=len/n;
+  P.box(lx+ox*0.75,y,lz+oz*0.75,ax?1.5:len,0.14,ax?len:1.5,shade(col,0.9));P.box(lx+ox*0.4,y+0.14,lz+oz*0.4,ax?0.8:len,0.14,ax?len:0.8,shade(col,0.9));
+  for(let i=0;i<n;i++){const t=-len/2+sw*(i+0.5),c=i&1?0xf4f1ea:col;P.box(lx+ox*1.52+(ax?0:t),y-0.5,lz+oz*1.52+(ax?t:0),ax?0.06:sw,0.64,ax?sw:0.06,c);}}
 // a tower's entrance: a glass door with a canopy on the side facing the nearest street; offices in tall towers,
 // shops or flats in the others
 function towerDoor(k,px,pz,w,d,floors){
-  const ax=Math.abs(px)>=Math.abs(pz),s=Math.sign(ax?px:pz)||1,ox=ax?s:0,oz=ax?0:s,lx=px+ox*w/2,lz=pz+oz*d/2;
-  k.P.box(lx+ox*0.05,0.2,lz+oz*0.05,ax?0.1:2.2,2.6,ax?2.2:0.1,0x2b3340);k.P.box(lx+ox*0.8,2.9,lz+oz*0.8,ax?1.6:3,0.15,ax?3:1.6,0x3e444c);
-  door(k,lx,lz,ox,oz,floors>9?'office':k.r()<0.5?'shop':'apartment');}
+  const ax=Math.abs(px)>=Math.abs(pz),s=Math.sign(ax?px:pz)||1,ox=ax?s:0,oz=ax?0:s,lx=px+ox*w/2,lz=pz+oz*d/2,kind=floors>9?'office':k.r()<0.5?'shop':'apartment';
+  const {P}=k,fw=ax?d:w,q=(t,y,depth,len,h,col)=>P.box(lx+ox*depth+(ax?0:t),y,lz+oz*depth+(ax?t:0),ax?0.1:len,h,ax?len:0.1,col);
+  P.box(lx+ox*0.05,0.2,lz+oz*0.05,ax?0.1:2.2,2.6,ax?2.2:0.1,0x2b3340);  // the glass door
+  const dr=door(k,lx,lz,ox,oz,kind);
+  if(kind!=='shop'){P.box(lx+ox*0.8,2.9,lz+oz*0.8,ax?1.6:3,0.15,ax?3:1.6,0x3e444c);return dr;}  // offices and flats: a plain canopy
+  // a shopfront: big windows either side of the door, an awning in the shop's colour with a white edge, a lit sign
+  const col=SHOP_COLS[dr.shop],ww=Math.min(4.5,fw/2-1.7),aw=Math.min(fw-1,12);
+  // (the windows are lit: dark glass by day, warm light at night)
+  if(ww>0.8)for(const t of [-1,1]){const c=t*(1.5+ww/2);k.G.box(lx+ox*0.06+(ax?0:c),0.7,lz+oz*0.06+(ax?c:0),ax?0.1:ww,2,ax?ww:0.1,0xe8d9b8);q(c,0.55,0.12,ww+0.2,0.15,0x3e444c);}
+  shopAwning(k,lx,lz,ox,oz,aw,2.95,col);shopSign(k,lx,lz,ox,oz,Math.min(fw*0.5,5),3.45,col);
+  return dr;}
 function bench(k,x,z,alongX){k.P.box(x,0.25,z,alongX?2.4:0.7,0.5,alongX?0.7:2.4,0x8a5a3a);}
 function city(k,dt){
   const {B,P,r}=k,nx=r()<0.5?2:3,nz=r()<0.5?2:3,gap=2.5,pw=(BLD*2-(nx-1)*gap)/nx,pd=(BLD*2-(nz-1)*gap)/nz;
@@ -35,9 +57,6 @@ function city(k,dt){
     if(floors>9&&r()<0.65){const w2=w*(0.45+r()*0.25),d2=d*(0.45+r()*0.25),f2=Math.max(2,Math.round(floors*(0.25+r()*0.35)));
       B.box(px,top,pz,w2,f2*3.5,d2,shade(col,1.06),fs);top+=f2*3.5;P.box(px,top,pz,w2+0.3,0.4,d2+0.3,shade(col,0.82));top+=0.4;k.boxes[k.boxes.length-1][4]=top;}
     if(r()<0.55)P.box(px+(r()-0.5)*w*0.3,top,pz+(r()-0.5)*d*0.3,1.5+r()*2,1.1,1.5+r()*2,0x9aa1aa);
-    if(r()<0.6){const ac=pick(AWN,r);
-      if(i===0)P.box(px-w/2-0.6,3.3,pz,1.2,0.18,d*0.7,ac); if(i===nx-1)P.box(px+w/2+0.6,3.3,pz,1.2,0.18,d*0.7,ac);
-      if(j===0)P.box(px,3.3,pz-d/2-0.6,w*0.7,0.18,1.2,ac); if(j===nz-1)P.box(px,3.3,pz+d/2+0.6,w*0.7,0.18,1.2,ac);}
   }
   for(const t of [-21,-7,7,21]){ if(r()<0.5)tree(k,33,t,0.8); if(r()<0.5)tree(k,-33,t,0.8); if(r()<0.5)tree(k,t,33,0.8); if(r()<0.5)tree(k,t,-33,0.8); }
 }

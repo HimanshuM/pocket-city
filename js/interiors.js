@@ -119,7 +119,7 @@ const INTERIORS={
       K.light(-3,2.5,UY+3);K.light(-3,-2.5,UY+3);K.light(3.4,-4,UY+3);K.light(2.6,1,UY+3);}
     return {spawn:[3*K.fx,D/2-1.3],exit:[3*K.fx,D/2-0.5]};},
   // a shop: a grocery, a café or a clothes shop, with someone behind the counter
-  shop(K){const {r}=K,W=14,D=10,H=3.6,kind=pick(['grocery','cafe','clothes'],r),wall=pick(WALLS,r);
+  shop(K,door){const {r}=K,W=14,D=10,H=3.6,kind=door.shop||shopKind(door.seed),wall=pick(WALLS,r);
     K.floor(-W/2,-D/2,W/2,D/2,pick([0xd8cbb5,0xbfb6a8,0x9c7550,0xe8e4dc],r));K.ceiling(-W/2,-D/2,W/2,D/2,H,0xf4f1ea);
     K.wallX(D/2,-W/2,W/2,H,wall);K.wallZ(-W/2,-D/2,D/2,H,wall);K.wallZ(W/2,-D/2,D/2,H,wall);
     K.box(0,0,D/2-0.16,1.6,2.4,0.08,0x2b2d33);K.box(0,0.001,D/2-0.9,1.8,0.02,1,0x5a5a5a);
