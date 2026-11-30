@@ -76,18 +76,23 @@ function initBuses(){
 }
 // the bus's next turn: along its line
 function busChooseNext(c){const L=c.bus.line,n=L.nodes.length,j=(c.bus.i+1)%n,node=L.nodes[j];c.nd=L.dirs[j];c.next=turnGeom(node,c.d,c.nd);}
+const smooth01=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
 // at a stop and pulling in or out: returns the speed to aim for
 function busDrive(c,dt,target){
   const b=c.bus;
-  if(b.at){b.dwell-=dt;
+  c.busLo=null;
+  if(b.at){b.dwell-=dt;c.busLo=-1.5;
     const boarding=peds.some(p=>p.ok&&p.bus&&p.bus.st===b.at&&p.bus.ph==='board');
     if(b.dwell>0||boarding&&b.dwell>-8)return 0;
     b.served=b.at;b.at=null;c.loT=0;}  // doors shut: pull out
   b.next=busNextStop(b);
   if(c.mode!=='road')return Math.min(target,b.cruise||BUS_V);
   const st=b.line.stopAt[b.i];
+  // the swing to the kerb and back out follows a gentle S-curve along the road (by distance, not time), so the bus
+  // never turns more than a few degrees: in over the last 28..4 m before the stop, out over 18 m after it
+  if(st&&b.served===st)c.busLo=-1.5*(1-smooth01((c.s-st.s)/18));
   if(st&&b.served!==st){const dd=st.s-c.s;
-    if(dd>-1){if(dd<30)c.loT=-1.5;target=Math.min(target,Math.sqrt(4*Math.max(0,dd)));
+    if(dd>-1){c.busLo=-1.5*smooth01((28-dd)/24);target=Math.min(target,Math.sqrt(4*Math.max(0,dd)));
       if(dd<0.5&&c.v<0.6){b.at=st;b.dwell=BUS_DWELL;c.v=0;busArrive(c,st);return 0;}}}
   return target;
 }
@@ -186,7 +191,7 @@ function toggleBusView(){const b=player.bus;b.view=b.view==='in'?'out':'in';if(b
 // leaves its line (takeBus) and is yours like any car; its line gets a new bus later, somewhere out of sight
 // (keepLinesRunning). Stop at any bus stop, lined up with it, and people waiting there get on and a passenger or
 // two get off (updateDrivenBus); the HUD shows how many passengers you have (c.pax).
-function takeBus(c){BUSES.splice(BUSES.indexOf(c),1);c.bus=null;c.atStop=null;c.pax=2+(R0()*6|0);c.lo=c.loT=0;}
+function takeBus(c){BUSES.splice(BUSES.indexOf(c),1);c.bus=null;c.atStop=null;c.pax=2+(R0()*6|0);c.lo=c.loT=0;c.busLo=null;}
 let _busLineT=0;
 function keepLinesRunning(F){
   if((_busLineT-=1)>0)return;_busLineT=120;  // (checked every couple of seconds)
