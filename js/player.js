@@ -58,6 +58,8 @@ function drive(dt,inp){
 }
 function interact(){
   if(!playing()||fading)return;const p=player;
+  if(p.train){if(ride.t.wait>0)leaveTrain();else toast('Wait until the train stops at a station');return;}  // on a train
+  {const bt=boardableTrain();if(bt){boardTrain(bt);return;}}  // a train standing at your platform
   if(p.inside){if(nearExit())exitInterior();else if(nearLift())liftUp();else if(nearBed())sleep();return;}  // indoors, E leaves (at the door you came in by) or takes the lift
   if(p.deck){if(nearLift())liftDown();return;}
   if(!p.car){const d=nearDoor(p.x,p.z,1.4);if(d){enterInterior(d);return;}}

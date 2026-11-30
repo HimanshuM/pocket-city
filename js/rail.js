@@ -136,6 +136,7 @@ function updateTrains(dt,F){
       for(let c=c0-STATION_EVERY-1;c<=c0+STATION_EVERY+1;c++)if(isStation(c)&&c!==t.done){const d=t.dir*(stopX(c,t.dir)-t.x);if(d>-0.5&&d<dd){dd=d;sc=c;}}
       const want=Math.min(TRAIN_V,Math.sqrt(2*TRAIN_BRAKE*Math.max(0,dd)));
       t.v=Math.min(t.v+TRAIN_ACC*dt,want);
+      t.next=sc;
       if(dd<0.4&&t.v<0.8){t.x=stopX(sc,t.dir);t.v=0;t.wait=TRAIN_DWELL;t.at=sc;}}
     t.x+=t.dir*t.v*dt;
     // once it's far past you, send it round again: back the other side of you, out of sight, to come past again
@@ -162,6 +163,87 @@ function updateTrainSound(){
   const L=player.inside?null:camera.position;let loud=0;
   if(L)for(const t of trains){const cx=clamp(L.x,Math.min(t.x,t.x-t.dir*TRAIN_LEN),Math.max(t.x,t.x-t.dir*TRAIN_LEN)),d=Math.hypot(L.x-cx,(L.y-RAIL_TOP)*0.7,L.z-(RAIL_Z+t.dir*TRACK));
     loud=Math.max(loud,1/(1+(d/22)**2));}
+  if(ride)loud=Math.max(loud,0.12+0.3*ride.t.v/TRAIN_V);  // riding: a steady rumble that rises with speed
   const t=actx.currentTime;trainSnd.g.gain.setTargetAtTime(playing()?loud*0.55:0,t,0.15);
   trainSnd.lp.frequency.setTargetAtTime(220+loud*320,t,0.2);
 }
+
+/* ---- riding the train ---- */
+// Board a train standing at your platform (E near its doors); you take a window seat in its second car, facing the
+// sea. That car swaps to a version with an inside you can see (open windows with faint glass, rows of seats, poles,
+// ceiling lights, a few passengers). You look around from your seat with the mouse, or press V to watch the train
+// from outside. E while it's stopped at a station gets you off onto that platform. The ride is the real train
+// in the real city: you're carried along with it, and the city streams around you as it goes.
+const RIDE_CAR=1,SEAT_ROWS=[-5.6,-4.7,-1.8,-0.9,0,0.9,1.8,4.7,5.6],RIDE_SEAT_Z=-0.9;  // (your seat: level with a window)
+function trainInsideGeo(){
+  const B=new GB(),L=new GB(),Gl=new GB(),CREAM=0xf1ece2,DARK=0x2b2d33,ORANGE=0xff7a45,hl=CAR_L/2,W=1.41;
+  B.box(0,0.25,-hl+2.6,2.2,0.65,2.4,DARK);B.box(0,0.25,hl-2.6,2.2,0.65,2.4,DARK);B.box(0,0.6,0,2.6,0.4,CAR_L-0.8,0x3e3a36);
+  B.box(0,1,0,2.82,0.1,CAR_L-0.3,0x5a5f68);B.box(0,1.101,0,1,0.005,CAR_L-0.6,0x6b4a2f);  // floor, and a strip of carpet up the aisle
+  const wins=[];for(let zz=-hl+2.2;zz<hl-1.5;zz+=2.1)if(Math.abs(Math.abs(zz)-3.2)>1)wins.push(zz);
+  for(const s of [-1,1]){
+    B.box(s*W,1,0,0.08,0.62,CAR_L-0.2,CREAM);B.box(s*W,2.58,0,0.08,1.32,CAR_L-0.2,CREAM);  // the wall below and above the windows
+    let a=-hl+0.1;for(const w of wins.concat([hl-0.1+0.75])){const b=w-0.75;if(b-a>0.01)B.box(s*W,1.62,(a+b)/2,0.08,0.96,b-a,CREAM);a=w+0.75;}  // pillars between them
+    for(const w of wins)Gl.box(s*W,1.62,w,0.03,0.96,1.5,0xbfe3ff);
+    B.box(s*(W+0.05),1.45,0,0.03,0.32,CAR_L-0.4,ORANGE);for(const d of [-3.2,3.2])B.box(s*(W+0.05),1.05,d,0.03,2.35,1.3,0xd9d2c4);}
+  B.box(0,3.9,0,2.9,0.12,CAR_L-0.2,0xc8c2b6);B.box(0,4.02,0,2.5,0.2,CAR_L-1.2,0xc8c2b6);downQuad(B,-W,-hl+0.1,W,hl-0.1,3.86,0xe8e4dc);
+  for(const e of [-1,1]){B.box(0,1,e*(hl-0.1),2.9,2.9,0.12,CREAM);B.box(0,1.1,e*(hl-0.17),0.9,2.1,0.03,0x9aa1aa);B.box(0,1.2,e*(hl+0.05),1.4,2.4,0.3,DARK);}
+  // seats in pairs either side of the aisle, all facing forward (-z), and grab poles by the doors
+  for(const z of SEAT_ROWS)for(const s of [-1,1]){B.box(s*0.92,1.1,z,0.95,0.42,0.5,0x2f5bb8);B.box(s*0.92,1.52,z+0.22,0.95,0.6,0.1,0x3f6fd9);B.box(s*0.92,2.08,z+0.22,0.95,0.12,0.12,0x2f5bb8);}
+  for(const d of [-3.2,3.2])for(const s of [-1,1])B.box(s*0.4,1.1,d,0.05,2.76,0.05,0xb8bdc4);
+  L.box(0,3.78,0,0.35,0.06,CAR_L-1.6,0xffffff);
+  return [B.build(),L.build(),Gl.build()];
+}
+let RIDE_GEO=null;  // (built the first time you board)
+const glassMat=new THREE.MeshBasicMaterial({color:0xbfe3ff,transparent:true,opacity:0.12,depthWrite:false});
+// a person sitting in a seat (car coordinates), legs forward, facing -z
+function seatedPerson(x,z,r){const p=makePerson(pick(SHIRTS,r),pick(PANTS,r),pick(SKINS,r),pick(HAIRS,r));scene.remove(p.g);
+  p.g.position.set(x,1.52-0.82,z+0.02);p.legL.rotation.x=p.legR.rotation.x=1.45;p.armL.rotation.x=p.armR.rotation.x=0.35;return p.g;}
+let ride=null;  // {t, car, seat:[x,z], glass, people:[], view:'in'|'out'}
+const _rv=new THREE.Vector3(),_rt=new THREE.Vector3();
+// a train standing at a platform you're on, with you close to its side: the one you'd board
+function boardableTrain(){
+  const p=player;if(p.car||p.inside||p.deck||ride||p.y<8)return null;
+  for(const t of trains){if(t.wait<=0)continue;const a=Math.min(t.x,t.x-t.dir*TRAIN_LEN),b=Math.max(t.x,t.x-t.dir*TRAIN_LEN);
+    if(p.x>a&&p.x<b&&Math.abs(p.z-(RAIL_Z+t.dir*TRACK))<3.2)return t;}
+  return null;
+}
+function boardTrain(t){
+  fadeSwap(()=>{
+    RIDE_GEO=RIDE_GEO||trainInsideGeo();const car=t.g.children[RIDE_CAR],[body,glow]=car.children,r=rng((Date.now()&0xffff)+7);
+    body.geometry=RIDE_GEO[0];glow.geometry=RIDE_GEO[1];const glass=new THREE.Mesh(RIDE_GEO[2],glassMat);glass.renderOrder=3;car.add(glass);
+    // a few other passengers, never in your seat
+    const sx=t.dir>0?0.92:-0.92,people=[];
+    for(const z of SEAT_ROWS)for(const s of [-1,1]){if(z===RIDE_SEAT_Z&&s*0.92===sx)continue;if(r()<0.28){const g=seatedPerson(s*0.92,z,r);car.add(g);people.push(g);}}
+    ride={t,car,seat:[sx,RIDE_SEAT_Z],glass,people,view:'in'};player.train=ride;
+    // your seat is on the sea side (south) whichever way the train goes, so start looking out of that window
+    player.man.g.visible=false;cam.yaw=Math.PI;cam.pitch=0.05;carThud(0.06);toast('All aboard! V: view from outside · E at a station: get off');});
+}
+function leaveTrain(){
+  fadeSwap(()=>{
+    const {t,car,glass,people}=ride,[body,glow]=car.children;
+    body.geometry=TRAIN_GEO.car[0];glow.geometry=TRAIN_GEO.car[1];car.remove(glass);for(const g of people){car.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
+    car.getWorldPosition(_rv);const p=player;p.x=_rv.x;p.z=RAIL_Z+t.dir*4.6;p.y=PLAT_Y;p.vy=0;p.h=t.dir>0?Math.PI:0;
+    p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);cam.yaw=p.h;cam.pitch=0.25;
+    ride=null;player.train=null;carThud(0.06);});
+}
+// each frame while riding: you move with your seat (so the city streams around you)
+function rideStep(){
+  const {car,seat}=ride;car.updateWorldMatrix(true,false);_rv.set(seat[0],1.55,seat[1]);car.localToWorld(_rv);
+  player.x=_rv.x;player.z=_rv.z;player.y=_rv.y;player.man.g.position.copy(_rv);
+}
+// the camera while riding: at your eyes in the seat, looking where the mouse points; or (V) outside, circling the train
+function rideCamera(dt){
+  const {t,car,seat}=ride;
+  if(ride.view==='in'){car.updateWorldMatrix(true,false);_rv.set(seat[0]*0.95,2.32,seat[1]);car.localToWorld(_rv);camera.position.copy(_rv);
+    const p=clamp(cam.pitch,-1.1,1.1);_rt.set(_rv.x-Math.sin(cam.yaw)*Math.cos(p),_rv.y-Math.sin(p),_rv.z-Math.cos(cam.yaw)*Math.cos(p));camera.lookAt(_rt);}
+  else{const mid=t.x-t.dir*TRAIN_LEN*0.4,p=Math.max(0.05,cam.pitch),d=30;_rt.set(mid,RAIL_TOP+2.5,RAIL_Z+t.dir*TRACK);
+    _rv.set(_rt.x+Math.sin(cam.yaw)*Math.cos(p)*d,_rt.y+Math.sin(p)*d,_rt.z+Math.cos(cam.yaw)*Math.cos(p)*d);
+    camera.position.lerp(_rv,1-Math.exp(-dt*8));camera.lookAt(_rt);}
+  if(Math.abs(camera.fov-62)>0.05){camera.fov=lerp(camera.fov,62,0.1);camera.updateProjectionMatrix();}
+}
+function toggleRideView(){if(!ride)return;ride.view=ride.view==='in'?'out':'in';if(ride.view==='out'){cam.yaw+=Math.PI*0.5;cam.pitch=0.3;}else cam.pitch=0.05;}
+// the carriage's ceiling lights light its inside at night (two night-light slots, like an interior's)
+function rideLights(U,n,on){if(!ride||on<=0)return n;
+  for(const z of [-3.5,3.5]){ride.car.updateWorldMatrix(true,false);_rv.set(0,3.7,z);ride.car.localToWorld(_rv);
+    U.nlP.value[n].set(_rv.x,_rv.y,_rv.z,4.5);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].set(0.5,0.45,0.36).multiplyScalar(on);n++;}
+  return n;}

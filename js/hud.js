@@ -39,10 +39,12 @@ function drawMap(F){
 function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
-  $('mode').textContent=player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h':(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
+  $('mode').textContent=player.train?'Train · '+(ride.t.wait>0?'at '+stationName(ride.t.at):'next: '+stationName(ride.t.next)):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h':(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
-  if(player.inside){near=nearExit();text=coarse?'Tap Car to leave':'Press E to leave';
+  if(player.train){near=ride.t.wait>0;text=coarse?'Tap Car to get off':'Press E to get off';}
+  else if(boardableTrain()){near=true;text=coarse?'Tap Car to board':'Press E to board';}
+  else if(player.inside){near=nearExit();text=coarse?'Tap Car to leave':'Press E to leave';
     if(!near&&nearLift()){near=true;text=coarse?'Tap Car to ride the lift up':'Press E to ride the lift up';}
     if(!near&&nearBed()){near=true;text=coarse?'Tap Car to sleep and save':'Press E to sleep and save';}}
   else if(player.deck){near=nearLift();text=coarse?'Tap Car to go down':'Press E to go down';}

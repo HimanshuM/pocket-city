@@ -20,7 +20,7 @@ function loop(now){
   requestAnimationFrame(loop);
   const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;frame++;tickFps(raw);
   const inp=readInput();
-  if(player.car)drive(dt,inp);else walk(dt,inp);
+  if(player.train)rideStep();else if(player.car)drive(dt,inp);else walk(dt,inp);
   const F=focus();
   updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateTrains(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateTrainSound();updateWater(dt,F);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);

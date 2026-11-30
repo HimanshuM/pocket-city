@@ -3,7 +3,7 @@ const keys={};let started=false,dragging=false,hold=false;
 const playing=()=>started&&$('intro').classList.contains('hidden')&&$('settings').classList.contains('hidden');
 const PREVENT=new Set(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
 addEventListener('keydown',e=>{if(PREVENT.has(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;
-  if(e.code==='KeyE')interact();if(e.code==='KeyG'&&playing())cyclePreset();if(e.code==='KeyO'&&started)showSettings($('settings').classList.contains('hidden'));if(e.code==='KeyH'&&started)showIntro(!playing());if(e.code==='KeyM')setMuted(!muted);if(e.code==='KeyR'&&playing())setRain(rainTarget===0);initAudio();});
+  if(e.code==='KeyE')interact();if(e.code==='KeyG'&&playing())cyclePreset();if(e.code==='KeyO'&&started)showSettings($('settings').classList.contains('hidden'));if(e.code==='KeyH'&&started)showIntro(!playing());if(e.code==='KeyM')setMuted(!muted);if(e.code==='KeyV'&&playing())toggleRideView();if(e.code==='KeyR'&&playing())setRain(rainTarget===0);initAudio();});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;hold=false;});
 canvas.addEventListener('mousedown',()=>{dragging=true;if(playing()&&!coarse&&document.pointerLockElement!==canvas){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(err){}}});
