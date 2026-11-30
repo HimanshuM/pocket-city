@@ -1,19 +1,43 @@
 /* ---------- landmarks: hand-built blocks at fixed places ---------- */
 // Each one replaces the generator for its block. Spawn is in block 0,0 (the town square).
 
-// Pocket Tower: a stepped skyscraper on a plaza, north-east of the square
+// Pocket Tower: a stepped skyscraper on a plaza, north-east of the square. Its tiers [width, floors, colour, facade]
+// are sizes in multiples of the 4 m window bay; on top is an observation deck you reach by the lifts in its lobby.
+const TOWER_TIERS=[[28,3,0xd8d2c4,'deco'],[20,22,0x8fa9c4,'glass'],[16,16,0x9ab4cc,'glass'],[12,10,0xa6bfd6,'glass']];
+const DECK_Y=TOWER_TIERS.reduce((y,[,f])=>y+f*3.5+0.5,0.2)+0.5;  // the deck floor: each tier plus its ledge, plus the deck slab
+const DECK_RAIL=9.1;  // the deck's railing, from the tower's middle
+// the deck, in world coordinates: what you bump into up there (railing, the lift house, telescopes, benches),
+// where the lift lets you out, and where you press E to go back down
+const DECK=(()=>{const X=1.5*CH,Z=-0.5*CH,y=DECK_Y,b=(x,z,hx,hz,h)=>[X+x-hx,Z+z-hz,X+x+hx,Z+z+hz,y+h],R=DECK_RAIL;
+  return {x:X,z:Z,y,spawn:[X,Z+5.8],lift:[X,Z+4.9],
+    boxes:[b(0,R,R,0.1,1.2),b(0,-R,R,0.1,1.2),b(R,0,0.1,R,1.2),b(-R,0,0.1,R,1.2),b(0,0,4,4,40),
+      b(-6.6,6.6,0.3,0.3,1.5),b(6.6,-6.6,0.3,0.3,1.5),b(-6.6,-6.6,0.3,0.3,1.5),b(6.6,6.6,0.3,0.3,1.5),
+      b(0,-5.2,1.2,0.35,0.5),b(5.2,0,0.35,1.2,0.5),b(-5.2,0,0.35,1.2,0.5)]};})();
 CUSTOM['1,-1']=k=>{
   const {B,P,G}=k;
   P.box(0,0.2,0,62,0.05,62,0xcfc9bf);P.box(0,0.22,0,44,0.04,44,0xbdb6a9);
   for(const s of [-1,1])for(const t of [-24,-8,8,24]){tree(k,t,s*26,0.9);tree(k,s*26,t,0.9);}
   bench(k,-8,20,true);bench(k,8,20,true);bench(k,-8,-20,true);bench(k,8,-20,true);
-  // podium, then three setbacks, each with a ledge on top; sizes are multiples of the 4 m window bay
+  // podium, then three setbacks, each with a ledge on top: dark blue glass with gold ledges, so it stands out
   let y=0.2;
-  // dark blue glass with gold ledges, so it stands out from the generated towers around it
-  for(const [w,floors,col,fs] of [[28,3,0xd8d2c4,'deco'],[20,22,0x8fa9c4,'glass'],[16,16,0x9ab4cc,'glass'],[12,10,0xa6bfd6,'glass']]){
-    const h=floors*3.5;B.box(0,y,0,w,h,w,col,fs);y+=h;P.box(0,y,0,w+0.6,0.5,w+0.6,0xd9b25c);y+=0.5;}
+  for(const [w,floors,col,fs] of TOWER_TIERS){const h=floors*3.5;B.box(0,y,0,w,h,w,col,fs);y+=h;P.box(0,y,0,w+0.6,0.5,w+0.6,0xd9b25c);y+=0.5;}
   P.box(0,4,14.9,10,0.3,3,0x3e444c);  // entrance canopy
-  P.box(0,y,0,8,4,8,0xd9b25c);P.box(0,y+4,0,5,2,5,0xc9a24c);  // gold crown
+  P.box(0,0.2,14.05,3.2,3,0.1,0x2b3340);P.box(0,3.2,14.05,3.6,0.25,0.12,0xd9b25c);door(k,0,14,0,1,'pockettower');  // the glass doors
+  // the observation deck: a slab wider than the top tier, a stone floor, a glass railing on posts, lamps at the corners
+  P.box(0,y,0,19.4,0.4,19.4,0xd9b25c);P.box(0,y+0.4,0,19,0.1,19,0xcfc9bf);y+=0.5;
+  const R=DECK_RAIL;
+  for(const s of [-1,1]){
+    P.box(0,y+1.1,s*R,R*2+0.1,0.08,0.14,0xd0d4da);P.box(s*R,y+1.1,0,0.14,0.08,R*2+0.1,0xd0d4da);  // top rails
+    P.box(0,y+0.12,s*R,R*2,0.9,0.04,0x9fc3d8);P.box(s*R,y+0.12,0,0.04,0.9,R*2,0x9fc3d8);         // glass panels
+    for(let t=-R;t<=R+0.01;t+=R/4){P.box(t,y,s*R,0.1,1.1,0.1,0x6b6f7a);P.box(s*R,y,t,0.1,1.1,0.1,0x6b6f7a);}}
+  for(const [x,z] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const lx=x*(R-0.7),lz=z*(R-0.7);P.box(lx,y,lz,0.14,2.2,0.14,0x3e444c);G.box(lx,y+2.2,lz,0.36,0.28,0.36,0xffffff);}
+  // coin telescopes in the other corners of the walk, and benches against the lift house
+  for(const [x,z] of [[-6.6,6.6],[6.6,-6.6],[-6.6,-6.6],[6.6,6.6]]){P.box(x,y,z,0.18,1.05,0.18,0x3e444c);P.box(x,y+1.05,z,0.32,0.32,0.62,0x2f8f83);P.box(x,y+1.12,z,0.2,0.2,0.7,0x24272d);}
+  P.box(5.2,y,0,0.7,0.45,2.4,0x8a5a3a);P.box(-5.2,y,0,0.7,0.45,2.4,0x8a5a3a);P.box(0,y,-5.2,2.4,0.45,0.7,0x8a5a3a);
+  // the lift house in the middle (gold crown), with the lift doors facing south, then the spire
+  P.box(0,y,0,8,4,8,0xd9b25c);P.box(0,y,4.04,2,2.6,0.1,0xb8bdc4);P.box(0,y,4.1,0.04,2.6,0.04,0x6b6f7a);P.box(1.4,y+1.2,4.05,0.25,0.4,0.1,0x2b2d33);
+  G.box(0,y+2.9,4.06,1.2,0.3,0.06,0xffd27a);  // the lit sign over the doors
+  P.box(0,y+4,0,5,2,5,0xc9a24c);
   P.box(0,y+6,0,0.8,22,0.8,0xd0d4da);G.box(0,y+28,0,1.1,1.1,1.1,0xff3030);  // spire with a red warning light
   solid(k,0,0,14,14,y+28);
 };

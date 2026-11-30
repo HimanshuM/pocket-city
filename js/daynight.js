@@ -20,7 +20,7 @@ function updateSky(dt,F){
   if(el>-0.05){sun.color.copy(C.sunD).lerp(C.sunDu,dusk);sun.intensity=0.62*smooth(-0.05,0.15,el);}
   else{dx=mx;dy=my;dz=mz;sun.color.copy(C.moon);sun.intensity=0.22*smooth(0.05,0.3,-el);}
   dy=Math.max(dy,0.1);const L=Math.hypot(dx,dy,dz);
-  sun.position.set(F.x+dx/L*160,dy/L*160,F.z+dz/L*160);sun.target.position.set(F.x,0,F.z);
+  sun.position.set(F.x+dx/L*160,F.y+dy/L*160,F.z+dz/L*160);sun.target.position.set(F.x,F.y,F.z);  // (F.y: shadows follow you up the tower)
   hemi.intensity=0.34+0.08*day;hemi.color.copy(C.hN).lerp(C.hD,day);
   facadeMat.emissiveIntensity=night*1.1;
   glowMat.color.setRGB(lerp(0.55,1,night),lerp(0.53,0.93,night),lerp(0.47,0.7,night));

@@ -29,8 +29,8 @@ camera.far=1300;camera.updateProjectionMatrix();  // far enough to see the outer
 function farBlock(cx,cz,add){
   const key=cx+','+cz,dist=districtAt(cx,cz),r=rng(hash2(cx*3+11,cz*5-7));
   if(key==='1,-1'){  // Pocket Tower
-    let y=0.2;for(const [w,f] of [[28,3],[20,22],[16,16],[12,10]]){add(0,y,0,w,f*3.5,w);y+=f*3.5+0.5;}
-    add(0,y,0,8,4,8);add(0,y+4,0,5,2,5);add(0,y+6,0,0.8,22,0.8);return;}
+    let y=0.2;for(const [w,f] of TOWER_TIERS){add(0,y,0,w,f*3.5,w);y+=f*3.5+0.5;}
+    add(0,y,0,19,0.5,19);y+=0.5;add(0,y,0,8,4,8);add(0,y+4,0,5,2,5);add(0,y+6,0,0.8,22,0.8);return;}
   if(key==='3,-2'){for(const s of [-1,1]){add(s*24,0,0,8,14,44);add(0,0,s*20,40,14,8);}return;}  // the stadium's stands
   if(key==='-1,0'){add(0,0,0,30,14,22);add(0,14,0,10,8,10);return;}  // City Hall
   if(key==='0,0'||dist==='shore'||dist==='sea')return;
@@ -54,8 +54,10 @@ function buildSkyline(pcx,pcz){
     face([x0,y,z1],[x1,y,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]);face([x1,y,z0],[x0,y,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1]);
     face([x1,y,z1],[x1,y,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0]);face([x0,y,z0],[x0,y,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]);
     face([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0]);};
-  for(let i=-SKY_OUT;i<=SKY_OUT;i++)for(let j=-SKY_OUT;j<=SKY_OUT;j++){if(Math.max(Math.abs(i),Math.abs(j))<SKY_IN)continue;
-    const cx=pcx+i,cz=pcz+j,ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
+  const sIn=player.deck?R+1:SKY_IN;  // from the deck you see further: start a ring nearer, around the blocks still loaded
+  for(let i=-SKY_OUT;i<=SKY_OUT;i++)for(let j=-SKY_OUT;j<=SKY_OUT;j++){if(Math.max(Math.abs(i),Math.abs(j))<sIn)continue;
+    const cx=pcx+i,cz=pcz+j;if(player.deck&&chunks.has(cx+','+cz))continue;
+    const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
     farBlock(cx,cz,(x,y,z,w,h,d)=>{seed=(seed*0.61803+0.37)%1;box(ox+x,y,oz+z,w,h,d);});}
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
@@ -64,7 +66,7 @@ function buildSkyline(pcx,pcz){
 }
 // every frame, after the weather has set the fog colour
 function updateSkyline(F){
-  const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH),key=pcx+','+pcz;
+  const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH),key=pcx+','+pcz+(player.deck?'d':'');
   if(key!==skyKey){skyKey=key;buildSkyline(pcx,pcz);}
   const u=skyMatFar.uniforms;u.fogCol.value.copy(scene.fog.color);u.night.value=night;u.camP.value.copy(camera.position);
   u.haze.value=0.45+0.5*rain;  // rain hides it in the murk

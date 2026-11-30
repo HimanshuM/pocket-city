@@ -30,7 +30,9 @@ function updateHud(){
   $('mode').textContent=player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h':(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
-  if(player.inside){near=nearExit();text=coarse?'Tap Car to leave':'Press E to leave';}
+  if(player.inside){near=nearExit();text=coarse?'Tap Car to leave':'Press E to leave';
+    if(!near&&nearLift()){near=true;text=coarse?'Tap Car to ride the lift up':'Press E to ride the lift up';}}
+  else if(player.deck){near=nearLift();text=coarse?'Tap Car to go down':'Press E to go down';}
   else if(!player.car&&playing()){if(nearDoor(player.x,player.z,1.4)){near=true;text=coarse?'Tap Car to go in':'Press E to go in';}
     else for(const c of nearCars(player.x,player.z,7))if(obbDist(player.x,player.z,c)<1.8){near=true;break;}}
   const hint=$('hint');hint.style.display=near&&playing()?'block':'none';hint.textContent=text;

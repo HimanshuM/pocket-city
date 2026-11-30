@@ -34,6 +34,7 @@ function interiorKit(seed){
     winX(z,x,w,y0,y1){Wn.box(x*fx,y0,z,w,y1-y0,0.3,0);},
     winZ(x,z,w,y0,y1){Wn.box(x*fx,y0,z,0.3,y1-y0,w,0);},
     // a ceiling light: a glowing fixture, and a pool of light on the floor below (the night-light shader)
+    glow(x,y,z,sx,sy,sz){L.box(x*fx,y,z,sx,sy,sz,0xffffff);},  // something lit: a sign, a lift's floor display
     light(x,z,y){L.box(x*fx,y-0.06,z,0.9,0.06,0.9,0xffffff);lights.push([x*fx,y-0.2,z]);},
     plant(x,z,s=1){K.box(x,0,z,0.6*s,0.6*s,0.6*s,0x8a6a4a,true);K.box(x,0.6*s,z,0.9*s,0.9*s,0.9*s,pick(GREENS,r));K.box(x,1.5*s,z,0.55*s,0.5*s,0.55*s,shade(pick(GREENS,r),1.15));},
     // a person standing still (a shopkeeper, a clerk), facing heading h
@@ -131,7 +132,31 @@ const INTERIORS={
     K.box(0,3,-17.8,3.2,4,0.1,0xd9b25c);K.box(0,3.2,-17.75,2.8,3.6,0.06,0x3e5a7a);
     for(const x of [-10.6,10.6])for(const z of [-8,0,8])K.box(x,0,z,0.8,0.45,3,0x6b4a2f,true);
     for(const z of [-14,-7,0,7,14])K.light(0,z,H);for(const x of [-10,10])for(const z of [-10,10])K.light(x,z,H);
-    return {spawn:[0,D/2-1.6],exit:[0,D/2-0.6]};}};
+    return {spawn:[0,D/2-1.6],exit:[0,D/2-0.6]};},
+  // Pocket Tower's lobby: marble and gold, a scale model of the tower, reception, and four lifts up to the deck
+  pockettower(K){const W=28,D=20,H=9.5,STONE=0xefe6d6,GOLD=0xd9b25c;
+    for(let i=-7;i<7;i++)for(let j=-5;j<5;j++)K.box(i*2+1,-0.1,j*2+1,2,0.1,2,(i+j)&1?0xe4ddd0:0xd2c9b9);
+    K.ceiling(-W/2,-D/2,W/2,D/2,H,0xf4efe4);
+    K.wallX(D/2,-W/2,W/2,H,STONE);K.wallX(-D/2,-W/2,W/2,H,0x3e444c);K.wallZ(-W/2,-D/2,D/2,H,STONE);K.wallZ(W/2,-D/2,D/2,H,STONE);
+    for(const z of [D/2-0.14,-D/2+0.14])K.box(0,6.2,z,W,0.3,0.05,GOLD);for(const x of [-W/2+0.14,W/2-0.14])K.box(x,6.2,0,0.05,0.3,D,GOLD);  // a gold band
+    K.box(0,0,D/2-0.16,3.2,3,0.08,0x2b3340);K.box(0,0.001,D/2-1.2,4,0.02,1.6,0x3e444c);
+    for(const x of [-8.5,8.5])K.winX(D/2-0.16,x,9,0.4,6);
+    // the lifts: four gold doors in the dark back wall, each with a lit floor display, and a sign above
+    for(const x of [-6,-2,2,6]){K.box(x,0,-D/2+0.2,2.2,3,0.12,GOLD);K.box(x,0,-D/2+0.27,0.04,3,0.04,0xa8893f);K.glow(x,3.3,-D/2+0.24,0.9,0.28,0.04);
+      K.box(x+1.5,1.1,-D/2+0.22,0.2,0.4,0.08,0x2b2d33);}
+    K.glow(0,4.6,-D/2+0.24,6,0.6,0.04);K.box(0,4.5,-D/2+0.2,6.4,0.8,0.04,0x24272d);
+    K.box(0,0.001,-D/2+2.2,15,0.02,3,0x24272d);  // a dark rug in front of the lifts
+    K.box(-7.5,0,-D/2+1.6,0.5,1,0.5,0x6b6f7a,true);K.person(-7.5,-D/2+2.6,0.4);  // a guard by the lifts
+    // a scale model of the tower on a plinth, in the middle
+    K.box(0,0,0,3,0.9,3,0x3e3a36,true);K.box(0,0.9,0,3.1,0.06,3.1,GOLD);let y=0.96;
+    for(const [w,f,c] of TOWER_TIERS){const h=f*3.5/30;K.box(0,y,0,w/30,h,w/30,c);y+=h;K.box(0,y,0,w/30+0.03,0.03,w/30+0.03,GOLD);y+=0.02;}
+    K.box(0,y,0,0.65,0.04,0.65,0x9fc3d8);K.box(0,y+0.04,0,0.27,0.13,0.27,GOLD);K.box(0,y+0.17,0,0.03,0.7,0.03,0xd0d4da);
+    // reception on one side, a waiting area on the other, planters in the corners
+    K.box(-9.5,0,1,1.2,1.1,6,0x3e444c,true);K.box(-9.5,1.1,1,1.3,0.06,6.2,GOLD);K.person(-11,1,-Math.PI/2);K.glow(-13.8,3.6,1,0.04,0.5,3);
+    for(const z of [-1,3]){K.box(10.5,0,z,1,0.45,2.6,0x7a4a3a,true);K.box(10.9,0.45,z,0.25,0.5,2.6,0x5a3a2e);}K.box(9,0,1,0.9,0.4,1.2,0x24272d,true);
+    for(const [x,z] of [[-12.6,-8.6],[12.6,-8.6],[12.6,8.6],[-12.6,8.6]])K.plant(x,z,1.3);
+    for(const x of [-9,-3,3,9])for(const z of [-5,0.5,6])K.light(x,z,H);
+    return {spawn:[0,D/2-1.6],exit:[0,D/2-0.6],lift:[0,-D/2+1.5],liftSpawn:[0,-D/2+2.6]};}};
 
 /* ---- going in and out ---- */
 let curInt=null;  // the interior you're in: its group, collision boxes, lights and exit, and the door you came in by
@@ -143,25 +168,39 @@ function nearDoor(x,z,rad=1.6){
 const fadeEl=$('fade');let fading=false;
 // fade to black, do the swap, fade back in
 function fadeSwap(fn){if(fading)return;fading=true;fadeEl.classList.add('on');setTimeout(()=>{fn();fadeEl.classList.remove('on');setTimeout(()=>{fading=false;},350);},380);}
-function enterInterior(door){
+function enterInterior(door,byLift){
   fadeSwap(()=>{
     const K=interiorKit(door.seed),info=INTERIORS[door.kind](K),g=K.build();g.position.set(IOX,0,IOZ);iScene.add(g);
     curInt={door,group:g,boxes:K.boxes.map(b=>[b[0]+IOX,b[1]+IOZ,b[2]+IOX,b[3]+IOZ,b[4]]),lights:K.lights.map(([x,y,z])=>[x+IOX,y,z+IOZ]),
-      exit:[info.exit[0]+IOX,info.exit[1]+IOZ],ceil:Math.max(...K.lights.map(l=>l[1]))+0.2};
-    player.inside=curInt;player.x=info.spawn[0]+IOX;player.z=info.spawn[1]+IOZ;player.y=0;player.vy=0;player.h=0;
+      exit:[info.exit[0]+IOX,info.exit[1]+IOZ],lift:info.lift&&[info.lift[0]+IOX,info.lift[1]+IOZ],ceil:Math.max(...K.lights.map(l=>l[1]))+0.2};
+    const sp=byLift?info.liftSpawn:info.spawn;
+    player.inside=curInt;player.deck=null;player.x=sp[0]+IOX;player.z=sp[1]+IOZ;player.y=0;player.vy=0;player.h=byLift?Math.PI:0;
     player.man.g.position.set(player.x,0,player.z);iScene.add(player.man.g);
-    cam.yaw=0;cam.pitch=0.28;camera.position.set(player.x,2.2,player.z+3.5);viewScene=iScene;carThud(0.06);});
+    cam.yaw=player.h;cam.pitch=0.28;camera.position.set(player.x+Math.sin(cam.yaw)*3.5,2.2,player.z+Math.cos(cam.yaw)*3.5);viewScene=iScene;carThud(0.06);});
 }
+// throw the interior away (the door you came in by is returned)
+function clearInterior(){const d=curInt.door;iScene.remove(curInt.group);curInt.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});curInt=null;player.inside=null;return d;}
 function exitInterior(){
   fadeSwap(()=>{
-    const d=curInt.door;iScene.remove(curInt.group);
-    curInt.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});curInt=null;player.inside=null;
+    const d=clearInterior();
     player.x=d.x;player.z=d.z;player.y=groundY(d.x,d.z);player.h=Math.atan2(-d.ox,-d.oz);scene.add(player.man.g);player.man.g.position.set(player.x,player.y,player.z);
     cam.yaw=player.h;cam.pitch=0.3;camera.position.set(player.x+d.ox*-4,3,player.z+d.oz*-4);viewScene=scene;carThud(0.06);});
 }
+// Pocket Tower's lift: from the lobby up to the real deck on top of the tower (in the city, so the view is live),
+// and back down to the lobby. On the deck you walk on its floor among its own boxes (player.deck), like indoors.
+function liftUp(){
+  fadeSwap(()=>{
+    DECK.door=clearInterior();player.deck=DECK;player.x=DECK.spawn[0];player.z=DECK.spawn[1];player.y=DECK.y;player.vy=0;player.h=Math.PI;
+    scene.add(player.man.g);player.man.g.position.set(player.x,player.y,player.z);
+    cam.yaw=Math.PI+0.9;cam.pitch=0.25;camera.position.set(player.x+Math.sin(cam.yaw)*5,player.y+2.5,player.z+Math.cos(cam.yaw)*5);viewScene=scene;carThud(0.06);});
+}
+const liftDown=()=>enterInterior(DECK.door,true);
+const nearLift=()=>player.deck?Math.hypot(player.x-DECK.lift[0],player.z-DECK.lift[1])<1.6:
+  !!(curInt&&curInt.lift&&Math.hypot(player.x-curInt.lift[0],player.z-curInt.lift[1])<1.8);
 const nearExit=()=>curInt&&Math.hypot(player.x-curInt.exit[0],player.z-curInt.exit[1])<1.6;
-// each frame while inside: windows show the sky, and the ceiling lights fill the night-light slots
+// each frame: from the deck, push the fog back; while inside, windows show the sky, and the ceiling lights fill the night-light slots
 function updateInterior(){
+  if(player.deck){scene.fog.near+=150;scene.fog.far*=3.2;}  // up on the deck you can see across the city
   if(!curInt)return;
   winMat.color.copy(skyMat.uniforms.hor.value).lerp(skyMat.uniforms.top.value,0.3).multiplyScalar(1.15);
   const U=nlU;U.nlWet.value=0;let n=0;
