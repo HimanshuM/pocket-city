@@ -9,7 +9,7 @@ if(saved){dayT=saved.t;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
 for(let rr=0;rr<=R;rr++)for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
   if(Math.max(Math.abs(i),Math.abs(j))!==rr)continue;const cx=Math.floor(player.x/CH)+i,cz=Math.floor(player.z/CH)+j;if(!chunks.has(cx+','+cz))makeChunk(cx,cz);}
 {const sc=saved&&saved.car,c=sc?makeCar(sc.col,sc.type):makeCar(0x19b3a6);
-  if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,47,75,Math.PI/2);c.src='free';freeCars.push(c);}
+  if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,75,62,Math.PI);c.src='free';freeCars.push(c);}
 for(let i=0;i<OPT.traffic;i++)spawnTraffic(null,focus(),true);
 for(let i=0;i<OPT.crowd;i++)addPed();
 initTrains(focus());initBuses();

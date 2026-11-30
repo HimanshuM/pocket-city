@@ -17,13 +17,23 @@ CAR_TYPES.bus={name:'Bus',top:16,accel:3,steer:0.6,grip:0.8,hw:1.25,hl:6,wr:0.5,
   carLights(L,6,0.75,0.95,0.95,0.3);}};
 
 const BUS_LINES=[
-  {name:'1',col:0xd8362f,corners:[[-2,-2],[3,-2],[3,4],[-2,4]],buses:3},   // the city loop: downtown, the stadium, the seafront by the pier
-  {name:'2',col:0x2f6fd8,corners:[[-6,-6],[6,-6],[6,1],[-6,1]],buses:3}];  // crosstown: the north of the city, past the town square
+  {name:'1',col:0xd8362f,corners:[[-2,-2],[3,-2],[3,4],[-2,4]],buses:3},      // the city loop: downtown, the stadium, the seafront by the pier
+  {name:'2',col:0x2f6fd8,corners:[[-6,-6],[6,-6],[6,1],[-6,1]],buses:4},      // crosstown: the north of the city, past the town square
+  {name:'3',col:0x2e9b4f,corners:[[-13,-4],[-7,-4],[-7,4],[-13,4]],buses:3},  // westside: the western suburbs down to the sea
+  {name:'4',col:0xe8892b,corners:[[4,-8],[12,-8],[12,1],[4,1]],buses:4},      // eastern: east of downtown, back along the railway yard's north fence
+  {name:'5',col:0x8a4fc4,corners:[[-3,-14],[2,-14],[2,-6],[-3,-6]],buses:3},  // northern: up into the far north of the city
+  {name:'6',col:0x1aa6a6,corners:[[-12,2],[6,2],[6,1],[11,1],[11,4],[-12,4]],buses:5}];  // seafront: round the railway yard, then the whole seaside road west
 const BUS_STOP_S=43.5,BUS_DWELL=7,BUS_V=8;  // where on a street a bus stops (its middle, m from the junction), seconds at a stop, cruising speed
 const BUS_STOPS=[],BUS_STOPS_BY_KEY=new Map(),BUSES=[];
 const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Street','Mill Lane','Union Square','Park Avenue','Station Road','High Street',
   'Bridge Street','Church Lane','Victoria Road','Albert Street','Queens Road','Oak Avenue','Garden Row','Harbour View','Hill Street','Maple Drive','Chapel Street','North Road',
-  'Willow Way','Cedar Court','Lime Street','Foundry Lane','Mint Street','Copper Row','Ash Grove','Fern Road','Brook Street','Sutton Place','Linden Walk','Pine Street'];
+  'Willow Way','Cedar Court','Lime Street','Foundry Lane','Mint Street','Copper Row','Ash Grove','Fern Road','Brook Street','Sutton Place','Linden Walk','Pine Street',
+  'Holly Road','Orchard Lane','Beech Avenue','Tannery Row','Canal Street','Wharf Road','Lark Lane','Meadow Way','Poplar Street','Salt Street','Rope Walk','Hazel Close',
+  'Granary Lane','Dock Road','Iron Street','Clay Lane','Weavers Row','Birch Avenue','Spring Gardens','Sea View','Shell Road','Anchor Lane','Gull Street','Tide Way',
+  'Ivy Street','Laurel Road','Hawthorn Way','Quarry Lane','Kiln Street','Forge Road','Cotton Row','Signal Street','Coach Road','Lantern Lane','Clock Street','Juniper Way',
+  'Sparrow Lane','Primrose Hill','Thistle Street','Heron Way','Barley Road','Glass Street','Pottery Lane','Mason Row','Saddle Street','Ferry Road','Lock Lane','Bell Street',
+  'Tower Road','Wren Close','Cherry Walk','Violet Road','Robin Lane','Cobble Street','Fountain Row','Lantern Hill','Elder Street','Swan Lane','Badger Road','Otter Way',
+  'Silk Street','Paper Lane','Pepper Row','Honey Lane','Cloud Street','Harvest Road','Pebble Way','Drum Street','Lighthouse Road','Sundial Lane','Copse Road','Westgate'];
 // a stop near a landmark takes its name
 const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Pocket Central'],[40,330,'The Pier'],[40,120,'Home Street']];
 // the loop page through each line: unit steps between junctions (nodes[i] -> nodes[i+1] in direction dirs[i]),
@@ -38,7 +48,11 @@ function setupBusLines(){
     L.ok=L.dirs.every((d,i)=>roadOpen(nodes[i],d)&&Math.max(nodes[i][1],nodes[i][1]+d[1])<=COAST_CZ);
     if(!L.ok)console.warn('bus line '+L.name+' crosses a closed street');
     L.stopAt={};L.stops=[];
-    for(let i=0;i<nodes.length;i+=2){const [nx,nz]=nodes[i],[dx,dz]=L.dirs[i],rx=-dz,rz=dx,a=6+BUS_STOP_S,X=nx*CH+dx*a,Z=nz*CH+dz*a;
+    // every other street, skipping a street another line already stops on (same side) and blocks without a pavement
+    for(let i=0,next=0;i<nodes.length;i++){if(i<next)continue;const [nx,nz]=nodes[i],[dx,dz]=L.dirs[i],rx=-dz,rz=dx,a=6+BUS_STOP_S,X=nx*CH+dx*a,Z=nz*CH+dz*a;
+      const bcx=Math.floor((X+rx*8.6)/CH),bcz=Math.floor((Z+rz*8.6)/CH);
+      if(BUS_STOPS.some(o=>o.node[0]===nx&&o.node[1]===nz&&o.d[0]===dx&&o.d[1]===dz)||parkwayAt(bcx,bcz)||yardAt(bcx,bcz)||bcz>=COAST_CZ)continue;
+      next=i+2;
       const st={line:L,i,node:nodes[i],d:L.dirs[i],s:BUS_STOP_S,x:X+rx*4.5,z:Z+rz*4.5,door:[X+dx*4.35+rx*5.9,Z+dz*4.35+rz*5.9],
         shelter:[X+dx*4.4+rx*8.6,Z+dz*4.4+rz*8.6],wait:[X+dx*4.4+rx*7.3,Z+dz*4.4+rz*7.3],along:[dx,dz],out:[-rx,-rz],face:Math.atan2(rx,rz)};
       const cx=Math.floor(st.shelter[0]/CH),cz=Math.floor(st.shelter[1]/CH),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;st.key=cx+','+cz;
@@ -90,9 +104,13 @@ function busDrive(c,dt,target){
   const st=b.line.stopAt[b.i];
   // the swing to the kerb and back out follows a gentle S-curve along the road (by distance, not time), so the bus
   // never turns more than a few degrees: in over the last 28..4 m before the stop, out over 18 m after it
-  if(st&&b.served===st)c.busLo=-1.5*(1-smooth01((c.s-st.s)/18));
+  // (not while overtaking something left in the road: it finishes that first)
+  if(st&&b.served===st&&c.s>st.s-0.5&&c.s-st.s<18&&c.loT<=0)c.busLo=-1.5*(1-smooth01((c.s-st.s)/18));
+  // a car left in the way of the stop (or you) for 5 s: skip this stop and drive round it like other traffic
+  b.blk=c.v<0.5&&(c.bk==='parked'||c.bk==='you')?(b.blk||0)+dt:0;
+  if(st&&b.served!==st&&b.blk>5){b.served=st;b.blk=0;c.busLo=null;c.loT=0;}
   if(st&&b.served!==st){const dd=st.s-c.s;
-    if(dd>-1){c.busLo=-1.5*smooth01((28-dd)/24);target=Math.min(target,Math.sqrt(4*Math.max(0,dd)));
+    if(dd>-1){if(dd<28&&c.loT<=0)c.busLo=-1.5*smooth01((28-dd)/24);target=Math.min(target,Math.sqrt(4*Math.max(0,dd)));
       if(dd<0.5&&c.v<0.6){b.at=st;b.dwell=BUS_DWELL;c.v=0;busArrive(c,st);return 0;}}}
   return target;
 }

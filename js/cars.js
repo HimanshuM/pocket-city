@@ -208,7 +208,7 @@ function updateTraffic(dt,F){
     if(c.stuck>3.5){c.ignore=2.5;c.stuck=0;} c.ignore-=dt;
     // overtaking: held up for 1.5 s mid-block by something that isn't moving and isn't traffic (you, your car, a car
     // left in the road), with the oncoming lane clear and room to finish before the junction: swing out, pass, pull in
-    c.held=!c.bus&&c.mode==='road'&&c.loT===0&&still&&c.v<0.5?c.held+dt:0;
+    c.held=(!c.bus||c.busLo==null&&!c.bus.at)&&c.mode==='road'&&c.loT===0&&still&&c.v<0.5?c.held+dt:0;
     if(c.held>1.5){c.held=0;
       // pull back in once our rear is past the obstacle's front; that, plus ~4 m to merge, must fit before the stop line
       const q2=hitObj?hitObj.obj.position:player,oa=(q2.x-q.x)*c.d[0]+(q2.z-q.z)*c.d[1],ohl=hitObj?hitObj.T.hl:0.4;
