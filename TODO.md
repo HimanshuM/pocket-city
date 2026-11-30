@@ -6,10 +6,11 @@ planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when 
 ## Port Amber and getting there (in progress)
 - [x] Port Amber, a second city across the sea (out of sight, ~3.2 km south): old town, quay, warm colours.
 - [x] Cruise terminals in both cities (hall, departures board, berth with a gate), people on Port Amber's quay.
-- [x] Two cruise ships on a timetable (~4½ min crossing) that you can board, walk around and ride across.
+- [x] Two cruise ships on a timetable (~4 min crossing) that you can board, walk around and ride across.
 - [x] Tickets from the desk (the gate checks them), passengers on the ships, people in the terminals walking on and off.
 - [x] Ship interiors: lobby and grand staircase, restaurant, café, gift shop, cinema, cabins, sun deck with pool, observation lounge.
-- [ ] Passengers walking about on deck; buying something in the café or shop.
+- [x] Passengers who walk about the ship and sit, get off at the end of the trip, new ones boarding; one-trip tickets; boarding stairs.
+- [ ] Buying something in the café or shop aboard.
 - [ ] A landmark or two in Port Amber (a church square, a lighthouse).
 - [ ] Airport (with flights between the two cities).
 

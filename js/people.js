@@ -20,21 +20,25 @@ const crowdMat=new THREE.MeshLambertMaterial({vertexColors:true});
 function crowdPart(boxes,n){
   const B=new GB();boxes(B);const m=new THREE.InstancedMesh(B.build(),crowdMat,n);
   m.setColorAt(0,new THREE.Color());m.count=0;m.castShadow=true;m.frustumCulled=false;scene.add(m);return m;}
-const CROWD={  // white parts are tinted per person by the instance colour; the eyes stay dark
-  torso:crowdPart(B=>B.box(0,0.82,0,0.62,0.72,0.36,0xffffff),MAXP),
-  head:crowdPart(B=>{B.box(0,1.56,0,0.42,0.42,0.42,0xffffff);B.box(-0.1,1.74,-0.215,0.07,0.07,0.02,0x1a1a1a);B.box(0.1,1.74,-0.215,0.07,0.07,0.02,0x1a1a1a);},MAXP),
-  hair:crowdPart(B=>{B.box(0,1.96,0.03,0.46,0.12,0.46,0xffffff);B.box(0,1.62,0.18,0.46,0.36,0.1,0xffffff);},MAXP),
-  leg:crowdPart(B=>B.box(0,-0.82,0,0.24,0.82,0.264,0xffffff),MAXP*2),
-  arm:crowdPart(B=>B.box(0,-0.68,0,0.17,0.68,0.187,0xffffff),MAXP*2)};
+// a crowd of up to n people: white parts are tinted per person by the instance colour; the eyes stay dark
+const makeCrowd=n=>({
+  torso:crowdPart(B=>B.box(0,0.82,0,0.62,0.72,0.36,0xffffff),n),
+  head:crowdPart(B=>{B.box(0,1.56,0,0.42,0.42,0.42,0xffffff);B.box(-0.1,1.74,-0.215,0.07,0.07,0.02,0x1a1a1a);B.box(0.1,1.74,-0.215,0.07,0.07,0.02,0x1a1a1a);},n),
+  hair:crowdPart(B=>{B.box(0,1.96,0.03,0.46,0.12,0.46,0xffffff);B.box(0,1.62,0.18,0.46,0.36,0.1,0xffffff);},n),
+  leg:crowdPart(B=>B.box(0,-0.82,0,0.24,0.82,0.264,0xffffff),n*2),
+  arm:crowdPart(B=>B.box(0,-0.68,0,0.17,0.68,0.187,0xffffff),n*2)});
+const CROWD=makeCrowd(MAXP);
 function makePed(shirt,pants,skin,hair){
   const limb=()=>({rotation:{x:0}}),C=h=>new THREE.Color(h);
   return {g:new THREE.Object3D(),legL:limb(),legR:limb(),armL:limb(),armR:limb(),phase:0,col:[C(shirt),C(pants),C(skin),C(hair)]};}
 const _pm=new THREE.Matrix4();
 // one more person in the crowd (up to MAXP, the 'Pedestrians' setting picks how many)
 function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};spawnPed(p,focus(),true);peds.push(p);}
-function drawPeds(){
-  let n=0,l=0;const {torso,head,hair,leg,arm}=CROWD;
-  for(const p of peds){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;
+function drawPeds(){drawCrowd(CROWD,peds);}
+// write everyone in list (things with a .man) who's visible into crowd C's instances
+function drawCrowd(C,list){
+  let n=0,l=0;const {torso,head,hair,leg,arm}=C;
+  for(const p of list){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;
     torso.setMatrixAt(n,M);torso.setColorAt(n,cs);head.setMatrixAt(n,M);head.setColorAt(n,ck);hair.setMatrixAt(n,M);hair.setColorAt(n,ch);n++;
     // limbs swing from the hip and shoulder: person matrix x joint position x rotation
     const limb=(o,x,y,a,col)=>{o.setMatrixAt(l,_pm.makeRotationX(a.rotation.x).setPosition(x,y,0).premultiply(M));o.setColorAt(l,col);};
@@ -166,7 +170,7 @@ function updatePeds(dt,F){
     }
     const dec=Math.exp(-dt*1.5);p.offx*=dec;p.offz*=dec;p.vy-=20*dt;p.hy=Math.max(0,p.hy+p.vy*dt);if(p.hy===0)p.vy=0;
     x+=p.offx;z+=p.offz;
-    p.man.g.position.set(x,groundY(x,z)+p.hy,z);p.man.g.rotation.y=h;
+    p.man.g.position.set(x,(p.tw?p.tw.y:groundY(x,z))+p.hy,z);p.man.g.rotation.y=h;
     animPerson(p.man,spd,dt);
     if(Math.hypot(x-F.x,z-F.z)>190)p.ok=false;
   }

@@ -10,8 +10,8 @@
 // on it and bump into it). It's laid out in its own frame: u along the berth (the way a docked ship points) and v out
 // to sea from the shore line; Port Amber's is the same layout turned round (so the ships' loop closes: southbound
 // east of the terminals, northbound west of them).
-const SAIL={loop:720,cross:270,dwell:90};
-const TERM_X=400,TERM_U=45,BERTH_V=55.5;  // the terminal's middle, half its width, and its sea edge (v)
+const SAIL={loop:720,cross:240,dwell:120};
+const TERM_X=400,TERM_U=45,BERTH_V=55.5,STAIR_V0=42.6,STAIR_V1=53.6;  // (the boarding stairs run from v STAIR_V0 up to STAIR_V1)  // the terminal's middle, half its width, and its sea edge (v)
 const TERMS=[{name:'Pocket City',dest:'Port Amber',x:TERM_X,z0:COAST_Z+12,s:1},  // (from Pocket City's promenade sea wall)
              {name:'Port Amber',dest:'Pocket City',x:TERM_X,z0:FAR_Z,s:-1}];     // (from Port Amber's quay edge)
 for(const T of TERMS){Object.assign(T,{raised:[],boxes:[],lamps:[],built:false,meshes:[],board:''});
@@ -60,12 +60,20 @@ function buildTerminal(T){
   for(let u=-TERM_U+1;u<=TERM_U-1;u+=11)for(const v of [4,16,28,40,52])box(P,u,-4,v,0.7,3.7,0.7,0x8a8478);
   for(let u=-TERM_U+0.75;u<=TERM_U;u+=1.5){box(P,u,0.2,0.6,0.28,0.85,0.28,DARK);solid(u-0.14,0.46,u+0.14,0.74,1.1);}
   rail(-TERM_U,1.2,-TERM_U,BERTH_V);rail(TERM_U,1.2,TERM_U,BERTH_V);
-  // the berth: the edge rail with a gate at the gangway (u 0), mooring bollards, the gangway's canopy
-  rail(-TERM_U,BERTH_V-0.3,-3.5,BERTH_V-0.3);rail(3.5,BERTH_V-0.3,TERM_U,BERTH_V-0.3);
-  box(P,0,0.2,BERTH_V-0.3,7,1.2,0.12,0xe8b830);solid(-3.5,BERTH_V-0.5,3.5,BERTH_V-0.1,1.4);  // the gate (shut until a ship is in)
+  // the berth: the edge rail, mooring bollards, and the boarding stairs up to a landing level with a ship's deck, with
+  // the yellow gate at its sea end (where the ship's gangway door comes) under a blue canopy
+  rail(-TERM_U,BERTH_V-0.3,TERM_U,BERTH_V-0.3);
   for(let u=-40;u<=40;u+=16)if(Math.abs(u)>6)box(P,u,0.2,BERTH_V-1.3,0.6,0.55,0.6,0x2a2d33);
-  for(const s of [-1,1]){box(P,s*3.3,0.2,45,0.2,3.3,0.2,DARK);box(P,s*3.3,0.2,BERTH_V-0.9,0.2,3.3,0.2,DARK);solid(s*3.3-0.15,44.85,s*3.3+0.15,45.15,3.5);}
-  box(P,0,3.5,50,7.4,0.22,11.6,0x2f5bb8);under(-3.7,44.2,3.7,BERTH_V,3.5,0x24489a);box(G,0,3.3,50,0.6,0.1,8,0xfff1c4);light(0,3.2,50,8,0.4);
+  const SY=SHIP_DECK.y,n=Math.round((SY-0.2)/0.19);
+  for(let i=0;i<n;i++){const a=STAIR_V0+(STAIR_V1-STAIR_V0)*i/n,b=STAIR_V0+(STAIR_V1-STAIR_V0)*(i+1)/n;box(P,0,0.2,(a+b)/2,3.2,(SY-0.2)*(i+1)/n,b-a,i&1?0xd8d2c4:0xc9c3b6);}
+  {const [x0,z0,x1,z1]=rect(-1.6,STAIR_V0,1.6,STAIR_V1);T.raised.push({x0,z0,x1,z1,ax:'z',b:W(0,STAIR_V0)[1],t:W(0,STAIR_V1)[1],y0:0.2,y1:SY,n});}
+  box(P,0,0.2,(STAIR_V1+BERTH_V)/2,3.2,SY-0.2,BERTH_V-STAIR_V1,0xc9c3b6);flat(-1.6,STAIR_V1,1.6,BERTH_V,SY);solid(-1.6,STAIR_V1,1.6,BERTH_V,SY-0.4,0);  // the landing (a solid tower)
+  for(const s of [-1,1]){const [x0,z0]=W(s*1.65,STAIR_V0),[x1,z1]=W(s*1.65,STAIR_V1);beam(P,[x0,1.15,z0],[x1,SY+1,z1],0.08,WHITE);
+    box(P,s*1.65,SY,(STAIR_V1+BERTH_V)/2,0.1,1.1,BERTH_V-STAIR_V1,WHITE);solid(s*1.65-0.1,STAIR_V1,s*1.65+0.1,BERTH_V,SY+1.3,SY-0.2);
+    box(P,s*2.1,0.2,STAIR_V1+0.2,0.2,SY+2.6,0.2,DARK);box(P,s*2.1,0.2,BERTH_V-0.3,0.2,SY+2.6,0.2,DARK);}
+  box(P,0,SY,BERTH_V-0.15,3.2,1.2,0.12,0xe8b830);solid(-1.6,BERTH_V-0.3,1.6,BERTH_V,SY+1.3,SY-0.2);  // the gate (you board with E)
+  box(P,0,SY+2.8,(STAIR_V1+BERTH_V)/2,4.8,0.22,BERTH_V-STAIR_V1+1.2,0x2f5bb8);under(-2.4,STAIR_V1-0.6,2.4,BERTH_V+0.6,SY+2.8,0x24489a);
+  box(G,0,SY+2.65,(STAIR_V1+BERTH_V)/2,0.5,0.1,1.2,0xfff1c4);light(0,SY+2.5,(STAIR_V1+BERTH_V)/2,7,0.35);
   for(const u of [-40,-22,22,40])lampPost(u,47);for(const u of [-40,40])lampPost(u,3);
 
   /* the terminal hall: glass walls with two doorways each side, a roof with three white sails on it */
@@ -110,7 +118,7 @@ function buildTerminal(T){
 // the board's text: where to, when it leaves, and whether the ship is in
 function termBoard(T){
   const t=sailNow(),dep=nextSailing(t),docked=dep-t<=SAIL.dwell;
-  const lines=['CRUISES TO '+T.dest.toUpperCase(),'Next sailing  '+clockStr(dep),docked?'Now boarding at the gate':'Ship due in  '+clockStr(dep-SAIL.dwell),'Crossing about 4 h 30'];
+  const lines=['CRUISES TO '+T.dest.toUpperCase(),'Next sailing  '+clockStr(dep),docked?'Now boarding at the gate':'Ship due in  '+clockStr(dep-SAIL.dwell),'Crossing about 4 hours'];
   const key=lines.join('|');if(key===T.board)return;T.board=key;
   const g=T.cv.getContext('2d');g.fillStyle='#14233f';g.fillRect(0,0,512,256);g.fillStyle='#24489a';g.fillRect(0,0,512,62);
   g.font='bold 34px sans-serif';g.textAlign='center';g.fillStyle='#ffd34a';g.fillText(lines[0],256,44);
@@ -144,7 +152,7 @@ function terminalShore(k){
 // the berth (SHIP_RUN m), a quarter turn of radius SHIP_R out to sea, straight across, and the mirror image in at the
 // other end, alongside the berth with the gangway at its gate. Along it the ship speeds up and slows down evenly
 // (SHIP_ACC) and cruises at whatever speed makes the crossing take exactly SAIL.cross.
-const SHIP_HW=10.5,SHIP_HL=65,SHIP_V=BERTH_V+0.4+SHIP_HW,SHIP_R=180,SHIP_RUN=80,SHIP_ACC=0.25;
+const SHIP_HW=10.5,SHIP_HL=65,SHIP_V=BERTH_V+0.4+SHIP_HW,SHIP_R=180,SHIP_RUN=80,SHIP_ACC=0.35;
 const SHIP_DECK={y:6.2};  // the main deck's height (each ship's S.int has its decks, walls and ceilings, in its own frame)
 const SHIPS=[{name:'Amber Star',funnel:0xe8892b,off:0},{name:'Pocket Pearl',funnel:0x1aa6a6,off:SAIL.loop/2}];
 // the hull's outline seen from above (model frame): square stern, straight sides, a pointed bow
@@ -192,8 +200,8 @@ function shipDecks(P,G,GL,boxes,surfs,ceils,lamps,r,man,funnel){
   // the restaurant: tables with diners, a waiter
   carpet(-W2,-35,W2,-6,A,0x8a3a3a);
   for(const x of [-4.4,4.4])for(const z of [-31,-26,-21,-16,-11]){table(x,A,z,1.4,1.4);
-    for(const s of [-1,1]){P.box(x+s*1.05,A,z,0.5,0.45,0.5,0x6b4a2f);P.box(x+s*1.3,A+0.45,z,0.08,0.6,0.5,0x6b4a2f);if(r()<0.6)man(x+s*1.05,A,z,-s,0,'sit',false,0.45);}}
-  man(0.4,A,-20,0,1,'stand',true);for(const z of [-28,-14])light(0,B-0.12,z);
+    for(const s of [-1,1]){P.box(x+s*1.05,A,z,0.5,0.45,0.5,0x6b4a2f);P.box(x+s*1.3,A+0.45,z,0.08,0.6,0.5,0x6b4a2f);}}
+  man(2,A,-18.5,0,1,'stand',true);for(const z of [-28,-14])light(0,B-0.12,z);
   // the lobby: the grand staircase up to deck B, reception, plants
   carpet(-W2,-6,W2,12,A,0x2f4f7f);stairs(-1.6,1.6,11,1,A,B,0xe8e0d0);
   solid(5.8,A,4.5,1.2,1.1,5,0x8a5a3a);man(6.9,A,4.5,-1,0,'stand',true);G.box(7.3,A+1.6,4.5,0.06,0.6,3,0xfff1c4);
@@ -201,12 +209,12 @@ function shipDecks(P,G,GL,boxes,surfs,ceils,lamps,r,man,funnel){
   light(-4,B-0.12,4);light(4,B-0.12,-2);
   // the café: a counter and tables
   carpet(-W2,12,W2,32,A,0x6b4a2f);solid(-6,A,21,1.2,1.1,10,0xd8cdb8);man(-7,A,19,1,0,'stand',true);G.box(-7.3,A+1.6,21,0.06,0.7,4,0xe8b27a);
-  for(const x of [1,4.6])for(const z of [15,20,25,29]){table(x,A,z,1,1);for(const s of [-1,1])if(r()<0.5)man(x+s*0.95,A,z,-s,0,'sit',false,0.45);}
+  for(const x of [1,4.6])for(const z of [15,20,25,29]){table(x,A,z,1,1);for(const s of [-1,1])P.box(x+s*0.95,A,z,0.45,0.45,0.45,0x6b4a2f);}
   light(0,B-0.12,17);light(0,B-0.12,27);
   // the gift shop: shelves of colourful things, a counter and its clerk
   carpet(-W2,32,W2,50,A,0x3f6f5a);
   for(const s of [-1,1]){solid(s*6.8,A,41,0.9,1.8,14,0xd8cdb8);for(let z=35;z<=47;z+=1.2)for(const y of [0.5,1.1])P.box(s*6.3,A+y,z,0.2,0.35,0.6,pick(AWN.concat(SHIRTS),r));}
-  solid(3.6,A,46.5,3,1,1,0x8a5a3a);man(3.6,A,47.6,0,-1,'stand',true);man(-2.5,A,40,-1,0,'stand');light(0,B-0.12,41);
+  solid(3.6,A,46.5,3,1,1,0x8a5a3a);man(3.6,A,47.6,0,-1,'stand',true);light(0,B-0.12,41);
 
   /* deck B */
   for(const [x0,z0,x1,z1] of [[-W2,-35,W2,1],[-W2,11,W2,50],[-W2,1,-1.6,11],[1.6,1,W2,11]])slab(x0,z0,x1,z1,B,0xd8d2c4,false);
@@ -217,14 +225,14 @@ function shipDecks(P,G,GL,boxes,surfs,ceils,lamps,r,man,funnel){
   // the cinema lounge: a screen and rows of seats
   wall('x',-14,-W2,W2,B,3,[[-1.5,1.5]],false,PAN);carpet(-W2,-33,W2,-14,B,0x3a2f5a);G.box(0,B+0.7,-32.7,9,2.2,0.08,0x9fd0ff);
   for(const z of [-28,-25,-22,-19]){for(const s of [-1,1]){const x0=s*1,x1=s*6.6;P.box((x0+x1)/2,B,z,Math.abs(x1-x0),0.45,0.8,0x8a3a3a);P.box((x0+x1)/2,B+0.45,z+0.35,Math.abs(x1-x0),0.55,0.12,0x8a3a3a);
-    boxes.push([Math.min(x0,x1),z-0.45,Math.max(x0,x1),z+0.45,B+1,B-0.1]);for(let x=1.5;x<6.4;x+=1.1)if(r()<0.4)man(s*x,B,z-0.05,0,-1,'sit',false,0.45);}}
+    boxes.push([Math.min(x0,x1),z-0.45,Math.max(x0,x1),z+0.45,B+1,B-0.1]);}}
   light(0,C-0.12,-24);
   // cabins either side of the corridor (forward and aft of the gallery round the stairwell), each with its door open
   carpet(-2.2,-14,2.2,33,B,0x7a2f3f);carpet(-W2,-1,W2,13,B,0x7a2f3f);
   const cabins=(z0,z1,n)=>{for(const s of [-1,1]){const L=(z1-z0)/n,gaps=[];
     for(let i=0;i<n;i++){const za=z0+i*L,zm=za+L/2;gaps.push([zm-0.6,zm+0.6]);if(i)wall('x',za,s>0?2.2:-W2,s>0?W2:-2.2,B,3,[],false,PAN);
       carpet(s>0?2.3:-W2,za,s>0?W2:-2.3,za+L,B+0.01,0x5a7f9a);solid(s*5.9,B,zm,2.6,0.55,2.2,0xf4f1ea);P.box(s*7.05,B+0.55,zm,0.5,0.3,1.8,0xffffff);
-      solid(s*3,B,za+0.5,0.8,0.7,0.6,0x8a5a3a);if(r()<0.35)man(s*5.2,B,zm,-s,0,'sit',false,0.55);lamps.push([s*4.8,C-0.3,zm,6,0.25]);G.box(s*4.8,C-0.17,zm,0.6,0.05,0.6,0xffffff);}
+      solid(s*3,B,za+0.5,0.8,0.7,0.6,0x8a5a3a);lamps.push([s*4.8,C-0.3,zm,6,0.25]);G.box(s*4.8,C-0.17,zm,0.6,0.05,0.6,0xffffff);}
     wall('z',s*2.2,z0,z1,B,3,gaps,false,PAN);}};
   cabins(-14,-1,3);cabins(13,33,5);
   for(const s of [-1,1]){wall('x',-1,s>0?2.2:-W2,s>0?W2:-2.2,B,3,[],false,PAN);wall('x',13,s>0?2.2:-W2,s>0?W2:-2.2,B,3,[],false,PAN);}
@@ -242,13 +250,13 @@ function shipDecks(P,G,GL,boxes,surfs,ceils,lamps,r,man,funnel){
   solid(0,C,24,6,10.6,9,funnel);P.box(0,C+10.6,24,6.1,1.2,9.1,0x222222);  // the funnel
   for(const [x,z] of [[-5.8,2.5],[5.8,2.5],[-5.8,5],[5.8,5],[-5.8,30],[5.8,30],[-5.8,33],[-5.8,36],[-5.8,39],[-5.8,42]]){
     P.box(x,C,z,1,0.35,1.8,0xf4f1ea);P.box(x+(x<0?-0.4:0.4),C+0.35,z,0.15,0.6,1.8,0xf4f1ea);boxes.push([x-0.5,z-0.9,x+0.5,z+0.9,C+0.8,C-0.1]);
-    if(r()<0.55)man(x,C,z,x<0?1:-1,0,'sit',false,0.35);}
-  for(let i=0;i<4;i++)man(-4.5+i*2.5+r(),C,6.6,0,1,'stand');lamps.push([0,C+4,10,14,0.4],[0,C+4,40,14,0.4]);
+    }
+  lamps.push([0,C+4,10,14,0.4],[0,C+4,40,14,0.4]);
   wall('z',-6.5,-31,0,C,3,[],true);wall('z',6.5,-31,0,C,3,[],true);wall('x',-31,-6.5,6.5,C,3,[],true);wall('x',0,-6.5,6.5,C,3,[[-1.5,1.5]],true);
   carpet(-6.5,-31,6.5,0,C,0x2f4f7f);ceil(-6.5,-31,6.5,0,C+3);P.box(0,C+3,-15.5,13.4,0.12,31.4,0xdcdad4);
   solid(0,C,-29.3,8,1.1,1.2,0x8a5a3a);man(0,C,-30.3,0,1,'stand',true);  // the bar, under the bridge
   for(const [x,z] of [[-3.8,-23],[3.8,-23],[-3.8,-15],[3.8,-15],[-3.8,-7],[3.8,-7]]){table(x,C,z,1.2,1.2,0x8a5a3a);
-    for(const s of [-1,1]){solid(x+s*1.3,C,z,0.8,0.45,1.4,0x2f6f9e);if(r()<0.5)man(x+s*1.3,C,z,-s,0,'sit',false,0.45);}}
+    for(const s of [-1,1])solid(x+s*1.3,C,z,0.8,0.45,1.4,0x2f6f9e);}
   light(0,C+3,-24);light(0,C+3,-10);
 }
 function buildShipModel(funnel,seed){
@@ -280,11 +288,7 @@ function buildShipModel(funnel,seed){
   // deck lamps (lit at night through the night-light slots, moved with the ship)
   for(const z of [-45,-20,10,40,58])lamps.push([0,DY+5,z]);for(const z of [-15,15,45])for(const s of [-1,1])lamps.push([s*9,DY+2.8,z]);
   for(const l of lamps)if(l.length===3)G.box(l[0],l[1],l[2],0.5,0.15,0.5,0xfff1c4);  // (the deck lamps' heads; indoor lights have their own fittings)
-  // passengers and crew outside: in the deck chairs, on the bow benches, at the rails, on the bridge
-  for(const x of [-7,-4,-1,2,5])for(const z of [55,59])if(r()<0.5){man(x+0.5,DY,z+0.1,0,-1,'sit',false,0.35);boxes.push([x+0.1,z-0.5,x+0.9,z+0.5,DY+1.8,DY-1]);}
-  for(const s of [-1,1])for(const z of [-44,-40])if(r()<0.6)man(s*5,DY,z,-s,0,'sit',false,0.5);
-  for(const s of [-1,1])for(let z=-30;z<=46;z+=6+r()*5){if(s<0&&Math.abs(z)<6||r()<0.35)continue;man(s*9.4,DY,z,s,0,'lean');boxes.push([s*9.4-0.4,z-0.4,s*9.4+0.4,z+0.4,DY+1.8,DY-1]);}
-  for(let i=0;i<3;i++){const x=(r()-0.5)*6,z=-50-r()*6;man(x,DY,z,0,-1,'stand');boxes.push([x-0.4,z-0.4,x+0.4,z+0.4,DY+1.8,DY-1]);}
+  // the crew on the bridge (passengers are real people who move: see 'passengers aboard')
   man(0,TOP,-31.6,0,-1,'stand',true);man(4,TOP,-31.6,0,-1,'stand',true);
   return {P,G,GL,boxes,surfs,ceils,lamps};
 }
@@ -330,7 +334,7 @@ function buildShips(){
     const wm=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,opacity:0}),wake=new THREE.Mesh(new THREE.PlaneGeometry(30,150),wm);
     wake.rotation.x=-Math.PI/2;wake.position.set(0,SEA_Y+0.04,SHIP_HL+70);
     g.add(pm,gm,glm,wake);scene.add(g);
-    Object.assign(S,{g,wake,int:{surfs:m.surfs,boxes:m.boxes,ceils:m.ceils,ceil:1e9},lampsLocal:m.lamps,x:0,z:0,h:0,v:0,dock:null,raised:[],boxes:[],lamps:[],built:true,near:()=>false,wasDock:null});
+    Object.assign(S,{g,wake,pax:[],paxKey:null,int:{surfs:m.surfs,boxes:m.boxes,ceils:m.ceils,ceil:1e9},lampsLocal:m.lamps,x:0,z:0,h:0,v:0,dock:null,raised:[],boxes:[],lamps:[],built:true,near:()=>false,wasDock:null});
     STRUCTS.push(S);}  // (only for its night lights)
 }
 // a ship's horn: two long, deep blasts, heard a long way off
@@ -344,8 +348,8 @@ function updateShips(dt){
   if(!SHIPS[0].g)buildShips();
   const cx=camera.position.x,cz=camera.position.z;
   for(const S of SHIPS){shipAt(S,_sh);
-    if(S.wasDock&&!_sh.dock)shipHorn(S);S.wasDock=_sh.dock;  // casting off
-    Object.assign(S,{x:_sh.x,z:_sh.z,h:_sh.h,v:_sh.v,dock:_sh.dock,depart:_sh.depart,arrive:_sh.arrive,to:_sh.to});
+    if(S.wasDock&&!_sh.dock)shipHorn(S);  // casting off
+    Object.assign(S,{x:_sh.x,z:_sh.z,h:_sh.h,v:_sh.v,dock:_sh.dock,depart:_sh.depart,arrive:_sh.arrive,to:_sh.to});ticketRules(S);S.wasDock=_sh.dock;
     S.g.position.set(S.x,0,S.z);S.g.rotation.y=S.h;S.g.visible=Math.hypot(S.x-cx,S.z-cz)<1600;
     S.wake.material.opacity=clamp(S.v/12,0,1)*0.8;S.wake.visible=S.v>0.3;
     const c=Math.cos(S.h),s=Math.sin(S.h);S.lamps.length=0;
@@ -356,22 +360,32 @@ const shipToWorld=(S,lx,lz)=>[S.x+lx*Math.cos(S.h)+lz*Math.sin(S.h),S.z-lx*Math.
 
 /* ---- going aboard ---- */
 // a ship standing at the terminal you're at, with you by its gate
+// (at the gate on top of the boarding stairs, or at the foot of the stairs)
 function boardableShip(){
-  if(player.car||player.inside||player.deck||player.ship||player.y>1.5)return null;
-  for(const S of SHIPS){if(!S.dock)continue;const T=S.dock,gx=T.x,gz=T.z0+T.s*(BERTH_V-1.2);if(Math.hypot(player.x-gx,player.z-gz)<3.5)return S;}
+  if(player.car||player.inside||player.deck||player.ship)return null;
+  for(const S of SHIPS){if(!S.dock)continue;const T=S.dock,[tx,tz]=termPt(T,0,BERTH_V-1),[bx,bz]=termPt(T,0,STAIR_V0-1);
+    if(player.y>5&&Math.hypot(player.x-tx,player.z-tz)<2.5||player.y<1.5&&Math.hypot(player.x-bx,player.z-bz)<2.5)return S;}
   return null;}
 function boardShip(S){
   fadeSwap(()=>{const p=player;p.ship={S,lx:-SHIP_HW+2,lz:0,ly:SHIP_DECK.y,lh:-Math.PI/2,lastH:S.h,view:'in'};p.vy=0;
     const [x,z]=shipToWorld(S,p.ship.lx,p.ship.lz);p.x=x;p.z=z;p.y=SHIP_DECK.y;cam.yaw=S.h-Math.PI/2;cam.pitch=0.15;
     carThud(0.05);toast('Welcome aboard the '+S.name+' · sails for '+S.to.name+' at '+clockStr(S.depart)+' · V: see the whole ship');});}
 const nearGangway=()=>player.ship&&Math.abs(player.ship.ly-SHIP_DECK.y)<0.5&&Math.hypot(player.ship.lx+SHIP_HW-1,player.ship.lz)<4;
-// going ashore uses up your ticket
 function shipExit(){
   const P=player.ship,S=P.S;
   if(!S.dock){toast('The '+S.name+' is at sea: it docks at '+clockStr(S.arrive));return;}
   if(!nearGangway()){toast('Go ashore at the gangway: the yellow gate, port side, in the middle of the ship');return;}
-  fadeSwap(()=>{const T=S.dock,p=player;p.ship=null;p.ticket=null;p.x=T.x;p.z=T.z0+T.s*(BERTH_V-2.2);p.y=0.2;p.vy=0;p.h=Math.atan2(0,T.s);cam.yaw=p.h;
-    p.man.g.position.set(p.x,p.y,p.z);p.man.g.rotation.y=p.h;toast('Welcome to '+T.name);});}
+  goAshore(S,'Welcome to '+S.dock.name);}
+// off the ship onto the landing at the top of the terminal's boarding stairs, facing the shore
+function goAshore(S,msg){
+  const T=S.dock;fadeSwap(()=>{const p=player;p.ship=null;[p.x,p.z]=termPt(T,0,BERTH_V-1.4);p.y=SHIP_DECK.y;p.vy=0;p.h=Math.atan2(0,T.s);cam.yaw=p.h;
+    p.man.g.position.set(p.x,p.y,p.z);p.man.g.rotation.y=p.h;p.man.g.visible=true;toast(msg);});}
+// a ticket is good for one crossing: it's used up when you arrive. Still aboard without a new one when the ship's
+// about to sail back, the crew see you ashore
+function ticketRules(S){
+  if(!player.ship||player.ship.S!==S)return;
+  if(S.dock&&!S.wasDock){player.ticket=null;toast('Arrived in '+S.dock.name+'. All passengers ashore, please: this ship sails back at '+clockStr(S.depart));}
+  if(S.dock&&S.depart-sailNow()<15&&!validTicket(S)&&!fading)goAshore(S,'The crew saw you ashore: you need a new ticket to sail again');}
 // walking aboard: you keep your place in the ship's own frame; each frame walk() runs in that frame as if you were
 // indoors (the ship's S.int: its decks, stairs, walls and ceilings), then you're put back in the world where the ship now is
 function shipStep(dt,inp){
@@ -416,30 +430,146 @@ function noTicket(S){const tk=player.ticket;
 // When a ship comes in, its passengers walk off through the gate, through the hall and out onto the walkway or
 // quay, where they become ordinary shore walkers; while it's in, people walking past sometimes go in and board.
 // They're the crowd's people (js/people.js) with p.tw = {pts, i, x, z, end: 'board' | 'line', lk}: walk the points in turn.
+// someone from the crowd to play a part: an idle one, else whoever's furthest from you (if at least 40 m off)
+function spareCrowd(){let best=null,bd=40;for(const q of peds){if(q.tw||q.bus||q.cr)continue;if(!q.ok)return q;
+  const d=Math.hypot(q.man.g.position.x-player.x,q.man.g.position.z-player.z);if(d>bd){bd=d;best=q;}}return best;}
 const termLines=T=>T.s>0?[['prom',-5.5],['walk',-9]]:[['qedge',-6.4]];  // the shore lines outside (v)
 const termPt=(T,u,v)=>[T.x+T.s*u,T.z0+T.s*v];
-const termRoute=(T,du)=>[[0,BERTH_V+0.6],[du*0.5,BERTH_V-3],[du,38],[du,30],[du,10],[du,2]].map(([u,v])=>termPt(T,u,v));  // gate to the shore-side doors
+const termRoute=(T,du)=>[[0,BERTH_V-0.4],[0,STAIR_V1],[0,STAIR_V0-0.8],[du*0.5,39.5],[du,37.5],[du,30],[du,10],[du,2]].map(([u,v])=>termPt(T,u,v));  // the landing at the ship's side, down the stairs, to the shore-side doors
 function termPedStep(p,dt){
-  const w=p.tw,[tx,tz]=w.pts[w.i],dx=tx-w.x,dz=tz-w.z,d=Math.hypot(dx,dz),v=1.3;
+  const w=p.tw,[tx,tz]=w.pts[w.i],dx=tx-w.x,dz=tz-w.z,d=Math.hypot(dx,dz),v=w.end==='board'?1.5:1.3;  // (boarding, they hurry a little)
+  w.y=groundY(w.x,w.z,w.y??0.2);  // (up and down the boarding stairs)
   if(d<0.3){w.i++;if(w.i<w.pts.length)return [w.x,w.z,w.h||0,0];
-    if(w.end==='board'){p.ok=false;p.man.g.visible=false;p.tw=null;return null;}
+    if(w.end==='board'){p.ok=false;p.man.g.visible=false;p.tw=null;const S=SHIPS.find(s=>s.dock===w.T);  // aboard: one of the ship's passengers now
+      if(S&&S.paxKey!==null){const q=newPax(S,p.man.col);q.at=[SHIP_NAV.door[0],SHIP_NAV.door[1],SHIP_DECK.y];paxGoSeat(q);}return null;}
     const cx=Math.floor(w.x/CH),cz=Math.floor(w.z/CH),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,ln=SHORE_LINES[w.lk];  // out on the line: walk on along it
     Object.assign(p,{key:cx+','+cz,ox,oz,ln,lk:w.lk,s:w.x-ox,dir:R0()<0.5?-1:1,lat:0,latT:0,offx:0,offz:w.z-(oz+ln),tw:null});return [w.x,w.z,w.h||0,0];}
   w.x+=dx/d*Math.min(d,v*dt);w.z+=dz/d*Math.min(d,v*dt);w.h=Math.atan2(-dx,-dz);return [w.x,w.z,w.h,v];}
-function termArrival(T){
-  const p=peds.find(q=>!q.tw&&!q.bus&&!q.cr&&(!q.ok||Math.hypot(q.man.g.position.x-player.x,q.man.g.position.z-player.z)>110));if(!p)return;
+function termArrival(T,col){
+  const p=spareCrowd();if(!p)return;
+  if(col)p.man.col.forEach((c,i)=>c.copy(col[i]));  // (the same person who walked off the ship)
   const du=(R0()<0.5?-12:12)+(R0()-0.5)*1.6,[lk,vl]=pick(termLines(T),R0),pts=termRoute(T,du).concat([termPt(T,du+(R0()-0.5)*6,vl)]);
-  Object.assign(p,{ok:true,key:Math.floor(T.x/CH)+','+(T.s>0?COAST_CZ:FAR_CZ),tw:{pts,i:1,x:pts[0][0],z:pts[0][1],end:'line',lk},bus:null,cr:null,
+  Object.assign(p,{ok:true,key:Math.floor(T.x/CH)+','+(T.s>0?COAST_CZ:FAR_CZ),tw:{pts,i:1,x:pts[0][0],z:pts[0][1],y:SHIP_DECK.y,end:'line',lk,T},bus:null,cr:null,
     offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,crCool:4,busCool:30});p.man.g.visible=true;}
 function termBoarder(T){
-  const lks=termLines(T).map(l=>l[0]),row=T.s>0?COAST_CZ:FAR_CZ;
-  const c=peds.filter(q=>q.ok&&!q.tw&&!q.bus&&!q.cr&&q.ln!==null&&lks.includes(q.lk)&&Math.round(q.oz/CH-0.5)===row&&Math.abs(q.man.g.position.x-T.x)<60);if(!c.length)return;
-  const p=pick(c,R0),g=p.man.g.position,du=(R0()<0.5?-12:12)+(R0()-0.5)*1.6;
-  const pts=[[T.x+T.s*du,g.z]].concat(termRoute(T,du).reverse());
-  p.tw={pts,i:0,x:g.x,z:g.z,end:'board'};p.offx=p.offz=0;}
+  const lks=termLines(T).map(l=>l[0]),row=T.s>0?COAST_CZ:FAR_CZ,du=(R0()<0.5?-12:12)+(R0()-0.5)*1.6;
+  const c=peds.filter(q=>q.ok&&!q.tw&&!q.bus&&!q.cr&&q.ln!==null&&lks.includes(q.lk)&&Math.round(q.oz/CH-0.5)===row&&Math.abs(q.man.g.position.x-T.x)<32);
+  let p,x,z;if(c.length){p=pick(c,R0);x=p.man.g.position.x;z=p.man.g.position.z;}
+  else{  // nobody passing: someone from further along the seafront heads for the terminal
+    p=spareCrowd();if(!p)return;
+    [x,z]=termPt(T,(R0()<0.5?-1:1)*(18+R0()*12),pick(termLines(T),R0)[1]);
+    Object.assign(p,{ok:true,key:Math.floor(T.x/CH)+','+row,bus:null,cr:null,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,crCool:4,busCool:30});p.man.g.visible=true;}
+  const pts=[[T.x+T.s*du,z]].concat(termRoute(T,du).reverse());
+  p.tw={pts,i:0,x,z,y:0.2,end:'board',T};p.offx=p.offz=0;}
 // each frame, at a terminal near you with a ship in: people off, people on
 function termLife(T,dt){
   const S=SHIPS.find(s=>s.dock===T);if(!S){T.life=null;return;}
-  const since=SAIL.dwell-(S.depart-sailNow());if(!T.life||T.life.S!==S)T.life={S,arr:0,ca:0,cb:8};const L=T.life;
-  L.ca-=dt;if(since<75&&L.arr<12&&L.ca<=0){termArrival(T);L.arr++;L.ca=2+R0()*2.5;}
-  L.cb-=dt;if(since>12&&S.depart-sailNow()>8&&L.cb<=0){termBoarder(T);L.cb=3+R0()*4;}}
+  // (people getting off come from the ship's passengers: paxOff). New passengers head for the ship while it's in
+  const left=S.depart-sailNow(),since=SAIL.dwell-left;if(!T.life||T.life.S!==S)T.life={S,cb:2};const L=T.life;
+  L.cb-=dt;if(since>4&&left>65&&L.cb<=0&&S.pax.length<SHIP_PAX){termBoarder(T);L.cb=1.2+R0()*1.4;}}  // (leaving time to walk aboard)
+
+/* ---------- passengers aboard ---------- */
+// The ships' passengers are real people who move (the crew stay put, built into the ship). They walk a map of the
+// ship (SHIP_NAV: points on the decks joined where you can walk straight between them, through the doors and up
+// both staircases) between seats (SHIP_NAV.seats: deck chairs, restaurant and café chairs, the cinema, the cabins,
+// the lounge, places at the rails, the pool, the shop): sit or stand a while, then go somewhere else. When the ship
+// docks everyone walks to the gangway and off (onto the terminal's boarding stairs as one of the city's crowd, when
+// you're near), and new passengers come up the stairs and find a seat. They're drawn with their own instanced crowd
+// (SHIP_CROWD), in the ship's frame turned into the world each frame, and only simulated near you (shipLife).
+const SHIP_PAX=28;
+const SHIP_NAV=(()=>{
+  const A=SHIP_DECK.y,B=A+3.12,C=B+3.12,nodes=[],adj=[],seats=[],id={};
+  const N=(name,x,z,y)=>{id[name]=nodes.length;nodes.push([x,z,y]);adj.push([]);};
+  const E=(...names)=>{for(let i=1;i<names.length;i++){const a=id[names[i-1]],b=id[names[i]];if(a===undefined||b===undefined)throw new Error('nav '+names[i-1]+' '+names[i]);adj[a].push(b);adj[b].push(a);}};
+  const seat=(x,z,y,top,fx,fz,pose,node)=>seats.push({x,z,y,top,fx,fz,pose,node:id[node],who:null});
+  // deck A outside: the promenade both sides, the bow and the stern
+  const PZ=[-34,-29,-25,-20,-16,-11,-7,0,8,12,17,21,26,30,35,39,44,47,52];
+  for(const s of [-1,1]){for(const z of PZ)N('p'+s+z,s*9.1,z,A);E(...PZ.map(z=>'p'+s+z));}
+  N('bwl',-6,-38,A);N('bwc',0,-38,A);N('bwr',6,-38,A);N('bwt',0,-48,A);N('bbl',-3,-42,A);N('bbr',3,-42,A);
+  E('p-1-34','bwl','bwc','bwr','p1-34');E('bwc','bwt');E('bwc','bbl','bwt');E('bwc','bbr','bwt');
+  N('stl',-4,53.2,A);N('stc',0,53.2,A);N('str',4,53.2,A);E('p-152','stl','stc','str','p152');
+  // deck A inside: lobby (side doors, the grand staircase), restaurant forward, café and shop aft
+  N('dl',-6.3,-0.5,A);N('dr',6.3,-0.5,A);E('p-10','dl');E('p10','dr');
+  N('la',-4,-3.5,A);N('lb',4,-3.5,A);N('lc',-4.5,8,A);N('ld',4.5,8,A);N('sb',0,11.7,A);N('st',0,0.4,B);
+  E('dl','la','lb','dr');E('la','lc','sb');E('lb','ld','sb');E('sb','st');
+  const RZ=[-11,-16,-21,-26,-31];N('rd0',0,-5,A);N('rd1',0,-7.5,A);for(const z of RZ)N('r'+z,0,z,A);N('fd0',0,-34,A);N('fd1',0,-36.5,A);
+  E('la','rd0');E('lb','rd0');E('rd0','rd1',...RZ.map(z=>'r'+z),'fd0','fd1','bwc');
+  const CZ=[15,20,25,29];N('cd',0,13,A);for(const z of CZ)N('c'+z,-2.2,z,A);N('sd0',0,31.2,A);N('sd1',0,33,A);N('sh38',0,38,A);N('sh44',0,44,A);N('ad0',0,49,A);N('ad1',0,51.5,A);
+  E('sb','cd',...CZ.map(z=>'c'+z),'sd0','sd1','sh38','sh44','ad0','ad1','stc');
+  // deck B: the gallery round the stairwell, the corridors, cabins, the cinema, the aft stairs
+  N('ga',-4.5,0.4,B);N('gb',4.5,0.4,B);N('gc',-4.5,12,B);N('gd',4.5,12,B);N('ge',0,12.3,B);E('st','ga','gc','ge');E('st','gb','gd','ge');
+  const KF=[-3.17,-7.5,-11.83],KA=[15,19,23,27,31];for(const z of KF.concat(KA))N('k'+z,0,z,B);
+  E('st',...KF.map(z=>'k'+z));E('ge',...KA.map(z=>'k'+z));
+  for(const z of KF.concat(KA))for(const s of [-1,1]){N('cab'+s+z,s*3.8,z,B);E('k'+z,'cab'+s+z);seat(s*5.2,z,B,0.55,-s,0,'sit','cab'+s+z);}
+  N('ci0',0,-13,B);N('ci1',0,-15.5,B);const NZ=[-19,-22,-25,-28];for(const z of NZ)N('cn'+z,0,z+0.6,B);E('k-11.83','ci0','ci1',...NZ.map(z=>'cn'+z));
+  for(const z of NZ)for(const s of [-1,1])for(let k=0;k<5;k++)seat(s*(1.5+1.1*k),z,B,0.45,0,-1,'sit','cn'+z);
+  N('ah',0,34.2,B);N('sb2',4.2,34.4,B);N('st2',4.2,45.8,C);E('k31','ah','sb2','st2');
+  // deck C: round the sun deck, the observation lounge
+  const UP=[1.5,2.5,5,12,20,30,33,36,39,42,45.8],US=[1.5,2.5,5,12,20,30,33,40,45.8];
+  for(const z of UP)N('up'+z,-6.85,z,C);for(const z of US)N('us'+z,6.85,z,C);E(...UP.map(z=>'up'+z));E(...US.map(z=>'us'+z));
+  E('up45.8','st2','us45.8');N('uc',0,1.5,C);E('up1.5','uc','us1.5');
+  const LZ=[-7,-15,-23];N('lo0',0,-0.8,C);for(const z of LZ)N('lo'+z,0,z,C);N('lo-27',0,-27,C);E('uc','lo0',...LZ.map(z=>'lo'+z),'lo-27');
+  // seats and places to stand
+  for(const x of [-7,-4,-1,2,5])for(const z of [55,59])seat(x+0.5,z+0.1,A,0.35,0,-1,'sit',x<-2?'stl':x<2?'stc':'str');
+  for(const s of [-1,1])for(const z of [-44,-40])seat(s*5,z,A,0.5,-s,0,'sit',s<0?'bbl':'bbr');
+  for(const s of [-1,1])for(const z of [-29,-20,-11,12,21,30,39,47])seat(s*9.6,z,A,0,s,0,'lean','p'+s+z);
+  for(const z of RZ)for(const t of [-4.4,4.4])for(const s of [-1,1])seat(t+s*1.05,z,A,0.45,-s,0,'sit','r'+z);
+  for(const z of CZ)for(const t of [1,4.6])for(const s of [-1,1])seat(t+s*0.95,z,A,0.45,-s,0,'sit','c'+z);
+  for(const z of [37,41,45])seat(-5.6,z,A,0,-1,0,'stand',z<41?'sh38':'sh44');for(const z of [37,41])seat(5.6,z,A,0,1,0,'stand','sh38');
+  for(const z of LZ)for(const [x,f] of [[-5.1,1],[-2.5,-1],[2.5,1],[5.1,-1]])seat(x,z,C,0.45,f,0,'sit','lo'+z);
+  for(const [x,z] of [[-5.8,2.5],[-5.8,5],[-5.8,30],[-5.8,33],[-5.8,36],[-5.8,39],[-5.8,42]])seat(x,z,C,0.35,1,0,'sit','up'+z);
+  for(const [x,z] of [[5.8,2.5],[5.8,5],[5.8,30],[5.8,33]])seat(x,z,C,0.35,-1,0,'sit','us'+z);
+  for(const x of [-4.5,-2,0.5,3])seat(x,6.6,C,0,0,1,'stand','uc');
+  return {nodes,adj,seats,gang:id['p-10'],door:[-10.4,0]};
+})();
+// the shortest way between two points of the map (it's small: a breadth-first search is plenty)
+function navPath(a,b){
+  const prev=new Array(SHIP_NAV.nodes.length).fill(-1),q=[a];prev[a]=a;
+  while(q.length){const n=q.shift();if(n===b)break;for(const m of SHIP_NAV.adj[n])if(prev[m]<0){prev[m]=n;q.push(m);}}
+  if(prev[b]<0)return [b];const out=[];for(let n=b;n!==a;n=prev[n])out.push(n);out.push(a);return out.reverse();}
+let SHIP_CROWD=null;  // (made on first use: js/people.js loads after this file)
+// a new passenger: q.at = where they are ([x, z, y] in the ship's frame), q.route = points still to walk to
+function newPax(S,col){
+  const man=makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0));if(col)man.col=col.map(c=>c.clone());
+  const q={S,man,at:[0,0,SHIP_DECK.y],h:0,route:[],seat:null,mode:'go',t:0,node:SHIP_NAV.gang,v:1.05+R0()*0.35};S.pax.push(q);return q;}
+// send a passenger to a free seat (or, leaving, to the gangway): along the map from their node, then to the seat
+function paxGoSeat(q){
+  const free=SHIP_NAV.seats.filter(s=>!s.who);if(!free.length){q.mode='sit';q.t=20;return;}
+  const s=pick(free,R0);if(q.seat)q.seat.who=null;q.seat=s;s.who=q;
+  q.route=navPath(q.node,s.node).map(n=>SHIP_NAV.nodes[n]).concat([[s.x,s.z,s.y]]);q.node=s.node;q.mode='go';}
+function paxLeave(q){if(q.seat){q.seat.who=null;q.seat=null;}q.mode='leave';
+  const [dx,dz]=SHIP_NAV.door;q.route=navPath(q.node,SHIP_NAV.gang).map(n=>SHIP_NAV.nodes[n]).concat([[dx,dz,SHIP_DECK.y]]);q.node=SHIP_NAV.gang;}
+// put a passenger straight into a seat (when the ship's people are made up as you arrive)
+function paxSeat(q){const free=SHIP_NAV.seats.filter(s=>!s.who);if(!free.length)return;const s=pick(free,R0);
+  s.who=q;q.seat=s;q.node=s.node;q.at=[s.x,s.z,s.y];q.mode='sit';q.t=R0()*60;q.h=Math.atan2(-s.fx,-s.fz);}
+function paxStep(q,dt){
+  const m=q.man;
+  if(q.mode==='sit'){q.t-=dt;if(q.t<=0&&!q.S.dock)paxGoSeat(q);return;}
+  if(!q.route.length){if(q.mode==='leave'){paxOff(q);return;}q.mode='sit';q.t=40+R0()*80;const s=q.seat;if(s){q.at=[s.x,s.z,s.y];q.h=Math.atan2(-s.fx,-s.fz);}return;}
+  const [tx,tz,ty]=q.route[0],dx=tx-q.at[0],dz=tz-q.at[1],d=Math.hypot(dx,dz),st=q.v*dt;
+  if(d<=st){q.at=[tx,tz,ty];q.route.shift();return;}
+  q.at[0]+=dx/d*st;q.at[1]+=dz/d*st;q.at[2]+=(ty-q.at[2])*Math.min(1,st/d);q.h=Math.atan2(-dx,-dz);
+  animPerson(m,q.v,dt);}
+// off the ship at the gangway: onto the terminal's landing as one of the city's crowd (if one's free), else gone
+function paxOff(q){const S=q.S;if(!S.dock){paxGoSeat(q);return;}  // (too late: the ship's sailed, so back to a seat)
+  const i=S.pax.indexOf(q);if(i>=0)S.pax.splice(i,1);const T=S.dock;if(T)termArrival(T,q.man.col);}
+// each frame, for a ship near you: people get on and off, sit, get up and wander, and are drawn
+const _paxList=[];
+function shipLife(dt){
+  _paxList.length=0;
+  for(const S of SHIPS){
+    const near=S.g.visible&&Math.min(Math.hypot(S.x-camera.position.x,S.z-camera.position.z),Math.hypot(S.x-player.x,S.z-player.z))<260;
+    if(!near){if(S.pax.length){for(const s of SHIP_NAV.seats)if(s.who&&s.who.S===S)s.who=null;S.pax.length=0;}S.paxKey=null;continue;}
+    // made up fresh when you come near: at sea a full ship; at a terminal, those still getting off and those already on
+    const key=S.dock?'d'+Math.round(S.depart):'s';
+    if(S.paxKey===null){S.paxKey=key;const since=S.dock?SAIL.dwell-(S.depart-sailNow()):0;
+      const on=S.dock?Math.round(SHIP_PAX*clamp((since-50)/60,0,1)):SHIP_PAX,off=S.dock?Math.round(SHIP_PAX*clamp(1-since/70,0,1)):0;
+      for(let i=0;i<on;i++)paxSeat(newPax(S));for(let i=0;i<off;i++){const q=newPax(S);paxSeat(q);paxLeave(q);}}
+    else if(key!==S.paxKey){S.paxKey=key;if(S.dock)for(const q of S.pax)paxLeave(q);}  // docked: everyone off
+    for(const q of S.pax.slice())paxStep(q,dt);
+    const c=Math.cos(S.h),s=Math.sin(S.h);
+    for(const q of S.pax){const m=q.man,[lx,lz,ly]=q.at,sit=q.mode==='sit'&&q.seat;
+      m.g.position.set(S.x+lx*c+lz*s,sit&&q.seat.pose==='sit'?ly+q.seat.top-0.75:ly,S.z-lx*s+lz*c);m.g.rotation.y=q.h+S.h;m.g.visible=true;
+      if(sit){const sp=q.seat.pose;m.legL.rotation.x=m.legR.rotation.x=sp==='sit'?1.45:0;m.armL.rotation.x=m.armR.rotation.x=sp==='sit'?0.35:sp==='lean'?1.35:0;}
+      _paxList.push(q);}}
+  if(!SHIP_CROWD)SHIP_CROWD=makeCrowd(64);drawCrowd(SHIP_CROWD,_paxList.length>64?_paxList.slice(0,64):_paxList);}
