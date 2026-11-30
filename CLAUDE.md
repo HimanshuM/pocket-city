@@ -84,6 +84,8 @@ When you change something visual or behavioural, verify it actually works. Don't
 - With `wall` set, the faces get facade UVs. `wall` is `true` (classic) or a style name from `FACADES` in `js/textures.js`: `'classic'`, `'glass'`, `'brick'`, `'ribbon'`, `'deco'`, `'house'`. Every tile is 4 × 4 window bays; one bay is 4 m wide × 3.5 m tall, so a floor is 3.5 m.
 - All styles live in one **facade atlas** image (4 × 2 tiles, 2 slots free) plus a matching night-window image, so a chunk still has a single building mesh whatever styles it uses. The style travels in the UV as `u + style × 64`, and a small shader patch on `facadeMat` (`onBeforeCompile`) turns it into the right tile. To add a style: add a name to `FACADES` and a painter in `makeFacade`. Keep walls light-coloured in the painter, because the building colour tints them.
 
+**Raised areas outdoors:** steps and platforms you walk up onto are registered with `raised(k, lx, lz, hx, hz, y)` (top at y) into `ch.raised`, and `groundY` returns the highest one under a point, so people, cars and tyre marks sit on them. Cars would climb them too, so keep cars off with `bollard(k, lx, lz)` posts about 1.5 m apart (people fit between them, cars don't). City Hall's portico steps use both.
+
 **Collision:**
 - Every solid thing in a chunk is registered with `solid(k, lx, lz, halfX, halfZ, height)`, which stores `[minX, minZ, maxX, maxZ, height]` in world coordinates in `chunk.boxes`.
 - Anything you add that should block the player or cars, or stop the camera from going through it, needs a `solid(...)` call.

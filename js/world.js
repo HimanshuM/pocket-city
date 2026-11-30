@@ -2,9 +2,17 @@
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
-// raised (0.2) on blocks and pavements, 0 on roads; in a parkway, the grass also covers the removed streets (pwCover)
+// raised (0.2) on blocks and pavements, 0 on roads; in a parkway, the grass also covers the removed streets (pwCover);
+// plus any raised areas a block registered (steps, platforms: ch.raised), where the highest one counts
 const groundY=(x,z)=>{if(z>COAST_Z)return coastY(x,z);const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,c=pwCover(cx,cz);
-  if(c)return lx>c[0]&&lx<c[1]&&lz>c[2]&&lz<c[3]?0.2:0;return(Math.abs(lx)<LOT&&Math.abs(lz)<LOT)?0.2:0;};
+  let g=c?(lx>c[0]&&lx<c[1]&&lz>c[2]&&lz<c[3]?0.2:0):(Math.abs(lx)<LOT&&Math.abs(lz)<LOT)?0.2:0;
+  const ch=chunks.get(cx+','+cz);if(ch&&ch.raised.length)for(const s of ch.raised)if(x>s[0]&&x<s[2]&&z>s[1]&&z<s[3]&&s[4]>g)g=s[4];
+  return g;};
+// a raised area you walk up onto (a step, a platform): its top is at y. Walking lifts you onto it; cars should be
+// kept off with something solid (bollards), since they'd only climb it too
+function raised(k,lx,lz,hx,hz,y){k.raised.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,y]);}
+// a short post that stops cars but not people (put them about 1.5 m apart)
+function bollard(k,lx,lz){k.P.box(lx,0.2,lz,0.28,0.85,0.28,0x6b6f7a);k.P.box(lx,1.05,lz,0.34,0.08,0.34,0x3e444c);solid(k,lx,lz,0.14,0.14,1.1);}
 function solid(k,lx,lz,hx,hz,h){k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,h]);}
 function tree(k,lx,lz,s=1){const g=pick(GREENS,k.r);
   k.P.box(lx,0.2,lz,0.45*s,2.3*s,0.45*s,0x6b4a2f);k.P.box(lx,0.2+2*s,lz,2.6*s,1.9*s,2.6*s,g);k.P.box(lx,0.2+3.7*s,lz,1.7*s,1.3*s,1.7*s,shade(g,1.15));
@@ -174,7 +182,7 @@ function industrial(k){
 function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;return m;}
 function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),G:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],ox,oz,r,type:'city'},P=k.P;
+  const k={B:new GB(),P:new GB(),G:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],ox,oz,r,type:'city'},P=k.P;
   const custom=CUSTOM[key],dist=districtAt(cx,cz),coast=!custom&&(dist==='shore'||dist==='sea'),pw=!custom&&!coast&&parkwayAt(cx,cz);
   if(!coast&&!pw){  // the raised lot and its curbs
     P.box(0,0,0,LOT*2,0.2,LOT*2,0xb9b2a5);
@@ -192,7 +200,7 @@ function makeChunk(cx,cz){
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false)].filter(Boolean);
   meshes.forEach(m=>grp.add(m));scene.add(grp);
-  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,lanes:k.lanes,doors:k.doors,type:k.type,peds:!coast&&!pw,cover:k.cover};
+  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,lanes:k.lanes,doors:k.doors,raised:k.raised,type:k.type,peds:!coast&&!pw,cover:k.cover};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}
   if(!custom&&!coast&&!pw) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*35+(sx?0:al),z=oz+sz*35+(sz?0:al);

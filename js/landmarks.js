@@ -49,6 +49,8 @@ CUSTOM['-1,0']=k=>{
   B.box(-6,0.2,0,26,14,40,STONE,true);P.box(-6,14.2,0,27,0.8,41,TRIM);solid(k,-6,0,13,20,35);
   // portico: three steps, six columns, a beam and the triangular gable on top
   P.box(11,0.2,0,9,0.25,24,0xd9d2c4);P.box(10.6,0.45,0,8.2,0.25,23,0xd9d2c4);P.box(10.2,0.7,0,7.4,0.25,22,0xd9d2c4);
+  raised(k,11,0,4.5,12,0.45);raised(k,10.6,0,4.1,11.5,0.7);raised(k,10.2,0,3.7,11,0.95);  // you walk up the steps
+  for(let z=-12.6;z<=12.61;z+=1.5)bollard(k,16.3,z);for(let x=7.8;x<=15;x+=1.5)for(const s of [-1,1])bollard(k,x,s*12.9);  // and cars can't
   for(let z=-10;z<=10;z+=4){P.box(13,0.95,z,1.1,9.2,1.1,WHITE);solid(k,13,z,0.55,0.55,10.2);}
   P.box(10.2,10.15,0,7.6,1.2,23,TRIM);P.roof(10.2,11.35,0,7.6,3.2,23,TRIM,true,WHITE);
   P.box(7.06,0.95,0,0.12,4.2,3,0x6b4a2f);P.box(7.08,5.15,0,0.12,0.3,3.6,TRIM);door(k,7,0,1,0,'cityhall');  // the great door (walk in between the columns)
