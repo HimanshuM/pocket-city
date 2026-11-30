@@ -15,6 +15,9 @@ function drawMap(F){
     if(ch.lanes.length){mg.strokeStyle='#2f3238';mg.lineWidth=LANE_W;mg.lineCap='round';mg.lineJoin='round';
       for(const l of ch.lanes){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}
     mg.fillStyle='#867a6b';for(const b of ch.boxes)if(b[4]>6)mg.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);}
+  // the railway: a grey band with the trains on it in orange
+  if(Math.abs(F.z-RAIL_Z)<200){mg.fillStyle='#5b5f68';mg.fillRect(F.x-200,RAIL_Z-4.2,400,8.4);mg.fillStyle='#8a8f99';for(let x=Math.floor((F.x-200)/6)*6;x<F.x+200;x+=6)mg.fillRect(x,RAIL_Z-0.4,3,0.8);
+    mg.fillStyle='#ff7a45';for(const t of trains){const a=Math.min(t.x,t.x-t.dir*TRAIN_LEN);mg.fillRect(a,RAIL_Z+t.dir*TRACK-1.7,TRAIN_LEN,3.4);}}
   // shops: a dot in the shop's colour (green grocery, brown café, pink clothes)
   mg.strokeStyle='#fff6ea';mg.lineWidth=1.2;for(const ch of chunks.values())for(const d of ch.doors)if(d.shop&&Math.abs(d.x-F.x)<130&&Math.abs(d.z-F.z)<130){
     mg.fillStyle=SHOP_CSS[d.shop];mg.beginPath();mg.arc(d.x,d.z,5,0,7);mg.fill();mg.stroke();}

@@ -211,7 +211,7 @@ function updateTraffic(dt,F){
       // pull back in once our rear is past the obstacle's front; that, plus ~4 m to merge, must fit before the stop line
       const q2=hitObj?hitObj.obj.position:player,oa=(q2.x-q.x)*c.d[0]+(q2.z-q.z)*c.d[1],ohl=hitObj?hitObj.T.hl:0.4;
       const end=c.s+oa+ohl+c.T.hl+1,limit=hasSignals(c.node[0]+c.d[0],c.node[1]+c.d[1])?CH-16.2-c.T.hl-4:CH-14;
-      if(end<limit&&oncomingClear(c,oa+ohl+70)){c.loT=6;c.passEnd=end;}}
+      if(end<limit&&!underRail(c.obj.position.x,c.obj.position.z)&&oncomingClear(c,oa+ohl+70)){c.loT=6;c.passEnd=end;}}
     if(c.loT>0&&c.s>c.passEnd)c.loT=0;
     if(c.mode==='road'){const step=4*dt,dl=clamp(c.loT-c.lo,-step,step);c.lo+=dl;c.lov=dl/Math.max(dt,1e-4);}
     c.v+=clamp(target-c.v,-16*dt,4*dt);

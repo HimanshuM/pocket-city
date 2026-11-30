@@ -122,6 +122,7 @@ function updateNightLights(){
       for(let i=0;i<ch.lamps.length;i+=2)halo(ch.lamps[i],6.15,ch.lamps[i+1],5,0.72*on,0.58*on,0.36*on);
       for(const s of ch.signals){const st=sigLampState(s);if(st==='off')continue;const c=SIG_COL[st];
         halo(s.x+s.fx*0.1,s.walk?1.97:SIG_Y[st],s.z+s.fz*0.1,s.walk?0.9:1.5,c.r*0.45*on,c.g*0.45*on,c.b*0.45*on);}}
+    trainHalos(halo,on);
     for(const c of cars){const q=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),T=c.T;
       // brighter when the light points at you: headlights from the front, tail lights from behind
       const tx=cp.x-q.x,tz=cp.z-q.z,tl=Math.hypot(tx,tz)||1,face=(-s*tx-co*tz)/tl,fr=on*(0.15+0.85*Math.max(face,0)),bk=on*(0.25+0.75*Math.max(-face,0));

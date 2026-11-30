@@ -11,9 +11,10 @@ for(let rr=0;rr<=R;rr++)for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
   if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,47,75,Math.PI/2);c.src='free';freeCars.push(c);}
 for(let i=0;i<OPT.traffic;i++)spawnTraffic(null,focus(),true);
 for(let i=0;i<OPT.crowd;i++)addPed();
+initTrains(focus());
 player.man.g.position.set(player.x,player.y,player.z);
 camera.position.set(player.x,4,player.z+7);
-window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,saveGame};
+window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,saveGame,trains};
 let last=performance.now(),frame=0;
 function loop(now){
   requestAnimationFrame(loop);
@@ -21,7 +22,7 @@ function loop(now){
   const inp=readInput();
   if(player.car)drive(dt,inp);else walk(dt,inp);
   const F=focus();
-  updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateWater(dt,F);
+  updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateTrains(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateTrainSound();updateWater(dt,F);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();
