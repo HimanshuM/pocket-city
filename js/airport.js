@@ -292,7 +292,7 @@ function airportBlock(k){
      closed), glass walls, a round end; along each side four gates, each with seats, a desk and its agent, and a
      door into its jet bridge, which slopes down to the cab where a plane's front door will be. Outside each gate:
      the stand for its plane (lead-in line, stop bar, number) and some baggage carts */
-  const BL=9.5,BY=4.2;  // a jet bridge's length, and its floor at the plane's door
+  const BL=9.5,BY=3.5;  // a jet bridge's length, and its floor at the plane's door
   indoor(()=>{for(const [s,L] of [[-1,'A'],[1,'B']]){const pv=s*90;
     for(const e of [-1,1]){const c=pv+e*PHW;rect(T1,c-0.2,PU1,c+0.2,AY.pave,L1-0.4,0xb8bec6);rect(T1,c-0.25,PU1,c+0.25,L1-0.4,L1,MUL);sol(T1,c-0.2,PU1,c+0.2,L1);
       pane('u',c,T1,PU1,L1,PH,GATES.map(g=>[g-e*5-1.4,g-e*5+1.4,2.7]));}

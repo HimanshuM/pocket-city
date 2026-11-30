@@ -126,7 +126,7 @@ function updateNightLights(){
       const g=ch.glows;for(let i=0;i<g.length;i+=7)halo(g[i],g[i+1],g[i+2],g[i+3],g[i+4]*on,g[i+5]*on,g[i+6]*on);  // the airport's runway and taxiway lights
       for(const s of ch.signals){const st=sigLampState(s);if(st==='off')continue;const c=SIG_COL[st];
         halo(s.x+s.fx*0.1,s.walk?1.97:SIG_Y[st],s.z+s.fz*0.1,s.walk?0.9:1.5,c.r*0.45*on,c.g*0.45*on,c.b*0.45*on);}}
-    trainHalos(halo,on);
+    trainHalos(halo,on);planeHalos(halo,on);
     for(const c of cars){const q=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),T=c.T;
       // brighter when the light points at you: headlights from the front, tail lights from behind
       const tx=cp.x-q.x,tz=cp.z-q.z,tl=Math.hypot(tx,tz)||1,face=(-s*tx-co*tz)/tl,fr=on*(0.15+0.85*Math.max(face,0)),bk=on*(0.25+0.75*Math.max(-face,0));

@@ -30,6 +30,7 @@ function drawMap(F){
   // the trains, in orange
   {mg.strokeStyle='#ff7a45';mg.lineWidth=3.4;mg.lineCap='butt';for(const t of trains){if(t.sleep||Math.hypot(t.ends[0]-F.x,t.ends[1]-F.z)>300)continue;
     mg.beginPath();mg.moveTo(t.ends[0],t.ends[1]);for(const c of carsInOrder(t))mg.lineTo(c.position.x,c.position.z);mg.lineTo(t.ends[2],t.ends[3]);mg.stroke();}}
+  planesOnMap(F);  // the airport's planes (js/planes.js)
   // the pier and funfair: the deck in wood, the wheel as a short bar, the carousel as a circle
   for(const T of TERMS)if(T.built&&Math.abs(F.x-T.x)<300&&Math.abs(F.z-T.z0)<300){const z0=Math.min(T.z0,T.z0+T.s*BERTH_V);mg.fillStyle='#cfc8b8';mg.fillRect(T.x-TERM_U,z0,TERM_U*2,BERTH_V);
     mg.fillStyle='#8fa3b5';mg.fillRect(T.x-32,Math.min(T.z0+T.s*6,T.z0+T.s*34),64,28);}  // the cruise terminals
