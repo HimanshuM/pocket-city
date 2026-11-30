@@ -17,14 +17,15 @@ player.man.g.position.set(player.x,player.y,player.z);
 camera.position.set(player.x,4,player.z+7);
 window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,saveGame,trains,
   // jump somewhere on foot (for testing): goTo(x, z), or portAmber() for the city across the sea
-  goTo(x,z){if(player.car||player.inside||player.train||player.bus||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
+  goTo(x,z){if(player.ship||player.car||player.inside||player.train||player.bus||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);}};
 let last=performance.now(),frame=0;
 function loop(now){
   requestAnimationFrame(loop);
   const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;frame++;tickFps(raw);
   const inp=readInput();
-  if(player.bus)busStep();else if(player.wheel)wheelStep(dt);else if(player.train)rideStep();else if(player.car)drive(dt,inp);else walk(dt,inp);
+  updateShips(dt);  // (before you: aboard, you move with your ship)
+  if(player.ship)shipStep(dt,inp);else if(player.bus)busStep();else if(player.wheel)wheelStep(dt);else if(player.train)rideStep();else if(player.car)drive(dt,inp);else walk(dt,inp);
   const F=focus();
   updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateTrains(dt,F);updateDrivenBus(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateTrainSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);

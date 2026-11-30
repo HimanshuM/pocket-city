@@ -113,3 +113,158 @@ function terminalShore(k){
     for(let x=a;x<=b;x+=2.5)P.box(x,0.2,-22.2,0.1,1.1,0.1,0xe8e8e8);
     P.box(m,1.25,-22.2,w,0.07,0.07,0xe8e8e8);P.box(m,0.75,-22.2,w,0.05,0.05,0xe8e8e8);solid(k,m,-22.2,w/2,0.2,1.3);}
 }
+
+/* ---------- the ships ---------- */
+// The two ships, Amber Star and Pocket Pearl, are built once (each its own colour of funnel) as two meshes and a wake.
+// Model frame: facing -z like every vehicle (port side -x, where the gangway is), 130 m long, 21 m wide, the main
+// deck at SHIP_DECK.y; a promenade goes right round it outside the superstructure (three tiers of cabins, the bridge,
+// the funnel, lifeboats overhead, a pool on top), with deck chairs at the bow and stern.
+// Where a ship is comes from the clock (shipAt): a crossing follows a path of points every ~2 m (shipPath): out along
+// the berth (SHIP_RUN m), a quarter turn of radius SHIP_R out to sea, straight across, and the mirror image in at the
+// other end, alongside the berth with the gangway at its gate. Along it the ship speeds up and slows down evenly
+// (SHIP_ACC) and cruises at whatever speed makes the crossing take exactly SAIL.cross.
+const SHIP_HW=10.5,SHIP_HL=65,SHIP_V=BERTH_V+0.4+SHIP_HW,SHIP_R=180,SHIP_RUN=80,SHIP_ACC=0.25;
+const SHIP_DECK={y:6.2,boxes:[]};  // what you walk on and bump into aboard (in the ship's own frame)
+const SHIPS=[{name:'Amber Star',funnel:0xe8892b,off:0},{name:'Pocket Pearl',funnel:0x1aa6a6,off:SAIL.loop/2}];
+// the hull's outline seen from above (model frame): square stern, straight sides, a pointed bow
+const SHIP_OUT=(()=>{const o=[[SHIP_HW,SHIP_HL]];for(let z=SHIP_HL-3;z>-35;z-=3)o.push([SHIP_HW,z]);
+  for(let i=0;i<=12;i++){const t=i/12;o.push([SHIP_HW*Math.pow(Math.cos(t*Math.PI/2),0.75),-35-30*t]);}
+  const n=o.length;for(let i=n-2;i>=0;i--)o.push([-o[i][0],o[i][1]]);return o;})();
+function buildShipModel(funnel){
+  const P=new GB(),G=new GB(),boxes=[],WHITE=0xf4f4f0,NAVY=0x1d2f5a,DY=SHIP_DECK.y,O=SHIP_OUT,n=O.length;
+  const lamps=[];
+  // the hull: sides in bands (navy below, a red stripe, white above) and the wooden deck on top
+  for(const [y0,y1,col] of [[-3.5,1.6,NAVY],[1.6,2.2,0xc0392b],[2.2,DY,WHITE]])
+    for(let i=0;i<n;i++){const a=O[i],b=O[(i+1)%n],nx=b[1]-a[1],nz=a[0]-b[0];oQuad(P,[[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]],[nx,0,nz].map(v=>v*(nx*(a[0]+b[0])+nz*(a[1]+b[1])>=0?1:-1)),col);}
+  for(let i=0;i<n;i++){const a=O[i],b=O[(i+1)%n];oQuad(P,[[0,DY,0],[a[0],DY,a[1]],[b[0],DY,b[1]],[b[0],DY,b[1]]],[0,1,0],0xb08a62);}
+  for(let z=-30;z<=60;z+=3)for(const s of [-1,1])G.box(s*(SHIP_HW+0.02),3.5,z,0.06,0.7,0.7,0x9fb8d0);  // portholes
+  // the rail round the deck edge (you go ashore through the yellow gangway gate in it with E), and what stops you at it
+  for(let i=0;i<n;i++){const a=O[i],b=O[(i+1)%n],ia=[a[0]*0.985,a[1]*0.995],ib=[b[0]*0.985,b[1]*0.995];
+    const rc=a[0]<0&&b[0]<0&&Math.abs(a[1]+b[1])/2<4?0xe8b830:WHITE;  // (yellow at the gangway, midships on the port side)
+    beam(P,[ia[0],DY+1.1,ia[1]],[ib[0],DY+1.1,ib[1]],0.09,rc);beam(P,[ia[0],DY+0.6,ia[1]],[ib[0],DY+0.6,ib[1]],0.06,rc);P.box(ia[0],DY,ia[1],0.1,1.15,0.1,rc);
+    boxes.push([Math.min(ia[0],ib[0])-0.3,Math.min(ia[1],ib[1])-0.3,Math.max(ia[0],ib[0])+0.3,Math.max(ia[1],ib[1])+0.3,DY+2,DY-1]);}
+  // the superstructure: three tiers of cabins with lit windows, a walkway round it on the main deck
+  const tier=(y,w,z0,z1)=>{const h=3;P.box(0,y,(z0+z1)/2,w,h,z1-z0,WHITE);P.box(0,y+h,(z0+z1)/2,w+0.4,0.12,z1-z0+0.4,0xdcdad4);
+    for(let z=z0+1.5;z<z1-1;z+=2.6)for(const s of [-1,1])G.box(s*(w/2+0.02),y+0.9,z,0.06,1.3,1.8,0x9fb8d0);
+    for(let x=-w/2+1.5;x<w/2-1;x+=2.6)G.box(x,y+0.9,z0-0.02,1.8,1.3,0.06,0x9fb8d0);};
+  tier(DY,15,-35,50);tier(DY+3.12,15,-33,47);tier(DY+6.24,13,-31,30);boxes.push([-7.6,-35.1,7.6,50.1,DY+9.5,DY-1]);
+  const TOP=DY+9.36;
+  P.box(0,TOP,-30,21,3,6,WHITE);for(let x=-9.5;x<=9.5;x+=1.9)G.box(x,TOP+1.2,-33.02,1.5,1.2,0.06,0x9fb8d0);  // the bridge, with its wings
+  G.box(-10.52,TOP+1.5,-30,0.06,0.6,0.6,0xff3030);G.box(10.52,TOP+1.5,-30,0.06,0.6,0.6,0x30ff60);  // port (red) and starboard (green) lights
+  P.box(0,TOP,24,6,7.5,9,funnel);P.box(0,TOP+7.5,24,6.1,1.2,9.1,0x222222);  // the funnel
+  P.box(0,TOP,4,9,0.15,13,0x3fa3d9);P.box(0,TOP,4,10,0.12,14,0xe8e4dc);  // a pool on the sun deck
+  for(let z=-8;z<=16;z+=3)for(const s of [-1,1])P.box(s*6.3,TOP+0.1,z,1.2,0.4,2,0xf4f1ea);
+  P.box(0,DY,-52,0.5,12,0.5,0xdcdad4);G.box(0,DY+12,-52,0.5,0.5,0.5,0xffffff);  // a mast at the bow, with its light
+  // lifeboats hanging over the walkways (above your head)
+  for(const z of [-22,-10,2,14,26,38])for(const s of [-1,1]){P.box(s*8.6,DY+3.6,z,2,1.5,6.5,0xf08020);P.box(s*8.6,DY+5.1,z,2.1,0.25,6.6,0xf4f4f0);
+    for(const d of [-2.5,2.5])P.box(s*7.9,DY+3.1,z+d,0.15,2.6,0.15,0x8a8f99);}
+  // the bow: winches and a bench or two; the stern: rows of deck chairs (solid)
+  for(const s of [-1,1]){P.box(s*3,DY,-56,2,1,2.4,0x3e444c);boxes.push([s*3-1,-57.2,s*3+1,-54.8,DY+1.2,DY-1]);}
+  for(const s of [-1,1])for(const z of [-44,-40]){P.box(s*5,DY,z,0.7,0.5,2.4,0x8a5a3a);boxes.push([s*5-0.35,z-1.2,s*5+0.35,z+1.2,DY+0.6,DY-1]);}
+  for(const x of [-7,-4,-1,2,5])for(const z of [55,59]){P.box(x+0.5,DY,z,1,0.35,1.8,0xf4f1ea);P.box(x+0.5,DY+0.35,z+0.8,1,0.6,0.15,0xf4f1ea);boxes.push([x,z-0.9,x+1,z+0.9,DY+0.8,DY-1]);}
+  // deck lamps (lit at night through the night-light slots, moved with the ship)
+  for(const z of [-45,-20,10,40,58])lamps.push([0,DY+5,z]);for(const z of [-15,15,45])for(const s of [-1,1])lamps.push([s*9,DY+2.8,z]);
+  for(const [x,y,z] of lamps)G.box(x,y,z,0.5,0.15,0.5,0xfff1c4);
+  return {P,G,boxes,lamps};
+}
+// the foam behind a moving ship: a white streak that fades out away from the stern
+function wakeTex(){const c=document.createElement('canvas');c.width=64;c.height=256;const g=c.getContext('2d');
+  for(let y=0;y<256;y++){const a=0.85*Math.pow(1-y/256,1.6);for(let x=0;x<64;x++){const w=Math.abs(x-31.5)/32,edge=Math.max(0,1-Math.abs(w-(0.35+0.6*y/256))*4);
+    g.fillStyle=`rgba(255,255,255,${(a*(0.35+0.65*edge)*(0.75+0.25*Math.random())).toFixed(3)})`;g.fillRect(x,y,1,1);}}
+  return canvasTex(c);}
+// a crossing from terminal A to terminal B: points [x, z, heading] about every 2 m, and the distance to each
+function shipPath(A,B){
+  const pts=[],W=(T,u,v)=>[T.x+T.s*u,T.z0+T.s*v],add=(T,u,v,du,dv)=>{const [x,z]=W(T,u,v);pts.push([x,z,Math.atan2(-T.s*du,-T.s*dv)]);};
+  const V=SHIP_V,R=SHIP_R,U=SHIP_RUN,st=2/R;
+  for(let u=0;u<U;u+=2)add(A,u,V,1,0);
+  for(let a=0;a<Math.PI/2;a+=st)add(A,U+R*Math.sin(a),V+R*(1-Math.cos(a)),Math.cos(a),Math.sin(a));
+  const [x0,z0]=W(A,U+R,V+R),[x1,z1]=W(B,-U-R,V+R),L=Math.hypot(x1-x0,z1-z0),h=Math.atan2(-(x1-x0),-(z1-z0));
+  for(let d=0;d<L;d+=2)pts.push([x0+(x1-x0)*d/L,z0+(z1-z0)*d/L,h]);
+  for(let b=0;b<Math.PI/2;b+=st)add(B,-U-R*Math.cos(b),V+R*(1-Math.sin(b)),Math.sin(b),-Math.cos(b));
+  for(let u=-U;u<=0.001;u+=2)add(B,u,V,1,0);
+  const s=[0];for(let i=1;i<pts.length;i++)s.push(s[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  const len=s[s.length-1],C=SAIL.cross,a=SHIP_ACC,disc=C*C-4*len/a,vmax=disc>0?(C-Math.sqrt(disc))*a/2:len/C*1.2;
+  return {pts,s,len,vmax,ta:vmax/a};
+}
+const SHIP_PATHS=[shipPath(TERMS[0],TERMS[1]),shipPath(TERMS[1],TERMS[0])];
+// where along a crossing (metres) t seconds after leaving, and how fast
+function shipPathAt(P,t,out){
+  const C=SAIL.cross,a=SHIP_ACC,vm=P.vmax,ta=P.ta;
+  let d,v;if(t<ta){d=0.5*a*t*t;v=a*t;}else if(t<C-ta){d=0.5*a*ta*ta+vm*(t-ta);v=vm;}else{const r=C-t;d=P.len-0.5*a*r*r;v=a*r;}
+  d=clamp(d,0,P.len);let lo=0,hi=P.s.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(P.s[m]<=d)lo=m;else hi=m;}
+  const f=(d-P.s[lo])/Math.max(1e-6,P.s[hi]-P.s[lo]),A=P.pts[lo],B=P.pts[hi];
+  out.x=A[0]+(B[0]-A[0])*f;out.z=A[1]+(B[1]-A[1])*f;out.h=A[2]+wrapA(B[2]-A[2])*f;out.v=v;return out;}
+// where ship i is now: position, heading, speed, the terminal it's standing at (or null at sea), seconds to departure
+function shipAt(S,out){
+  const ph=((sailNow()-S.off)%SAIL.loop+SAIL.loop)%SAIL.loop,C=SAIL.cross,half=SAIL.loop/2;
+  const leg=ph<half?0:1,t=ph-leg*half;  // leg 0: Pocket City to Port Amber, 1: back
+  if(t<C){shipPathAt(SHIP_PATHS[leg],t,out);out.dock=null;out.to=TERMS[1-leg];out.arrive=sailNow()+C-t;}
+  else{shipPathAt(SHIP_PATHS[leg],C,out);out.v=0;out.dock=TERMS[1-leg];out.depart=sailNow()+half-t;out.to=TERMS[leg];}
+  return out;}
+
+function buildShips(){
+  const tex=wakeTex();
+  for(const S of SHIPS){const m=buildShipModel(S.funnel);
+    const g=new THREE.Group(),pm=new THREE.Mesh(m.P.build(),propMat),gm=new THREE.Mesh(m.G.build(),glowMat);pm.castShadow=true;pm.receiveShadow=true;
+    const wm=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,opacity:0}),wake=new THREE.Mesh(new THREE.PlaneGeometry(30,150),wm);
+    wake.rotation.x=-Math.PI/2;wake.position.set(0,SEA_Y+0.04,SHIP_HL+70);
+    g.add(pm,gm,wake);scene.add(g);if(!SHIP_DECK.boxes.length)SHIP_DECK.boxes=m.boxes;
+    Object.assign(S,{g,wake,lampsLocal:m.lamps,x:0,z:0,h:0,v:0,dock:null,raised:[],boxes:[],lamps:[],built:true,near:()=>false,wasDock:null});
+    STRUCTS.push(S);}  // (only for its night lights)
+}
+// a ship's horn: two long, deep blasts, heard a long way off
+function shipHorn(S){
+  if(!actx)return;const d=Math.hypot(S.x-camera.position.x,S.z-camera.position.z),vol=0.16*Math.pow(clamp(1-d/1400,0,1),1.5);if(vol<0.004)return;
+  const v=hornVoice(0.3),t=actx.currentTime;
+  for(const [t0,len] of [[0,1.6],[2.2,1.6]]){v.g.gain.setValueAtTime(0,t+t0);v.g.gain.linearRampToValueAtTime(vol,t+t0+0.12);v.g.gain.setValueAtTime(vol,t+t0+len);v.g.gain.linearRampToValueAtTime(0,t+t0+len+0.3);}
+  v.os.forEach(o=>o.stop(t+4.2));}
+const _sh={};
+function updateShips(dt){
+  if(!SHIPS[0].g)buildShips();
+  const cx=camera.position.x,cz=camera.position.z;
+  for(const S of SHIPS){shipAt(S,_sh);
+    if(S.wasDock&&!_sh.dock)shipHorn(S);S.wasDock=_sh.dock;  // casting off
+    Object.assign(S,{x:_sh.x,z:_sh.z,h:_sh.h,v:_sh.v,dock:_sh.dock,depart:_sh.depart,arrive:_sh.arrive,to:_sh.to});
+    S.g.position.set(S.x,0,S.z);S.g.rotation.y=S.h;S.g.visible=Math.hypot(S.x-cx,S.z-cz)<1600;
+    S.wake.material.opacity=clamp(S.v/12,0,1)*0.8;S.wake.visible=S.v>0.3;
+    const c=Math.cos(S.h),s=Math.sin(S.h);S.lamps.length=0;
+    if(S.g.visible)for(const [x,y,z] of S.lampsLocal)S.lamps.push(S.x+x*c+z*s,y,S.z-x*s+z*c,12,0.45);}
+}
+// the world position of a point in a ship's frame
+const shipToWorld=(S,lx,lz)=>[S.x+lx*Math.cos(S.h)+lz*Math.sin(S.h),S.z-lx*Math.sin(S.h)+lz*Math.cos(S.h)];
+
+/* ---- going aboard ---- */
+// a ship standing at the terminal you're at, with you by its gate
+function boardableShip(){
+  if(player.car||player.inside||player.deck||player.ship||player.y>1.5)return null;
+  for(const S of SHIPS){if(!S.dock)continue;const T=S.dock,gx=T.x,gz=T.z0+T.s*(BERTH_V-1.2);if(Math.hypot(player.x-gx,player.z-gz)<3.5)return S;}
+  return null;}
+function boardShip(S){
+  fadeSwap(()=>{const p=player;p.ship={S,lx:-SHIP_HW+2,lz:0,ly:SHIP_DECK.y,lh:-Math.PI/2,lastH:S.h,view:'in'};p.vy=0;
+    const [x,z]=shipToWorld(S,p.ship.lx,p.ship.lz);p.x=x;p.z=z;p.y=SHIP_DECK.y;cam.yaw=S.h-Math.PI/2;cam.pitch=0.15;
+    carThud(0.05);toast('Welcome aboard the '+S.name+' · sails for '+S.to.name+' at '+clockStr(S.depart)+' · V: see the whole ship');});}
+const nearGangway=()=>player.ship&&Math.hypot(player.ship.lx+SHIP_HW-1,player.ship.lz)<4;
+function shipExit(){
+  const P=player.ship,S=P.S;
+  if(!S.dock){toast('The '+S.name+' is at sea: it docks at '+clockStr(S.arrive));return;}
+  if(!nearGangway()){toast('Go ashore at the gangway: the yellow gate, port side, in the middle of the ship');return;}
+  fadeSwap(()=>{const T=S.dock,p=player;p.ship=null;p.x=T.x;p.z=T.z0+T.s*(BERTH_V-2.2);p.y=0.2;p.vy=0;p.h=Math.atan2(0,T.s);cam.yaw=p.h;
+    p.man.g.position.set(p.x,p.y,p.z);p.man.g.rotation.y=p.h;toast('Welcome to '+T.name);});}
+// walking on the moving deck: you keep your place in the ship's own frame; each frame walk() runs in that frame
+// (its deck mode: SHIP_DECK's boxes, a flat floor), then you're put back in the world where the ship now is
+function shipStep(dt,inp){
+  const P=player.ship,S=P.S,p=player;cam.yaw+=wrapA(S.h-P.lastH);P.lastH=S.h;  // (your view turns with the ship)
+  const yaw=cam.yaw;p.x=P.lx;p.z=P.lz;p.y=P.ly;p.h=P.lh;p.deck=SHIP_DECK;cam.yaw=yaw-S.h;
+  walk(dt,P.view==='in'?inp:{x:0,y:0});
+  P.lx=p.x;P.lz=p.z;P.ly=p.y;P.lh=p.h;p.deck=null;cam.yaw=yaw;
+  const [x,z]=shipToWorld(S,P.lx,P.lz);p.x=x;p.z=z;p.h=P.lh+S.h;p.man.g.position.set(x,p.y,z);p.man.g.rotation.y=p.h;}
+const toggleShipView=()=>{const P=player.ship;P.view=P.view==='in'?'out':'in';};
+// aboard: the usual camera behind you (kept out of the cabins), or (V) a wide view circling the whole ship
+const _scv=new THREE.Vector3();
+function shipCamera(dt){
+  const P=player.ship,S=P.S,p=player,pit=clamp(cam.pitch,-0.2,1.2);
+  if(P.view==='out'){const d=150;camera.position.set(S.x+Math.sin(cam.yaw)*Math.cos(pit)*d,6+Math.max(0.15,pit)*d*0.6,S.z+Math.cos(cam.yaw)*Math.cos(pit)*d);camera.lookAt(S.x,8,S.z);p.man.g.visible=true;return;}
+  const ty=p.y+1.7,dx=Math.sin(cam.yaw)*Math.cos(pit),dy=Math.sin(pit),dz=Math.cos(cam.yaw)*Math.cos(pit),c=Math.cos(S.h),s=Math.sin(S.h);let d=5.5;
+  for(let k=1;k<=5.5;k+=0.4){const wx=p.x+dx*k,wz=p.z+dz*k,y=ty+dy*k,lx=(wx-S.x)*c-(wz-S.z)*s,lz=(wx-S.x)*s+(wz-S.z)*c;
+    if(SHIP_DECK.boxes.some(b=>y<b[4]+1.5&&y>b[5]&&lx>b[0]-0.3&&lx<b[2]+0.3&&lz>b[1]-0.3&&lz<b[3]+0.3&&b[4]>SHIP_DECK.y+3)){d=Math.max(1.2,k-0.5);break;}}
+  camera.position.set(p.x+dx*d,ty+dy*d,p.z+dz*d);camera.lookAt(_scv.set(p.x,ty,p.z));p.man.g.visible=true;}

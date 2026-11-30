@@ -2,6 +2,7 @@
 const camDir=new THREE.Vector3(),_camTgt=new THREE.Vector3();
 function look(mx,my){cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4,1.25);cam.lastLook=performance.now();}
 function updateCamera(dt,F,now){
+  if(player.ship){shipCamera(dt);return;}  // aboard a cruise ship (js/cruise.js)
   if(player.train){rideCamera(dt);return;}
   if(player.wheel){wheelCamera(dt);return;}
   if(player.bus){busCamera(dt);return;}  // riding a bus (js/bus.js)  // on the big wheel (js/pier.js)  // riding a train (js/rail.js)
