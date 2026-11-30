@@ -23,7 +23,7 @@ function loop(now){
   const inp=readInput();
   if(player.bus)busStep();else if(player.wheel)wheelStep(dt);else if(player.train)rideStep();else if(player.car)drive(dt,inp);else walk(dt,inp);
   const F=focus();
-  updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateTrains(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateTrainSound();updateWater(dt,F);updatePier(dt,F);
+  updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateTrains(dt,F);updateDrivenBus(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateTrainSound();updateWater(dt,F);updatePier(dt,F);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();

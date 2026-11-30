@@ -92,27 +92,30 @@ function busDrive(c,dt,target){
   return target;
 }
 // arriving at a stop: a few passengers get off (people from the crowd who are far away or unused come back here)
-function busArrive(c,st){
+function busArrive(c,st,count){
   if(!chunks.has(st.key)||Math.hypot(st.x-focus().x,st.z-focus().z)>160)return;
-  let n=R0()<0.65?1+(R0()*2|0):0;
+  let n=count!==undefined?count:R0()<0.65?1+(R0()*2|0):0;const [doorX,doorZ]=busDoor(c);
   for(const p of peds){if(n<=0)break;if(p.ok&&Math.hypot(p.man.g.position.x-st.x,p.man.g.position.z-st.z)<120||p.bus)continue;
     const s=st.ls+(R0()-0.5)*2,[lx,lz]=pathAt((s+256)%256);
-    Object.assign(p,{key:st.key,ox:st.ox,oz:st.oz,s:(s+256)%256,ln:null,lk:null,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:st.door[0]-(st.ox+lx),offz:st.door[1]-(st.oz+lz),
+    Object.assign(p,{key:st.key,ox:st.ox,oz:st.oz,s:(s+256)%256,ln:null,lk:null,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:doorX-(st.ox+lx),offz:doorZ-(st.oz+lz),
       panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:4,ok:true,bus:null,busCool:30});p.man.g.visible=true;n--;}
 }
 // a waiting person's step: wait at the stop, walk to the door of a bus standing there, get on (and vanish)
 function busPedStep(p,dt){
   const b=p.bus,st=b.st;b.t+=dt;
   if(b.ph==='wait'){
-    const bus=BUSES.find(c=>c.bus.at===st);if(bus&&bus.v<0.5){b.ph='board';b.c=bus;}
+    const bus=BUSES.find(c=>c.bus.at===st)||(player.car&&player.car.atStop===st?player.car:null);if(bus&&Math.abs(bus.v)<0.5){b.ph='board';b.c=bus;}
     if(b.t>150){p.bus=null;p.busCool=40;p.s=st.ls;const [lx,lz]=pathAt(st.ls);p.offx+=b.x-(p.ox+lx);p.offz+=b.z-(p.oz+lz);return null;}  // (gave up)
     return [b.x,b.z,st.face,0];}
   // boarding: walk to the front door; inside, they're gone
-  if(b.c.bus.at!==st){b.ph='wait';return [b.x,b.z,st.face,0];}
-  const dx=st.door[0]-b.x,dz=st.door[1]-b.z,d=Math.hypot(dx,dz),v=1.5;
-  if(d<0.4){p.ok=false;p.man.g.visible=false;p.bus=null;return null;}
+  if(!busStandsAt(b.c,st)){b.ph='wait';return [b.x,b.z,st.face,0];}
+  const [doorX,doorZ]=busDoor(b.c),dx=doorX-b.x,dz=doorZ-b.z,d=Math.hypot(dx,dz),v=1.5;
+  if(d<0.4){p.ok=false;p.man.g.visible=false;p.bus=null;if(b.c===player.car)b.c.pax=(b.c.pax||0)+1;return null;}
   b.x+=dx/d*Math.min(d,v*dt);b.z+=dz/d*Math.min(d,v*dt);return [b.x,b.z,Math.atan2(-dx,-dz),v];
 }
+// is bus c standing at stop st (a line's bus at its stop, or yours stopped there)? and where's its front door?
+const busStandsAt=(c,st)=>c.bus?c.bus.at===st:c===player.car&&c.atStop===st&&Math.abs(c.v)<0.5;
+function busDoor(c){const q=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h);return [q.x+co*1.3-s*4.35,q.z-s*1.3-co*4.35];}
 // walking past a stop on the pavement: sometimes stop and wait for a bus
 function maybeWaitForBus(p,x,z){
   if(p.ln!==null||p.cr||(p.busCool=(p.busCool||0))>0)return;const list=BUS_STOPS_BY_KEY.get(p.key);if(!list)return;
@@ -178,6 +181,37 @@ function busCamera(dt){
   if(Math.abs(camera.fov-62)>0.05){camera.fov=lerp(camera.fov,62,0.1);camera.updateProjectionMatrix();}
 }
 function toggleBusView(){const b=player.bus;b.view=b.view==='in'?'out':'in';if(b.view==='out'){cam.yaw=b.c.h;cam.pitch=0.3;}else{cam.yaw=b.c.h-Math.PI/2;cam.pitch=0.05;}}
+/* ---- driving a bus yourself ---- */
+// Any bus can be driven: E beside it (away from its door at a stop, which means "ride") takes the driver's seat. It
+// leaves its line (takeBus) and is yours like any car; its line gets a new bus later, somewhere out of sight
+// (keepLinesRunning). Stop at any bus stop, lined up with it, and people waiting there get on and a passenger or
+// two get off (updateDrivenBus); the HUD shows how many passengers you have (c.pax).
+function takeBus(c){BUSES.splice(BUSES.indexOf(c),1);c.bus=null;c.atStop=null;c.pax=2+(R0()*6|0);c.lo=c.loT=0;}
+let _busLineT=0;
+function keepLinesRunning(F){
+  if((_busLineT-=1)>0)return;_busLineT=120;  // (checked every couple of seconds)
+  for(const L of BUS_LINES){if(!L.ok||BUSES.filter(c=>c.bus.line===L).length>=L.buses)continue;
+    const n=L.nodes.length,start=(R0()*n)|0;
+    for(let k=0;k<n;k++){const i=(start+k)%n,[nx,nz]=L.nodes[i],x=nx*CH,z=nz*CH;
+      if(Math.hypot(x-F.x,z-F.z)<300||BUSES.some(c=>Math.hypot(c.obj.position.x-x,c.obj.position.z-z)<120))continue;
+      const c=makeCar(L.col,'bus');c.src='traffic';c.bus={line:L,i,at:null,served:null,dwell:0};
+      Object.assign(c,{mode:'road',node:[nx,nz],d:L.dirs[i],s:8,cruise:BUS_V,v:0,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0});chooseNext(c);tPose(c);traffic.push(c);BUSES.push(c);break;}}
+}
+let _drivenStopT=0;
+function updateDrivenBus(dt,F){
+  keepLinesRunning(F);
+  const c=player.car;if(!c||c.T!==CAR_TYPES.bus){_drivenStopT=0;return;}
+  // stopped beside a stop, facing along the street: that's a bus stop call
+  let here=null;if(Math.abs(c.v)<0.5)for(const st of BUS_STOPS){const q=c.obj.position;
+    if(Math.hypot(q.x-st.x,q.z-st.z)<7&&(-Math.sin(c.h))*st.d[0]+(-Math.cos(c.h))*st.d[1]>0.8){here=st;break;}}
+  if(here!==c.atStop){c.atStop=here;_drivenStopT=0;}
+  if(here){_drivenStopT+=dt;if(_drivenStopT>0.8&&!c.called){c.called=here;const before=c.pax||0;
+      const off=Math.min(before,R0()<0.6?1+(R0()*2|0):0);c.pax=before-off;busArrive(c,here,off);
+      const wait=peds.filter(p=>p.ok&&p.bus&&p.bus.st===here).length;
+      toast(here.name+': '+(off?off+' getting off':'nobody getting off')+(wait?', '+wait+' getting on':''));}}
+  else if(c.called&&Math.hypot(c.obj.position.x-c.called.x,c.obj.position.z-c.called.z)>20)c.called=null;
+}
+
 // the bus's ceiling lights light its inside at night (two night-light slots)
 function busLights(U,n,on){if(!player.bus||on<=0)return n;const c=player.bus.c;c.rig.updateWorldMatrix(true,false);
   for(const z of [-3,3]){_bv.set(0,2.9,z);c.rig.localToWorld(_bv);U.nlP.value[n].set(_bv.x,_bv.y,_bv.z,4);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].set(0.5,0.45,0.36).multiplyScalar(on);n++;}

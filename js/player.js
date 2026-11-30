@@ -73,6 +73,7 @@ function interact(){
       if(!blocked||side===1){p.x=t.x;p.z=t.z;break;}}
     c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);c.src='free';freeCars.push(c);
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
-  let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){if(c.bus)continue;const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
-  if(!best)return;carThud(0.12);detach(best);p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;
+  let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
+  if(!best)return;carThud(0.12);if(best.bus)takeBus(best);  // (a bus leaves its line: js/bus.js)
+  detach(best);p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;
 }
