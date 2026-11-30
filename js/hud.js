@@ -20,7 +20,14 @@ function drawMap(F){
   if(Math.abs(F.z-RAIL_Z)<300){mg.lineCap='butt';mg.lineJoin='round';mg.beginPath();for(let x=Math.floor((F.x-200)/4)*4;x<F.x+204;x+=4)x<F.x-199?mg.moveTo(x,railZ(x)):mg.lineTo(x,railZ(x));
     mg.strokeStyle='#5b5f68';mg.lineWidth=8.4;mg.stroke();mg.strokeStyle='#8a8f99';mg.lineWidth=0.8;mg.setLineDash([3,3]);mg.stroke();mg.setLineDash([]);
     for(let c=Math.floor((F.x-240)/CH);c<=Math.floor((F.x+240)/CH);c++)if(isStation(c)){mg.fillStyle='#e8e2d6';mg.fillRect(stationX(c)-PLAT_HALF,RAIL_Z-7.4,PLAT_HALF*2,14.8);mg.fillStyle='#3f6fd9';mg.fillRect(stationX(c)-12,RAIL_Z+10,24,22);}
-    mg.strokeStyle='#ff7a45';mg.lineWidth=3.4;for(const t of trains){mg.beginPath();mg.moveTo(t.ends[0],t.ends[1]);for(const c of t.g.children)mg.lineTo(c.position.x,c.position.z);mg.lineTo(t.ends[2],t.ends[3]);mg.stroke();}}
+  }
+  // the north-south line, down to the yard, and its stations
+  if(Math.abs(F.x-NS_X)<300){mg.beginPath();mg.moveTo(NS_X,F.z-210);mg.lineTo(NS_X,Math.min(F.z+210,NS_RAMP[1]));mg.strokeStyle='#5b5f68';mg.lineWidth=8.4;mg.stroke();
+    mg.strokeStyle='#8a8f99';mg.lineWidth=0.8;mg.setLineDash([3,3]);mg.stroke();mg.setLineDash([]);
+    for(let c=Math.floor((F.z-240)/CH);c<=Math.floor((F.z+240)/CH);c++)if(nsStationRow(c)){mg.fillStyle='#e8e2d6';mg.fillRect(NS_X-7.4,nsStationZ(c)-PLAT_HALF,14.8,PLAT_HALF*2);mg.fillStyle='#3f6fd9';mg.fillRect(NS_X+10,nsStationZ(c)-12,22,24);}}
+  // the trains, in orange
+  {mg.strokeStyle='#ff7a45';mg.lineWidth=3.4;mg.lineCap='butt';for(const t of trains){if(t.sleep||Math.hypot(t.ends[0]-F.x,t.ends[1]-F.z)>300)continue;
+    mg.beginPath();mg.moveTo(t.ends[0],t.ends[1]);for(const c of carsInOrder(t))mg.lineTo(c.position.x,c.position.z);mg.lineTo(t.ends[2],t.ends[3]);mg.stroke();}}
   // shops: a dot in the shop's colour (green grocery, brown café, pink clothes)
   mg.strokeStyle='#fff6ea';mg.lineWidth=1.2;for(const ch of chunks.values())for(const d of ch.doors)if(d.shop&&Math.abs(d.x-F.x)<130&&Math.abs(d.z-F.z)<130){
     mg.fillStyle=SHOP_CSS[d.shop];mg.beginPath();mg.arc(d.x,d.z,5,0,7);mg.fill();mg.stroke();}
@@ -41,7 +48,7 @@ function drawMap(F){
 function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
-  $('mode').textContent=player.train?'Train · '+(ride.t.wait>0?'at '+stationName(ride.t.at):'next: '+stationName(ride.t.next)):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h':(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
+  $('mode').textContent=player.train?'Train · '+(ride.t.wait>0?'at '+ride.t.atName:'next: '+ride.t.nextName):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h':(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
   if(player.train){near=ride.t.wait>0;text=coarse?'Tap Car to get off':'Press E to get off';}

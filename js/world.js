@@ -10,7 +10,7 @@ function surfH(f,x,z){
   const p=f.ax==='x'?x:z,u=clamp((p-f.b)/(f.t-f.b)+0.5/f.n,0,1);return f.y0+(f.y1-f.y0)*u;}
 // the raised areas that might be under (x,z): its block's, plus the railway row's (station platforms reach over the street)
 function raisedAt(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),a=chunks.get(cx+','+cz);
-  const b=cz!==RAIL_CZ&&z>RAIL_Z-12&&z<RAIL_Z?chunks.get(cx+','+RAIL_CZ):null;
+  const b=cz!==RAIL_CZ&&z>RAIL_Z-12&&z<RAIL_Z?chunks.get(cx+','+RAIL_CZ):cx!==NS_CX&&Math.abs(x-NS_X)<14?chunks.get(NS_CX+','+cz):null;  // (and the north-south line's)
   return b&&b.raised.length?(a&&a.raised.length?a.raised.concat(b.raised):b.raised):a?a.raised:[];}
 // raised (0.2) on blocks and pavements, 0 on roads; in a parkway, the grass also covers the removed streets (pwCover);
 // plus raised areas (steps, platforms, stairs: ch.raised). y is the height of your feet: the highest surface at most
@@ -214,7 +214,8 @@ function makeChunk(cx,cz){
     P.box(LOT-0.15,0,0,0.3,0.24,LOT*2,0x8f897e);P.box(-LOT+0.15,0,0,0.3,0.24,LOT*2,0x8f897e);}
   if(custom){k.type='custom';custom(k);}
   else if(yd)yardBlock(k);  // the railway yard and Harbour Junction (js/yard.js)
-  else if(cz===RAIL_CZ&&isStation(cx))stationBlock(k,cx);  // a railway station (js/rail.js)
+  else if(cz===RAIL_CZ&&isStation(cx))stationBlock(k,cx);
+  else if(cx===NS_CX&&nsStationRow(cz))stationBlock(k,cz,true);  // a north-south line station, facing its street  // a railway station (js/rail.js)
   else if(bendRow(cx)===cz)railLand(k);  // a bend of the railway crosses this block (js/rail.js)
   else if(pw)parkwayBlock(k,cx,cz,pw);  // part of a parkway (js/parkway.js)
   else if(dist==='shore')shore(k,cx);
@@ -223,6 +224,7 @@ function makeChunk(cx,cz){
   else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=1+3.2*Math.exp(-Math.hypot(ox,oz)/240);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
+  if(cx===NS_CX&&cz<YARD.z0)nsBlock(k);  // the north-south line over this block's west street
   if(cz===RAIL_CZ&&bendRow(cx)===null&&!yd){if(rampCol(cx))railCurve(k);else railBlock(k,isStation(cx));}  // the railway viaduct along this block's north street (js/rail.js)
   if(!coast&&!pw&&!yd)for(const sx of [-1,1])for(const sz of [-1,1]){lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);

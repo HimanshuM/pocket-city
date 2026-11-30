@@ -113,6 +113,26 @@ function railCurve(k,own){
 // through it on the ground (js/yard.js)
 const easeRamp=t=>{const e=0.15;t=clamp(t,0,1);return t<e?t*t/(2*e*(1-e)):t>1-e?1-(1-t)*(1-t)/(2*e*(1-e)):(t-e/2)/(1-e);};
 function railY(x){const [a,b,c,d]=EW_RAMPS;if(x<=a||x>=d)return DECK_TOP;if(x<b)return DECK_TOP-(DECK_TOP-0.2)*easeRamp((x-a)/(b-a));if(x<=c)return 0.2;return 0.2+(DECK_TOP-0.2)*easeRamp((x-c)/(d-c));}
+/* ---- the north-south line ---- */
+// A second line runs north-south above the street at x = NS_X, from far in the north down to the railway yard: it
+// ramps down to the ground from z 30 to 180 (nsY) and ends there (js/yard.js: terminus bays and a curve onto the main
+// line). Blocks in column NS_CX (whose west street it runs over) draw it (nsBlock). Its trains keep right too:
+// southbound on the west track (NS_X - TRACK), northbound on the east one. Stations every STATION_EVERY blocks
+// (nsStationRow), built like the main line's but turned to face the street (stationBlock with swap).
+const NS_X=720,NS_CX=9,NS_RAMP=[30,180],NS_GROUND=0.23;
+const NS_NAMES=['Market Street','Canal Row','North Park','Hilltop','Quarry Lane','Elm Cross','Mill Pond','Cathedral'];
+const nsStationRow=cz=>cz<=-4&&(((-4-cz)%STATION_EVERY)===0);
+const nsStationZ=cz=>(cz+0.5)*CH;
+const nsStationName=cz=>NS_NAMES[Math.round((-4-cz)/STATION_EVERY)%NS_NAMES.length];
+function nsY(z){const [a,b]=NS_RAMP;return z<=a?DECK_TOP:z>=b?NS_GROUND:DECK_TOP-(DECK_TOP-NS_GROUND)*easeRamp((z-a)/(b-a));}
+// pillars on the street's centre line, clear of the junctions
+const nsPillarOk=(wx,wz)=>{const mz=((wz%CH)+CH)%CH;return Math.min(mz,CH-mz)>10;};
+// the line from z0 to z1 (world) drawn into block k: viaduct (or ramp) and both tracks; own: optional segment filter
+function nsLine(k,z0,z1,own){
+  const C=[];for(let z=z0;z<=z1+0.01;z+=2)C.push([NS_X-k.ox,z-k.oz,nsY(z)]);
+  drawViaduct(k,C,own,nsPillarOk);const N=lineNormals(C);for(const s of [-1,1])drawTrack(k.P,offsetLine(C,N,s*TRACK),own);
+}
+const nsBlock=k=>nsLine(k,k.oz-HALF,k.oz+HALF);
 // does the line change height in this column? (then the block draws it with railCurve instead of railBlock's boxes)
 const rampCol=cx=>railY(cx*CH)!==DECK_TOP||railY(cx*CH+CH)!==DECK_TOP||railY(cx*CH+HALF)!==DECK_TOP;
 // a block a bend crosses: railway land, grass with trees and a few bushes kept clear of the viaduct, and a little
@@ -139,62 +159,72 @@ function railLand(k){
    a footbridge over the tracks between them, and the station hall on the street below: open entrances, a grand
    staircase up to the south platform, a ticket office and machines. Shops either side, a plaza behind. All of it
    is walkable at every level (raised areas and stairs, js/world.js). Local coordinates: the street is at z = -40. */
-function stationBlock(k,cx){
-  const {B,P,G}=k,Z=-HALF,PY=PLAT_Y,BY=BRIDGE_Y,CON=0xa8a49a,STONE=0xcfc9bf,STEP=0xbfb6a8,DARK=0x3e444c,BLUE=0x3f6fd9,BRICK=0xa8624a;
+function stationBlock(k,cx,swap=false){
+  // the station is designed facing a street along x at local z = -40; with swap, x and z trade places, so the same
+  // station faces a street along z at local x = -40 (the north-south line's stations)
+  const S=swap?{P:(x,y,z,sx,sy,sz,c,w)=>k.P.box(z,y,x,sz,sy,sx,c,w),B:(x,y,z,sx,sy,sz,c,w)=>k.B.box(z,y,x,sz,sy,sx,c,w),G:(x,y,z,sx,sy,sz,c,w)=>k.G.box(z,y,x,sz,sy,sx,c,w),
+      dq:(x0,z0,x1,z1,y,c)=>k.P.quad([[z0,y,x0],[z0,y,x1],[z1,y,x1],[z1,y,x0]],[0,-1,0],c),raised:(x,z,hx,hz,y)=>raised(k,z,x,hz,hx,y),
+      solidUp:(x,z,hx,hz,t,b)=>solidUp(k,z,x,hz,hx,t,b),solid:(x,z,hx,hz,h)=>solid(k,z,x,hz,hx,h),stairs:(ax,...a)=>stairsOut(k,ax==='x'?'z':'x',...a),
+      sign:(x,z,ox,oz,w,y,c)=>shopSign(k,z,x,oz,ox,w,y,c),bollard:(x,z)=>bollard(k,z,x),door:(x,z,w,d,f)=>towerDoor(k,z,x,d,w,f),tree:(x,z,sc)=>tree(k,z,x,sc),
+      bench:(x,z,ax)=>bench(k,z,x,!ax),hl:(x,y,z,r,st)=>k.hlamps.push(k.ox+z,y,k.oz+x,r,st)}
+    :{P:(...a)=>k.P.box(...a),B:(...a)=>k.B.box(...a),G:(...a)=>k.G.box(...a),dq:(...a)=>downQuad(k.P,...a),raised:(...a)=>raised(k,...a),solidUp:(...a)=>solidUp(k,...a),
+      solid:(...a)=>solid(k,...a),stairs:(...a)=>stairsOut(k,...a),sign:(...a)=>shopSign(k,...a),bollard:(...a)=>bollard(k,...a),door:(...a)=>towerDoor(k,...a),
+      tree:(...a)=>tree(k,...a),bench:(...a)=>bench(k,...a),hl:(x,y,z,r,st)=>k.hlamps.push(k.ox+x,y,k.oz+z,r,st)};
+  const Z=-HALF,PY=PLAT_Y,BY=BRIDGE_Y,CON=0xa8a49a,STONE=0xcfc9bf,STEP=0xbfb6a8,DARK=0x3e444c,BLUE=0x3f6fd9,BRICK=0xa8624a;
   k.type='station';
   // a railing (with posts) on the floor at y from (x0,z0) to (x1,z1); it stops you
   const railing=(x0,z0,x1,z1,y)=>{const x=(x0+x1)/2,z=(z0+z1)/2,sx=Math.max(0.08,Math.abs(x1-x0)),sz=Math.max(0.08,Math.abs(z1-z0)),n=Math.max(1,Math.round(Math.max(sx,sz)/2));
-    P.box(x,y+1,z,sx+0.04,0.08,sz+0.04,0x6b6f7a);P.box(x,y+0.15,z,sx,0.6,sz,0x9fc3d8);
-    for(let i=0;i<=n;i++)P.box(x0+(x1-x0)*i/n,y,z0+(z1-z0)*i/n,0.08,1,0.08,0x6b6f7a);solidUp(k,x,z,sx/2,sz/2,y+1.2,y);};
+    S.P(x,y+1,z,sx+0.04,0.08,sz+0.04,0x6b6f7a);S.P(x,y+0.15,z,sx,0.6,sz,0x9fc3d8);
+    for(let i=0;i<=n;i++)S.P(x0+(x1-x0)*i/n,y,z0+(z1-z0)*i/n,0.08,1,0.08,0x6b6f7a);S.solidUp(x,z,sx/2,sz/2,y+1.2,y);};
   // the platforms: south (eastbound trains) and north (westbound); the edge toward the tracks has a yellow line and
   // an invisible barrier, so you can't step onto the tracks
   for(const [z0,z1,edge] of [[Z+3.4,Z+7.4,Z+3.4],[Z-7.4,Z-3.4,Z-3.4]]){const zm=(z0+z1)/2,out=edge===z0?z1:z0,io=Math.sign(out-zm);
-    P.box(0,8.6,zm,PLAT_HALF*2,0.7,z1-z0,STONE);downQuad(P,-PLAT_HALF,z0,PLAT_HALF,z1,8.6,0x8a867d);raised(k,0,zm,PLAT_HALF,(z1-z0)/2,PY);
-    P.box(0,PY,edge+io*0.25,PLAT_HALF*2,0.012,0.3,0xf2c443);solidUp(k,0,edge+io*0.05,PLAT_HALF,0.05,PY+1.6,PY);
+    S.P(0,8.6,zm,PLAT_HALF*2,0.7,z1-z0,STONE);S.dq(-PLAT_HALF,z0,PLAT_HALF,z1,8.6,0x8a867d);S.raised(0,zm,PLAT_HALF,(z1-z0)/2,PY);
+    S.P(0,PY,edge+io*0.25,PLAT_HALF*2,0.012,0.3,0xf2c443);S.solidUp(0,edge+io*0.05,PLAT_HALF,0.05,PY+1.6,PY);
     for(const s of [-1,1])railing(s*PLAT_HALF,z0,s*PLAT_HALF,z1,PY);
     // the canopy (stopping short of the footbridge stairs), its lights, benches, a departures board and name signs
-    const zp=zm+io*1.3;for(const x of [-28,-16,-4,8]){P.box(x,PY,zp,0.25,3,0.25,DARK);solidUp(k,x,zp,0.15,0.15,PY+3,PY);}
-    P.box(-7.5,PY+3,zm,47,0.25,4.8,DARK);downQuad(P,-31,zm-2.4,16,zm+2.4,PY+3,0x5a6068);
-    for(let x=-26;x<=12;x+=7.6){G.box(x,PY+2.9,zm,3,0.1,0.35,0xffffff);k.hlamps.push(k.ox+x,PY+2.8,k.oz+zm,8,0.4);}
-    for(const x of [-22,-10,4]){P.box(x,PY,zm+io*1.4,2,0.45,0.55,0x8a5a3a);solidUp(k,x,zm+io*1.4,1,0.28,PY+0.9,PY);}
-    P.box(-12,PY+2.2,zm,3.2,0.75,0.12,0x24272d);G.box(-12,PY+2.27,zm,2.9,0.6,0.15,0xffb347);
-    for(const x of [0,-24]){P.box(x,PY+2.05,zm,3.4,0.8,0.1,BLUE);G.box(x,PY+2.15,zm,3,0.6,0.14,0xfff6ea);}}
+    const zp=zm+io*1.3;for(const x of [-28,-16,-4,8]){S.P(x,PY,zp,0.25,3,0.25,DARK);S.solidUp(x,zp,0.15,0.15,PY+3,PY);}
+    S.P(-7.5,PY+3,zm,47,0.25,4.8,DARK);S.dq(-31,zm-2.4,16,zm+2.4,PY+3,0x5a6068);
+    for(let x=-26;x<=12;x+=7.6){S.G(x,PY+2.9,zm,3,0.1,0.35,0xffffff);S.hl(x,PY+2.8,zm,8,0.4);}
+    for(const x of [-22,-10,4]){S.P(x,PY,zm+io*1.4,2,0.45,0.55,0x8a5a3a);S.solidUp(x,zm+io*1.4,1,0.28,PY+0.9,PY);}
+    S.P(-12,PY+2.2,zm,3.2,0.75,0.12,0x24272d);S.G(-12,PY+2.27,zm,2.9,0.6,0.15,0xffb347);
+    for(const x of [0,-24]){S.P(x,PY+2.05,zm,3.4,0.8,0.1,BLUE);S.G(x,PY+2.15,zm,3,0.6,0.14,0xfff6ea);}}
   // the south platform's outer railing leaves a gap for the walkway to the hall; the north one is closed
   railing(-PLAT_HALF,Z+7.35,-2,Z+7.35,PY);railing(2,Z+7.35,PLAT_HALF,Z+7.35,PY);railing(-PLAT_HALF,Z-7.35,PLAT_HALF,Z-7.35,PY);
   // the footbridge: stairs up from each platform (along x) to a covered bridge over the tracks
-  stairsOut(k,'x',Z+5.5,Z+7.25,18,27,PY,BY,STEP);stairsOut(k,'x',Z-7.25,Z-5.5,18,27,PY,BY,STEP);
-  P.box(28.5,BY-0.4,Z,3,0.4,14.6,CON);downQuad(P,27,Z-7.3,30,Z+7.3,BY-0.4,0x8a867d);raised(k,28.5,Z,1.5,7.3,BY);
+  S.stairs('x',Z+5.5,Z+7.25,18,27,PY,BY,STEP);S.stairs('x',Z-7.25,Z-5.5,18,27,PY,BY,STEP);
+  S.P(28.5,BY-0.4,Z,3,0.4,14.6,CON);S.dq(27,Z-7.3,30,Z+7.3,BY-0.4,0x8a867d);S.raised(28.5,Z,1.5,7.3,BY);
   railing(30,Z-7.3,30,Z+7.3,BY);railing(27,Z-5.5,27,Z+5.5,BY);railing(27,Z+7.3,30,Z+7.3,BY);railing(27,Z-7.3,30,Z-7.3,BY);
-  P.box(28.5,BY+2.7,Z,3.6,0.2,15,DARK);for(const [x,z] of [[27.1,Z-7.2],[29.9,Z-7.2],[27.1,Z+7.2],[29.9,Z+7.2]])P.box(x,BY,z,0.15,2.7,0.15,DARK);
-  for(let z=-5;z<=5;z+=5){G.box(28.5,BY+2.6,Z+z,0.4,0.08,1.6,0xffffff);k.hlamps.push(k.ox+28.5,BY+2.5,k.oz+Z+z,8,0.4);}
+  S.P(28.5,BY+2.7,Z,3.6,0.2,15,DARK);for(const [x,z] of [[27.1,Z-7.2],[29.9,Z-7.2],[27.1,Z+7.2],[29.9,Z+7.2]])S.P(x,BY,z,0.15,2.7,0.15,DARK);
+  for(let z=-5;z<=5;z+=5){S.G(28.5,BY+2.6,Z+z,0.4,0.08,1.6,0xffffff);S.hl(28.5,BY+2.5,Z+z,8,0.4);}
   // the walkway from the south platform into the hall's upper floor
-  P.box(0,8.6,-30.8,4,0.7,3.6,STONE);downQuad(P,-2,-32.6,2,-29,8.6,0x8a867d);raised(k,0,-30.8,2,1.8,PY);
-  railing(-2,-32.6,-2,-30.2,PY);railing(2,-32.6,2,-30.2,PY);P.box(0,PY+3,-31,4.6,0.2,4.2,DARK);
+  S.P(0,8.6,-30.8,4,0.7,3.6,STONE);S.dq(-2,-32.6,2,-29,8.6,0x8a867d);S.raised(0,-30.8,2,1.8,PY);
+  railing(-2,-32.6,-2,-30.2,PY);railing(2,-32.6,2,-30.2,PY);S.P(0,PY+3,-31,4.6,0.2,4.2,DARK);
   // the station hall: brick walls, a roof, two big entrances from the street and an opening up top for the walkway
-  P.box(0,0.2,-19,23.6,0.04,21.6,0xd8d2c4);
+  S.P(0,0.2,-19,23.6,0.04,21.6,0xd8d2c4);
   for(const [a,b,y0,y1] of [[-12,-10,0.2,12.5],[-10,-4,4.4,12.5],[-4,-2,0.2,12.5],[-2,2,0.2,8.6],[-2,2,12.1,12.5],[2,4,0.2,12.5],[4,10,4.4,12.5],[10,12,0.2,12.5]]){
-    B.box((a+b)/2,y0,-30,b-a,y1-y0,0.4,BRICK,'brick');if(y0<1)solid(k,(a+b)/2,-30,(b-a)/2,0.2,y1);}
-  for(const s of [-1,1]){B.box(s*12,0.2,-19,0.4,12.3,22,BRICK,'brick');solid(k,s*12,-19,0.2,11,12.5);}
-  B.box(0,0.2,-8,24.4,12.3,0.4,BRICK,'brick');solid(k,0,-8,12.2,0.2,12.5);
-  P.box(0,12.5,-19,25,0.5,22.8,0x5a6068);downQuad(P,-12,-30,12,-8,12.5,0xe8e4dc);P.box(0,13,-19,10,1.2,16,0x9fc3d8);  // (a glass lantern on the roof)
-  for(const s of [-1,1])shopSign(k,s*7,-30.2,0,-1,5,5.4,BLUE);
-  for(const s of [-1,1])for(let x=4.5;x<=9.6;x+=1.5)bollard(k,s*x,-31);  // people walk in, cars don't
+    S.B((a+b)/2,y0,-30,b-a,y1-y0,0.4,BRICK,'brick');if(y0<1)S.solid((a+b)/2,-30,(b-a)/2,0.2,y1);}
+  for(const s of [-1,1]){S.B(s*12,0.2,-19,0.4,12.3,22,BRICK,'brick');S.solid(s*12,-19,0.2,11,12.5);}
+  S.B(0,0.2,-8,24.4,12.3,0.4,BRICK,'brick');S.solid(0,-8,12.2,0.2,12.5);
+  S.P(0,12.5,-19,25,0.5,22.8,0x5a6068);S.dq(-12,-30,12,-8,12.5,0xe8e4dc);S.P(0,13,-19,10,1.2,16,0x9fc3d8);  // (a glass lantern on the roof)
+  for(const s of [-1,1])S.sign(s*7,-30.2,0,-1,5,5.4,BLUE);
+  for(const s of [-1,1])for(let x=4.5;x<=9.6;x+=1.5)S.bollard(s*x,-31);  // people walk in, cars don't
   // the grand staircase up to the walkway, a ticket office, ticket machines, boards, benches and lights
-  stairsOut(k,'z',-2,2,-15,-29,0.2,PY,STEP);
-  P.box(-8,0.2,-10,6,3,3.2,DARK);G.box(-8,1.4,-11.62,4.6,1,0.04,0xe8d9b8);solid(k,-8,-10,3,1.6,3.2);
-  for(const x of [5,6.5,8]){P.box(x,0.2,-8.6,1,1.8,0.6,0x2f8f83);G.box(x,1.2,-8.92,0.6,0.5,0.03,0xa9d8ff);solid(k,x,-8.6,0.5,0.3,2);}
-  P.box(11.75,3.4,-19,0.1,1.6,6,0x24272d);G.box(11.68,3.5,-19,0.06,1.3,5.6,0xffb347);P.box(-11.75,2.4,-20,0.1,3,5,BLUE);
-  for(const [x,z] of [[-8,-17],[-8,-23],[8,-17],[8,-23]]){P.box(x,0.2,z,2.4,0.45,0.6,0x8a5a3a);solid(k,x,z,1.2,0.3,0.65);}
-  for(const x of [-7,7])for(const z of [-12,-19,-26]){G.box(x,12.3,z,2,0.1,0.6,0xffffff);k.hlamps.push(k.ox+x,6.5,k.oz+z,14,0.7);}
+  S.stairs('z',-2,2,-15,-29,0.2,PY,STEP);
+  S.P(-8,0.2,-10,6,3,3.2,DARK);S.G(-8,1.4,-11.62,4.6,1,0.04,0xe8d9b8);S.solid(-8,-10,3,1.6,3.2);
+  for(const x of [5,6.5,8]){S.P(x,0.2,-8.6,1,1.8,0.6,0x2f8f83);S.G(x,1.2,-8.92,0.6,0.5,0.03,0xa9d8ff);S.solid(x,-8.6,0.5,0.3,2);}
+  S.P(11.75,3.4,-19,0.1,1.6,6,0x24272d);S.G(11.68,3.5,-19,0.06,1.3,5.6,0xffb347);S.P(-11.75,2.4,-20,0.1,3,5,BLUE);
+  for(const [x,z] of [[-8,-17],[-8,-23],[8,-17],[8,-23]]){S.P(x,0.2,z,2.4,0.45,0.6,0x8a5a3a);S.solid(x,z,1.2,0.3,0.65);}
+  for(const x of [-7,7])for(const z of [-12,-19,-26]){S.G(x,12.3,z,2,0.1,0.6,0xffffff);S.hl(x,6.5,z,14,0.7);}
   // shops either side of the hall, and a plaza with trees, a fountain and benches behind
-  for(const s of [-1,1]){const col=pick(BRICK_COLS,k.r);B.box(s*22,0.2,-22,14,7,14,col,'brick');P.box(s*22,7.2,-22,14.3,0.45,14.3,shade(col,0.82));
-    solid(k,s*22,-22,7,7,7.65);towerDoor(k,s*22,-22,14,14,2);}
-  P.box(0,0.2,13,62,0.04,38,STONE);P.box(0,0.2,13,6,0.5,6,0xcfc7b8);P.box(0,0.7,13,5,0.05,5,0x4fb0d9);solid(k,0,13,3,3,0.7);
-  for(const x of [-24,-12,12,24])for(const z of [0,14,27])tree(k,x,z,0.9);
-  for(const x of [-6,6])for(const z of [6,20])bench(k,x,z,true);
+  for(const s of [-1,1]){const col=pick(BRICK_COLS,k.r);S.B(s*22,0.2,-22,14,7,14,col,'brick');S.P(s*22,7.2,-22,14.3,0.45,14.3,shade(col,0.82));
+    S.solid(s*22,-22,7,7,7.65);S.door(s*22,-22,14,14,2);}
+  S.P(0,0.2,13,62,0.04,38,STONE);S.P(0,0.2,13,6,0.5,6,0xcfc7b8);S.P(0,0.7,13,5,0.05,5,0x4fb0d9);S.solid(0,13,3,3,0.7);
+  for(const x of [-24,-12,12,24])for(const z of [0,14,27])S.tree(x,z,0.9);
+  for(const x of [-6,6])for(const z of [6,20])S.bench(x,z,true);
 }
 // is (x,z) on the street under the viaduct? (traffic doesn't overtake there: the pillars are on the centre line)
-const underRail=(x,z)=>Math.abs(z-railZ(x))<7;
+const underRail=(x,z)=>Math.abs(z-railZ(x))<7||Math.abs(x-NS_X)<7&&z<NS_RAMP[1];
 
 /* ---- the trains ---- */
 // one car of a train, built facing -z around its middle, its floor on the rails. cab: the driving cab at the front
@@ -216,56 +246,173 @@ function trainCarGeo(cab){
 }
 const TRAIN_GEO={cab:trainCarGeo(true),car:trainCarGeo(false)};
 const trains=[];
-function makeTrain(){
+// a train of n cars (cab cars at both ends); its state: where it is on its route, speed, stops
+function makeTrain(n){
   const g=new THREE.Group();
-  for(let i=0;i<TRAIN_CARS;i++){const cab=i===0||i===TRAIN_CARS-1,[bg,lg]=cab?TRAIN_GEO.cab:TRAIN_GEO.car,c=new THREE.Group();
+  for(let i=0;i<n;i++){const cab=i===0||i===n-1,[bg,lg]=cab?TRAIN_GEO.cab:TRAIN_GEO.car,c=new THREE.Group();
     const body=new THREE.Mesh(bg,propMat);body.castShadow=true;c.add(body,new THREE.Mesh(lg,glowMat));
     c.rotation.order='YXZ';g.add(c);}  // (turn, then lean into the bends)
-  scene.add(g);return {g,x:0,dir:1,v:TRAIN_V,wait:0,at:null,done:null,ends:[0,0,0,0]};
+  scene.add(g);
+  return {g,n,len:n*(CAR_L+CAR_GAP)-CAR_GAP,route:null,si:0,p:0,v:TRAIN_V,wait:0,at:null,atName:'',nextName:'',done:null,rev:false,svc:null,sleep:false,ends:[0,0,0,0],bb:[0,0,0,0]};
 }
-const TRAIN_LEN=TRAIN_CARS*(CAR_L+CAR_GAP)-CAR_GAP,_tp=[0,0,0],_tq=[0,0,0];
-// put a train on its track at x (dir +1 = eastbound, south track; -1 = westbound, north track); x is its front.
-// Each car is placed on its own along the curve (its middle on the track, facing along it), and leans a little
-// into a bend at speed. The last cab faces backwards. t.ends: the front and back of the train (for the minimap).
-function placeTrain(t,x,dir){t.x=x;t.dir=dir;
-  trackAt(x,dir,_tp);t.ends[0]=_tp[0];t.ends[1]=_tp[1];
-  let cx=x,done=0;const lean=0.6*t.v/TRAIN_V;
-  for(let i=0;i<TRAIN_CARS;i++){const back=CAR_L/2+i*(CAR_L+CAR_GAP),c=t.g.children[i];cx=railBack(cx,dir,back-done);done=back;
-    trackAt(cx,dir,_tp);trackAt(cx+dir*2,dir,_tq);const turn=wrapA(_tq[2]-_tp[2])/2*lean*10;  // (heading change per metre)
-    const y=railY(cx),pitch=Math.atan(dir*(railY(cx+1)-railY(cx-1))/2);
-    c.position.set(_tp[0],y+0.37,_tp[1]);const last=i===TRAIN_CARS-1;c.rotation.y=_tp[2]+(last?Math.PI:0);c.rotation.z=clamp(last?-turn:turn,-0.07,0.07);c.rotation.x=last?-pitch:pitch;}
-  trackAt(railBack(cx,dir,CAR_L/2),dir,_tp);t.ends[2]=_tp[0];t.ends[3]=_tp[1];}
-// two trains each way, spread out along the line around you
-function initTrains(F){for(const [dir,off] of [[1,-120],[1,-620],[-1,180],[-1,700]]){const t=makeTrain();placeTrain(t,F.x+off,dir);trains.push(t);}}
-// where a train stops at the station in block cx: its middle level with the platforms' middle
-const stopX=(cx,dir)=>stationX(cx)+dir*TRAIN_LEN/2;
-const TRAIN_ACC=0.8,TRAIN_BRAKE=0.9,TRAIN_DWELL=15;
+const TRAIN_LEN=TRAIN_CARS*(CAR_L+CAR_GAP)-CAR_GAP;  // a main-line train; north-south trains are a car shorter
+
+/* ---- routes ---- */
+// A train follows a route: pieces of track joined end to end. On each piece a number p grows in the direction of
+// travel, from a to b: 'ew' is the main line (p = dir*x), 'ns' the north-south line (p = dir*z), and 'poly' a fixed
+// line of world points [x, z, y] such as a curve in the yard (p = metres along it).
+const pcEW=dir=>({k:'ew',dir}),pcNS=dir=>({k:'ns',dir});
+function pcPoly(pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return {k:'poly',pts,cum,L:cum[cum.length-1]};}
+// a point on a piece: o = [x, z, heading, height of the bed]
+function pieceAt(pc,p,o){
+  if(pc.k==='ew'){const x=p*pc.dir;trackAt(x,pc.dir,o);o[3]=railY(x);}
+  else if(pc.k==='ns'){const z=p*pc.dir;o[0]=NS_X-pc.dir*TRACK;o[1]=z;o[2]=pc.dir>0?Math.PI:0;o[3]=nsY(z);}
+  else{const {pts,cum}=pc;let i=1;while(i<pts.length-1&&cum[i]<p)i++;const a=pts[i-1],b=pts[i],f=clamp((p-cum[i-1])/((cum[i]-cum[i-1])||1),0,1);
+    o[0]=a[0]+(b[0]-a[0])*f;o[1]=a[1]+(b[1]-a[1])*f;o[2]=Math.atan2(-(b[0]-a[0]),-(b[1]-a[1]));o[3]=a[2]+(b[2]-a[2])*f;}
+  return o;}
+// metres of track per unit of p (the main line's bends make it a little more than 1)
+const pieceF=(pc,p)=>{if(pc.k!=='ew')return 1;const s=railSlope(p*pc.dir);return Math.sqrt(1+s*s);};
+// move a cursor {si, p} m metres along a route (backwards if m < 0), in steps of up to 2 m; it stops at the route's ends
+function routeMove(R,c,m){
+  while(Math.abs(m)>1e-6){const st=Math.max(-2,Math.min(2,m)),s=R.segs[c.si],f=pieceF(s.pc,c.p);m-=st;
+    let np=c.p+st/f;
+    if(np>s.b){if(c.si===R.segs.length-1){c.p=s.b;return c;}const over=(np-s.b)*f;c.si++;c.p=R.segs[c.si].a+over/pieceF(R.segs[c.si].pc,R.segs[c.si].a);}
+    else if(np<s.a){if(c.si===0){c.p=s.a;return c;}const over=(s.a-np)*f;c.si--;c.p=R.segs[c.si].b-over/pieceF(R.segs[c.si].pc,R.segs[c.si].b);}
+    else c.p=np;}
+  return c;}
+// the routes, made once: the main line each way; from the north round the curve onto the main line eastward (ne);
+// from the east round the curve and away north (wn); into either bay at Harbour Junction (inW, inE: they end at
+// the buffers) and out again northward (outW over the scissors crossover, outE straight)
+let _routes=null;
+function routes(){
+  if(_routes)return _routes;const G=NS_GROUND,STOP=BAY_END-1;
+  const arc=(cx,cz,r,a0,a1)=>{const n=Math.ceil(Math.abs(a1-a0)*r/2),o=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;o.push([cx+Math.cos(a)*r,cz+Math.sin(a)*r,G]);}return o;};
+  const poly=pts=>{const pc=pcPoly(pts);return {pc,a:0,b:pc.L};};
+  return _routes={
+    ewE:{segs:[{pc:pcEW(1),a:-Infinity,b:Infinity}]},ewW:{segs:[{pc:pcEW(-1),a:-Infinity,b:Infinity}]},
+    ne:{segs:[{pc:pcNS(1),a:-Infinity,b:205},poly(arc(755,205,755-NS_W,Math.PI,Math.PI/2)),{pc:pcEW(1),a:755,b:Infinity}]},
+    wn:{segs:[{pc:pcEW(-1),a:-Infinity,b:-755},poly(arc(755,205,755-NS_E,Math.PI/2,Math.PI)),{pc:pcNS(-1),a:-205,b:Infinity}]},
+    inW:{segs:[{pc:pcNS(1),a:-Infinity,b:STOP}],end:'bay'},
+    inE:{segs:[{pc:pcNS(1),a:-Infinity,b:184},poly([[NS_W,184,G],[NS_E,197,G],[NS_E,STOP,G]])],end:'bay'},
+    outW:{segs:[poly([[NS_W,STOP,G],[NS_W,197,G],[NS_E,184,G]]),{pc:pcNS(-1),a:-184,b:Infinity}]},
+    outE:{segs:[{pc:pcNS(-1),a:-STOP,b:Infinity}]}};
+}
+
+/* ---- placing a train ---- */
+// Each car goes on the track on its own (its middle on the track, facing along it), pitched on slopes and leaning a
+// little into bends at speed. The cab at the back faces backwards; after a train reverses (rev) the other end leads.
+// t.ends: the front and back (for the minimap); t.bb: a box round the whole train (a quick test for other trains).
+const _tpc={si:0,p:0},_tpa=[0,0,0,0],_tpb=[0,0,0,0];
+function placeTrain(t){
+  const R=t.route;_tpc.si=t.si;_tpc.p=t.p;pieceAt(R.segs[_tpc.si].pc,_tpc.p,_tpa);t.ends[0]=_tpa[0];t.ends[1]=_tpa[1];
+  const lean=0.6*t.v/TRAIN_V;let done=0,x0=_tpa[0],x1=_tpa[0],z0=_tpa[1],z1=_tpa[1];
+  for(let i=0;i<t.n;i++){const back=CAR_L/2+i*(CAR_L+CAR_GAP);routeMove(R,_tpc,-(back-done));done=back;
+    const pc=R.segs[_tpc.si].pc;pieceAt(pc,_tpc.p,_tpa);pieceAt(pc,_tpc.p+1/pieceF(pc,_tpc.p),_tpb);  // (and a metre on: the slope and the turn)
+    const turn=wrapA(_tpb[2]-_tpa[2])*lean*10,pitch=Math.atan(_tpb[3]-_tpa[3]);
+    const j=t.rev?t.n-1-i:i,flip=t.rev?j!==t.n-1:j===t.n-1,c=t.g.children[j];
+    c.position.set(_tpa[0],_tpa[3]+0.37,_tpa[1]);c.rotation.y=_tpa[2]+(flip?Math.PI:0);c.rotation.z=clamp(flip?-turn:turn,-0.07,0.07);c.rotation.x=flip?-pitch:pitch;
+    x0=Math.min(x0,_tpa[0]);x1=Math.max(x1,_tpa[0]);z0=Math.min(z0,_tpa[1]);z1=Math.max(z1,_tpa[1]);}
+  routeMove(R,_tpc,-CAR_L/2);pieceAt(R.segs[_tpc.si].pc,_tpc.p,_tpa);t.ends[2]=_tpa[0];t.ends[3]=_tpa[1];
+  t.bb[0]=x0-9;t.bb[1]=z0-9;t.bb[2]=x1+9;t.bb[3]=z1+9;}
+// the train's cars from front to back
+const carsInOrder=t=>t.rev?t.g.children.slice().reverse():t.g.children;
+// is (x,z) on the track a car of train o stands on (within 2 m of the line along its middle)?
+function onTrain(o,x,z){if(o.sleep||x<o.bb[0]||x>o.bb[2]||z<o.bb[1]||z>o.bb[3])return false;
+  for(const c of o.g.children){const dx=x-c.position.x,dz=z-c.position.z,fx=-Math.sin(c.rotation.y),fz=-Math.cos(c.rotation.y),a=clamp(dx*fx+dz*fz,-CAR_L/2,CAR_L/2);
+    if(Math.hypot(dx-fx*a,dz-fz*a)<2)return true;}
+  return false;}
+
+/* ---- services: which trains run where ---- */
+// Four main-line trains (two each way) and three on the north-south line: one that ends at Harbour Junction's bays
+// and goes back north (nt), one from the north onto the main line eastward (ne), one from the east away north (wn).
+// spawnTrain puts a train where it will come toward you; off: how far away (otherwise 500-850 m).
+const SERVICES=[['ew',1,4,-120],['ew',1,4,-620],['ew',-1,4,180],['ew',-1,4,700],['nt',1,3,300],['ne',1,3,650],['wn',-1,3,350]];
+function spawnTrain(t,F,off){
+  const R=routes(),[kind,dir]=t.svc,far=off||500+R0()*350;
+  if(kind==='ew'){let x=F.x-dir*far;if(x>520&&x<930)x-=dir*450;t.route=dir>0?R.ewE:R.ewW;t.p=dir*x;}  // (not in the yard)
+  else if(kind==='wn'){t.route=R.wn;t.p=-(Math.max(F.x,800)+far);}
+  else{t.route=kind==='ne'?R.ne:R0()<0.5?R.inW:R.inE;t.p=Math.min(F.z,0)-far;}
+  t.si=0;t.v=TRAIN_V;t.wait=0;t.at=null;t.done=null;t.rev=false;t.sleep=false;if(J_OWNER===t)J_OWNER=null;
+  placeTrain(t);}
+function initTrains(F){for(const svc of SERVICES){const t=makeTrain(svc[2]);t.svc=svc;spawnTrain(t,F,Math.abs(svc[3]));trains.push(t);}}
+
+/* ---- running the trains ---- */
+// Stops: main-line stations (Harbour Junction for the yard's column), north-south stations, and the buffers at the
+// end of a bay. A train brakes so it stops exactly there (v = sqrt(2 a d)), waits TRAIN_DWELL seconds, and won't stop
+// at the same one twice (t.done). At the bays it then reverses and heads back north.
+const TRAIN_ACC=0.8,TRAIN_BRAKE=0.9,TRAIN_DWELL=15,YARD_V=11;
+function nextStop(t,maxM){
+  const R=t.route;let acc=0;
+  for(let si=t.si;si<R.segs.length;si++){const s=R.segs[si],p0=si===t.si?t.p:s.a,f=pieceF(s.pc,p0),pe=Math.min(s.b,p0+maxM/f+2);let best=null;
+    if(s.pc.k!=='poly'){const dir=s.pc.dir,w0=Math.min(p0*dir,pe*dir),w1=Math.max(p0*dir,pe*dir);
+      for(let c=Math.floor(w0/CH)-1;c<=Math.floor(w1/CH)+1;c++){
+        const ok=s.pc.k==='ew'?isStation(c):nsStationRow(c),id=s.pc.k+c;if(!ok||id===t.done)continue;
+        const sp=dir*((s.pc.k==='ew'?stationX(c):nsStationZ(c))+dir*t.len/2);
+        if(sp>p0-0.5&&sp<=s.b&&(!best||sp<best.p))best={p:sp,id,name:s.pc.k==='ew'?stationName(c):nsStationName(c)};}}
+    if(!best&&si===R.segs.length-1&&R.end==='bay'&&t.done!=='bay')best={p:s.b,id:'bay',name:'Harbour Junction'};
+    if(best)return {d:acc+(best.p-p0)*f,si,p:best.p,id:best.id,name:best.name};
+    acc+=(s.b-p0)*f;if(acc>maxM)return null;}
+  return null;}
+// the junction: where the north-south tracks cross and join the main line, only one train at a time (J_OWNER).
+// A train takes it only when its way is clear right through and out the other side; otherwise it waits before it.
+const J_ZONE=[716,182,760,250];let J_OWNER=null;
+const inJ=(x,z)=>x>J_ZONE[0]&&x<J_ZONE[2]&&z>J_ZONE[1]&&z<J_ZONE[3];
+const inYardArea=(x,z)=>x>YARD.x0*CH-10&&x<(YARD.x0+YARD.w)*CH+10&&z>YARD.z0*CH-10&&z<(YARD.z0+YARD.h)*CH;
+const trainInJ=t=>inJ(t.ends[0],t.ends[1])||inJ(t.ends[2],t.ends[3])||t.g.children.some(c=>inJ(c.position.x,c.position.z));
+// look along the route ahead (every 2.5 m): the first other train in the way, where the junction starts and ends,
+// where the yard starts, and how far the route goes
+const _lc={si:0,p:0},_lo=[0,0,0,0];
+function lookAhead(t,maxM){
+  _lc.si=t.si;_lc.p=t.p;let d=0,obs=null,jIn=null,jOut=null,yd=null;const R=t.route;
+  while(d<maxM){const ps=_lc.p,ss=_lc.si;routeMove(R,_lc,2.5);if(_lc.p===ps&&_lc.si===ss)break;d+=2.5;  // (the end of the route)
+    pieceAt(R.segs[_lc.si].pc,_lc.p,_lo);const x=_lo[0],z=_lo[1];
+    if(obs===null)for(const o of trains)if(o!==t&&onTrain(o,x,z)){obs=d;break;}
+    const j=inJ(x,z);if(j&&jIn===null)jIn=d;if(!j&&jIn!==null&&jOut===null)jOut=d;
+    if(yd===null&&inYardArea(x,z))yd=d;}
+  return {obs,jIn,jOut,yd,reach:d};}
+function reverseTrain(t){  // at the buffers: the back becomes the front, and it sets off north again
+  const R=routes();t.route=t.route===R.inW?R.outW:R.outE;t.si=0;t.p=0;routeMove(t.route,t,t.len);t.rev=!t.rev;t.svc=['tn',-1,t.n];}
 function updateTrains(dt,F){
-  const near=Math.abs(F.z-RAIL_Z)<900;
   for(const t of trains){
-    if(t.wait>0){t.wait-=dt;t.v=0;if(t.wait<=0)t.done=t.at;}  // standing at a platform
+    const ridden=ride&&ride.t===t,fd=Math.hypot(t.ends[0]-F.x,t.ends[1]-F.z);
+    // far away: send it round to come past you again (or, if there's nowhere near you for it, let it sleep)
+    if(!ridden&&(t.sleep?R0()<0.02:fd>1000&&(movingAway(t,F)||fd>1600))){
+      if(t.svc[0]==='tn')t.svc=['nt',1,t.n];spawnTrain(t,F);if(Math.hypot(t.ends[0]-F.x,t.ends[1]-F.z)>1500)t.sleep=true;}
+    if(t.sleep){t.g.visible=false;continue;}
+    if(t.wait>0){t.wait-=dt;t.v=0;if(t.wait<=0){t.done=t.at;if(t.at==='bay')reverseTrain(t);}}
     else{
-      // the next station ahead it hasn't just stopped at: brake so it stops exactly there (v = sqrt(2 a d))
-      let dd=1e9,sc=null;const c0=Math.floor(t.x/CH);
-      for(let c=c0-STATION_EVERY-1;c<=c0+STATION_EVERY+1;c++)if(isStation(c)&&c!==t.done){const d=t.dir*(stopX(c,t.dir)-t.x);if(d>-0.5&&d<dd){dd=d;sc=c;}}
-      const want=Math.min(TRAIN_V,Math.sqrt(2*TRAIN_BRAKE*Math.max(0,dd)));
+      const la=lookAhead(t,Math.max(200,t.v*t.v/(2*TRAIN_BRAKE)+60)),st=nextStop(t,600);
+      t.nextName=st?st.name:t.nextName;
+      let want=TRAIN_V;
+      if(st)want=Math.min(want,Math.sqrt(2*TRAIN_BRAKE*Math.max(0,st.d)));
+      if(la.obs!==null)want=Math.min(want,Math.sqrt(2*TRAIN_BRAKE*Math.max(0,la.obs-10)));  // a train ahead: stop well short of it
+      // the junction: hold it while in it; ask for it when it's ahead (unless stopping before it)
+      if(trainInJ(t))J_OWNER=t;else if(J_OWNER===t&&la.jIn===null)J_OWNER=null;
+      if(la.jIn!==null&&J_OWNER!==t&&!(st&&st.d<la.jIn)){
+        const clearTo=(la.jOut===null?la.jIn+80:la.jOut)+t.len+8;
+        if(J_OWNER===null&&(la.obs===null||la.obs>clearTo))J_OWNER=t;
+        else want=Math.min(want,Math.sqrt(2*TRAIN_BRAKE*Math.max(0,la.jIn-6)));}
+      // slower through the yard
+      if(inYardArea(t.ends[0],t.ends[1]))want=Math.min(want,YARD_V);else if(la.yd!==null)want=Math.min(want,Math.sqrt(YARD_V*YARD_V+2*TRAIN_BRAKE*la.yd));
       t.v=Math.min(t.v+TRAIN_ACC*dt,want);
-      t.next=sc;
-      if(dd<0.4&&t.v<0.8){t.x=stopX(sc,t.dir);t.v=0;t.wait=TRAIN_DWELL;t.at=sc;}}
-    {const s=railSlope(t.x);t.x+=t.dir*t.v*dt/Math.sqrt(1+s*s);}  // (its speed is along the curve)
-    // once it's far past you, send it round again: back the other side of you, out of sight, to come past again
-    if(t.dir*(t.x-F.x)>700+TRAIN_LEN){t.x=F.x-t.dir*(500+R0()*350);t.v=TRAIN_V;t.wait=0;t.done=null;}
-    placeTrain(t,t.x,t.dir);t.g.visible=near;}
+      if(st&&st.d<0.4&&t.v<0.8){t.si=st.si;t.p=st.p;t.v=0;t.wait=TRAIN_DWELL;t.at=st.id;t.atName=st.name;}
+      else routeMove(t.route,t,t.v*dt);}
+    placeTrain(t);t.g.visible=fd<1100;}
   // arriving on a platform: say which station it is
-  const p=player,jn=Math.abs(p.x-JUNCTION_X)<40;if(!p.car&&!p.inside&&p.y>(jn?1:8)&&Math.abs(p.z-RAIL_Z)<(jn?12:9)){const c=jn?JUNCTION_CX:Math.floor(p.x/CH);
-    if(isStation(c)&&c!==_lastStation&&Math.abs(p.x-stationX(c))<PLAT_HALF){_lastStation=c;toast(stationName(c)+' station');}}
-  else if(p.y<1)_lastStation=null;
+  const p=player;let here=null;
+  if(!p.car&&!p.inside&&!p.train&&p.y>1){
+    if(Math.abs(p.x-JUNCTION_X)<50&&p.z>225&&p.z<312&&p.y<3)here='Harbour Junction';
+    else if(p.y>8&&Math.abs(p.z-RAIL_Z)<9){const c=Math.floor(p.x/CH);if(isStation(c)&&Math.abs(p.x-stationX(c))<PLAT_HALF)here=stationName(c);}
+    else if(p.y>8&&Math.abs(p.x-NS_X)<9){const c=Math.floor(p.z/CH);if(nsStationRow(c)&&Math.abs(p.z-nsStationZ(c))<PLAT_HALF)here=nsStationName(c);}}
+  if(here&&here!==_lastStation){_lastStation=here;toast(here+' station');}else if(p.y<1&&!p.train)_lastStation=null;
 }
+// is the train heading away from you? (its leading car faces the way it goes)
+const movingAway=(t,F)=>{const c=carsInOrder(t)[0],fx=-Math.sin(c.rotation.y),fz=-Math.cos(c.rotation.y);return fx*(F.x-t.ends[0])+fz*(F.z-t.ends[1])<0;};
 let _lastStation=null;
 // halos for the trains' head and tail lights at night (called from updateNightLights)
 const _hv=new THREE.Vector3();
 function trainHalos(halo,on){
-  for(const t of trains){if(!t.g.visible)continue;const f=t.g.children[0],b=t.g.children[TRAIN_CARS-1];f.updateWorldMatrix(true,false);b.updateWorldMatrix(true,false);
+  for(const t of trains){if(!t.g.visible)continue;const o=carsInOrder(t),f=o[0],b=o[t.n-1];f.updateWorldMatrix(true,false);b.updateWorldMatrix(true,false);
     for(const s of [-1,1]){_hv.set(s*0.95,1.15,-CAR_L/2-0.05);f.localToWorld(_hv);halo(_hv.x,_hv.y,_hv.z,1.8,0.95*on,0.9*on,0.75*on);
       _hv.set(s*0.4,1.15,-CAR_L/2-0.05);b.localToWorld(_hv);halo(_hv.x,_hv.y,_hv.z,0.9,0.8*on,0.06*on,0.04*on);}}
 }
@@ -317,29 +464,35 @@ function seatedPerson(x,z,r){const p=makePerson(pick(SHIRTS,r),pick(PANTS,r),pic
   p.g.position.set(x,1.52-0.82,z+0.02);p.legL.rotation.x=p.legR.rotation.x=1.45;p.armL.rotation.x=p.armR.rotation.x=0.35;return p.g;}
 let ride=null;  // {t, car, seat:[x,z], glass, people:[], view:'in'|'out'}
 const _rv=new THREE.Vector3(),_rt=new THREE.Vector3();
-// a train standing at a platform you're on, with you close to its side: the one you'd board
+// a train standing at a platform you're on, with you close beside one of its cars: the one you'd board
 function boardableTrain(){
   const p=player;if(p.car||p.inside||p.deck||ride||p.y<1)return null;
-  for(const t of trains){if(t.wait<=0)continue;const a=Math.min(t.x,t.x-t.dir*TRAIN_LEN),b=Math.max(t.x,t.x-t.dir*TRAIN_LEN);
-    if(p.x>a&&p.x<b&&Math.abs(p.z-(RAIL_Z+t.dir*TRACK))<3.2)return t;}
+  for(const t of trains){if(t.wait<=0||t.sleep)continue;
+    for(const c of t.g.children){const dx=p.x-c.position.x,dz=p.z-c.position.z,fx=-Math.sin(c.rotation.y),fz=-Math.cos(c.rotation.y),a=dx*fx+dz*fz,sd=Math.abs(dx*fz-dz*fx);
+      if(Math.abs(a)<CAR_L/2+0.3&&sd<3.3&&Math.abs(p.y-c.position.y-0.73)<1.2)return t;}}
   return null;
 }
 function boardTrain(t){
   fadeSwap(()=>{
     RIDE_GEO=RIDE_GEO||trainInsideGeo();const car=t.g.children[RIDE_CAR],[body,glow]=car.children,r=rng((Date.now()&0xffff)+7);
     body.geometry=RIDE_GEO[0];glow.geometry=RIDE_GEO[1];const glass=new THREE.Mesh(RIDE_GEO[2],glassMat);glass.renderOrder=3;car.add(glass);
-    // a few other passengers, never in your seat
-    const sx=t.dir>0?0.92:-0.92,people=[];
+    // your seat: on the sea side (south) on the main line, otherwise on the right; a few other passengers, never in it
+    const h=car.rotation.y,rz=-Math.sin(h),sx=Math.abs(rz)>0.5&&rz<0?-0.92:0.92,people=[];
     for(const z of SEAT_ROWS)for(const s of [-1,1]){if(z===RIDE_SEAT_Z&&s*0.92===sx)continue;if(r()<0.28){const g=seatedPerson(s*0.92,z,r);car.add(g);people.push(g);}}
     ride={t,car,seat:[sx,RIDE_SEAT_Z],glass,people,view:'in'};player.train=ride;
-    // your seat is on the sea side (south) whichever way the train goes, so start looking out of that window
-    player.man.g.visible=false;cam.yaw=Math.PI;cam.pitch=0.05;carThud(0.06);toast('All aboard! V: view from outside · E at a station: get off');});
+    // start out looking out of your window
+    const wx=Math.cos(h)*Math.sign(sx),wz=-Math.sin(h)*Math.sign(sx);
+    player.man.g.visible=false;cam.yaw=Math.atan2(-wx,-wz);cam.pitch=0.05;carThud(0.06);toast('All aboard! V: view from outside · E at a station: get off');});
 }
 function leaveTrain(){
   fadeSwap(()=>{
-    const {t,car,glass,people}=ride,[body,glow]=car.children;
+    const {car,glass,people,seat}=ride,[body,glow]=car.children;
     body.geometry=TRAIN_GEO.car[0];glow.geometry=TRAIN_GEO.car[1];car.remove(glass);for(const g of people){car.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
-    car.getWorldPosition(_rv);const p=player;p.x=_rv.x;p.z=RAIL_Z+t.dir*4.6;p.y=t.at===JUNCTION_CX?GPLAT_Y:PLAT_Y;p.vy=0;p.h=t.dir>0?Math.PI:0;
+    // step out onto the platform: on your side of the train if there is one there, otherwise the other side
+    car.getWorldPosition(_rv);const h=car.rotation.y,rx=Math.cos(h),rz=-Math.sin(h),s0=Math.sign(seat[0])||1,p=player;let out=null;
+    for(const s of [s0,-s0]){const x=_rv.x+rx*s*2.7,z=_rv.z+rz*s*2.7,y=groundY(x,z,_rv.y+1.5);if(y>_rv.y+0.3){out=[x,z,y,s];break;}}
+    if(!out)out=[_rv.x+rx*s0*2.7,_rv.z+rz*s0*2.7,_rv.y+0.73,s0];
+    p.x=out[0];p.z=out[1];p.y=out[2];p.vy=0;p.h=Math.atan2(-out[3]*rx,-out[3]*rz);
     p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);cam.yaw=p.h;cam.pitch=0.25;
     ride=null;player.train=null;carThud(0.06);});
 }

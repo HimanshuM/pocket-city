@@ -64,10 +64,13 @@ function yardBlock(k){
      scissors crossover, and the double-track curve onto the main line toward the east (all just above the main
      line's bed where they cross it) */
   const NSY=0.23;
-  track(line(NS_W,182,NS_W,BAY_END),NSY);track(line(NS_E,182,NS_E,BAY_END),NSY);
+  // (the line from the north comes down its ramp into the yard)
+  {let any=false;for(let z=80;z<184;z+=2)if(mine(NS_X-1,z+1))any=true;
+   if(any){nsLine(k,80,184,i=>mine(NS_X-1,80+i*2+1));k.rails.push([[NS_W,80],[NS_W,184]],[[NS_E,80],[NS_E,184]]);}}
+  track(line(NS_W,184,NS_W,BAY_END),NSY);track(line(NS_E,184,NS_E,BAY_END),NSY);
   track(line(NS_W,184,NS_E,197),NSY+0.01);track(line(NS_E,184,NS_W,197),NSY+0.01);
   track(arc(755,205,755-NS_W,Math.PI,Math.PI/2),NSY);track(arc(755,205,755-NS_E,Math.PI,Math.PI/2),NSY);
-  for(const x of [NS_W,NS_E]){buffers(x,BAY_END+0.3,false,1);buffers(x,181.6,false,-1);}  // (the north end: until the line from the north arrives)
+  for(const x of [NS_W,NS_E])buffers(x,BAY_END+0.3,false,1);
 
   /* sidings */
   // west of the north-south line: a ladder off the southbound track, six sidings running north, the depot shed over three
