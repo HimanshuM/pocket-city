@@ -7,10 +7,11 @@ function walk(dt,inp){
   let mx=-sy*inp.y+cy*inp.x,mz=-cy*inp.y-sy*inp.x;const m=Math.hypot(mx,mz),sp=(inp.run?7.5:3.4)*Math.min(1,m);
   if(m>0.01){mx/=m;mz/=m;p.h+=wrapA(Math.atan2(-mx,-mz)-p.h)*(1-Math.exp(-dt*12));}
   const t={x:p.x+mx*sp*dt,z:p.z+mz*sp*dt};
-  pushBoxes(t,0.4,gatherBoxes(t.x,t.z));for(const c of nearCars(t.x,t.z,6))pushCarOBB(t,0.4,c);
-  for(const q of peds)if(q.ok){const g=q.man.g.position,dx=t.x-g.x,dz=t.z-g.z,d=Math.hypot(dx,dz);if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}  // people are solid
+  const ins=p.inside;  // indoors: only the interior's walls and furniture, a flat floor, no cars or people
+  pushBoxes(t,0.4,ins?ins.boxes:gatherBoxes(t.x,t.z));if(!ins)for(const c of nearCars(t.x,t.z,6))pushCarOBB(t,0.4,c);
+  if(!ins)for(const q of peds)if(q.ok){const g=q.man.g.position,dx=t.x-g.x,dz=t.z-g.z,d=Math.hypot(dx,dz);if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}  // people are solid
   const moved=Math.hypot(t.x-p.x,t.z-p.z)/Math.max(dt,1e-4);p.x=t.x;p.z=t.z;
-  const gy=groundY(p.x,p.z);if(inp.jump&&p.y<=gy+0.01)p.vy=6.5;
+  const gy=ins?0:groundY(p.x,p.z);if(inp.jump&&p.y<=gy+0.01)p.vy=6.5;
   p.vy-=20*dt;p.y+=p.vy*dt;if(p.y<=gy){p.y=gy;p.vy=0;}
   p.man.g.position.set(p.x,p.y,p.z);p.man.g.rotation.y=p.h;animPerson(p.man,p.y>gy+0.05?0:moved,dt);
 }
@@ -54,7 +55,9 @@ function drive(dt,inp){
   player.x=pos.x;player.z=pos.z;player.y=pos.y;
 }
 function interact(){
-  if(!playing())return;const p=player;
+  if(!playing()||fading)return;const p=player;
+  if(p.inside){if(nearExit())exitInterior();return;}  // indoors, E only leaves (at the door you came in by)
+  if(!p.car){const d=nearDoor(p.x,p.z,1.4);if(d){enterInterior(d);return;}}
   if(p.car){const c=p.car,pos=c.obj.position,co=Math.cos(c.h),s=Math.sin(c.h);
     for(const side of [-1,1]){const t={x:pos.x+side*co*(c.T.hw+1.2),z:pos.z-side*s*(c.T.hw+1.2)};
       const blocked=gatherBoxes(t.x,t.z).some(b=>t.x>b[0]-0.4&&t.x<b[2]+0.4&&t.z>b[1]-0.4&&t.z<b[3]+0.4);

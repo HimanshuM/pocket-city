@@ -13,13 +13,14 @@ function updateCamera(dt,F,now){
   // pitch > 0 orbits the camera above the player, looking down at them. pitch < 0 looks up: the camera stays
   // behind the player, drops and moves in a little, and tilts its view up by `up`, so the player slides down the screen.
   const up=Math.max(0,-cam.pitch),p=Math.max(0,cam.pitch),ku=Math.min(1,up/1.2);
-  const dist=(c?9.5+c.T.cam+Math.abs(c.v)*0.08:5.5)*(1-0.35*ku),ty=F.y+(c?1.6:1.7);
+  const ins=player.inside,dist=(c?9.5+c.T.cam+Math.abs(c.v)*0.08:ins?4:5.5)*(1-0.35*ku),ty=F.y+(c?1.6:1.7);
   camDir.set(Math.sin(cam.yaw)*Math.cos(p),Math.sin(p),Math.cos(cam.yaw)*Math.cos(p));
-  const boxes=gatherBoxes(F.x,F.z);let d=dist;
+  const boxes=ins?ins.boxes:gatherBoxes(F.x,F.z);let d=dist;
   for(let s=1;s<=dist;s+=0.6){const x=F.x+camDir.x*s,y=ty+camDir.y*s,z=F.z+camDir.z*s;
     if(boxes.some(b=>y<b[4]&&x>b[0]-0.3&&x<b[2]+0.3&&z>b[1]-0.3&&z<b[3]+0.3)){d=Math.max(1.2,s-0.6);break;}}
   const tx=F.x+camDir.x*d,tyy=ty+camDir.y*d-0.8*ku,tz=F.z+camDir.z*d,k=1-Math.exp(-dt*12);
   camera.position.set(lerp(camera.position.x,tx,k),Math.max(0.6,lerp(camera.position.y,tyy,k)),lerp(camera.position.z,tz,k));
+  if(ins)camera.position.y=Math.min(camera.position.y,ins.ceil-0.35);  // stay under the ceiling
   if(cam.shake>0){camera.position.x+=(R0()-0.5)*cam.shake*0.5;camera.position.y+=(R0()-0.5)*cam.shake*0.5;cam.shake=Math.max(0,cam.shake-dt*2.5);}
   if(up>0){const hx=F.x-camera.position.x,hz=F.z-camera.position.z,hl=Math.hypot(hx,hz)||1,cu=Math.cos(up)*10/hl;
     camera.lookAt(camera.position.x+hx*cu,camera.position.y+Math.sin(up)*10,camera.position.z+hz*cu);}

@@ -10,6 +10,14 @@ function tree(k,lx,lz,s=1){const g=pick(GREENS,k.r);
   k.P.box(lx,0.2,lz,0.45*s,2.3*s,0.45*s,0x6b4a2f);k.P.box(lx,0.2+2*s,lz,2.6*s,1.9*s,2.6*s,g);k.P.box(lx,0.2+3.7*s,lz,1.7*s,1.3*s,1.7*s,shade(g,1.15));
   solid(k,lx,lz,0.3*s,0.3*s,5*s);}
 function lamp(k,lx,lz){k.lamps.push(k.ox+lx,k.oz+lz);k.P.box(lx,0.2,lz,0.22,6.2,0.22,0x3e444c);k.P.box(lx,6.35,lz,0.9,0.14,0.9,0x3e444c);k.G.box(lx,6.1,lz,0.62,0.25,0.62,0xffffff);solid(k,lx,lz,0.2,0.2,6.5);}
+// a door into an interior (js/interiors.js): (lx,lz) on the wall, (ox,oz) pointing out; you stand 0.9 m outside it
+function door(k,lx,lz,ox,oz,kind){const x=k.ox+lx,z=k.oz+lz;k.doors.push({x:x+ox*0.9,z:z+oz*0.9,ox,oz,kind,seed:hash2(Math.round(x*10),Math.round(z*10))});}
+// a tower's entrance: a glass door with a canopy on the side facing the nearest street; offices in tall towers,
+// shops or flats in the others
+function towerDoor(k,px,pz,w,d,floors){
+  const ax=Math.abs(px)>=Math.abs(pz),s=Math.sign(ax?px:pz)||1,ox=ax?s:0,oz=ax?0:s,lx=px+ox*w/2,lz=pz+oz*d/2;
+  k.P.box(lx+ox*0.05,0.2,lz+oz*0.05,ax?0.1:2.2,2.6,ax?2.2:0.1,0x2b3340);k.P.box(lx+ox*0.8,2.9,lz+oz*0.8,ax?1.6:3,0.15,ax?3:1.6,0x3e444c);
+  door(k,lx,lz,ox,oz,floors>9?'office':k.r()<0.5?'shop':'apartment');}
 function bench(k,x,z,alongX){k.P.box(x,0.25,z,alongX?2.4:0.7,0.5,alongX?0.7:2.4,0x8a5a3a);}
 function city(k,dt){
   const {B,P,r}=k,nx=r()<0.5?2:3,nz=r()<0.5?2:3,gap=2.5,pw=(BLD*2-(nx-1)*gap)/nx,pd=(BLD*2-(nz-1)*gap)/nz;
@@ -21,7 +29,7 @@ function city(k,dt){
     // towers are mostly glass or art deco; shorter buildings mix brick, classic, ribbon windows and deco
     const fs=floors>12?pick(['glass','glass','deco','classic'],r):pick(['brick','brick','classic','classic','ribbon','deco'],r);
     const col=fs==='glass'?pick(GLASS_COLS,r):fs==='brick'?pick(BRICK_COLS,r):pick(BCOLS,r);
-    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);
+    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);towerDoor(k,px,pz,w,d,floors);
     let top=h+0.65;
     if(floors>9&&r()<0.65){const w2=w*(0.45+r()*0.25),d2=d*(0.45+r()*0.25),f2=Math.max(2,Math.round(floors*(0.25+r()*0.35)));
       B.box(px,top,pz,w2,f2*3.5,d2,shade(col,1.06),fs);top+=f2*3.5;P.box(px,top,pz,w2+0.3,0.4,d2+0.3,shade(col,0.82));top+=0.4;k.boxes[k.boxes.length-1][4]=top;}
@@ -81,7 +89,7 @@ function residential(k){
     P.box(px,0.2,pz,pw-0.8,0.06,pw-0.8,pick(GREENS,r));
     const w=8+r()*3,d=7+r()*2,h=(r()<0.55?2:1)*3.5,rh=2+r()*1.2,col=pick(HOUSE_COLS,r),[hx,hz]=at(-2,0),[sx,sz]=dims(w,d);
     B.box(hx,0.2,hz,sx,h,sz,col,'house');P.roof(hx,0.2+h,hz,sx+0.8,rh,sz+0.8,pick(ROOF_COLS,r),ax,col);solid(k,hx,hz,sx/2,sz/2,0.2+h+rh);
-    pbox(d/2-1.95,0.2,0,1.2,2.3,0.12,0x6b4a2f);  // front door
+    pbox(d/2-1.95,0.2,0,1.2,2.3,0.12,0x6b4a2f);door(k,...at(d/2-2,0),fx,fz,'house');  // front door
     const db=(r()<0.5?-1:1)*(w/2+1.8),front=d/2-2;
     pbox(3.8,0.2,db,3,0.08,11.6,0x8e8a84);  // driveway
     pbox((front+9.6)/2,0.2,0,1.2,0.08,9.6-front,0xcfc7b8);  // front path
@@ -126,7 +134,7 @@ function industrial(k){
 function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;return m;}
 function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),G:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],ox,oz,r,type:'city'},P=k.P;
+  const k={B:new GB(),P:new GB(),G:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],ox,oz,r,type:'city'},P=k.P;
   const custom=CUSTOM[key],dist=districtAt(cx,cz),coast=!custom&&(dist==='shore'||dist==='sea'),pw=!custom&&!coast&&parkwayAt(cx,cz);
   if(!coast&&!pw){  // the raised lot and its curbs
     P.box(0,0,0,LOT*2,0.2,LOT*2,0xb9b2a5);
@@ -144,7 +152,7 @@ function makeChunk(cx,cz){
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false)].filter(Boolean);
   meshes.forEach(m=>grp.add(m));scene.add(grp);
-  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,lanes:k.lanes,type:k.type,peds:!coast&&!pw,cover:k.cover};
+  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,lanes:k.lanes,doors:k.doors,type:k.type,peds:!coast&&!pw,cover:k.cover};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}
   if(!custom&&!coast&&!pw) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*35+(sx?0:al),z=oz+sz*35+(sz?0:al);

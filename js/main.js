@@ -1,5 +1,6 @@
 /* ---------- boot ---------- */
-const focus=()=>player.car?player.car.obj.position:{x:player.x,y:player.y,z:player.z};
+// the point the city streams and simulates around: you, your car, or (indoors) the door you came in by
+const focus=()=>player.car?player.car.obj.position:player.inside?{x:player.inside.door.x,y:0,z:player.inside.door.z}:{x:player.x,y:player.y,z:player.z};
 for(let rr=0;rr<=R;rr++)for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
   if(Math.max(Math.abs(i),Math.abs(j))!==rr)continue;const cx=Math.floor(player.x/CH)+i,cz=Math.floor(player.z/CH)+j;if(!chunks.has(cx+','+cz))makeChunk(cx,cz);}
 {const c=makeCar(0x19b3a6);placeCar(c,47,75,Math.PI/2);c.src='free';freeCars.push(c);}
@@ -15,7 +16,7 @@ function loop(now){
   const inp=readInput();
   if(player.car)drive(dt,inp);else walk(dt,inp);
   const F=focus();
-  updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateAudio(dt,inp);updateWater(dt,F);
+  updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateWater(dt,F);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();
