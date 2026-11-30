@@ -145,14 +145,114 @@ function terminalShore(k){
 // other end, alongside the berth with the gangway at its gate. Along it the ship speeds up and slows down evenly
 // (SHIP_ACC) and cruises at whatever speed makes the crossing take exactly SAIL.cross.
 const SHIP_HW=10.5,SHIP_HL=65,SHIP_V=BERTH_V+0.4+SHIP_HW,SHIP_R=180,SHIP_RUN=80,SHIP_ACC=0.25;
-const SHIP_DECK={y:6.2};  // the main deck's height (each ship's S.deck also has what you bump into aboard, in its own frame)
+const SHIP_DECK={y:6.2};  // the main deck's height (each ship's S.int has its decks, walls and ceilings, in its own frame)
 const SHIPS=[{name:'Amber Star',funnel:0xe8892b,off:0},{name:'Pocket Pearl',funnel:0x1aa6a6,off:SAIL.loop/2}];
 // the hull's outline seen from above (model frame): square stern, straight sides, a pointed bow
 const SHIP_OUT=(()=>{const o=[[SHIP_HW,SHIP_HL]];for(let z=SHIP_HL-3;z>-35;z-=3)o.push([SHIP_HW,z]);
   for(let i=0;i<=12;i++){const t=i/12;o.push([SHIP_HW*Math.pow(Math.cos(t*Math.PI/2),0.75),-35-30*t]);}
   const n=o.length;for(let i=n-2;i>=0;i--)o.push([-o[i][0],o[i][1]]);return o;})();
+// The superstructure's three decks, in the ship's frame, with what you walk on (surfs), bump into (boxes) and the
+// ceilings that keep the camera in (ceils), in the same shapes as an interior (js/interiors.js), so walking aboard is
+// walk() with these as an interior. Deck A (the main deck, y 6.2): a lobby with reception and a grand staircase up,
+// the restaurant forward, a café and a gift shop aft, doors to the promenade both sides and at each end. Deck B
+// (9.32): a cinema lounge forward, cabins along a corridor (a gallery round the stairwell midships), stairs aft up
+// to the sun deck. Deck C (12.44): the open sun deck (pool, funnel, deck chairs) and the glass observation lounge
+// under the bridge. Outside walls have real windows (glass on glassMat), so you see the sea from inside.
+function shipDecks(P,G,GL,boxes,surfs,ceils,lamps,r,man,funnel){
+  const WH=0xf4f4f0,A=SHIP_DECK.y,B=A+3.12,C=B+3.12,PAN=0xe4d8c0,W2=7.5;
+  // a wall along z (ax 'z': at x = c) or along x (ax 'x': at z = c), from a0 to a1 on the floor at y, h tall, with
+  // doorways [g0, g1] (2.3 m tall); 'win' walls have windows between pillars, others are plain panels
+  const bx=(ax,c,m,y,t,h,len,col,gb=P)=>ax==='z'?gb.box(c,y,m,t,h,len,col):gb.box(m,y,c,len,h,t,col);
+  const wall=(ax,c,a0,a1,y,h,gaps,win,col=WH)=>{let a=a0;const segs=[];
+    for(const [g0,g1] of gaps.concat([[a1,a1]])){if(g0-a>0.01)segs.push([a,g0]);a=g1;}
+    for(const [s0,s1] of segs){boxes.push(ax==='z'?[c-0.17,s0,c+0.17,s1,y+h,y-0.1]:[s0,c-0.17,s1,c+0.17,y+h,y-0.1]);
+      if(!win){bx(ax,c,(s0+s1)/2,y,0.3,2.3,s1-s0,col);continue;}
+      bx(ax,c,(s0+s1)/2,y,0.3,0.9,s1-s0,col);const n=Math.max(1,Math.round((s1-s0)/2.6));
+      for(let i=0;i<=n;i++)bx(ax,c,s0+(s1-s0)*i/n,y+0.9,0.34,1.4,0.5,col);
+      for(let i=0;i<n;i++)bx(ax,c,s0+(s1-s0)*(i+0.5)/n,y+0.9,0.06,1.4,(s1-s0)/n,0,GL);}
+    bx(ax,c,(a0+a1)/2,y+2.3,0.3,h-2.3,a1-a0,col);};
+  // a floor slab (top at y) over a rectangle, a ceiling (glowing panels at night) under it, and what you walk on
+  const slab=(x0,z0,x1,z1,y,col,walk=true)=>{P.box((x0+x1)/2,y-0.12,(z0+z1)/2,x1-x0,0.12,z1-z0,col);if(walk)surfs.push({x0,z0,x1,z1,y});};
+  const ceil=(x0,z0,x1,z1,y)=>{downQuad(G,x0,z0,x1,z1,y,0xd8d2c4);ceils.push([x0,z0,x1,z1,y]);};
+  const carpet=(x0,z0,x1,z1,y,col)=>P.box((x0+x1)/2,y,(z0+z1)/2,x1-x0,0.02,z1-z0,col);
+  const solid=(x,y,z,sx,h,sz,col)=>{P.box(x,y,z,sx,h,sz,col);boxes.push([x-sx/2,z-sz/2,x+sx/2,z+sz/2,y+h,y]);};
+  const stairs=(x0,x1,zb,zt,y0,y1,col)=>{const n=Math.round((y1-y0)/0.19);
+    for(let i=0;i<n;i++){const t0=zb+(zt-zb)*i/n,t1=zb+(zt-zb)*(i+1)/n;P.box((x0+x1)/2,y0,(t0+t1)/2,x1-x0,(y1-y0)*(i+1)/n,Math.abs(t1-t0),i&1?col:shade(col,0.92));}
+    surfs.push({x0,z0:Math.min(zb,zt),x1,z1:Math.max(zb,zt),ax:'z',b:zb,t:zt,y0,y1,n});};
+  const rail=(x0,z0,x1,z1,y)=>{const sx=Math.max(0.08,Math.abs(x1-x0)),sz=Math.max(0.08,Math.abs(z1-z0));P.box((x0+x1)/2,y,(z0+z1)/2,sx,1,sz,0xd8d2c4);P.box((x0+x1)/2,y+1,(z0+z1)/2,sx+0.06,0.07,sz+0.06,0x8a5a3a);
+    boxes.push([Math.min(x0,x1)-0.05,Math.min(z0,z1)-0.05,Math.max(x0,x1)+0.05,Math.max(z0,z1)+0.05,y+1.2,y-0.1]);};
+  const light=(x,y,z)=>{G.box(x,y-0.05,z,0.9,0.05,0.9,0xffffff);lamps.push([x,y-0.1,z,9,0.35]);};
+  const table=(x,y,z,w,d,col=0xf4f1ea)=>solid(x,y,z,w,0.75,d,col);
+
+  /* deck A */
+  wall('z',-W2,-35,50,A,3,[[-2,1]],true);wall('z',W2,-35,50,A,3,[[-2,1]],true);
+  wall('x',-35,-W2,W2,A,3,[[-1.5,1.5]],true);wall('x',50,-W2,W2,A,3,[[-1.5,1.5]],true);
+  for(const z of [-6,12,32])wall('x',z,-W2,W2,A,3,[[-1.5,1.5]],false,PAN);
+  for(const [z0,z1] of [[-35,1],[11,50]])ceil(-W2,z0,W2,z1,B-0.12);ceil(-W2,1,-1.6,11,B-0.12);ceil(1.6,1,W2,11,B-0.12);
+  // the restaurant: tables with diners, a waiter
+  carpet(-W2,-35,W2,-6,A,0x8a3a3a);
+  for(const x of [-4.4,4.4])for(const z of [-31,-26,-21,-16,-11]){table(x,A,z,1.4,1.4);
+    for(const s of [-1,1]){P.box(x+s*1.05,A,z,0.5,0.45,0.5,0x6b4a2f);P.box(x+s*1.3,A+0.45,z,0.08,0.6,0.5,0x6b4a2f);if(r()<0.6)man(x+s*1.05,A,z,-s,0,'sit',false,0.45);}}
+  man(0.4,A,-20,0,1,'stand',true);for(const z of [-28,-14])light(0,B-0.12,z);
+  // the lobby: the grand staircase up to deck B, reception, plants
+  carpet(-W2,-6,W2,12,A,0x2f4f7f);stairs(-1.6,1.6,11,1,A,B,0xe8e0d0);
+  solid(5.8,A,4.5,1.2,1.1,5,0x8a5a3a);man(6.9,A,4.5,-1,0,'stand',true);G.box(7.3,A+1.6,4.5,0.06,0.6,3,0xfff1c4);
+  for(const [x,z] of [[-6.6,-5],[6.6,-5],[-6.6,11],[6.6,11]]){solid(x,A,z,0.7,0.6,0.7,0x8a6a45);P.box(x,A+0.6,z,1,1,1,0x4f8f3f);}
+  light(-4,B-0.12,4);light(4,B-0.12,-2);
+  // the café: a counter and tables
+  carpet(-W2,12,W2,32,A,0x6b4a2f);solid(-6,A,21,1.2,1.1,10,0xd8cdb8);man(-7,A,19,1,0,'stand',true);G.box(-7.3,A+1.6,21,0.06,0.7,4,0xe8b27a);
+  for(const x of [1,4.6])for(const z of [15,20,25,29]){table(x,A,z,1,1);for(const s of [-1,1])if(r()<0.5)man(x+s*0.95,A,z,-s,0,'sit',false,0.45);}
+  light(0,B-0.12,17);light(0,B-0.12,27);
+  // the gift shop: shelves of colourful things, a counter and its clerk
+  carpet(-W2,32,W2,50,A,0x3f6f5a);
+  for(const s of [-1,1]){solid(s*6.8,A,41,0.9,1.8,14,0xd8cdb8);for(let z=35;z<=47;z+=1.2)for(const y of [0.5,1.1])P.box(s*6.3,A+y,z,0.2,0.35,0.6,pick(AWN.concat(SHIRTS),r));}
+  solid(3.6,A,46.5,3,1,1,0x8a5a3a);man(3.6,A,47.6,0,-1,'stand',true);man(-2.5,A,40,-1,0,'stand');light(0,B-0.12,41);
+
+  /* deck B */
+  for(const [x0,z0,x1,z1] of [[-W2,-35,W2,1],[-W2,11,W2,50],[-W2,1,-1.6,11],[1.6,1,W2,11]])slab(x0,z0,x1,z1,B,0xd8d2c4,false);
+  for(const [x0,z0,x1,z1] of [[-W2,-33,W2,1],[-W2,11,W2,47],[-W2,1,-1.6,11],[1.6,1,W2,11]])surfs.push({x0,z0,x1,z1,y:B});
+  wall('z',-W2,-33,47,B,3,[],true);wall('z',W2,-33,47,B,3,[],true);wall('x',-33,-W2,W2,B,3,[],true);wall('x',47,-W2,W2,B,3,[],true);
+  for(const [z0,z1] of [[-33,35],[45,47]])ceil(-W2,z0,W2,z1,C-0.12);ceil(-W2,35,3,45,C-0.12);ceil(5.4,35,W2,45,C-0.12);
+  rail(-1.75,1,-1.75,11,B);rail(1.75,1,1.75,11,B);rail(-1.6,11.05,1.6,11.05,B);  // round the stairwell
+  // the cinema lounge: a screen and rows of seats
+  wall('x',-14,-W2,W2,B,3,[[-1.5,1.5]],false,PAN);carpet(-W2,-33,W2,-14,B,0x3a2f5a);G.box(0,B+0.7,-32.7,9,2.2,0.08,0x9fd0ff);
+  for(const z of [-28,-25,-22,-19]){for(const s of [-1,1]){const x0=s*1,x1=s*6.6;P.box((x0+x1)/2,B,z,Math.abs(x1-x0),0.45,0.8,0x8a3a3a);P.box((x0+x1)/2,B+0.45,z+0.35,Math.abs(x1-x0),0.55,0.12,0x8a3a3a);
+    boxes.push([Math.min(x0,x1),z-0.45,Math.max(x0,x1),z+0.45,B+1,B-0.1]);for(let x=1.5;x<6.4;x+=1.1)if(r()<0.4)man(s*x,B,z-0.05,0,-1,'sit',false,0.45);}}
+  light(0,C-0.12,-24);
+  // cabins either side of the corridor (forward and aft of the gallery round the stairwell), each with its door open
+  carpet(-2.2,-14,2.2,33,B,0x7a2f3f);carpet(-W2,-1,W2,13,B,0x7a2f3f);
+  const cabins=(z0,z1,n)=>{for(const s of [-1,1]){const L=(z1-z0)/n,gaps=[];
+    for(let i=0;i<n;i++){const za=z0+i*L,zm=za+L/2;gaps.push([zm-0.6,zm+0.6]);if(i)wall('x',za,s>0?2.2:-W2,s>0?W2:-2.2,B,3,[],false,PAN);
+      carpet(s>0?2.3:-W2,za,s>0?W2:-2.3,za+L,B+0.01,0x5a7f9a);solid(s*5.9,B,zm,2.6,0.55,2.2,0xf4f1ea);P.box(s*7.05,B+0.55,zm,0.5,0.3,1.8,0xffffff);
+      solid(s*3,B,za+0.5,0.8,0.7,0.6,0x8a5a3a);if(r()<0.35)man(s*5.2,B,zm,-s,0,'sit',false,0.55);lamps.push([s*4.8,C-0.3,zm,6,0.25]);G.box(s*4.8,C-0.17,zm,0.6,0.05,0.6,0xffffff);}
+    wall('z',s*2.2,z0,z1,B,3,gaps,false,PAN);}};
+  cabins(-14,-1,3);cabins(13,33,5);
+  for(const s of [-1,1]){wall('x',-1,s>0?2.2:-W2,s>0?W2:-2.2,B,3,[],false,PAN);wall('x',13,s>0?2.2:-W2,s>0?W2:-2.2,B,3,[],false,PAN);}
+  light(-4.5,C-0.12,6);light(4.5,C-0.12,6);light(0,C-0.12,-8);light(0,C-0.12,24);
+  // aft: the stair hall, up to the sun deck
+  wall('x',33,-W2,W2,B,3,[[-1.5,1.5]],false,PAN);carpet(-W2,33,W2,47,B,0x7a2f3f);stairs(3,5.4,35,45,B,C,0xe8e0d0);
+  rail(2.9,35,2.9,45,B);light(-2,C-0.12,40);
+
+  /* deck C: the sun deck and the observation lounge */
+  for(const [x0,z0,x1,z1] of [[-W2,-33,W2,35],[-W2,45,W2,47],[-W2,35,3,45],[5.4,35,W2,45]])slab(x0,z0,x1,z1,C,0xc9b08a,false);
+  for(const [x0,z0,x1,z1] of [[-6.5,-31,6.5,0],[-W2,0,W2,35],[-W2,45,W2,47],[-W2,35,3,45],[5.4,35,W2,45]])surfs.push({x0,z0,x1,z1,y:C});
+  for(const s of [-1,1]){rail(s*7.35,0,s*7.35,47,C);rail(s*6.5,-0.05,s*7.5,-0.05,C);}rail(-W2,46.9,W2,46.9,C);
+  rail(2.85,35,2.85,45,C);rail(5.55,35,5.55,45,C);rail(3,34.95,5.4,34.95,C);  // round the top of the stairs
+  solid(0,C,13,8,0.5,10,0xe8e4dc);P.box(0,C+0.5,13,7.4,0.03,9.4,0x3fa3d9);  // the pool
+  solid(0,C,24,6,10.6,9,funnel);P.box(0,C+10.6,24,6.1,1.2,9.1,0x222222);  // the funnel
+  for(const [x,z] of [[-5.8,2.5],[5.8,2.5],[-5.8,5],[5.8,5],[-5.8,30],[5.8,30],[-5.8,33],[-5.8,36],[-5.8,39],[-5.8,42]]){
+    P.box(x,C,z,1,0.35,1.8,0xf4f1ea);P.box(x+(x<0?-0.4:0.4),C+0.35,z,0.15,0.6,1.8,0xf4f1ea);boxes.push([x-0.5,z-0.9,x+0.5,z+0.9,C+0.8,C-0.1]);
+    if(r()<0.55)man(x,C,z,x<0?1:-1,0,'sit',false,0.35);}
+  for(let i=0;i<4;i++)man(-4.5+i*2.5+r(),C,6.6,0,1,'stand');lamps.push([0,C+4,10,14,0.4],[0,C+4,40,14,0.4]);
+  wall('z',-6.5,-31,0,C,3,[],true);wall('z',6.5,-31,0,C,3,[],true);wall('x',-31,-6.5,6.5,C,3,[],true);wall('x',0,-6.5,6.5,C,3,[[-1.5,1.5]],true);
+  carpet(-6.5,-31,6.5,0,C,0x2f4f7f);ceil(-6.5,-31,6.5,0,C+3);P.box(0,C+3,-15.5,13.4,0.12,31.4,0xdcdad4);
+  solid(0,C,-29.3,8,1.1,1.2,0x8a5a3a);man(0,C,-30.3,0,1,'stand',true);  // the bar, under the bridge
+  for(const [x,z] of [[-3.8,-23],[3.8,-23],[-3.8,-15],[3.8,-15],[-3.8,-7],[3.8,-7]]){table(x,C,z,1.2,1.2,0x8a5a3a);
+    for(const s of [-1,1]){solid(x+s*1.3,C,z,0.8,0.45,1.4,0x2f6f9e);if(r()<0.5)man(x+s*1.3,C,z,-s,0,'sit',false,0.45);}}
+  light(0,C+3,-24);light(0,C+3,-10);
+}
 function buildShipModel(funnel,seed){
-  const P=new GB(),G=new GB(),boxes=[],WHITE=0xf4f4f0,NAVY=0x1d2f5a,DY=SHIP_DECK.y,O=SHIP_OUT,n=O.length;
+  const P=new GB(),G=new GB(),GL=new GB(),boxes=[],surfs=[{x0:-SHIP_HW-0.2,z0:-SHIP_HL-1,x1:SHIP_HW+0.2,z1:SHIP_HL+1,y:SHIP_DECK.y}],ceils=[],WHITE=0xf4f4f0,NAVY=0x1d2f5a,DY=SHIP_DECK.y,O=SHIP_OUT,n=O.length;
   const lamps=[];
   // the hull: sides in bands (navy below, a red stripe, white above) and the wooden deck on top
   for(const [y0,y1,col] of [[-3.5,1.6,NAVY],[1.6,2.2,0xc0392b],[2.2,DY,WHITE]])
@@ -164,20 +264,14 @@ function buildShipModel(funnel,seed){
     const rc=a[0]<0&&b[0]<0&&Math.abs(a[1]+b[1])/2<4?0xe8b830:WHITE;  // (yellow at the gangway, midships on the port side)
     beam(P,[ia[0],DY+1.1,ia[1]],[ib[0],DY+1.1,ib[1]],0.09,rc);beam(P,[ia[0],DY+0.6,ia[1]],[ib[0],DY+0.6,ib[1]],0.06,rc);P.box(ia[0],DY,ia[1],0.1,1.15,0.1,rc);
     boxes.push([Math.min(ia[0],ib[0])-0.3,Math.min(ia[1],ib[1])-0.3,Math.max(ia[0],ib[0])+0.3,Math.max(ia[1],ib[1])+0.3,DY+2,DY-1]);}
-  // the superstructure: three tiers of cabins with lit windows, a walkway round it on the main deck
-  const tier=(y,w,z0,z1)=>{const h=3;P.box(0,y,(z0+z1)/2,w,h,z1-z0,WHITE);P.box(0,y+h,(z0+z1)/2,w+0.4,0.12,z1-z0+0.4,0xdcdad4);
-    for(let z=z0+1.5;z<z1-1;z+=2.6)for(const s of [-1,1])G.box(s*(w/2+0.02),y+0.9,z,0.06,1.3,1.8,0x9fb8d0);
-    for(let x=-w/2+1.5;x<w/2-1;x+=2.6)G.box(x,y+0.9,z0-0.02,1.8,1.3,0.06,0x9fb8d0);};
-  tier(DY,15,-35,50);tier(DY+3.12,15,-33,47);tier(DY+6.24,13,-31,30);boxes.push([-7.6,-35.1,7.6,50.1,DY+9.5,DY-1]);
-  const TOP=DY+9.36;
-  P.box(0,TOP,-30,21,3,6,WHITE);for(let x=-9.5;x<=9.5;x+=1.9)G.box(x,TOP+1.2,-33.02,1.5,1.2,0.06,0x9fb8d0);  // the bridge, with its wings
+  const r=rng(seed),man=(x,y,z,fx,fz,pose,crew,sh)=>bakePerson(P,x,y,z,fx,fz,pose,r,crew,sh);
+  // the superstructure, hollow so you can go in: three decks you walk through (see shipDecks)
+  const TOP=DY+9.36;shipDecks(P,G,GL,boxes,surfs,ceils,lamps,r,man,funnel);
+  P.box(0,TOP,-30,21,3,6,WHITE);downQuad(P,-10.5,-33,10.5,-27,TOP,0xdcdad4);for(let x=-9.5;x<=9.5;x+=1.9)G.box(x,TOP+1.2,-33.02,1.5,1.2,0.06,0x9fb8d0);  // the bridge, with its wings
   G.box(-10.52,TOP+1.5,-30,0.06,0.6,0.6,0xff3030);G.box(10.52,TOP+1.5,-30,0.06,0.6,0.6,0x30ff60);  // port (red) and starboard (green) lights
-  P.box(0,TOP,24,6,7.5,9,funnel);P.box(0,TOP+7.5,24,6.1,1.2,9.1,0x222222);  // the funnel
-  P.box(0,TOP,4,9,0.15,13,0x3fa3d9);P.box(0,TOP,4,10,0.12,14,0xe8e4dc);  // a pool on the sun deck
-  for(let z=-8;z<=16;z+=3)for(const s of [-1,1])P.box(s*6.3,TOP+0.1,z,1.2,0.4,2,0xf4f1ea);
   P.box(0,DY,-52,0.5,12,0.5,0xdcdad4);G.box(0,DY+12,-52,0.5,0.5,0.5,0xffffff);  // a mast at the bow, with its light
   // lifeboats hanging over the walkways (above your head)
-  for(const z of [-22,-10,2,14,26,38])for(const s of [-1,1]){P.box(s*8.6,DY+3.6,z,2,1.5,6.5,0xf08020);P.box(s*8.6,DY+5.1,z,2.1,0.25,6.6,0xf4f4f0);
+  for(const z of [-22,-10,2,14,26,38])for(const s of [-1,1]){P.box(s*8.6,DY+3.6,z,2,1.5,6.5,0xf08020);downQuad(P,s*8.6-1,z-3.25,s*8.6+1,z+3.25,DY+3.6,0xc8661a);P.box(s*8.6,DY+5.1,z,2.1,0.25,6.6,0xf4f4f0);
     for(const d of [-2.5,2.5])P.box(s*7.9,DY+3.1,z+d,0.15,2.6,0.15,0x8a8f99);}
   // the bow: winches and a bench or two; the stern: rows of deck chairs (solid)
   for(const s of [-1,1]){P.box(s*3,DY,-56,2,1,2.4,0x3e444c);boxes.push([s*3-1,-57.2,s*3+1,-54.8,DY+1.2,DY-1]);}
@@ -185,16 +279,14 @@ function buildShipModel(funnel,seed){
   for(const x of [-7,-4,-1,2,5])for(const z of [55,59]){P.box(x+0.5,DY,z,1,0.35,1.8,0xf4f1ea);P.box(x+0.5,DY+0.35,z+0.8,1,0.6,0.15,0xf4f1ea);boxes.push([x,z-0.9,x+1,z+0.9,DY+0.8,DY-1]);}
   // deck lamps (lit at night through the night-light slots, moved with the ship)
   for(const z of [-45,-20,10,40,58])lamps.push([0,DY+5,z]);for(const z of [-15,15,45])for(const s of [-1,1])lamps.push([s*9,DY+2.8,z]);
-  for(const [x,y,z] of lamps)G.box(x,y,z,0.5,0.15,0.5,0xfff1c4);
-  // passengers and crew: in the deck chairs, on the bow benches, at the rails, round the pool, on the bridge
-  const r=rng(seed),man=(x,y,z,fx,fz,pose,crew,sh)=>bakePerson(P,x,y,z,fx,fz,pose,r,crew,sh);
+  for(const l of lamps)if(l.length===3)G.box(l[0],l[1],l[2],0.5,0.15,0.5,0xfff1c4);  // (the deck lamps' heads; indoor lights have their own fittings)
+  // passengers and crew outside: in the deck chairs, on the bow benches, at the rails, on the bridge
   for(const x of [-7,-4,-1,2,5])for(const z of [55,59])if(r()<0.5){man(x+0.5,DY,z+0.1,0,-1,'sit',false,0.35);boxes.push([x+0.1,z-0.5,x+0.9,z+0.5,DY+1.8,DY-1]);}
   for(const s of [-1,1])for(const z of [-44,-40])if(r()<0.6)man(s*5,DY,z,-s,0,'sit',false,0.5);
   for(const s of [-1,1])for(let z=-30;z<=46;z+=6+r()*5){if(s<0&&Math.abs(z)<6||r()<0.35)continue;man(s*9.4,DY,z,s,0,'lean');boxes.push([s*9.4-0.4,z-0.4,s*9.4+0.4,z+0.4,DY+1.8,DY-1]);}
   for(let i=0;i<3;i++){const x=(r()-0.5)*6,z=-50-r()*6;man(x,DY,z,0,-1,'stand');boxes.push([x-0.4,z-0.4,x+0.4,z+0.4,DY+1.8,DY-1]);}
-  for(let z=-8;z<=16;z+=3)for(const s of [-1,1])if(r()<0.4)man(s*6.3,TOP+0.1,z+0.2,-s,0,'sit',false,0.4);
   man(0,TOP,-31.6,0,-1,'stand',true);man(4,TOP,-31.6,0,-1,'stand',true);
-  return {P,G,boxes,lamps};
+  return {P,G,GL,boxes,surfs,ceils,lamps};
 }
 // the foam behind a moving ship: a white streak that fades out away from the stern
 function wakeTex(){const c=document.createElement('canvas');c.width=64;c.height=256;const g=c.getContext('2d');
@@ -234,11 +326,11 @@ function shipAt(S,out){
 function buildShips(){
   const tex=wakeTex();
   for(const S of SHIPS){const m=buildShipModel(S.funnel,hash2(S.name.length,S.off));
-    const g=new THREE.Group(),pm=new THREE.Mesh(m.P.build(),propMat),gm=new THREE.Mesh(m.G.build(),glowMat);pm.castShadow=true;pm.receiveShadow=true;
+    const g=new THREE.Group(),pm=new THREE.Mesh(m.P.build(),propMat),gm=new THREE.Mesh(m.G.build(),glowMat),glm=new THREE.Mesh(m.GL.build(),glassMat);pm.castShadow=true;pm.receiveShadow=true;
     const wm=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,opacity:0}),wake=new THREE.Mesh(new THREE.PlaneGeometry(30,150),wm);
     wake.rotation.x=-Math.PI/2;wake.position.set(0,SEA_Y+0.04,SHIP_HL+70);
-    g.add(pm,gm,wake);scene.add(g);
-    Object.assign(S,{g,wake,deck:{y:SHIP_DECK.y,boxes:m.boxes},lampsLocal:m.lamps,x:0,z:0,h:0,v:0,dock:null,raised:[],boxes:[],lamps:[],built:true,near:()=>false,wasDock:null});
+    g.add(pm,gm,glm,wake);scene.add(g);
+    Object.assign(S,{g,wake,int:{surfs:m.surfs,boxes:m.boxes,ceils:m.ceils,ceil:1e9},lampsLocal:m.lamps,x:0,z:0,h:0,v:0,dock:null,raised:[],boxes:[],lamps:[],built:true,near:()=>false,wasDock:null});
     STRUCTS.push(S);}  // (only for its night lights)
 }
 // a ship's horn: two long, deep blasts, heard a long way off
@@ -257,7 +349,7 @@ function updateShips(dt){
     S.g.position.set(S.x,0,S.z);S.g.rotation.y=S.h;S.g.visible=Math.hypot(S.x-cx,S.z-cz)<1600;
     S.wake.material.opacity=clamp(S.v/12,0,1)*0.8;S.wake.visible=S.v>0.3;
     const c=Math.cos(S.h),s=Math.sin(S.h);S.lamps.length=0;
-    if(S.g.visible)for(const [x,y,z] of S.lampsLocal)S.lamps.push(S.x+x*c+z*s,y,S.z-x*s+z*c,12,0.45);}
+    if(S.g.visible)for(const [x,y,z,rc,st] of S.lampsLocal)S.lamps.push(S.x+x*c+z*s,y,S.z-x*s+z*c,rc||12,st||0.45);}
 }
 // the world position of a point in a ship's frame
 const shipToWorld=(S,lx,lz)=>[S.x+lx*Math.cos(S.h)+lz*Math.sin(S.h),S.z-lx*Math.sin(S.h)+lz*Math.cos(S.h)];
@@ -272,20 +364,21 @@ function boardShip(S){
   fadeSwap(()=>{const p=player;p.ship={S,lx:-SHIP_HW+2,lz:0,ly:SHIP_DECK.y,lh:-Math.PI/2,lastH:S.h,view:'in'};p.vy=0;
     const [x,z]=shipToWorld(S,p.ship.lx,p.ship.lz);p.x=x;p.z=z;p.y=SHIP_DECK.y;cam.yaw=S.h-Math.PI/2;cam.pitch=0.15;
     carThud(0.05);toast('Welcome aboard the '+S.name+' · sails for '+S.to.name+' at '+clockStr(S.depart)+' · V: see the whole ship');});}
-const nearGangway=()=>player.ship&&Math.hypot(player.ship.lx+SHIP_HW-1,player.ship.lz)<4;
+const nearGangway=()=>player.ship&&Math.abs(player.ship.ly-SHIP_DECK.y)<0.5&&Math.hypot(player.ship.lx+SHIP_HW-1,player.ship.lz)<4;
+// going ashore uses up your ticket
 function shipExit(){
   const P=player.ship,S=P.S;
   if(!S.dock){toast('The '+S.name+' is at sea: it docks at '+clockStr(S.arrive));return;}
   if(!nearGangway()){toast('Go ashore at the gangway: the yellow gate, port side, in the middle of the ship');return;}
-  fadeSwap(()=>{const T=S.dock,p=player;p.ship=null;p.ticket=null;  // (your ticket's used)p.x=T.x;p.z=T.z0+T.s*(BERTH_V-2.2);p.y=0.2;p.vy=0;p.h=Math.atan2(0,T.s);cam.yaw=p.h;
+  fadeSwap(()=>{const T=S.dock,p=player;p.ship=null;p.ticket=null;p.x=T.x;p.z=T.z0+T.s*(BERTH_V-2.2);p.y=0.2;p.vy=0;p.h=Math.atan2(0,T.s);cam.yaw=p.h;
     p.man.g.position.set(p.x,p.y,p.z);p.man.g.rotation.y=p.h;toast('Welcome to '+T.name);});}
-// walking on the moving deck: you keep your place in the ship's own frame; each frame walk() runs in that frame
-// (its deck mode: the ship's S.deck boxes, a flat floor), then you're put back in the world where the ship now is
+// walking aboard: you keep your place in the ship's own frame; each frame walk() runs in that frame as if you were
+// indoors (the ship's S.int: its decks, stairs, walls and ceilings), then you're put back in the world where the ship now is
 function shipStep(dt,inp){
   const P=player.ship,S=P.S,p=player;cam.yaw+=wrapA(S.h-P.lastH);P.lastH=S.h;  // (your view turns with the ship)
-  const yaw=cam.yaw;p.x=P.lx;p.z=P.lz;p.y=P.ly;p.h=P.lh;p.deck=S.deck;cam.yaw=yaw-S.h;
+  const yaw=cam.yaw;p.x=P.lx;p.z=P.lz;p.y=P.ly;p.h=P.lh;p.inside=S.int;cam.yaw=yaw-S.h;
   walk(dt,P.view==='in'?inp:{x:0,y:0});
-  P.lx=p.x;P.lz=p.z;P.ly=p.y;P.lh=p.h;p.deck=null;cam.yaw=yaw;
+  P.lx=p.x;P.lz=p.z;P.ly=p.y;P.lh=p.h;p.inside=null;cam.yaw=yaw;
   const [x,z]=shipToWorld(S,P.lx,P.lz);p.x=x;p.z=z;p.h=P.lh+S.h;p.man.g.position.set(x,p.y,z);p.man.g.rotation.y=p.h;}
 const toggleShipView=()=>{const P=player.ship;P.view=P.view==='in'?'out':'in';};
 // aboard: the usual camera behind you (kept out of the cabins), or (V) a wide view circling the whole ship
@@ -293,10 +386,12 @@ const _scv=new THREE.Vector3();
 function shipCamera(dt){
   const P=player.ship,S=P.S,p=player,pit=clamp(cam.pitch,-0.2,1.2);
   if(P.view==='out'){const d=150;camera.position.set(S.x+Math.sin(cam.yaw)*Math.cos(pit)*d,6+Math.max(0.15,pit)*d*0.6,S.z+Math.cos(cam.yaw)*Math.cos(pit)*d);camera.lookAt(S.x,8,S.z);p.man.g.visible=true;return;}
-  const ty=p.y+1.7,dx=Math.sin(cam.yaw)*Math.cos(pit),dy=Math.sin(pit),dz=Math.cos(cam.yaw)*Math.cos(pit),c=Math.cos(S.h),s=Math.sin(S.h);let d=5.5;
-  for(let k=1;k<=5.5;k+=0.4){const wx=p.x+dx*k,wz=p.z+dz*k,y=ty+dy*k,lx=(wx-S.x)*c-(wz-S.z)*s,lz=(wx-S.x)*s+(wz-S.z)*c;
-    if(S.deck.boxes.some(b=>y<b[4]+1.5&&y>b[5]&&lx>b[0]-0.3&&lx<b[2]+0.3&&lz>b[1]-0.3&&lz<b[3]+0.3&&b[4]>SHIP_DECK.y+3)){d=Math.max(1.2,k-0.5);break;}}
-  camera.position.set(p.x+dx*d,ty+dy*d,p.z+dz*d);camera.lookAt(_scv.set(p.x,ty,p.z));p.man.g.visible=true;}
+  // behind you, pulled in where a wall's in the way and kept under the ceiling (closer indoors)
+  const ty=p.y+1.7,dx=Math.sin(cam.yaw)*Math.cos(pit),dy=Math.sin(pit),dz=Math.cos(cam.yaw)*Math.cos(pit),c=Math.cos(S.h),s=Math.sin(S.h);
+  const loc=(wx,wz)=>[(wx-S.x)*c-(wz-S.z)*s,(wx-S.x)*s+(wz-S.z)*c],indoor=intCeil(S.int,P.lx,P.lz,p.y)<p.y+5,dist=indoor?3.6:5.5;let d=dist;
+  for(let k=0.4;k<=dist;k+=0.2){const [lx,lz]=loc(p.x+dx*k,p.z+dz*k),y=ty+dy*k;
+    if(S.int.boxes.some(b=>y<b[4]+0.2&&y>b[5]-0.2&&lx>b[0]-0.25&&lx<b[2]+0.25&&lz>b[1]-0.25&&lz<b[3]+0.25)||y>intCeil(S.int,lx,lz,p.y)-0.3){d=Math.max(0.3,k-0.3);break;}}
+  camera.position.set(p.x+dx*d,Math.max(p.y+0.4,ty+dy*d),p.z+dz*d);camera.lookAt(_scv.set(p.x,ty,p.z));p.man.g.visible=d>0.9;}
 
 /* ---- tickets ---- */
 // the free window at the ticket desk (v 22): E there buys a ticket for the next sailing from this terminal. The

@@ -8,7 +8,8 @@ planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when 
 - [x] Cruise terminals in both cities (hall, departures board, berth with a gate), people on Port Amber's quay.
 - [x] Two cruise ships on a timetable (~4½ min crossing) that you can board, walk around and ride across.
 - [x] Tickets from the desk (the gate checks them), passengers on the ships, people in the terminals walking on and off.
-- [ ] A café or shop aboard you can go into; passengers walking about on deck.
+- [x] Ship interiors: lobby and grand staircase, restaurant, café, gift shop, cinema, cabins, sun deck with pool, observation lounge.
+- [ ] Passengers walking about on deck; buying something in the café or shop.
 - [ ] A landmark or two in Port Amber (a church square, a lighthouse).
 - [ ] Airport (with flights between the two cities).
 
