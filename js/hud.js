@@ -35,7 +35,12 @@ function drawMap(F){
   // shops: a dot in the shop's colour (green grocery, brown café, pink clothes)
   mg.strokeStyle='#fff6ea';mg.lineWidth=1.2;for(const ch of chunks.values())for(const d of ch.doors)if(d.shop&&Math.abs(d.x-F.x)<130&&Math.abs(d.z-F.z)<130){
     mg.fillStyle=SHOP_CSS[d.shop];mg.beginPath();mg.arc(d.x,d.z,5,0,7);mg.fill();mg.stroke();}
-  mg.fillStyle='#ffffff';for(const c of traffic)mg.fillRect(c.obj.position.x-2,c.obj.position.z-2,4,4);
+  // bus stops (a white square in the line's colour) and buses (longer, in the line's colour)
+  for(const st of BUS_STOPS){if(Math.abs(st.shelter[0]-F.x)>130||Math.abs(st.shelter[1]-F.z)>130)continue;mg.fillStyle='#fff6ea';mg.fillRect(st.shelter[0]-3.5,st.shelter[1]-3.5,7,7);
+    mg.fillStyle='#'+st.line.col.toString(16).padStart(6,'0');mg.fillRect(st.shelter[0]-2,st.shelter[1]-2,4,4);}
+  mg.fillStyle='#ffffff';for(const c of traffic){if(c.bus)continue;mg.fillRect(c.obj.position.x-2,c.obj.position.z-2,4,4);}
+  for(const c of BUSES){const q=c.obj.position;if(Math.abs(q.x-F.x)>130||Math.abs(q.z-F.z)>130)continue;mg.save();mg.translate(q.x,q.z);mg.rotate(-c.h);
+    mg.fillStyle='#'+c.bus.line.col.toString(16).padStart(6,'0');mg.fillRect(-2.6,-6,5.2,12);mg.restore();}
   mg.fillStyle='#19b3a6';for(const c of freeCars){mg.beginPath();mg.arc(c.obj.position.x,c.obj.position.z,4,0,7);mg.fill();}
   // home: a blue house marker, kept on the map's rim when it's further away, so you can always find your way back
   {let hx=HOME.door[0]-F.x,hz=HOME.door[1]-F.z;const d=Math.hypot(hx,hz);if(d>104){hx*=104/d;hz*=104/d;}
@@ -52,10 +57,12 @@ function drawMap(F){
 function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
-  $('mode').textContent=player.wheel?'Big wheel':player.train?'Train · '+(ride.t.wait>0?'at '+ride.t.atName:'next: '+ride.t.nextName):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h':(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
+  $('mode').textContent=player.bus?'Bus '+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.train?'Train · '+(ride.t.wait>0?'at '+ride.t.atName:'next: '+ride.t.nextName):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h':(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot');
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
-  if(player.wheel){near=!player.wheel.leave;text=coarse?'Tap Car to get off at the bottom':'Press E to get off at the bottom';}
+  if(player.bus){near=!!player.bus.c.bus.at;text=coarse?'Tap Car to get off':'Press E to get off';}
+  else if(boardableBus()){near=true;text=coarse?'Tap Car to get on the bus':'Press E to get on the bus';}
+  else if(player.wheel){near=!player.wheel.leave;text=coarse?'Tap Car to get off at the bottom':'Press E to get off at the bottom';}
   else if(nearWheelGate()){near=true;text=coarse?'Tap Car to ride the big wheel':'Press E to ride the big wheel';}
   else if(player.train){near=ride.t.wait>0;text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(boardableTrain()){near=true;text=coarse?'Tap Car to board':'Press E to board';}
@@ -64,7 +71,7 @@ function updateHud(){
     if(!near&&nearBed()){near=true;text=coarse?'Tap Car to sleep and save':'Press E to sleep and save';}}
   else if(player.deck){near=nearLift();text=coarse?'Tap Car to go down':'Press E to go down';}
   else if(!player.car&&playing()){if(nearDoor(player.x,player.z,1.4)){near=true;text=coarse?'Tap Car to go in':'Press E to go in';}
-    else for(const c of nearCars(player.x,player.z,7))if(obbDist(player.x,player.z,c)<1.8){near=true;break;}}
+    else for(const c of nearCars(player.x,player.z,7))if(!c.bus&&obbDist(player.x,player.z,c)<1.8){near=true;break;}}
   const hint=$('hint');hint.style.display=near&&playing()?'block':'none';hint.textContent=text;
   runBtn.textContent=player.car?'Brake':'Run';
 }

@@ -32,7 +32,7 @@ function applyRender(){
 // the world: draw distance (the streaming fills in or drops blocks by itself), how many cars and people
 function applyWorld(){
   R=OPT.dist;skyKey='';  // (rebuild the skyline for the new distance)
-  while(traffic.length>OPT.traffic)disposeCar(traffic.pop());
+  while(traffic.length-BUSES.length>OPT.traffic){const i=traffic.findLastIndex(c=>!c.bus);disposeCar(traffic[i]);traffic.splice(i,1);}  // (buses stay)
   while(peds.length>OPT.crowd)peds.pop();while(peds.length<OPT.crowd)addPed();
 }
 function setOpt(key,val){OPT[key]=val;OPT.preset=matchPreset();applyRender();applyWorld();saveSettings();drawSettings();}

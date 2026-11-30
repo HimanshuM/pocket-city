@@ -13,7 +13,7 @@ planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when 
       ground is flat everywhere today).
 
 ## Making the city feel alive
-- [ ] **Buses:** real routes, bus stops with people waiting and getting on, and you can ride them like the train.
+- [ ] **More buses:** more lines, bus lanes, a bus station, and buses going into the suburbs.
 - [ ] **Police cars and ambulances:** sirens, flashing lights, traffic pulling over.
 - [ ] **Motorbikes and scooters:** in traffic, and one you can ride.
 - [ ] **More street life:** café tables with people sitting, joggers, dog walkers, street vendors.
@@ -35,5 +35,6 @@ planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when 
 - [ ] Shorter waits at Harbour Junction's signal.
 
 ## Done
+- [x] Buses: two lines with stops, shelters, people waiting, getting on and off, and you can ride them.
 - [x] Pier and funfair with a big wheel you can ride, a carousel, a helter-skelter, stalls and lights at night.
 - [x] Elevated railway with stations, riding, bends, the railway yard, Harbour Junction and the north-south line.

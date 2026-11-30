@@ -18,7 +18,7 @@ function pushCarOBB(p,r,car){
   else{const ax=hw-Math.abs(lx)+r,az=hl-Math.abs(lz)+r;if(ax<az){px=Math.sign(lx||1)*ax;pz=0;}else{px=0;pz=Math.sign(lz||1)*az;}}
   p.x+=px*c+pz*s;p.z+=-px*s+pz*c;}
 function nearCars(x,z,rad){_cars.length=0;
-  const add=c=>{if(c!==player.car&&Math.abs(c.obj.position.x-x)<rad&&Math.abs(c.obj.position.z-z)<rad)_cars.push(c);};
+  const add=c=>{if(c!==player.car&&!(player.bus&&c===player.bus.c)&&Math.abs(c.obj.position.x-x)<rad&&Math.abs(c.obj.position.z-z)<rad)_cars.push(c);};
   traffic.forEach(add);freeCars.forEach(add);
   const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const ch=chunks.get((cx+i)+','+(cz+j));if(ch)ch.parked.forEach(add);}

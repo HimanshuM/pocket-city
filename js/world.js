@@ -228,6 +228,7 @@ function makeChunk(cx,cz){
   else{const ht=1+3.2*Math.exp(-Math.hypot(ox,oz)/240);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
   if(cx===NS_CX&&cz<YARD.z0)nsBlock(k);  // the north-south line over this block's west street
   if(cz===RAIL_CZ&&bendRow(cx)===null&&!yd){if(rampCol(cx))railCurve(k);else railBlock(k,isStation(cx));}  // the railway viaduct along this block's north street (js/rail.js)
+  drawBusStops(k,cx,cz);  // (js/bus.js)
   if(!coast&&!pw&&!yd)for(const sx of [-1,1])for(const sz of [-1,1]){lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false)].filter(Boolean);
@@ -236,7 +237,7 @@ function makeChunk(cx,cz){
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}
   if(!custom&&!coast&&!pw&&!yd) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*35+(sx?0:al),z=oz+sz*35+(sz?0:al);
-    if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)){disposeCar(c);continue;}  // don't park across a lane's mouth
+    if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)||busStopNear(x,z,12)){disposeCar(c);continue;}  // don't park across a lane's mouth, or at a bus stop
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
   chunks.set(key,ch);
 }

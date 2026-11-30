@@ -103,6 +103,7 @@ function turnGeom(node,d,nd){
 }
 // choose the direction at the next junction as soon as the car enters a street, so its whole path ahead is known
 function chooseNext(c){
+  if(c.bus)return busChooseNext(c);  // buses follow their line (js/bus.js)
   const [dx,dz]=c.d,node=[c.node[0]+dx,c.node[1]+dz];
   // (never into the sea or a parkway's removed streets)
   c.nd=pick([[dx,dz],[dx,dz],[-dz,dx],[dz,-dx]].filter(o=>node[1]+o[1]<=COAST_CZ&&roadOpen(node,o)),R0);c.next=turnGeom(node,c.d,c.nd);
@@ -135,7 +136,7 @@ function oncomingClear(c,len){
   const busy=(x,z)=>{const rx=x-ox,rz=z-oz,a=rx*dx+rz*dz;return a>-4&&a<len&&Math.abs(rx*dz-rz*dx)<1.6;};  // 1.6 m: in that lane, not parked at its kerb
   for(const o of traffic)if(o!==c&&busy(o.obj.position.x,o.obj.position.z))return false;
   for(const o of freeCars)if(busy(o.obj.position.x,o.obj.position.z))return false;
-  const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):player.y<3&&busy(player.x,player.z));
+  const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):player.y<3&&!player.bus&&busy(player.x,player.z));
 }
 const _near=[],_ppl=[],_cross=[],_pa={x:0,z:0};
 // are you (or your car) stopped right behind a traffic car, i.e. just part of a queue?
@@ -154,7 +155,7 @@ function firstHit(c,near,ppl){
   return [1e9,null,null];
 }
 function updateTraffic(dt,F){
-  if(traffic.length<OPT.traffic)spawnTraffic(null,F,false);
+  if(traffic.length-BUSES.length<OPT.traffic)spawnTraffic(null,F,false);  // (buses don't count)
   const pc=player.car;
   // people out on a zebra crossing (walking across, or turning back once they've stepped off the kerb)
   _cross.length=0;for(const p of peds)if(p.ok&&p.cr&&(p.cr.go||p.cr.back&&p.cr.u>1.5))_cross.push(p.man.g.position);
@@ -165,16 +166,16 @@ function updateTraffic(dt,F){
     // of our front bumper. Traffic never drives through traffic, except a car stuck inside a junction behind other
     // traffic (gridlock, once we've been stuck 3.5 s). A car held up by you or a parked car is never driven through.
     const near=_near;near.length=0;const close=o=>Math.abs(o.obj.position.x-q.x)<22&&Math.abs(o.obj.position.z-q.z)<22;
-    if(pc)near.push('you',pc);else if(player.y<3&&!player.inside&&!player.deck)near.push('you',null);  // (not you up on a platform or roof)
+    if(pc)near.push('you',pc);else if(player.y<3&&!player.inside&&!player.deck&&!player.bus&&!player.wheel)near.push('you',null);  // (not you up on a platform or roof, or on a bus)
     for(const o of freeCars)if(close(o))near.push('parked',o);
-    for(const o of traffic)if(o!==c&&close(o)&&(c.ignore<=0||o.mode!=='turn'||o.bk!=='car'))near.push(o,o);
+    for(const o of traffic)if(o!==c&&close(o)&&(c.ignore<=0||o.mode!=='turn'||o.bk!=='car'))near.push(o.bus&&o.bus.at?'bus':o,o);  // (a bus at a stop can be overtaken)
     const ppl=_ppl;ppl.length=0;for(const g of _cross)if(Math.abs(g.x-q.x)<22&&Math.abs(g.z-q.z)<22)ppl.push(g);
     let [gap,blocker,hitObj]=firstHit(c,near,ppl);
     // something standing in the junction ahead (you, your car, a car left there): try another way through it
-    const still=blocker==='parked'||(blocker==='you'&&(!pc||Math.abs(pc.v)<0.5));
+    const still=blocker==='parked'||blocker==='bus'||(blocker==='you'&&(!pc||Math.abs(pc.v)<0.5));
     // (works on the approach, or just after entering the junction, by switching to another exit's curve)
     const turning=c.mode==='turn';
-    if(still&&c.v<0.5&&(turning?c.t<0.35:gap+c.T.hl>CH-12-c.s)&&(c.rr=(c.rr||0)+dt)>1){c.rr=0;
+    if(!c.bus&&still&&c.v<0.5&&(turning?c.t<0.35:gap+c.T.hl>CH-12-c.s)&&(c.rr=(c.rr||0)+dt)>1){c.rr=0;
       const [dx,dz]=c.d,node=turning?c.node:c.next.node,old=turning?[c.nd,c.E,c.P,c.X,c.len]:[c.nd,c.next];
       for(const nd of [[dx,dz],[-dz,dx],[dz,-dx]])if(node[1]+nd[1]<=COAST_CZ&&roadOpen(node,nd)&&(nd[0]!==c.nd[0]||nd[1]!==c.nd[1])){
         const G=turnGeom(node,c.d,nd);c.nd=nd;if(turning){c.E=G.E;c.P=G.P;c.X=G.X;c.len=G.len;}else c.next=G;
@@ -197,6 +198,7 @@ function updateTraffic(dt,F){
         const key=nx+','+nz;if(st==='y'&&c.v*c.v/12>=dd&&dd>-0.5)c.goJ=key;  // too close to stop on yellow: commit to going
         // (a car still pulling back into its lane after overtaking finishes that first)
         if(st!=='g'&&dd>-0.5&&c.goJ!==key&&c.lo<0.5&&(st==='r'||c.v*c.v/12<dd)){target=Math.min(target,dd<=0.3?0:Math.sqrt(10*dd));c.waitLight=true;}}}
+    if(c.bus)target=busDrive(c,dt,target);  // stopping at bus stops (js/bus.js)
     // queueing behind a car that waits at a light (or for people crossing) isn't "stuck", so it never pushes through the queue. Only a real
     // queue counts (same road, same direction), and anything still waiting after 30 s may unstick as a safety net.
     const o=typeof blocker==='object'?blocker:null;c.queued=!!(o&&gap<8&&o.mode==='road'&&c.mode==='road'&&o.d[0]===c.d[0]&&o.d[1]===c.d[1]&&(o.waitLight||o.queued||o.bk==='ped'));
@@ -206,7 +208,7 @@ function updateTraffic(dt,F){
     if(c.stuck>3.5){c.ignore=2.5;c.stuck=0;} c.ignore-=dt;
     // overtaking: held up for 1.5 s mid-block by something that isn't moving and isn't traffic (you, your car, a car
     // left in the road), with the oncoming lane clear and room to finish before the junction: swing out, pass, pull in
-    c.held=c.mode==='road'&&c.loT===0&&still&&c.v<0.5?c.held+dt:0;
+    c.held=!c.bus&&c.mode==='road'&&c.loT===0&&still&&c.v<0.5?c.held+dt:0;
     if(c.held>1.5){c.held=0;
       // pull back in once our rear is past the obstacle's front; that, plus ~4 m to merge, must fit before the stop line
       const q2=hitObj?hitObj.obj.position:player,oa=(q2.x-q.x)*c.d[0]+(q2.z-q.z)*c.d[1],ohl=hitObj?hitObj.T.hl:0.4;
@@ -216,11 +218,12 @@ function updateTraffic(dt,F){
     if(c.mode==='road'){const step=4*dt,dl=clamp(c.loT-c.lo,-step,step);c.lo+=dl;c.lov=dl/Math.max(dt,1e-4);}
     c.v+=clamp(target-c.v,-16*dt,4*dt);
     if(c.mode==='road'){c.s+=c.v*dt;if(c.s>=CH-12){const over=c.s-(CH-12);tStartTurn(c);c.t=over/c.len;}}
-    else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;chooseNext(c);}}
+    else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}
     const h0=c.h;tPose(c);
     // front wheels follow the turn: steering angle from how fast the car is turning
     c.wsteer+=(clamp(Math.atan(wrapA(c.h-h0)/Math.max(dt,1e-4)*2.76/Math.max(c.v,1)),-0.6,0.6)-c.wsteer)*(1-Math.exp(-dt*10));
-    if(Math.hypot(q.x-F.x,q.z-F.z)>R*CH+30)spawnTraffic(c,F,false);
+    if(c.bus)c.obj.visible=Math.hypot(q.x-F.x,q.z-F.z)<R*CH+60;  // buses keep to their line wherever you are
+    else if(Math.hypot(q.x-F.x,q.z-F.z)>R*CH+30)spawnTraffic(c,F,false);
   }
   for(let i=freeCars.length-1;i>=0;i--){const c=freeCars[i];if(Math.hypot(c.obj.position.x-F.x,c.obj.position.z-F.z)>460){disposeCar(c);freeCars.splice(i,1);}}
 }

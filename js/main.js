@@ -1,6 +1,7 @@
 /* ---------- boot ---------- */
 // the point the city streams and simulates around: you, your car, or (indoors) the door you came in by
 const focus=()=>player.wheel?WHEEL_FOCUS:player.car?player.car.obj.position:player.inside?{x:player.inside.door.x,y:0,z:player.inside.door.z}:{x:player.x,y:player.y,z:player.z};
+setupBusLines();  // (before any block is built: blocks draw their bus stops)
 // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
 const saved=loadGame();
 if(saved){dayT=saved.t;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
@@ -11,7 +12,7 @@ for(let rr=0;rr<=R;rr++)for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
   if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,47,75,Math.PI/2);c.src='free';freeCars.push(c);}
 for(let i=0;i<OPT.traffic;i++)spawnTraffic(null,focus(),true);
 for(let i=0;i<OPT.crowd;i++)addPed();
-initTrains(focus());
+initTrains(focus());initBuses();
 player.man.g.position.set(player.x,player.y,player.z);
 camera.position.set(player.x,4,player.z+7);
 window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,saveGame,trains};
@@ -20,7 +21,7 @@ function loop(now){
   requestAnimationFrame(loop);
   const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;frame++;tickFps(raw);
   const inp=readInput();
-  if(player.wheel)wheelStep(dt);else if(player.train)rideStep();else if(player.car)drive(dt,inp);else walk(dt,inp);
+  if(player.bus)busStep();else if(player.wheel)wheelStep(dt);else if(player.train)rideStep();else if(player.car)drive(dt,inp);else walk(dt,inp);
   const F=focus();
   updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateTrains(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateTrainSound();updateWater(dt,F);updatePier(dt,F);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
