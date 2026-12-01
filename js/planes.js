@@ -15,7 +15,7 @@ const PLANE_LIV=[{col:0x1aa6a6,eng:0x1aa6a6},{col:0xe8892b,eng:0xd8d2c4},{col:0x
 const AIR_GATES=[];
 for(const [s,L] of [[-1,'A'],[1,'B']])[365,425,485,545].forEach((g,i)=>{for(const outer of [1,0]){const d=outer?s:-s,fv=s*90+d*8;
   AIR_GATES.push({name:L+(outer?i+1:i+5),u:g,d,cv:fv+d*25,lane:outer?s*172:0,h:Math.atan2(0,d),plane:null});}});
-for(const G of AIR_GATES)G.shuttle=G.name==='B1'||G.name==='B2';  // (the shuttles' gates: js/flights.js; B3 and B4, in the same lane, have planes that stay, so the lane is the shuttles')
+for(const G of AIR_GATES)G.direct=G.lane===172;  // (pier B's outer lane: only shuttles use it (Port Amber's and Linden's), reached straight across the apron; every route's gates get G.shuttle in js/flights.js)
 const LANE_LOCK=new Map([[-172,null],[0,null],[172,null]]);
 const RW_PC={d:[-1,0],td:[PLN.td,400]};  // landing on 27L: which way, and where the wheels touch
 let RWY_LOCK=null,PLANES=[],planeId=0,nextArrival=8;
@@ -85,9 +85,9 @@ const RWY_HOLD=[2168.5,-310];  // where departures wait for 27R
 // free (so waiting arrivals never block the spine)
 // (a shuttle turns off the taxiway at once and crosses the apron to its lane, holding on the apron, so it never queues
 // behind planes waiting for the other lanes)
-function arrivalPath(G){const P=planePath(G.shuttle?[[PLN.td,400],[1152,400],[892,250],[892,G.lane],[G.u,G.lane],[G.u,G.cv]]:[[PLN.td,400],[1152,400],[892,250],[PLN.tx,250],[PLN.tx,G.lane],[G.u,G.lane],[G.u,G.cv]]);
+function arrivalPath(G){const P=planePath(G.direct?[[PLN.td,400],[1152,400],[892,250],[892,G.lane],[G.u,G.lane],[G.u,G.cv]]:[[PLN.td,400],[1152,400],[892,250],[PLN.tx,250],[PLN.tx,G.lane],[G.u,G.lane],[G.u,G.cv]]);
   P.fastEnd=planePathNear(P,1152,400);P.end='gate';
-  P.holds=[{d:G.shuttle?planePathNear(P,892,G.lane+45):planePathNear(P,PLN.tx+95,250),ok:q=>(LANE_LOCK.get(G.lane)===null||LANE_LOCK.get(G.lane)===q)&&(G.plane===null||G.plane===q),pass:q=>{LANE_LOCK.set(G.lane,q);G.plane=q;}}];return P;}
+  P.holds=[{d:G.direct?planePathNear(P,892,G.lane+45):planePathNear(P,PLN.tx+95,250),ok:q=>(LANE_LOCK.get(G.lane)===null||LANE_LOCK.get(G.lane)===q)&&(G.plane===null||G.plane===q),pass:q=>{LANE_LOCK.set(G.lane,q);G.plane=q;}}];return P;}
 // a departure: pushed back out of its stand into the lane (tail toward the terminal), then out along the lane, north
 // up the spine to the north taxiway, east to the end of 27R, the holding point, and onto the runway; the shuttles
 // (mid) are lighter and take off from the middle (RWY_MID), and go first when one is waiting there
@@ -105,7 +105,6 @@ function initPlanes(){
   const r=rng(31337);
   // most gates have a plane, leaving at different times
   initShuttles();  // (js/flights.js)
-  for(const G of AIR_GATES)if(G.name==='B3'||G.name==='B4'){G.plane=newPlane(r()*3|0,'parked',G.u,G.cv,G.h);G.plane.G=G;}
   for(const G of AIR_GATES)if(!G.shuttle&&!G.plane&&r()<0.75){const q=newPlane(r()*3|0,'gate',G.u,G.cv,G.h);q.G=G;G.plane=q;q.t=15+r()*420;}
   // planes parked out on the remote stands, at the cargo terminal and outside a hangar (these stay put)
   for(const s of [-1,1])[700,760,820,880,940].forEach(u=>{if(r()<0.6)newPlane(r()*3|0,'parked',u,s*59,s<0?Math.PI:0);});
@@ -144,11 +143,11 @@ function planeStep(dt){
       const {d:[du,dv],td}=q.rw;q.v=Math.max(66,q.v-dt*0.3);q.ax-=q.v*dt;const x=q.ax;
       q.pu=td[0]-du*x;q.pv=td[1]-dv*x;q.h=Math.atan2(-du,-dv);q.roll*=Math.exp(-dt*2);
       q.y=x>130?x*PLN.glide:6.8*Math.pow(Math.max(0,x)/130,2);q.pitch=x>130?0.05:0.05+0.06*(1-x/130);
-      if(x<=0){q.ph='taxi';q.P=q.shuttle&&q.dest==='PA'?paArrivalPath(q):arrivalPath(G);q.d=0;q.hold=0;q.rev=false;q.y=0;}}
+      if(x<=0){q.ph='taxi';q.P=q.shuttle&&q.dest!=='PC'?regArrivalPath(q):arrivalPath(G);q.d=0;q.hold=0;q.rev=false;q.y=0;}}
     else if(q.ph==='roll'){  // the take-off run: faster and faster, then lift the nose and climb away
       const vr=q.shuttle?64:PLN.vr;q.v+=dt*(q.v<vr?(q.shuttle?3.8:2.4):1.5);q.pu+=q.rd[0]*q.v*dt;q.pv+=q.rd[1]*q.v*dt;
       if(q.v>=vr){q.pitch=Math.min(0.14,q.pitch+dt*0.06);q.y+=q.v*dt*Math.max(0,Math.sin(q.pitch)-0.03);}
-      if(q.y>15){if(q.shuttle)startFlight(q);else q.ph='climb';}}  // (a shuttle flies on to the other city: js/flights.js)
+      if(q.y>15){if(q.shuttle)startFlight(q);else q.ph='climb';}}  // (a shuttle flies on to the other end of its route: js/flights.js)
     else if(q.ph==='fly')flyStep(q,dt);
     else if(q.ph==='climb'){q.v=Math.min(88,q.v+dt*1.2);q.pu-=q.v*dt;q.y+=q.v*dt*PLN.climb;q.pitch=Math.max(0.12,q.pitch-dt*0.02);
       if(q.y>40)q.gear=false;if(RWY_LOCK===q&&q.y>20)RWY_LOCK=null;if(q.pu<-3200)q.gone=true;}
@@ -157,14 +156,14 @@ function planeStep(dt){
       if(P.fastEnd&&q.d<P.fastEnd)vmax=Math.sqrt(16*16+2*2.6*(P.fastEnd-q.d));  // (still braking on the runway)
       else if(!q.rev){const [,,h1]=planePathAt(P,q.d),[,,h2]=planePathAt(P,q.d+28);if(Math.abs(wrapA(h2-h1))>0.25)vmax=PLN.turn;}
       let stop=P.len;const H=P.holds&&P.holds[q.hold];
-      if(H&&q.d<=H.d+0.5){if(H.ok(q)&&q.d>H.d-40){H.pass(q);q.hold++;}else stop=Math.min(stop,H.d);}
+      if(H&&q.d<=H.d+0.5){if(H.ok(q)&&q.d>H.d-40&&!q.blk){H.pass(q);q.hold++;}else stop=Math.min(stop,H.d);}  // (not while queued behind another plane: it may be waiting for the same thing)
       q.blk=(P.fastEnd&&q.d<P.fastEnd)?null:planeBlocked(q);if(q.blk)vmax=0;
       vmax=Math.min(vmax,Math.sqrt(2*1.2*Math.max(0,stop-q.d)));
       q.v=q.v<vmax?Math.min(vmax,q.v+dt*(q.rev?0.5:1)):Math.max(vmax,q.v-dt*(q.v>20?2.6:3));
       q.d+=q.v*dt;q.pitch*=Math.exp(-dt*3);
       const [u,v,h]=planePathAt(P,q.d);q.pu=u;q.pv=v;q.h=h+(q.rev?Math.PI:0);
       if(q.d>=P.len-0.05&&q.v<0.2){
-        if(q.rev){q.rev=false;q.ph='taxi';if(q.shuttle)shuttlePushed(q);q.P=q.at==='PA'?paDeparturePath(q):departurePath(G,u,q.shuttle);q.d=0;q.hold=0;}
+        if(q.rev){q.rev=false;q.ph='taxi';if(q.shuttle)shuttlePushed(q);q.P=q.shuttle&&q.at!=='PC'?regDeparturePath(q):departurePath(G,u,q.shuttle);q.d=0;q.hold=0;}
         else if(P.end==='roll'){q.ph='roll';q.v=0;q.rd=P.rd;q.legs++;if(q.shuttle)shuttleRoll(q);else G.plane=null;}  // (lined up: off it goes, and its gate is free)
         else{q.ph='gate';q.t=240+R0()*300;if(LANE_LOCK.get(G.lane)===q)LANE_LOCK.set(G.lane,null);if(q.shuttle)shuttleParked(q);}}}  // (parked at its gate)
   }

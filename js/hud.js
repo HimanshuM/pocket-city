@@ -76,8 +76,8 @@ function updateHud(){
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
   const bp=boardablePlane(),ci=nearCheckIn();
   if(player.plane){near=player.plane.q.ph==='gate';text=coarse?'Tap Car to get off':'Press E to get off';}
-  else if(bp){near=true;text=validFlight(bp.q)?(coarse?'Tap Car':'Press E')+' to board flight '+flightName(bp.q)+' to '+cityName(other(bp.q.at)):bp.q?'You need a ticket for flight '+flightName(bp.q)+(bp.at==='PC'?' (check-in is downstairs)':' (the ticket desk is inside)'):'No plane at this gate right now';}
-  else if(ci){near=true;const f=nextFlight(ci);text=f?(coarse?'Tap Car':'Press E')+' to buy a ticket to '+cityName(ci==='PC'?'PA':'PC')+' (flight '+f.fno+' at '+clockStr(f.q.dep)+', '+f.gate+')':'No flights today';}
+  else if(bp){near=true;text=validFlight(bp.q)?(coarse?'Tap Car':'Press E')+' to board flight '+flightName(bp.q)+' to '+cityName(oth(bp.q.rt,bp.q.at)):bp.q?'You need a ticket for flight '+flightName(bp.q)+(bp.at==='PC'?' (check-in is downstairs)':' (the ticket desk is inside)'):'No plane at this gate right now';}
+  else if(ci){near=true;text=checkInHint(ci,coarse?'Tap Car':'Press E');}
   else if(player.ship){near=!!player.ship.S.dock&&nearGangway();text=coarse?'Tap Car to go ashore':'Press E to go ashore';}
   else if(boardableShip()){near=true;const S=boardableShip();text=validTicket(S)?(coarse?'Tap Car':'Press E')+' to board the '+S.name+' to '+S.to.name:'You need a ticket: the ticket desk is inside';}
   else if(nearTicketDesk()){near=true;const T=nearTicketDesk();text=(coarse?'Tap Car':'Press E')+' to buy a ticket to '+T.dest+' ('+clockStr(nextSailing(sailNow()))+' sailing)';}
