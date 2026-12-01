@@ -42,7 +42,7 @@ function loop(now){
   updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateTrains(dt,F);updatePlanes();updateAirFolk(dt);updateFlightBoards();updateDrivenBus(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateTrainSound();updatePlaneSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);shipLife(dt);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
-  if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();
+  if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();updateBigMap();
   renderFrame();
 }
 requestAnimationFrame(loop);

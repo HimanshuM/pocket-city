@@ -29,6 +29,7 @@
     <div><kbd>T</kbd></div><div>Hold to fast-forward the clock</div>
     <div><kbd>O</kbd> <kbd>G</kbd></div><div>Settings · switch graphics preset (Low, Medium, High)</div>
     <div><kbd>H</kbd></div><div>This help screen</div>
+    <div><kbd>N</kbd></div><div>The big map of the whole world (or click the round map)</div>
     <div><kbd>2</kbd></div><div>Car horn (hold)</div>
     <div><kbd>M</kbd></div><div>Sound on or off</div>
     <div><kbd>V</kbd></div><div>On a train: look from inside or outside</div>
@@ -39,11 +40,18 @@
     <div><kbd>Right thumb</kbd></div><div>Drag to look around</div>
     <div><kbd>Car</kbd></div><div>Get in or out of the nearest car</div>
     <div><kbd>Run</kbd></div><div>Hold to run, or handbrake in a car</div>
+    <div><kbd>Round map</kbd></div><div>Tap it for the big map of the whole world</div>
   </div>
   <button class="go" id="go">Start exploring</button>
   <button class="ghost" id="openSettings">Settings</button>
   <p class="note" id="introNote">Your teal car is parked on the road just south of the square. Your home is the blue door just past it: sleep in your bed to save.</p>
 </div></div>
+
+<div id="bigmap" class="hidden"><canvas id="bigmapC"></canvas>
+  <div class="bmbar"><div class="chip brand">Map</div><button class="bmb" id="bmIn" title="Zoom in">+</button><button class="bmb" id="bmOut" title="Zoom out">&minus;</button><button class="bmb" id="bmMe" title="Back to you">&#9678;</button><button class="bmb" id="bmClose" title="Close (N)">&times;</button></div>
+  <div class="bmkey chip"><span><i style="background:#ff7a45"></i>You</span><span><i style="background:#3f6fd9"></i>Home</span><span><i style="background:#19b3a6"></i>Your car</span><span><i style="background:#d9d1c1"></i>City</span><span><i style="background:#b5d496"></i>Countryside</span><span><i style="background:#3f434c"></i>Highway</span><span><i style="background:#6b4f8a"></i>Railway</span></div>
+  <div class="bmhelp chip deskonly">Drag to move · scroll to zoom · N or Esc to close</div>
+</div>
 
 <div id="settings" class="hidden"><div class="card setcard">
   <h2>Settings</h2>
@@ -84,6 +92,7 @@
 <script src="js/camera.js"></script>
 <script src="js/input.js"></script>
 <script src="js/hud.js"></script>
+<script src="js/worldmap.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/nightlights.js"></script>
 <script src="js/weather.js"></script>

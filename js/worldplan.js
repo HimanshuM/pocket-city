@@ -2,18 +2,18 @@
 // The world is a grid of islands with sea all round each. It wraps both ways: WORLD_CW x WORLD_CH blocks, then it
 // repeats. The seams (WRAP_X0, WRAP_Z0) run through the middle of a sea, so nothing is ever near them.
 // An island is a union of rectangles of blocks (land) minus some others (cut, for bays): [cx0, cz0, cx1, cz1],
-// inclusive. Its coast is the ring of sea blocks touching it (coastAt): a shore block has the island's road along
+// inclusive (label: where the big map writes its name). Its coast is the ring of sea blocks touching it (coastAt): a shore block has the island's road along
 // each edge that touches land. Keep bays at least 2 blocks wide, so no shore block has land on opposite sides.
 const WORLD_CW=500,WORLD_CH=380,WRAP_X0=-128,WRAP_Z0=-165;
 const wrapCX=cx=>((cx-WRAP_X0)%WORLD_CW+WORLD_CW)%WORLD_CW+WRAP_X0;
 const wrapCZ=cz=>((cz-WRAP_Z0)%WORLD_CH+WORLD_CH)%WORLD_CH+WRAP_Z0;
 const ISLANDS=[
   // Pocket City's island: Pocket City on its straight south coast (the shore row COAST_CZ), headlands and bays elsewhere
-  {id:'pc',name:'Pocket Island',
+  {id:'pc',name:'Pocket Island',label:[-55,-70],
    land:[[-95,-144,104,3],[-70,-147,-56,-145],[40,-146,52,-145],[105,-112,110,-96],[105,-30,108,-20],[-101,-88,-96,-78],[-99,-130,-96,-122]],
    cut:[[10,-144,24,-139],[-40,-144,-34,-141],[99,-64,104,-52],[-95,-34,-91,-24],[96,-140,104,-132]]},
   // Port Amber's island: Port Amber on its straight north coast (its quay row FAR_CZ)
-  {id:'pa',name:'Amber Island',pal:'warm',
+  {id:'pa',name:'Amber Island',label:[-50,130],pal:'warm',
    land:[[-100,45,99,194],[100,120,106,134],[-30,195,-14,197],[-106,90,-101,102],[60,195,70,196],[100,60,103,66]],
    cut:[[94,80,99,92],[40,188,56,194],[-100,150,-95,162],[-100,180,-92,194]]},
 ];
