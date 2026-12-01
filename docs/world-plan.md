@@ -114,8 +114,8 @@ on it?", and everything else (districts, coasts, colours, minimap, skyline) asks
 - **Coast code assumes one sea.** About 60 places use `COAST_Z`, `FAR_Z`, `atSea`, `COAST_CZ`, `FAR_CZ`
   (the water plane, ground clipping, districts, traffic rules, shore walkers). They move to asking the
   island layer instead.
-- **Interiors must move.** Buildings you walk into are built at `IOX, IOZ` = (20000, 20000), which would be
-  inside the new world. Move them far outside it, or deep underground.
+- **Interiors.** Buildings you walk into are built at `IOX, IOZ` = (20000, 20000), which is inside the new world.
+  That's fine as it is: they're a separate scene, and while you're inside the city streams round the door.
 - **Numbers get bigger.** Positions up to ~38 km are fine for the physics, but the graphics card uses less
   precise numbers; check early for shaking far from the origin. If it shows, re-centre the world on the
   player.
@@ -130,9 +130,9 @@ on it?", and everything else (districts, coasts, colours, minimap, skyline) asks
 
 Each step ends with a playable game and a commit.
 
-1. **World plan and island layer.** Pocket City and Port Amber become two islands with coasts all round
-   (their endless land and railways get ends), interiors move, and the world wraps both ways. Ships and
-   planes between them keep working.
+1. **World plan and island layer** (*done*). Pocket City and Port Amber are two islands with coasts all round
+   (`js/worldplan.js`: beaches, promenades and rocks facing any way, headlands and bays), their railways end at
+   terminus stations, and the world wraps both ways. Ships and planes between them keep working.
 2. **Countryside and roads between cities**, with traffic that can follow them.
 3. **A second city on the home island**, joined to Pocket City by a railway with a small town or two
    between them where trains stop.

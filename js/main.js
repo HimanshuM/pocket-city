@@ -20,6 +20,16 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT
   goTo(x,z){if(player.plane||player.ship||player.car||player.inside||player.train||player.bus||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);},
   airport(){return this.goTo(AIR_X+150,AIR_Z);}};
+// the world wraps round (js/worldplan.js): crossing a seam, out in the middle of a sea, takes you (and the car you're
+// in) a whole world's width or height back, to the same spot seen from the other side. Nothing is near the seams, so
+// the blocks round you just stream in again and the jump can't be seen.
+function wrapPlayer(){
+  if(player.inside||player.deck||player.train||player.bus||player.wheel||player.ship||player.plane)return;
+  const W=WORLD_CW*CH,H=WORLD_CH*CH,x0=WRAP_X0*CH,z0=WRAP_Z0*CH,c=player.car,p=c?c.obj.position:player;
+  const dx=p.x<x0?W:p.x>=x0+W?-W:0,dz=p.z<z0?H:p.z>=z0+H?-H:0;if(!dx&&!dz)return;
+  player.x+=dx;player.z+=dz;player.man.g.position.x+=dx;player.man.g.position.z+=dz;
+  if(c){c.obj.position.x+=dx;c.obj.position.z+=dz;}
+  camera.position.x+=dx;camera.position.z+=dz;}
 let last=performance.now(),frame=0;
 function loop(now){
   requestAnimationFrame(loop);
@@ -27,7 +37,7 @@ function loop(now){
   const inp=readInput();
   updateShips(dt);  // (before you: aboard, you move with your ship)
   if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.wheel)wheelStep(dt);else if(player.train)rideStep();else if(player.car)drive(dt,inp);else walk(dt,inp);
-  const F=focus();
+  wrapPlayer();const F=focus();
   updateStreaming(F);updateSignals(dt);updateTraffic(dt,F);updateTrains(dt,F);updatePlanes();updateAirFolk(dt);updateFlightBoards();updateDrivenBus(dt,F);updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateNightLights();updateInterior();updateAudio(dt,inp);updateTrainSound();updatePlaneSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);shipLife(dt);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
