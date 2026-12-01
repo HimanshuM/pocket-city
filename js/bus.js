@@ -36,7 +36,7 @@ const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Stre
   'Tower Road','Wren Close','Cherry Walk','Violet Road','Robin Lane','Cobble Street','Fountain Row','Lantern Hill','Elder Street','Swan Lane','Badger Road','Otter Way',
   'Silk Street','Paper Lane','Pepper Row','Honey Lane','Cloud Street','Harvest Road','Pebble Way','Drum Street','Lighthouse Road','Sundial Lane','Copse Road','Westgate'];
 // a stop near a landmark takes its name
-const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Pocket Central'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square'],[-840,-1240,'Rivermeet Castle']];
+const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Pocket Central'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square'],[-575,-1600,'Rivermeet Castle']];
 // the loop page through each line: unit steps between junctions (nodes[i] -> nodes[i+1] in direction dirs[i]),
 // its stops (one every other street, on the kerb side), and where each stop's shelter, door and waiting spot are
 function setupBusLines(){

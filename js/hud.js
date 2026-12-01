@@ -92,7 +92,7 @@ function updateHud(){
   else if(player.train){near=ride.t.wait>0;text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(boardableTrain()){near=true;text=coarse?'Tap Car to board':'Press E to board';}
   else if(player.inside){near=nearExit();text=coarse?'Tap Car to leave':'Press E to leave';
-    if(!near&&nearLift()){near=true;text=coarse?'Tap Car to ride the lift up':'Press E to ride the lift up';}
+    if(!near&&nearLift()){near=true;const up=curInt.door.kind==='keep'?'climb to the battlements':'ride the lift up';text=coarse?'Tap Car to '+up:'Press E to '+up;}
     if(!near&&nearBed()){near=true;text=coarse?'Tap Car to sleep and save':'Press E to sleep and save';}}
   else if(player.deck){near=nearLift();text=coarse?'Tap Car to go down':'Press E to go down';}
   else if(!player.car&&playing()){if(nearDoor(player.x,player.z,1.4)){near=true;text=coarse?'Tap Car to go in':'Press E to go in';}

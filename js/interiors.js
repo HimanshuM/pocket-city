@@ -282,7 +282,37 @@ const INTERIORS={
     for(const z of [-1,3]){K.box(10.5,0,z,1,0.45,2.6,0x7a4a3a,true);K.box(10.9,0.45,z,0.25,0.5,2.6,0x5a3a2e);}K.box(9,0,1,0.9,0.4,1.2,0x24272d,true);
     for(const [x,z] of [[-12.6,-8.6],[12.6,-8.6],[12.6,8.6],[-12.6,8.6]])K.plant(x,z,1.3);
     for(const x of [-9,-3,3,9])for(const z of [-5,0.5,6])K.light(x,z,H);
-    return {spawn:[0,D/2-1.6],exit:[0,D/2-0.6],lift:[0,-D/2+1.5],liftSpawn:[0,-D/2+2.6]};}};
+    return {spawn:[0,D/2-1.6],exit:[0,D/2-0.6],lift:[0,-D/2+1.5],liftSpawn:[0,-D/2+2.6]};},
+  // Rivermeet Castle's keep (js/castle.js): its great hall. Flagstones, two rows of columns, long feasting tables,
+  // a red carpet up to the throne on its dais, banners, fireplaces, armour and shields, a gallery along one side up a
+  // flight of stairs, guards. A doorway by the dais leads to the tower stairs up to the roof (lift: door.roof)
+  keep(K){const W=34,D=60,H=16,GY=6,STONE=0xd6ccb8,DARK=0x8f8470,WOOD=0x6b4a2f,RED=0x8a2a2a,GOLD=0xd9b25c;
+    for(let i=-4;i<4;i++)for(let j=-7;j<8;j++)K.box(i*4+2,-0.1,j*4,4,0.1,4,(i+j)&1?0xbdb3a1:0xa89e8c);
+    K.ceiling(-W/2,-D/2,W/2,D/2,H,0x5a4030);for(let z=-27;z<=27;z+=6)K.box(0,H-0.7,z,W,0.7,0.6,0x4a3424);
+    K.wallX(D/2,-W/2,W/2,H,STONE);K.wallX(-D/2,-W/2,W/2,H,STONE);K.wallZ(-W/2,-D/2,D/2,H,STONE,[[-26.2,-24.2,1]]);K.wallZ(W/2,-D/2,D/2,H,STONE);
+    K.box(0,0,D/2-0.16,5,7,0.1,0x3a3328);  // the great door
+    for(const x of [-16.84,16.84])for(const z of [-18,-6,6,18])K.winZ(x,z,2.2,7,13);
+    // the columns, the carpet, the feasting tables with benches and candles
+    for(const x of [-8,8])for(let z=-20;z<=20;z+=8){K.box(x,0,z,1.8,0.6,1.8,DARK,true);K.box(x,0.6,z,1.3,H-1.6,1.3,STONE,true);K.box(x,H-1,z,1.8,0.6,1.8,DARK);}
+    K.box(0,0.001,3,4,0.02,50,RED);for(const x of [-2.1,2.1])K.box(x,0.003,3,0.15,0.02,50,GOLD);
+    for(const x of [12.6,-12.6]){K.box(x,0,0,1.8,0.8,34,WOOD,true);K.box(x,0.8,0,2,0.08,34.2,0x5a3a2e);for(const s of [-1,1])K.box(x+s*1.6,0,0,0.6,0.45,34,WOOD,true);
+      for(let z=-15;z<=15;z+=3){K.box(x,0.88,z,0.5,0.04,0.5,GOLD);K.box(x+0.4,0.88,z+1.2,0.12,0.4,0.12,0xf4f1ea);}}
+    // the dais and the throne, banners behind it, the king and his guards
+    K.slab(-10,-D/2,10,-21,0.45,RED,0x5a4030);K.box(0,0.45,-27,2.4,1.1,1.8,GOLD,true);K.box(0,1.55,-27.8,2.4,2.6,0.4,RED);K.box(0,4.1,-27.8,1.4,0.6,0.3,GOLD);
+    for(const s of [-1,1])K.box(s*1.3,1.55,-27,0.3,0.6,1.6,GOLD);K.person(0,-26.2,Math.PI,0.45);
+    for(const [x,c] of [[-7,RED],[-3.5,GOLD],[3.5,GOLD],[7,RED]]){K.box(x,4,-D/2+0.2,2.4,9,0.1,c);K.box(x,13.1,-D/2+0.25,2.8,0.2,0.2,WOOD);}
+    for(const x of [-4,4])K.person(x,-22,Math.PI);for(const x of [-4,4])K.person(x,D/2-3,Math.PI);
+    // fireplaces either side, armour and shields along the walls
+    for(const s of [-1,1]){const x=s*(W/2-0.8);K.box(x,0,-4,1.4,3.4,5,DARK,true);K.box(x-s*0.1,0.2,-4,1.3,1.6,3.4,0x2a2420);K.box(x-s*0.2,0.2,-4,1,0.8,2.6,0xff8a30);K.glow(x-s*0.3,0.3,-4,0.6,0.5,2);K.box(x,3.4,-4,1.6,0.3,5.4,DARK);}
+    for(let z=-17;z<=19;z+=6)if(Math.abs(z+4)>4){const x=(W/2-1.2);K.box(x,0,z,0.8,0.3,0.8,DARK,true);K.box(x,0.3,z,0.5,1.3,0.4,0x9aa1aa);K.box(x,1.6,z,0.4,0.4,0.4,0xb8bec6);
+      K.box(W/2-0.2,4.5,z+3,0.1,1.6,1.3,[RED,0x2f6fd8,GOLD][((z+17)/6)%3|0]);}
+    // the gallery along the other side, up a flight of stairs by the door, with a balustrade
+    K.stairsZ(-W/2+0.2,-W/2+3,27,19,0,GY,DARK);K.slab(-W/2,-D/2,-11,19,GY,0x8a7a62,0x5a4030);K.rail(-11,-D/2,-11,19,GY,DARK);K.rail(-14,19,-11,19,GY,DARK);
+    for(let z=-26;z<=14;z+=8){K.box(-16.2,GY,z,1.2,0.9,2.4,WOOD,true);K.box(-W/2+0.2,GY+2.5,z,0.1,2.2,1.6,[RED,GOLD][(z/8&1)]);}
+    for(let z=-24;z<=24;z+=12)for(const x of [0,-8,8])K.light(x,z,H-0.8);
+    // the tower stairs: through the doorway by the dais
+    K.box(-W/2-1.6,0,-25.2,3,H,4,DARK);K.box(-W/2-0.3,0,-25.2,0.1,2.4,2,0x2a2420);
+    return {spawn:[0,D/2-1.6],exit:[0,D/2-0.6],lift:[(-W/2+0.9)*K.fx,-25.2],liftSpawn:[(-W/2+2)*K.fx,-25.2]};}};
 
 /* ---- floors and stairs: where you stand indoors ---- */
 // (surfH, the height of a walkable surface at a point, is in js/world.js: outdoor raised areas use it too)

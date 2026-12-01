@@ -37,10 +37,10 @@ const RIVERS=[
     way:{start:[-7,-30],runs:[['S',9],['W',7],['S',7],['E',6],['S',7],['W',8],['S',11]]},tail:[[-15.5,4.7]]},
   // the Fleet: from the fields north-east of Pocket City south into the city, then west right along the airport's
   // north fence (off: the run keeps 18 m toward it), north round its corner, under the north-south line, and
-  // twisting south and west, then down into the Serpentine's second bend (into), in line with it as it turns south:
-  // block (-9, -15), between the two, is the point where they meet
+  // south and west along row -20, then down column -8 beside the Serpentine (six blocks apart) into its second bend
+  // (into), in line with it as it turns south. Between the two is Rivermeet Castle (js/castle.js)
   {id:'fleet',name:'River Fleet',w:[4,7],into:'serp',pts:[[36.5,-42],[35.4,-39],[34,-36],[33.5,-33],[33.5,-31.5]],
-    way:{start:[33,-30],runs:[['S',5],['W',23,-18],['N',2],['W',3],['S',8],['W',3],['S',2],['W',12],['S',3]]},tail:[[-7.5,-13.35]]},
+    way:{start:[33,-30],runs:[['S',5],['W',23,-18],['N',2],['W',3],['S',7],['W',15],['S',6]]},tail:[[-7.5,-13.35]]},
   // the Ashwater: from north of Brightwater Way north under the road from Northwick to Rookhaven, to the sea
   {id:'ash',name:'Ashwater',w:[5,12],pts:[[84.5,-103.5],[83.6,-106.6],[85,-110],[87.4,-113],[87.8,-116.6],[86.4,-119.6],[85.6,-121.8],[85.5,-124.2],
     [84.4,-127.2],[82.6,-130.2],[82.7,-133.6],[84.4,-136.6],[85.4,-140],[85.5,-143.8],[85.5,-144.7]]},
@@ -189,7 +189,7 @@ function drawRiver(k,cx,cz){
         lineStrip(P,S,N,W0,W1,()=>1.0,()=>1.12,RAIL_COL,on);lineStrip(P,S,N,W0,W1,()=>RIVER_TOP,()=>0.4,QUAY_COL,on);
         alongLine(S,1.6,0.8,(x,z,y,tx,tz)=>{const v=riverAt(X+x,Z+z),o=(v?v.w:w(0))+0.32,px=x-tz*o*s,pz=z+tx*o*s;
           if(Math.abs(px)>HALF||Math.abs(pz)>HALF||topAt(X+px,Z+pz)<0.1||riverAtEx(X+px,Z+pz,R)<1.2||castleIn(X+px-tz*4*s,Z+pz+tx*4*s))return;P.box(px,0.4,pz,0.08,0.62,0.08,RAIL_COL);solid(k,px,pz,0.7,0.7,1.3);},on);
-        castleRiverWall(k,S,N,s,w,i=>own(i)&&cas(i)&&(L.length<2||riverAtEx(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s,R)>1.2),R,lo);}}}
+        const cw=i=>cas(i)&&(L.length<2||riverAtEx(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s,R)>1.2);castleRiverWall(k,S,N,s,w,i=>own(i)&&cw(i),cw,R,lo);}}}
   for(const B of RIV_BRIDGES.get(cx+','+cz)||[])drawBridge(k,B);}
 // the top of the bank at (x, z): the grass, or under a bridge's deck (the coast road too)
 const topAt=(x,z)=>onRiverBridge(x,z)||(!isLand(Math.floor(x/CH),Math.floor(z/CH)))?-0.75:RIVER_TOP;
