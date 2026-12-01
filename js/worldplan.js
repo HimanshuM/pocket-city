@@ -91,7 +91,8 @@ function countryOpen(node,d){return !ROADS||!countryRoad(node,d)||ROADS.has(road
 // a stretch that's already a road costs less, so routes share roads instead of running side by side. Streets in a
 // city or along the coast cost little (they're there anyway); only the unit streets between two country blocks go
 // into ROADS ('h'/'v' + the street's west / north end). The roads to the highway's interchanges are always there.
-// Built once at boot (main.js), before the highways (they bridge only the roads that cross them) and any block.
+// Built once at boot, by setupHighways between laying out the highways (roads keep off them, HW_NOGO, except where they
+// cross at a node) and finishing them (they bridge only the roads that cross them), before any block.
 let ROADS=null;
 const roadKey=(node,d)=>{const [nx,nz]=node,[dx,dz]=d;return dx?'h'+Math.min(nx,nx+dx)+','+nz:'v'+nx+','+Math.min(nz,nz+dz);};
 function setupRoads(){
@@ -101,7 +102,7 @@ function setupRoads(){
   const seg=(gx,gz,h)=>{const [nx,nz]=node(gx,gz),o=[];for(let i=0;i<E;i++)o.push(h?[[nx+i,nz],[1,0]]:[[nx,nz+i],[0,1]]);return o;};
   const edges=new Map();
   for(let gx=GX0;gx<=GX1;gx++)for(let gz=GZ0;gz<=GZ1;gz++)for(const h of [true,false]){const S=seg(gx,gz,h);
-    if(S.every(([n,d])=>roadLand(n,d)&&roadOpen(n,d)))edges.set(id(gx,gz)+(h?'h':'v'),S);}
+    if(S.every(([n,d])=>roadLand(n,d)&&roadOpen(n,d)&&!HW_NOGO.has(roadKey(n,d))))edges.set(id(gx,gz)+(h?'h':'v'),S);}  // (and clear of the highways)
   const nb=i=>{const [gx,gz]=at(i),o=[];const add=(j,k)=>{const S=edges.get(k);if(S&&j>=0&&j<N)o.push([j,S]);};
     if(gx<GX1)add(id(gx+1,gz),i+'h');if(gx>GX0)add(id(gx-1,gz),id(gx-1,gz)+'h');if(gz<GZ1)add(id(gx,gz+1),i+'v');if(gz>GZ0)add(id(gx,gz-1),id(gx,gz-1)+'v');return o;};
   const cost=S=>S.reduce((a,[n,d])=>a+(countryRoad(n,d)?(R.has(roadKey(n,d))?0.35:1):0.25),0);

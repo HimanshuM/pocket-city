@@ -272,7 +272,7 @@ function updateTraffic(dt,F){
       if(c.s>=ln&&c.nextLink){let n=c.nextLink;if(n.ramp&&c.lo>0.5)n=c.link.next[0];  // (on into the next piece of highway, or onto the slip road; still in the inner lane, it can't)
         c.s-=ln;c.link=n;if(n.ramp){c.lo=c.loT=0;}c.node=n.A||n.B||c.node;chooseNext(c);}
       else if(c.s>=ln){const over=c.s-ln;tStartTurn(c);c.t=over/c.len;}}
-    else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;c.link=c.nlink||null;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}
+    else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;c.link=c.nlink||null;if(c.link)c.d=c.link.d;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}
     const h0=c.h;tPose(c);
     // front wheels follow the turn: steering angle from how fast the car is turning
     c.wsteer+=(clamp(Math.atan(wrapA(c.h-h0)/Math.max(dt,1e-4)*2.76/Math.max(c.v,1)),-0.6,0.6)-c.wsteer)*(1-Math.exp(-dt*10));

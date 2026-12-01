@@ -12,7 +12,17 @@
 // Bridges: at each crossing the road rises HW_LIFT on an embankment (grass slopes, 1 : HW_SLOPE) to a deck over
 // the country road (HW_DECK either side of it), with abutment walls, parapets and guard rails; the lift eases in and
 // out (a cosine) over up to HW_RAMP metres. Countryside blocks keep their fields, trees and hedges off its footprint.
-const HIGHWAYS=[{name:'Kingsford Road',x0:14,x1:21,nodes:[[17,-30],[16,-32],[18,-39],[17,-46],[18,-53],[17,-60],[18,-67],[17,-74],[18,-81],[17,-83]],exits:[-46,-67]}];  // exits: the crossings (node rows) with an interchange (the roads to Ashby and Fernley)
+// Each highway: its nodes [nx, nz, axis] (axis 'z': it heads along z there, the default; 'x': along x); the first and
+// last are junctions on two cities' edges, the ones between are where it may cross a country road's line (on a bridge,
+// if a road is there). Between two nodes heading the same way it glides sideways (smoothstep, plus gentle waves
+// between columns x0..x1 where given); between a node heading one way and one heading the other it turns in a quarter
+// of an ellipse. exits: the crossings (node rows) with an interchange.
+const HIGHWAYS=[
+  {name:'Kingsford Road',x0:14,x1:21,nodes:[[17,-30],[16,-32],[18,-39],[17,-46],[18,-53],[17,-60],[18,-67],[17,-74],[18,-81],[17,-83]],exits:[-46,-67]},  // (the roads to Ashby and Fernley)
+  {name:'West Road',nodes:[[-20,-27,'x'],[-28,-27,'x'],[-35,-27,'x'],[-42,-27,'x'],[-60,-51,'z']],exits:[]},  // Pocket City to Linden
+  {name:'East Road',nodes:[[41,-27,'x'],[49,-27,'x'],[70,-57,'z']],exits:[]},  // Pocket City to Brightwater
+  {name:'Linden Way',nodes:[[-14,-100,'x'],[-21,-100,'x'],[-28,-100,'x'],[-55,-82,'z']],exits:[]},  // Kingsford to Linden
+  {name:'Brightwater Way',nodes:[[29,-100,'x'],[35,-100,'x'],[42,-100,'x'],[70,-90,'z']],exits:[]}];  // Kingsford to Brightwater
 const HW_W=6,HW_Y=0.2,HW_TOP=HW_Y+0.07;  // half width at a junction; the grass it lies on, and its surface (7 cm up, so it never flickers against the grass)
 const HW_FULL=10.5,HW_MED=2,HW_LANE=7.75,HW_LANE2=3.5,HW_T=55;  // full half width, half the median, the outer lane's centre (from the middle), how far in the inner lane is, where full width starts
 const HW_LIFT=5.6,HW_DECK=8.6,HW_FLAT=16,HW_RAMP=170,HW_SLOPE=1.6;  // a bridge: rise (5 m clear under the deck), the deck either side of the road below, level either side, ramp, embankment slope
@@ -29,58 +39,78 @@ const ss=t=>t*t*(3-2*t);
 // slip, arriving like a street) or from that junction to a cut (an on slip). A link that starts or ends at a grid
 // junction has A or B (and only those are in HW_LINKS, for linkAt). Each link carries per-point arrays: lift (height
 // above the grass), e (how wide the highway is there, 0..1) and off (the outer lane's centre from the centre line).
-function setupHighways(){
-  for(const H of HIGHWAYS){const r=rng(hash2(H.x0*31+7,H.nodes[0][1]*17-3)),pts=[],cross=[],exits=[],isX=n=>H.exits.includes(n[1]);
-    for(let i=0;i+1<H.nodes.length;i++){
-      const A=H.nodes[i],B=H.nodes[i+1],dz=Math.sign(B[1]-A[1]),ax=A[0]*CH,az=A[1]*CH,bx=B[0]*CH,bz=B[1]*CH;
-      // the stretch, as x along z: straight for HW_X from an interchange, then an S-shaped glide from one node's x to
-      // the other's (smoothstep), plus a few gentle waves sin(k pi t) sin(pi t). Every part is flat at both ends, so the
-      // road crosses each country road (and meets each end junction) square on, and it can never loop back on itself.
-      // Waves shrink until it stays inside its columns.
-      const hA=isX(A)?HW_X:0,hB=isX(B)?HW_X:0,U=Math.abs(bz-az),G=U-hA-hB;
-      const z0=az+dz*6,z1=bz-dz*6,len=Math.abs(z1-z0),m=Math.max(0,Math.round((G-200)/150)),amp=[];
-      for(let k=1;k<=m;k++)amp.push((r()-0.5)*2*Math.min(80,G/(5*k)));
-      const lo=H.x0*CH+24,hi=H.x1*CH-24;let seg,f=1;
-      do{seg=[];for(let i=0,n=Math.ceil(len/2);i<=n;i++){const z=z0+(z1-z0)*i/n,t=clamp((Math.abs(z-az)-hA)/G,0,1);let x=ax+(bx-ax)*ss(t);
-          amp.forEach((a,k)=>{x+=a*f*Math.sin((k+1)*Math.PI*t)*Math.sin(Math.PI*t);});seg.push([x,z]);}
-        f*=0.8;}while(f>0.05&&seg.some(([x])=>x<lo||x>hi));
-      if(i>0){for(let j=-4;j<=4;j+=2)pts.push([ax,az+dz*j]);  // straight over the country road's line (j = 0: the crossing)
-        if(roadOpen(A,[1,0])||roadOpen(A,[-1,0]))cross.push(pts.length-3);if(isX(A))exits.push({ci:pts.length-3,node:A});}  // (a bridge only where a road crosses)
-      pts.push(...seg);}
-    const A=H.nodes[0],B=H.nodes[H.nodes.length-1],dz=Math.sign(B[1]-A[1]),cum=cumOf(pts),L=cum[cum.length-1];
-    // how high the road is along it: a bridge at each crossing, its ramps as long as there's room (to the next, or the end)
-    const sc=cross.map(i=>cum[i]),lift=cum.map(s=>{let y=0;
-      sc.forEach((c,j)=>{const room=Math.min(HW_RAMP,(j?(c-sc[j-1])/2:c-12)-HW_FLAT,(j<sc.length-1?(sc[j+1]-c)/2:L-c-12)-HW_FLAT),d=Math.abs(s-c);
-        y=Math.max(y,d<HW_FLAT?HW_LIFT:d<HW_FLAT+room?HW_LIFT*(1+Math.cos(Math.PI*(d-HW_FLAT)/room))/2:0);});return y;});
-    const deck=cum.map(s=>sc.some(c=>Math.abs(s-c)<HW_DECK)),E=cum.map(s=>hwE(Math.min(s,L-s)));
-    // the pieces, both ways
-    const near=s=>{let b=0;cum.forEach((c,i)=>{if(Math.abs(c-s)<Math.abs(cum[b]-s))b=i;});return b;};
-    for(const X of exits){X.kS=near(cum[X.ci]-HW_XS);X.kN=near(cum[X.ci]+HW_XS);}
-    const cuts=[0,...exits.flatMap(X=>[X.kS,X.kN]),pts.length-1].sort((a,b)=>a-b);
-    const piece=(i0,i1,rev)=>{const idx=[];for(let i=i0;i<=i1;i++)idx.push(i);if(rev)idx.reverse();
-      return mkLink(idx.map(i=>pts[i]),idx.map(i=>lift[i]),idx.map(i=>E[i]),idx.map(i=>3+(HW_LANE-3)*E[i]),[0,rev?-dz:dz]);};
-    const F=[],Bk=[];for(let j=0;j+1<cuts.length;j++){F.push(piece(cuts[j],cuts[j+1],false));Bk.push(piece(cuts[j],cuts[j+1],true));}
-    F.forEach((P,j)=>{if(j+1<F.length)P.next=[F[j+1]];});Bk.forEach((P,j)=>{if(j>0)P.next=[Bk[j-1]];});
-    F[0].A=A;Bk[Bk.length-1].A=B;F[F.length-1].B=B;Bk[0].B=A;HW_LINKS.set(hwKey(A,[0,dz]),F[0]);HW_LINKS.set(hwKey(B,[0,-dz]),Bk[Bk.length-1]);
-    // the line to draw: [x, z, base y (the surface is 7 cm above), width 0..1, lift, on a bridge deck], with 2.4 m
-    // more at each end sloping down onto the street
-    const w=[[A[0]*CH,A[1]*CH+dz*4.8,-0.07,0,0,false],...pts.map(([x,z],i)=>[x,z,HW_Y+lift[i],E[i],lift[i],deck[i]]),[B[0]*CH,B[1]*CH-dz*4.8,-0.07,0,0,false]];
-    hwRegister(w,HW_FULL,21);
-    // the slip roads: off before the bridge and on after it, on the right of each carriageway, to junctions on the
-    // country road one block either side (sR: which side is right going along pts). Off one lane's width (a) from the
-    // highway's middle, gliding out (smoothstep) to the junction's lane, arriving square on like a street
-    const sR=-dz,lane=CH+3;
-    for(const X of exits){const [nx,nz]=X.node,cx=nx*CH,cz=nz*CH,jF=cuts.indexOf(X.kS),jN=cuts.indexOf(X.kN),Ef=[nx+sR,nz],Wb=[nx-sR,nz];
-      const slip=(from,to,a0,a1,side,rev)=>{const idx=[];for(let i=from;i<=to;i++)idx.push(i);if(rev)idx.reverse();const s0=cum[idx[0]],s1=cum[idx[idx.length-1]];
-        const a=idx.map(i=>a0+(a1-a0)*ss((cum[i]-s0)/(s1-s0))),P=idx.map((i,q)=>[cx+side*a[q],pts[i][1]]),z=idx.map(()=>0);
-        const Lk=mkLink(P,z,z,z,[0,rev?-dz:dz]);Lk.a=a;return Lk;};
-      const offF=slip(X.kS,X.ci-3,HW_LANE,lane,sR,false),onF=slip(X.ci+3,X.kN,lane,HW_LANE,sR,false);
-      const offB=slip(X.ci+3,X.kN,HW_LANE,lane,-sR,true),onB=slip(X.kS,X.ci-3,lane,HW_LANE,-sR,true);
-      offF.ramp=offB.ramp='off';onF.ramp=onB.ramp='on';offF.B=Ef;onF.A=Ef;offB.B=Wb;onB.A=Wb;
-      F[jF-1].next.push(offF);onF.next=[F[jN]];Bk[jN].next.push(offB);onB.next=[Bk[jF-1]];
-      HW_LINKS.set(hwKey(Ef,[0,dz]),onF);HW_LINKS.set(hwKey(Wb,[0,-dz]),onB);
-      for(const R of [offF,onF,offB,onB]){const end=R.ramp==='off'?R.pts.length-1:0,[ex,ez]=R.pts[end],x=[ex,ez+(cz-ez)*0.2,-0.07,0,0,false,R.a[end]];
-        const rw=R.pts.map(([x,z],i)=>[x,z,HW_Y,0,0,false,R.a[i]]);if(R.ramp==='off')rw.push(x);else rw.unshift(x);rw.ramp=true;hwRegister(rw,HW_RW*2,7);}}}}
+// Built in two goes round the country roads (setupRoads, js/worldplan.js): first every highway's line (hwLine), so the
+// roads can keep off it except where they cross at a node (HW_NOGO); then the rest (hwFinish): bridges where a road
+// crosses, the links and slip roads, and the lines to draw.
+const HW_NOGO=new Set();  // country streets (roadKey) too near a highway for a road
+function setupHighways(){const G=HIGHWAYS.map(hwLine);setupRoads();HIGHWAYS.forEach((H,i)=>hwFinish(H,G[i]));}
+const axOf=n=>n[2]||'z';
+function hwDir(H,i){const n=H.nodes,a=axOf(n[i])==='x'?0:1,o=i<n.length-1?n[i+1][a]-n[i][a]:n[i][a]-n[i-1][a];return a?[0,Math.sign(o)]:[Math.sign(o),0];}
+function hwLine(H){const r=rng(hash2((H.x0||0)*31+7,H.nodes[0][1]*17-3)),pts=[],inner=[],isX=n=>H.exits.includes(n[1]);
+  for(let i=0;i+1<H.nodes.length;i++){
+    const A=H.nodes[i],B=H.nodes[i+1],dA=hwDir(H,i),dB=hwDir(H,i+1),P0=[A[0]*CH+dA[0]*6,A[1]*CH+dA[1]*6],P1=[B[0]*CH-dB[0]*6,B[1]*CH-dB[1]*6];
+    if(i>0){for(let j=-4;j<=4;j+=2)pts.push([A[0]*CH+dA[0]*j,A[1]*CH+dA[1]*j]);inner.push({i:pts.length-3,node:A,d:dA});}  // straight over the crossing line (j = 0: the crossing)
+    let seg=[];
+    if(axOf(A)===axOf(B)){
+      // the same way at both ends: in (u along it, v across) an S-shaped glide from one node's v to the other's
+      // (smoothstep), straight for HW_X from an interchange, plus a few gentle waves sin(k pi t) sin(pi t) where it has
+      // columns to stay between. Flat at both ends: it meets each crossing square on and can never loop back.
+      const a=axOf(A)==='x'?0:1,b=1-a,au=A[a]*CH,bu=B[a]*CH,av=A[b]*CH,bv=B[b]*CH,hA=isX(A)?HW_X:0,hB=isX(B)?HW_X:0,U=Math.abs(bu-au),Gl=U-hA-hB;
+      const u0=P0[a],u1=P1[a],len=Math.abs(u1-u0),m=H.x0!==undefined?Math.max(0,Math.round((Gl-200)/150)):0,amp=[];
+      for(let k=1;k<=m;k++)amp.push((r()-0.5)*2*Math.min(80,Gl/(5*k)));
+      const lo=(H.x0||0)*CH+24,hi=(H.x1||0)*CH-24;let f=1;
+      do{seg=[];for(let q=0,n=Math.ceil(len/2);q<=n;q++){const u=u0+(u1-u0)*q/n,t=clamp((Math.abs(u-au)-hA)/Gl,0,1);let v=av+(bv-av)*ss(t);
+          amp.forEach((w,k)=>{v+=w*f*Math.sin((k+1)*Math.PI*t)*Math.sin(Math.PI*t);});const p=[0,0];p[a]=u;p[b]=v;seg.push(p);}
+        f*=0.8;}while(m&&f>0.05&&seg.some(p=>p[b]<lo||p[b]>hi));}
+    else{  // turning: a quarter of an ellipse, leaving along A's way and arriving along B's
+      const a=axOf(A)==='x'?0:1,b=1-a,n=Math.ceil((Math.abs(P1[0]-P0[0])+Math.abs(P1[1]-P0[1]))/2);
+      for(let q=0;q<=n;q++){const t=q/n*Math.PI/2,p=[0,0];p[a]=P0[a]+(P1[a]-P0[a])*Math.sin(t);p[b]=P0[b]+(P1[b]-P0[b])*(1-Math.cos(t));seg.push(p);}}
+    pts.push(...seg);}
+  // the country streets too near it for a road (within 32 m of its middle), except the ones crossing at its nodes
+  const ok=new Set();for(const {node:[nx,nz],d} of inner)if(d[0])ok.add('v'+nx+','+(nz-1)).add('v'+nx+','+nz);else ok.add('h'+(nx-1)+','+nz).add('h'+nx+','+nz);
+  for(const [x,z] of pts){for(const nz of [Math.round(z/CH)])if(Math.abs(nz*CH-z)<32)for(const ox of [-32,0,32])HW_NOGO.add('h'+Math.floor((x+ox)/CH)+','+nz);
+    for(const nx of [Math.round(x/CH)])if(Math.abs(nx*CH-x)<32)for(const oz of [-32,0,32])HW_NOGO.add('v'+nx+','+Math.floor((z+oz)/CH));}
+  for(const k of ok)HW_NOGO.delete(k);
+  return {pts,inner};}
+function hwFinish(H,{pts,inner}){
+  const isX=n=>H.exits.includes(n[1]),cross=[],exits=[];
+  for(const q of inner){const [nx,nz]=q.node,o=q.d[0]?[[0,1],[0,-1]]:[[1,0],[-1,0]];
+    if(o.some(d=>roadOpen([nx,nz],d)))cross.push(q.i);if(isX(q.node))exits.push({ci:q.i,node:q.node});}  // (a bridge only where a road crosses)
+  const A=H.nodes[0],B=H.nodes[H.nodes.length-1],dA=hwDir(H,0),dB=hwDir(H,H.nodes.length-1),cum=cumOf(pts),L=cum[cum.length-1],neg=d=>[-d[0],-d[1]];
+  // how high the road is along it: a bridge at each crossing, its ramps as long as there's room (to the next, or the end)
+  const sc=cross.map(i=>cum[i]),lift=cum.map(s=>{let y=0;
+    sc.forEach((c,j)=>{const room=Math.min(HW_RAMP,(j?(c-sc[j-1])/2:c-12)-HW_FLAT,(j<sc.length-1?(sc[j+1]-c)/2:L-c-12)-HW_FLAT),d=Math.abs(s-c);
+      y=Math.max(y,d<HW_FLAT?HW_LIFT:d<HW_FLAT+room?HW_LIFT*(1+Math.cos(Math.PI*(d-HW_FLAT)/room))/2:0);});return y;});
+  const deck=cum.map(s=>sc.some(c=>Math.abs(s-c)<HW_DECK)),E=cum.map(s=>hwE(Math.min(s,L-s)));
+  // the pieces, both ways (a car keeps the direction it arrives in at the far end: L.d)
+  const near=s=>{let b=0;cum.forEach((c,i)=>{if(Math.abs(c-s)<Math.abs(cum[b]-s))b=i;});return b;};
+  for(const X of exits){X.kS=near(cum[X.ci]-HW_XS);X.kN=near(cum[X.ci]+HW_XS);}
+  const cuts=[0,...exits.flatMap(X=>[X.kS,X.kN]),pts.length-1].sort((a,b)=>a-b);
+  const piece=(i0,i1,rev)=>{const idx=[];for(let i=i0;i<=i1;i++)idx.push(i);if(rev)idx.reverse();
+    return mkLink(idx.map(i=>pts[i]),idx.map(i=>lift[i]),idx.map(i=>E[i]),idx.map(i=>3+(HW_LANE-3)*E[i]),rev?neg(dA):dB);};
+  const F=[],Bk=[];for(let j=0;j+1<cuts.length;j++){F.push(piece(cuts[j],cuts[j+1],false));Bk.push(piece(cuts[j],cuts[j+1],true));}
+  F.forEach((P,j)=>{if(j+1<F.length)P.next=[F[j+1]];});Bk.forEach((P,j)=>{if(j>0)P.next=[Bk[j-1]];});
+  F[0].A=A;Bk[Bk.length-1].A=B;F[F.length-1].B=B;Bk[0].B=A;HW_LINKS.set(hwKey(A,dA),F[0]);HW_LINKS.set(hwKey(B,neg(dB)),Bk[Bk.length-1]);
+  // the line to draw: [x, z, base y (the surface is 7 cm above), width 0..1, lift, on a bridge deck], with 2.4 m
+  // more at each end sloping down onto the street
+  const w=[[A[0]*CH+dA[0]*4.8,A[1]*CH+dA[1]*4.8,-0.07,0,0,false],...pts.map(([x,z],i)=>[x,z,HW_Y+lift[i],E[i],lift[i],deck[i]]),[B[0]*CH-dB[0]*4.8,B[1]*CH-dB[1]*4.8,-0.07,0,0,false]];
+  hwRegister(w,HW_FULL,21);
+  // the slip roads (on highways running along z): off before the bridge and on after it, on the right of each
+  // carriageway, to junctions on the country road one block either side (sR: which side is right going along pts).
+  // Off one lane's width (a) from the highway's middle, gliding out (smoothstep) to the junction's lane, arriving
+  // square on like a street
+  const dz=dB[1],sR=-dz,lane=CH+3;
+  for(const X of exits){const [nx,nz]=X.node,cx=nx*CH,cz=nz*CH,jF=cuts.indexOf(X.kS),jN=cuts.indexOf(X.kN),Ef=[nx+sR,nz],Wb=[nx-sR,nz];
+    const slip=(from,to,a0,a1,side,rev)=>{const idx=[];for(let i=from;i<=to;i++)idx.push(i);if(rev)idx.reverse();const s0=cum[idx[0]],s1=cum[idx[idx.length-1]];
+      const a=idx.map(i=>a0+(a1-a0)*ss((cum[i]-s0)/(s1-s0))),P=idx.map((i,q)=>[cx+side*a[q],pts[i][1]]),z=idx.map(()=>0);
+      const Lk=mkLink(P,z,z,z,[0,rev?-dz:dz]);Lk.a=a;return Lk;};
+    const offF=slip(X.kS,X.ci-3,HW_LANE,lane,sR,false),onF=slip(X.ci+3,X.kN,lane,HW_LANE,sR,false);
+    const offB=slip(X.ci+3,X.kN,HW_LANE,lane,-sR,true),onB=slip(X.kS,X.ci-3,lane,HW_LANE,-sR,true);
+    offF.ramp=offB.ramp='off';onF.ramp=onB.ramp='on';offF.B=Ef;onF.A=Ef;offB.B=Wb;onB.A=Wb;
+    F[jF-1].next.push(offF);onF.next=[F[jN]];Bk[jN].next.push(offB);onB.next=[Bk[jF-1]];
+    HW_LINKS.set(hwKey(Ef,[0,dz]),onF);HW_LINKS.set(hwKey(Wb,[0,-dz]),onB);
+    for(const R of [offF,onF,offB,onB]){const end=R.ramp==='off'?R.pts.length-1:0,[ex,ez]=R.pts[end],x=[ex,ez+(cz-ez)*0.2,-0.07,0,0,false,R.a[end]];
+      const rw=R.pts.map(([x,z],i)=>[x,z,HW_Y,0,0,false,R.a[i]]);if(R.ramp==='off')rw.push(x);else rw.unshift(x);rw.ramp=true;hwRegister(rw,HW_RW*2,7);}}}
 function cumOf(pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return cum;}
 function mkLink(pts,lift,e,off,d){const cum=cumOf(pts),L={pts,cum,L:cum[cum.length-1],lift,e,off,d,A:null,B:null,next:null,ramp:null};HW_ALL.push(L);return L;}
 // a line to draw (and keep things off): its normals, the map's list, and every block its footprint (within m metres) touches
