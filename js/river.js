@@ -9,14 +9,24 @@
 // traffic needs nothing new, and the block draws the bridge's sides, underside and parapets. The blocks it runs
 // through (RIV_BLOCKS) are riverside meadow (riverside, js/country.js), with everything kept off the water (riverAt).
 // You can wade in (groundY follows the banks and the bed) and drive a car through it, but not under a bridge.
-// Keep rivers in the countryside, clear of highways, railways, towns and airports, crossing streets roughly square
-// on and well away from junctions (checked at boot: see the console).
+// Through a city or town a river runs down the middle of a row of blocks between stone embankments (vertical walls,
+// a paved promenade with a railing, lamps, benches and trees), with buildings along the streets either side
+// (riverCity); every street it crosses is a bridge. Keep rivers clear of highways, railways, stations, airports,
+// landmarks and village greens, crossing streets roughly square on and well away from junctions (checked at boot: see
+// the console).
 const RIVER_BANK=2.2,RIVER_LIP=3.2,RIVER_BED=-1.6,RIVER_TOP=0.23,RIVER_CUT=0.6;
 const RIVERS=[
   // the Wend: from the hills north of Linden Way, round under the road from Thornbury to the north coast twice, to the
   // sea between Puffin Point and Sandwick
   {id:'wend',name:'River Wend',w:[5,11],pts:[[-44.5,-103.5],[-45.4,-106.8],[-48.4,-109.8],[-51.6,-112.4],[-53.6,-115.6],[-54.2,-119.2],[-55.2,-120.4],
     [-57.6,-120.6],[-60.2,-122.2],[-61.6,-125.6],[-61,-129.2],[-58.8,-132.4],[-57.2,-133.4],[-54.8,-133.6],[-52.4,-135.4],[-51.2,-138.6],[-50.6,-141.6],[-50.5,-143.8],[-50.5,-144.7]]},
+  // the Lind: from the fields east of Linden west along the middle of the city, through downtown, to the west coast
+  {id:'lind',name:'River Lind',w:[5,10],pts:[[-44.5,-76.4],[-46.5,-74.6],[-49,-73.4],[-52,-72.6],[-55,-72.5],[-58,-72.45],[-61,-72.55],[-64,-72.5],[-67,-72.42],[-70,-72.5],
+    [-73,-72.58],[-76,-72.5],[-79,-72.44],[-82,-72.5],[-85,-72.56],[-88,-72.5],[-91,-72.5],[-94,-72.5],[-95.1,-72.5],[-95.7,-72.5]]},
+  // the Alder: from just south of Kingsford north through its western half, past its airport and through North Cape
+  // to the north coast
+  {id:'alder',name:'River Alder',w:[5,10],pts:[[4.5,-78.6],[4.6,-80.6],[4.5,-83],[4.45,-86],[4.55,-89],[4.6,-92],[4.5,-95],[4.42,-98],[4.5,-101],[4.58,-104],
+    [4.5,-107],[4.45,-110],[4.5,-113],[4.8,-115.5],[5.6,-118],[6.4,-121],[6.6,-124.5],[6,-128],[5.2,-131.5],[4.7,-135],[4.5,-138],[4.5,-141],[4.5,-143.8],[4.5,-144.7]]},
   // the Ashwater: from north of Brightwater Way north under the road from Northwick to Rookhaven, to the sea
   {id:'ash',name:'Ashwater',w:[5,12],pts:[[84.5,-103.5],[83.6,-106.6],[85,-110],[87.4,-113],[87.8,-116.6],[86.4,-119.6],[85.6,-121.8],[85.5,-124.2],
     [84.4,-127.2],[82.6,-130.2],[82.7,-133.6],[84.4,-136.6],[85.4,-140],[85.5,-143.8],[85.5,-144.7]]},
@@ -37,7 +47,7 @@ function setupRivers(){
           if(e){e.i0=Math.min(e.i0,i);e.i1=Math.max(e.i1,i+1);}else per.set(key,{R,i0:i,i1:i+1});}}
     for(const [key,e] of per){if(!RIV_BLOCKS.has(key))RIV_BLOCKS.set(key,[]);RIV_BLOCKS.get(key).push(e);
       const [cx,cz]=key.split(',').map(Number);
-      if(isLand(cx,cz)&&(!isCountry(cx,cz)||HW_BLOCKS.has(key)||CUSTOM[key]||cityAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz)||(cz===RAIL_CZ&&ewOn(cx))||bendRow(cx)===cz||cx===NS_CX))bad.push(R.id+' runs through '+key);}
+      if(isLand(cx,cz)&&(HW_BLOCKS.has(key)||CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz)||(cz===RAIL_CZ&&ewOn(cx))||bendRow(cx)===cz||cx===NS_CX))bad.push(R.id+' runs through '+key);}
   }
   // bridges: wherever a river crosses a street that's there
   for(const R of RIVERS){const C=R.C;
@@ -81,8 +91,11 @@ function riverAt(x,z){const L=RIV_BLOCKS.get(Math.floor(x/CH)+','+Math.floor(z/C
 // is (x, z) on a street that bridges a river (the ground plane's deck)?
 function onRiverBridge(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),b=RIV_BRIDGE_BITS.get(cx+','+cz);if(!b)return false;
   const lx=x-cx*CH,lz=z-cz*CH;return !!((b&1&&lz<ROADW)||(b&2&&lx>CH-ROADW)||(b&4&&lz>CH-ROADW)||(b&8&&lx<ROADW));}
+// in a city, a river runs between walls instead of sloping banks
+const riverWalled=(cx,cz)=>isLand(cx,cz)&&!isCountry(cx,cz);
 // the ground in the river: down the bank to the bed (null where there's no river, or on a bridge)
 function riverGround(x,z){const v=riverAt(x,z);if(!v||v.e>=0||onRiverBridge(x,z))return null;
+  if(riverWalled(Math.floor(x/CH),Math.floor(z/CH)))return RIVER_BED;
   return RIVER_TOP+(RIVER_BED-RIVER_TOP)*Math.min(1,-v.e/RIVER_BANK);}
 
 /* the distance map: a 512 x 512 texture, 4 m a texel, round you; each texel holds the distance outside the cut
@@ -112,9 +125,9 @@ function updateRiverMap(F){
 // sea plane 0.8 m below would show through a bridge's deck; so the sea is cut away under bridges and each has its own
 // water (k.W), pushed back further still
 const riverUnderMat=new THREE.MeshPhongMaterial({color:0x2b7ea8,specular:0x9fc4d6,shininess:70,polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:8});
-const BANK_COL=0x8a7a5a,LIP_COL=0x78ad58,BRIDGE_COL=0xb9b2a5,PARAPET_COL=0xa59d8e;
+const BANK_COL=0x8a7a5a,LIP_COL=0x78ad58,BRIDGE_COL=0xb9b2a5,PARAPET_COL=0xa59d8e,QUAY_COL=0x9c917f,PROM_COL=0xd2c8b4,RAIL_COL=0x3e444c;
 function drawRiver(k,cx,cz){
-  const L=RIV_BLOCKS.get(cx+','+cz);if(!L)return;const {P}=k,X=k.ox,Z=k.oz,land=isLand(cx,cz),c=land?null:coastAt(cx,cz);
+  const L=RIV_BLOCKS.get(cx+','+cz);if(!L)return;const {P}=k,X=k.ox,Z=k.oz,land=isLand(cx,cz),c=land?null:coastAt(cx,cz),wall=riverWalled(cx,cz);
   // which segments this block draws: their start in this block, on land (or the coast road strip of a coast block)
   const mine=(x,z)=>Math.floor(x/CH)===cx&&Math.floor(z/CH)===cz&&(land||(c&&coastD(c,x-X,z-Z)<ROADW+0.5));
   for(const {R,i0,i1} of L){const C=R.C,W=R.W,lo=Math.max(0,i0-1),hi=Math.min(C.length-1,i1+1),S=C.slice(lo,hi+1).map(([x,z])=>[x-X,z-Z,0]),N=lineNormals(S);
@@ -124,12 +137,18 @@ function drawRiver(k,cx,cz){
       for(let i=0;i<S.length-1;i++){if(!own(i))continue;
         const p=(j,o)=>[S[j][0]+N[j][0]*o*s,S[j][1]+N[j][1]*o*s],a=i,b=i+1;
         const ta=topAt(X+p(a,w(a))[0],Z+p(a,w(a))[1]),tb=topAt(X+p(b,w(b))[0],Z+p(b,w(b))[1]);
-        // the bank: from the edge down to the bed
-        const e0=p(a,w(a)),e1=p(b,w(b)),d0=p(a,w(a)-RIVER_BANK),d1=p(b,w(b)-RIVER_BANK);
-        slopeQuad(P,[[e0[0],ta,e0[1]],[e1[0],tb,e1[1]],[d1[0],RIVER_BED,d1[1]],[d0[0],RIVER_BED,d0[1]]],BANK_COL);
-        // the grass lip along the top (not over a street)
-        if(ta>0.1&&tb>0.1){const g0=p(a,w(a)+RIVER_LIP),g1=p(b,w(b)+RIVER_LIP);
-          slopeQuad(P,[[e0[0],ta,e0[1]],[e1[0],tb,e1[1]],[g1[0],tb,g1[1]],[g0[0],ta,g0[1]]],LIP_COL);}}}}
+        const e0=p(a,w(a)),e1=p(b,w(b)),d0=p(a,w(a)-RIVER_BANK),d1=p(b,w(b)-RIVER_BANK),top=ta>0.1&&tb>0.1;
+        // the bank: from the edge down to the bed (in a city, a stone wall facing the water)
+        if(wall)sideQuad(P,e0,e1,RIVER_BED,ta,RIVER_BED,tb,[-N[a][0]*s,-N[a][1]*s],QUAY_COL);
+        else slopeQuad(P,[[e0[0],ta,e0[1]],[e1[0],tb,e1[1]],[d1[0],RIVER_BED,d1[1]],[d0[0],RIVER_BED,d0[1]]],BANK_COL);
+        // the grass lip along the top, or a promenade's edge (not over a street)
+        if(top){const g0=p(a,w(a)+RIVER_LIP),g1=p(b,w(b)+RIVER_LIP);
+          slopeQuad(P,[[e0[0],ta,e0[1]],[e1[0],tb,e1[1]],[g1[0],tb,g1[1]],[g0[0],ta,g0[1]]],wall?PROM_COL:LIP_COL);}}
+      // in a city, a railing along the top of the wall (solid), stopping at the bridges
+      if(wall){const W0=i=>s>0?w(i)+0.25:-w(i)-0.4,W1=i=>s>0?w(i)+0.4:-w(i)-0.25,on=i=>own(i)&&topAt(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s)>0.1&&topAt(X+S[i+1][0]+N[i+1][0]*w(i+1)*s,Z+S[i+1][1]+N[i+1][1]*w(i+1)*s)>0.1;
+        lineStrip(P,S,N,W0,W1,()=>1.0,()=>1.12,RAIL_COL,on);lineStrip(P,S,N,W0,W1,()=>RIVER_TOP,()=>0.4,QUAY_COL,on);
+        alongLine(S,1.6,0.8,(x,z,y,tx,tz)=>{const v=riverAt(X+x,Z+z),o=(v?v.w:w(0))+0.32,px=x-tz*o*s,pz=z+tx*o*s;
+          if(Math.abs(px)>HALF||Math.abs(pz)>HALF||topAt(X+px,Z+pz)<0.1)return;P.box(px,0.4,pz,0.08,0.62,0.08,RAIL_COL);solid(k,px,pz,0.7,0.7,1.3);},on);}}}
   for(const B of RIV_BRIDGES.get(cx+','+cz)||[])drawBridge(k,B);}
 // the top of the bank at (x, z): the grass, or under a bridge's deck (the coast road too)
 const topAt=(x,z)=>onRiverBridge(x,z)||(!isLand(Math.floor(x/CH),Math.floor(z/CH)))?-0.75:RIVER_TOP;
@@ -153,11 +172,11 @@ function drawBridge(k,B){const {P}=k,X=k.ox,Z=k.oz,a0=B.a0-1.2,a1=B.a1+1.2,m=(a0
   // too low to go under: the deck's ends stop you wading or driving along the river beneath it
   sol(0,m,ROADW*2,L,-0.05,RIVER_BED-1);}
 
-// a country block's grass (the cover, 0 to 0.2) round a river: in 2 m cells, only those clear of the water, joined
-// into runs along x; the grass lip along the bank hides their stepped edge
-function riverCover(k,x0,x1,z0,z1){const {P}=k;
+// a block's ground (the cover, 0 to 0.2: grass, or a city's paving) round a river: in 2 m cells, only those clear of
+// the water, joined into runs along x; the lip along the bank hides their stepped edge
+function riverCover(k,x0,x1,z0,z1,col=0x7fb35f){const {P}=k;
   for(let z=z0;z<z1-0.01;z+=2){const z2=Math.min(z1,z+2);let run=null;
-    const flush=()=>{if(run!==null&&run.b>run.a)P.box((run.a+run.b)/2,0,(z+z2)/2,run.b-run.a,0.2,z2-z,0x7fb35f);run=null;};
+    const flush=()=>{if(run!==null&&run.b>run.a)P.box((run.a+run.b)/2,0,(z+z2)/2,run.b-run.a,0.2,z2-z,col);run=null;};
     for(let x=x0;x<x1-0.01;x+=2){const x2=Math.min(x1,x+2),v=riverAt(k.ox+(x+x2)/2,k.oz+(z+z2)/2);
       if(v&&v.e<1.6){flush();continue;}if(run)run.b=x2;else run={a:x,b:x2};}
     flush();}}
@@ -167,3 +186,39 @@ function riverGap(k,f,cx,cz){if(!RIV_MOUTHS.has(cx+','+cz))return null;const TI=
   for(const {R,i0,i1} of RIV_BLOCKS.get(cx+','+cz)||[])for(let i=i0;i<=i1;i++){const [x,z]=TI(R.C[i][0]-k.ox,R.C[i][1]-k.oz);
     if(z>-37&&z<-25){g0=Math.min(g0,x-R.W[i]);g1=Math.max(g1,x+R.W[i]);}}
   return g1>g0?[g0,g1]:null;}
+
+/* a city block a river runs through: paved right across, with buildings along the streets wherever there's room
+   (strips along each side, cut into pieces; a piece is built only if it's well clear of the water), houses with
+   pitched roofs in residential areas, and a promenade along the water with trees, lamps and benches */
+function riverCity(k,cx,cz){const {B,P,r}=k,e=(x,z)=>{const v=riverAt(k.ox+x,k.oz+z);return v?v.e:99;},ht=cityHt(k.ox,k.oz),homes=districtAt(cx,cz)==='residential';
+  k.type='riverside';drawRiver(k,cx,cz);
+  const taken=[],clear=(x,z,hx,hz,m)=>[[x-hx,z-hz],[x+hx,z-hz],[x-hx,z+hz],[x+hx,z+hz],[x,z]].every(([a,b])=>e(a,b)>m);
+  // the building strips: north and south ones the whole width, east and west ones between them
+  const pieces=[];for(const s of [-1,1]){for(const [a,b] of [[-32,-16.5],[-15.5,0],[0,15.5],[16.5,32]])pieces.push([(a+b)/2,s*25.5,(b-a)/2,6.5]);
+    for(const [a,b] of [[-18,-0.5],[0.5,18]])pieces.push([s*25.5,(a+b)/2,6.5,(b-a)/2]);}
+  for(const [px,pz,hx,hz] of pieces){const roll=r(),w=hx*2-0.6-r()*1.5,d=hz*2-0.6-r()*1.5;if(!clear(px,pz,w/2,d/2,5.5))continue;taken.push([px,pz,w/2+1,d/2+1]);
+    if(homes){const floors=2+(r()*2|0),h=floors*3.5,col=pick(HOUSE_PAL,r),along=hx>hz;
+      B.box(px,0.2,pz,w,h,d,col,'house');P.roof(px,0.2+h,pz,w+0.6,2.4,d+0.6,pick(ROOF_PAL,r),along,col);solid(k,px,pz,w/2,d/2,h+2.6);towerDoor(k,px,pz,w,d,floors);continue;}
+    const floors=Math.max(2,Math.round((2+roll*4)*ht*(0.55+r()*0.7))),h=floors*3.5,fs=pick(floors>12?TALL_PAL:FAC_PAL,r);
+    const col=fs==='glass'?pick(GLASS_COLS,r):fs==='brick'?pick(BRICK_COLS,r):pick(B_PAL,r);
+    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);
+    const dr=towerDoor(k,px,pz,w,d,floors);if(dr.kind==='office')officeRoof(k,dr,px,pz,w,d,h+0.65);}
+  // the promenade: evenly along the water on both sides, trees, lamps and benches (each kept off the buildings)
+  const free=(x,z,m)=>Math.abs(x)<LOT-1.5&&Math.abs(z)<LOT-1.5&&!taken.some(([a,b,hx,hz])=>Math.abs(x-a)<hx+m&&Math.abs(z-b)<hz+m);
+  for(const {R,i0,i1} of RIV_BLOCKS.get(cx+','+cz)){let arc=0;
+    for(let i=Math.max(1,i0);i<i1;i++){const [ax,az]=R.C[i-1],[bx,bz]=R.C[i],l=Math.hypot(bx-ax,bz-az),tx=(bx-ax)/l,tz=(bz-az)/l,a0=arc;arc+=l;
+      const at=(o,s)=>[bx-k.ox-tz*o*s,bz-k.oz+tx*o*s],w=R.W[i],hit=p=>Math.floor((a0+R.L*7)/p)!==Math.floor((arc+R.L*7)/p);  // (hit: a multiple of p metres passed)
+      for(const s of [-1,1]){
+        if(hit(12)){const [x,z]=at(w+6.6,s);if(free(x,z,1.6)&&e(x,z)>5.5)tree(k,x,z,0.8);}
+        if(hit(24)&&!hit(48)){const [x,z]=at(w+3.6,s);if(free(x,z,1)&&e(x,z)>3)lamp(k,x,z);}
+        if(hit(48)){const [x,z]=at(w+2.6,s);if(free(x,z,2)&&e(x,z)>2)bench(k,x,z,Math.abs(tx)>Math.abs(tz));}}}}
+}
+// the kerbs round a river block's lot, broken where the river passes under the street
+function riverCurbs(k){const {P}=k;
+  for(const [ax,o] of [[1,LOT-0.15],[1,-LOT+0.15],[0,LOT-0.15],[0,-LOT+0.15]]){let a=null;
+    for(let t=-LOT;t<=LOT+0.01;t+=1){const x=ax?t:o,z=ax?o:t,v=riverAt(k.ox+x,k.oz+z),dry=t<LOT&&!(v&&v.e<0.4);
+      if(dry&&a===null)a=t;if(!dry&&a!==null){const m=(a+t)/2,l=t-a;if(ax)P.box(m,0,o,l,0.24,0.3,0x8f897e);else P.box(o,0,m,0.3,0.24,l,0x8f897e);a=null;}}}}
+// in the skyline (js/skyline.js): buildings along the sides clear of the water
+function riverFar(cx,cz,add,r){const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,ht=cityHt(ox,oz),e=(x,z)=>{const v=riverAt(ox+x,oz+z);return v?v.e:99;};
+  for(const [x,z,w,d] of [[0,-25.5,62,13],[0,25.5,62,13],[-25.5,0,13,36],[25.5,0,13,36]])
+    if(Math.min(e(x-w/2,z-d/2),e(x+w/2,z+d/2),e(x,z))>5)add(x,0,z,w,Math.max(7,(7+r()*14)*ht),d);}
