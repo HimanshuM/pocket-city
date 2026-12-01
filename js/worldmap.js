@@ -50,8 +50,8 @@ function drawBigBase(g,W,H){
           if(near===cty)continue;g.moveTo(bmX(nx*CH+ox),bmZ(nz*CH+oz));g.lineTo(bmX((nx+dx)*CH+ox),bmZ((nz+dz)*CH+oz));}
         g.stroke();}}
     // highways
-    g.strokeStyle=BM_COL.hwy;g.lineWidth=Math.max(2.5,HW_FULL*2*s);g.lineJoin='round';
-    for(const [key,L] of HW_LINKS){if(L.d[1]<0)continue;g.beginPath();L.pts.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.stroke();}
+    g.strokeStyle=BM_COL.hwy;g.lineJoin='round';
+    for(const L of HW_DRAW){g.lineWidth=Math.max(L.w>10?2.5:1.2,L.w*s);g.beginPath();L.pts.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.stroke();}  // (highways and slip roads)
     // railways and stations
     g.strokeStyle=BM_COL.rail;g.lineWidth=Math.max(2,6*s);g.setLineDash([Math.max(4,10*s),Math.max(3,6*s)]);
     g.beginPath();for(let x=EW_W_X,i=0;x<=EW_E_X;x+=40,i++)i?g.lineTo(bmX(x+ox),bmZ(railZ(x)+oz)):g.moveTo(bmX(x+ox),bmZ(railZ(x)+oz));g.stroke();

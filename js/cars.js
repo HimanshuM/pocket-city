@@ -90,7 +90,7 @@ function tPose(c){
   let x,z,fx,fz;
   // road: lane centre 3 m right of the road's centre line, shifted toward the oncoming lane by c.lo while overtaking
   let y=0;
-  if(c.mode==='road'&&c.link){linkPt(c.link,c.s,c.lo,_tp);x=_tp.x;z=_tp.z;fx=_tp.fx;fz=_tp.fz;y=HW_TOP*clamp(Math.min(c.s,c.link.L-c.s)/3,0,1)+_tp.y;}  // a highway (js/highway.js), up on its grass (and its bridges)
+  if(c.mode==='road'&&c.link){linkPt(c.link,c.s,c.lo,_tp);x=_tp.x;z=_tp.z;fx=_tp.fx;fz=_tp.fz;y=HW_TOP*clamp(Math.min(c.link.A?c.s:3,c.link.B?c.link.L-c.s:3)/3,0,1)+_tp.y;}  // a highway (js/highway.js), up on its grass (and its bridges)
   else if(c.mode==='road'){const [dx,dz]=c.d;x=c.node[0]*CH-dz*3+dx*(6+c.s)+dz*c.lo;z=c.node[1]*CH+dx*3+dz*(6+c.s)-dx*c.lo;fx=dx;fz=dz;}
   else{const t=c.t,u=1-t,E=c.E,P=c.P,X=c.X;x=u*u*E.x+2*u*t*P.x+t*t*X.x;z=u*u*E.z+2*u*t*P.z+t*t*X.z;
     fx=2*u*(P.x-E.x)+2*t*(X.x-P.x);fz=2*u*(P.z-E.z)+2*t*(X.z-P.z);}
@@ -109,6 +109,9 @@ function turnGeom(node,d,nd){
 // choose the direction at the next junction as soon as the car enters a street, so its whole path ahead is known
 function chooseNext(c){
   if(c.bus)return busChooseNext(c);  // buses follow their line (js/bus.js)
+  // a highway piece that goes on into another (js/highway.js): straight on, or now and then off at a slip road
+  if(c.link&&c.link.next){const n=c.link.next;c.nextLink=n.length>1&&R0()<0.3?n[1]:n[0];c.next=null;return;}
+  c.nextLink=null;
   const [dx,dz]=c.d,node=c.link?c.link.B:[c.node[0]+dx,c.node[1]+dz];  // (a highway link ends at its far junction)
   // (never into the sea or a parkway's removed streets; a highway link counts as a street)
   c.nd=pick([[dx,dz],[dx,dz],[-dz,dx],[dz,-dx]].filter(o=>roadLand(node,o)&&roadOpen(node,o)||linkAt(node,o)),R0);c.next=turnGeom(node,c.d,c.nd);c.next.link=linkAt(node,c.nd)||null;
@@ -120,7 +123,8 @@ function bzPt(G,t,out){const u=1-t;out.x=u*u*G.E.x+2*u*t*G.P.x+t*t*G.X.x;out.z=u
 // where the car's centre will be after driving `dist` metres further along its path (street, junction curve, next street)
 function pathAhead(c,dist,out){
   let G,t;
-  if(c.mode==='road'){const rem=legLen(c)-c.s;if(dist<=rem)return c.link?linkPt(c.link,c.s+dist,c.lo,out):roadPt(c.node,c.d,c.s+dist,c.lo,out);G=c.next;t=(dist-rem)/G.len;}
+  if(c.mode==='road'){const rem=legLen(c)-c.s;if(dist<=rem)return c.link?linkPt(c.link,c.s+dist,c.lo,out):roadPt(c.node,c.d,c.s+dist,c.lo,out);
+    if(c.nextLink)return linkPt(c.nextLink,dist-rem,c.nextLink.ramp?0:c.lo,out);G=c.next;t=(dist-rem)/G.len;}
   else{G=c;t=c.t+dist/c.len;}
   const nl=c.mode==='road'?G.link:c.nlink;
   return t<=1?bzPt(G,t,out):nl?linkPt(nl,(t-1)*G.len,0,out):roadPt(G.node,c.nd,(t-1)*G.len,0,out);
@@ -139,15 +143,15 @@ function spawnTraffic(c,F,init){
 }
 // a car somewhere on a highway link near F (in either lane where it's wide), if one passes close enough
 function spawnOnHighway(c,F,init){
-  const L=pick([...HW_LINKS.values()],R0);if(!L)return false;let bi=-1,bd=1e9;
+  const L=pick(HW_ALL,R0);if(!L)return false;let bi=-1,bd=1e9;
   for(let i=0;i<L.pts.length;i+=8){const d=Math.hypot(L.pts[i][0]-F.x,L.pts[i][1]-F.z);if(d<bd){bd=d;bi=i;}}
   if(bd>R*CH*0.8)return false;
-  const s=clamp(L.cum[bi]+(R0()-0.5)*2*R*CH,20,L.L-80),lo=linkE(L,s)>=1&&R0()<0.3?HW_LANE2:0,p=linkPt(L,s,lo,{}),dist=Math.hypot(p.x-F.x,p.z-F.z);
+  const s=clamp(L.cum[bi]+(R0()-0.5)*2*R*CH,Math.min(20,L.L/4),L.L-(L.B?80:20)),lo=linkW(L,s)>=1&&R0()<0.3?HW_LANE2:0,p=linkPt(L,s,lo,{}),dist=Math.hypot(p.x-F.x,p.z-F.z);
   if(dist<(init?25:80)||dist>R*CH)return false;
   const near=o=>Math.hypot(o.obj.position.x-p.x,o.obj.position.z-p.z)<14;
   if(traffic.some(o=>o!==c&&near(o))||freeCars.some(near)||Math.hypot(player.x-p.x,player.z-p.z)<14)return false;
   if(!c){c=makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}
-  Object.assign(c,{mode:'road',node:L.A,d:L.d,s,cruise:8+R0()*4,v:15,stuck:0,ignore:0,lo,loT:lo,lov:0,held:0,link:L});chooseNext(c);tPose(c);return true;}
+  Object.assign(c,{mode:'road',node:L.A||L.B||[0,0],d:L.d,s,cruise:8+R0()*4,v:15,stuck:0,ignore:0,lo,loT:lo,lov:0,held:0,link:L});chooseNext(c);tPose(c);return true;}
 // is the oncoming lane free from just behind this car to len metres ahead of it?
 function oncomingClear(c,len){
   const q=c.obj.position,[dx,dz]=c.d,ox=q.x+dz*6,oz=q.z-dx*6;  // the spot beside us in the oncoming lane
@@ -204,7 +208,7 @@ function updateTraffic(dt,F){
     const still=blocker==='parked'||blocker==='bus'||(blocker==='you'&&(!pc||Math.abs(pc.v)<0.5));
     // (works on the approach, or just after entering the junction, by switching to another exit's curve)
     const turning=c.mode==='turn';
-    if(!c.bus&&still&&c.v<0.5&&(turning?c.t<0.35:gap+c.T.hl>legLen(c)-c.s)&&(c.rr=(c.rr||0)+dt)>1){c.rr=0;
+    if(!c.bus&&still&&c.v<0.5&&(turning||c.next)&&(turning?c.t<0.35:gap+c.T.hl>legLen(c)-c.s)&&(c.rr=(c.rr||0)+dt)>1){c.rr=0;
       const [dx,dz]=c.d,node=turning?c.node:c.next.node,old=turning?[c.nd,c.E,c.P,c.X,c.len,c.nlink]:[c.nd,c.next];
       for(const nd of [[dx,dz],[-dz,dx],[dz,-dx]])if((roadLand(node,nd)&&roadOpen(node,nd)||linkAt(node,nd))&&(nd[0]!==c.nd[0]||nd[1]!==c.nd[1])){
         const G=turnGeom(node,c.d,nd);G.link=linkAt(node,nd)||null;c.nd=nd;if(turning){c.E=G.E;c.P=G.P;c.X=G.X;c.len=G.len;c.nlink=G.link;}else c.next=G;
@@ -218,15 +222,21 @@ function updateTraffic(dt,F){
     if((c.bk==='you'||c.bk==='parked')&&c.v<0.5&&gap<6&&!redAhead&&!(c.bk==='you'&&youAreQueued())){c.honk=(c.honk??2.5+R0()*2)-dt;if(c.honk<=0){carHorn(q,c.T.pitch,R0()<0.4);c.honk=3+R0()*5;}}
     else c.honk=null;
     // (on a country road, well before the junction, a bit faster; on a highway faster still)
-    const cr=c.cruise*(c.link?2.2:c.mode==='road'&&!c.bus&&c.s<legLen(c)-28&&countryRoad(c.node,c.d)?1.6:1);
+    const cr=c.cruise*(c.link?(c.link.ramp?1.4:2.2):c.mode==='road'&&!c.bus&&c.s<legLen(c)-28&&countryRoad(c.node,c.d)?1.6:1);
     let target=gap<1.5?0:gap<8?cr*0.35:cr;
+    c.waitLight=false;
     // on a highway: keep a distance that grows with speed behind whatever is ahead, and slow down for the junction at the end
     if(c.link){const bv=blocker&&typeof blocker==='object'?Math.max(0,blocker.v):blocker==='you'&&pc?Math.max(0,pc.v):0;
-      if(blocker)target=gap<1.5?0:Math.min(cr,bv+Math.max(0,gap-3)*0.6);target=Math.min(target,c.cruise*1.2+Math.max(0,legLen(c)-c.s-12)*0.5);}
+      if(blocker)target=gap<1.5?0:Math.min(cr,bv+Math.max(0,gap-3)*0.6);
+      if(!c.link.next)target=Math.min(target,c.cruise*1.2+Math.max(0,legLen(c)-c.s-12)*0.5);  // (a junction at the end)
+      else if(c.nextLink&&c.nextLink.ramp)target=Math.min(target,c.cruise*1.5+Math.max(0,legLen(c)-c.s)*0.4);  // (taking the slip road)
+      // joining from a slip road: give way to the highway's outer lane (a car level with the end, or coming up to it)
+      if(c.link.ramp==='on'&&c.s>c.link.L-70){const nx=c.link.next[0],me=c.link.L-c.s;
+        if(traffic.some(o=>o!==c&&o.mode==='road'&&o.lo<1.7&&(o.link===nx&&o.s<10||o.link&&o.link!==c.link&&o.link.next&&o.link.next[0]===nx&&o.link.L-o.s<me+40&&o.link.L-o.s>me-10))){
+          target=Math.min(target,Math.max(0,c.link.L-4-c.s)*0.7);c.waitLight=true;}}}
     // a car coming toward us in our lane (one that's overtaking): stop well short so it has room to pull back in
     const o2=typeof blocker==='object'&&blocker;if(o2&&o2.lo>0.5&&Math.cos(o2.h-c.h)<-0.5&&gap<14)target=gap<10?0:c.cruise*0.3;
     // traffic lights: stop at the line on red, and on yellow if there's room to stop (about 6 m/s² of braking)
-    c.waitLight=false;
     if(c.mode==='road'&&!c.link){const nx=c.node[0]+c.d[0],nz=c.node[1]+c.d[1];
       if(hasSignals(nx,nz)){const st=signalAt(nx,nz,c.d[0]?1:0),dd=CH-16.2-c.T.hl-c.s;  // distance to the stop line
         const key=nx+','+nz;if(st==='y'&&c.v*c.v/12>=dd&&dd>-0.5)c.goJ=key;  // too close to stop on yellow: commit to going
@@ -251,14 +261,17 @@ function updateTraffic(dt,F){
     if(c.loT>0&&!c.link&&c.s>c.passEnd)c.loT=0;
     // changing lanes on a highway: catching up with something slower, move to the inner lane if it's clear (only where
     // the road is full width, with room to come back); back in the outer lane as soon as it's clear, and always before
-    // the road narrows again (slowing down to find a gap)
-    if(c.link&&c.mode==='road'){const L=c.link,end=L.L-HW_T;c.lc=(c.lc||0)-dt;
-      if(c.loT===0){if(c.lc<=0&&blocker&&gap<30&&c.s>HW_T&&c.s<end-90&&(typeof blocker!=='object'||blocker.v<cr*0.9)){c.lc=0.5;if(hwLaneClear(c,HW_LANE2,15,40))c.loT=HW_LANE2;}}
+    // the road narrows again or the car takes a slip road (slowing down to find a gap). end: where it must be back by
+    if(c.link&&c.mode==='road'&&!c.link.ramp){const L=c.link,end=c.nextLink&&c.nextLink.ramp?L.L-40:L.next?1e9:L.L-HW_T;c.lc=(c.lc||0)-dt;
+      if(c.loT===0){if(c.lc<=0&&blocker&&gap<30&&linkW(L,c.s)>=1&&c.s<end-90&&(typeof blocker!=='object'||blocker.v<cr*0.9)){c.lc=0.5;if(hwLaneClear(c,HW_LANE2,15,40))c.loT=HW_LANE2;}}
       else{const must=c.s>end-60;if(c.lc<=0){c.lc=0.5;if(hwLaneClear(c,0,10,must?12:30))c.loT=0;}
         if(must&&c.loT)target=Math.min(target,cr*0.6);if(c.s>end-12)c.loT=0;}}
     if(c.mode==='road'){const step=(c.link?3:4)*dt,dl=c.busLo!=null?c.busLo-c.lo:clamp(c.loT-c.lo,-step,step);c.lo+=dl;c.lov=dl/Math.max(dt,1e-4);}
     c.v+=clamp(target-c.v,-16*dt,4*dt);
-    if(c.mode==='road'){c.s+=c.v*dt;const ln=legLen(c);if(c.s>=ln){const over=c.s-ln;tStartTurn(c);c.t=over/c.len;}}
+    if(c.mode==='road'){c.s+=c.v*dt;const ln=legLen(c);
+      if(c.s>=ln&&c.nextLink){let n=c.nextLink;if(n.ramp&&c.lo>0.5)n=c.link.next[0];  // (on into the next piece of highway, or onto the slip road; still in the inner lane, it can't)
+        c.s-=ln;c.link=n;if(n.ramp){c.lo=c.loT=0;}c.node=n.A||n.B||c.node;chooseNext(c);}
+      else if(c.s>=ln){const over=c.s-ln;tStartTurn(c);c.t=over/c.len;}}
     else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;c.link=c.nlink||null;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}
     const h0=c.h;tPose(c);
     // front wheels follow the turn: steering angle from how fast the car is turning

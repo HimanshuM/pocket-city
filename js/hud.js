@@ -22,8 +22,8 @@ function drawMap(F){
     // curvy lanes, drawn as thick road-coloured lines
     if(ch.lanes.length){mg.strokeStyle='#2f3238';mg.lineWidth=LANE_W;mg.lineCap='round';mg.lineJoin='round';
       for(const l of ch.lanes){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}
-    if(ch.hwy.length){mg.strokeStyle='#2f3238';mg.lineWidth=HW_FULL*2;mg.lineCap='butt';mg.lineJoin='round';
-      for(const l of ch.hwy){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}  // highways
+    if(ch.hwy.length){mg.strokeStyle='#2f3238';mg.lineCap='butt';mg.lineJoin='round';
+      for(const l of ch.hwy){mg.lineWidth=l.w;mg.beginPath();l.p.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}  // highways and slip roads
     if(ch.rails.length){mg.strokeStyle='#6b6f78';mg.lineWidth=1.6;mg.lineCap='butt';for(const l of ch.rails){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}  // yard tracks
     mg.fillStyle='#867a6b';for(const b of ch.boxes)if(b[4]>6)mg.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);}
   // the railway: a grey band with the trains on it in orange
