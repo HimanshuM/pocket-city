@@ -44,7 +44,8 @@ function setupHighways(){
       do{seg=[];for(let i=0,n=Math.ceil(len/2);i<=n;i++){const z=z0+(z1-z0)*i/n,t=clamp((Math.abs(z-az)-hA)/G,0,1);let x=ax+(bx-ax)*ss(t);
           amp.forEach((a,k)=>{x+=a*f*Math.sin((k+1)*Math.PI*t)*Math.sin(Math.PI*t);});seg.push([x,z]);}
         f*=0.8;}while(f>0.05&&seg.some(([x])=>x<lo||x>hi));
-      if(i>0){for(let j=-4;j<=4;j+=2)pts.push([ax,az+dz*j]);cross.push(pts.length-3);if(isX(A))exits.push({ci:pts.length-3,node:A});}  // straight over the country road (j = 0: the crossing)
+      if(i>0){for(let j=-4;j<=4;j+=2)pts.push([ax,az+dz*j]);  // straight over the country road's line (j = 0: the crossing)
+        if(roadOpen(A,[1,0])||roadOpen(A,[-1,0]))cross.push(pts.length-3);if(isX(A))exits.push({ci:pts.length-3,node:A});}  // (a bridge only where a road crosses)
       pts.push(...seg);}
     const A=H.nodes[0],B=H.nodes[H.nodes.length-1],dz=Math.sign(B[1]-A[1]),cum=cumOf(pts),L=cum[cum.length-1];
     // how high the road is along it: a bridge at each crossing, its ramps as long as there's room (to the next, or the end)
