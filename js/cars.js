@@ -146,7 +146,7 @@ function spawnOnHighway(c,F,init){
   const L=pick(HW_ALL,R0);if(!L)return false;let bi=-1,bd=1e9;
   for(let i=0;i<L.pts.length;i+=8){const d=Math.hypot(L.pts[i][0]-F.x,L.pts[i][1]-F.z);if(d<bd){bd=d;bi=i;}}
   if(bd>R*CH*0.8)return false;
-  const s=clamp(L.cum[bi]+(R0()-0.5)*2*R*CH,Math.min(20,L.L/4),L.L-(L.B?80:20)),lo=linkW(L,s)>=1&&R0()<0.3?HW_LANE2:0,p=linkPt(L,s,lo,{}),dist=Math.hypot(p.x-F.x,p.z-F.z);
+  const s=clamp(L.cum[bi]+(R0()-0.5)*2*R*CH,Math.min(20,L.L/4),L.L-(L.B?80:20)),lo=linkW(L,s)>=1?HW_LANE2*[0,0,0,0,0,1,1,1,2,2][R0()*10|0]:0,p=linkPt(L,s,lo,{}),dist=Math.hypot(p.x-F.x,p.z-F.z);
   if(dist<(init?25:80)||dist>R*CH)return false;
   const near=o=>Math.hypot(o.obj.position.x-p.x,o.obj.position.z-p.z)<14;
   if(traffic.some(o=>o!==c&&near(o))||freeCars.some(near)||Math.hypot(player.x-p.x,player.z-p.z)<14)return false;
@@ -259,17 +259,19 @@ function updateTraffic(dt,F){
       const end=c.s+oa+ohl+c.T.hl+1,limit=hasSignals(c.node[0]+c.d[0],c.node[1]+c.d[1])?CH-16.2-c.T.hl-4:CH-14;
       if(end<limit&&!underRail(c.obj.position.x,c.obj.position.z)&&oncomingClear(c,oa+ohl+70)){c.loT=6;c.passEnd=end;}}
     if(c.loT>0&&!c.link&&c.s>c.passEnd)c.loT=0;
-    // changing lanes on a highway: catching up with something slower, move to the inner lane if it's clear (only where
-    // the road is full width, with room to come back); back in the outer lane as soon as it's clear, and always before
-    // the road narrows again or the car takes a slip road (slowing down to find a gap). end: where it must be back by
-    if(c.link&&c.mode==='road'&&!c.link.ramp){const L=c.link,end=c.nextLink&&c.nextLink.ramp?L.L-40:L.next?1e9:L.L-HW_T;c.lc=(c.lc||0)-dt;
-      if(c.loT===0){if(c.lc<=0&&blocker&&gap<30&&linkW(L,c.s)>=1&&c.s<end-90&&(typeof blocker!=='object'||blocker.v<cr*0.9)){c.lc=0.5;if(hwLaneClear(c,HW_LANE2,15,40))c.loT=HW_LANE2;}}
-      else{const must=c.s>end-60;if(c.lc<=0){c.lc=0.5;if(hwLaneClear(c,0,10,must?12:30))c.loT=0;}
-        if(must&&c.loT)target=Math.min(target,cr*0.6);if(c.s>end-12)c.loT=0;}}
+    // changing lanes on a highway: catching up with something slower, move one lane in if it's clear (only where the
+    // road is full width, with room to come back); one lane back out as soon as it's clear, and right out to the outer
+    // lane before the road narrows again or the car takes a slip road (slowing down to find a gap). end: where it must be back by
+    if(c.link&&c.mode==='road'&&!c.link.ramp){const L=c.link,end=c.nextLink&&c.nextLink.ramp?L.L-40:L.next?1e9:L.L-HW_T,inMax=HW_LANE2*(HW_LANES-1);c.lc=(c.lc||0)-dt;
+      const must=c.loT>0&&c.s>end-30-30*c.loT/HW_LANE2,settled=Math.abs(c.lo-c.loT)<0.2;
+      if(c.lc<=0&&settled){c.lc=0.5;
+        if(!must&&c.loT<inMax&&blocker&&gap<30&&linkW(L,c.s)>=1&&c.s<end-120&&(typeof blocker!=='object'||blocker.v<cr*0.9)){if(hwLaneClear(c,c.loT+HW_LANE2,15,40))c.loT+=HW_LANE2;}
+        else if(c.loT>0&&hwLaneClear(c,c.loT-HW_LANE2,10,must?12:30))c.loT-=HW_LANE2;}
+      if(must)target=Math.min(target,cr*0.6);if(c.s>end-12)c.loT=0;}
     if(c.mode==='road'){const step=(c.link?3:4)*dt,dl=c.busLo!=null?c.busLo-c.lo:clamp(c.loT-c.lo,-step,step);c.lo+=dl;c.lov=dl/Math.max(dt,1e-4);}
     c.v+=clamp(target-c.v,-16*dt,4*dt);
     if(c.mode==='road'){c.s+=c.v*dt;const ln=legLen(c);
-      if(c.s>=ln&&c.nextLink){let n=c.nextLink;if(n.ramp&&c.lo>0.5)n=c.link.next[0];  // (on into the next piece of highway, or onto the slip road; still in the inner lane, it can't)
+      if(c.s>=ln&&c.nextLink){let n=c.nextLink;if(n.ramp&&c.lo>0.5)n=c.link.next[0];  // (on into the next piece of highway, or onto the slip road; not yet in the outer lane, it can't)
         c.s-=ln;c.link=n;c.d=n.d;if(n.ramp){c.lo=c.loT=0;}c.node=n.A||n.B||c.node;chooseNext(c);}
       else if(c.s>=ln){const over=c.s-ln;tStartTurn(c);c.t=over/c.len;}}
     else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;c.link=c.nlink||null;if(c.link)c.d=c.link.d;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}

@@ -4,9 +4,9 @@
 // drives like a street (js/cars.js: c.link). The nodes between are where it crosses the east-west country roads: it
 // goes over each on a bridge (no junction), heading straight along the grid there. Between them it stays between two
 // north-south country roads (columns x0..x1), so it never meets another road. Each stretch is an S-shaped glide from
-// one crossing's x to the next plus a few waves, all flat at both ends. It's a dual carriageway: two lanes each way
-// (HW_LANE, the inner one HW_LANE2 nearer the middle) either side of a grass median with a concrete barrier, 21 m
-// across in all. Near each end it narrows (hwE: 0 at the junction, 1 at full width from HW_T in) to an ordinary 12 m
+// one crossing's x to the next plus a few waves, all flat at both ends. It's a dual carriageway: three lanes each way
+// (HW_LANE the outer one, each next one HW_LANE2 nearer the middle) either side of a grass median with a concrete
+// barrier, 28 m across in all. Near each end it narrows (hwE: 0 at the junction, 1 at full width from HW_T in) to an ordinary 12 m
 // street with one lane each way, so the junctions there work as usual. It's drawn by the blocks it crosses
 // (drawHighways) on top of their grass, with a short (1.2 m) ramp down onto the street at each end.
 // Bridges: at each crossing the road rises HW_LIFT on an embankment (grass slopes, 1 : HW_SLOPE) to a deck over
@@ -31,12 +31,12 @@ const HIGHWAYS=[
 // ellipse turning left over both highways (from SYS_Q before the crossing to SYS_Q after, on the other), then in to
 // join from the right SYS_FLY after it. The flyovers from the east-west highway run at SYS_LV[0], the others at
 // SYS_LV[1], so where two of them cross one is always well above the other (a four-level stack).
-const SYS_SLIP=390,SYS_FLY=470,SYS_Q=300,SYS_LAT=20,SYS_LV=[6.6,13],SYS_BOX=7;
+const SYS_SLIP=390,SYS_FLY=470,SYS_Q=300,SYS_LAT=24,SYS_LV=[6.6,13],SYS_BOX=7;
 const HW_W=6,HW_Y=0.2,HW_TOP=HW_Y+0.07;  // half width at a junction; the grass it lies on, and its surface (7 cm up, so it never flickers against the grass)
-const HW_FULL=10.5,HW_MED=2,HW_LANE=7.75,HW_LANE2=3.5,HW_T=55;  // full half width, half the median, the outer lane's centre (from the middle), how far in the inner lane is, where full width starts
+const HW_FULL=14,HW_MED=2,HW_LANE=11.25,HW_LANE2=3.5,HW_LANES=3,HW_T=80;  // full half width, half the median, the outer lane's centre (from the middle), one lane's width (the next lane in), lanes each way, where full width starts
 const HW_LIFT=5.6,HW_DECK=8.6,HW_FLAT=16,HW_RAMP=170,HW_SLOPE=1.6;  // a bridge: rise (5 m clear under the deck), the deck either side of the road below, level either side, ramp, embankment slope
 const HW_X=300,HW_XS=290,HW_RW=3.5;  // an interchange: the highway runs straight this far either side of it; where its slip roads leave and join; a slip road's half width
-const hwE=d=>{const t=clamp((d-10)/45,0,1);return t*t*(3-2*t);};  // how wide (0..1) d metres from the nearest end
+const hwE=d=>{const t=clamp((d-10)/70,0,1);return t*t*(3-2*t);};  // how wide (0..1) d metres from the nearest end
 const hwHalf=e=>HW_W+(HW_FULL-HW_W)*e;
 const HW_LINKS=new Map(),HW_ALL=[],HW_DRAW=[],HW_BLOCKS=new Map();  // 'nx,nz,dx,dz' -> the link leaving that junction; every link; every line drawn ({pts, w: width}); 'cx,cz' -> [{w: a draw line, i0, i1: its points near that block}]
 const hwKey=(n,d)=>n[0]+','+n[1]+','+d[0]+','+d[1];
@@ -88,10 +88,11 @@ function hwFinish(H,{pts,inner}){
     if(isS(q.node))sys.push(q);if(isS(q.node)?H.over:o.some(d=>roadOpen([nx,nz],d)))cross.push(q.i);if(isX(q.node))exits.push({ci:q.i,node:q.node});}  // (a bridge only where a road (or, at an interchange, the other highway) crosses)
   const A=H.nodes[0],B=H.nodes[H.nodes.length-1],dA=hwDir(H,0),dB=hwDir(H,H.nodes.length-1),cum=cumOf(pts),L=cum[cum.length-1],neg=d=>[-d[0],-d[1]];
   // how high the road is along it: a bridge at each crossing, its ramps as long as there's room (to the next, or the end)
-  const sc=cross.map(i=>cum[i]),lift=cum.map(s=>{let y=0;
+  // (a bridge over the other highway is longer: its deck spans that one's whole width)
+  const wide=cross.map(i=>sys.some(q=>q.i===i)),sc=cross.map(i=>cum[i]),lift=cum.map(s=>{let y=0;
     sc.forEach((c,j)=>{const room=Math.min(HW_RAMP,(j?(c-sc[j-1])/2:c-12)-HW_FLAT,(j<sc.length-1?(sc[j+1]-c)/2:L-c-12)-HW_FLAT),d=Math.abs(s-c);
-      y=Math.max(y,d<HW_FLAT?HW_LIFT:d<HW_FLAT+room?HW_LIFT*(1+Math.cos(Math.PI*(d-HW_FLAT)/room))/2:0);});return y;});
-  const deck=cum.map(s=>sc.some(c=>Math.abs(s-c)<HW_DECK)),E=cum.map(s=>hwE(Math.min(s,L-s)));
+      const fl=wide[j]?HW_FULL+4:HW_FLAT;y=Math.max(y,d<fl?HW_LIFT:d<fl+room?HW_LIFT*(1+Math.cos(Math.PI*(d-fl)/room))/2:0);});return y;});
+  const deck=cum.map(s=>sc.some((c,j)=>Math.abs(s-c)<(wide[j]?HW_FULL+3:HW_DECK))),E=cum.map(s=>hwE(Math.min(s,L-s)));
   // the pieces, both ways (a car keeps the direction it arrives in at the far end: L.d)
   const near=s=>{let b=0;cum.forEach((c,i)=>{if(Math.abs(c-s)<Math.abs(cum[b]-s))b=i;});return b;};
   for(const X of exits){X.kS=near(cum[X.ci]-HW_XS);X.kN=near(cum[X.ci]+HW_XS);}
@@ -106,7 +107,7 @@ function hwFinish(H,{pts,inner}){
   // the line to draw: [x, z, base y (the surface is 7 cm above), width 0..1, lift, on a bridge deck], with 2.4 m
   // more at each end sloping down onto the street
   const w=[[A[0]*CH+dA[0]*4.8,A[1]*CH+dA[1]*4.8,-0.07,0,0,false],...pts.map(([x,z],i)=>[x,z,HW_Y+lift[i],E[i],lift[i],deck[i]]),[B[0]*CH-dB[0]*4.8,B[1]*CH-dB[1]*4.8,-0.07,0,0,false]];
-  hwRegister(w,HW_FULL,21);
+  hwRegister(w,HW_FULL,25);
   // the slip roads (on highways running along z): off before the bridge and on after it, on the right of each
   // carriageway, to junctions on the country road one block either side (sR: which side is right going along pts).
   // Off one lane's width (a) from the highway's middle, gliding out (smoothstep) to the junction's lane, arriving
@@ -132,7 +133,7 @@ function hwRegister(w,width,m){w.N=lineNormals(w);HW_DRAW.push({pts:w.map(([x,z]
 // a value along a link (one of its per-point arrays) s metres along it
 function linkVal(L,arr,s){const {cum}=L;s=clamp(s,0,L.L);let a=0,b=cum.length-1;while(b-a>1){const m=(a+b)>>1;if(cum[m]<=s)a=m;else b=m;}
   const t=(s-cum[a])/((cum[b]-cum[a])||1);return arr[a]+(arr[b]-arr[a])*t;}
-const linkW=(L,s)=>L.ramp?0:linkVal(L,L.e,s);  // how wide the highway is there (1: two lanes each way)
+const linkW=(L,s)=>L.ramp?0:linkVal(L,L.e,s);  // how wide the highway is there (1: three lanes each way)
 // a point on a link s metres along it, lo metres from the outer lane's centre toward the middle (HW_LANE2: the inner
 // lane, where the road is full width; a slip road has one lane); out.fx, out.fz: the way along it there; out.y: lift
 function linkPt(L,s,lo,out){const {pts,cum}=L;s=clamp(s,0,L.L);
@@ -202,8 +203,8 @@ function drawHighways(k,cx,cz){
     const o0=i=>W(i)-0.55-0.5*E[i],o1=i=>W(i)-0.4-0.5*E[i],y0=i=>M(i)+0.4,y1=i=>M(i)+0.55;
     lineStrip(P,C,N,o0,o1,top,paint,0xe8e8e8,flat);lineStrip(P,C,N,neg(o1),neg(o0),top,paint,0xe8e8e8,flat);
     lineStrip(P,C,N,y0,y1,top,paint,0xf2c443,flat);lineStrip(P,C,N,neg(y1),neg(y0),top,paint,0xf2c443,flat);
-    const lane=HW_LANE-HW_LANE2/2;  // the line between the two lanes
-    alongLine(C.map((p,i)=>[p[0],p[1],p[2]+(E[i]>0.99?1000:0)]),9,3,(x,z,v,tx,tz)=>{if(v>999){const y=v-1000+0.07;for(const s of [-1,1])oBox(P,x-tz*s*lane,z+tx*s*lane,tx,tz,1.5,0.08,y,y+0.03,0xe8e8e8);}},own);  // (y + 1000 where it's full width)
+    const lanes=[];for(let j=1;j<HW_LANES;j++)lanes.push(HW_LANE-HW_LANE2*(j-0.5));  // the lines between the lanes
+    alongLine(C.map((p,i)=>[p[0],p[1],p[2]+(E[i]>0.99?1000:0)]),9,3,(x,z,v,tx,tz)=>{if(v>999){const y=v-1000+0.07;for(const lane of lanes)for(const s of [-1,1])oBox(P,x-tz*s*lane,z+tx*s*lane,tx,tz,1.5,0.08,y,y+0.03,0xe8e8e8);}},own);  // (y + 1000 where it's full width)
     k.hwy.push({p:S.map(([x,z])=>[x,z]),w:HW_FULL*2});}}
 // a stretch of slip road: one lane, cut back where it meets the highway (it peels off its edge, or joins it), with
 // white edge lines, and a ramp down onto the street at its junction
