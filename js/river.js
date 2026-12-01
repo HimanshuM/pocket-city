@@ -12,7 +12,9 @@
 // Through a city or town a river runs down the middle of a row of blocks between stone embankments (vertical walls,
 // a paved promenade with a railing, lamps, benches and trees), with buildings along the streets either side
 // (riverCity); every street it crosses is a bridge. A river may pass under the main line's viaduct where it's
-// straight and level (its pillars stand in the water). Keep rivers clear of highways, other railways, stations, airports,
+// straight and level (its pillars stand in the water), and under the north-south line between stations (no pillars
+// in the water). A river with `into` ends in another river (a tributary): where they meet, each one's banks and
+// railings stop at the other's water (riverAtEx). Keep rivers clear of highways, other railways, stations, airports,
 // landmarks and village greens, crossing streets roughly square on and well away from junctions (checked at boot: see
 // the console).
 const RIVER_BANK=2.2,RIVER_LIP=3.2,RIVER_BED=-1.6,RIVER_TOP=0.23,RIVER_CUT=0.6;
@@ -33,6 +35,11 @@ const RIVERS=[
   // to the sea between Eastgate and Westfield stations
   {id:'serp',name:'The Serpentine',w:[5,9],pts:[[-4.5,-43.5],[-5,-40.5],[-6.4,-37.5],[-7,-34.5],[-6.6,-31.5]],
     way:{start:[-7,-30],runs:[['S',9],['W',7],['S',7],['E',6],['S',7],['W',8],['S',11]]},tail:[[-15.5,4.7]]},
+  // the Fleet: from the fields north-east of Pocket City south into the city, then west right along the airport's
+  // north fence (off: the run keeps 18 m toward it), north round its corner, under the north-south line, and
+  // twisting south and west to join the Serpentine (into)
+  {id:'fleet',name:'River Fleet',w:[4,7],into:'serp',pts:[[36.5,-42],[35.4,-39],[34,-36],[33.5,-33],[33.5,-31.5]],
+    way:{start:[33,-30],runs:[['S',5],['W',23,-18],['N',2],['W',3],['S',8],['W',3],['S',2],['W',18]]},tail:[[-13.5,-16.5]]},
   // the Ashwater: from north of Brightwater Way north under the road from Northwick to Rookhaven, to the sea
   {id:'ash',name:'Ashwater',w:[5,12],pts:[[84.5,-103.5],[83.6,-106.6],[85,-110],[87.4,-113],[87.8,-116.6],[86.4,-119.6],[85.6,-121.8],[85.5,-124.2],
     [84.4,-127.2],[82.6,-130.2],[82.7,-133.6],[84.4,-136.6],[85.4,-140],[85.5,-143.8],[85.5,-144.7]]},
@@ -40,14 +47,17 @@ const RIVERS=[
 const RIV_BLOCKS=new Map(),RIV_BRIDGES=new Map(),RIV_BRIDGE_BITS=new Map(),RIV_MOUTHS=new Set();  // 'cx,cz' -> [{R, i0, i1}] / [bridges it draws] / street bits (1 N, 2 E, 4 S, 8 W)
 // the control points (in blocks) of a river laid block by block: from the start block, runs of [direction, blocks];
 // straight through a block it passes its middle, turning it follows a quarter circle round the junction at that corner
-// (radius half a block), so it always crosses a street square on at its middle. Ends at the last block's entry edge
+// (radius half a block), so it always crosses a street square on at its middle. Ends at the last block's entry edge.
+// A run may have a third value: metres to keep to the right of the middle (negative: left) through its straight
+// blocks, easing over from the middle in the first and back in the last
 const WAY_D={N:[0,-1],S:[0,1],E:[1,0],W:[-1,0]};
-function wayPts(way){const B=[way.start.slice()],D=[];
-  for(const [d,n] of way.runs)for(let i=0;i<n;i++){const v=WAY_D[d],b=B[B.length-1];B.push([b[0]+v[0],b[1]+v[1]]);D.push(v);}
+function wayPts(way){const B=[way.start.slice()],D=[],O=[];
+  for(const [d,n,off=0] of way.runs)for(let i=0;i<n;i++){const v=WAY_D[d],b=B[B.length-1];B.push([b[0]+v[0],b[1]+v[1]]);D.push(v);O.push(off/CH);}
+  const straight=i=>i>0&&i<B.length-1&&D[i-1][0]===D[i][0]&&D[i-1][1]===D[i][1],sh=(p,d,o)=>[p[0]-d[1]*o,p[1]+d[0]*o];  // (sh: o to the right of d)
   const out=[];
   for(let i=0;i<B.length;i++){const din=D[Math.max(0,i-1)],dout=D[Math.min(D.length-1,i)],c=[B[i][0]+0.5,B[i][1]+0.5],E=[c[0]-din[0]*0.5,c[1]-din[1]*0.5];
-    out.push(E);if(i===B.length-1)break;
-    if(din[0]===dout[0]&&din[1]===dout[1]){out.push(c);continue;}
+    out.push(i>0&&straight(i)&&straight(i-1)?sh(E,din,O[i-1]):E);if(i===B.length-1)break;
+    if(din[0]===dout[0]&&din[1]===dout[1]){out.push(sh(c,dout,O[i]));continue;}
     const X=[c[0]+dout[0]*0.5,c[1]+dout[1]*0.5],K=[E[0]+X[0]-c[0],E[1]+X[1]-c[1]],u=[(E[0]-K[0])*2,(E[1]-K[1])*2],v=[(X[0]-K[0])*2,(X[1]-K[1])*2];
     for(const a of [22.5,45,67.5]){const t=a*Math.PI/180;out.push([K[0]+0.5*(Math.cos(t)*u[0]+Math.sin(t)*v[0]),K[1]+0.5*(Math.cos(t)*u[1]+Math.sin(t)*v[1])]);}}
   return out;}
@@ -58,7 +68,7 @@ function setupRivers(){
     const C=laneCurve(R.pts.map(([x,z])=>[x*CH,z*CH])),s=[0];
     for(let i=1;i<C.length;i++)s.push(s[i-1]+Math.hypot(C[i][0]-C[i-1][0],C[i][1]-C[i-1][1]));
     R.C=C;R.L=s[s.length-1];R.W=s.map(a=>R.w[0]+(R.w[1]-R.w[0])*Math.pow(a/R.L,0.8));
-    {const [x,z]=C[C.length-1],cx=Math.floor(x/CH),cz=Math.floor(z/CH);RIV_MOUTHS.add(cx+','+cz);if(isLand(cx,cz)||!coastAt(cx,cz))bad.push(R.id+' must end in a coast block');}
+    if(!R.into){const [x,z]=C[C.length-1],cx=Math.floor(x/CH),cz=Math.floor(z/CH);RIV_MOUTHS.add(cx+','+cz);if(isLand(cx,cz)||!coastAt(cx,cz))bad.push(R.id+' must end in a coast block');}  // (or it joins another river)
     // every block its footprint (water, banks and the grass lip) reaches into
     const per=new Map();
     for(let i=0;i<C.length-1;i++){const m=Math.max(R.W[i],R.W[i+1])+RIVER_LIP+1,[ax,az]=C[i],[bx,bz]=C[i+1];
@@ -67,7 +77,7 @@ function setupRivers(){
           if(e){e.i0=Math.min(e.i0,i);e.i1=Math.max(e.i1,i+1);}else per.set(key,{R,i0:i,i1:i+1});}}
     for(const [key,e] of per){if(!RIV_BLOCKS.has(key))RIV_BLOCKS.set(key,[]);RIV_BLOCKS.get(key).push(e);
       const [cx,cz]=key.split(',').map(Number);
-      if(isLand(cx,cz)&&(HW_BLOCKS.has(key)||CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz)||(cz===RAIL_CZ&&ewOn(cx)&&(isStation(cx)||bendRow(cx)!==null||rampCol(cx)))||bendRow(cx)===cz||cx===NS_CX))bad.push(R.id+' runs through '+key);}
+      if(isLand(cx,cz)&&(HW_BLOCKS.has(key)||CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz)||(cz===RAIL_CZ&&ewOn(cx)&&(isStation(cx)||bendRow(cx)!==null||rampCol(cx)))||bendRow(cx)===cz||(cx===NS_CX&&nsStationRow(cz))))bad.push(R.id+' runs through '+key);}
   }
   // bridges: wherever a river crosses a street that's there
   for(const R of RIVERS){const C=R.C;
@@ -108,6 +118,12 @@ function riverAt(x,z){const L=RIV_BLOCKS.get(Math.floor(x/CH)+','+Math.floor(z/C
       const c=Math.hypot(x-ax-dx*t,z-az-dz*t),w=W[i]+(W[i+1]-W[i])*t,e=c-w;
       if(e<best){best=e;_rvr.e=e;_rvr.w=w;_rvr.c=c;_rvr.R=R;_rvr.i=i;}}}
   return _rvr;}
+// how far (x, z) is outside the edge of any river but R (99 if none is near)
+function riverAtEx(x,z,R){const L=RIV_BLOCKS.get(Math.floor(x/CH)+','+Math.floor(z/CH));let best=99;if(!L)return best;
+  for(const q of L){if(q.R===R)continue;const C=q.R.C,W=q.R.W;
+    for(let i=q.i0;i<q.i1;i++){const [ax,az]=C[i],[bx,bz]=C[i+1],dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1,t=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1);
+      best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t)-(W[i]+(W[i+1]-W[i])*t));}}
+  return best;}
 // is (x, z) on a street that bridges a river (the ground plane's deck)?
 function onRiverBridge(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),b=RIV_BRIDGE_BITS.get(cx+','+cz);if(!b)return false;
   const lx=x-cx*CH,lz=z-cz*CH;return !!((b&1&&lz<ROADW)||(b&2&&lx>CH-ROADW)||(b&4&&lz>CH-ROADW)||(b&8&&lx<ROADW));}
@@ -158,6 +174,7 @@ function drawRiver(k,cx,cz){
         const p=(j,o)=>[S[j][0]+N[j][0]*o*s,S[j][1]+N[j][1]*o*s],a=i,b=i+1;
         const ta=topAt(X+p(a,w(a))[0],Z+p(a,w(a))[1]),tb=topAt(X+p(b,w(b))[0],Z+p(b,w(b))[1]);
         const e0=p(a,w(a)),e1=p(b,w(b)),d0=p(a,w(a)-RIVER_BANK),d1=p(b,w(b)-RIVER_BANK),top=ta>0.1&&tb>0.1;
+        if(L.length>1&&[e0,e1,p(a,w(a)+RIVER_LIP),p(b,w(b)+RIVER_LIP)].some(([x,z])=>riverAtEx(X+x,Z+z,R)<0.2))continue;  // (where another river joins: open to it)
         // the bank: from the edge down to the bed (in a city, a stone wall facing the water)
         if(wall)sideQuad(P,e0,e1,RIVER_BED,ta,RIVER_BED,tb,[-N[a][0]*s,-N[a][1]*s],QUAY_COL);
         else slopeQuad(P,[[e0[0],ta,e0[1]],[e1[0],tb,e1[1]],[d1[0],RIVER_BED,d1[1]],[d0[0],RIVER_BED,d0[1]]],BANK_COL);
@@ -165,10 +182,11 @@ function drawRiver(k,cx,cz){
         if(top){const g0=p(a,w(a)+RIVER_LIP),g1=p(b,w(b)+RIVER_LIP);
           slopeQuad(P,[[e0[0],ta,e0[1]],[e1[0],tb,e1[1]],[g1[0],tb,g1[1]],[g0[0],ta,g0[1]]],wall?PROM_COL:LIP_COL);}}
       // in a city, a railing along the top of the wall (solid), stopping at the bridges
-      if(wall){const W0=i=>s>0?w(i)+0.25:-w(i)-0.4,W1=i=>s>0?w(i)+0.4:-w(i)-0.25,on=i=>own(i)&&topAt(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s)>0.1&&topAt(X+S[i+1][0]+N[i+1][0]*w(i+1)*s,Z+S[i+1][1]+N[i+1][1]*w(i+1)*s)>0.1;
+      if(wall){const W0=i=>s>0?w(i)+0.25:-w(i)-0.4,W1=i=>s>0?w(i)+0.4:-w(i)-0.25,on0=i=>own(i)&&topAt(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s)>0.1&&topAt(X+S[i+1][0]+N[i+1][0]*w(i+1)*s,Z+S[i+1][1]+N[i+1][1]*w(i+1)*s)>0.1;
+        const on=i=>on0(i)&&(L.length<2||riverAtEx(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s,R)>1.2&&riverAtEx(X+S[i+1][0]+N[i+1][0]*w(i+1)*s,Z+S[i+1][1]+N[i+1][1]*w(i+1)*s,R)>1.2);
         lineStrip(P,S,N,W0,W1,()=>1.0,()=>1.12,RAIL_COL,on);lineStrip(P,S,N,W0,W1,()=>RIVER_TOP,()=>0.4,QUAY_COL,on);
         alongLine(S,1.6,0.8,(x,z,y,tx,tz)=>{const v=riverAt(X+x,Z+z),o=(v?v.w:w(0))+0.32,px=x-tz*o*s,pz=z+tx*o*s;
-          if(Math.abs(px)>HALF||Math.abs(pz)>HALF||topAt(X+px,Z+pz)<0.1)return;P.box(px,0.4,pz,0.08,0.62,0.08,RAIL_COL);solid(k,px,pz,0.7,0.7,1.3);},on);}}}
+          if(Math.abs(px)>HALF||Math.abs(pz)>HALF||topAt(X+px,Z+pz)<0.1||riverAtEx(X+px,Z+pz,R)<1.2)return;P.box(px,0.4,pz,0.08,0.62,0.08,RAIL_COL);solid(k,px,pz,0.7,0.7,1.3);},on);}}}
   for(const B of RIV_BRIDGES.get(cx+','+cz)||[])drawBridge(k,B);}
 // the top of the bank at (x, z): the grass, or under a bridge's deck (the coast road too)
 const topAt=(x,z)=>onRiverBridge(x,z)||(!isLand(Math.floor(x/CH),Math.floor(z/CH)))?-0.75:RIVER_TOP;
