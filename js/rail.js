@@ -137,7 +137,7 @@ function railY(x){const [a,b,c,d]=EW_RAMPS;if(x<=a||x>=d)return DECK_TOP;if(x<b)
 const NS_X=720,NS_CX=9,NS_RAMP=[30,180],NS_GROUND=0.23;
 const NS_NAMES=['Market Street','Canal Row','North Park','Hilltop','Quarry Lane','Elm Cross','Mill Pond','Cathedral'];
 const NS_N_ROW=-144,NS_N_Z=NS_N_ROW*CH+6;  // its north end: a terminus in row NS_N_ROW, buffers at z NS_N_Z
-const nsStationRow=cz=>cz<=-4&&cz>=NS_N_ROW&&(((-4-cz)%STATION_EVERY)===0);
+const nsStationRow=cz=>cz<=-4&&cz>=NS_N_ROW&&(((-4-cz)%STATION_EVERY)===0)&&(cz===NS_N_ROW||!!cityAt(NS_CX,cz));  // (only in a city or town, and the terminus)
 const nsStationZ=cz=>(cz+0.5)*CH;
 const NS_SPECIAL={[-46]:'Ashby',[-67]:'Fernley',[-88]:'Kingsford Park',[-95]:'Kingsford Central',[-102]:'Castle Hill',[-109]:'Kingsford North'};  // (Kingsford's stations)
 const nsStationName=cz=>cz===AIR_ROW?'Airport':cz===NS_N_ROW?'North Cape':NS_SPECIAL[cz]||NS_NAMES[Math.round((-4-cz)/STATION_EVERY)%NS_NAMES.length];
@@ -342,7 +342,7 @@ function turnBack(t,T){
 const _tpc={si:0,p:0},_tpa=[0,0,0,0],_tpb=[0,0,0,0];
 function placeTrain(t){
   const R=t.route;_tpc.si=t.si;_tpc.p=t.p;pieceAt(R.segs[_tpc.si].pc,_tpc.p,_tpa);t.ends[0]=_tpa[0];t.ends[1]=_tpa[1];
-  const lean=0.6*t.v/TRAIN_V;let done=0,x0=_tpa[0],x1=_tpa[0],z0=_tpa[1],z1=_tpa[1];
+  const lean=0.6*Math.min(1,t.v/TRAIN_V);let done=0,x0=_tpa[0],x1=_tpa[0],z0=_tpa[1],z1=_tpa[1];
   for(let i=0;i<t.n;i++){const back=CAR_L/2+i*(CAR_L+CAR_GAP);routeMove(R,_tpc,-(back-done));done=back;
     const pc=R.segs[_tpc.si].pc;pieceAt(pc,_tpc.p,_tpa);pieceAt(pc,_tpc.p+1/pieceF(pc,_tpc.p),_tpb);  // (and a metre on: the slope and the turn)
     const turn=wrapA(_tpb[2]-_tpa[2])*lean*10,pitch=Math.atan(_tpb[3]-_tpa[3]);
@@ -379,7 +379,7 @@ function initTrains(F){for(const svc of SERVICES){const t=makeTrain(svc[2]);t.sv
 // Stops: main-line stations (Harbour Junction for the yard's column), north-south stations, and the buffers at the
 // end of a bay. A train brakes so it stops exactly there (v = sqrt(2 a d)), waits TRAIN_DWELL seconds, and won't stop
 // at the same one twice (t.done). At the bays it then reverses and heads back north.
-const TRAIN_ACC=0.8,TRAIN_BRAKE=0.9,TRAIN_DWELL=15,YARD_V=11;
+const TRAIN_ACC=0.8,TRAIN_BRAKE=0.9,TRAIN_DWELL=15,YARD_V=11,TRAIN_FAST=36;  // (TRAIN_FAST: out in the country, between the cities)
 function nextStop(t,maxM){
   const R=t.route;let acc=0;
   for(let si=t.si;si<R.segs.length;si++){const s=R.segs[si],p0=si===t.si?t.p:s.a,f=pieceF(s.pc,p0),pe=Math.min(s.b,p0+maxM/f+2);let best=null;
@@ -400,17 +400,19 @@ const inZ=(Z,x,z)=>x>Z.b[0]&&x<Z.b[2]&&z>Z.b[1]&&z<Z.b[3];
 const inYardArea=(x,z)=>x>YARD.x0*CH-10&&x<(YARD.x0+YARD.w)*CH+10&&z>YARD.z0*CH-10&&z<(YARD.z0+YARD.h)*CH;
 const trainInZ=(t,Z)=>inZ(Z,t.ends[0],t.ends[1])||inZ(Z,t.ends[2],t.ends[3])||t.g.children.some(c=>inZ(Z,c.position.x,c.position.z));
 // look along the route ahead (every 2.5 m): the first other train in the way, where the first zone ahead starts and
-// ends (zone: which one), where the yard starts, and how far the route goes
+// ends (zone: which one), where the yard starts, where the next city or town starts (city), and how far the route goes
 const _lc={si:0,p:0},_lo=[0,0,0,0];
 function lookAhead(t,maxM){
-  _lc.si=t.si;_lc.p=t.p;let d=0,obs=null,jIn=null,jOut=null,yd=null,zone=null;const R=t.route;
+  _lc.si=t.si;_lc.p=t.p;let d=0,obs=null,jIn=null,jOut=null,yd=null,zone=null,city=null,bk='';const R=t.route;
   while(d<maxM){const ps=_lc.p,ss=_lc.si;routeMove(R,_lc,2.5);if(_lc.p===ps&&_lc.si===ss)break;d+=2.5;  // (the end of the route)
     pieceAt(R.segs[_lc.si].pc,_lc.p,_lo);const x=_lo[0],z=_lo[1];
     if(obs===null)for(const o of trains)if(o!==t&&onTrain(o,x,z)){obs=d;break;}
     if(zone===null){for(const Z of ZONES)if(inZ(Z,x,z)){zone=Z;jIn=d;break;}}
     else if(jOut===null&&!inZ(zone,x,z))jOut=d;
-    if(yd===null&&inYardArea(x,z))yd=d;}
-  return {obs,jIn,jOut,yd,zone,reach:d};}
+    if(yd===null&&inYardArea(x,z))yd=d;
+    if(city===null){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),key=cx+','+cz;if(key!==bk){bk=key;if(cityAt(cx,cz))city=d;}}}
+  return {obs,jIn,jOut,yd,zone,city,reach:d};}
+const inCity=(x,z)=>!!cityAt(Math.floor(x/CH),Math.floor(z/CH));
 function reverseTrain(t){  // at the buffers: the back becomes the front, and it sets off north again
   const R=routes();t.route=t.route===R.inW?R.outW:R.outE;t.si=0;t.p=0;routeMove(t.route,t,t.len);t.rev=!t.rev;t.svc=['tn',-1,t.n];}
 function updateTrains(dt,F){
@@ -424,7 +426,8 @@ function updateTrains(dt,F){
     else{
       const la=lookAhead(t,Math.max(200,t.v*t.v/(2*TRAIN_BRAKE)+60)),st=nextStop(t,600);
       t.nextName=st?st.name:t.nextName;
-      let want=TRAIN_V;
+      // faster out in the country (all of the train out of the city), slowing down in time for the next city or town
+      let want=inCity(t.ends[0],t.ends[1])||inCity(t.ends[2],t.ends[3])?TRAIN_V:la.city===null?TRAIN_FAST:Math.min(TRAIN_FAST,Math.sqrt(TRAIN_V*TRAIN_V+2*TRAIN_BRAKE*la.city));
       if(st)want=Math.min(want,Math.sqrt(2*TRAIN_BRAKE*Math.max(0,st.d)));
       if(la.obs!==null)want=Math.min(want,Math.sqrt(2*TRAIN_BRAKE*Math.max(0,la.obs-10)));  // a train ahead: stop well short of it
       // the zones: hold one while in it; ask for the next one ahead (unless stopping before it)
@@ -472,7 +475,7 @@ function updateTrainSound(){
   if(L)for(const t of trains)for(const c of t.g.children){  // the distance to the nearest point of any car
     const dx=L.x-c.position.x,dz=L.z-c.position.z,fx=-Math.sin(c.rotation.y),fz=-Math.cos(c.rotation.y),a=dx*fx+dz*fz,ca=clamp(a,-CAR_L/2,CAR_L/2);
     const d=Math.hypot(dx-fx*ca,(L.y-c.position.y)*0.7,dz-fz*ca);loud=Math.max(loud,1/(1+(d/22)**2));}
-  if(ride)loud=Math.max(loud,0.12+0.3*ride.t.v/TRAIN_V);  // riding: a steady rumble that rises with speed
+  if(ride)loud=Math.max(loud,0.12+0.3*Math.min(1.3,ride.t.v/TRAIN_V));  // riding: a steady rumble that rises with speed
   const t=actx.currentTime;trainSnd.g.gain.setTargetAtTime(playing()?loud*0.55:0,t,0.15);
   trainSnd.lp.frequency.setTargetAtTime(220+loud*320,t,0.2);
 }
