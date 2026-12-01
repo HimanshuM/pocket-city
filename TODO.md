@@ -28,7 +28,9 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 ## New places to visit
 - [ ] **More on the pier:** people strolling and queuing, more rides (bumper cars, a small roller coaster),
       fireworks at night.
-- [ ] **A river through the city:** bridges for cars and the railway, riverside walks, boats drifting along.
+- [x] **Rivers in the countryside:** the River Wend and the Ashwater on Pocket Island's north side, with road bridges, willows and reeds; you can wade or drive through.
+- [ ] **A river through a city:** stone embankments, bridges for cars and the railway, riverside walks, boats drifting along.
+- [ ] **Rivers under highways and railways** (bridges for them), and rivers on the other islands.
 - [ ] **Harbour with boats you can drive:** a marina, a ferry crossing back and forth, a lighthouse on a breakwater.
 - [ ] **Hills:** a hilly district with winding roads, a lookout point and roads to jump off (a big change: the
       ground is flat everywhere today).

@@ -3,7 +3,7 @@ const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
   const p=player,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
-  let mx=-sy*inp.y+cy*inp.x,mz=-cy*inp.y-sy*inp.x;const m=Math.hypot(mx,mz),sp=(inp.run?7.5:3.4)*Math.min(1,m);
+  let mx=-sy*inp.y+cy*inp.x,mz=-cy*inp.y-sy*inp.x;const m=Math.hypot(mx,mz),sp=(inp.run?7.5:3.4)*Math.min(1,m)*(p.y<SEA_Y-0.2&&!p.inside?0.55:1);  // (wading: slower)
   if(m>0.01){mx/=m;mz/=m;p.h+=wrapA(Math.atan2(-mx,-mz)-p.h)*(1-Math.exp(-dt*12));}
   const t={x:p.x+mx*sp*dt,z:p.z+mz*sp*dt};
   const ins=p.inside||p.deck;  // indoors or on the tower deck: only its own walls and furniture, a flat floor, no cars or people
@@ -30,6 +30,7 @@ function drive(dt,inp){
   // each type accelerates at its own rate, fading out as it nears its own top speed
   if(th>0)c.v+=(c.v<0?24:T.accel*(1-Math.pow(clamp(c.v/T.top,0,1),4)))*th*dt;else if(th<0)c.v-=(c.v>0.5?26:7)*(-th)*dt;else c.v-=c.v*0.5*dt;
   if(hb)c.v*=Math.exp(-1.2*dt);  // handbrake: slows you, but mostly makes the back slide
+  if(c.obj.position.y<SEA_Y-0.15&&!c.vy)c.v*=Math.exp(-1.6*dt);  // wheels in the water (a river, the shallows): heavy going
   if(th<=0)c.v-=c.v*Math.abs(c.v)*0.006*dt;  // air drag when coasting; on the throttle the fade above sets the top speed
   c.v=clamp(c.v,-9,T.top);
   c.steer+=(st-c.steer)*(1-Math.exp(-dt*8));c.wsteer=c.steer*0.55;

@@ -10,6 +10,7 @@ function countryBlock(k,cx,cz){
   const {r}=k,[x0,x1,z0,z1]=pwCover(cx,cz);k.type='country';
   // which sides face a road (the grass stops at the verge there)
   const open={w:x0===-LOT,e:x1===LOT,n:z0===-LOT,s:z1===LOT};
+  if(RIV_BLOCKS.has(cx+','+cz)){riverside(k,x0,x1,z0,z1,cx,cz);return;}  // a river runs through it (js/river.js)
   if(HW_BLOCKS.has(cx+','+cz)){roadside(k,x0,x1,z0,z1);return;}  // a highway crosses it (js/highway.js)
   const roll=r();
   if(roll<0.5)fields(k,x0,x1,z0,z1,open);
@@ -79,6 +80,32 @@ function roadside(k,x0,x1,z0,z1){const {P,r}=k,clear=(x,z,m)=>hwEdge(k.ox+x,k.oz
   for(let i=0;i<16;i++){const x=x0+4+r()*(x1-x0-8),z=z0+4+r()*(z1-z0-8);if(clear(x,z,5))tree(k,x,z,0.9+r()*0.6);}
   for(let i=0;i<40;i++){const x=x0+2+r()*(x1-x0-4),z=z0+2+r()*(z1-z0-4);if(clear(x,z,1.5))P.box(x,0.2,z,0.5,0.1,0.5,pick([0xf4f1ea,0xe8b830,0xd96aa0,0xb07ad9],r));}
   if(r()<0.5){const x=(r()-0.5)*40,z=(r()-0.5)*40;if(clear(x,z,14)){P.box(x,0.2,z,12,0.06,9,0x8a7a5a);P.box(x,0.22,z,10.6,0.06,7.6,0x4a8fb8);}}}
+// a block a river runs through (js/river.js): its banks and bridges, then a meadow with willows leaning over the water,
+// reeds in the shallows, other trees and flowers kept back from it, and now and then a little wooden jetty
+function riverside(k,x0,x1,z0,z1,cx,cz){const {P,r}=k,at=(x,z)=>riverAt(k.ox+x,k.oz+z),e=(x,z)=>{const v=at(x,z);return v?v.e:99;};
+  drawRiver(k,cx,cz);
+  const inside=(x,z,m)=>x>x0+m&&x<x1-m&&z>z0+m&&z<z1-m;
+  for(let i=0;i<14;i++){const x=x0+3+r()*(x1-x0-6),z=z0+3+r()*(z1-z0-6),d=e(x,z);if(d>3.6&&d<8&&inside(x,z,3))willow(k,x,z,0.9+r()*0.4);}
+  for(let i=0;i<14;i++){const x=x0+4+r()*(x1-x0-8),z=z0+4+r()*(z1-z0-8);if(e(x,z)>9)tree(k,x,z,0.9+r()*0.6);}
+  for(let i=0;i<50;i++){const x=x0+2+r()*(x1-x0-4),z=z0+2+r()*(z1-z0-4);if(e(x,z)>3.6)P.box(x,0.2,z,0.5,0.1,0.5,pick([0xf4f1ea,0xe8b830,0xd96aa0,0xb07ad9],r));}
+  // reeds: clumps standing in the shallows along both banks
+  for(let i=0;i<70;i++){const x=x0+r()*(x1-x0),z=z0+r()*(z1-z0),v=at(x,z);if(!v||v.e>-0.8||v.e<-1.7||onRiverBridge(k.ox+x,k.oz+z)||!inside(x,z,0.5))continue;
+    const y=riverGround(k.ox+x,k.oz+z);if(y===null)continue;
+    for(let j=0;j<4;j++){const h=0.9+r()*0.8;P.box(x+(r()-0.5)*0.9,y,z+(r()-0.5)*0.9,0.09,SEA_Y+h-y,0.09,j&1?0x6f8a3a:0x86a046);}}
+  // a jetty: planks on posts out over the water from the bank, square to it
+  if(r()<0.35)for(let n=0;n<20;n++){const x=x0+8+r()*(x1-x0-16),z=z0+8+r()*(z1-z0-16),v=at(x,z);if(!v||v.e<3||v.e>4.5)continue;
+    const R=v.R,i=v.i,[ax,az]=R.C[i],[bx,bz]=R.C[i+1],tl=Math.hypot(bx-ax,bz-az)||1,tx=(bx-ax)/tl,tz=(bz-az)/tl;
+    let nx=-tz,nz=tx;const wx=k.ox+x,wz=k.oz+z;if((wx-ax)*nx+(wz-az)*nz>0){nx=-nx;nz=-nz;}  // (toward the water)
+    if(Math.abs(nx)>Math.abs(nz)){nx=Math.sign(nx);nz=0;}else{nz=Math.sign(nz);nx=0;}  // (square to the grid, so its walkable area is exact)
+    const len=v.e+3.5,mx=x+nx*len/2,mz=z+nz*len/2;oBox(P,mx,mz,nx,nz,len/2,0.9,0.05,0.25,0x8a6a45);
+    for(const s of [0.15,0.55,0.95])for(const o of [-0.8,0.8]){const px=x+nx*len*s-nz*o,pz=z+nz*len*s+nx*o;P.box(px,RIVER_BED,pz,0.18,0.15-RIVER_BED,0.18,0x5a4a3a);}
+    raised(k,mx,mz,Math.abs(nx)*len/2+Math.abs(nz)*0.9,Math.abs(nz)*len/2+Math.abs(nx)*0.9,0.25);break;}
+}
+// a weeping willow: a short trunk, a broad crown and long hanging fronds all round
+function willow(k,x,z,s=1){const {P,r}=k,g=pick([0x8fb04a,0x7fa23f,0x9cba55],r);
+  P.box(x,0.2,z,0.6*s,3*s,0.6*s,0x6b5a40);P.box(x,0.2+2.6*s,z,5*s,1.6*s,5*s,g);P.box(x,0.2+4*s,z,3.4*s,1*s,3.4*s,shade(g,1.1));
+  for(const [dx,dz,ax] of [[2.6,0,0],[-2.6,0,0],[0,2.6,1],[0,-2.6,1]])P.box(x+dx*s,0.2+0.8*s,z+dz*s,(ax?4.4:0.5)*s,2.2*s,(ax?0.5:4.4)*s,shade(g,0.92));
+  solid(k,x,z,0.35*s,0.35*s,5*s);}
 function poplar(k,x,z){const {P,r}=k,g=pick(GREENS,r);P.box(x,0.2,z,0.4,2.2,0.4,0x6b4a2f);P.box(x,2,z,2,7.5,2,shade(g,0.85));P.box(x,9.5,z,1.3,2,1.3,shade(g,0.95));solid(k,x,z,0.3,0.3,11);}
 // a small town's village green: grass crossed by paths, an old stone church with a spire on the north side, a pub and
 // shops facing the green, a pond, a memorial, benches, trees and lamps

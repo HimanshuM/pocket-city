@@ -26,6 +26,10 @@ function drawMap(F){
       for(const l of ch.hwy){mg.lineWidth=l.w;mg.beginPath();l.p.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}  // highways and slip roads
     if(ch.rails.length){mg.strokeStyle='#6b6f78';mg.lineWidth=1.6;mg.lineCap='butt';for(const l of ch.rails){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}  // yard tracks
     mg.fillStyle='#867a6b';for(const b of ch.boxes)if(b[4]>6)mg.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);}
+  // rivers, and the streets that bridge them (js/river.js)
+  mg.strokeStyle=SEA_COL;mg.lineCap='round';mg.lineJoin='round';
+  for(const ch of chunks.values())for(const l of ch.river){if(!l.p)continue;mg.lineWidth=l.w;mg.beginPath();l.p.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}
+  mg.fillStyle='#2f3238';for(const ch of chunks.values())for(const l of ch.river)if(l.b)mg.fillRect(...l.b);
   // the railway: a grey band with the trains on it in orange
   if(Math.abs(F.z-RAIL_Z)<300){mg.lineCap='butt';mg.lineJoin='round';mg.beginPath();for(let x=Math.floor((Math.max(F.x-200,EW_W_X))/4)*4,x0=x;x<Math.min(F.x+204,EW_E_X);x+=4)x===x0?mg.moveTo(x,railZ(x)):mg.lineTo(x,railZ(x));
     mg.strokeStyle='#5b5f68';mg.lineWidth=8.4;mg.stroke();mg.strokeStyle='#8a8f99';mg.lineWidth=0.8;mg.setLineDash([3,3]);mg.stroke();mg.setLineDash([]);

@@ -36,15 +36,16 @@ splGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,-1,1,0,-1,
 {const sd=new Float32Array(SPL_N),r=rng(91);for(let i=0;i<SPL_N;i++)sd[i]=r();splGeo.setAttribute('seed',new THREE.InstancedBufferAttribute(sd,1));}
 splGeo.instanceCount=SPL_N;
 const splMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
-  uniforms:{camP:rainMat.uniforms.camP,t:rainMat.uniforms.t,col:rainMat.uniforms.col,amt:{value:0},...LANDMAP_U},
+  uniforms:{camP:rainMat.uniforms.camP,t:rainMat.uniforms.t,col:rainMat.uniforms.col,amt:{value:0},...LANDMAP_U,...RIVER_U},
   vertexShader:`attribute float seed;uniform vec3 camP;uniform float t,amt;varying vec2 vUv;varying float vPh,vA;
-${LAND_GLSL}
+${LAND_GLSL}${RIVER_GLSL}
 float h1(float n){return fract(sin(n)*43758.5453);}
 void main(){
   float c=t*(1.4+h1(seed*7.3))+seed*10.0,ph=fract(c),id=floor(c)+seed*131.0;
   vec2 p=camP.xz+(vec2(h1(id),h1(id+17.1))-0.5)*36.0;
   vec2 l=mod(p,80.0)-40.0;float y=(abs(l.x)<${LOT}.0&&abs(l.y)<${LOT}.0)?0.2:0.0;
   if(landKeep(p)<0.5)y=-50.0;  // (not over the sea: js/coast.js)
+  else if(rivIn(p)*(1.0-rivBridge(p))>0.5)y=${SEA_Y};  // (rings on a river: js/river.js)
   float sz=0.06+ph*0.3;
   vUv=position.xz;vPh=ph;
   vA=amt*(1.0-smoothstep(10.0,18.0,distance(p,camP.xz)))*step(h1(id+5.0),amt);  // fewer splashes in light rain

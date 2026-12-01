@@ -19,7 +19,7 @@ function coastD(c,lx,lz){let d=99;const s=c.sides,k=c.corners;
 // a straight coast block (land along one edge only) is a beach, a promenade or rocks, in pairs along the shore;
 // corners and bays are rocks
 const SIDE_FACE={1:0,2:3,4:2,8:1};  // land edge -> which way the shore faces (turnKit)
-function coastKind(cx,cz,c){if(c.corners||!(c.sides in SIDE_FACE))return 'rocks';
+function coastKind(cx,cz,c){if(c.corners||!(c.sides in SIDE_FACE)||RIV_MOUTHS.has(cx+','+cz))return 'rocks';  // (a river's mouth: js/river.js)
   const along=c.sides&5?cx:cz,v=rng(hash2(Math.floor(along/2)*7+c.sides,(c.sides&5?cz:cx)*13+911))();
   const lx=cx+(c.sides===2?1:c.sides===8?-1:0),lz=cz+(c.sides===1?-1:c.sides===4?1:0);  // the land it faces
   if(cityAt(lx,lz))return v<0.55?'beach':'promenade';  // (a town's or city's seafront: no bare rocks)
@@ -107,21 +107,24 @@ function coastBlock(k,cx,cz,c){
   for(const b of [1,2,4,8])if(c.sides&b){const f=SIDE_FACE[b],kk=turnKit(k,f),P=kk.P,T=SHORE_TURN[f];
     const sideAt=s=>{const [dx,dz]=T(s,0);return dx>0?2:dx<0?8:dz>0?4:1;};
     const L=bit(sideAt(-1)),Rt=bit(sideAt(1)),a0=L?-28:-40,a1=Rt?34:40,r0=L?-28:-40,r1=Rt?28:40;
-    rockEdge(kk,a0,a1,r0,r1,r);}
+    rockEdge(kk,a0,a1,r0,r1,r,riverGap(k,f,cx,cz));}
   // round the outside corner of a headland (drawn as the north-west corner)
   for(const [b,f] of [[1,0],[2,3],[4,2],[8,1]])if(c.corners&b){const kk=turnKit(k,f),P=kk.P;
     P.box(-34,SEA_Y-1.5,-31,12,0.2-SEA_Y+1.5,6,PAVE);P.box(-31,SEA_Y-1.5,-37,6,0.2-SEA_Y+1.5,6,PAVE);
     P.box(-37,0,-33.85,6,0.24,0.3,0x8f897e);P.box(-33.85,0,-37,0.3,0.24,6,0x8f897e);
     railing(kk,-40,-28,-28,true);railing(kk,-40,-28,-28,false);lamp(kk,-29.8,-29.8);
     for(let i=0;i<5;i++){const a=i/4*Math.PI/2,x=-28+Math.cos(a)*3.4+(r()-0.5),z=-28+Math.sin(a)*3.4+(r()-0.5);boulder(P,x,z,r);}}
+  drawRiver(k,cx,cz);  // a river's mouth: its banks under the coast road (js/river.js)
 }
 // a walkway (paving from a0 to a1 along x, z -34..-28) with its kerb, a railing at z -28 from r0 to r1, lamps,
-// and boulders below it down to the sea floor
-function rockEdge(k,a0,a1,r0,r1,r){const {P}=k,m=(a0+a1)/2,w=a1-a0;
-  P.box(m,SEA_Y-1.5,-31,w,0.2-SEA_Y+1.5,6,PAVE);P.box(m,0,-33.85,w,0.24,0.3,0x8f897e);P.box(m,0.2,-31,w,0.02,1.2,0xc4b59a);
+// and boulders below it down to the sea floor. gap [g0, g1]: a river's mouth runs out under it (a footbridge there)
+function rockEdge(k,a0,a1,r0,r1,r,gap){const {P}=k,m=(a0+a1)/2,w=a1-a0,inGap=(x,e)=>gap&&x>gap[0]-e&&x<gap[1]+e;
+  for(const [p,q] of gap?[[a0,gap[0]],[gap[1],a1]]:[[a0,a1]])if(q>p)P.box((p+q)/2,SEA_Y-1.5,-31,q-p,0.2-SEA_Y+1.5,6,PAVE);
+  if(gap){P.box((gap[0]+gap[1])/2,-0.25,-31,gap[1]-gap[0],0.45,6,PAVE);downQuad(P,gap[0],-34,gap[1],-28,-0.25,0x8a867d);}
+  P.box(m,0,-33.85,w,0.24,0.3,0x8f897e);P.box(m,0.2,-31,w,0.02,1.2,0xc4b59a);
   railing(k,r0,r1,-28,true);
-  for(let x=-30;x<=30;x+=20)if(x>r0+3&&x<r1-3)lamp(k,x,-29.4);
-  for(let x=r0+1.5;x<r1-1;x+=2.6+r()*1.2)boulder(P,x,-26-r()*1.5,r);}
+  for(let x=-30;x<=30;x+=20)if(x>r0+3&&x<r1-3&&!inGap(x,2))lamp(k,x,-29.4);
+  for(let x=r0+1.5;x<r1-1;x+=2.6+r()*1.2){const z=-26-r()*1.5;if(!inGap(x,2.5))boulder(P,x,z,r);}}
 function boulder(P,x,z,r){const s=1.6+r()*1.4,top=-0.1-r()*0.6;P.box(x,SEA_Y-1.6,z,s,top-SEA_Y+1.6,s*(0.8+r()*0.4),pick(ROCKS,r));}
 // a metal railing from a to b along x at z = at (alongX), or along z at x = at; solid
 function railing(k,a,b,at,alongX){const {P}=k,m=(a+b)/2,w=b-a;
@@ -139,7 +142,8 @@ function makeWaterTex(){
 const waterTex=makeWaterTex();waterTex.repeat.set(200,200);
 const water=new THREE.Mesh(new THREE.PlaneGeometry(3200,3200),new THREE.MeshPhongMaterial({color:0x2b7ea8,specular:0x9fc4d6,shininess:70,map:waterTex}));
 water.rotation.x=-Math.PI/2;water.receiveShadow=true;scene.add(water);
-// the land map: one texel per block for the LM x LM blocks round you (red: land; green: which edges of a coast
+// the land map: one texel per block for the LM x LM blocks round you (red: land (128), plus which of its streets bridge
+// a river (js/river.js); green: which edges of a coast
 // block touch land; blue: which of its corners do). The ground plane draws only on land and on the roads along the
 // coast (landKeep), the sea only elsewhere, and rain splashes only on land
 const LM=64,landData=new Uint8Array(LM*LM*4),landTex=new THREE.DataTexture(landData,LM,LM,THREE.RGBAFormat);
@@ -164,17 +168,19 @@ let landKey='';
 function updateLandMap(F){
   const c0=Math.floor(F.x/CH)-LM/2,z0=Math.floor(F.z/CH)-LM/2,key=c0+','+z0;if(key===landKey)return;landKey=key;
   for(let j=0;j<LM;j++)for(let i=0;i<LM;i++){const o=(j*LM+i)*4,L=isLand(c0+i,z0+j),c=L?null:coastAt(c0+i,z0+j);
-    landData[o]=L?255:0;landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=L&&isCountry(c0+i,z0+j)?0:255;}
+    landData[o]=(L?128:0)|(RIV_BRIDGE_BITS.get((c0+i)+','+(z0+j))||0);landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=L&&isCountry(c0+i,z0+j)?0:255;}
   landTex.needsUpdate=true;LANDMAP_U.landO.value.set(c0*CH,z0*CH);}
-// cut a material away where landKeep is (land) or isn't (sea)
+// cut a material away where landKeep is (land) or isn't (sea); a river (js/river.js) counts as sea, except where a
+// street bridges it: the street's ground stays, and the bridge has its own water underneath (riverUnderMat)
 function landClip(mat,onLand){const prev=mat.onBeforeCompile;
-  mat.onBeforeCompile=(sh,rd)=>{if(prev)prev(sh,rd);Object.assign(sh.uniforms,LANDMAP_U);
+  mat.onBeforeCompile=(sh,rd)=>{if(prev)prev(sh,rd);Object.assign(sh.uniforms,LANDMAP_U,RIVER_U);
     sh.vertexShader='varying vec2 vLandW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLandW=(modelMatrix*vec4(transformed,1.0)).xz;');
     if(onLand)sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',THREE.ShaderChunk.map_fragment.replace('texture2D( map, vUv )','texture2D( map, landUv(vUv,vLandW) )'));
-    sh.fragmentShader='varying vec2 vLandW;\n'+LAND_GLSL+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(landKeep(vLandW)'+(onLand?'<':'>')+'0.5)discard;');};}
+    sh.fragmentShader='varying vec2 vLandW;\n'+LAND_GLSL+RIVER_GLSL+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'
+      +(onLand?'if(landKeep(vLandW)<0.5||rivIn(vLandW)*(1.0-rivBridge(vLandW))>0.5)discard;':'if(landKeep(vLandW)>0.5&&rivIn(vLandW)<0.5||rivBridge(vLandW)>0.5)discard;'));};}
 landClip(groundMat,true);landClip(water.material,false);
 function updateWater(dt,F){
-  water.position.set(Math.round(F.x/CH)*CH,SEA_Y,Math.round(F.z/CH)*CH);updateLandMap(F);
+  water.position.set(Math.round(F.x/CH)*CH,SEA_Y,Math.round(F.z/CH)*CH);updateLandMap(F);updateRiverMap(F);
   waterTex.offset.x+=dt*0.004;waterTex.offset.y+=dt*0.0025;
   // the sea only shines with sunlight: a flat plane would turn the moon's reflection into a glowing blob
   water.material.specular.setHex(0x9fc4d6).multiplyScalar(1-night);
