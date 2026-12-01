@@ -103,12 +103,12 @@ function drawHighways(k,cx,cz){
       const n=D[i-1]?i-1:i+1,tx=C[n][0]-C[i][0],tz=C[n][1]-C[i][1],tl=Math.hypot(tx,tz)||1,fx=tx/tl,fz=tz/tl;  // facing the deck
       const ox=-fz,oz=fx,y=C[i][2]+0.07,wf=W(i)+0.3+HW_SLOPE*H[i],wt=W(i)+0.8,cx0=C[i][0],cz0=C[i][1],q=(o,yy)=>[cx0+ox*o,yy,cz0+oz*o];
       vQuad(P,[q(-wf,0),q(wf,0),q(wt,y-0.12),q(-wt,y-0.12)],[fx,0,fz],0xb9b4aa);  // (its top just under the road: the deck's end)
-      if(Math.abs(cx0)<HALF&&Math.abs(cz0)<HALF)solidUp(k,cx0,cz0,Math.abs(ox)*wf+0.6,Math.abs(oz)*wf+0.6,y-0.5,0);}
+      if(cx0>=-HALF&&cx0<HALF&&cz0>=-HALF&&cz0<HALF)solidUp(k,cx0,cz0,Math.abs(ox)*wf+0.6,Math.abs(oz)*wf+0.6,y-0.5,0);}
     // the median's barrier, and guard rails along the raised road (solid only at the road's height)
     const bar=i=>own(i)&&E[i]>0.6&&E[i+1]>0.6;lineStrip(P,C,N,-0.2,0.2,top,y=>y+0.85,0xbdb9b0,bar);
     const rail=i=>road(i)&&H[i]>1&&H[i+1]>1;
     for(const s of [-1,1])lineStrip(P,C,N,i=>s>0?W(i)-0.35:-W(i)+0.2,i=>s>0?W(i)-0.2:-W(i)+0.35,y=>y+0.55,y=>y+0.85,0xb8bcc2,rail);
-    for(let i=0;i<C.length-1;i++){const [ax,az,ay]=C[i],[bx,bz]=C[i+1],mx=(ax+bx)/2,mz=(az+bz)/2,y=ay+0.07;if(Math.abs(mx)>=HALF||Math.abs(mz)>=HALF)continue;
+    for(let i=0;i<C.length-1;i++){const [ax,az,ay]=C[i],[bx,bz]=C[i+1],mx=(ax+bx)/2,mz=(az+bz)/2,y=ay+0.07;if(mx<-HALF||mx>=HALF||mz<-HALF||mz>=HALF)continue;  // (half-open: a piece right on the edge between two blocks belongs to one of them)
       const box=(o,h)=>{const px=mx+N[i][0]*o,pz=mz+N[i][1]*o;solidUp(k,px,pz,Math.abs(bx-ax)/2+0.2,Math.abs(bz-az)/2+0.2,y+h,y-0.3);};
       if(bar(i))box(0,0.85);if(rail(i)||onDeck(i))for(const s of [-1,1])box(s*(W(i)+(onDeck(i)?0.45:-0.28)),1);
       if(rail(i)&&i%2===0)for(const s of [-1,1]){const px=ax+N[i][0]*s*(W(i)-0.28),pz=az+N[i][1]*s*(W(i)-0.28);P.box(px,y,pz,0.15,0.6,0.15,0x8a8f96);}}  // (rail posts)

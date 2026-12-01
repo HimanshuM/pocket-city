@@ -32,7 +32,7 @@ function fields(k,x0,x1,z0,z1,open){
     // rows of the crop (light and dark stripes), along or across the field
     const L0=rowAx?B0+1:a0,L1=rowAx?B1-1:a1,W0=rowAx?a0:B0+1,W1=rowAx?a1:B1-1;
     for(let t=W0,j=0;t<W1-0.3;t+=2.2,j++){const tw=Math.min(2.2,W1-t),m=t+tw/2,lm=(L0+L1)/2,ll=L1-L0;
-      const [x,z,sx,sz]=(ax===rowAx)?[lm,m,ll,tw]:[m,lm,tw,ll];P.box(ax?x:z,0.2,ax?z:x,ax?sx:sz,0.06,ax?sz:sx,crop[j%2]);}
+      const [u,v,su,sv]=rowAx?[m,lm,tw,ll]:[lm,m,ll,tw];P.box(ax?v:u,0.2,ax?u:v,ax?sv:su,0.06,ax?su:sv,crop[j%2]);}  // (u along A, v along B)
     if(crop===CROPS[0]||crop===CROPS[4])for(let b=0;b<4;b++)if(r()<0.6){const u=a0+2+r()*(a1-a0-4),v=B0+3+r()*(B1-B0-6);  // hay bales
       const [x,z]=ax?[v,u]:[u,v];P.box(x,0.26,z,1.5,1.2,1.5,0xd9c27a);solid(k,x,z,0.75,0.75,1.5);}
     if(i>0)hedge(k,B0,B1,A0+i*w,ax,[[B0+(B1-B0)*0.3,B0+(B1-B0)*0.3+5]]);}
