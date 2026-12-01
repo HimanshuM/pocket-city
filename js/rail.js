@@ -59,7 +59,7 @@ function railBlock(k,station,cx){
   if(end)railEnd(k,end*33.6,z,end,1);
   for(const T of TERMINI)if(T.ew&&T.xo[0]===cx)drawTrack(P,T.xo[1].map(([x,zz])=>[x-k.ox,zz-k.oz,DECK_TOP+0.01]));  // a crossover
   // pillars on the centre line, mid-block (the junctions at the block corners stay clear), with a crosshead on top
-  for(const x of [-24,-8,8,24]){P.box(x,0,z,1.2,6.6,1.2,CON);P.box(x,6.6,z,1.6,0.8,station?15.4:7.4,CON);solid(k,x,z,0.6,0.6,7.4);}
+  for(const x of [-24,-8,8,24]){const v=riverAt(k.ox+x,k.oz+z),y0=v&&v.e<0.5?RIVER_BED:0;P.box(x,y0,z,1.2,6.6-y0,1.2,CON);P.box(x,6.6,z,1.6,0.8,station?15.4:7.4,CON);solid(k,x,z,0.6,0.6,7.4);}  // (a pillar in a river reaches down to its bed: js/river.js)
 }
 
 // the end of a line: buffer stops on both tracks (red lamps facing back up the line) and the deck's end wall, at

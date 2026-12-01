@@ -28,7 +28,7 @@ function coastKind(cx,cz,c){if(c.corners||!(c.sides in SIDE_FACE)||RIV_MOUTHS.ha
 function coastY(x,z){
   const cx=Math.floor(x/CH),cz=Math.floor(z/CH),c=coastAt(cx,cz);if(!c)return SEA_Y-1.1;
   const lx=x-cx*CH-HALF,lz=z-cz*CH-HALF;
-  if(cz===COAST_CZ&&c.sides===1)return lz<=-34?0:shoreType(cx)==='beach'?sandY(lz):0.2;  // Pocket City's seafront
+  if(cz===COAST_CZ&&c.sides===1&&!RIV_MOUTHS.has(cx+','+cz))return lz<=-34?0:shoreType(cx)==='beach'?sandY(lz):0.2;  // Pocket City's seafront
   if(cz===FAR_CZ&&c.sides===4)return lz>=34?0:lz>-27?0.2:SEA_Y-1.1;  // Port Amber's quay
   const d=coastD(c,lx,lz);if(d<6)return 0;if(d<12)return 0.2;
   const t=coastKind(cx,cz,c);return t==='beach'?sandY(d-40):t==='promenade'&&d<18?0.2:SEA_Y-1.1;}
@@ -91,8 +91,9 @@ function beach(k,nb){
     solid(k,s*38.6,(z0+8.3)/2,1.5,(8.3-z0)/2,1.6);}
 }
 // Pocket City's seafront (row COAST_CZ)
-function shore(k,cx){k.type=shoreType(cx);k.pier=cx===PIER_CX;
-  const nb=s=>{const c=coastAt(cx+s,COAST_CZ);return !c||c.sides!==1||c.corners?null:shoreType(cx+s)==='beach'?'beach':'prom';};
+function shore(k,cx){if(RIV_MOUTHS.has(cx+','+COAST_CZ)){coastBlock(k,cx,COAST_CZ,coastAt(cx,COAST_CZ));return;}  // a river's mouth: rocks (js/river.js)
+  k.type=shoreType(cx);k.pier=cx===PIER_CX;
+  const nb=s=>{const c=coastAt(cx+s,COAST_CZ);return !c||c.sides!==1||c.corners||RIV_MOUTHS.has((cx+s)+','+COAST_CZ)?null:shoreType(cx+s)==='beach'?'beach':'prom';};
   if(k.type==='beach')beach(k,nb);else if(k.type==='terminal')terminalShore(k);else promenade(k,nb);}
 // any other coast block: a beach or a promenade (turned to face the sea), or a rocky edge with a walkway along each
 // land edge, round the corner of a headland, a railing and boulders down into the water

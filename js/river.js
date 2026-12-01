@@ -11,7 +11,8 @@
 // You can wade in (groundY follows the banks and the bed) and drive a car through it, but not under a bridge.
 // Through a city or town a river runs down the middle of a row of blocks between stone embankments (vertical walls,
 // a paved promenade with a railing, lamps, benches and trees), with buildings along the streets either side
-// (riverCity); every street it crosses is a bridge. Keep rivers clear of highways, railways, stations, airports,
+// (riverCity); every street it crosses is a bridge. A river may pass under the main line's viaduct where it's
+// straight and level (its pillars stand in the water). Keep rivers clear of highways, other railways, stations, airports,
 // landmarks and village greens, crossing streets roughly square on and well away from junctions (checked at boot: see
 // the console).
 const RIVER_BANK=2.2,RIVER_LIP=3.2,RIVER_BED=-1.6,RIVER_TOP=0.23,RIVER_CUT=0.6;
@@ -27,13 +28,32 @@ const RIVERS=[
   // to the north coast
   {id:'alder',name:'River Alder',w:[5,10],pts:[[4.5,-78.6],[4.6,-80.6],[4.5,-83],[4.45,-86],[4.55,-89],[4.6,-92],[4.5,-95],[4.42,-98],[4.5,-101],[4.58,-104],
     [4.5,-107],[4.45,-110],[4.5,-113],[4.8,-115.5],[5.6,-118],[6.4,-121],[6.6,-124.5],[6,-128],[5.2,-131.5],[4.7,-135],[4.5,-138],[4.5,-141],[4.5,-143.8],[4.5,-144.7]]},
+  // the Serpentine: from the fields north of Pocket City, twisting through the western half of the city block by block
+  // (way: down a column, along a row, ...: a quarter turn round a junction in each corner block), under the railway
+  // to the sea between Eastgate and Westfield stations
+  {id:'serp',name:'The Serpentine',w:[5,9],pts:[[-4.5,-43.5],[-5,-40.5],[-6.4,-37.5],[-7,-34.5],[-6.6,-31.5]],
+    way:{start:[-7,-30],runs:[['S',9],['W',7],['S',7],['E',6],['S',7],['W',8],['S',11]]},tail:[[-15.5,4.7]]},
   // the Ashwater: from north of Brightwater Way north under the road from Northwick to Rookhaven, to the sea
   {id:'ash',name:'Ashwater',w:[5,12],pts:[[84.5,-103.5],[83.6,-106.6],[85,-110],[87.4,-113],[87.8,-116.6],[86.4,-119.6],[85.6,-121.8],[85.5,-124.2],
     [84.4,-127.2],[82.6,-130.2],[82.7,-133.6],[84.4,-136.6],[85.4,-140],[85.5,-143.8],[85.5,-144.7]]},
 ];
 const RIV_BLOCKS=new Map(),RIV_BRIDGES=new Map(),RIV_BRIDGE_BITS=new Map(),RIV_MOUTHS=new Set();  // 'cx,cz' -> [{R, i0, i1}] / [bridges it draws] / street bits (1 N, 2 E, 4 S, 8 W)
+// the control points (in blocks) of a river laid block by block: from the start block, runs of [direction, blocks];
+// straight through a block it passes its middle, turning it follows a quarter circle round the junction at that corner
+// (radius half a block), so it always crosses a street square on at its middle. Ends at the last block's entry edge
+const WAY_D={N:[0,-1],S:[0,1],E:[1,0],W:[-1,0]};
+function wayPts(way){const B=[way.start.slice()],D=[];
+  for(const [d,n] of way.runs)for(let i=0;i<n;i++){const v=WAY_D[d],b=B[B.length-1];B.push([b[0]+v[0],b[1]+v[1]]);D.push(v);}
+  const out=[];
+  for(let i=0;i<B.length;i++){const din=D[Math.max(0,i-1)],dout=D[Math.min(D.length-1,i)],c=[B[i][0]+0.5,B[i][1]+0.5],E=[c[0]-din[0]*0.5,c[1]-din[1]*0.5];
+    out.push(E);if(i===B.length-1)break;
+    if(din[0]===dout[0]&&din[1]===dout[1]){out.push(c);continue;}
+    const X=[c[0]+dout[0]*0.5,c[1]+dout[1]*0.5],K=[E[0]+X[0]-c[0],E[1]+X[1]-c[1]],u=[(E[0]-K[0])*2,(E[1]-K[1])*2],v=[(X[0]-K[0])*2,(X[1]-K[1])*2];
+    for(const a of [22.5,45,67.5]){const t=a*Math.PI/180;out.push([K[0]+0.5*(Math.cos(t)*u[0]+Math.sin(t)*v[0]),K[1]+0.5*(Math.cos(t)*u[1]+Math.sin(t)*v[1])]);}}
+  return out;}
 function setupRivers(){
   const bad=[];
+  for(const R of RIVERS)if(R.way)R.pts=R.pts.concat(wayPts(R.way),R.tail||[]);
   for(const R of RIVERS){
     const C=laneCurve(R.pts.map(([x,z])=>[x*CH,z*CH])),s=[0];
     for(let i=1;i<C.length;i++)s.push(s[i-1]+Math.hypot(C[i][0]-C[i-1][0],C[i][1]-C[i-1][1]));
@@ -47,7 +67,7 @@ function setupRivers(){
           if(e){e.i0=Math.min(e.i0,i);e.i1=Math.max(e.i1,i+1);}else per.set(key,{R,i0:i,i1:i+1});}}
     for(const [key,e] of per){if(!RIV_BLOCKS.has(key))RIV_BLOCKS.set(key,[]);RIV_BLOCKS.get(key).push(e);
       const [cx,cz]=key.split(',').map(Number);
-      if(isLand(cx,cz)&&(HW_BLOCKS.has(key)||CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz)||(cz===RAIL_CZ&&ewOn(cx))||bendRow(cx)===cz||cx===NS_CX))bad.push(R.id+' runs through '+key);}
+      if(isLand(cx,cz)&&(HW_BLOCKS.has(key)||CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz)||(cz===RAIL_CZ&&ewOn(cx)&&(isStation(cx)||bendRow(cx)!==null||rampCol(cx)))||bendRow(cx)===cz||cx===NS_CX))bad.push(R.id+' runs through '+key);}
   }
   // bridges: wherever a river crosses a street that's there
   for(const R of RIVERS){const C=R.C;
