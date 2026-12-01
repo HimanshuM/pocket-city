@@ -93,11 +93,12 @@ CUSTOM['3,-2']=k=>{
   P.box(-30.5,9.7,0,1,6,14,0x2b2d33);G.box(-29.95,10.4,0,0.1,4.4,12.4,0x9fd4ff);  // scoreboard above the west entrance
 };
 
-// Your home: a brick apartment block just south of the town square, facing it (-z). Your flat is behind the blue
-// door; in front is a small car park where your own car waits for you (the yellow bay), and a garden behind.
+// Your home: a brick apartment block in a residential street in the middle of the city (HOME_B, its block), facing
+// north (-z), toward the way out to Kingsford Road. Your flat is behind the blue door; in front is a small car park
+// where your own car waits for you (the yellow bay), and a garden behind.
 // HOME is in world coordinates: where you stand outside the door, and your parking bay (x, z, heading).
-const HOME={door:[0.5*CH,1.5*CH-4.9],car:[0.5*CH+7,1.5*CH-13,Math.PI]};
-CUSTOM['0,1']=k=>{
+const HOME_B=[3,-14],HOME={door:[(HOME_B[0]+0.5)*CH,(HOME_B[1]+0.5)*CH-4.9],car:[(HOME_B[0]+0.5)*CH+7,(HOME_B[1]+0.5)*CH-13,Math.PI]};
+CUSTOM[HOME_B.join(',')]=k=>{
   const {B,P,G,r}=k,BRICK=0xc98a6a;
   k.type='home';
   P.box(0,0.2,-19,62,0.04,30,0xcfc9bf);P.box(0,0.24,-19,3,0.02,30,0xe2dcd2);  // the forecourt, and a pale path to the door
