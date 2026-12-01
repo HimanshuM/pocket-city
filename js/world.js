@@ -16,13 +16,15 @@ function raisedAt(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),a=chunks.ge
 // raised (0.2) on blocks and pavements, 0 on roads; in a parkway, the grass also covers the removed streets (pwCover);
 // plus raised areas (steps, platforms, stairs: ch.raised). y is the height of your feet: the highest surface at most
 // a step above them counts, so you can walk under a platform as well as on it. Without y (cars, people, tyre marks)
-// only low ones (up to 1.5 m, like steps) count.
-const groundY=(x,z,y)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,quay=cz===FAR_CZ&&lz>-27&&isQuayCell(cx);
+// only low ones (up to 1.5 m, like steps) count. car: a car's height (y), which counts for highways (it drives up onto
+// their bridges) but not for raised areas (it mustn't climb stairs).
+const groundY=(x,z,y,car)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,quay=cz===FAR_CZ&&lz>-27&&isQuayCell(cx);
   if(!quay&&!isLand(cx,cz)){let g=coastY(x,z);const lim=y===undefined?1.5:y+0.5;for(const s of structRaised(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}return g;}  // the coast and the sea (and the pier: js/pier.js)
   const c=quay?QUAY_COVER:pwCover(cx,cz);  // (Port Amber's quay: paved right across)
   let g=c?(lx>c[0]&&lx<c[1]&&lz>c[2]&&lz<c[3]?0.2:0):(Math.abs(lx)<LOT&&Math.abs(lz)<LOT)?0.2:0;
-  if(g===0.2&&HW_BLOCKS.has(cx+','+cz)&&hwEdge(x,z)<0)g=HW_TOP;  // on a highway's surface (js/highway.js)
   const lim=y===undefined?1.5:y+0.5;
+  if(HW_BLOCKS.has(cx+','+cz)){const h=hwGround(x,z);if(h!==null&&h>g&&h<=lim)g=h;}  // a highway's surface, embankment or bridge (js/highway.js)
+  if(car)return Math.max(g,groundY(x,z));
   for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}
   return g;};
 // outdoors, like intBlocked indoors: the side of a flight of stairs, or the edge of a raised area too high to step

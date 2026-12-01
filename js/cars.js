@@ -62,7 +62,7 @@ function layTyreMarks(c,sliding){
   for(let i=0;i<2;i++){const lx=i?c.T.wx:-c.T.wx,x=o.x+lx*co+c.T.wz*s,z=o.z-lx*s+c.T.wz*co,last=c.marks[i];  // rear wheel in world space
     c.marks[i]=sliding?{x,z}:null;if(!sliding||!last)continue;
     const dx=x-last.x,dz=z-last.z,len=Math.hypot(dx,dz);if(len<0.05||len>3)continue;
-    _wp.set((x+last.x)/2,groundY(x,z)+0.14,(z+last.z)/2);  // high enough to sit on lawns, plazas and the stadium pitch
+    _wp.set((x+last.x)/2,groundY(x,z,o.y,true)+0.14,(z+last.z)/2);  // high enough to sit on lawns, plazas and the stadium pitch
     _wq.setFromAxisAngle(_up,Math.atan2(dx,dz));_ms.set(0.26,1,len+0.05);
     tyreMarks.setMatrixAt(markNext,_wm.compose(_wp,_wq,_ms));markNext=(markNext+1)%MARKS;tyreMarks.count=Math.max(tyreMarks.count,markNext||MARKS);}
   tyreMarks.instanceMatrix.needsUpdate=true;
@@ -90,7 +90,7 @@ function tPose(c){
   let x,z,fx,fz;
   // road: lane centre 3 m right of the road's centre line, shifted toward the oncoming lane by c.lo while overtaking
   let y=0;
-  if(c.mode==='road'&&c.link){linkPt(c.link,c.s,c.lo,_tp);x=_tp.x;z=_tp.z;fx=_tp.fx;fz=_tp.fz;y=HW_TOP*clamp(Math.min(c.s,c.link.L-c.s)/3,0,1);}  // a highway (js/highway.js), up on its grass
+  if(c.mode==='road'&&c.link){linkPt(c.link,c.s,c.lo,_tp);x=_tp.x;z=_tp.z;fx=_tp.fx;fz=_tp.fz;y=HW_TOP*clamp(Math.min(c.s,c.link.L-c.s)/3,0,1)+_tp.y;}  // a highway (js/highway.js), up on its grass (and its bridges)
   else if(c.mode==='road'){const [dx,dz]=c.d;x=c.node[0]*CH-dz*3+dx*(6+c.s)+dz*c.lo;z=c.node[1]*CH+dx*3+dz*(6+c.s)-dx*c.lo;fx=dx;fz=dz;}
   else{const t=c.t,u=1-t,E=c.E,P=c.P,X=c.X;x=u*u*E.x+2*u*t*P.x+t*t*X.x;z=u*u*E.z+2*u*t*P.z+t*t*X.z;
     fx=2*u*(P.x-E.x)+2*t*(X.x-P.x);fz=2*u*(P.z-E.z)+2*t*(X.z-P.z);}
@@ -127,6 +127,7 @@ function pathAhead(c,dist,out){
 }
 function spawnTraffic(c,F,init){
   const fx=Math.round(F.x/CH),fz=Math.round(F.z/CH);
+  if(R0()<0.4&&spawnOnHighway(c,F,init))return;  // (near a highway, some traffic starts out on it: it has no junctions on the way)
   for(let tries=0;tries<20;tries++){
     const node=[fx+((R0()*7)|0)-3,fz+((R0()*7)|0)-3],d=pick([[1,0],[-1,0],[0,1],[0,-1]],R0),s=R0()*(CH-12);
     const x=node[0]*CH-d[1]*3+d[0]*(6+s),z=node[1]*CH+d[0]*3+d[1]*(6+s),dist=Math.hypot(x-F.x,z-F.z);
@@ -136,6 +137,17 @@ function spawnTraffic(c,F,init){
     if(!c){c=makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}
     Object.assign(c,{mode:'road',node,d,s,cruise:8+R0()*4,v:6,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0,link:null});chooseNext(c);tPose(c);return;}
 }
+// a car somewhere on a highway link near F (in either lane where it's wide), if one passes close enough
+function spawnOnHighway(c,F,init){
+  const L=pick([...HW_LINKS.values()],R0);if(!L)return false;let bi=-1,bd=1e9;
+  for(let i=0;i<L.pts.length;i+=8){const d=Math.hypot(L.pts[i][0]-F.x,L.pts[i][1]-F.z);if(d<bd){bd=d;bi=i;}}
+  if(bd>R*CH*0.8)return false;
+  const s=clamp(L.cum[bi]+(R0()-0.5)*2*R*CH,20,L.L-80),lo=linkE(L,s)>=1&&R0()<0.3?HW_LANE2:0,p=linkPt(L,s,lo,{}),dist=Math.hypot(p.x-F.x,p.z-F.z);
+  if(dist<(init?25:80)||dist>R*CH)return false;
+  const near=o=>Math.hypot(o.obj.position.x-p.x,o.obj.position.z-p.z)<14;
+  if(traffic.some(o=>o!==c&&near(o))||freeCars.some(near)||Math.hypot(player.x-p.x,player.z-p.z)<14)return false;
+  if(!c){c=makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}
+  Object.assign(c,{mode:'road',node:L.A,d:L.d,s,cruise:8+R0()*4,v:15,stuck:0,ignore:0,lo,loT:lo,lov:0,held:0,link:L});chooseNext(c);tPose(c);return true;}
 // is the oncoming lane free from just behind this car to len metres ahead of it?
 function oncomingClear(c,len){
   const q=c.obj.position,[dx,dz]=c.d,ox=q.x+dz*6,oz=q.z-dx*6;  // the spot beside us in the oncoming lane
@@ -148,9 +160,10 @@ function oncomingClear(c,len){
 const _hlc={x:0,z:0};
 function hwLaneClear(c,lo,back,ahead){
   const q=c.obj.position,pc=player.car,others=[];
-  for(const o of traffic)if(o!==c&&Math.abs(o.obj.position.x-q.x)<ahead+20&&Math.abs(o.obj.position.z-q.z)<ahead+20)others.push(o.obj.position);
-  for(const o of freeCars)if(Math.abs(o.obj.position.x-q.x)<ahead+20&&Math.abs(o.obj.position.z-q.z)<ahead+20)others.push(o.obj.position);
-  if(pc)others.push(pc.obj.position);else if(player.y<3&&!player.bus)others.push(player);
+  const by=o=>Math.abs(o.x-q.x)<ahead+20&&Math.abs(o.z-q.z)<ahead+20&&Math.abs(o.y-q.y)<3;  // (nearby, and not on the road under a bridge)
+  for(const o of traffic)if(o!==c&&by(o.obj.position))others.push(o.obj.position);
+  for(const o of freeCars)if(by(o.obj.position))others.push(o.obj.position);
+  if(pc?by(pc.obj.position):by(player)&&!player.bus)others.push(pc?pc.obj.position:player);
   for(let a=-back;a<=ahead;a+=3){linkPt(c.link,c.s+a,lo,_hlc);for(const o of others)if(Math.hypot(o.x-_hlc.x,o.z-_hlc.z)<2.6)return false;}
   return true;
 }
@@ -182,9 +195,9 @@ function updateTraffic(dt,F){
     // of our front bumper. Traffic never drives through traffic, except a car stuck inside a junction behind other
     // traffic (gridlock, once we've been stuck 3.5 s). A car held up by you or a parked car is never driven through.
     const near=_near;near.length=0;const rr=c.link?46:22,close=o=>Math.abs(o.obj.position.x-q.x)<rr&&Math.abs(o.obj.position.z-q.z)<rr;
-    if(pc)near.push('you',pc);else if(player.y<3&&!player.inside&&!player.deck&&!player.bus&&!player.wheel)near.push('you',null);  // (not you up on a platform or roof, or on a bus)
-    for(const o of freeCars)if(close(o))near.push('parked',o);
-    for(const o of traffic)if(o!==c&&close(o)&&(c.ignore<=0||o.mode!=='turn'||o.bk!=='car'))near.push(o.bus&&o.bus.at?'bus':o,o);  // (a bus at a stop can be overtaken)
+    if(pc){if(Math.abs(pc.obj.position.y-q.y)<3)near.push('you',pc);}else if(Math.abs(player.y-q.y)<3&&!player.inside&&!player.deck&&!player.bus&&!player.wheel)near.push('you',null);  // (not you up on a platform or roof, or on a bus)
+    for(const o of freeCars)if(close(o)&&Math.abs(o.obj.position.y-q.y)<3)near.push('parked',o);  // (not a car on a bridge above, or below)
+    for(const o of traffic)if(o!==c&&close(o)&&Math.abs(o.obj.position.y-q.y)<3&&(c.ignore<=0||o.mode!=='turn'||o.bk!=='car'))near.push(o.bus&&o.bus.at?'bus':o,o);  // (a bus at a stop can be overtaken)
     const ppl=_ppl;ppl.length=0;for(const g of _cross)if(Math.abs(g.x-q.x)<22&&Math.abs(g.z-q.z)<22)ppl.push(g);
     let [gap,blocker,hitObj]=firstHit(c,near,ppl);
     // something standing in the junction ahead (you, your car, a car left there): try another way through it

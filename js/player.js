@@ -19,7 +19,7 @@ function walk(dt,inp){
   p.man.g.position.set(p.x,p.y,p.z);p.man.g.rotation.y=p.h;animPerson(p.man,p.y>gy+0.05?0:moved,dt);
 }
 function carCollide(c){
-  const pos=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),boxes=gatherBoxes(pos.x,pos.z),cars=nearCars(pos.x,pos.z,8);let tx=0,tz=0;
+  const pos=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),boxes=gatherBoxes(pos.x,pos.z),cars=nearCars(pos.x,pos.z,8).filter(o=>Math.abs(o.obj.position.y-pos.y)<3);let tx=0,tz=0;
   const e=c.T.hl-0.8,rad=c.T.hw+0.05;  // three circles along the car's length
   for(const o of [-e,0,e]){const t={x:pos.x+s*o,z:pos.z+co*o},bx=t.x,bz=t.z;
     pushBoxes(t,rad,boxes,pos.y);for(const oc of cars)pushCarOBB(t,rad,oc);
@@ -49,7 +49,7 @@ function drive(dt,inp){
   layTyreMarks(c,Math.abs(c.vl)>2.5||(hb&&sp>6));
   // suspension: the wheels follow the ground at once and the body lags on springs, so kerbs make it bob;
   // the nose lifts when you accelerate and dips when you brake, and the body leans in turns
-  const g=groundY(pos.x,pos.z);c.sy-=g-pos.y;pos.y=g;c.obj.rotation.y=c.h;
+  const g=groundY(pos.x,pos.z,pos.y,true);c.sy-=g-pos.y;pos.y=g;c.obj.rotation.y=c.h;
   c.svy+=(-160*c.sy-10*c.svy)*dt;c.sy=clamp(c.sy+c.svy*dt,-0.25,0.25);
   const pitch=clamp((c.v-v0)/Math.max(dt,1e-4)*0.004,-0.06,0.045);
   c.pw+=(-90*(c.pa-pitch)-9*c.pw)*dt;c.pa+=c.pw*dt;
@@ -79,7 +79,7 @@ function interact(){
       const blocked=gatherBoxes(t.x,t.z).some(b=>t.x>b[0]-0.4&&t.x<b[2]+0.4&&t.z>b[1]-0.4&&t.z<b[3]+0.4);
       if(!blocked||side===1){p.x=t.x;p.z=t.z;break;}}
     c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);c.src='free';freeCars.push(c);
-    carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
+    carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z,c.obj.position.y);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
   let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
   if(!best)return;carThud(0.12);if(best.bus)takeBus(best);  // (a bus leaves its line: js/bus.js)
   detach(best);p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;

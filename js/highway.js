@@ -1,42 +1,58 @@
 /* ---------- highways: winding roads between the cities ---------- */
-// A highway is a chain of junctions on the road grid (nodes): where it leaves one city, one on each east-west
-// country road it crosses, and where it enters the next city. Between two of them it doesn't follow the grid but
-// winds through the fields as a link (HW_LINKS): a curve, both ways, that traffic drives like a street (js/cars.js:
-// c.link). Each link leaves and arrives heading straight along the grid (north or south), so the junctions at its ends
-// work as usual, and it stays between two north-south country roads (columns x0..x1), so it never crosses another
-// road. It's a dual carriageway: two lanes each way (HW_LANE, the inner one HW_LANE2 nearer the middle) either side
-// of a grass median with a concrete barrier, 21 m across in all. Near each junction it narrows (hwE: 0 at the
-// junction, 1 at full width from HW_T in) to an ordinary 12 m street with one lane each way, so the junctions work
-// as usual. It's drawn by the blocks it crosses (drawHighways) on top of their grass, with a short (1.2 m) ramp down
-// onto the street at each end. Countryside blocks keep their fields, trees and hedges off it.
+// A highway runs from a junction on one city's edge to one on the next city's (the first and last of its nodes).
+// It doesn't follow the grid but winds through the fields as one link (HW_LINKS): a curve, both ways, that traffic
+// drives like a street (js/cars.js: c.link). The nodes between are where it crosses the east-west country roads: it
+// goes over each on a bridge (no junction), heading straight along the grid there. Between them it stays between two
+// north-south country roads (columns x0..x1), so it never meets another road. Each stretch is an S-shaped glide from
+// one crossing's x to the next plus a few waves, all flat at both ends. It's a dual carriageway: two lanes each way
+// (HW_LANE, the inner one HW_LANE2 nearer the middle) either side of a grass median with a concrete barrier, 21 m
+// across in all. Near each end it narrows (hwE: 0 at the junction, 1 at full width from HW_T in) to an ordinary 12 m
+// street with one lane each way, so the junctions there work as usual. It's drawn by the blocks it crosses
+// (drawHighways) on top of their grass, with a short (1.2 m) ramp down onto the street at each end.
+// Bridges: at each crossing the road rises HW_LIFT on an embankment (grass slopes, 1 : HW_SLOPE) to a deck over
+// the country road (HW_DECK either side of it), with abutment walls, parapets and guard rails; the lift eases in and
+// out (a cosine) over up to HW_RAMP metres. Countryside blocks keep their fields, trees and hedges off its footprint.
 const HIGHWAYS=[{name:'Kingsford Road',x0:14,x1:21,nodes:[[17,-30],[16,-32],[18,-39],[16,-46],[18,-53],[17,-60],[19,-67],[16,-74],[18,-81],[17,-83]]}];
 const HW_W=6,HW_Y=0.2,HW_TOP=HW_Y+0.07;  // half width at a junction; the grass it lies on, and its surface (7 cm up, so it never flickers against the grass)
 const HW_FULL=10.5,HW_MED=2,HW_LANE=7.75,HW_LANE2=3.5,HW_T=55;  // full half width, half the median, the outer lane's centre (from the middle), how far in the inner lane is, where full width starts
+const HW_LIFT=5.6,HW_DECK=8.6,HW_FLAT=16,HW_RAMP=170,HW_SLOPE=1.6;  // a bridge: rise (5 m clear under the deck), the deck either side of the road below, level either side, ramp, embankment slope
 const hwE=d=>{const t=clamp((d-10)/45,0,1);return t*t*(3-2*t);};  // how wide (0..1) d metres from the nearest junction
 const hwHalf=e=>HW_W+(HW_FULL-HW_W)*e;
 const linkE=(L,s)=>hwE(Math.min(s,L.L-s));
-const HW_LINKS=new Map(),HW_BLOCKS=new Map();  // 'nx,nz,dx,dz' -> a link; 'cx,cz' -> the centre lines crossing that block
+const HW_LINKS=new Map(),HW_BLOCKS=new Map();  // 'nx,nz,dx,dz' -> a link; 'cx,cz' -> [{w: a highway's draw line, i0, i1: the points near that block}]
 const hwKey=(n,d)=>n[0]+','+n[1]+','+d[0]+','+d[1];
 const linkAt=(node,d)=>HW_LINKS.get(hwKey(node,d));
 function setupHighways(){
-  for(const H of HIGHWAYS){const r=rng(hash2(H.x0*31+7,H.nodes[0][1]*17-3));
+  for(const H of HIGHWAYS){const r=rng(hash2(H.x0*31+7,H.nodes[0][1]*17-3)),pts=[],cross=[];
     for(let i=0;i+1<H.nodes.length;i++){
       const A=H.nodes[i],B=H.nodes[i+1],dz=Math.sign(B[1]-A[1]),ax=A[0]*CH,az=A[1]*CH,bx=B[0]*CH,bz=B[1]*CH;
-      // the line, as x along z: an S-shaped glide from one junction's x to the other's (smoothstep), plus a few gentle
-      // waves sin(k pi t) sin(pi t). Every part is flat at both ends, so the road leaves and meets each street square
-      // on, and it can never loop back on itself. Waves are scaled down until it stays inside its columns.
+      // the stretch, as x along z: an S-shaped glide from one node's x to the other's (smoothstep), plus a few gentle
+      // waves sin(k pi t) sin(pi t). Every part is flat at both ends, so the road crosses each country road (and meets
+      // each end junction) square on, and it can never loop back on itself. Waves shrink until it stays inside its columns.
       const z0=az+dz*6,z1=bz-dz*6,len=Math.abs(z1-z0),m=Math.max(0,Math.round((len-200)/150)),amp=[];
       for(let k=1;k<=m;k++)amp.push((r()-0.5)*2*Math.min(80,len/(5*k)));
-      const lo=H.x0*CH+24,hi=H.x1*CH-24;let pts,f=1;
-      do{pts=[];for(let i=0,n=Math.ceil(len/2);i<=n;i++){const t=i/n,e=t*t*(3-2*t);let x=ax+(bx-ax)*e;
-          amp.forEach((a,k)=>{x+=a*f*Math.sin((k+1)*Math.PI*t)*Math.sin(Math.PI*t);});pts.push([x,z0+(z1-z0)*t]);}
-        f*=0.8;}while(f>0.05&&pts.some(([x])=>x<lo||x>hi));
-      const Lk=addLink(A,[0,dz],B,pts);addLink(B,[0,-dz],A,pts.slice().reverse());
-      // the line to draw: 2.4 m more at each end, sloping down onto the street (y: the surface's base; e: how wide)
-      const draw=[[ax,az+dz*4.8,-0.07,0],...pts.map(([x,z],i)=>[x,z,HW_Y,linkE(Lk,Lk.cum[i])]),[bx,bz-dz*4.8,-0.07,0]];
-      // every block the road (all 21 m of it, and a little more) touches: they draw it and keep things off it
-      const keys=new Set(),O=[-12,-6,0,6,12];for(const [x,z] of draw)for(const ox of O)for(const oz of O)keys.add(Math.floor((x+ox)/CH)+','+Math.floor((z+oz)/CH));
-      for(const k of keys){if(!HW_BLOCKS.has(k))HW_BLOCKS.set(k,[]);HW_BLOCKS.get(k).push(draw);}}}}
+      const lo=H.x0*CH+24,hi=H.x1*CH-24;let seg,f=1;
+      do{seg=[];for(let i=0,n=Math.ceil(len/2);i<=n;i++){const t=i/n,e=t*t*(3-2*t);let x=ax+(bx-ax)*e;
+          amp.forEach((a,k)=>{x+=a*f*Math.sin((k+1)*Math.PI*t)*Math.sin(Math.PI*t);});seg.push([x,z0+(z1-z0)*t]);}
+        f*=0.8;}while(f>0.05&&seg.some(([x])=>x<lo||x>hi));
+      if(i>0){for(let j=-4;j<=4;j+=2)pts.push([ax,az+dz*j]);cross.push(pts.length-3);}  // straight over the country road (j = 0: the crossing)
+      pts.push(...seg);}
+    const A=H.nodes[0],B=H.nodes[H.nodes.length-1],dz=Math.sign(B[1]-A[1]);
+    const Lk=addLink(A,[0,dz],B,pts),cum=Lk.cum,L=Lk.L;
+    // how high the road is along it: a bridge at each crossing, its ramps as long as there's room (to the next, or the end)
+    const sc=cross.map(i=>cum[i]),lift=cum.map(s=>{let y=0;
+      sc.forEach((c,j)=>{const room=Math.min(HW_RAMP,(j?(c-sc[j-1])/2:c-12)-HW_FLAT,(j<sc.length-1?(sc[j+1]-c)/2:L-c-12)-HW_FLAT),d=Math.abs(s-c);
+        y=Math.max(y,d<HW_FLAT?HW_LIFT:d<HW_FLAT+room?HW_LIFT*(1+Math.cos(Math.PI*(d-HW_FLAT)/room))/2:0);});return y;});
+    const deck=cum.map(s=>sc.some(c=>Math.abs(s-c)<HW_DECK));
+    Lk.lift=lift;addLink(B,[0,-dz],A,pts.slice().reverse()).lift=lift.slice().reverse();
+    // the line to draw: [x, z, base y (the surface is 7 cm above), width 0..1, lift, on a bridge deck], with 2.4 m
+    // more at each end sloping down onto the street
+    const w=[[A[0]*CH,A[1]*CH+dz*4.8,-0.07,0,0,false],...pts.map(([x,z],i)=>[x,z,HW_Y+lift[i],linkE(Lk,cum[i]),lift[i],deck[i]]),[B[0]*CH,B[1]*CH-dz*4.8,-0.07,0,0,false]];
+    w.N=lineNormals(w);
+    // every block its footprint (road, and embankment slopes) touches: they draw it and keep things off it
+    const O=[-21,-14,-7,0,7,14,21];
+    w.forEach(([x,z],i)=>{for(const ox of O)for(const oz of O){const k=Math.floor((x+ox)/CH)+','+Math.floor((z+oz)/CH);
+      let e=HW_BLOCKS.get(k);if(!e)HW_BLOCKS.set(k,e=[]);let q=e.find(q=>q.w===w);if(!q)e.push(q={w,i0:i,i1:i});q.i0=Math.min(q.i0,i);q.i1=Math.max(q.i1,i);}});}}
 function addLink(A,d,B,pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
   const L={pts,cum,L:cum[cum.length-1],A,B,d};HW_LINKS.set(hwKey(A,d),L);return L;}
 // a point on a link s metres along it, lo metres from the outer lane's centre toward the middle (HW_LANE2: the inner
@@ -44,31 +60,64 @@ function addLink(A,d,B,pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(
 function linkPt(L,s,lo,out){const {pts,cum}=L;s=clamp(s,0,L.L);
   let a=0,b=cum.length-1;while(b-a>1){const m=(a+b)>>1;if(cum[m]<=s)a=m;else b=m;}
   const p=pts[a],q=pts[b],l=(cum[b]-cum[a])||1,t=(s-cum[a])/l,fx=(q[0]-p[0])/l,fz=(q[1]-p[1])/l,o=3+(HW_LANE-3)*linkE(L,s)-lo;
-  out.x=p[0]+(q[0]-p[0])*t-fz*o;out.z=p[1]+(q[1]-p[1])*t+fx*o;out.fx=fx;out.fz=fz;return out;}
-// how far (x, z) is outside any highway's edge in its block (negative: on it)
-function hwEdge(x,z){const L=HW_BLOCKS.get(Math.floor(x/CH)+','+Math.floor(z/CH));if(!L)return 1e9;let d=1e9;
-  for(const w of L)for(let i=0;i<w.length-1;i++){const a=w[i],b=w[i+1];
-    if(a[0]-x>12&&b[0]-x>12||x-a[0]>12&&x-b[0]>12||a[1]-z>12&&b[1]-z>12||z-a[1]>12&&z-b[1]>12)continue;
-    const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1);
-    d=Math.min(d,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)-hwHalf(a[3]+(b[3]-a[3])*t));}
-  return d;}
+  out.x=p[0]+(q[0]-p[0])*t-fz*o;out.z=p[1]+(q[1]-p[1])*t+fx*o;out.fx=fx;out.fz=fz;out.y=L.lift?L.lift[a]+(L.lift[b]-L.lift[a])*t:0;return out;}
+// the highway nearest (x, z) in its block: [distance from its centre line, half width, lift, on a deck, base y], or null
+const _hw=[0,0,0,false,0];
+function hwAt(x,z){const L=HW_BLOCKS.get(Math.floor(x/CH)+','+Math.floor(z/CH));if(!L)return null;let best=1e9;
+  for(const {w,i0,i1} of L)for(let i=Math.max(0,i0-1);i<Math.min(i1+1,w.length-1);i++){const a=w[i],b=w[i+1];
+    if(a[0]-x>25&&b[0]-x>25||x-a[0]>25&&x-b[0]>25||a[1]-z>25&&b[1]-z>25||z-a[1]>25&&z-b[1]>25)continue;
+    const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1),d=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);
+    if(d<best){best=d;_hw[0]=d;_hw[1]=hwHalf(a[3]+(b[3]-a[3])*t);_hw[2]=a[4]+(b[4]-a[4])*t;_hw[3]=a[5]&&b[5];_hw[4]=a[2]+(b[2]-a[2])*t;}}
+  return best<1e9?_hw:null;}
+const hwFoot=(w,lift,deck)=>deck?w+0.8:lift>0.01?w+0.3+HW_SLOPE*lift:w;  // how far out the footprint reaches
+// how far (x, z) is outside any highway's footprint (the road and its embankment) in its block; negative: on it
+function hwEdge(x,z){const h=hwAt(x,z);return h?h[0]-hwFoot(h[1],h[2],h[3]):1e9;}
+// the height of the highway's surface (or its embankment's slope) at (x, z), or null if it isn't there
+function hwGround(x,z){const h=hwAt(x,z);if(!h)return null;const [d,w,lift,deck,y]=h;
+  if(d<=w+(deck?0.8:0))return y+0.07;if(deck||d>=hwFoot(w,lift,false))return null;
+  return Math.max(HW_Y,y+0.07-(d-w)/HW_SLOPE);}
 // the highways' stretches in block k: both carriageways, the median with its barrier, white edge lines outside,
-// yellow ones along the median (a double yellow line where it narrows to a street) and dashes between the lanes
+// yellow ones along the median (a double yellow line where it narrows to a street) and dashes between the lanes; on a
+// bridge, the embankment's slopes and an abutment wall where it ends, then the deck (concrete sides and underside,
+// parapets), and guard rails along the raised road
 function drawHighways(k,cx,cz){
   const L=HW_BLOCKS.get(cx+','+cz);if(!L)return;const {P}=k;
-  for(const w of L){const C=w.map(([x,z,y])=>[x-k.ox,z-k.oz,y]),N=lineNormals(C),E=w.map(p=>p[3]),W=i=>hwHalf(E[i]),M=i=>HW_MED*E[i];
-    // every piece that reaches into this block, even one mostly in the next: then the block's road always lies on its
-    // own grass, never under the neighbour's (where the two blocks overlap, both draw the same piece in the same place)
-    const m=HW_FULL+0.5,own=i=>Math.max(C[i][0],C[i+1][0])+m>-HALF&&Math.min(C[i][0],C[i+1][0])-m<HALF&&Math.max(C[i][1],C[i+1][1])+m>-HALF&&Math.min(C[i][1],C[i+1][1])-m<HALF;
-    const lo=y=>y-0.05,top=y=>y+0.07,paint=y=>y+0.1,flat=i=>own(i)&&C[i][2]>0&&C[i+1][2]>0,neg=f=>i=>-f(i);  // (y: the grass it lies on)
-    lineStrip(P,C,N,M,W,lo,top,0x3b3e45,own);lineStrip(P,C,N,neg(W),neg(M),lo,top,0x3b3e45,own);  // the carriageways
-    lineStrip(P,C,N,neg(M),M,lo,top,0x5f9446,i=>own(i)&&E[i]+E[i+1]>0.02);  // the median's grass
-    const bar=i=>own(i)&&E[i]>0.6&&E[i+1]>0.6;lineStrip(P,C,N,-0.2,0.2,top,y=>y+0.85,0xbdb9b0,bar);  // and its concrete barrier
-    for(let i=0;i<C.length-1;i++)if(bar(i)){const [ax,az]=C[i],[bx,bz]=C[i+1],mx=(ax+bx)/2,mz=(az+bz)/2;
-      if(Math.abs(mx)<HALF&&Math.abs(mz)<HALF)solid(k,mx,mz,Math.abs(bx-ax)/2+0.2,Math.abs(bz-az)/2+0.2,1.05);}
+  for(const {w,i0,i1} of L){const a=Math.max(0,i0-2),b=Math.min(w.length-1,i1+2),S=w.slice(a,b+1);
+    const C=S.map(([x,z,y])=>[x-k.ox,z-k.oz,y]),N=w.N.slice(a,b+1),E=S.map(p=>p[3]),H=S.map(p=>p[4]),D=S.map(p=>p[5]),W=i=>hwHalf(E[i]),M=i=>HW_MED*E[i];
+    // every piece whose footprint reaches into this block, even one mostly in the next: then the block's road always
+    // lies on its own grass, never under the neighbour's (where two blocks overlap, both draw the same piece in the same place)
+    const own=i=>{const m=hwFoot(HW_FULL,Math.max(H[i],H[i+1]),false)+0.5;return Math.max(C[i][0],C[i+1][0])+m>-HALF&&Math.min(C[i][0],C[i+1][0])-m<HALF&&Math.max(C[i][1],C[i+1][1])+m>-HALF&&Math.min(C[i][1],C[i+1][1])-m<HALF;};
+    const lo=y=>y-0.05,top=y=>y+0.07,paint=y=>y+0.1,flat=i=>own(i)&&C[i][2]>0&&C[i+1][2]>0,neg=f=>i=>-f(i);  // (y: the base it lies on)
+    const dk=i=>D[i]&&D[i+1],road=i=>own(i)&&!dk(i),onDeck=i=>own(i)&&dk(i);
+    lineStrip(P,C,N,M,W,lo,top,0x3b3e45,road);lineStrip(P,C,N,neg(W),neg(M),lo,top,0x3b3e45,road);  // the carriageways
+    lineStrip(P,C,N,neg(M),M,lo,top,0x5f9446,i=>road(i)&&E[i]+E[i+1]>0.02);  // the median's grass
+    // a bridge deck: asphalt right across (the median paved over), concrete fascias down its sides, its underside
+    lineStrip(P,C,N,i=>-W(i)-0.7,i=>W(i)+0.7,y=>y-0.75,top,0x3b3e45,onDeck,()=>true);
+    for(const s of [-1,1])lineStrip(P,C,N,i=>s>0?W(i)+0.7:-W(i)-0.8,i=>s>0?W(i)+0.8:-W(i)-0.7,y=>y-0.8,y=>y+1.0,0xc9c4ba,onDeck,()=>true);
+    for(const s of [-1,1])lineStrip(P,C,N,i=>s>0?W(i)+0.25:-W(i)-0.7,i=>s>0?W(i)+0.7:-W(i)-0.25,top,y=>y+1.0,0xc9c4ba,onDeck);  // parapets
+    // the embankment: a grass slope down each side, and an abutment wall facing the road below where it meets a deck
+    for(let i=0;i<C.length-1;i++){if(!road(i)||H[i]<0.01&&H[i+1]<0.01)continue;
+      for(const s of [-1,1]){const at=(j,o,y)=>[C[j][0]+N[j][0]*o*s,y,C[j][1]+N[j][1]*o*s];
+        slopeQuad(P,[at(i,W(i),C[i][2]+0.07),at(i+1,W(i+1),C[i+1][2]+0.07),at(i+1,W(i+1)+0.3+HW_SLOPE*H[i+1],HW_Y),at(i,W(i)+0.3+HW_SLOPE*H[i],HW_Y)],0x5f9a45);}}
+    for(let i=1;i<C.length-1;i++){if(!D[i]||D[i-1]===D[i+1])continue;  // the first point of a deck
+      const n=D[i-1]?i-1:i+1,tx=C[n][0]-C[i][0],tz=C[n][1]-C[i][1],tl=Math.hypot(tx,tz)||1,fx=tx/tl,fz=tz/tl;  // facing the deck
+      const ox=-fz,oz=fx,y=C[i][2]+0.07,wf=W(i)+0.3+HW_SLOPE*H[i],wt=W(i)+0.8,cx0=C[i][0],cz0=C[i][1],q=(o,yy)=>[cx0+ox*o,yy,cz0+oz*o];
+      vQuad(P,[q(-wf,0),q(wf,0),q(wt,y+1),q(-wt,y+1)],[fx,0,fz],0xb9b4aa);
+      if(Math.abs(cx0)<HALF&&Math.abs(cz0)<HALF)solidUp(k,cx0,cz0,Math.abs(ox)*wf+0.6,Math.abs(oz)*wf+0.6,y-0.5,0);}
+    // the median's barrier, and guard rails along the raised road (solid only at the road's height)
+    const bar=i=>own(i)&&E[i]>0.6&&E[i+1]>0.6;lineStrip(P,C,N,-0.2,0.2,top,y=>y+0.85,0xbdb9b0,bar);
+    const rail=i=>road(i)&&H[i]>1&&H[i+1]>1;
+    for(const s of [-1,1])lineStrip(P,C,N,i=>s>0?W(i)-0.35:-W(i)+0.2,i=>s>0?W(i)-0.2:-W(i)+0.35,y=>y+0.55,y=>y+0.85,0xb8bcc2,rail);
+    for(let i=0;i<C.length-1;i++){const [ax,az,ay]=C[i],[bx,bz]=C[i+1],mx=(ax+bx)/2,mz=(az+bz)/2,y=ay+0.07;if(Math.abs(mx)>=HALF||Math.abs(mz)>=HALF)continue;
+      const box=(o,h)=>{const px=mx+N[i][0]*o,pz=mz+N[i][1]*o;solidUp(k,px,pz,Math.abs(bx-ax)/2+0.2,Math.abs(bz-az)/2+0.2,y+h,y-0.3);};
+      if(bar(i))box(0,0.85);if(rail(i)||onDeck(i))for(const s of [-1,1])box(s*(W(i)+(onDeck(i)?0.45:-0.28)),1);
+      if(rail(i)&&i%2===0)for(const s of [-1,1]){const px=ax+N[i][0]*s*(W(i)-0.28),pz=az+N[i][1]*s*(W(i)-0.28);P.box(px,y,pz,0.15,0.6,0.15,0x8a8f96);}}  // (rail posts)
     const o0=i=>W(i)-0.55-0.5*E[i],o1=i=>W(i)-0.4-0.5*E[i],y0=i=>M(i)+0.4,y1=i=>M(i)+0.55;
     lineStrip(P,C,N,o0,o1,top,paint,0xe8e8e8,flat);lineStrip(P,C,N,neg(o1),neg(o0),top,paint,0xe8e8e8,flat);
     lineStrip(P,C,N,y0,y1,top,paint,0xf2c443,flat);lineStrip(P,C,N,neg(y1),neg(y0),top,paint,0xf2c443,flat);
     const lane=HW_LANE-HW_LANE2/2;  // the line between the two lanes
-    alongLine(C.map((p,i)=>[p[0],p[1],E[i]]),9,3,(x,z,e,tx,tz)=>{if(e>0.99)for(const s of [-1,1])oBox(P,x-tz*s*lane,z+tx*s*lane,tx,tz,1.5,0.08,HW_Y+0.07,HW_Y+0.1,0xe8e8e8);},own);
-    k.hwy.push(w.map(([x,z])=>[x,z]));}}
+    alongLine(C.map((p,i)=>[p[0],p[1],E[i],p[2]]),9,3,(x,z,e,tx,tz)=>{if(e>0.99){const y=hwGround(k.ox+x,k.oz+z)??HW_TOP;for(const s of [-1,1])oBox(P,x-tz*s*lane,z+tx*s*lane,tx,tz,1.5,0.08,y,y+0.03,0xe8e8e8);}},own);
+    k.hwy.push(S.map(([x,z])=>[x,z]));}}
+// a flat face with corners v, wound to face n
+function vQuad(P,v,n,col){const [a,b,c]=v,ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],wx=c[0]-a[0],wy=c[1]-a[1],wz=c[2]-a[2];
+  if((uy*wz-uz*wy)*n[0]+(uz*wx-ux*wz)*n[1]+(ux*wy-uy*wx)*n[2]<0)v=v.slice().reverse();P.quad(v,n,col);}
