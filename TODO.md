@@ -21,6 +21,8 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 - [x] Airport, stage 5: Port Amber's airport and flights between the cities as a passenger.
 - [x] Flights on a fixed timetable (every 3 hours from each city, seven shuttles, departures boards).
 - [x] People in the terminals: check-in and ticket queues, security, shops, gates, boarding and arriving passengers.
+- [x] Airports for Kingsford, Linden and Brightwater (copies of Port Amber's) with Pocket Air flights from Pocket City, and a Where to? menu at check-in.
+- [ ] Direct flights between the regional airports (Kingsford, Linden, Brightwater, Port Amber), not only via Pocket City.
 - [ ] Buying something on board a plane; passengers in the cabin getting on with you.
 
 ## New places to visit

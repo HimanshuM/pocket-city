@@ -146,7 +146,10 @@ Each step ends with a playable game and a commit.
    line's end, and twelve round country crossroads), and eleven seaside towns. The country roads only join towns and
    cities now, and highways make a ring between the four cities (plus Kingsford Road up the middle and Midland Way
    across, with a stack interchange where they cross). Linden moved to the west coast, taking in a headland for its
-   own port later. Next: railways to Linden and Brightwater, and Linden's port.
+   own port later. Kingsford, Linden and Brightwater each got a small airport (a copy of Port Amber's, turned to fit
+   and in the city's colours), with Pocket Air flights to and from Pocket City every 6 hours: a first step toward the
+   transport network (step 5), with a destination menu at Pocket City's check-in. Next: railways to Linden and
+   Brightwater, and Linden's port.
 4. **The other two islands**, as a rough first pass from the existing generators with their own recipes.
 5. **The transport network:** choosing a destination, more flights and cruise routes, airstrips with small
    planes, small docks with ferries, a world map.
