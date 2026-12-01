@@ -34,7 +34,8 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 - [x] **The River Fleet**, from the north-east along the airport's north fence, twisting to join the Serpentine.
 - [x] **Rivermeet Castle** on the land between the Fleet and the Serpentine: walls on the embankments, gatehouse, keep, inner ward, hall, chapel, tiltyard.
 - [x] **Exploring the castle:** walkable outer and inner walls with stairs, the keep's great hall and its roof, a maze, a much bigger castle and grounds.
-- [ ] **Castle life:** people strolling and guards on the walls, horses moving, lit torches at night, a drawbridge.
+- [x] **Castle people:** visitors walking the grounds (the sights, the maze, into the keep), guards patrolling both walls, still guards, traders, archers and spectators.
+- [ ] **More castle life:** horses moving, knights jousting, lit torches at night, a drawbridge.
 - [ ] **A river through Brightwater**, and boats drifting along the rivers.
 - [ ] **Rivers under highways and railways** (bridges for them), and rivers on the other islands.
 - [ ] **Harbour with boats you can drive:** a marina, a ferry crossing back and forth, a lighthouse on a breakwater.

@@ -26,6 +26,9 @@ const castleTouch=(cx,cz)=>cx>=-14&&cx<=-8&&cz>=-21&&cz<=-14;
 function castleIn(x,z){const C=CASTLE;if(x<=C.X0||x>=C.X1||z<=C.Z0||z>=C.Z1||(x>-600&&z>-1556-0.6*(x+590)))return false;const v=riverAt(x,z);return !v||v.e>0;}
 // from (x, z), step along (dx, dz) until clear of the river by `m` metres: where a river wall's inner face is
 function castleFace(x,z,dx,dz,m=4.5){for(let t=0;t<120;t+=0.25){const v=riverAt(x+dx*t,z+dz*t);if(!v||v.e>=m)return [x+dx*t,z+dz*t];}return [x,z];}
+// clothes for the castle's people [shirt, pants, hair (0: their own)]: guards in red tabards and steel helmets
+const CASTLE_DRESS={guard:[0xb3262a,0x34363a,0x9aa0a8],archer:[0x3f6b3a,0x5a4a35,0x6b5a3a],smith:[0x4a3a2c,0x2e2a26,0]};
+const CASTLE_TUNICS=[0x7a5a3a,0x4f6b3a,0x8a3a2a,0x5a4a6a,0xa08a5a,0x3a5a7a];
 let CASTLE_ITEMS=null;
 function castleSetup(){
   if(CASTLE_ITEMS)return CASTLE_ITEMS;const I=[],C=CASTLE,S=C.STONE,D=C.DARK,OH=C.OH,IH=C.IH;
@@ -39,6 +42,8 @@ function castleSetup(){
   const walk=(x0,z0,x1,z1,y)=>I.push({ra:{x0,z0,x1,z1,y}});
   const roof=(x,y,z,sx,sy,sz,col,al)=>I.push({roof:1,x,y,z,sx,sy,sz,col,al});
   const lampAt=(x,z)=>I.push({lamp:1,x,z}),treeAt=(x,z,s=1)=>I.push({tree:1,x,z,s});
+  // a still person (feet at y, facing along fx/fz): kind picks the clothes (CASTLE_DRESS), guards hold a spear
+  const man=(x,y,z,fx,fz,kind,pose='stand')=>I.push({man:kind,x,y,z,fx,fz,pose});
   const ground=(x0,z0,x1,z1,col,h=0.05)=>box((x0+x1)/2,0.2,(z0+z1)/2,x1-x0,h,z1-z0,col);
   // stairs along x or z: across c0..c1, rising from b (y0) to t (y1); solid steps, a walkable slope
   const stairs=(ax,c0,c1,b,t,y0,y1,col=D,land=0)=>{const n=Math.max(2,Math.round((y1-y0)/0.19)),cm=(c0+c1)/2,cw=Math.abs(c1-c0);
@@ -77,7 +82,7 @@ function castleSetup(){
   const GX=-572.25,OT=4.5;
   // from the gate, out to where each river's curtain starts (1 m into it, so they join)
   const edge=s=>{let z=C.gate;for(;Math.abs(z-C.gate)<120;z+=s*0.25){const v=riverAt(GX,z);if(v&&v.e<1)break;}return z;};
-  const zs=edge(-1),zf=edge(1);
+  const zs=edge(-1),zf=edge(1);C.gateWall=[zs,zf];
   wallRun('z',zs,C.gate-12,GX,OT,OH,1);wallRun('z',C.gate+12,zf,GX,OT,OH,1);
   for(const s of [-1,1])tower(GX-2,C.gate+s*12,12,14.2,'',6);
   solid(GX-2,7.2,C.gate,12,7,12,S,'ashlar',7.2);walk(GX-8,C.gate-6,GX+4,C.gate+6,14.2);merlons('z',C.gate-6,C.gate+6,GX+3.6,14.2);
@@ -158,7 +163,7 @@ function castleSetup(){
     while(st.length){const [i,j]=st[st.length-1],nb=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>i+a>=0&&i+a<N&&j+b>=0&&j+b<N&&!seen[(j+b)*N+i+a]);
       if(!nb.length){st.pop();continue;}const [a,b]=nb[Math.floor(r()*nb.length)];
       if(a===1)E[j*N+i]=0;else if(a===-1)E[j*N+i-1]=0;else if(b===1)Sx[j*N+i]=0;else Sx[(j-1)*N+i]=0;seen[(j+b)*N+i+a]=1;st.push([i+a,j+b]);}
-    E[7*N+N-1]=0;ground(X0,Z0,X0+N*M,Z0+N*M,0x7aa85a);
+    E[7*N+N-1]=0;C.maze={N,M,X0,Z0,E,Sx};ground(X0,Z0,X0+N*M,Z0+N*M,0x7aa85a);
     const hedge=(x,z,sx,sz)=>solid(x,0.2,z,sx,2.4,sz,0x3f7a33);
     for(let i=0;i<N;i++){hedge(X0+(i+0.5)*M,Z0,M+1.2,1.2);hedge(X0,Z0+(i+0.5)*M,1.2,M+1.2);}
     for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(E[j*N+i])hedge(X0+(i+1)*M,Z0+(j+0.5)*M,1.2,M+1.2);if(Sx[j*N+i])hedge(X0+(i+0.5)*M,Z0+(j+1)*M,M+1.2,1.2);}
@@ -184,6 +189,14 @@ function castleSetup(){
   solid(-650,0.2,-1245,5,5.8,5,0xe8e0d0);roof(-650,6,-1245,5.6,2.5,5.6,C.ROOF,true);
   for(const [x,z] of [[-700,-1620],[-620,-1460],[-620,-1240],[-1000,-1500],[-990,-1300],[-980,-1150],[-700,-1140],[-860,-1560],[-760,-1480],[-950,-1460]])treeAt(x,z,1);
   for(const [x,z] of [[-1010,-1515],[-1020,-1300],[-960,-1210],[-720,-1210],[-660,-1290],[-660,-1480],[-900,-1475],[-780,-1460]])lampAt(x,z);
+  // people who stay put (the moving ones: js/castlefolk.js): guards at the gates and the keep's door, traders at
+  // their stalls, the smith, a groom, archers and soldiers at practice, a gardener, spectators on the tiltyard's stand
+  for(const s of [-1,1]){man(GX+3.2,0.2,C.gate+s*5.2,1,0,'guard');man(-840+s*5,0.2,WZ0-2.5,0,-1,'guard');man(kx+s*5.5,1.0,kz-KD/2-3,0,-1,'guard');}
+  for(let i=0;i<6;i++){const x=-720+i*14+(i&1?1.2:-1.2);man(x,0.2,-1581,0,-1,'folk');if(i!==2)man(x,0.2,-1619.5,0,1,'folk');}
+  man(-643,0.2,-1515.6,0,-1,'smith');man(-756,0.2,-1514,1,0,'folk');man(-865,0.2,-1160,1,0,'folk');
+  for(const x of [-690,-681.5,-673])man(x,0.2,-1381,0,1,'archer');
+  for(const x of [-680,-670,-660])man(x,0.2,-1442.4,0,1,'guard');
+  for(let z=-1414;z<=-1366;z+=5.4)man(-1004.2,2.8,z,-1,0,null);
   // big stand-ins for the skyline
   C.big=[[kx,kz,KW+KT,KD+KT,KTH],[-930,-1330,22,80,18],[-750,-1335,20,46,20],[-840,-1255,170,16,18],[-840,WZ0,260,6,IH],[-840,WZ1,260,6,IH],[WX0,-1340,6,220,IH],[WX1,-1340,6,220,IH],[GX,C.gate,14,40,16],[-640,-1170,9,9,20]];
   CASTLE_ITEMS=I;return I;}
@@ -196,6 +209,8 @@ function castleDraw(k,cx,cz){
     if(!mine(q.x,q.z))continue;const x=q.x-X,z=q.z-Z;
     if(q.lamp){lamp(k,x,z);continue;}
     if(q.tree){tree(k,x,z,q.s);continue;}
+    if(q.man!==undefined){const kind=q.man,y=q.y,r=rng(hash2(Math.round(q.x*7),Math.round(q.z*7)));bakePerson(P,x,y,z,q.fx,q.fz,q.pose,r,CASTLE_DRESS[kind]||(kind==='folk'?[pick(CASTLE_TUNICS,r),0x5a4a35,0]:false));
+      if(kind==='guard'){const sx=x-q.fz*0.52,sz=z+q.fx*0.52;P.box(sx,y,sz,0.08,2.5,0.08,0x6b4a2f);P.box(sx,y+2.5,sz,0.14,0.36,0.14,0xc8ccd2);}continue;}
     if(q.door){const d=door(k,x,z,q.ox,q.oz,'keep');d.roof=q.roof;continue;}
     if(q.roof){P.roof(x,q.y,z,q.sx,q.sy,q.sz,q.col,q.al,CASTLE.STONE);continue;}
     (q.glow?G:q.wall?B:P).box(x,q.y,z,q.sx,q.sy,q.sz,q.col,q.wall);}}

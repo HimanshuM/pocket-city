@@ -27,7 +27,8 @@ const clockStr=t=>{const m=Math.floor(t)%1440;return String(Math.floor(m/60)).pa
 /* still people, built into a structure's own meshes (no extra draw calls): standing, sitting (on a seat sh above
    their feet) or leaning on a rail; (x, y, z) is where their feet are, (fx, fz) the way they face (along x or z) */
 function bakePerson(gb,x,y,z,fx,fz,pose,r,crew,sh=0.45){
-  const rx=-fz,rz=fx,shirt=crew?0xf4f4f0:pick(SHIRTS,r),pants=crew?0x1d2f5a:pick(PANTS,r),skin=pick(SKINS,r),hair=pick(HAIRS,r);
+  const cc=Array.isArray(crew)?crew:null;  // (crew: true for a ship's crew, or [shirt, pants, hair] for a uniform)
+  const rx=-fz,rz=fx,shirt=cc?cc[0]:crew?0xf4f4f0:pick(SHIRTS,r),pants=cc?cc[1]:crew?0x1d2f5a:pick(PANTS,r),skin=pick(SKINS,r),hair=cc&&cc[2]?cc[2]:pick(HAIRS,r);
   const b=(px,py,pz,w,h,d,col)=>gb.box(x+px*rx+pz*fx,y+py,z+px*rz+pz*fz,fx?d:w,h,fx?w:d,col);
   const sit=pose==='sit',ty=sit?sh:0.82,lean=pose==='lean';
   if(sit)for(const s of [-1,1]){b(s*0.16,sh-0.2,0.3,0.24,0.24,0.6,pants);b(s*0.16,0,0.56,0.22,sh-0.12,0.24,pants);}
