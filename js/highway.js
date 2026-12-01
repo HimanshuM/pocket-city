@@ -52,7 +52,7 @@ const ss=t=>t*t*(3-2*t);
 // roads can keep off it except where they cross at a node (HW_NOGO); then the rest (hwFinish): bridges where a road
 // crosses, the links and slip roads, and the lines to draw.
 const HW_NOGO=new Set();  // country streets (roadKey) too near a highway for a road
-function setupHighways(){const G=HIGHWAYS.map(hwLine);setupRoads();HIGHWAYS.forEach((H,i)=>hwFinish(H,G[i]));HIGHWAYS.forEach(H=>{if(H.over)for(const n of H.sys)hwSystem(H,n);});}
+function setupHighways(){const G=HIGHWAYS.map(hwLine);setupRoads();HIGHWAYS.forEach((H,i)=>hwFinish(H,G[i]));HIGHWAYS.forEach(H=>{if(H.over)for(const n of H.sys)hwSystem(H,n);});setupHwSigns();}
 const axOf=n=>n[2]||'z';
 function hwDir(H,i){const n=H.nodes,a=axOf(n[i])==='x'?0:1,o=i<n.length-1?n[i+1][a]-n[i][a]:n[i][a]-n[i-1][a];return a?[0,Math.sign(o)]:[Math.sign(o),0];}
 function hwLine(H){const r=rng(hash2((H.x0||0)*31+7,H.nodes[0][1]*17-3)),pts=[],inner=[],isX=n=>H.exits.includes(n[1]),isS=n=>(H.sys||[]).some(m=>m[0]===n[0]&&m[1]===n[1]);
@@ -103,11 +103,13 @@ function hwFinish(H,{pts,inner}){
   const F=[],Bk=[];for(let j=0;j+1<cuts.length;j++){F.push(piece(cuts[j],cuts[j+1],false));Bk.push(piece(cuts[j],cuts[j+1],true));}
   F.forEach((P,j)=>{if(j+1<F.length)P.next=[F[j+1]];});Bk.forEach((P,j)=>{if(j>0)P.next=[Bk[j-1]];});
   F[0].A=A;Bk[Bk.length-1].A=B;F[F.length-1].B=B;Bk[0].B=A;HW_LINKS.set(hwKey(A,dA),F[0]);HW_LINKS.set(hwKey(B,neg(dB)),Bk[Bk.length-1]);
-  H._p={pts,cum,F,Bk,cuts,near,sysS};  // (for its system interchanges, built once every highway is done)
+  H._p={pts,cum,F,Bk,cuts,near,sysS,lift,E,exits:[]};  // (for its system interchanges, built once every highway is done, and its signs)
+  // its exits, for the signs (js/hwsigns.js): which way (fw: along pts), where it splits off and where it crosses (along pts), how far after the crossing traffic joins again
+  for(const X of exits){const t=hwTownNear(X.node);H._p.exits.push({fw:true,s:cum[X.kS],cross:cum[X.ci],join:HW_XS,name:t},{fw:false,s:cum[X.kN],cross:cum[X.ci],join:HW_XS,name:t});}
   // the line to draw: [x, z, base y (the surface is 7 cm above), width 0..1, lift, on a bridge deck], with 2.4 m
   // more at each end sloping down onto the street
   const w=[[A[0]*CH+dA[0]*4.8,A[1]*CH+dA[1]*4.8,-0.07,0,0,false],...pts.map(([x,z],i)=>[x,z,HW_Y+lift[i],E[i],lift[i],deck[i]]),[B[0]*CH-dB[0]*4.8,B[1]*CH-dB[1]*4.8,-0.07,0,0,false]];
-  hwRegister(w,HW_FULL,25);
+  hwRegister(w,HW_FULL,25);H._p.w=w;
   // the slip roads (on highways running along z): off before the bridge and on after it, on the right of each
   // carriageway, to junctions on the country road one block either side (sR: which side is right going along pts).
   // Off one lane's width (a) from the highway's middle, gliding out (smoothstep) to the junction's lane, arriving
@@ -165,6 +167,7 @@ function hwClearOf(x,z,self,m){let ok=true;hwEach(x,z,(d,w,lift,deck,y,line)=>{i
 // bridge, the embankment's slopes and an abutment wall where it ends, then the deck (concrete sides and underside,
 // parapets), and guard rails along the raised road
 function drawHighways(k,cx,cz){
+  drawHwSigns(k,cx,cz);  // (js/hwsigns.js)
   const L=HW_BLOCKS.get(cx+','+cz);if(!L)return;const {P}=k;
   for(const {w,i0,i1} of L){const a=Math.max(0,i0-2),b=Math.min(w.length-1,i1+2),S=w.slice(a,b+1);
     if(w.fly){drawFly(k,S,w.N.slice(a,b+1),w);continue;}if(w.ramp){drawSlip(k,S,w.N.slice(a,b+1));continue;}
@@ -246,6 +249,7 @@ function hwSystem(H1,n){
     const clear=P.map(p=>nearA(p)>HW_FULL+HW_RW+1),i0=Math.max(0,clear.indexOf(true)),i1=Math.min(P.length-1,clear.lastIndexOf(true));
     const cum=cumOf(P),c0=cum[i0],c1=cum[i1],R=21*lv,lift=cum.map(c=>lv?lv*ss(clamp((c-c0)/R,0,1))*ss(clamp((c1-c)/R,0,1)):0),z=P.map(()=>0);
     const Lk=mkLink(P,lift,z,z,b);Lk.ramp='on';Lk.fly=!right;from.next.push(Lk);Lk.next=[to];
+    const PA=A.H._p;PA.exits.push({fw:A.fw,s:PA.cum[cutAt(A,-D0)],cross:PA.sysS.get(key),join:SYS_FLY,name:hwDest(B.H,B.fw)});  // (for the signs: the city that way)
     const rw=P.map((p,i)=>[p[0],p[1],HW_Y+lift[i],0,lift[i],lift[i]>0.3,lift[i]>0.3?1e9:nearA(p)]);rw.ramp=true;rw.fly=!right;hwRegister(rw,HW_RW*2,8);}}
 // a stretch of flyover: one lane on a deck (its underside, concrete sides and parapets) on pillars, with walls down to
 // the ground where it's low; at ground level at its ends, cut back where it meets a highway like a slip road
