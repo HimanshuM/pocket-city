@@ -235,8 +235,8 @@ function makeChunk(cx,cz){
   else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=cityHt(ox,oz);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
-  if(land&&cx===NS_CX&&cz<YARD.z0)nsBlock(k);  // the north-south line over this block's west street
-  if(land&&cz===RAIL_CZ&&bendRow(cx)===null&&!yd){if(rampCol(cx))railCurve(k);else railBlock(k,isStation(cx));}  // the railway viaduct along this block's north street (js/rail.js)
+  if(land&&cx===NS_CX&&cz<YARD.z0&&cz>=NS_N_ROW)nsBlock(k,cz);  // the north-south line over this block's west street
+  if(land&&ewOn(cx)&&cz===RAIL_CZ&&bendRow(cx)===null&&!yd){if(rampCol(cx))railCurve(k);else railBlock(k,isStation(cx),cx);}  // the railway viaduct along this block's north street (js/rail.js)
   drawBusStops(k,cx,cz);  // (js/bus.js)
   if(!coast&&!pw&&!yd)for(const sx of [-1,1])for(const sz of [-1,1]){lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);

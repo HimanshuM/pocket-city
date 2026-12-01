@@ -13,9 +13,14 @@ const TRAIN_V=22,TRAIN_CARS=4,CAR_L=14,CAR_GAP=0.7;
 // stations: one every STATION_EVERY blocks along the line, each with a name (the one by the town square is Pocket Central)
 const STATION_EVERY=7,PLAT_Y=9.3,PLAT_HALF=32,BRIDGE_Y=14.6;
 const STATION_NAMES=['Pocket Central','Harbour Road','Lighthouse','Seaview','Old Mill','Park Lane',"Fisher's Wharf",'Eastgate','Westfield','Northbank'];
-const isStation=cx=>((cx%STATION_EVERY)+STATION_EVERY)%STATION_EVERY===0;
+// The lines end before the island's coasts, at a terminus station in the last block (EW_W_CX, EW_E_CX; the north-south
+// line's NS_N_ROW). Its track stops at buffers 6 m before the block edge (EW_W_X, EW_E_X, NS_N_Z), and a crossover in
+// the next block lets a train that has turned back cross to the other track (TERMINI).
+const EW_W_CX=-91,EW_E_CX=98,EW_W_X=(EW_W_CX+0.5)*CH-33.5,EW_E_X=(EW_E_CX+0.5)*CH+33.5;
+const ewOn=cx=>cx>=EW_W_CX&&cx<=EW_E_CX;  // is the main line in this column?
+const isStation=cx=>ewOn(cx)&&((cx%STATION_EVERY)+STATION_EVERY)%STATION_EVERY===0;
 const stationX=cx=>cx===JUNCTION_CX?JUNCTION_X:(cx+0.5)*CH;  // the middle of its platforms (Harbour Junction's are in the yard)
-const stationName=cx=>{if(cx===JUNCTION_CX)return 'Harbour Junction';const n=STATION_NAMES.length,i=Math.round(cx/STATION_EVERY);return STATION_NAMES[((i%n)+n)%n];};
+const stationName=cx=>{if(cx===JUNCTION_CX)return 'Harbour Junction';if(cx===EW_W_CX)return 'Westcliff';if(cx===EW_E_CX)return 'East Point';const n=STATION_NAMES.length,i=Math.round(cx/STATION_EVERY);return STATION_NAMES[((i%n)+n)%n];};
 
 // the bends: between station n*S and the next one the line may swing D metres north (-) or south (+) and back, as
 // one smooth wave over the 6 blocks in between (a curve radius of about 150 m at its tightest). Never across a
@@ -24,7 +29,8 @@ const BEND_L=(STATION_EVERY-1)*CH,_bends=new Map();
 function bendOf(n){
   if(_bends.has(n))return _bends.get(n);
   let D=n===0?-CH:n===-1?CH:0;
-  if(n!==0&&n!==-1){const v=rng(hash2(n*7+3,5151))();D=v<0.4?-CH:v<0.7?CH:0;}
+  if(n*STATION_EVERY<=EW_W_CX||(n+1)*STATION_EVERY>=EW_E_CX)D=0;  // (straight into the termini, for their crossovers)
+  else if(n!==0&&n!==-1){const v=rng(hash2(n*7+3,5151))();D=v<0.4?-CH:v<0.7?CH:0;}
   const row=D<0?RAIL_CZ-1:RAIL_CZ;
   if(D)for(let c=n*STATION_EVERY+1;c<(n+1)*STATION_EVERY;c++)if(CUSTOM[c+','+row]||parkwayAt(c,row)||yardCol(c)||isStation(c)&&row===RAIL_CZ)D=0;
   _bends.set(n,D);return D;
@@ -42,18 +48,27 @@ function trackAt(x,dir,out){const s=railSlope(x),l=Math.sqrt(1+s*s);out[0]=x-dir
 
 // this block's stretch of viaduct (k is a block in row RAIL_CZ; the street's centre line is its local z = -HALF).
 // At a station the edge walls leave room for the platforms, and the crossheads are wider to carry them.
-function railBlock(k,station){
-  const {P}=k,z=-HALF,CON=0xa8a49a;
-  P.box(0,7.4,z,CH,0.8,8.2,CON);downQuad(P,-HALF,z-4.1,HALF,z+4.1,7.4,0x8a867d);  // the deck (and its underside)
+function railBlock(k,station,cx){
+  const {P}=k,z=-HALF,CON=0xa8a49a,end=cx===EW_E_CX?1:cx===EW_W_CX?-1:0,a=end<0?-34:-HALF,b=end>0?34:HALF,m=(a+b)/2,w=b-a;  // (a terminus: the deck stops short of the junction)
+  P.box(m,7.4,z,w,0.8,8.2,CON);downQuad(P,a,z-4.1,b,z+4.1,7.4,0x8a867d);  // the deck (and its underside)
   for(const s of [-1,1]){
-    for(const [x,l] of station?[[-36,8],[36,8]]:[[0,CH]]){P.box(x,DECK_TOP,z+s*3.95,l,0.9,0.2,0xb8b2a6);P.box(x,DECK_TOP+0.9,z+s*3.95,l,0.08,0.3,0x8a867d);}  // walls along the edges
-    const tz=z+s*TRACK;P.box(0,DECK_TOP,tz,CH,0.15,3,0x6b655c);  // ballast
-    for(let x=-HALF+0.8;x<HALF;x+=1.6)P.box(x,DECK_TOP+0.15,tz,0.26,0.08,2.4,0x5a4a3a);  // sleepers
-    for(const g of [-0.72,0.72])P.box(0,DECK_TOP+0.23,tz+g,CH,0.14,0.08,0x9aa1aa);}  // rails
+    for(const [x,l] of station?[[-36,8],[36,8]].filter(([x])=>x*end<=0):[[0,CH]]){P.box(x,DECK_TOP,z+s*3.95,l,0.9,0.2,0xb8b2a6);P.box(x,DECK_TOP+0.9,z+s*3.95,l,0.08,0.3,0x8a867d);}  // walls along the edges
+    const tz=z+s*TRACK;P.box(m,DECK_TOP,tz,w,0.15,3,0x6b655c);  // ballast
+    for(let x=-HALF+0.8;x<HALF;x+=1.6)if(x>a&&x<b)P.box(x,DECK_TOP+0.15,tz,0.26,0.08,2.4,0x5a4a3a);  // sleepers
+    for(const g of [-0.72,0.72])P.box(m,DECK_TOP+0.23,tz+g,w,0.14,0.08,0x9aa1aa);}  // rails
+  if(end)railEnd(k,end*33.6,z,end,1);
+  for(const T of TERMINI)if(T.ew&&T.xo[0]===cx)drawTrack(P,T.xo[1].map(([x,zz])=>[x-k.ox,zz-k.oz,DECK_TOP+0.01]));  // a crossover
   // pillars on the centre line, mid-block (the junctions at the block corners stay clear), with a crosshead on top
   for(const x of [-24,-8,8,24]){P.box(x,0,z,1.2,6.6,1.2,CON);P.box(x,6.6,z,1.6,0.8,station?15.4:7.4,CON);solid(k,x,z,0.6,0.6,7.4);}
 }
 
+// the end of a line: buffer stops on both tracks (red lamps facing back up the line) and the deck's end wall, at
+// local (x, z); s: the way the line ends (+1 toward +x, or +z when alongZ is 0)
+function railEnd(k,x,z,s,alongX){const {P,G}=k,at=(a,b)=>alongX?[x+a*s,z+b]:[x+b,z+a*s];
+  {const [ex,ez]=at(0.6,0);P.box(ex,7.4,ez,alongX?0.6:8.2,2.4,alongX?8.2:0.6,0xb8b2a6);}
+  for(const t of [-TRACK,TRACK]){const [bx,bz]=at(-0.4,t),[lx,lz]=at(-0.95,t);
+    P.box(bx,DECK_TOP+0.15,bz,alongX?1:2.4,0.9,alongX?2.4:1,0x6b4a2f);P.box(lx,DECK_TOP+0.55,lz,alongX?0.15:1.9,0.35,alongX?1.9:0.15,0xd8362f);
+    G.box(lx-(alongX?s*0.06:0),DECK_TOP+1.1,lz-(alongX?0:s*0.06),alongX?0.1:0.3,0.3,alongX?0.3:0.1,0xff2a1a);}}
 /* ---- drawing track along any line, at any height ---- */
 // A line is a list of local points [x, z, y] (y: the top of the bed under the track: the viaduct's deck, or the
 // ground); lineNormals gives the unit sideways direction at each point. own(i) (optional) picks which segments this
@@ -121,9 +136,10 @@ function railY(x){const [a,b,c,d]=EW_RAMPS;if(x<=a||x>=d)return DECK_TOP;if(x<b)
 // (nsStationRow), built like the main line's but turned to face the street (stationBlock with swap).
 const NS_X=720,NS_CX=9,NS_RAMP=[30,180],NS_GROUND=0.23;
 const NS_NAMES=['Market Street','Canal Row','North Park','Hilltop','Quarry Lane','Elm Cross','Mill Pond','Cathedral'];
-const nsStationRow=cz=>cz<=-4&&(((-4-cz)%STATION_EVERY)===0);
+const NS_N_ROW=-144,NS_N_Z=NS_N_ROW*CH+6;  // its north end: a terminus in row NS_N_ROW, buffers at z NS_N_Z
+const nsStationRow=cz=>cz<=-4&&cz>=NS_N_ROW&&(((-4-cz)%STATION_EVERY)===0);
 const nsStationZ=cz=>(cz+0.5)*CH;
-const nsStationName=cz=>cz===AIR_ROW?'Airport':NS_NAMES[Math.round((-4-cz)/STATION_EVERY)%NS_NAMES.length];
+const nsStationName=cz=>cz===AIR_ROW?'Airport':cz===NS_N_ROW?'North Cape':NS_NAMES[Math.round((-4-cz)/STATION_EVERY)%NS_NAMES.length];
 function nsY(z){const [a,b]=NS_RAMP;return z<=a?DECK_TOP:z>=b?NS_GROUND:DECK_TOP-(DECK_TOP-NS_GROUND)*easeRamp((z-a)/(b-a));}
 // pillars on the street's centre line, clear of the junctions
 const nsPillarOk=(wx,wz)=>{const mz=((wz%CH)+CH)%CH;return Math.min(mz,CH-mz)>10;};
@@ -132,7 +148,8 @@ function nsLine(k,z0,z1,own){
   const C=[];for(let z=z0;z<=z1+0.01;z+=2)C.push([NS_X-k.ox,z-k.oz,nsY(z)]);
   drawViaduct(k,C,own,nsPillarOk);const N=lineNormals(C);for(const s of [-1,1])drawTrack(k.P,offsetLine(C,N,s*TRACK),own);
 }
-const nsBlock=k=>nsLine(k,k.oz-HALF,k.oz+HALF);
+function nsBlock(k,cz){const end=cz===NS_N_ROW;nsLine(k,k.oz-(end?34:HALF),k.oz+HALF);if(end)railEnd(k,NS_X-k.ox,-33.6,-1,0);
+  for(const T of TERMINI)if(!T.ew&&T.xo[0]===cz)drawTrack(k.P,T.xo[1].map(([x,z])=>[x-k.ox,z-k.oz,DECK_TOP+0.01]));}
 // does the line change height in this column? (then the block draws it with railCurve instead of railBlock's boxes)
 const rampCol=cx=>railY(cx*CH)!==DECK_TOP||railY(cx*CH+CH)!==DECK_TOP||railY(cx*CH+HALF)!==DECK_TOP;
 // a block a bend crosses: railway land, grass with trees and a few bushes kept clear of the viaduct, and a little
@@ -290,14 +307,32 @@ function routes(){
   const arc=(cx,cz,r,a0,a1)=>{const n=Math.ceil(Math.abs(a1-a0)*r/2),o=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;o.push([cx+Math.cos(a)*r,cz+Math.sin(a)*r,G]);}return o;};
   const poly=pts=>{const pc=pcPoly(pts);return {pc,a:0,b:pc.L};};
   return _routes={
-    ewE:{segs:[{pc:pcEW(1),a:-Infinity,b:Infinity}]},ewW:{segs:[{pc:pcEW(-1),a:-Infinity,b:Infinity}]},
-    ne:{segs:[{pc:pcNS(1),a:-Infinity,b:205},poly(arc(755,205,755-NS_W,Math.PI,Math.PI/2)),{pc:pcEW(1),a:755,b:Infinity}]},
-    wn:{segs:[{pc:pcEW(-1),a:-Infinity,b:-755},poly(arc(755,205,755-NS_E,Math.PI/2,Math.PI)),{pc:pcNS(-1),a:-205,b:Infinity}]},
-    inW:{segs:[{pc:pcNS(1),a:-Infinity,b:STOP}],end:'bay'},
-    inE:{segs:[{pc:pcNS(1),a:-Infinity,b:184},poly([[NS_W,184,G],[NS_E,197,G],[NS_E,STOP,G]])],end:'bay'},
-    outW:{segs:[poly([[NS_W,STOP,G],[NS_W,197,G],[NS_E,184,G]]),{pc:pcNS(-1),a:-184,b:Infinity}]},
-    outE:{segs:[{pc:pcNS(-1),a:-STOP,b:Infinity}]}};
+    ewE:{segs:[{pc:pcEW(1),a:EW_W_X,b:EW_E_X}]},ewW:{segs:[{pc:pcEW(-1),a:-EW_E_X,b:-EW_W_X}]},
+    ne:{segs:[{pc:pcNS(1),a:NS_N_Z,b:205},poly(arc(755,205,755-NS_W,Math.PI,Math.PI/2)),{pc:pcEW(1),a:755,b:EW_E_X}]},
+    wn:{segs:[{pc:pcEW(-1),a:-EW_E_X,b:-755},poly(arc(755,205,755-NS_E,Math.PI/2,Math.PI)),{pc:pcNS(-1),a:-205,b:-NS_N_Z}]},
+    inW:{segs:[{pc:pcNS(1),a:NS_N_Z,b:STOP}],end:'bay'},
+    inE:{segs:[{pc:pcNS(1),a:NS_N_Z,b:184},poly([[NS_W,184,G],[NS_E,197,G],[NS_E,STOP,G]])],end:'bay'},
+    outW:{segs:[poly([[NS_W,STOP,G],[NS_W,197,G],[NS_E,184,G]]),{pc:pcNS(-1),a:-184,b:-NS_N_Z}]},
+    outE:{segs:[{pc:pcNS(-1),a:-STOP,b:-NS_N_Z}]}};
 }
+
+// The termini: where the line ends (the train's route stops at the buffers), the block holding the crossover and its
+// track (world [x, z]), the zone only one train may be in at a time (arrivals wait outside it while a train stands
+// at the platform or leaves), and the route a train that turns back there takes (out over the crossover).
+const TERMINI=[
+  {ew:true,dir:1,cx:EW_E_CX,zone:[EW_E_X-125,RAIL_Z-6,EW_E_X+6,RAIL_Z+6],xo:[EW_E_CX-1,[[EW_E_X-79,RAIL_Z+TRACK],[EW_E_X-119,RAIL_Z-TRACK]]]},
+  {ew:true,dir:-1,cx:EW_W_CX,zone:[EW_W_X-6,RAIL_Z-6,EW_W_X+125,RAIL_Z+6],xo:[EW_W_CX+1,[[EW_W_X+79,RAIL_Z-TRACK],[EW_W_X+119,RAIL_Z+TRACK]]]},
+  {ew:false,dir:-1,cx:NS_N_ROW,zone:[NS_X-6,NS_N_Z-6,NS_X+6,NS_N_Z+125],xo:[NS_N_ROW+1,[[NS_X+TRACK,NS_N_Z+79],[NS_X-TRACK,NS_N_Z+119]]]}];
+// turning back at a terminus: the last car leads, back along the same track, over the crossover and away. From the
+// east end a train goes west (or, if it came from the north, west and up the north-south line again); from the
+// west end east; from the north end south, round onto the main line or into a bay at Harbour Junction
+function turnBack(t,T){
+  const R=routes(),fx=t.ends[2],fz=t.ends[3],[a,b]=T.xo[1],D=DECK_TOP,end=T.ew?[T.dir>0?EW_E_X:EW_W_X,a[1]]:[a[0],NS_N_Z];
+  const out=pcPoly([[...end,D],[a[0],a[1],D],[b[0],b[1],D]]),kind=T.ew?(T.dir>0&&t.svc[0]==='ne'?'wn':'ew'):R0()<0.5?'ne':'nt';
+  const tail=kind==='ew'?(T.dir>0?R.ewW:R.ewE):kind==='wn'?R.wn:kind==='ne'?R.ne:R0()<0.5?R.inW:R.inE;
+  const segs=tail.segs.map(s=>({...s}));segs[0].a=T.ew?-T.dir*b[0]:b[1];
+  t.route={segs:[{pc:out,a:0,b:out.L},...segs],end:tail.end};t.si=0;t.p=clamp(Math.hypot(fx-end[0],fz-end[1]),0,out.L);
+  t.rev=!t.rev;t.v=0;t.svc=[kind,kind==='ew'?-T.dir:kind==='wn'?-1:1,t.n];}
 
 /* ---- placing a train ---- */
 // Each car goes on the track on its own (its middle on the track, facing along it), pitched on slopes and leaning a
@@ -330,11 +365,13 @@ function onTrain(o,x,z){if(o.sleep||x<o.bb[0]||x>o.bb[2]||z<o.bb[1]||z>o.bb[3])r
 const SERVICES=[['ew',1,4,-120],['ew',1,4,-620],['ew',-1,4,180],['ew',-1,4,700],['nt',1,3,300],['ne',1,3,650],['wn',-1,3,350]];
 function spawnTrain(t,F,off){
   const R=routes(),[kind,dir]=t.svc,far=off||500+R0()*350;
-  if(kind==='ew'){let x=F.x-dir*far;if(x>520&&x<930)x-=dir*450;t.route=dir>0?R.ewE:R.ewW;t.p=dir*x;}  // (not in the yard)
-  else if(kind==='wn'){t.route=R.wn;t.p=-(Math.max(F.x,800)+far);}
-  else{t.route=kind==='ne'?R.ne:R0()<0.5?R.inW:R.inE;t.p=Math.min(F.z,0)-far;}
-  t.si=0;t.v=TRAIN_V;t.wait=0;t.at=null;t.done=null;t.rev=false;t.sleep=false;if(J_OWNER===t)J_OWNER=null;
-  placeTrain(t);}
+  if(kind==='ew'){let x=F.x-dir*far;if(x>520&&x<930)x-=dir*450;x=clamp(x,EW_W_X+150,EW_E_X-150);t.route=dir>0?R.ewE:R.ewW;t.p=dir*x;}  // (not in the yard, nor past the ends)
+  else if(kind==='wn'){t.route=R.wn;t.p=-Math.min(Math.max(F.x,800)+far,EW_E_X-150);}
+  else{t.route=kind==='ne'?R.ne:R0()<0.5?R.inW:R.inE;t.p=Math.max(Math.min(F.z,0)-far,NS_N_Z+150);}
+  t.si=0;t.v=TRAIN_V;t.wait=0;t.at=null;t.done=null;t.rev=false;t.sleep=false;for(const Z of ZONES)if(Z.own===t)Z.own=null;
+  placeTrain(t);
+  // (near the end of a line several may be put in the same place: move it on until it's clear of the others)
+  for(let i=0;i<8&&trains.some(o=>o!==t&&!o.sleep&&o.bb[0]<t.bb[2]&&o.bb[2]>t.bb[0]&&o.bb[1]<t.bb[3]&&o.bb[3]>t.bb[1]);i++){routeMove(t.route,t,t.len+60);placeTrain(t);}}
 function initTrains(F){for(const svc of SERVICES){const t=makeTrain(svc[2]);t.svc=svc;spawnTrain(t,F,Math.abs(svc[3]));trains.push(t);}}
 
 /* ---- running the trains ---- */
@@ -354,23 +391,25 @@ function nextStop(t,maxM){
     if(best)return {d:acc+(best.p-p0)*f,si,p:best.p,id:best.id,name:best.name};
     acc+=(s.b-p0)*f;if(acc>maxM)return null;}
   return null;}
-// the junction: where the north-south tracks cross and join the main line, only one train at a time (J_OWNER).
-// A train takes it only when its way is clear right through and out the other side; otherwise it waits before it.
-const J_ZONE=[716,182,760,250];let J_OWNER=null;
-const inJ=(x,z)=>x>J_ZONE[0]&&x<J_ZONE[2]&&z>J_ZONE[1]&&z<J_ZONE[3];
+// Zones only one train may be in at a time (Z.own): the junction, where the north-south tracks cross and join the
+// main line, and each terminus. A train takes a zone only when its way is clear right through and out the other side
+// (or, at a terminus, when no other train is in it); otherwise it waits before it.
+const ZONES=[{b:[716,182,760,250],own:null},...TERMINI.map(T=>({b:T.zone,own:null,term:true}))];
+const inZ=(Z,x,z)=>x>Z.b[0]&&x<Z.b[2]&&z>Z.b[1]&&z<Z.b[3];
 const inYardArea=(x,z)=>x>YARD.x0*CH-10&&x<(YARD.x0+YARD.w)*CH+10&&z>YARD.z0*CH-10&&z<(YARD.z0+YARD.h)*CH;
-const trainInJ=t=>inJ(t.ends[0],t.ends[1])||inJ(t.ends[2],t.ends[3])||t.g.children.some(c=>inJ(c.position.x,c.position.z));
-// look along the route ahead (every 2.5 m): the first other train in the way, where the junction starts and ends,
-// where the yard starts, and how far the route goes
+const trainInZ=(t,Z)=>inZ(Z,t.ends[0],t.ends[1])||inZ(Z,t.ends[2],t.ends[3])||t.g.children.some(c=>inZ(Z,c.position.x,c.position.z));
+// look along the route ahead (every 2.5 m): the first other train in the way, where the first zone ahead starts and
+// ends (zone: which one), where the yard starts, and how far the route goes
 const _lc={si:0,p:0},_lo=[0,0,0,0];
 function lookAhead(t,maxM){
-  _lc.si=t.si;_lc.p=t.p;let d=0,obs=null,jIn=null,jOut=null,yd=null;const R=t.route;
+  _lc.si=t.si;_lc.p=t.p;let d=0,obs=null,jIn=null,jOut=null,yd=null,zone=null;const R=t.route;
   while(d<maxM){const ps=_lc.p,ss=_lc.si;routeMove(R,_lc,2.5);if(_lc.p===ps&&_lc.si===ss)break;d+=2.5;  // (the end of the route)
     pieceAt(R.segs[_lc.si].pc,_lc.p,_lo);const x=_lo[0],z=_lo[1];
     if(obs===null)for(const o of trains)if(o!==t&&onTrain(o,x,z)){obs=d;break;}
-    const j=inJ(x,z);if(j&&jIn===null)jIn=d;if(!j&&jIn!==null&&jOut===null)jOut=d;
+    if(zone===null){for(const Z of ZONES)if(inZ(Z,x,z)){zone=Z;jIn=d;break;}}
+    else if(jOut===null&&!inZ(zone,x,z))jOut=d;
     if(yd===null&&inYardArea(x,z))yd=d;}
-  return {obs,jIn,jOut,yd,reach:d};}
+  return {obs,jIn,jOut,yd,zone,reach:d};}
 function reverseTrain(t){  // at the buffers: the back becomes the front, and it sets off north again
   const R=routes();t.route=t.route===R.inW?R.outW:R.outE;t.si=0;t.p=0;routeMove(t.route,t,t.len);t.rev=!t.rev;t.svc=['tn',-1,t.n];}
 function updateTrains(dt,F){
@@ -380,18 +419,19 @@ function updateTrains(dt,F){
     if(!ridden&&(t.sleep?R0()<0.02:fd>1000&&(movingAway(t,F)||fd>1600))){
       if(t.svc[0]==='tn')t.svc=['nt',1,t.n];spawnTrain(t,F);if(Math.hypot(t.ends[0]-F.x,t.ends[1]-F.z)>1500)t.sleep=true;}
     if(t.sleep){t.g.visible=false;continue;}
-    if(t.wait>0){t.wait-=dt;t.v=0;if(t.wait<=0){t.done=t.at;if(t.at==='bay')reverseTrain(t);}}
+    if(t.wait>0){t.wait-=dt;t.v=0;if(t.wait<=0){t.done=t.at;if(t.at==='bay')reverseTrain(t);else{const T=termAt(t);if(T)turnBack(t,T);}}}
     else{
       const la=lookAhead(t,Math.max(200,t.v*t.v/(2*TRAIN_BRAKE)+60)),st=nextStop(t,600);
       t.nextName=st?st.name:t.nextName;
       let want=TRAIN_V;
       if(st)want=Math.min(want,Math.sqrt(2*TRAIN_BRAKE*Math.max(0,st.d)));
       if(la.obs!==null)want=Math.min(want,Math.sqrt(2*TRAIN_BRAKE*Math.max(0,la.obs-10)));  // a train ahead: stop well short of it
-      // the junction: hold it while in it; ask for it when it's ahead (unless stopping before it)
-      if(trainInJ(t))J_OWNER=t;else if(J_OWNER===t&&la.jIn===null)J_OWNER=null;
-      if(la.jIn!==null&&J_OWNER!==t&&!(st&&st.d<la.jIn)){
+      // the zones: hold one while in it; ask for the next one ahead (unless stopping before it)
+      for(const Z of ZONES){if(trainInZ(t,Z))Z.own=t;else if(Z.own===t&&la.zone!==Z)Z.own=null;}
+      const Z=la.zone;
+      if(Z&&Z.own!==t&&!(st&&st.d<la.jIn)){
         const clearTo=(la.jOut===null?la.jIn+80:la.jOut)+t.len+8;
-        if(J_OWNER===null&&(la.obs===null||la.obs>clearTo))J_OWNER=t;
+        if(Z.own===null&&(Z.term||la.obs===null||la.obs>clearTo))Z.own=t;
         else want=Math.min(want,Math.sqrt(2*TRAIN_BRAKE*Math.max(0,la.jIn-6)));}
       // slower through the yard
       if(inYardArea(t.ends[0],t.ends[1]))want=Math.min(want,YARD_V);else if(la.yd!==null)want=Math.min(want,Math.sqrt(YARD_V*YARD_V+2*TRAIN_BRAKE*la.yd));
@@ -407,6 +447,9 @@ function updateTrains(dt,F){
     else if(p.y>8&&Math.abs(p.x-NS_X)<9){const c=Math.floor(p.z/CH);if(nsStationRow(c)&&Math.abs(p.z-nsStationZ(c))<PLAT_HALF)here=nsStationName(c);}}
   if(here&&here!==_lastStation){_lastStation=here;toast(here+' station');}else if(p.y<1&&!p.train)_lastStation=null;
 }
+// the terminus a train is standing at, heading into its buffers (null if it isn't)
+function termAt(t){const pc=t.route.segs[t.si].pc;if(pc.k==='poly')return null;
+  return TERMINI.find(T=>T.ew===(pc.k==='ew')&&T.dir===pc.dir&&t.at===(T.ew?'ew':'ns')+T.cx)||null;}
 // is the train heading away from you? (its leading car faces the way it goes)
 const movingAway=(t,F)=>{const c=carsInOrder(t)[0],fx=-Math.sin(c.rotation.y),fz=-Math.cos(c.rotation.y);return fx*(F.x-t.ends[0])+fz*(F.z-t.ends[1])<0;};
 let _lastStation=null;

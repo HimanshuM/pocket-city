@@ -25,12 +25,12 @@ function drawMap(F){
     if(ch.rails.length){mg.strokeStyle='#6b6f78';mg.lineWidth=1.6;mg.lineCap='butt';for(const l of ch.rails){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}  // yard tracks
     mg.fillStyle='#867a6b';for(const b of ch.boxes)if(b[4]>6)mg.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);}
   // the railway: a grey band with the trains on it in orange
-  if(Math.abs(F.z-RAIL_Z)<300){mg.lineCap='butt';mg.lineJoin='round';mg.beginPath();for(let x=Math.floor((F.x-200)/4)*4;x<F.x+204;x+=4)x<F.x-199?mg.moveTo(x,railZ(x)):mg.lineTo(x,railZ(x));
+  if(Math.abs(F.z-RAIL_Z)<300){mg.lineCap='butt';mg.lineJoin='round';mg.beginPath();for(let x=Math.floor((Math.max(F.x-200,EW_W_X))/4)*4,x0=x;x<Math.min(F.x+204,EW_E_X);x+=4)x===x0?mg.moveTo(x,railZ(x)):mg.lineTo(x,railZ(x));
     mg.strokeStyle='#5b5f68';mg.lineWidth=8.4;mg.stroke();mg.strokeStyle='#8a8f99';mg.lineWidth=0.8;mg.setLineDash([3,3]);mg.stroke();mg.setLineDash([]);
     for(let c=Math.floor((F.x-240)/CH);c<=Math.floor((F.x+240)/CH);c++)if(isStation(c)){mg.fillStyle='#e8e2d6';mg.fillRect(stationX(c)-PLAT_HALF,RAIL_Z-7.4,PLAT_HALF*2,14.8);mg.fillStyle='#3f6fd9';mg.fillRect(stationX(c)-12,RAIL_Z+10,24,22);}
   }
   // the north-south line, down to the yard, and its stations
-  if(Math.abs(F.x-NS_X)<300){mg.beginPath();mg.moveTo(NS_X,F.z-210);mg.lineTo(NS_X,Math.min(F.z+210,NS_RAMP[1]));mg.strokeStyle='#5b5f68';mg.lineWidth=8.4;mg.stroke();
+  if(Math.abs(F.x-NS_X)<300){mg.beginPath();mg.moveTo(NS_X,Math.max(F.z-210,NS_N_Z));mg.lineTo(NS_X,Math.min(F.z+210,NS_RAMP[1]));mg.strokeStyle='#5b5f68';mg.lineWidth=8.4;mg.stroke();
     mg.strokeStyle='#8a8f99';mg.lineWidth=0.8;mg.setLineDash([3,3]);mg.stroke();mg.setLineDash([]);
     for(let c=Math.floor((F.z-240)/CH);c<=Math.floor((F.z+240)/CH);c++)if(nsStationRow(c)){mg.fillStyle='#e8e2d6';mg.fillRect(NS_X-7.4,nsStationZ(c)-PLAT_HALF,14.8,PLAT_HALF*2);mg.fillStyle='#3f6fd9';mg.fillRect(NS_X+10,nsStationZ(c)-12,22,24);}}
   // the trains, in orange
