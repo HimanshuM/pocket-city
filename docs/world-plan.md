@@ -13,6 +13,10 @@ free-roam come first, as always; this plan is about *where* things are, not miss
 ## The shape of the world
 
 - **Four large islands in a 2 × 2 grid, with sea all round each.**
+- **Islands have irregular shapes, made of straight edges.** Not squares or rectangles: the coast juts out
+  into headlands and peninsulas and cuts in as angular bays. The coast runs along block edges (the 80 m
+  grid), not on slants or curves, which suits the existing shore blocks (beach, promenade, quay) and keeps
+  coast code simple. Each island's outline is a list of blocks (or rectangles of blocks) in the world plan.
 - **The world wraps both ways.** Sail or fly off the east edge and you come back from the west; the same
   north–south. (Mathematically it's a torus, like the screen in old arcade games.) A side effect of a 2 × 2
   grid: going east or west from an island both lead to the *same* neighbour, and the same north or south.
@@ -42,8 +46,9 @@ For a feel of the distances: 10 km is about 4–5 minutes in a sports car. Today
 Working names and characters; all of this is open to change.
 
 1. **Home island (Pocket City's).** Pocket City on its south coast, as it is now, with one or two more
-   large cities inland and along the north coast, joined by an intercity railway. The "classic" island:
-   a bit of everything.
+   large cities inland and along the north coast, joined by an intercity railway. **Small towns sit between
+   the cities** along the railway, and trains stop there too, so a train ride passes through countryside,
+   towns and cities. The "classic" island: a bit of everything.
 2. **Amber island (Port Amber's).** Port Amber on its north coast, across the sea from Pocket City. Warm,
    Mediterranean colours, old towns. A good candidate for the **mountainous** island: hill towns, winding
    roads, lookout points (mountains come last; see below).
@@ -70,7 +75,7 @@ a different place.
 | Cruise terminal | Main coastal cities | Cruise ships | Every few hours |
 | Small dock | Seaside towns | Ferries and small boats | Rarely |
 | Intercity railway | Between the cities on each island | Fast trains, few stops | Regular |
-| Local railway | Towns and suburbs | Stopping trains | Regular |
+| Local railway | Cities, the towns between them, suburbs | Stopping trains | Regular |
 | Buses | Inside cities | As today | Frequent |
 
 - **Choosing where to go.** Ticket desks and check-in offer a list of destinations from that place, with the
@@ -94,7 +99,7 @@ makes driving feel like a real open world.
 
 The most important design decision. One data file (for example `js/worldplan.js`) says what goes where:
 
-- each island's outline (its coast) and its character,
+- each island's outline (its coast, on the block grid, with headlands and bays) and its character,
 - its cities and towns: centre, size, recipe,
 - airports, airstrips, cruise terminals and small docks,
 - railway lines and stations, main roads between cities,
@@ -129,7 +134,8 @@ Each step ends with a playable game and a commit.
    (their endless land and railways get ends), interiors move, and the world wraps both ways. Ships and
    planes between them keep working.
 2. **Countryside and roads between cities**, with traffic that can follow them.
-3. **A second city on the home island**, joined to Pocket City by an intercity railway.
+3. **A second city on the home island**, joined to Pocket City by a railway with a small town or two
+   between them where trains stop.
 4. **The other two islands**, as a rough first pass from the existing generators with their own recipes.
 5. **The transport network:** choosing a destination, more flights and cruise routes, airstrips with small
    planes, small docks with ferries, a world map.
