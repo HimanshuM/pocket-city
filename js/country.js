@@ -35,7 +35,7 @@ function fields(k,x0,x1,z0,z1,open){
       const [x,z,sx,sz]=(ax===rowAx)?[lm,m,ll,tw]:[m,lm,tw,ll];P.box(ax?x:z,0.2,ax?z:x,ax?sx:sz,0.06,ax?sz:sx,crop[j%2]);}
     if(crop===CROPS[0]||crop===CROPS[4])for(let b=0;b<4;b++)if(r()<0.6){const u=a0+2+r()*(a1-a0-4),v=B0+3+r()*(B1-B0-6);  // hay bales
       const [x,z]=ax?[v,u]:[u,v];P.box(x,0.26,z,1.5,1.2,1.5,0xd9c27a);solid(k,x,z,0.75,0.75,1.5);}
-    if(i>0)hedge(k,B0,B1,A0+i*w,!ax,[[B0+(B1-B0)*0.3,B0+(B1-B0)*0.3+5]]);}
+    if(i>0)hedge(k,B0,B1,A0+i*w,ax,[[B0+(B1-B0)*0.3,B0+(B1-B0)*0.3+5]]);}
   roadHedges(k,x0,x1,z0,z1,open);
 }
 // hedges along the sides that face a road, with a field gate in each
