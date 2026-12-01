@@ -90,7 +90,7 @@ function tPose(c){
   let x,z,fx,fz;
   // road: lane centre 3 m right of the road's centre line, shifted toward the oncoming lane by c.lo while overtaking
   let y=0;
-  if(c.mode==='road'&&c.link){linkPt(c.link,c.s,c.lo,_tp);x=_tp.x;z=_tp.z;fx=_tp.fx;fz=_tp.fz;y=HW_Y*clamp(Math.min(c.s,c.link.L-c.s)/3,0,1);}  // a highway (js/highway.js), up on its grass
+  if(c.mode==='road'&&c.link){linkPt(c.link,c.s,c.lo,_tp);x=_tp.x;z=_tp.z;fx=_tp.fx;fz=_tp.fz;y=HW_TOP*clamp(Math.min(c.s,c.link.L-c.s)/3,0,1);}  // a highway (js/highway.js), up on its grass
   else if(c.mode==='road'){const [dx,dz]=c.d;x=c.node[0]*CH-dz*3+dx*(6+c.s)+dz*c.lo;z=c.node[1]*CH+dx*3+dz*(6+c.s)-dx*c.lo;fx=dx;fz=dz;}
   else{const t=c.t,u=1-t,E=c.E,P=c.P,X=c.X;x=u*u*E.x+2*u*t*P.x+t*t*X.x;z=u*u*E.z+2*u*t*P.z+t*t*X.z;
     fx=2*u*(P.x-E.x)+2*t*(X.x-P.x);fz=2*u*(P.z-E.z)+2*t*(X.z-P.z);}
