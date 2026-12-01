@@ -17,8 +17,9 @@ function raisedAt(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),a=chunks.ge
 // plus raised areas (steps, platforms, stairs: ch.raised). y is the height of your feet: the highest surface at most
 // a step above them counts, so you can walk under a platform as well as on it. Without y (cars, people, tyre marks)
 // only low ones (up to 1.5 m, like steps) count.
-const groundY=(x,z,y)=>{if(atSea(z)){let g=coastY(x,z);const lim=y===undefined?1.5:y+0.5;for(const s of structRaised(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}return g;}  // (the pier: js/pier.js)
-  const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,c=cz===FAR_CZ?QUAY_COVER:pwCover(cx,cz);  // (Port Amber's quay: paved right across)
+const groundY=(x,z,y)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,quay=cz===FAR_CZ&&lz>-27&&isQuayCell(cx);
+  if(!quay&&!isLand(cx,cz)){let g=coastY(x,z);const lim=y===undefined?1.5:y+0.5;for(const s of structRaised(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}return g;}  // the coast and the sea (and the pier: js/pier.js)
+  const c=quay?QUAY_COVER:pwCover(cx,cz);  // (Port Amber's quay: paved right across)
   let g=c?(lx>c[0]&&lx<c[1]&&lz>c[2]&&lz<c[3]?0.2:0):(Math.abs(lx)<LOT&&Math.abs(lz)<LOT)?0.2:0;
   const lim=y===undefined?1.5:y+0.5;
   for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}
@@ -141,9 +142,13 @@ function townSquare(k){
 const cityHt=(ox,oz)=>oz>FAR_Z?0.9+0.5*Math.exp(-Math.hypot(ox-FAR_OX,oz-FAR_OZ)/300):1+3.2*Math.exp(-Math.hypot(ox,oz)/240);
 /* districts: the map is split into irregular regions of roughly 4x4 blocks, each with its own kind of block */
 const DCELL=4;
+// Port Amber's quay row: a coast block with land only to the south
+const isQuayCell=cx=>{const c=coastAt(cx,FAR_CZ);return !!c&&c.sides===4&&!c.corners;};
 function districtAt(cx,cz){
-  if(cz>=COAST_CZ&&cz<FAR_CZ)return cz===COAST_CZ?'shore':'sea';
-  if(cz>=FAR_CZ)return cz===FAR_CZ?'quay':farDistrict(cx,cz);  // Port Amber (js/port.js)
+  if(!isLand(cx,cz)){const c=coastAt(cx,cz);if(!c)return 'sea';  // (js/worldplan.js)
+    if(cz===COAST_CZ&&c.sides===1&&!c.corners)return 'shore';  // Pocket City's seafront
+    return cz===FAR_CZ&&isQuayCell(cx)?'quay':'coast';}
+  if(cz>=FAR_CZ)return farDistrict(cx,cz);  // Port Amber (js/port.js)
   if(Math.hypot(cx+0.5,cz+0.5)<2.6)return 'downtown';
   const gx=Math.floor(cx/DCELL),gz=Math.floor(cz/DCELL);let best=1e9,type='city';
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){  // nearest random centre point wins
@@ -213,34 +218,32 @@ function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],ox,oz,r,type:'city'},P=k.P;
   const far=cz>=FAR_CZ;HOUSE_PAL=far?WARM_COLS:HOUSE_COLS;ROOF_PAL=far?TERRA_COLS:ROOF_COLS;B_PAL=far?WARM_COLS:BCOLS;  // Port Amber's warm colours
-  const custom=CUSTOM[key],dist=districtAt(cx,cz),coast=!custom&&(dist==='shore'||dist==='sea'||dist==='quay'),yd=!custom&&(yardAt(cx,cz)||airportAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz);
+  const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(yardAt(cx,cz)||airportAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz);
   if(!coast&&!pw&&!yd){  // the raised lot and its curbs
     P.box(0,0,0,LOT*2,0.2,LOT*2,0xb9b2a5);
     P.box(0,0,LOT-0.15,LOT*2,0.24,0.3,0x8f897e);P.box(0,0,-LOT+0.15,LOT*2,0.24,0.3,0x8f897e);
     P.box(LOT-0.15,0,0,0.3,0.24,LOT*2,0x8f897e);P.box(-LOT+0.15,0,0,0.3,0.24,LOT*2,0x8f897e);}
   if(custom){k.type='custom';custom(k);}
+  else if(coast){if(dist==='shore')shore(k,cx);else if(dist==='quay')quay(k,cx);else if(dist==='coast')coastBlock(k,cx,cz,coastAt(cx,cz));else k.type='sea';}  // (js/coast.js, js/port.js)
   else if(yd)(yd===AIR||yd===AIR2?airportBlock:yardBlock)(k);  // the railway yard and Harbour Junction (js/yard.js), or the airport (js/airport.js)
   else if(cz===RAIL_CZ&&isStation(cx))stationBlock(k,cx);
   else if(cx===NS_CX&&nsStationRow(cz))stationBlock(k,cz,true);  // a north-south line station, facing its street  // a railway station (js/rail.js)
   else if(bendRow(cx)===cz)railLand(k);  // a bend of the railway crosses this block (js/rail.js)
   else if(pw)parkwayBlock(k,cx,cz,pw);  // part of a parkway (js/parkway.js)
-  else if(dist==='shore')shore(k,cx);
-  else if(dist==='sea')k.type='sea';
-  else if(dist==='quay')quay(k,cx);  // Port Amber's waterfront (js/port.js)
   else if(dist==='oldtown'&&r()>0.08){k.type='oldtown';oldTown(k);}
   else if(dist!=='industrial'&&r()<(dist==='residential'?0.1:0.13)){k.type='park';if(r()<0.5)parkDrive(k);else park(k);}
   else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=cityHt(ox,oz);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
-  if(cx===NS_CX&&cz<YARD.z0)nsBlock(k);  // the north-south line over this block's west street
-  if(cz===RAIL_CZ&&bendRow(cx)===null&&!yd){if(rampCol(cx))railCurve(k);else railBlock(k,isStation(cx));}  // the railway viaduct along this block's north street (js/rail.js)
+  if(land&&cx===NS_CX&&cz<YARD.z0)nsBlock(k);  // the north-south line over this block's west street
+  if(land&&cz===RAIL_CZ&&bendRow(cx)===null&&!yd){if(rampCol(cx))railCurve(k);else railBlock(k,isStation(cx));}  // the railway viaduct along this block's north street (js/rail.js)
   drawBusStops(k,cx,cz);  // (js/bus.js)
   if(!coast&&!pw&&!yd)for(const sx of [-1,1])for(const sz of [-1,1]){lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const gl=meshOf(k.GL,airGlassMat,false),ins=meshOf(k.I,propMat,true);if(gl)gl.renderOrder=3;if(ins)ins.receiveShadow=false;  // (the airport's glass, and its insides: no shadows on them, so they're bright like a skylit hall)
   const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false),gl,ins].filter(Boolean);
   meshes.forEach(m=>grp.add(m));scene.add(grp);
-  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd,cover:k.cover};
+  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd,cover:k.cover,coast:k.coast,shoreRow:dist==='shore'?'pc':dist==='quay'?'pa':null};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}
   if(!custom&&!coast&&!pw&&!yd) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*35+(sx?0:al),z=oz+sz*35+(sz?0:al);

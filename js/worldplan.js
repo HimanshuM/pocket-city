@@ -1,0 +1,42 @@
+/* ---------- the world plan: islands in a sea that wraps round (docs/world-plan.md) ---------- */
+// The world is a grid of islands with sea all round each. It wraps both ways: WORLD_CW x WORLD_CH blocks, then it
+// repeats. The seams (WRAP_X0, WRAP_Z0) run through the middle of a sea, so nothing is ever near them.
+// An island is a union of rectangles of blocks (land) minus some others (cut, for bays): [cx0, cz0, cx1, cz1],
+// inclusive. Its coast is the ring of sea blocks touching it (coastAt): a shore block has the island's road along
+// each edge that touches land. Keep bays at least 2 blocks wide, so no shore block has land on opposite sides.
+const WORLD_CW=500,WORLD_CH=380,WRAP_X0=-128,WRAP_Z0=-165;
+const wrapCX=cx=>((cx-WRAP_X0)%WORLD_CW+WORLD_CW)%WORLD_CW+WRAP_X0;
+const wrapCZ=cz=>((cz-WRAP_Z0)%WORLD_CH+WORLD_CH)%WORLD_CH+WRAP_Z0;
+const ISLANDS=[
+  // Pocket City's island: Pocket City on its straight south coast (the shore row COAST_CZ), headlands and bays elsewhere
+  {id:'pc',name:'Pocket City',
+   land:[[-95,-144,104,3],[-70,-147,-56,-145],[40,-146,52,-145],[105,-112,110,-96],[105,-30,108,-20],[-101,-88,-96,-78],[-99,-130,-96,-122]],
+   cut:[[10,-144,24,-139],[-40,-144,-34,-141],[99,-64,104,-52],[-95,-34,-91,-24],[96,-140,104,-132]]},
+  // Port Amber's island: Port Amber on its straight north coast (its quay row FAR_CZ)
+  {id:'pa',name:'Port Amber',
+   land:[[-100,45,99,194],[100,120,106,134],[-30,195,-14,197],[-106,90,-101,102],[60,195,70,196],[100,60,103,66]],
+   cut:[[94,80,99,92],[40,188,56,194],[-100,150,-95,162],[-100,180,-92,194]]},
+];
+const inRect=(r,cx,cz)=>cx>=r[0]&&cx<=r[2]&&cz>=r[1]&&cz<=r[3];
+// the island block (cx, cz) is on, or null for the sea
+function islandAt(cx,cz){cx=wrapCX(cx);cz=wrapCZ(cz);
+  for(const I of ISLANDS)if(I.land.some(r=>inRect(r,cx,cz))&&!I.cut.some(r=>inRect(r,cx,cz)))return I;return null;}
+const _landCache=new Map();
+const isLand=(cx,cz)=>{const key=wrapCX(cx)*1024+wrapCZ(cz);let v=_landCache.get(key);if(v===undefined){v=!!islandAt(cx,cz);_landCache.set(key,v);}return v;};
+// a sea block next to land: which of its edges touch land (sides: 1 north, 2 east, 4 south, 8 west) and which of
+// its corners touch land with neither edge beside it doing so (corners: 1 north-west, 2 north-east, 4 south-east,
+// 8 south-west: the outside corner of a headland). null on land and in open sea.
+const _coastCache=new Map();
+function coastAt(cx,cz){
+  const key=wrapCX(cx)*1024+wrapCZ(cz);if(_coastCache.has(key))return _coastCache.get(key);
+  let c=null;
+  if(!isLand(cx,cz)){
+    const sides=(isLand(cx,cz-1)?1:0)|(isLand(cx+1,cz)?2:0)|(isLand(cx,cz+1)?4:0)|(isLand(cx-1,cz)?8:0);
+    const corners=(!(sides&9)&&isLand(cx-1,cz-1)?1:0)|(!(sides&3)&&isLand(cx+1,cz-1)?2:0)|(!(sides&6)&&isLand(cx+1,cz+1)?4:0)|(!(sides&12)&&isLand(cx-1,cz+1)?8:0);
+    if(sides||corners)c={sides,corners};}
+  _coastCache.set(key,c);return c;}
+// is the street leaving junction node (nx, nz) in direction d along an island (land on at least one side of it)?
+function roadLand(node,d){const [nx,nz]=node,[dx,dz]=d;
+  return dx?isLand(dx>0?nx:nx-1,nz-1)||isLand(dx>0?nx:nx-1,nz):isLand(nx-1,dz>0?nz:nz-1)||isLand(nx,dz>0?nz:nz-1);}
+// no land within n blocks of (cx, cz)'s block edge (used to keep parkways away from the coast)
+function landAround(cx,cz,n){for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)if(!isLand(cx+i,cz+j))return false;return true;}

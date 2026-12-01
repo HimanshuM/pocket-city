@@ -7,6 +7,12 @@ function drawMap(F){
   mg.translate(W/2,W/2);mg.rotate(cam.yaw);mg.scale(sc,sc);mg.translate(-F.x,-F.z);
   for(const ch of chunks.values()){const x0=ch.cx*CH+ROADW,z0=ch.cz*CH+ROADW;if(Math.abs(x0+LOT-F.x)>220||Math.abs(z0+LOT-F.z)>220)continue;
     if(ch.type==='sea'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,CH);continue;}
+    if(ch.coast){const X=ch.cx*CH,Z=ch.cz*CH,{sides:s,corners:q,wl,col}=ch.coast;  // a coast block: sea, the shore along each land edge, and the road
+      mg.fillStyle=SEA_COL;mg.fillRect(X,Z,CH,CH);
+      for(const [w,c] of [[wl,col],[ROADW,'#2f3238']]){mg.fillStyle=c;
+        if(s&1)mg.fillRect(X,Z,CH,w);if(s&4)mg.fillRect(X,Z+CH-w,CH,w);if(s&8)mg.fillRect(X,Z,w,CH);if(s&2)mg.fillRect(X+CH-w,Z,w,CH);
+        const v=c===col?12:ROADW;if(q&1)mg.fillRect(X,Z,v,v);if(q&2)mg.fillRect(X+CH-v,Z,v,v);if(q&4)mg.fillRect(X+CH-v,Z+CH-v,v,v);if(q&8)mg.fillRect(X,Z+CH-v,v,v);}
+      continue;}
     if(ch.type==='harbour'||ch.type==='waterfront'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,HALF-26);mg.fillStyle='#d8cdb8';mg.fillRect(ch.cx*CH,ch.cz*CH+HALF-26,CH,26+LOT);}  // Port Amber's quay
     else if(ch.type==='beach'||ch.type==='promenade'||ch.type==='terminal'){const wl=ch.type==='beach'?34:18;  // land, then sea from the waterline
       mg.fillStyle=ch.type==='beach'?'#e9d7a6':'#d8cdb8';mg.fillRect(ch.cx*CH,z0,CH,wl-ROADW);mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH+wl,CH,CH-wl);}

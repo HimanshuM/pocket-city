@@ -52,21 +52,21 @@ const pathAt=s=>{const side=Math.floor(s/64)%4,t=s%64-32;return side===0?[t,-32]
 const pathOut=s=>{const side=Math.floor(s/64)%4;return side===0?[0,-1]:side===1?[1,0]:side===2?[0,1]:[-1,0];};
 // how busy a block's pavements are: downtown is crowded, the suburbs and industry quiet, the seafront busy by day
 function pedWeight(ch){
-  if(ch.cz===COAST_CZ)return 0.85*(1-0.8*night);
-  if(ch.cz===FAR_CZ)return 0.6*(1-0.8*night);  // Port Amber's quay
+  if(ch.shoreRow==='pc')return 0.85*(1-0.8*night);
+  if(ch.shoreRow==='pa')return 0.6*(1-0.8*night);  // Port Amber's quay
   if(!ch.peds)return 0;const d=districtAt(ch.cx,ch.cz);return d==='downtown'?1:d==='oldtown'?0.8:d==='city'?0.5:d==='residential'?0.25:0.12;}
 // on the shore, people walk straight lines along x (local z), continuing into the next shore block when it has the
 // same kind of path: 'walk' the paved walkway (every shore block), 'prom' the sea side of a promenade, 'sand' the
 // beach near the waterline. The lines dodge the palms, lamps, benches and umbrellas.
 const SHORE_LINES={walk:-31,prom:-27.5,sand:-8.6,qedge:-19.6,qfront:32.3};  // (qedge, qfront: Port Amber's quay, by the water and along the pavement)
-const lineOk=(lk,ch)=>!!ch&&(lk[0]==='q'?ch.cz===FAR_CZ:ch.cz===COAST_CZ&&(lk==='walk'||(lk==='sand')===(ch.type==='beach')));
+const lineOk=(lk,ch)=>!!ch&&(lk[0]==='q'?ch.shoreRow==='pa':ch.shoreRow==='pc'&&(lk==='walk'||(lk==='sand')===(ch.type==='beach')));
 function spawnPed(p,F,init){
   const fcx=Math.floor(F.x/CH),fcz=Math.floor(F.z/CH);
   for(let tries=0;tries<24;tries++){
     const cx=fcx+((R0()*5)|0)-2,cz=fcz+((R0()*5)|0)-2,ch=chunks.get(cx+','+cz);if(!ch||R0()>=pedWeight(ch))continue;
     const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;let s,ln=null,lk=null,lx,lz;
-    if(cz===COAST_CZ){lk=R0()<0.5?'walk':ch.type==='beach'?'sand':'prom';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
-    else if(cz===FAR_CZ){lk=R0()<0.5?'qedge':'qfront';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
+    if(ch.shoreRow==='pc'){lk=R0()<0.5?'walk':ch.type==='beach'?'sand':'prom';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
+    else if(ch.shoreRow==='pa'){lk=R0()<0.5?'qedge':'qfront';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
     else{s=R0()*256;[lx,lz]=pathAt(s);}
     if(!init&&Math.hypot(ox+lx-F.x,oz+lz-F.z)<30)continue;
     Object.assign(p,{key:ch.key,ox,oz,s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0,tw:null});p.man.g.visible=true;return;}

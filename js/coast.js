@@ -1,17 +1,47 @@
-/* ---------- coast: the sea to the south ---------- */
-// Block row COAST_CZ is the shore: its north edge is the seaside road (z = COAST_CZ*80), and every row
-// south of it is open sea. Shore blocks span the full 80 m width so they also cover the road stubs between them.
+/* ---------- coast: the shores of the islands ---------- */
+// Block row COAST_CZ is Pocket City's own seafront: its north edge is the seaside road (z = COAST_CZ*80), and the
+// sea starts there. These shore blocks span the full 80 m width so they also cover the road stubs between them.
 // Local z inside a shore block: -40 road centre, -34..-28 walkway, then sand (beach) or a sea wall at -22
-// (promenade). Sea level is y = -0.8; the city's ground plane is clipped away south of COAST_Z.
+// (promenade). Sea level is y = -0.8. Everywhere else an island's coast is a ring of sea blocks round it
+// (coastAt in js/worldplan.js) with the island's road along each edge that touches land, then a walkway and a
+// beach, a promenade or rocks (coastBlock). The ground plane is cut away over the sea with a small map of the
+// blocks round you (landTex), so it ends exactly at the shore.
 const SEA_Y=-0.8,SHORE_OZ=(COAST_CZ+0.5)*CH,PAVE=0xd8cdb8;
 // beach or promenade, in pairs of blocks, the same on every visit
 const shoreType=cx=>termCol(cx)?'terminal':rng(hash2(Math.floor(cx/2),4242))()<0.55?'beach':'promenade';  // (the cruise terminal's two blocks: js/cruise.js)
 // beach sand height at local z: flat walkway, a gentle slope down to the waterline at -6, then the sea floor to the buoys at +8
 const sandY=lz=>lz<=-28?0.2:lz<=-6?0.2-(lz+28)/22:SEA_Y-(lz+6)/14*1.1;
+// how far (lx, lz) in a coast block is from the land: its nearest land edge, or the land corner of a headland
+function coastD(c,lx,lz){let d=99;const s=c.sides,k=c.corners;
+  if(s&1)d=Math.min(d,lz+40);if(s&2)d=Math.min(d,40-lx);if(s&4)d=Math.min(d,40-lz);if(s&8)d=Math.min(d,lx+40);
+  if(k&1)d=Math.min(d,Math.max(lx+40,lz+40));if(k&2)d=Math.min(d,Math.max(40-lx,lz+40));
+  if(k&4)d=Math.min(d,Math.max(40-lx,40-lz));if(k&8)d=Math.min(d,Math.max(lx+40,40-lz));return d;}
+// a straight coast block (land along one edge only) is a beach, a promenade or rocks, in pairs along the shore;
+// corners and bays are rocks
+const SIDE_FACE={1:0,2:3,4:2,8:1};  // land edge -> which way the shore faces (turnKit)
+function coastKind(cx,cz,c){if(c.corners||!(c.sides in SIDE_FACE))return 'rocks';
+  const along=c.sides&5?cx:cz,v=rng(hash2(Math.floor(along/2)*7+c.sides,(c.sides&5?cz:cx)*13+911))();
+  return v<0.4?'beach':v<0.65?'promenade':'rocks';}
+// ground height on the coast (and out at sea)
 function coastY(x,z){
-  if(z>=(COAST_CZ+1)*CH)return SEA_Y-1.1;
-  return shoreType(Math.floor(x/CH))==='beach'?sandY(z-SHORE_OZ):0.2;
-}
+  const cx=Math.floor(x/CH),cz=Math.floor(z/CH),c=coastAt(cx,cz);if(!c)return SEA_Y-1.1;
+  const lx=x-cx*CH-HALF,lz=z-cz*CH-HALF;
+  if(cz===COAST_CZ&&c.sides===1)return lz<=-34?0:shoreType(cx)==='beach'?sandY(lz):0.2;  // Pocket City's seafront
+  if(cz===FAR_CZ&&c.sides===4)return lz>=34?0:lz>-27?0.2:SEA_Y-1.1;  // Port Amber's quay
+  const d=coastD(c,lx,lz);if(d<6)return 0;if(d<12)return 0.2;
+  const t=coastKind(cx,cz,c);return t==='beach'?sandY(d-40):t==='promenade'&&d<18?0.2:SEA_Y-1.1;}
+// block k seen turned round so that its sea side faces `face` (0 south, 1 east, 2 north, 3 west): the shore
+// generators are written for a south-facing shore (land at -z) and build through it. Everything they add (boxes,
+// faces, roofs, solids, lamps) is turned by 90-degree steps, so boxes stay boxes.
+const SHORE_TURN=[(x,z)=>[x,z],(x,z)=>[z,-x],(x,z)=>[-x,-z],(x,z)=>[-z,x]];
+function turnKit(k,face){
+  if(!face)return k;const T=SHORE_TURN[face],odd=face&1,X=k.ox,Z=k.oz;
+  const gb=g=>({box(x,y,z,sx,sy,sz,c,w){const [a,b]=T(x,z);odd?g.box(a,y,b,sz,sy,sx,c,w):g.box(a,y,b,sx,sy,sz,c,w);},
+    quad(v,n,c){g.quad(v.map(([x,y,z])=>{const [a,b]=T(x,z);return [a,y,b];}),(([a,b])=>[a,n[1],b])(T(n[0],n[2])),c);},
+    roof(x,y,z,sx,sy,sz,c,al,gc){const [a,b]=T(x,z);odd?g.roof(a,y,b,sz,sy,sx,c,!al,gc):g.roof(a,y,b,sx,sy,sz,c,al,gc);}});
+  return Object.assign(Object.create(k),{P:gb(k.P),B:gb(k.B),G:gb(k.G),pier:false,
+    boxes:{push(b){const [a0,b0]=T(b[0]-X,b[1]-Z),[a1,b1]=T(b[2]-X,b[3]-Z);k.boxes.push([X+Math.min(a0,a1),Z+Math.min(b0,b1),X+Math.max(a0,a1),Z+Math.max(b0,b1),...b.slice(4)]);}},
+    lamps:{push(x,z){const [a,b]=T(x-X,z-Z);k.lamps.push(X+a,Z+b);}}});}
 function palm(k,x,z){
   const {P,r}=k,lean=(r()-0.5)*0.5;let y=0.2;
   for(let i=0;i<5;i++){P.box(x+lean*i,y,z,0.45-i*0.04,1.4,0.45-i*0.04,i%2?0x8a6a45:0x7a5c3b);y+=1.4;}
@@ -24,17 +54,18 @@ function walkway(k,depth,lampZ){  // (k.pier: the pier starts here, so keep its 
   P.box(0,0,-34+depth/2,80,0.2,depth,PAVE);P.box(0,0,-33.85,80,0.24,0.3,0x8f897e);P.box(0,0.2,-34+depth/2,80,0.02,1.2,0xc4b59a);
   for(const x of [-32,-16,0,16,32]){if(!(k.pier&&x===0))lamp(k,x,lampZ);if(r()<0.8&&!(k.pier&&Math.abs(x+8)<9))palm(k,x+8,-32.3);}
 }
-function promenade(k){
+function promenade(k,nb){  // nb(s): what the shore next door is, s = -1 / +1 along x ('beach', 'prom' or null)
   const {P,r}=k;
   walkway(k,12,-23.4);
   P.box(0,-2.4,-21.7,80,2.6,0.6,0xb8ae9c);  // sea wall
   for(let x=-40;x<=40;x+=2.5)if(!(k.pier&&Math.abs(x)<6.5))P.box(x,0.2,-22.2,0.1,1.1,0.1,0xe8e8e8);
   for(const [a,b] of k.pier?[[-40,-6.2],[6.2,40]]:[[-40,40]]){const m=(a+b)/2,w=b-a;P.box(m,1.25,-22.2,w,0.07,0.07,0xe8e8e8);P.box(m,0.75,-22.2,w,0.05,0.05,0xe8e8e8);solid(k,m,-22.2,w/2,0.2,1.3);}
   for(const x of [-24,-8,8,24])bench(k,x,-25,true);
+  for(const s of [-1,1])if(!nb(s)){P.box(s*39.9,0.2,-25.1,0.1,1.1,5.8,0xe8e8e8);solid(k,s*39.9,-25.1,0.2,2.9,1.3);}  // a railing across the end where the promenade stops
   if(r()<0.6&&!k.pier){const x=(r()-0.5)*50,z=4+r()*20,c=pick([0xf4f4f0,0x3f6fd9,0xe8483c],r);  // a moored boat
     P.box(x,SEA_Y-0.3,z,2.2,0.8,5.5,c);P.box(x,SEA_Y+0.5,z+0.6,1.6,1,2,0xf4f4f0);P.box(x,SEA_Y+0.5,z-2.4,2.2,0.1,0.6,0x8a6a45);}
 }
-function beach(k,cx){
+function beach(k,nb){
   const {P,r}=k,SAND=0xe9d7a6,WET=0xcdb47e;
   walkway(k,6,-29);
   // sand: dry slope down to the waterline, then wet sand under the water out to the buoys
@@ -52,11 +83,49 @@ function beach(k,cx){
     for(const sx of [-1,1])for(const sz of [-1,1])P.box(x+sx*0.9,y,z+sz*0.9,0.18,2.6,0.18,0xf4f4f0);
     P.box(x,y+2.6,z,2.4,0.15,2.4,0xf4f4f0);P.box(x,y+2.75,z,1.8,1.4,1.8,0xe8483c);P.roof(x,y+4.15,z,2.4,0.8,2.4,0xf4f4f0,true);solid(k,x,z,1.2,1.2,5);}
   // rocks where the beach meets a promenade, so you can't wade round behind its sea wall
-  for(const s of [-1,1])if(shoreType(cx+s)!=='beach'){
-    for(let z=-21;z<=8;z+=2.4){const base=sandY(z)-0.3;P.box(s*38.6+(r()-0.5)*0.6,base,z,2+r()*0.8,0.6-base+r()*0.4,2.3,r()<0.5?0x8d8d86:0x7b7b74);}
-    solid(k,s*38.6,-6.5,1.5,14.8,1.6);}
+  // (or where the beach ends at rocks or a corner of the coast: then right up to the walkway)
+  for(const s of [-1,1])if(nb(s)!=='beach'){const z0=nb(s)==='prom'?-21:-27.5;
+    for(let z=z0;z<=8;z+=2.4){const base=sandY(z)-0.3;P.box(s*38.6+(r()-0.5)*0.6,base,z,2+r()*0.8,0.6-base+r()*0.4,2.3,r()<0.5?0x8d8d86:0x7b7b74);}
+    solid(k,s*38.6,(z0+8.3)/2,1.5,(8.3-z0)/2,1.6);}
 }
-function shore(k,cx){k.type=shoreType(cx);k.pier=cx===PIER_CX;if(k.type==='beach')beach(k,cx);else if(k.type==='terminal')terminalShore(k);else promenade(k);}
+// Pocket City's seafront (row COAST_CZ)
+function shore(k,cx){k.type=shoreType(cx);k.pier=cx===PIER_CX;
+  const nb=s=>{const c=coastAt(cx+s,COAST_CZ);return !c||c.sides!==1||c.corners?null:shoreType(cx+s)==='beach'?'beach':'prom';};
+  if(k.type==='beach')beach(k,nb);else if(k.type==='terminal')terminalShore(k);else promenade(k,nb);}
+// any other coast block: a beach or a promenade (turned to face the sea), or a rocky edge with a walkway along each
+// land edge, round the corner of a headland, a railing and boulders down into the water
+const ROCKS=[0x8d8d86,0x7b7b74,0x9a958a];
+function coastBlock(k,cx,cz,c){
+  const t=coastKind(cx,cz,c);k.type='coast';k.coast={sides:c.sides,corners:c.corners,wl:t==='beach'?34:t==='promenade'?18:12,col:t==='beach'?'#e9d7a6':'#d8cdb8'};
+  if(t!=='rocks'){const f=SIDE_FACE[c.sides],T=SHORE_TURN[f];
+    const nb=s=>{const [dx,dz]=T(s,0),n=coastAt(cx+dx,cz+dz);if(!n||n.sides!==c.sides||n.corners)return null;const u=coastKind(cx+dx,cz+dz,n);return u==='beach'?'beach':u==='promenade'?'prom':null;};
+    const kk=turnKit(k,f);if(t==='beach')beach(kk,nb);else promenade(kk,nb);return;}
+  const {r}=k,bit=b=>!!(c.sides&b);
+  // along each land edge, drawn as if it were the north one (land at -z): left and right are the edges at -x and +x
+  for(const b of [1,2,4,8])if(c.sides&b){const f=SIDE_FACE[b],kk=turnKit(k,f),P=kk.P,T=SHORE_TURN[f];
+    const sideAt=s=>{const [dx,dz]=T(s,0);return dx>0?2:dx<0?8:dz>0?4:1;};
+    const L=bit(sideAt(-1)),Rt=bit(sideAt(1)),a0=L?-28:-40,a1=Rt?34:40,r0=L?-28:-40,r1=Rt?28:40;
+    rockEdge(kk,a0,a1,r0,r1,r);}
+  // round the outside corner of a headland (drawn as the north-west corner)
+  for(const [b,f] of [[1,0],[2,3],[4,2],[8,1]])if(c.corners&b){const kk=turnKit(k,f),P=kk.P;
+    P.box(-34,SEA_Y-1.5,-31,12,0.2-SEA_Y+1.5,6,PAVE);P.box(-31,SEA_Y-1.5,-37,6,0.2-SEA_Y+1.5,6,PAVE);
+    P.box(-37,0,-33.85,6,0.24,0.3,0x8f897e);P.box(-33.85,0,-37,0.3,0.24,6,0x8f897e);
+    railing(kk,-40,-28,-28,true);railing(kk,-40,-28,-28,false);lamp(kk,-29.8,-29.8);
+    for(let i=0;i<5;i++){const a=i/4*Math.PI/2,x=-28+Math.cos(a)*3.4+(r()-0.5),z=-28+Math.sin(a)*3.4+(r()-0.5);boulder(P,x,z,r);}}
+}
+// a walkway (paving from a0 to a1 along x, z -34..-28) with its kerb, a railing at z -28 from r0 to r1, lamps,
+// and boulders below it down to the sea floor
+function rockEdge(k,a0,a1,r0,r1,r){const {P}=k,m=(a0+a1)/2,w=a1-a0;
+  P.box(m,SEA_Y-1.5,-31,w,0.2-SEA_Y+1.5,6,PAVE);P.box(m,0,-33.85,w,0.24,0.3,0x8f897e);P.box(m,0.2,-31,w,0.02,1.2,0xc4b59a);
+  railing(k,r0,r1,-28,true);
+  for(let x=-30;x<=30;x+=20)if(x>r0+3&&x<r1-3)lamp(k,x,-29.4);
+  for(let x=r0+1.5;x<r1-1;x+=2.6+r()*1.2)boulder(P,x,-26-r()*1.5,r);}
+function boulder(P,x,z,r){const s=1.6+r()*1.4,top=-0.1-r()*0.6;P.box(x,SEA_Y-1.6,z,s,top-SEA_Y+1.6,s*(0.8+r()*0.4),pick(ROCKS,r));}
+// a metal railing from a to b along x at z = at (alongX), or along z at x = at; solid
+function railing(k,a,b,at,alongX){const {P}=k,m=(a+b)/2,w=b-a;
+  for(let t=a;t<=b+0.01;t+=2.5)P.box(alongX?t:at,0.2,alongX?at:t,0.1,1.1,0.1,0xe8e8e8);
+  for(const y of [1.25,0.75])P.box(alongX?m:at,y,alongX?at:m,alongX?w:0.07,0.07,alongX?0.07:w,0xe8e8e8);
+  solid(k,alongX?m:at,alongX?at:m,alongX?w/2:0.2,alongX?0.2:w/2,1.3);}
 
 /* the sea surface: one big plane that follows the player, with slowly drifting ripples */
 function makeWaterTex(){
@@ -65,15 +134,37 @@ function makeWaterTex(){
   for(let i=0;i<420;i++){const v=r()<0.5?'rgba(255,255,255,.9)':'rgba(170,200,215,.55)';g.fillStyle=v;g.fillRect(r()*256,r()*256,6+r()*22,2);}
   return canvasTex(c);
 }
-const waterTex=makeWaterTex();waterTex.repeat.set(100,100);
-const water=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),new THREE.MeshPhongMaterial({color:0x2b7ea8,specular:0x9fc4d6,shininess:70,map:waterTex}));
+const waterTex=makeWaterTex();waterTex.repeat.set(200,200);
+const water=new THREE.Mesh(new THREE.PlaneGeometry(3200,3200),new THREE.MeshPhongMaterial({color:0x2b7ea8,specular:0x9fc4d6,shininess:70,map:waterTex}));
 water.rotation.x=-Math.PI/2;water.receiveShadow=true;scene.add(water);
-// hide the city's road-textured ground plane over the sea (between the two cities: hidden only where it's past both planes)
-renderer.localClippingEnabled=true;
-groundMat.clippingPlanes=[new THREE.Plane(new THREE.Vector3(0,0,-1),COAST_Z),new THREE.Plane(new THREE.Vector3(0,0,1),-FAR_Z)];groundMat.clipIntersection=true;
+// the land map: one texel per block for the LM x LM blocks round you (red: land; green: which edges of a coast
+// block touch land; blue: which of its corners do). The ground plane draws only on land and on the roads along the
+// coast (landKeep), the sea only elsewhere, and rain splashes only on land
+const LM=64,landData=new Uint8Array(LM*LM*4),landTex=new THREE.DataTexture(landData,LM,LM,THREE.RGBAFormat);
+landTex.magFilter=landTex.minFilter=THREE.NearestFilter;
+const LANDMAP_U={landTex:{value:landTex},landO:{value:new THREE.Vector2()}};
+const LAND_GLSL=`uniform sampler2D landTex;uniform vec2 landO;
+float landBit(float v,float b){return mod(floor(v/b),2.0);}
+float landKeep(vec2 w){vec2 c=(w-landO)/80.0,f=floor(c),l=(c-f)*80.0;vec4 m=floor(texture2D(landTex,(f+0.5)/${LM}.0)*255.0+0.5);
+  if(m.r>127.0)return 1.0;
+  float s=m.g,k=m.b,n=step(l.y,6.0),e=step(74.0,l.x),so=step(74.0,l.y),we=step(l.x,6.0);
+  return step(0.5,landBit(s,1.0)*n+landBit(s,2.0)*e+landBit(s,4.0)*so+landBit(s,8.0)*we
+    +landBit(k,1.0)*we*n+landBit(k,2.0)*e*n+landBit(k,4.0)*e*so+landBit(k,8.0)*we*so);}
+`;
+let landKey='';
+function updateLandMap(F){
+  const c0=Math.floor(F.x/CH)-LM/2,z0=Math.floor(F.z/CH)-LM/2,key=c0+','+z0;if(key===landKey)return;landKey=key;
+  for(let j=0;j<LM;j++)for(let i=0;i<LM;i++){const o=(j*LM+i)*4,L=isLand(c0+i,z0+j),c=L?null:coastAt(c0+i,z0+j);
+    landData[o]=L?255:0;landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=255;}
+  landTex.needsUpdate=true;LANDMAP_U.landO.value.set(c0*CH,z0*CH);}
+// cut a material away where landKeep is (land) or isn't (sea)
+function landClip(mat,onLand){const prev=mat.onBeforeCompile;
+  mat.onBeforeCompile=(sh,rd)=>{if(prev)prev(sh,rd);Object.assign(sh.uniforms,LANDMAP_U);
+    sh.vertexShader='varying vec2 vLandW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLandW=(modelMatrix*vec4(transformed,1.0)).xz;');
+    sh.fragmentShader='varying vec2 vLandW;\n'+LAND_GLSL+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(landKeep(vLandW)'+(onLand?'<':'>')+'0.5)discard;');};}
+landClip(groundMat,true);landClip(water.material,false);
 function updateWater(dt,F){
-  // (it follows you out to sea, but never past either shore: from one city you can't see the other)
-  water.position.set(Math.round(F.x/CH)*CH,SEA_Y,clamp(Math.round(F.z/CH)*CH,COAST_Z+800,FAR_Z-800));
+  water.position.set(Math.round(F.x/CH)*CH,SEA_Y,Math.round(F.z/CH)*CH);updateLandMap(F);
   waterTex.offset.x+=dt*0.004;waterTex.offset.y+=dt*0.0025;
   // the sea only shines with sunlight: a flat plane would turn the moon's reflection into a glowing blob
   water.material.specular.setHex(0x9fc4d6).multiplyScalar(1-night);

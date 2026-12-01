@@ -33,6 +33,10 @@ function quay(k,cx){
     for(let x=a;x<=b+0.01;x+=2.5)P.box(x,0.3,-25.4,0.16,0.9,0.16,0x3e444c);
     P.box(m,1.0,-25.4,b-a,0.05,0.05,0x3e444c);P.box(m,0.65,-25.4,b-a,0.04,0.04,0x3e444c);solid(k,m,-25.4,(b-a)/2,0.25,1.2);}
   for(const x of [-30,-10,10,30])lamp(k,x,-23);
+  // where the quay ends (the corner of the island): the wall and the chain turn in along the end
+  for(const s of [-1,1])if(!isQuayCell(cx+s)){P.box(s*39.8,SEA_Y-1.3,1,0.4,1.5-SEA_Y,54.4,0x9c917f);
+    for(let z=-25.4;z<=28;z+=2.5)P.box(s*39.4,0.3,z,0.16,0.9,0.16,0x3e444c);
+    P.box(s*39.4,1.0,1.3,0.05,0.05,53.4,0x3e444c);P.box(s*39.4,0.65,1.3,0.04,0.04,53.4,0x3e444c);solid(k,s*39.4,1.3,0.25,26.7,1.2);}
   if(t==='terminal'){  // in front of the cruise terminal: a plaza with palms, benches and flower beds
     for(const x of [-34,-18,18,34])palm(k,x,26);
     for(const x of [-28,-12,12,28])bench(k,x,8,true);

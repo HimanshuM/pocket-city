@@ -12,11 +12,8 @@ if (!window.THREE) {
 const CH = 80, HALF = 40, ROADW = 6, LOT = 34, BLD = 30;  // chunk size, road half-width, lot half-size, building zone
 const COAST_CZ = 4, COAST_Z = COAST_CZ*CH + HALF - LOT;  // shore block row (seaside road along its north edge); shore surfaces start at z = COAST_Z
 // Port Amber, the city across the sea (js/port.js): block row FAR_CZ is its quay (its seaside road along the row's
-// south edge), and the land goes on south from there. The sea is everything between COAST_Z and FAR_Z (the quay edge).
+// south edge), and its island goes on south from there. (Which blocks are land: js/worldplan.js.)
 const FAR_CZ = 44, FAR_Z = FAR_CZ*CH + HALF - 26;
-const atSea=z=>z>COAST_Z&&z<FAR_Z;
-// is the street between node rows a and b on land (not running into the sea)?
-const roadRowOk=(a,b)=>Math.max(a,b)<=COAST_CZ||Math.min(a,b)>=FAR_CZ+1;
 // the player's settings (the screen is in js/settings.js): read here, because some are needed while the game loads.
 // PRESETS are the Low / Medium / High starting points; OPT is what's in use (saved in localStorage)
 const SETTINGS_KEY='pocketCity.settings';

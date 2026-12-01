@@ -106,7 +106,7 @@ function chooseNext(c){
   if(c.bus)return busChooseNext(c);  // buses follow their line (js/bus.js)
   const [dx,dz]=c.d,node=[c.node[0]+dx,c.node[1]+dz];
   // (never into the sea or a parkway's removed streets)
-  c.nd=pick([[dx,dz],[dx,dz],[-dz,dx],[dz,-dx]].filter(o=>roadRowOk(node[1],node[1]+o[1])&&roadOpen(node,o)),R0);c.next=turnGeom(node,c.d,c.nd);
+  c.nd=pick([[dx,dz],[dx,dz],[-dz,dx],[dz,-dx]].filter(o=>roadLand(node,o)&&roadOpen(node,o)),R0);c.next=turnGeom(node,c.d,c.nd);
 }
 function tStartTurn(c){Object.assign(c,c.next,{mode:'turn',t:0,lo:0,loT:0,lov:0});}
 // a point on the lane: s metres along the street leaving `node` in direction d, lo metres toward the oncoming lane
@@ -124,7 +124,7 @@ function spawnTraffic(c,F,init){
   for(let tries=0;tries<20;tries++){
     const node=[fx+((R0()*7)|0)-3,fz+((R0()*7)|0)-3],d=pick([[1,0],[-1,0],[0,1],[0,-1]],R0),s=R0()*(CH-12);
     const x=node[0]*CH-d[1]*3+d[0]*(6+s),z=node[1]*CH+d[0]*3+d[1]*(6+s),dist=Math.hypot(x-F.x,z-F.z);
-    if(dist<(init?25:80)||dist>R*CH||!roadRowOk(node[1],node[1]+d[1])||!roadOpen(node,d))continue;  // no roads into the sea or a parkway
+    if(dist<(init?25:80)||dist>R*CH||!roadLand(node,d)||!roadOpen(node,d))continue;  // no roads into the sea or a parkway
     if(traffic.some(o=>o!==c&&Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12))continue;
     if(freeCars.some(o=>Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12)||Math.hypot(player.x-x,player.z-z)<12)continue;  // not on top of a car left in the road, or you
     if(!c){c=makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}
@@ -177,7 +177,7 @@ function updateTraffic(dt,F){
     const turning=c.mode==='turn';
     if(!c.bus&&still&&c.v<0.5&&(turning?c.t<0.35:gap+c.T.hl>CH-12-c.s)&&(c.rr=(c.rr||0)+dt)>1){c.rr=0;
       const [dx,dz]=c.d,node=turning?c.node:c.next.node,old=turning?[c.nd,c.E,c.P,c.X,c.len]:[c.nd,c.next];
-      for(const nd of [[dx,dz],[-dz,dx],[dz,-dx]])if(roadRowOk(node[1],node[1]+nd[1])&&roadOpen(node,nd)&&(nd[0]!==c.nd[0]||nd[1]!==c.nd[1])){
+      for(const nd of [[dx,dz],[-dz,dx],[dz,-dx]])if(roadLand(node,nd)&&roadOpen(node,nd)&&(nd[0]!==c.nd[0]||nd[1]!==c.nd[1])){
         const G=turnGeom(node,c.d,nd);c.nd=nd;if(turning){c.E=G.E;c.P=G.P;c.X=G.X;c.len=G.len;}else c.next=G;
         const h=firstHit(c,near,ppl);if(h[0]>8||(h[1]&&typeof h[1]==='object')){[gap,blocker,hitObj]=h;break;}
         if(turning)[c.nd,c.E,c.P,c.X,c.len]=old;else[c.nd,c.next]=old;}}

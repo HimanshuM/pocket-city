@@ -28,6 +28,7 @@ camera.far=1300;camera.updateProjectionMatrix();  // far enough to see the outer
 // the boxes standing in for one block (local coordinates from its centre); k = a block's own random numbers
 function farBlock(cx,cz,add){
   const key=cx+','+cz,dist=districtAt(cx,cz),r=rng(hash2(cx*3+11,cz*5-7));
+  if(!isLand(cx,cz)){if(dist==='quay'&&quayType(cx)==='harbour')add((r()-0.5)*40,0,10,9,5.7,6);return;}  // nothing over the sea (Port Amber's quay: a hut at most)
   if(cx===NS_CX&&cz<YARD.z0){if(nsStationRow(cz)){add(-19,0,0,22,12.5,24);add(-40,8.6,0,15,4,64);}add(-40,7.4,0,8.2,1.7,CH);for(const z of [-24,8])add(-40,0,z,1.2,7.4,1.2);}  // the north-south line
   if(airportAt(cx,cz)){const [ox,oz,L]=airportAt(cx,cz)===AIR?[AIR_X,AIR_Z,AIR_BIG]:[0,0,AIR2_BIG];for(const [u0,v0,u1,v1,h] of L){const x=ox+(u0+u1)/2,z=oz+(v0+v1)/2;  // the airport: flat, but for its big buildings
     if(Math.floor(x/CH)===cx&&Math.floor(z/CH)===cz)add(x-(cx+0.5)*CH,0,z-(cz+0.5)*CH,u1-u0,h,v1-v0);}return;}
@@ -41,8 +42,7 @@ function farBlock(cx,cz,add){
   if(key==='3,-2'){for(const s of [-1,1]){add(s*24,0,0,8,14,44);add(0,0,s*20,40,14,8);}return;}  // the stadium's stands
   if(key==='0,1'){add(0,0,6,44,17.7,20);return;}  // your home
   if(key==='-1,0'){add(0,0,0,30,14,22);add(0,14,0,10,8,10);return;}  // City Hall
-  if(key==='0,0'||dist==='shore'||dist==='sea')return;
-  if(dist==='quay'){if(quayType(cx)==='harbour')add((r()-0.5)*40,0,10,9,5.7,6);return;}  // Port Amber's quay: a hut at most
+  if(key==='0,0')return;
   if(dist==='oldtown'){for(const s of [-1,1]){for(const t of [-20,0,20]){add(t,0,s*24.5,20,7+r()*7,11);add(s*24.5,0,t*0.63,11,7+r()*7,12.6);}}return;}  // terraces round a courtyard
   if(parkwayAt(cx,cz)){for(let i=0;i<3;i++)add((r()-0.5)*50,0,(r()-0.5)*50,9+r()*4,4+r()*5,9+r()*4);return;}  // parkways: a few low houses
   if(dist==='residential'){const n=4+(r()*3|0);for(let i=0;i<n;i++)add((r()-0.5)*50,0,(r()-0.5)*50,8+r()*5,4+r()*4,8+r()*5);return;}
