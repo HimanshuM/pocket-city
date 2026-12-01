@@ -143,7 +143,7 @@ const NS_SPECIAL={[-46]:'Ashby',[-67]:'Fernley',[-88]:'Kingsford Park',[-95]:'Ki
 const nsStationName=cz=>cz===AIR_ROW?'Airport':cz===NS_N_ROW?'North Cape':NS_SPECIAL[cz]||NS_NAMES[Math.round((-4-cz)/STATION_EVERY)%NS_NAMES.length];
 function nsY(z){const [a,b]=NS_RAMP;return z<=a?DECK_TOP:z>=b?NS_GROUND:DECK_TOP-(DECK_TOP-NS_GROUND)*easeRamp((z-a)/(b-a));}
 // pillars on the street's centre line, clear of the junctions
-const nsPillarOk=(wx,wz)=>{const mz=((wz%CH)+CH)%CH;return Math.min(mz,CH-mz)>10;};
+const nsPillarOk=(wx,wz)=>{const mz=((wz%CH)+CH)%CH;return Math.min(mz,CH-mz)>10&&hwEdge(wx,wz)>2;};  // (clear of junctions and highways)
 // the line from z0 to z1 (world) drawn into block k: viaduct (or ramp) and both tracks; own: optional segment filter
 function nsLine(k,z0,z1,own){
   const C=[];for(let z=z0;z<=z1+0.01;z+=2)C.push([NS_X-k.ox,z-k.oz,nsY(z)]);

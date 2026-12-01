@@ -270,7 +270,7 @@ function updateTraffic(dt,F){
     c.v+=clamp(target-c.v,-16*dt,4*dt);
     if(c.mode==='road'){c.s+=c.v*dt;const ln=legLen(c);
       if(c.s>=ln&&c.nextLink){let n=c.nextLink;if(n.ramp&&c.lo>0.5)n=c.link.next[0];  // (on into the next piece of highway, or onto the slip road; still in the inner lane, it can't)
-        c.s-=ln;c.link=n;if(n.ramp){c.lo=c.loT=0;}c.node=n.A||n.B||c.node;chooseNext(c);}
+        c.s-=ln;c.link=n;c.d=n.d;if(n.ramp){c.lo=c.loT=0;}c.node=n.A||n.B||c.node;chooseNext(c);}
       else if(c.s>=ln){const over=c.s-ln;tStartTurn(c);c.t=over/c.len;}}
     else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;c.link=c.nlink||null;if(c.link)c.d=c.link.d;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}
     const h0=c.h;tPose(c);

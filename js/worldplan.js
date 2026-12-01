@@ -63,7 +63,7 @@ const CITIES=[
   // Brightwater, the east, near the coast: modern, white and glass, a cluster of tall towers in the middle
   {id:'bright',name:'Brightwater',rects:[[60,-90,98,-58]],c:[79.5,-73.5],down:3,ht:d=>1+3.6*Math.exp(-d/220),pal:'modern'},
   // towns round country crossroads (node nx, nz: on countryLineX / countryLineZ, so country roads lead in from four ways)
-  ...[['oakham','Oakham',-42,-18,'std'],['saltby','Saltby',-77,-25,'warm'],['cobham','Cobham',-21,-53,'std'],['millbrook','Millbrook',-35,-81,'garden'],
+  ...[['oakham','Oakham',-42,-18,'std'],['saltby','Saltby',-77,-25,'warm'],['cobham','Cobham',-21,-46,'std'],['millbrook','Millbrook',-35,-81,'garden'],
     ['thornbury','Thornbury',-56,-109,'north'],['ravenscar','Ravenscar',-84,-130,'north'],['elmstead','Elmstead',63,-18,'std'],['seabrook','Seabrook',91,-25,'warm'],
     ['dunmore','Dunmore',49,-46,'garden'],['hollins','Hollins',42,-109,'north'],['hartley','Hartley',28,-130,'north'],['northwick','Northwick',77,-123,'modern']]
     .map(([id,name,nx,nz,pal])=>({id,name,town:true,rects:[[nx-3,nz-3,nx+2,nz+2]],c:[nx-0.5,nz-0.5],down:0,ht:()=>0.42,pal,mix:[0.75,0]})),

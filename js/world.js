@@ -23,7 +23,7 @@ const groundY=(x,z,y,car)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-c
   const c=quay?QUAY_COVER:pwCover(cx,cz);  // (Port Amber's quay: paved right across)
   let g=c?(lx>c[0]&&lx<c[1]&&lz>c[2]&&lz<c[3]?0.2:0):(Math.abs(lx)<LOT&&Math.abs(lz)<LOT)?0.2:0;
   const lim=y===undefined?1.5:y+0.5;
-  if(HW_BLOCKS.has(cx+','+cz)){const h=hwGround(x,z);if(h!==null&&h>g&&h<=lim)g=h;}  // a highway's surface, embankment or bridge (js/highway.js)
+  if(HW_BLOCKS.has(cx+','+cz)){const h=hwGround(x,z,lim);if(h!==null&&h>g)g=h;}  // a highway's surface, embankment or bridge (js/highway.js)
   if(car)return Math.max(g,groundY(x,z));
   for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}
   return g;};
