@@ -111,7 +111,10 @@ function initPlanes(){
 function planeBlocked(q){const mh=q.h+(q.rev?Math.PI:0),mx=-Math.sin(mh),mz=-Math.cos(mh);
   const look=(du,dv,R,W)=>{const dist=Math.hypot(du,dv);if(dist>R||dist<0.5)return false;return (du*mx+dv*mz)/dist>0.7&&Math.abs(du*mz-dv*mx)<W;};
   for(const o of PLANES){if(o===q||!o.gr&&o.ph!=='roll')continue;if(look(o.pu-q.pu,o.pv-q.pv,72,28)){if(o.blk===q&&o.id<q.id)continue;return o;}}  // (two waiting for each other: the older one goes)
-  const P=player.car?player.car.obj.position:player;if(!player.plane&&Math.abs(P.y||0)<4&&look(P.x-AIR_X-q.pu,P.z-AIR_Z-q.pv,45,player.car?22:20))return 'you';
+  // you (on the ground, not up in a jet bridge or on the airstairs), unless it stops at its stand before it reaches you
+  // (past its nose, or beside the nose, ahead of the wings and engines)
+  const P=player.car?player.car.obj.position:player,du=P.x-AIR_X-q.pu,dv=P.z-AIR_Z-q.pv,ah=du*mx+dv*mz-(q.P.len-q.d);
+  if(!player.plane&&Math.abs(P.y||0)<2&&look(du,dv,45,player.car?22:20)&&!(q.P.end==='gate'&&(ah>21||ah>8&&Math.abs(du*mz-dv*mx)>3)))return 'you';
   return null;}
 const _pd=new THREE.Object3D();
 function updatePlanes(dt){
