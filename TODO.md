@@ -18,7 +18,8 @@ planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when 
 - [x] Airport, stage 4: planes parked, taxiing, taking off and landing (with their lights and sound).
 - [x] Airport, stage 5: Port Amber's airport and flights between the cities as a passenger.
 - [x] Flights on a fixed timetable (every 3 hours from each city, seven shuttles, departures boards).
-- [ ] Flights: people walking through the terminals and boarding with you; buying something on board.
+- [x] People in the terminals: check-in and ticket queues, security, shops, gates, boarding and arriving passengers.
+- [ ] Buying something on board a plane; passengers in the cabin getting on with you.
 
 ## New places to visit
 - [ ] **More on the pier:** people strolling and queuing, more rides (bumper cars, a small roller coaster),

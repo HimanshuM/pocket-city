@@ -12,6 +12,7 @@ function walk(dt,inp){
   if(p.inside&&intBlocked(p.inside,t.x,t.z,p.y)){  // the side of a staircase or the edge of a floor: slide along it, or stop
     if(!intBlocked(p.inside,t.x,p.z,p.y))t.z=p.z;else if(!intBlocked(p.inside,p.x,t.z,p.y))t.x=p.x;else{t.x=p.x;t.z=p.z;}}if(!ins)for(const c of nearCars(t.x,t.z,6))if(Math.abs(c.obj.position.y-p.y)<2)pushCarOBB(t,0.4,c);  // (not a car on the street below a platform)
   if(!ins)for(const q of peds)if(q.ok&&Math.abs(q.man.g.position.y-p.y)<2){const g=q.man.g.position,dx=t.x-g.x,dz=t.z-g.z,d=Math.hypot(dx,dz);if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}  // people are solid
+  if(!ins)airFolkPush(t,p.y);  // (and the people at the airports: js/airfolk.js)
   const moved=Math.hypot(t.x-p.x,t.z-p.z)/Math.max(dt,1e-4);p.x=t.x;p.z=t.z;
   const gy=p.inside?intFloor(p.inside,p.x,p.z,p.y):p.deck?p.deck.y:groundY(p.x,p.z,p.y);if(inp.jump&&p.y<=gy+0.01)p.vy=6.5;
   p.vy-=20*dt;p.y+=p.vy*dt;if(p.y<=gy||(p.vy<=0&&p.y-gy<0.45)){p.y=gy;p.vy=0;}  // (you walk down stairs and kerbs instead of hopping)

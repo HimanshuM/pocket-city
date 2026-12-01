@@ -43,8 +43,13 @@ function glyphs(str,o,right,up,cw,ch,gap,cell){const Wd=str.length*3*cw+(str.len
 // a flat face seen from above, its corners in any order round it
 function flatQuad(G,p,col){const [a,b,c]=p,cr=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);G.quad(cr>0?p:p.slice().reverse(),[0,1,0],col);}
 
+// what the people walking round the terminals (js/airfolk.js) need to know about the baked-in scenery: every seat
+// (world position, facing, whether someone's baked into it) and Pocket City's check-in desks (whether a clerk is
+// there). Recorded the first time a block of each airport is built (every block runs the whole plan).
+const AIR_REG={PC:null,PA:null};
 function airportBlock(k){
   const A=airportAt(Math.round(k.ox/CH-0.5),Math.round(k.oz/CH-0.5)),[OX,OZ]=A===AIR?[AIR_X,AIR_Z]:[0,0];  // (Port Amber's is laid out in world coordinates)
+  const RK=A===AIR?'PC':'PA',reg=AIR_REG[RK]?null:(AIR_REG[RK]={seats:[],desks:[]});
   const X0=k.ox-HALF,X1=k.ox+HALF,Z0=k.oz-HALF,Z1=k.oz+HALF,mine=(x,z)=>x>=X0&&x<X1&&z>=Z0&&z<Z1;
   const cx=Math.round(k.ox/CH-0.5),cz=Math.round(k.oz/CH-0.5),[c0,c1,c2,c3]=pwCover(cx,cz);
   k.type='airport';k.cover=[c0,c1,c2,c3];
@@ -96,11 +101,12 @@ function airportBlock(k){
     R(a0,a1,0.12,y0,y0+0.12,MUL);R(a0,a1,0.12,y1-0.25,y1,MUL);};
   // people baked into the scenery (js/cruise.js: bakePerson), each with its own random numbers so every block agrees;
   // chance: how likely they're there
-  let pid=0;const man=(u,v,y,fx,fz,pose,crew=false,chance=1)=>{const rr=rng(9001+pid++);if(rr()>chance)return;
-    at(u,v,(lx,lz)=>{bakePerson(k.P,lx,y,lz,fx,fz,pose,rr,crew);if(!crew&&pose==='stand'&&rr()<0.5)k.P.box(lx-fz*0.55,y,lz+fx*0.55,0.45,0.7,0.3,pick([0x2b2d33,0x3f6fd9,0xc0392b,0x5a6068,0x8a5a3a],rr));});};  // (a suitcase)
+  let pid=0;const man=(u,v,y,fx,fz,pose,crew=false,chance=1)=>{const rr=rng(9001+pid++);if(rr()>chance)return false;
+    at(u,v,(lx,lz)=>{bakePerson(k.P,lx,y,lz,fx,fz,pose,rr,crew);if(!crew&&pose==='stand'&&rr()<0.5)k.P.box(lx-fz*0.55,y,lz+fx*0.55,0.45,0.7,0.3,pick([0x2b2d33,0x3f6fd9,0xc0392b,0x5a6068,0x8a5a3a],rr));});return true;};  // (a suitcase)
   // a row of n seats along u from u0, at v, facing (0, fz), on the floor at y; some taken
   const seatRow=(u0,n,v,y,fz,busy=0.3,col=0x2f5fbf)=>{rect(u0,v-0.3,u0+n,v+0.3,y+0.1,y+0.45,col);rect(u0,v-fz*0.3-0.06,u0+n,v-fz*0.3+0.06,y+0.45,y+1,col);
-    rect(u0+0.2,v-0.1,u0+n-0.2,v+0.1,y,y+0.1,MUL);sol(u0,v-0.35,u0+n,v+0.35,y+1,y);for(let i=0;i<n;i++)man(u0+i+0.5,v,y,0,fz,'sit',false,busy);};
+    rect(u0+0.2,v-0.1,u0+n-0.2,v+0.1,y,y+0.1,MUL);sol(u0,v-0.35,u0+n,v+0.35,y+1,y);
+    for(let i=0;i<n;i++){const t=man(u0+i+0.5,v,y,0,fz,'sit',false,busy);if(reg)reg.seats.push({x:OX+u0+i+0.5,z:OZ+v,y,fz,taken:t});}};
   // a ceiling light: a glowing panel that lights the floor below at night (k.hlamps)
   const ceilLight=(u,v,y,reach,str=0.35)=>{rect(u-0.6,v-0.6,u+0.6,v+0.6,y-0.08,y,0xffffff,'G');at(u,v,(lx,lz,x,z)=>k.hlamps.push(x,y-0.3,z,reach,str));};
   // a slope you walk along v (the jet bridges), from y0 at vb to y1 at vt
@@ -209,8 +215,7 @@ function airportBlock(k){
   for(const [iv,lt] of [[-90,'A'],[-55,'B'],[55,'C'],[90,'D']]){
     rect(212,iv-0.6,248,iv+0.6,AY.pave,0.75,0x3e444c);rect(212,iv-0.7,248,iv+0.7,0.75,0.85,0x5a6068);sol(211,iv-2.7,249,iv+2.7,1.1);
     for(const s of [-1,1]){rect(212,iv+s*2.3-0.4,248,iv+s*2.3+0.4,AY.pave,1.1,0xd8d2c4);
-      for(let u=213.5;u<248;u+=3){rect(u-0.3,iv+s*2.1-0.05,u+0.3,iv+s*2.1+0.05,1.1,1.5,0x24272d);man(u,iv+s*1.3,AY.pave,0,s,'stand',true,0.7);}
-      for(let j=0;j<16;j++)man(214+j*2.2,iv+s*(3.6+(j%3)*0.9),AY.pave,0,-s,'stand',false,0.55);
+      for(let u=213.5;u<248;u+=3){rect(u-0.3,iv+s*2.1-0.05,u+0.3,iv+s*2.1+0.05,1.1,1.5,0x24272d);const t=man(u,iv+s*1.3,AY.pave,0,s,'stand',true,0.7);if(reg)reg.desks.push({iv,s,u,open:t});}
       for(let u=212;u<=248;u+=4)rect(u-0.05,iv+s*6.5-0.05,u+0.05,iv+s*6.5+0.05,AY.pave,1,0x8a9098);rect(212,iv+s*6.5-0.03,248,iv+s*6.5+0.03,0.85,0.95,0x2f5fbf);}  // queue posts and belt
     for(const u of [216,244])rect(u-0.05,iv-0.05,u+0.05,iv+0.05,9,TH,MUL);rect(212,iv-0.25,248,iv+0.25,7.6,9,0x2f5fbf);
     sign(lt,211.6,iv,8.3,-1,0,0.3,0.24,0xffffff,0x2f5fbf);sign('CHECK-IN '+lt,248.4,iv,8.3,1,0,0.2,0.24,0xffffff,0x2f5fbf);}
@@ -223,7 +228,7 @@ function airportBlock(k){
   {for(const u of [208,214,220,226])rect(u-2,-117,u+2,-116.2,AY.pave,2,0xd8cdb8);for(let u=206;u<228;u+=0.9)for(const y of [0.6,1.2])rect(u,-116.8,u+0.6,-116.5,y,y+0.4,pick(AWN.concat(SHIRTS),r));  // the newsagent
    sol(206,-117,228,-116.2,2);rect(228,-112,232,-108,AY.pave,1.1,0x8a5a3a);sol(228,-112,232,-108,1.1);man(230,-113,AY.pave,0,1,'stand',true);sign('NEWS',217,-115.9,3,0,1,0.3,0.35,0xffffff,0xc0392b);}
   for(const u of [206,218,230,242])for(const s of [-1,1]){rect(u-1.5,s*32-1.5,u+1.5,s*32+1.5,AY.pave,0.7,0xb9b2a5);sol(u-1.5,s*32-1.5,u+1.5,s*32+1.5,0.7);at(u,s*32,(lx,lz)=>tree(k,lx,lz,0.85));}
-  for(const u of [210,222,234,246])for(const s of [-1,1]){seatRow(u-2,4,s*40,AY.pave,-s,0.35,0x8a9098);seatRow(u-2,4,s*41.2,AY.pave,s,0.35,0x8a9098);}
+  for(const u of [210,222,234,246])for(const s of [-1,1]){seatRow(u-2,4,s*40,AY.pave,-s,0.12,0x8a9098);seatRow(u-2,4,s*41.2,AY.pave,s,0.35,0x8a9098);}
   for(let u=208;u<250;u+=10)for(let v=-110;v<=110;v+=20)ceilLight(u,v,13,22,0.4);
   for(const u of [208,248])for(const v of [-60,60])rect(u-0.05,v-0.05,u+0.05,v+0.05,13,TH,MUL);
   // the departures board, hanging over the foot of the stairs (its rows light up later, with real flights)
@@ -240,24 +245,23 @@ function airportBlock(k){
   // under it, baggage reclaim: three carousels with bags going round
   for(const c of [-70,0,70]){rect(282,c-3,310,c+3,AY.pave,0.5,0x8a9098);rect(282.3,c-2.7,309.7,c+2.7,0.5,0.6,0x2b2d33);rect(284,c-1,308,c+1,0.6,1.4,0xb8bec6);sol(282,c-3,310,c+3,0.9);
     for(let u=283;u<309;u+=1.6)if(r()<0.4)for(const e of [-1,1])rect(u,c+e*2.1-0.3,u+0.9,c+e*2.1+0.3,0.6,1.05,pick([0x2b2d33,0x3f6fd9,0xc0392b,0x5a6068,0x8a5a3a,0xe8b830],r));
-    for(let j=0;j<8;j++)man(284+j*3.3,c+(j&1?4:-4),AY.pave,0,j&1?-1:1,'stand',false,0.5);}
+  }
+  for(const s of [-1,1]){rect(T1-0.35,s*40-1.2,T1-0.2,s*40+1.2,AY.pave,2.6,0x3e444c);rect(T1-0.4,s*40-1.4,T1-0.15,s*40+1.4,2.6,2.8,MUL);sign('ARRIVALS',T1-0.45,s*40,3.4,-1,0,0.16,0.2,0xffffff,0x3f9f5a);}  // where arriving passengers come in
   sign('BAGGAGE RECLAIM',269.6,40,4.2,-1,0,0.2,0.22,0xffffff,0x2f5fbf);sign('BAGGAGE RECLAIM',269.6,-40,4.2,-1,0,0.2,0.22,0xffffff,0x2f5fbf);
   // security: six lanes (an x-ray belt, a walk-through arch and staff); a glass screen across the rest of the floor
   {const LANES=[-30,-18,-6,6,18,30],SU=289;pane('v',SU,-TV,TV,L1,L1+2.6,LANES.map(c=>[c-0.4,c+1.4,2.3]));
    for(const c of LANES){rect(279,c-1.7,299,c-0.5,L1,L1+0.85,0x8a9098);rect(286,c-1.8,292,c-0.4,L1+0.85,L1+2.1,0xd8d2c4);rect(285.9,c-1.6,286,c-0.6,L1+0.85,L1+2,0x24272d);sol(279,c-1.7,299,c-0.5,L1+2.1,L1);
      for(let u=280;u<285;u+=1.2)if(r()<0.6)rect(u,c-1.5,u+0.9,c-0.7,L1+0.85,L1+0.95,0x5a6068);  // trays
-     rect(SU-0.3,c-0.45,SU+0.3,c+1.45,L1+2.3,L1+2.5,0x3fbf6a,'G');man(SU+1.4,c+0.5,L1,-1,0,'stand',true);man(282,c-2.3,L1,0,1,'stand',true);
-     for(let j=0;j<4;j++)man(285-j*1.6,c+0.5,L1,1,0,'stand',false,0.6);}
+     rect(SU-0.3,c-0.45,SU+0.3,c+1.45,L1+2.3,L1+2.5,0x3fbf6a,'G');man(SU+1.4,c+1.6,L1,-1,0,'stand',true);man(282,c-2.3,L1,0,1,'stand',true);}
    for(const [a,b] of [[-28.5,-22],[-16.5,-10],[-4.5,2],[7.5,14],[19.5,26]])rect(279,a+0.5,299,a+1.5,L1,L1+1,0xb8bec6);
    sign('SECURITY',278.5,0,L1+3.6,-1,0,0.22,0.26,0xffffff,0x2f5fbf);sign('DEPARTURES',271,-40,L1+3.2,-1,0,0.2,0.24,0xffffff,0x2f5fbf);}
   // the departure lounge (airside): duty free, a café, seats, the way to the gates
   {for(const v of [-72,-60,-48,-36])rect(302,v-0.6,314,v+0.6,L1,L1+1.6,0xd8cdb8);for(const v of [-72,-60,-48,-36]){sol(302,v-0.6,314,v+0.6,L1+1.6,L1);for(let u=302.2;u<313.8;u+=0.7)for(const y of [0.4,0.9,1.3])rect(u,v-0.65,u+0.5,v+0.65,L1+y,L1+y+0.3,pick(AWN.concat(SHIRTS),r));}
    rect(304,-28,312,-26.8,L1,L1+1.1,0x8a5a3a);sol(304,-28,312,-26.8,L1+1.1,L1);man(308,-26.2,L1,0,-1,'stand',true);sign('DUTY FREE',307,-79.4,L1+3.2,0,1,0.25,0.3,0xffffff,0x8a3a6a);
-   for(let j=0;j<10;j++)man(300+(j*3.7)%14,-74+j*4.4,L1,j&1?1:-1,0,'stand',false,0.6);
    rect(302,30,314,31.2,L1,L1+1.1,0x8a5a3a);sol(302,30,314,31.2,L1+1.1,L1);man(306,29.4,L1,0,1,'stand',true);man(310,29.4,L1,0,1,'stand',true);sign('CAFE',308,29.3,L1+3,0,-1,0.3,0.35,0xffffff,0x8a5a3a);
    for(const u of [302,308,314])for(const v of [40,48,56,64]){rect(u-0.6,v-0.6,u+0.6,v+0.6,L1,L1+0.75,0xf4f1ea);sol(u-0.6,v-0.6,u+0.6,v+0.6,L1+0.75,L1);for(const e of [-1,1])man(u+e*1.05,v,L1,-e,0,'sit',false,0.55);}
    for(const v of [-118,-112,-106,100,106,112])seatRow(298,18,v,L1,v<0?1:-1,0.35);
-   for(const v of [-10,-4,4,10])seatRow(304,12,v,L1,v<0?1:-1,0.3,0x8a9098);
+   for(const v of [-10,-4,4,10])seatRow(304,12,v,L1,v<0?1:-1,0.15,0x8a9098);
    rect(300,-8,300.4,8,L1+3.2,L1+6.6,0x24272d);sign('GATES',299.8,0,L1+6,-1,0,0.18,0.2,0xffd46b,null);
    for(const [v,t] of [[-90,'GATES A1-A8'],[90,'GATES B1-B8']])sign(t,318.6,v,L1+6.2,-1,0,0.25,0.3,0xffffff,0x2f5fbf);
    for(let u=300;u<T1;u+=12)for(let v=-110;v<=110;v+=20)ceilLight(u,v,14,18,0.4);}
@@ -315,6 +319,7 @@ function airportBlock(k){
     for(const e of [-1,1])for(let u=PU1+3;u<PU1+22;u+=3.2)seatRow(u,2,pv+e*9,L1,-e,0.3);  // the round end: seats and a coffee stand
     rect(PU1+20,pv-3,PU1+22,pv+3,L1,L1+1.1,0x8a5a3a);sol(PU1+20,pv-3,PU1+22,pv+3,L1+1.1,L1);man(PU1+22.8,pv,L1,-1,0,'stand',true);
     sign(s<0?'GATES A1-A8':'GATES B1-B8',T1+3,pv+s*(PHW+0.5),8.6,0,s,0.22,0.26,0xfff6ea,0x2f5fbf);
+    {const w=pv-s*(PHW-0.3);rect(328.8,w-0.12,331.2,w+0.12,L1,L1+2.6,0x3e444c);rect(328.6,w-0.15,331.4,w+0.15,L1+2.6,L1+2.8,MUL);sign('ARRIVALS',330,w+s*0.05,L1+3.4,0,s,0.16,0.2,0xffffff,0x3f9f5a);}  // (down to baggage reclaim)
     GATES.forEach((g,i)=>{for(const outer of [1,0]){const d=outer?s:-s,fv=pv+d*PHW,tv=outer?s*172:0,num=L+(outer?i+1:i+5),stop=fv+d*11;
       paint(g-0.2,Math.min(stop,tv),g+0.2,Math.max(stop,tv),YEL);paint(g-3,stop-0.2,g+3,stop+0.2,YEL);
       text(num,g-9,fv+d*22,0,-d,1.8,1,1);
@@ -432,17 +437,16 @@ function airportBlock(k){
     at((x0+x1)/2,(z0+z1)/2,(lx,lz)=>k.P.roof(lx,H+0.25,lz,x1-x0+6.4,4,z1-z0+6.4,TERRA,false,PLS));
     for(let z=4170;z<=4230;z+=6)if(Math.abs(z-4200)>5){rect(936.7,z-0.3,937.3,z+0.3,AY.pave,H,PLS);sol(936.7,z-0.3,937.3,z+0.3,H);}
     sign('PORT AMBER AIRPORT',x1+0.35,4200,4.2,1,0,0.2,0.24,0xffffff,0x8a3a2a);
-    rect(890,4170,904,4171.2,AY.pave,1.1,0x8a5a3a);sol(890,4170,904,4171.2,1.1);man(894,4168.6,AY.pave,0,1,'stand',true);man(900,4168.6,AY.pave,0,1,'stand',true);
-    sign('TICKETS',897,z0+0.3,3.4,0,1,0.22,0.26,0xffffff,TERRA);
+    rect(914,4170,928,4171.2,AY.pave,1.1,0x8a5a3a);sol(914,4170,928,4171.2,1.1);man(917,4168.6,AY.pave,0,1,'stand',true);man(925,4168.6,AY.pave,0,1,'stand',true);
+    sign('TICKETS',921,z0+0.3,3.4,0,1,0.22,0.26,0xffffff,TERRA);seatRow(890,12,4170.6,AY.pave,1,0.3,0x8a3a2a);
     pane('v',906,z0,z1,AY.pave,2.6,[[4198,4202,2.3],[4214,4218,2.3]]);rect(905.7,4197.6,906.3,4202.4,2.5,2.7,0x3fbf6a,'G');
-    rect(907,4194.5,915,4195.8,AY.pave,0.85,0x8a9098);sol(907,4194.5,915,4195.8,0.9);man(907.6,4200,AY.pave,-1,0,'stand',true);man(911,4193.6,AY.pave,0,1,'stand',true);
+    rect(907,4194.5,915,4195.8,AY.pave,0.85,0x8a9098);sol(907,4194.5,915,4195.8,0.9);man(907.6,4203,AY.pave,-1,0,'stand',true);man(911,4193.6,AY.pave,0,1,'stand',true);
     sign('SECURITY',906.35,4200,3.6,1,0,0.18,0.2,0xffffff,0x2f5fbf);sign('EXIT',905.65,4216,3.6,-1,0,0.18,0.2,0xffffff,0x3f9f5a);
     for(const [z,f] of [[4176,1],[4228,-1]])seatRow(888,12,z,AY.pave,f,0.4,0x8a3a2a);
     for(const [z,n] of [[4184,'GATE 1'],[4220,'GATE 2']])sign(n,x0+0.4,z,3.7,1,0,0.16,0.2,0xffffff,TERRA);
     rect(920,4226,930,4227.2,AY.pave,1.1,0x8a5a3a);sol(920,4226,930,4227.2,1.1);man(925,4228.4,AY.pave,0,-1,'stand',true);sign('CAFE',925,z1-0.3,3.4,0,-1,0.22,0.26,0xffffff,0x8a5a3a);
     for(const x of [916,924])for(const z of [4212,4218]){rect(x-0.6,z-0.6,x+0.6,z+0.6,AY.pave,0.75,0xf4f1ea);sol(x-0.6,z-0.6,x+0.6,z+0.6,0.75);for(const e of [-1,1])man(x+e*1.05,z,AY.pave,-e,0,'sit',false,0.5);}
     for(const [x,z] of [[930,4172],[930,4186],[912,4172]]){rect(x-0.7,z-0.7,x+0.7,z+0.7,AY.pave,0.6,0xb86a4a);sol(x-0.7,z-0.7,x+0.7,z+0.7,0.6);at(x,z,(lx,lz)=>tree(k,lx,lz,0.6));}
-    for(let j=0;j<6;j++)man(910+j*3.6,4180+(j%3)*12,AY.pave,j&1?1:-1,0,'stand',false,0.6);
     for(const x of [890,902,914,926])for(const z of [4176,4192,4208,4224])ceilLight(x,z,H,10,0.35);});
   // landside: the forecourt along the street, two car parks, the fence round the airfield
   walkway(937.5,4140,954,4260);

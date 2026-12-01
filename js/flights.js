@@ -175,7 +175,7 @@ function leavePlane(msg){const q=player.plane.q;fadeSwap(()=>{const p=player;
 function nearCheckIn(){const p=player;if(p.car||p.plane||p.inside||p.deck||p.y>1)return null;
   const u=p.x-AIR_X,v=p.z-AIR_Z;
   if(u>211&&u<249&&[-90,-55,55,90].some(iv=>Math.abs(Math.abs(v-iv)-3.8)<1.2))return 'PC';
-  if(Math.hypot(p.x-897,p.z-4172.6)<2.2)return 'PA';
+  if(Math.abs(p.x-921)<5.5&&Math.abs(p.z-4172.6)<1.3)return 'PA';
   return null;}
 // the next flight from `at` you can still make (the earliest departure of a shuttle parked there or on its way there)
 function nextFlight(at){let best=null;
