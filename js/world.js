@@ -149,13 +149,15 @@ function districtAt(cx,cz){
     if(cz===COAST_CZ&&c.sides===1&&!c.corners)return 'shore';  // Pocket City's seafront
     return cz===FAR_CZ&&isQuayCell(cx)?'quay':'coast';}
   if(isCountry(cx,cz))return 'country';  // outside the cities (js/country.js)
-  const C=cityAt(cx,cz);
+  const C=cityAt(cx,cz);if(!C)return 'station';  // (a station out in the countryside)
   if(C.id==='amber')return farDistrict(cx,cz);  // Port Amber (js/port.js)
   if(Math.hypot(cx+0.5-C.c[0],cz+0.5-C.c[1])<C.down)return 'downtown';
+  if(C.town&&cx===Math.floor(C.c[0])&&cz===Math.floor(C.c[1]))return 'green';  // a town's village green (js/country.js)
+  const [mr,mi]=C.mix||[0.45,0.25];
   const gx=Math.floor(cx/DCELL),gz=Math.floor(cz/DCELL);let best=1e9,type='city';
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){  // nearest random centre point wins
     const r=rng(hash2(gx+i+7777,gz+j-7777)),px=(gx+i+r())*DCELL,pz=(gz+j+r())*DCELL,roll=r(),d=Math.hypot(px-cx-0.5,pz-cz-0.5);
-    if(d<best){best=d;type=roll<0.45?'residential':roll<0.7?'industrial':'city';}}
+    if(d<best){best=d;type=roll<mr?'residential':roll<mr+mi?'industrial':'city';}}
   if(type==='industrial'&&Math.hypot(cx-C.c[0],cz-C.c[1])<5)type='city';  // keep factories away from the centre
   return type;
 }
@@ -233,6 +235,7 @@ function makeChunk(cx,cz){
   else if(cx===NS_CX&&nsStationRow(cz))stationBlock(k,cz,true);  // a north-south line station, facing its street  // a railway station (js/rail.js)
   else if(bendRow(cx)===cz)railLand(k);  // a bend of the railway crosses this block (js/rail.js)
   else if(cty)countryBlock(k,cx,cz);  // fields, woods and farms (js/country.js)
+  else if(dist==='green'){k.type='custom';villageGreen(k);}
   else if(pw)parkwayBlock(k,cx,cz,pw);  // part of a parkway (js/parkway.js)
   else if(dist==='oldtown'&&r()>0.08){k.type='oldtown';oldTown(k);}
   else if(dist!=='industrial'&&r()<(dist==='residential'?0.1:0.13)){k.type='park';if(r()<0.5)parkDrive(k);else park(k);}

@@ -50,7 +50,11 @@ const CITIES=[
   {id:'pocket',name:'Pocket City',rects:[[-20,-30,40,3]],c:[0,0],down:2.6,ht:d=>1+3.2*Math.exp(-d/240),pal:'std'},
   {id:'amber',name:'Port Amber',rects:[[-20,45,25,75]],c:[0.5,47.5],down:0,ht:d=>0.9+0.5*Math.exp(-d/300),pal:'warm'},
   // Kingsford: an old northern city of brick and sandstone with slate roofs, round the north-south railway
-  {id:'kings',name:'Kingsford',rects:[[-14,-112,28,-84]],c:[7.5,-97.5],down:2.2,ht:d=>1+2*Math.exp(-d/200),pal:'north'}];
+  {id:'kings',name:'Kingsford',rects:[[-14,-112,28,-84]],c:[7.5,-97.5],down:2.2,ht:d=>1+2*Math.exp(-d/200),pal:'north'},
+  // small towns round stations between the cities (town: no traffic lights; a village green in the middle block;
+  // mix: the share of residential and industrial blocks, the rest low city blocks: shops and flats)
+  {id:'ashby',name:'Ashby',town:true,rects:[[6,-49,12,-43]],c:[7.5,-45.5],down:0,ht:()=>0.45,pal:'std',mix:[0.75,0]},
+  {id:'fernley',name:'Fernley',town:true,rects:[[5,-70,11,-64]],c:[7.5,-66.5],down:0,ht:()=>0.4,pal:'north',mix:[0.7,0]}];
 function cityAt(cx,cz){cx=wrapCX(cx);cz=wrapCZ(cz);return CITIES.find(C=>C.rects.some(r=>inRect(r,cx,cz)))||null;}
 const COUNTRY_EVERY=7;
 const countryLineX=nx=>((nx%COUNTRY_EVERY)+COUNTRY_EVERY)%COUNTRY_EVERY===0||nx===NS_CX;  // (and the north-south railway's street)
