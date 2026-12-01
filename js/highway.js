@@ -236,12 +236,15 @@ function hwSystem(H1,n){
     if(right)arc([p0.x,p0.z],[p1.x,p1.z]);
     else{  // a flyover: out beside the highway, a left turn over both, in beside the other
       const q0=[p0.x,p0.z],q1=[p1.x,p1.z],s0=dot(q0,a),l0=dot(q0,rA),s1=dot(q1,b),l1=dot(q1,rB);lv=SYS_LV[a[0]?0:1];
-      for(let s=s0;s<-SYS_Q;s+=2)P.push(at(a,s,rA,l0+(SYS_LAT-l0)*ss(clamp((s-s0)/90,0,1))));
+      for(let s=s0;s<-SYS_Q;s+=2)P.push(at(a,s,rA,l0+(SYS_LAT-l0)*ss(clamp((s-s0)/60,0,1))));
       arc(at(a,-SYS_Q,rA,SYS_LAT),at(b,SYS_Q,rB,SYS_LAT));P.pop();
-      for(let s=SYS_Q;s<=s1+0.01;s+=2)P.push(at(b,s,rB,SYS_LAT+(l1-SYS_LAT)*ss(clamp((s-(s1-90))/90,0,1))));
+      for(let s=SYS_Q;s<=s1+0.01;s+=2)P.push(at(b,s,rB,SYS_LAT+(l1-SYS_LAT)*ss(clamp((s-(s1-60))/60,0,1))));
       P[P.length-1]=[p1.x,p1.z];}
     if(right){P[0]=[p0.x,p0.z];P[P.length-1]=[p1.x,p1.z];}
-    const cum=cumOf(P),Lt=cum[cum.length-1],R=21*lv,lift=cum.map(c=>lv?lv*ss(clamp(c/R,0,1))*ss(clamp((Lt-c)/R,0,1)):0),z=P.map(()=>0);
+    // a flyover stays at ground level until it's clear of the highway's edge (so it peels off the outer lane like a slip
+    // road, never rising across it), and is back down before it joins the other one
+    const clear=P.map(p=>nearA(p)>HW_FULL+HW_RW+1),i0=Math.max(0,clear.indexOf(true)),i1=Math.min(P.length-1,clear.lastIndexOf(true));
+    const cum=cumOf(P),c0=cum[i0],c1=cum[i1],R=21*lv,lift=cum.map(c=>lv?lv*ss(clamp((c-c0)/R,0,1))*ss(clamp((c1-c)/R,0,1)):0),z=P.map(()=>0);
     const Lk=mkLink(P,lift,z,z,b);Lk.ramp='on';Lk.fly=!right;from.next.push(Lk);Lk.next=[to];
     const rw=P.map((p,i)=>[p[0],p[1],HW_Y+lift[i],0,lift[i],lift[i]>0.3,lift[i]>0.3?1e9:nearA(p)]);rw.ramp=true;rw.fly=!right;hwRegister(rw,HW_RW*2,8);}}
 // a stretch of flyover: one lane on a deck (its underside, concrete sides and parapets) on pillars, with walls down to
