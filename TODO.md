@@ -32,6 +32,8 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 - [x] **Rivers through Linden and Kingsford** (the Lind and the Alder, also through North Cape): stone embankments, promenades, a bridge at every street.
 - [x] **The Serpentine**, a twisting river through Pocket City's western half, under the railway to the sea.
 - [x] **The River Fleet**, from the north-east along the airport's north fence, twisting to join the Serpentine.
+- [x] **Rivermeet Castle** on the land between the Fleet and the Serpentine: walls on the embankments, gatehouse, keep, inner ward, hall, chapel, tiltyard.
+- [ ] **Inside the castle:** walking on the walls (stairs up), the keep's great hall as an interior, people and guards.
 - [ ] **A river through Brightwater**, and boats drifting along the rivers.
 - [ ] **Rivers under highways and railways** (bridges for them), and rivers on the other islands.
 - [ ] **Harbour with boats you can drive:** a marina, a ferry crossing back and forth, a lighthouse on a breakwater.

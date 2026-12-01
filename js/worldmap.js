@@ -5,7 +5,7 @@
 // pinch, or + / -) to zoom, the target button to come back to you. The map itself is drawn into a base canvas only
 // when the view changes; the markers on top (you, your car) are redrawn a few times a second.
 const BM={open:false,x:0,z:0,s:0.15,dirty:true,base:null,dpr:1,last:0};  // view middle (world m), scale (px per m)
-const BM_COL={sea:'#3b7fae',land:'#b5d496',city:'#d9d1c1',town:'#e2dac9',downtown:'#c8bba6',residential:'#bcd59f',industrial:'#a7a9ad',park:'#8fc47a',
+const BM_COL={castle:'#a9c98a',sea:'#3b7fae',land:'#b5d496',city:'#d9d1c1',town:'#e2dac9',downtown:'#c8bba6',residential:'#bcd59f',industrial:'#a7a9ad',park:'#8fc47a',
   oldtown:'#e3c29b',airport:'#9cc785',yard:'#b0a99c',road:'#5d616b',street:'#8a8e96',hwy:'#3f434c',rail:'#6b4f8a',text:'#14171f'};
 function showBigMap(on){
   BM.open=on;$('bigmap').classList.toggle('hidden',!on);for(const k in keys)keys[k]=false;
@@ -69,7 +69,7 @@ function drawBigBase(g,W,H){
     for(const C of CITIES){const r=C.rects[0],px=bmX((r[0]+r[2]+1)/2*CH+ox),pz=bmZ((r[1]+r[3]+1)/2*CH+oz);
       if(C.town&&s*CH<1.6*d)continue;bmLabel(g,C.name,px,pz,C.town?13:18,C.town?'700':'800',BM_COL.text);}
     if(s*CH>=3*d)for(const R of RIVERS){const [x,z]=R.C[R.C.length>>1];bmLabel(g,R.name,bmX(x+ox)+10*d,bmZ(z+oz),11,'italic 600','#2b5f86','left');}
-    if(s*CH>=14*d){const lm=STOP_LANDMARKS.filter(l=>l[2]!=='Pocket Central').concat([[AIR_X+260,AIR_Z,'Pocket City Airport'],...REG_AIR.map(A=>[...A.T(860,4200),A.name]),[TERM_X,FAR_Z-30,'Cruise Terminal']]);
+    if(s*CH>=14*d){const lm=STOP_LANDMARKS.filter(l=>l[2]!=='Pocket Central').concat([[AIR_X+260,AIR_Z,'Pocket City Airport'],...REG_AIR.map(A=>[...A.T(860,4200),A.name]),[TERM_X,FAR_Z-30,'Cruise Terminal'],[CASTLE.gate,-1170,CASTLE.name]]);
       for(const [x,z,name] of lm){const px=bmX(x+ox),pz=bmZ(z+oz);g.fillStyle='#ff7a45';g.beginPath();g.arc(px,pz,3.2*d,0,7);g.fill();bmLabel(g,name,px,pz+13*d,11,'600','#5a2a14');}}
   }
   // a scale bar

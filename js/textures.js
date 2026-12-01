@@ -1,9 +1,9 @@
 /* ---------- textures ---------- */
 function canvasTex(c){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;}
-/* Facade atlas: one 1024x512 image holding 6 window styles in a 4x2 grid, so every building in a block can
+/* Facade atlas: one 1024x512 image holding 8 window styles in a 4x2 grid, so every building in a block can
    pick its own style and the block still draws with one material. Each tile is 4 x 4 window bays (64 px each);
    one bay is 4 m wide and one floor (3.5 m) tall. A second image of the same layout holds the lit windows for night. */
-const FACADES=['classic','glass','brick','ribbon','deco','house'];
+const FACADES=['classic','glass','brick','ribbon','deco','house','ashlar','stone'];  // (ashlar and stone: castle walls, plain and with arrow slits)
 function makeFacade(){
   const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
   const c=mk(1024,512),e=mk(1024,512),g=c.getContext('2d'),ge=e.getContext('2d'),r=rng(99);
@@ -20,10 +20,13 @@ function makeFacade(){
       for(const wx of [14,36]){R(x+wx,y+6,14,50,'#36414d');R(x+wx,y+6,14,10,'#566a7e');lit(x+wx,y+6,14,50,0.4);}},
     house(x,y){for(let b=3;b<64;b+=5)R(x,y+b,64,1,'#e3ded4');R(x+11,y+16,6,28,'#9aa38c');R(x+47,y+16,6,28,'#9aa38c');
       R(x+17,y+13,30,34,'#ffffff');R(x+20,y+16,24,28,'#3c4a58');R(x+20,y+16,24,8,'#5a6e82');R(x+31,y+16,2,28,'#ffffff');R(x+20,y+29,24,2,'#ffffff');lit(x+20,y+16,24,28,0.5);},
+    ashlar(x,y){for(let b=0;b<64;b+=8){R(x,y+b,64,1,'#cfc6b6');for(let j=((b/8)%2)*10;j<64;j+=20)R(x+j,y+b,1,8,'#cfc6b6');}
+      for(let n=0;n<6;n++)R(x+(r()*58|0),y+(r()*58|0),6,4,'#e4ddd0');},
+    stone(x,y){paint.ashlar(x,y);if(((x>>6)+(y>>6))%2===0){R(x+28,y+14,8,30,'#2e2a24');R(x+26,y+12,12,3,'#bdb3a1');lit(x+28,y+14,8,30,0.3);}},
   };
   FACADES.forEach((name,idx)=>{
     const tx=(idx%4)*256,ty=(1-Math.floor(idx/4))*256;  // the image is flipped when uploaded, so row 0 is the bottom half
-    R(tx,ty,256,256,name==='glass'?'#d5dde5':name==='ribbon'?'#e9e6e0':name==='house'?'#f4f1ea':'#f1ece4');
+    R(tx,ty,256,256,name==='glass'?'#d5dde5':name==='ribbon'?'#e9e6e0':name==='house'?'#f4f1ea':name==='ashlar'||name==='stone'?'#ebe4d8':'#f1ece4');
     for(let i=0;i<4;i++)for(let j=0;j<4;j++)paint[name](tx+i*64,ty+j*64);
   });
   return [canvasTex(c),canvasTex(e)];

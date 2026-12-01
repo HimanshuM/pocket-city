@@ -36,7 +36,7 @@ const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Stre
   'Tower Road','Wren Close','Cherry Walk','Violet Road','Robin Lane','Cobble Street','Fountain Row','Lantern Hill','Elder Street','Swan Lane','Badger Road','Otter Way',
   'Silk Street','Paper Lane','Pepper Row','Honey Lane','Cloud Street','Harvest Road','Pebble Way','Drum Street','Lighthouse Road','Sundial Lane','Copse Road','Westgate'];
 // a stop near a landmark takes its name
-const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Pocket Central'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square']];
+const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Pocket Central'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square'],[-840,-1240,'Rivermeet Castle']];
 // the loop page through each line: unit steps between junctions (nodes[i] -> nodes[i+1] in direction dirs[i]),
 // its stops (one every other street, on the kerb side), and where each stop's shelter, door and waiting spot are
 function setupBusLines(){
@@ -52,7 +52,7 @@ function setupBusLines(){
     // every other street, skipping a street another line already stops on (same side) and blocks without a pavement
     for(let i=0,next=0;i<nodes.length;i++){if(i<next)continue;const [nx,nz]=nodes[i],[dx,dz]=L.dirs[i],rx=-dz,rz=dx,a=6+BUS_STOP_S,X=nx*CH+dx*a,Z=nz*CH+dz*a;
       const bcx=Math.floor((X+rx*8.6)/CH),bcz=Math.floor((Z+rz*8.6)/CH);
-      if(BUS_STOPS.some(o=>o.node[0]===nx&&o.node[1]===nz&&o.d[0]===dx&&o.d[1]===dz)||parkwayAt(bcx,bcz)||yardAt(bcx,bcz)||!isLand(bcx,bcz)||RIV_BLOCKS.has(bcx+','+bcz))continue;
+      if(BUS_STOPS.some(o=>o.node[0]===nx&&o.node[1]===nz&&o.d[0]===dx&&o.d[1]===dz)||parkwayAt(bcx,bcz)||yardAt(bcx,bcz)||!isLand(bcx,bcz)||RIV_BLOCKS.has(bcx+','+bcz)||castleTouch(bcx,bcz))continue;
       next=i+2;
       const st={line:L,i,node:nodes[i],d:L.dirs[i],s:BUS_STOP_S,x:X+rx*4.5,z:Z+rz*4.5,door:[X+dx*4.35+rx*5.9,Z+dz*4.35+rz*5.9],
         shelter:[X+dx*4.4+rx*8.6,Z+dz*4.4+rz*8.6],wait:[X+dx*4.4+rx*7.3,Z+dz*4.4+rz*7.3],along:[dx,dz],out:[-rx,-rz],face:Math.atan2(rx,rz)};

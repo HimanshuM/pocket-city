@@ -30,7 +30,7 @@ function roadOpen(node,d){
   const at=(x,z)=>parkwayAt(x,z)||yardAt(x,z)||airportAt(x,z);  // (the railway yard and the airport have no streets inside either)
   if(dx){const x=Math.min(nx,nx+dx);a=at(x,nz-1);b=at(x,nz);}
   else{const z=Math.min(nz,nz+dz);a=at(nx-1,z);b=at(nx,z);}
-  return !(a&&a===b)&&countryOpen(node,d);  // (and the countryside's missing streets: js/worldplan.js)
+  return !(a&&a===b)&&countryOpen(node,d)&&!castleNode(nx,nz)&&!castleNode(nx+dx,nz+dz);  // (and the streets inside Rivermeet Castle's grounds: js/castle.js)  // (and the countryside's missing streets: js/worldplan.js)
 }
 // the raised ground of a parkway block, in block coordinates [minX, maxX, minZ, maxZ]: to the block's edge (over
 // the removed street) on sides inside the parkway, to the kerb (34) on sides facing a real street
@@ -40,7 +40,7 @@ function pwCover(cx,cz){
   const reg=parkwayAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz);let c=null;
   if(reg){const op=(n,d,L)=>roadOpen(n,d)?L:Math.sign(L)*HALF;  // (an outer edge reaches over a street that isn't there: an airport out in the countryside)
     c=[cx>reg.x0?-HALF:op([cx,cz],[0,1],-LOT),cx<reg.x0+reg.w-1?HALF:op([cx+1,cz],[0,1],LOT),cz>reg.z0?-HALF:op([cx,cz],[1,0],-LOT),cz<reg.z0+reg.h-1?HALF:op([cx,cz+1],[1,0],LOT)];}
-  else if(isCountry(cx,cz))c=[roadOpen([cx,cz],[0,1])?-LOT:-HALF,roadOpen([cx+1,cz],[0,1])?LOT:HALF,roadOpen([cx,cz],[1,0])?-LOT:-HALF,roadOpen([cx,cz+1],[1,0])?LOT:HALF];  // countryside: grass over the streets that aren't there
+  else if(isCountry(cx,cz)||castleTouch(cx,cz))c=[roadOpen([cx,cz],[0,1])?-LOT:-HALF,roadOpen([cx+1,cz],[0,1])?LOT:HALF,roadOpen([cx,cz],[1,0])?-LOT:-HALF,roadOpen([cx,cz+1],[1,0])?LOT:HALF];  // countryside: grass over the streets that aren't there
   _pwCover.set(key,c);return c;
 }
 // the road: from the middle of a block on one side to the opposite side, wandering in between (world coordinates)
