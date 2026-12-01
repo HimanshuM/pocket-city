@@ -58,7 +58,7 @@ const PLANE_MESH=PLANE_LIV.map(L=>{const [b,g]=planeGeo(L),mb=new THREE.Instance
   for(const m of [mb,mg]){m.frustumCulled=false;m.count=0;scene.add(m);}mb.castShadow=true;mb.receiveShadow=true;return [mb,mg];});
 const GEAR_MESH=new THREE.InstancedMesh(gearGeo(),planeMat,PLN.max*PLANE_LIV.length);GEAR_MESH.frustumCulled=false;GEAR_MESH.count=0;GEAR_MESH.castShadow=true;scene.add(GEAR_MESH);
 // parked planes are solid (their fuselage you can walk under, their engines you can't); see STRUCTS (js/pier.js)
-const PLANE_STRUCT={raised:[],boxes:[],lamps:[],built:true,near:(x,z)=>x>AIR_X-60&&x<AIR_X+AIR_UE+60&&Math.abs(z-AIR_Z)<AIR_VE+60||x>480&&x<960&&z>3680&&z<5120};  // (both airports)
+const PLANE_STRUCT={raised:[],boxes:[],lamps:[],built:true,near:(x,z)=>x>AIR_X-60&&x<AIR_X+AIR_UE+60&&Math.abs(z-AIR_Z)<AIR_VE+60||REG_AIR.some(A=>{const [tx,tz]=A.TI(x,z);return tx>420&&tx<1020&&tz>3620&&tz<5180;})};  // (every airport)
 STRUCTS.push(PLANE_STRUCT);
 
 /* ground paths */

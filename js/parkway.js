@@ -38,7 +38,8 @@ const _pwCover=new Map();
 function pwCover(cx,cz){
   const key=cx+','+cz;if(_pwCover.has(key))return _pwCover.get(key);
   const reg=parkwayAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz);let c=null;
-  if(reg)c=[cx>reg.x0?-HALF:-LOT,cx<reg.x0+reg.w-1?HALF:LOT,cz>reg.z0?-HALF:-LOT,cz<reg.z0+reg.h-1?HALF:LOT];
+  if(reg){const op=(n,d,L)=>roadOpen(n,d)?L:Math.sign(L)*HALF;  // (an outer edge reaches over a street that isn't there: an airport out in the countryside)
+    c=[cx>reg.x0?-HALF:op([cx,cz],[0,1],-LOT),cx<reg.x0+reg.w-1?HALF:op([cx+1,cz],[0,1],LOT),cz>reg.z0?-HALF:op([cx,cz],[1,0],-LOT),cz<reg.z0+reg.h-1?HALF:op([cx,cz+1],[1,0],LOT)];}
   else if(isCountry(cx,cz))c=[roadOpen([cx,cz],[0,1])?-LOT:-HALF,roadOpen([cx+1,cz],[0,1])?LOT:HALF,roadOpen([cx,cz],[1,0])?-LOT:-HALF,roadOpen([cx,cz+1],[1,0])?LOT:HALF];  // countryside: grass over the streets that aren't there
   _pwCover.set(key,c);return c;
 }

@@ -20,6 +20,8 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT
   goTo(x,z){if(player.plane||player.ship||player.car||player.inside||player.train||player.bus||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);},
   airport(){return this.goTo(AIR_X+150,AIR_Z);},
+  // a regional airport's landside, in front of the terminal: 'PA', 'KF' (Kingsford), 'LD' (Linden), 'BW' (Brightwater)
+  regAirport(id){return this.goTo(...REG_BY_ID[id].T(946,4200));},
   kingsford(){return this.goTo(600,-7786);}};
 // the world wraps round (js/worldplan.js): crossing a seam, out in the middle of a sea, takes you (and the car you're
 // in) a whole world's width or height back, to the same spot seen from the other side. Nothing is near the seams, so
