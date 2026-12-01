@@ -37,9 +37,10 @@ const RIVERS=[
     way:{start:[-7,-30],runs:[['S',9],['W',7],['S',7],['E',6],['S',7],['W',8],['S',11]]},tail:[[-15.5,4.7]]},
   // the Fleet: from the fields north-east of Pocket City south into the city, then west right along the airport's
   // north fence (off: the run keeps 18 m toward it), north round its corner, under the north-south line, and
-  // twisting south and west to join the Serpentine (into)
+  // twisting south and west, then down into the Serpentine's second bend (into), in line with it as it turns south:
+  // block (-9, -15), between the two, is the point where they meet
   {id:'fleet',name:'River Fleet',w:[4,7],into:'serp',pts:[[36.5,-42],[35.4,-39],[34,-36],[33.5,-33],[33.5,-31.5]],
-    way:{start:[33,-30],runs:[['S',5],['W',23,-18],['N',2],['W',3],['S',8],['W',3],['S',2],['W',18]]},tail:[[-13.5,-16.5]]},
+    way:{start:[33,-30],runs:[['S',5],['W',23,-18],['N',2],['W',3],['S',8],['W',3],['S',2],['W',12],['S',3]]},tail:[[-7.5,-13.35]]},
   // the Ashwater: from north of Brightwater Way north under the road from Northwick to Rookhaven, to the sea
   {id:'ash',name:'Ashwater',w:[5,12],pts:[[84.5,-103.5],[83.6,-106.6],[85,-110],[87.4,-113],[87.8,-116.6],[86.4,-119.6],[85.6,-121.8],[85.5,-124.2],
     [84.4,-127.2],[82.6,-130.2],[82.7,-133.6],[84.4,-136.6],[85.4,-140],[85.5,-143.8],[85.5,-144.7]]},
