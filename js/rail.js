@@ -82,9 +82,9 @@ function sideQuad(P,a,b,ya0,ya1,yb0,yb1,n,col){
 // a strip along the line from offset o0 to o1 across (o0 < o1), from lo(y) up to hi(y): its top and both sides,
 // and its underside if under(y) says so
 function lineStrip(P,C,N,o0,o1,lo,hi,col,own,under){
-  const at=(i,o)=>[C[i][0]+N[i][0]*o,C[i][1]+N[i][1]*o];
+  const f0=typeof o0==='function'?o0:()=>o0,f1=typeof o1==='function'?o1:()=>o1,at=(i,o)=>[C[i][0]+N[i][0]*o,C[i][1]+N[i][1]*o];  // (an offset may be a function of the point: a strip that widens)
   for(let i=0;i<C.length-1;i++){if(own&&!own(i))continue;
-    const a0=at(i,o0),a1=at(i,o1),b0=at(i+1,o0),b1=at(i+1,o1),ya=C[i][2],yb=C[i+1][2],n=N[i],la=lo(ya),lb=lo(yb),ha=hi(ya),hb=hi(yb);
+    const a0=at(i,f0(i)),a1=at(i,f1(i)),b0=at(i+1,f0(i+1)),b1=at(i+1,f1(i+1)),ya=C[i][2],yb=C[i+1][2],n=N[i],la=lo(ya),lb=lo(yb),ha=hi(ya),hb=hi(yb);
     if(ha-la<0.01&&hb-lb<0.01)continue;
     slopeQuad(P,[[a0[0],ha,a0[1]],[a1[0],ha,a1[1]],[b1[0],hb,b1[1]],[b0[0],hb,b0[1]]],col);
     sideQuad(P,a0,b0,la,ha,lb,hb,[-n[0],-n[1]],col);sideQuad(P,a1,b1,la,ha,lb,hb,n,col);

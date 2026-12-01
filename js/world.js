@@ -21,7 +21,7 @@ const groundY=(x,z,y)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH
   if(!quay&&!isLand(cx,cz)){let g=coastY(x,z);const lim=y===undefined?1.5:y+0.5;for(const s of structRaised(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}return g;}  // the coast and the sea (and the pier: js/pier.js)
   const c=quay?QUAY_COVER:pwCover(cx,cz);  // (Port Amber's quay: paved right across)
   let g=c?(lx>c[0]&&lx<c[1]&&lz>c[2]&&lz<c[3]?0.2:0):(Math.abs(lx)<LOT&&Math.abs(lz)<LOT)?0.2:0;
-  if(g===0.2&&HW_BLOCKS.has(cx+','+cz)&&hwDist(x,z)<HW_W)g=HW_TOP;  // on a highway's surface (js/highway.js)
+  if(g===0.2&&HW_BLOCKS.has(cx+','+cz)&&hwEdge(x,z)<0)g=HW_TOP;  // on a highway's surface (js/highway.js)
   const lim=y===undefined?1.5:y+0.5;
   for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}
   return g;};

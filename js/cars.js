@@ -144,6 +144,16 @@ function oncomingClear(c,len){
   for(const o of freeCars)if(busy(o.obj.position.x,o.obj.position.z))return false;
   const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):player.y<3&&!player.bus&&busy(player.x,player.z));
 }
+// on a highway: is the lane at offset lo free from `back` metres behind this car to `ahead` metres in front?
+const _hlc={x:0,z:0};
+function hwLaneClear(c,lo,back,ahead){
+  const q=c.obj.position,pc=player.car,others=[];
+  for(const o of traffic)if(o!==c&&Math.abs(o.obj.position.x-q.x)<ahead+20&&Math.abs(o.obj.position.z-q.z)<ahead+20)others.push(o.obj.position);
+  for(const o of freeCars)if(Math.abs(o.obj.position.x-q.x)<ahead+20&&Math.abs(o.obj.position.z-q.z)<ahead+20)others.push(o.obj.position);
+  if(pc)others.push(pc.obj.position);else if(player.y<3&&!player.bus)others.push(player);
+  for(let a=-back;a<=ahead;a+=3){linkPt(c.link,c.s+a,lo,_hlc);for(const o of others)if(Math.hypot(o.x-_hlc.x,o.z-_hlc.z)<2.6)return false;}
+  return true;
+}
 const _near=[],_ppl=[],_cross=[],_pa={x:0,z:0};
 // are you (or your car) stopped right behind a traffic car, i.e. just part of a queue?
 function youAreQueued(){
@@ -153,8 +163,8 @@ function youAreQueued(){
 // the first obstacle along the car's path: [free road ahead of its front bumper, what it is, the object (null = you on foot)]
 // ppl: positions of people out on a crossing nearby; the car stops with room to spare for them ('ped')
 function firstHit(c,near,ppl){
-  const clear=c.T.hw*0.85;
-  for(let k=1;k<=16;k++){const dist=k*0.9;pathAhead(c,dist,_pa);
+  const clear=c.T.hw*0.85,n=c.link?44:16;  // (on a highway, at speed, look further: 40 m)
+  for(let k=1;k<=n;k++){const dist=k*0.9;pathAhead(c,dist,_pa);
     for(const g of ppl)if(Math.hypot(_pa.x-g.x,_pa.z-g.z)<clear+1.6)return [dist-c.T.hl,'ped',null];
     for(let i=0;i<near.length;i+=2){const o=near[i+1];
       if(o?obbDist(_pa.x,_pa.z,o)<clear:Math.hypot(_pa.x-player.x,_pa.z-player.z)<clear+0.5)return [dist-c.T.hl,near[i],o];}}
@@ -171,7 +181,7 @@ function updateTraffic(dt,F){
     // in the way: 'you' (you or your car), 'parked' (a car left in the road) or a traffic car. gap = free road ahead
     // of our front bumper. Traffic never drives through traffic, except a car stuck inside a junction behind other
     // traffic (gridlock, once we've been stuck 3.5 s). A car held up by you or a parked car is never driven through.
-    const near=_near;near.length=0;const close=o=>Math.abs(o.obj.position.x-q.x)<22&&Math.abs(o.obj.position.z-q.z)<22;
+    const near=_near;near.length=0;const rr=c.link?46:22,close=o=>Math.abs(o.obj.position.x-q.x)<rr&&Math.abs(o.obj.position.z-q.z)<rr;
     if(pc)near.push('you',pc);else if(player.y<3&&!player.inside&&!player.deck&&!player.bus&&!player.wheel)near.push('you',null);  // (not you up on a platform or roof, or on a bus)
     for(const o of freeCars)if(close(o))near.push('parked',o);
     for(const o of traffic)if(o!==c&&close(o)&&(c.ignore<=0||o.mode!=='turn'||o.bk!=='car'))near.push(o.bus&&o.bus.at?'bus':o,o);  // (a bus at a stop can be overtaken)
@@ -194,9 +204,12 @@ function updateTraffic(dt,F){
     const redAhead=c.mode==='road'&&!c.link&&hasSignals(c.node[0]+c.d[0],c.node[1]+c.d[1])&&signalAt(c.node[0]+c.d[0],c.node[1]+c.d[1],c.d[0]?1:0)!=='g';
     if((c.bk==='you'||c.bk==='parked')&&c.v<0.5&&gap<6&&!redAhead&&!(c.bk==='you'&&youAreQueued())){c.honk=(c.honk??2.5+R0()*2)-dt;if(c.honk<=0){carHorn(q,c.T.pitch,R0()<0.4);c.honk=3+R0()*5;}}
     else c.honk=null;
-    // (on a country road, well before the junction, a bit faster)
-    const cr=c.cruise*(c.mode==='road'&&!c.bus&&c.s<legLen(c)-28&&(c.link||countryRoad(c.node,c.d))?1.6:1);
+    // (on a country road, well before the junction, a bit faster; on a highway faster still)
+    const cr=c.cruise*(c.link?2.2:c.mode==='road'&&!c.bus&&c.s<legLen(c)-28&&countryRoad(c.node,c.d)?1.6:1);
     let target=gap<1.5?0:gap<8?cr*0.35:cr;
+    // on a highway: keep a distance that grows with speed behind whatever is ahead, and slow down for the junction at the end
+    if(c.link){const bv=blocker&&typeof blocker==='object'?Math.max(0,blocker.v):blocker==='you'&&pc?Math.max(0,pc.v):0;
+      if(blocker)target=gap<1.5?0:Math.min(cr,bv+Math.max(0,gap-3)*0.6);target=Math.min(target,c.cruise*1.2+Math.max(0,legLen(c)-c.s-12)*0.5);}
     // a car coming toward us in our lane (one that's overtaking): stop well short so it has room to pull back in
     const o2=typeof blocker==='object'&&blocker;if(o2&&o2.lo>0.5&&Math.cos(o2.h-c.h)<-0.5&&gap<14)target=gap<10?0:c.cruise*0.3;
     // traffic lights: stop at the line on red, and on yellow if there's room to stop (about 6 m/s² of braking)
@@ -222,8 +235,15 @@ function updateTraffic(dt,F){
       const q2=hitObj?hitObj.obj.position:player,oa=(q2.x-q.x)*c.d[0]+(q2.z-q.z)*c.d[1],ohl=hitObj?hitObj.T.hl:0.4;
       const end=c.s+oa+ohl+c.T.hl+1,limit=hasSignals(c.node[0]+c.d[0],c.node[1]+c.d[1])?CH-16.2-c.T.hl-4:CH-14;
       if(end<limit&&!underRail(c.obj.position.x,c.obj.position.z)&&oncomingClear(c,oa+ohl+70)){c.loT=6;c.passEnd=end;}}
-    if(c.loT>0&&c.s>c.passEnd)c.loT=0;
-    if(c.mode==='road'){const step=4*dt,dl=c.busLo!=null?c.busLo-c.lo:clamp(c.loT-c.lo,-step,step);c.lo+=dl;c.lov=dl/Math.max(dt,1e-4);}
+    if(c.loT>0&&!c.link&&c.s>c.passEnd)c.loT=0;
+    // changing lanes on a highway: catching up with something slower, move to the inner lane if it's clear (only where
+    // the road is full width, with room to come back); back in the outer lane as soon as it's clear, and always before
+    // the road narrows again (slowing down to find a gap)
+    if(c.link&&c.mode==='road'){const L=c.link,end=L.L-HW_T;c.lc=(c.lc||0)-dt;
+      if(c.loT===0){if(c.lc<=0&&blocker&&gap<30&&c.s>HW_T&&c.s<end-90&&(typeof blocker!=='object'||blocker.v<cr*0.9)){c.lc=0.5;if(hwLaneClear(c,HW_LANE2,15,40))c.loT=HW_LANE2;}}
+      else{const must=c.s>end-60;if(c.lc<=0){c.lc=0.5;if(hwLaneClear(c,0,10,must?12:30))c.loT=0;}
+        if(must&&c.loT)target=Math.min(target,cr*0.6);if(c.s>end-12)c.loT=0;}}
+    if(c.mode==='road'){const step=(c.link?3:4)*dt,dl=c.busLo!=null?c.busLo-c.lo:clamp(c.loT-c.lo,-step,step);c.lo+=dl;c.lov=dl/Math.max(dt,1e-4);}
     c.v+=clamp(target-c.v,-16*dt,4*dt);
     if(c.mode==='road'){c.s+=c.v*dt;const ln=legLen(c);if(c.s>=ln){const over=c.s-ln;tStartTurn(c);c.t=over/c.len;}}
     else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;c.link=c.nlink||null;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}
