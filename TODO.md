@@ -3,6 +3,8 @@
 A list of things we could add to the world, so they're easy to come back to. Nothing here is promised or
 planned in detail yet; pick one when you feel like it. Tick it off (`[x]`) when it's done.
 
+The big plan for the world (four islands, many cities, the world wrapping round) is in `docs/world-plan.md`.
+
 ## Port Amber and getting there (in progress)
 - [x] Port Amber, a second city across the sea (out of sight, ~3.2 km south): old town, quay, warm colours.
 - [x] Cruise terminals in both cities (hall, departures board, berth with a gate), people on Port Amber's quay.
