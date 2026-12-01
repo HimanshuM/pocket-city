@@ -102,7 +102,7 @@ function drawHighways(k,cx,cz){
     for(let i=1;i<C.length-1;i++){if(!D[i]||D[i-1]===D[i+1])continue;  // the first point of a deck
       const n=D[i-1]?i-1:i+1,tx=C[n][0]-C[i][0],tz=C[n][1]-C[i][1],tl=Math.hypot(tx,tz)||1,fx=tx/tl,fz=tz/tl;  // facing the deck
       const ox=-fz,oz=fx,y=C[i][2]+0.07,wf=W(i)+0.3+HW_SLOPE*H[i],wt=W(i)+0.8,cx0=C[i][0],cz0=C[i][1],q=(o,yy)=>[cx0+ox*o,yy,cz0+oz*o];
-      vQuad(P,[q(-wf,0),q(wf,0),q(wt,y+1),q(-wt,y+1)],[fx,0,fz],0xb9b4aa);
+      vQuad(P,[q(-wf,0),q(wf,0),q(wt,y-0.12),q(-wt,y-0.12)],[fx,0,fz],0xb9b4aa);  // (its top just under the road: the deck's end)
       if(Math.abs(cx0)<HALF&&Math.abs(cz0)<HALF)solidUp(k,cx0,cz0,Math.abs(ox)*wf+0.6,Math.abs(oz)*wf+0.6,y-0.5,0);}
     // the median's barrier, and guard rails along the raised road (solid only at the road's height)
     const bar=i=>own(i)&&E[i]>0.6&&E[i+1]>0.6;lineStrip(P,C,N,-0.2,0.2,top,y=>y+0.85,0xbdb9b0,bar);
