@@ -45,7 +45,8 @@ function landAround(cx,cz,n){for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)if(!isL
 // node lines countryLineX / countryLineZ, which pass the railway stations) and round the coast.
 // Each city has a recipe: its middle c (in blocks), how far downtown reaches from it (down, blocks), how tall its
 // city blocks are at a distance d metres from the middle (ht: a multiplier on the usual height), and its palette
-// (pal: PALS in js/util.js, the colours and facade styles its generators pick from).
+// (pal: PALS in js/util.js, the colours and facade styles its generators pick from); optional: mix (the shares of
+// residential and industrial regions) and parks (how much more often than usual a block is a park).
 const CITIES=[
   {id:'pocket',name:'Pocket City',rects:[[-20,-30,40,3]],c:[0,0],down:2.6,ht:d=>1+3.2*Math.exp(-d/240),pal:'std'},
   {id:'amber',name:'Port Amber',rects:[[-20,45,25,75]],c:[0.5,47.5],down:0,ht:d=>0.9+0.5*Math.exp(-d/300),pal:'warm'},
@@ -56,7 +57,16 @@ const CITIES=[
   {id:'ashby',name:'Ashby',town:true,rects:[[6,-49,12,-43]],c:[7.5,-45.5],down:0,ht:()=>0.45,pal:'std',mix:[0.75,0]},
   {id:'fernley',name:'Fernley',town:true,rects:[[5,-70,11,-64]],c:[7.5,-66.5],down:0,ht:()=>0.4,pal:'north',mix:[0.7,0]},
   // North Cape: a seaside town at the north-south line's end, on the west shore of the bay beside the terminus
-  {id:'ncape',name:'North Cape',town:true,rects:[[3,-144,9,-138]],c:[5.5,-141.5],down:0,ht:()=>0.4,pal:'north',mix:[0.75,0]}];
+  {id:'ncape',name:'North Cape',town:true,rects:[[3,-144,9,-138]],c:[5.5,-141.5],down:0,ht:()=>0.4,pal:'north',mix:[0.75,0]},
+  // Linden, the west: a leafy garden city, mostly low and mid-rise, pastel houses with green-grey roofs
+  {id:'linden',name:'Linden',rects:[[-86,-82,-50,-52]],c:[-67.5,-66.5],down:1.8,ht:d=>0.9+1.2*Math.exp(-d/220),pal:'garden',mix:[0.6,0.05],parks:2.6},
+  // Brightwater, the east, near the coast: modern, white and glass, a cluster of tall towers in the middle
+  {id:'bright',name:'Brightwater',rects:[[60,-90,98,-58]],c:[79.5,-73.5],down:3,ht:d=>1+3.6*Math.exp(-d/220),pal:'modern'},
+  // towns round country crossroads (node nx, nz: on countryLineX / countryLineZ, so country roads lead in from four ways)
+  ...[['oakham','Oakham',-42,-18,'std'],['saltby','Saltby',-77,-25,'warm'],['cobham','Cobham',-21,-53,'std'],['millbrook','Millbrook',-35,-81,'garden'],
+    ['thornbury','Thornbury',-56,-109,'north'],['ravenscar','Ravenscar',-84,-130,'north'],['elmstead','Elmstead',63,-18,'std'],['seabrook','Seabrook',91,-25,'warm'],
+    ['dunmore','Dunmore',49,-46,'garden'],['hollins','Hollins',42,-109,'north'],['hartley','Hartley',28,-130,'north'],['northwick','Northwick',77,-123,'modern']]
+    .map(([id,name,nx,nz,pal])=>({id,name,town:true,rects:[[nx-3,nz-3,nx+2,nz+2]],c:[nx-0.5,nz-0.5],down:0,ht:()=>0.42,pal,mix:[0.75,0]}))];
 function cityAt(cx,cz){cx=wrapCX(cx);cz=wrapCZ(cz);return CITIES.find(C=>C.rects.some(r=>inRect(r,cx,cz)))||null;}
 const COUNTRY_EVERY=7;
 const countryLineX=nx=>((nx%COUNTRY_EVERY)+COUNTRY_EVERY)%COUNTRY_EVERY===0||nx===NS_CX;  // (and the north-south railway's street)

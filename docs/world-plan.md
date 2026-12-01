@@ -141,6 +141,9 @@ Each step ends with a playable game and a commit.
 3. **A second city on the home island**, joined to Pocket City by a railway with a small town or two
    between them where trains stop. *Done:* Kingsford in the north, on the north-south line, with the towns of
    Ashby and Fernley at stations between, and Kingsford Road.
+   *Then:* Pocket Island became four cities in a diamond (Pocket City in the south, Kingsford in the north,
+   Linden in the west, Brightwater in the east) with fifteen towns between them (North Cape at the north-south
+   line's end, and twelve round country crossroads). Next for them: highways and railways to Linden and Brightwater.
 4. **The other two islands**, as a rough first pass from the existing generators with their own recipes.
 5. **The transport network:** choosing a destination, more flights and cruise routes, airstrips with small
    planes, small docks with ferries, a world map.

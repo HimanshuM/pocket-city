@@ -42,12 +42,18 @@ const HOUSE_COLS=[0xf3e7d3,0xe9c9a8,0xcfe0e8,0xf1d6d6,0xd8e4c8,0xf5e1a4,0xe0d4ec
 const WARM_COLS=[0xfbf4e6,0xf6cf6e,0xf0a860,0xec8f72,0xf9e08e,0xe07a58,0xa8dcc4,0x9cc8ec,0xf3aeb0,0xfff6e8], TERRA_COLS=[0xb5532f,0xc0643a,0xa8492c,0x9c5236,0xb8603e];
 // Kingsford's: brick, sandstone and stone grey, with slate roofs
 const NORTH_COLS=[0xd8c3a0,0xc9a27e,0xe2d6c0,0xb9a487,0xa9b2b8,0xd6cfc2,0xc2b49a], NORTH_HOUSE=[0xc98a6a,0xb5604a,0xd8c3a0,0xe6dccb,0xc0705a,0xa85a48,0xd9cbb0], SLATE_COLS=[0x3e444c,0x4a5160,0x535a63,0x5c4a42];
+// Linden's (a garden city): pastel houses with green-grey roofs, light buildings
+const GARDEN_HOUSE=[0xf4efe4,0xdfe8d2,0xcfe3e0,0xe8dccf,0xf2e6c9,0xd9d4e8,0xe4efe6], GARDEN_ROOF=[0x55705a,0x4a5d6b,0x6b7b5c,0x5e5a52,0x7d8c8a], GARDEN_COLS=[0xe9e4da,0xdde3d6,0xd2dbdf,0xece2cf,0xc9d1c4,0xe3e8e0];
+// Brightwater's (modern): white, pale blue and grey, dark roofs
+const MODERN_HOUSE=[0xffffff,0xe6edf2,0xd2dde6,0xf1f1ec,0xc8d4dc,0xb9c7d3], MODERN_ROOF=[0x3a4450,0x2f3640,0x55606b,0x4a5a68], MODERN_COLS=[0xf4f6f7,0xdfe6ec,0xc5d2dc,0xe9edf0,0xaab9c6,0xd8dcd6];
 // a city's palette (CITIES in js/worldplan.js): house, roof and building colours, and the facade styles of shorter
 // buildings (fac) and towers over 12 floors (tall)
 const PALS={
   std:  {house:HOUSE_COLS,roof:ROOF_COLS,b:BCOLS,fac:['brick','brick','classic','classic','ribbon','deco'],tall:['glass','glass','deco','classic']},
   warm: {house:WARM_COLS,roof:TERRA_COLS,b:WARM_COLS,fac:['classic','classic','deco','classic','ribbon','deco'],tall:['glass','glass','deco','classic']},
-  north:{house:NORTH_HOUSE,roof:SLATE_COLS,b:NORTH_COLS,fac:['brick','brick','brick','classic','deco','ribbon'],tall:['deco','deco','classic','glass','brick']}};
+  north:{house:NORTH_HOUSE,roof:SLATE_COLS,b:NORTH_COLS,fac:['brick','brick','brick','classic','deco','ribbon'],tall:['deco','deco','classic','glass','brick']},
+  garden:{house:GARDEN_HOUSE,roof:GARDEN_ROOF,b:GARDEN_COLS,fac:['classic','ribbon','classic','house','deco','ribbon'],tall:['glass','ribbon','deco','glass']},
+  modern:{house:MODERN_HOUSE,roof:MODERN_ROOF,b:MODERN_COLS,fac:['ribbon','glass','ribbon','classic','glass','deco'],tall:['glass','glass','glass','ribbon']}};
 // the palettes block generators pick from: makeChunk switches them for the block it's building
 let HOUSE_PAL=HOUSE_COLS, ROOF_PAL=ROOF_COLS, B_PAL=BCOLS, FAC_PAL=PALS.std.fac, TALL_PAL=PALS.std.tall;
 const IND_COLS=[0x9aa3ab,0xb7a58a,0x7d8a96,0xa15c3e,0xc9c3b6], CONT_COLS=[0xc0392b,0x2e6da4,0x3f8f5a,0xd98e04,0x8e44ad,0x7f8c8d];

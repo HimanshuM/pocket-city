@@ -242,7 +242,7 @@ function makeChunk(cx,cz){
   else if(dist==='green'){k.type='custom';villageGreen(k);}
   else if(pw)parkwayBlock(k,cx,cz,pw);  // part of a parkway (js/parkway.js)
   else if(dist==='oldtown'&&r()>0.08){k.type='oldtown';oldTown(k);}
-  else if(dist!=='industrial'&&r()<(dist==='residential'?0.1:0.13)){k.type='park';if(r()<0.5)parkDrive(k);else park(k);}
+  else if(dist!=='industrial'&&r()<(dist==='residential'?0.1:0.13)*((cityAt(cx,cz)||{}).parks||1)){k.type='park';if(r()<0.5)parkDrive(k);else park(k);}
   else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=cityHt(ox,oz);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
