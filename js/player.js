@@ -49,7 +49,11 @@ function drive(dt,inp){
   layTyreMarks(c,Math.abs(c.vl)>2.5||(hb&&sp>6));
   // suspension: the wheels follow the ground at once and the body lags on springs, so kerbs make it bob;
   // the nose lifts when you accelerate and dips when you brake, and the body leans in turns
-  const g=groundY(pos.x,pos.z,pos.y,true);c.sy-=g-pos.y;pos.y=g;c.obj.rotation.y=c.h;
+  // (where the ground drops away, off the end of a bank, say, the car flies and falls: c.vy; it lands with a thud and a bounce)
+  const g=groundY(pos.x,pos.z,pos.y,true);c.vy=c.vy||0;
+  if(pos.y>g+0.08||c.vy<0){c.vy-=20*dt;pos.y+=c.vy*dt;if(pos.y<=g){if(c.vy<-4){carThud(Math.min(1,-c.vy/14));c.svy+=c.vy*0.3;}pos.y=g;c.vy=0;}}
+  else{c.sy-=g-pos.y;pos.y=g;}
+  c.obj.rotation.y=c.h;
   c.svy+=(-160*c.sy-10*c.svy)*dt;c.sy=clamp(c.sy+c.svy*dt,-0.25,0.25);
   const pitch=clamp((c.v-v0)/Math.max(dt,1e-4)*0.004,-0.06,0.045);
   c.pw+=(-90*(c.pa-pitch)-9*c.pw)*dt;c.pa+=c.pw*dt;

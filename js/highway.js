@@ -103,8 +103,8 @@ function hwAt(x,z){const L=HW_BLOCKS.get(Math.floor(x/CH)+','+Math.floor(z/CH));
   for(const {w,i0,i1} of L)for(let i=Math.max(0,i0-1);i<Math.min(i1+1,w.length-1);i++){const a=w[i],b=w[i+1];
     if(a[0]-x>25&&b[0]-x>25||x-a[0]>25&&x-b[0]>25||a[1]-z>25&&b[1]-z>25||z-a[1]>25&&z-b[1]>25)continue;
     const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1),d=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);
-    const hw=w.ramp?HW_RW:hwHalf(a[3]+(b[3]-a[3])*t),lift=a[4]+(b[4]-a[4])*t,dk=a[5]&&b[5],m=d-hwFoot(hw,lift,dk);
-    if(m<best){best=m;_hw[0]=d;_hw[1]=hw;_hw[2]=lift;_hw[3]=dk;_hw[4]=a[2]+(b[2]-a[2])*t;}}  // (where a slip road meets the highway: the one it's most inside)
+    const hw=w.ramp?HW_RW:hwHalf(a[3]+(b[3]-a[3])*t),m=d-hw;
+    if(m<best){best=m;_hw[0]=d;_hw[1]=hw;_hw[2]=a[4]+(b[4]-a[4])*t;_hw[3]=a[5]&&b[5];_hw[4]=a[2]+(b[2]-a[2])*t;}}  // (nearest to its road's edge: where a slip road meets the highway, the one it's most inside)
   return best<1e9?_hw:null;}
 function hwFoot(w,lift,deck){return deck?w+0.8:lift>0.01?w+0.3+HW_SLOPE*lift:w;}  // how far out the footprint reaches
 // how far (x, z) is outside any highway's footprint (the road and its embankment) in its block; negative: on it
@@ -141,7 +141,10 @@ function drawHighways(k,cx,cz){
       const n=D[i-1]?i-1:i+1,tx=C[n][0]-C[i][0],tz=C[n][1]-C[i][1],tl=Math.hypot(tx,tz)||1,fx=tx/tl,fz=tz/tl;  // facing the deck
       const ox=-fz,oz=fx,y=C[i][2]+0.07,wf=W(i)+0.3+HW_SLOPE*H[i],wt=W(i)+0.8,cx0=C[i][0],cz0=C[i][1],q=(o,yy)=>[cx0+ox*o,yy,cz0+oz*o];
       vQuad(P,[q(-wf,0),q(wf,0),q(wt,y-0.12),q(-wt,y-0.12)],[fx,0,fz],0xb9b4aa);  // (its top just under the road: the deck's end)
-      if(cx0>=-HALF&&cx0<HALF&&cz0>=-HALF&&cz0<HALF)solidUp(k,cx0,cz0,Math.abs(ox)*wf+0.6,Math.abs(oz)*wf+0.6,y-0.5,0);}
+      // solid only low down (and a few metres back into the bank, so nothing gets through it fast): it stops you
+      // driving into the bank from the road below, but a car up on the slope drives off its end and falls
+      // (in 5 m pieces, so they follow the wall even where the road isn't quite square to the grid)
+      if(cx0>=-HALF&&cx0<HALF&&cz0>=-HALF&&cz0<HALF)for(let u=-wf+2.5;u<wf;u+=5)solidUp(k,cx0+ox*u-fx*1.8,cz0+oz*u-fz*1.8,Math.abs(ox)*2.5+Math.abs(fx)*1.8,Math.abs(oz)*2.5+Math.abs(fz)*1.8,1,0);}
     // the median's barrier, and guard rails along the raised road (solid only at the road's height)
     const bar=i=>own(i)&&E[i]>0.6&&E[i+1]>0.6;lineStrip(P,C,N,-0.2,0.2,top,y=>y+0.85,0xbdb9b0,bar);
     const rail=i=>road(i)&&H[i]>1&&H[i+1]>1;
