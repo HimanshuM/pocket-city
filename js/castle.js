@@ -23,7 +23,7 @@ const castleNode=(nx,nz)=>nx>=-13&&nx<=-8&&nz>=-20&&nz<=-14;
 const castleInner=(cx,cz)=>cx>=-13&&cx<=-9&&cz>=-20&&cz<=-15;
 const castleTouch=(cx,cz)=>cx>=-14&&cx<=-8&&cz>=-21&&cz<=-14;
 // is (x, z) the castle's land (inside the grounds, not in a river, not across the Fleet)?
-function castleIn(x,z){const C=CASTLE;if(x<=C.X0||x>=C.X1||z<=C.Z0||z>=C.Z1||(x>-600&&z>-1562))return false;const v=riverAt(x,z);return !v||v.e>0;}
+function castleIn(x,z){const C=CASTLE;if(x<=C.X0||x>=C.X1||z<=C.Z0||z>=C.Z1||(x>-600&&z>-1556-0.6*(x+590)))return false;const v=riverAt(x,z);return !v||v.e>0;}
 // from (x, z), step along (dx, dz) until clear of the river by `m` metres: where a river wall's inner face is
 function castleFace(x,z,dx,dz,m=4.5){for(let t=0;t<120;t+=0.25){const v=riverAt(x+dx*t,z+dz*t);if(!v||v.e>=m)return [x+dx*t,z+dz*t];}return [x,z];}
 let CASTLE_ITEMS=null;
@@ -75,7 +75,9 @@ function castleSetup(){
 
   /* the outer gate: the gate wall across the neck, facing the street at x = -560, with a gatehouse */
   const GX=-572.25,OT=4.5;
-  const zs=castleFace(GX,C.gate,0,-1,0.6)[1],zf=castleFace(GX,C.gate,0,1,0.6)[1];  // (where the Serpentine and the Fleet are)
+  // from the gate, out to where each river's curtain starts (1 m into it, so they join)
+  const edge=s=>{let z=C.gate;for(;Math.abs(z-C.gate)<120;z+=s*0.25){const v=riverAt(GX,z);if(v&&v.e<1)break;}return z;};
+  const zs=edge(-1),zf=edge(1);
   wallRun('z',zs,C.gate-12,GX,OT,OH,1);wallRun('z',C.gate+12,zf,GX,OT,OH,1);
   for(const s of [-1,1])tower(GX-2,C.gate+s*12,12,14.2,'',6);
   solid(GX-2,7.2,C.gate,12,7,12,S,'ashlar',7.2);walk(GX-8,C.gate-6,GX+4,C.gate+6,14.2);merlons('z',C.gate-6,C.gate+6,GX+3.6,14.2);
