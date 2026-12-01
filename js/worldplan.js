@@ -66,7 +66,15 @@ const CITIES=[
   ...[['oakham','Oakham',-42,-18,'std'],['saltby','Saltby',-77,-25,'warm'],['cobham','Cobham',-21,-53,'std'],['millbrook','Millbrook',-35,-81,'garden'],
     ['thornbury','Thornbury',-56,-109,'north'],['ravenscar','Ravenscar',-84,-130,'north'],['elmstead','Elmstead',63,-18,'std'],['seabrook','Seabrook',91,-25,'warm'],
     ['dunmore','Dunmore',49,-46,'garden'],['hollins','Hollins',42,-109,'north'],['hartley','Hartley',28,-130,'north'],['northwick','Northwick',77,-123,'modern']]
-    .map(([id,name,nx,nz,pal])=>({id,name,town:true,rects:[[nx-3,nz-3,nx+2,nz+2]],c:[nx-0.5,nz-0.5],down:0,ht:()=>0.42,pal,mix:[0.75,0]}))];
+    .map(([id,name,nx,nz,pal])=>({id,name,town:true,rects:[[nx-3,nz-3,nx+2,nz+2]],c:[nx-0.5,nz-0.5],down:0,ht:()=>0.42,pal,mix:[0.75,0]})),
+  // seaside towns: round bays, on headlands, along the west coast, and at the east-west line's stations on the south
+  // coast (Westcliff and East Point at its two ends). Their seafront is beach and promenade (coastKind). rect, green block
+  ...[['sandwick','Sandwick',[-43,-144,-31,-138],[-38,-139],'north'],['puffin','Puffin Point',[-70,-147,-57,-142],[-64,-144],'std'],
+    ['gannet','Gannet Head',[40,-146,52,-141],[46,-143],'north'],['rookhaven','Rookhaven',[91,-142,104,-130],[93,-136],'north'],
+    ['easthope','Easthope',[100,-110,110,-100],[104,-105],'garden'],['westhaven','Westhaven',[-95,-42,-89,-36],[-92,-39],'warm'],
+    ['gullsby','Gullsby',[-95,-112,-89,-106],[-92,-109],'std'],['sandmouth','Sandmouth',[-52,-3,-46,3],[-49,-1],'warm'],
+    ['brightsea','Brightsea',[67,-3,73,3],[70,-1],'warm'],['westcliff','Westcliff',[-95,-3,-88,3],[-92,-1],'std'],['eastpoint','East Point',[95,-3,104,3],[99,-1],'garden']]
+    .map(([id,name,rect,g,pal])=>({id,name,town:true,coast:true,rects:[rect],c:[g[0]+0.5,g[1]+0.5],down:0,ht:()=>0.42,pal,mix:[0.75,0]}))];
 function cityAt(cx,cz){cx=wrapCX(cx);cz=wrapCZ(cz);return CITIES.find(C=>C.rects.some(r=>inRect(r,cx,cz)))||null;}
 const COUNTRY_EVERY=7;
 const countryLineX=nx=>((nx%COUNTRY_EVERY)+COUNTRY_EVERY)%COUNTRY_EVERY===0||nx===NS_CX;  // (and the north-south railway's street)

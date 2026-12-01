@@ -21,6 +21,8 @@ function coastD(c,lx,lz){let d=99;const s=c.sides,k=c.corners;
 const SIDE_FACE={1:0,2:3,4:2,8:1};  // land edge -> which way the shore faces (turnKit)
 function coastKind(cx,cz,c){if(c.corners||!(c.sides in SIDE_FACE))return 'rocks';
   const along=c.sides&5?cx:cz,v=rng(hash2(Math.floor(along/2)*7+c.sides,(c.sides&5?cz:cx)*13+911))();
+  const lx=cx+(c.sides===2?1:c.sides===8?-1:0),lz=cz+(c.sides===1?-1:c.sides===4?1:0);  // the land it faces
+  if(cityAt(lx,lz))return v<0.55?'beach':'promenade';  // (a town's or city's seafront: no bare rocks)
   return v<0.4?'beach':v<0.65?'promenade':'rocks';}
 // ground height on the coast (and out at sea)
 function coastY(x,z){
