@@ -91,8 +91,9 @@ function folkPC(){
   return {G,S,checkin,security,P,DOORS};}
 
 // Port Amber's terminal, in world coordinates
-function folkPA(){
-  const G=folkGraph(),R=AIR_REG.PA,g=AY.pave,KY=0.36,N=G.N,E=G.E,P=(x,z,y)=>[x,z,y];
+// a regional airport's terminal (Port Amber's and its copies), in the template's coordinates (turned by A.T)
+function folkPA(A){
+  const G=folkGraph(),R=AIR_REG[A.id],g=AY.pave,KY=0.36,E=G.E,P=(x,z,y)=>[...A.T(x,z),y],N=(nm,x,z,y)=>G.N(nm,...A.T(x,z),y),dh=A.dh;
   const S={cafe:[],seat:[]};
   N('out',948,4200,KY);N('arc',938.5,4200,KY);N('L0',930.5,4200,g);N('TQ',921,4186.4,g);N('S0',917,4200,g);
   N('D1',915.8,4189,g);N('D2',928.6,4174.6,g);N('D3',932,4180,g);N('D4',932,4192,g);
@@ -101,16 +102,16 @@ function folkPA(){
   N('C0',929.5,4212,g);N('C1',929.2,4222.5,g);
   E('out','arc','L0');E('L0','TQ');E('L0','S0');E('D1','S0');E('D2','D3','D4','L0');E('L0','X1','X2','X3','X4','A0');E('X4','A2');
   E('A0','A1','G1','O1');E('A0','A2','G2','O2');E('L0','C0','C1');
-  for(const x of [925.5,927,928.5])S.cafe.push(spotOf(P(x,4224.8,g),Math.PI,'stand','C1'));
-  for(const t of R.seats){if(t.taken||t.x<887||t.x>901)continue;const h=t.fz>0?Math.PI:0;
-    if(Math.abs(t.z-4176)<0.01)S.seat.push(spotOf([t.x,t.z,t.y],h,'sit','A1',[P(t.x,4178.2,g)]));
-    if(Math.abs(t.z-4228)<0.01)S.seat.push(spotOf([t.x,t.z,t.y],h,'sit','A2',[P(t.x,4225.8,g)]));}
+  for(const x of [925.5,927,928.5])S.cafe.push(spotOf(P(x,4224.8,g),Math.PI+dh,'stand','C1'));
+  for(const t of R.seats){if(t.taken||t.tx<887||t.tx>901)continue;const h=(t.fz>0?Math.PI:0)+dh;
+    if(Math.abs(t.tz-4176)<0.01)S.seat.push(spotOf([t.x,t.z,t.y],h,'sit','A1',[P(t.tx,4178.2,g)]));
+    if(Math.abs(t.tz-4228)<0.01)S.seat.push(spotOf([t.x,t.z,t.y],h,'sit','A2',[P(t.tx,4225.8,g)]));}
   const tslots=[],sslots=[];for(let i=0;i<13;i++)tslots.push(P(921,4175+0.85*i,g));for(let i=0;i<11;i++)sslots.push(P(907.6+0.85*i,4200,g));
-  const ticket=folkQueue('TQ',tslots,P(921,4186.4,g),0,[
-    {at:P(917,4172.4,g),h:0,go:[P(917,4173.6,g),P(917,4172.4,g)],leave:[P(913.5,4174.2,g),P(915.8,4189,g)],node:'D1'},
-    {at:P(925,4172.4,g),h:0,go:[P(925,4173.6,g),P(925,4172.4,g)],leave:[P(928.6,4174.6,g)],node:'D2'}]);
-  const security=folkQueue('S0',sslots,P(917,4200,g),Math.PI/2,[{at:P(905.9,4200,g),h:Math.PI/2,go:[P(905.9,4200,g)],leave:[P(902,4200,g)],node:'A0'}]);
-  return {G,S,checkin:[ticket],security:[security],P};}
+  const ticket=folkQueue('TQ',tslots,P(921,4186.4,g),dh,[
+    {at:P(917,4172.4,g),h:dh,go:[P(917,4173.6,g),P(917,4172.4,g)],leave:[P(913.5,4174.2,g),P(915.8,4189,g)],node:'D1'},
+    {at:P(925,4172.4,g),h:dh,go:[P(925,4173.6,g),P(925,4172.4,g)],leave:[P(928.6,4174.6,g)],node:'D2'}]);
+  const security=folkQueue('S0',sslots,P(917,4200,g),Math.PI/2+dh,[{at:P(905.9,4200,g),h:Math.PI/2+dh,go:[P(905.9,4200,g)],leave:[P(902,4200,g)],node:'A0'}]);
+  return {G,S,checkin:[ticket],security:[security],P,A};}
 
 /* the people's scripts */
 const fNode=name=>FOLK.W.G.nodes[FOLK.W.G.id[name]];
@@ -203,15 +204,16 @@ function* pcWander(p){const W=FOLK.W,dv=p.door;
     else if(r<0.7)yield* fSpot(p,'info',3+R0()*4);else yield* fSpot(p,'bench',20+R0()*50);}
   yield* fPCLeave(p,0);}
 
-// Port Amber: in from the street, the ticket desk, security, a seat by the gates, across the apron, up the stairs
-const paShuttle=()=>{let b=null;for(const q of PLANES)if(q.shuttle&&q.dest==='PA'&&!(q.ph==='gate'&&q.at!=='PA')&&(!b||q.dep<b.dep))b=q;return b;};
-const paBoarding=(q,m=30)=>!!q&&q.ph==='gate'&&q.at==='PA'&&q.dest==='PA'&&q.t>m&&q.t<140;
-const paStairs=(k,P)=>{const zc=PA_ST[k]+AIR_Z;return [P(882,zc-8,AY.pave),P(873,zc-11.5,AY.pave),P(873,zc-9.6,AY.pave),P(873,zc-3.4,3.5),P(873,zc-2.6,3.5)];};
+// a regional airport (FOLK.site): in from the street, the ticket desk, security, a seat by the gates, across the
+// apron, up the stairs
+const paShuttle=()=>{const at=FOLK.site;let b=null;for(const q of PLANES)if(q.shuttle&&q.dest===at&&!(q.ph==='gate'&&q.at!==at)&&(!b||q.dep<b.dep))b=q;return b;};
+const paBoarding=(q,m=30)=>!!q&&q.ph==='gate'&&q.at===FOLK.site&&q.dest===FOLK.site&&q.t>m&&q.t<140;
+const paStairs=(k,P)=>{const zc=TST[k];return [P(882,zc-8,AY.pave),P(873,zc-11.5,AY.pave),P(873,zc-9.6,AY.pave),P(873,zc-3.4,3.5),P(873,zc-2.6,3.5)];};
 function* paDepart(p,start){const W=FOLK.W,P=W.P;
   if(start==='kerb'){yield {walk:[fNode('out')]};p.node=W.G.id.out;yield* fGo(p,'L0');
     if(R0()<0.12)yield* fSpot(p,'cafe',2);
     yield* fQueue(p,W.checkin[0]);yield* fQueue(p,W.security[0]);}
-  for(let n=0;n<6;n++){const q=paShuttle(),seat=freeSpot(W.S.seat);let h=0,pose='stand';
+  for(let n=0;n<6;n++){const q=paShuttle(),seat=freeSpot(W.S.seat);let h=W.A.dh,pose='stand';
     if(seat){seat.who=p;p.spot=seat;h=seat.h;pose='sit';
       if(start!=='kerb'&&!n){[p.x,p.z,p.y]=seat.at;p.node=W.G.id[seat.node];}else{yield* fGo(p,seat.node);yield {walk:seat.via.concat([seat.at])};}}
     else{const at=P(892+R0()*8,4192+R0()*16,AY.pave);if(start!=='kerb'&&!n){[p.x,p.z,p.y]=at;p.node=W.G.id.A0;}else{yield* fGo(p,'A0');yield {walk:[at]};}}
@@ -252,7 +254,7 @@ function folkStep(p,dt){
 // which terminal you're at (and its map is ready: its blocks have been built)
 function folkSiteAt(x,z){
   if(AIR_REG.PC&&x>AIR_X+120&&x<AIR_X+700&&Math.abs(z-AIR_Z)<300)return 'PC';
-  if(AIR_REG.PA&&Math.abs(x-905)<330&&Math.abs(z-4200)<330)return 'PA';
+  for(const A of REG_AIR){if(!AIR_REG[A.id])continue;const [tx,tz]=A.TI(x,z);if(Math.abs(tx-905)<330&&Math.abs(tz-4200)<330)return A.id;}
   return null;}
 const FOLK_W={};
 function folkClear(){for(const p of FOLK.people)folkDrop(p);FOLK.people.length=0;FOLK.later.length=0;
@@ -264,16 +266,16 @@ function folkSpawn(dt){const site=FOLK.site,W=FOLK.W,cap=site==='PC'?FOLK_MAX-10
   if(FOLK.tDep<=0&&FOLK.people.length<cap){FOLK.tDep=(site==='PC'?1.3+R0()*1.4:6+R0()*5)*nt;
     if(site==='PC'){const st=R0()<0.2,p=folkNew(q=>pcDepart(q,'kerb'),...(st?W.P(140,(R0()-0.5)*3.4,0.36):[0,0,0]));p.station=st;
       if(!st){const [x,z,y]=W.P(181,p.door+(R0()-0.5)*10,0.36);p.x=x;p.z=z;p.y=y;}}
-    else folkNew(q=>paDepart(q,'kerb'),950,4186+R0()*28,0.36);}
+    else folkNew(q=>paDepart(q,'kerb'),...W.P(950,4186+R0()*28,0.36));}
   if(FOLK.tWand<=0&&FOLK.people.length<cap){FOLK.tWand=(site==='PC'?6+R0()*8:20+R0()*16)*nt;
     if(site==='PC'){const p=folkNew(pcWander,0,0,0),[x,z,y]=W.P(181,p.door+(R0()-0.5)*10,0.36);p.x=x;p.z=z;p.y=y;}
-    else folkNew(paWander,950,4186+R0()*28,0.36);}
+    else folkNew(paWander,...W.P(950,4186+R0()*28,0.36));}
   for(let i=FOLK.later.length-1;i>=0;i--){const L=FOLK.later[i];L.t-=dt;if(L.t<=0){FOLK.later.splice(i,1);if(FOLK.people.length<FOLK_MAX)L.f();}}
   // planes that have just parked: their passengers get off
   for(const q of PLANES){const was=FOLK.prev.get(q.id);FOLK.prev.set(q.id,q.ph);if(was!=='taxi'||q.ph!=='gate')continue;
     const n=site==='PC'?6+(R0()*8|0):5+(R0()*5|0);
     if(site==='PC'&&q.G&&(!q.shuttle||q.at==='PC'))for(let i=0;i<n;i++)FOLK.later.push({t:2+i*1.3,f:()=>folkNew(p=>pcArrive(p,q.G),0,0,0)});
-    if(site==='PA'&&q.shuttle&&q.at==='PA'){const k=q.S;for(let i=0;i<n;i++)FOLK.later.push({t:3+i*1.6,f:()=>folkNew(p=>paArrive(p,k),0,0,0)});}}}
+    if(site!=='PC'&&q.shuttle&&q.at===site){const k=q.S;for(let i=0;i<n;i++)FOLK.later.push({t:3+i*1.6,f:()=>folkNew(p=>paArrive(p,k),0,0,0)});}}}
 // when you arrive: people already at their gates and in the lounge, then a minute of comings and goings
 function folkPopulate(){const site=FOLK.site;
   if(site==='PC'){for(let i=0;i<40;i++)folkNew(p=>pcDepart(p,'gate'),0,0,0);for(let i=0;i<16;i++)folkNew(p=>pcDepart(p,'lounge'),0,0,0);}
@@ -284,7 +286,7 @@ function folkTick(dt){folkSpawn(dt);for(const p of FOLK.people)folkStep(p,dt);
 function updateAirFolk(dt){
   const site=folkSiteAt(player.x,player.z);
   if(site!==FOLK.site){folkClear();FOLK.site=site;FOLK.prev.clear();for(const q of PLANES)FOLK.prev.set(q.id,q.ph);
-    if(site){FOLK.W=FOLK_W[site]||(FOLK_W[site]=site==='PC'?folkPC():folkPA());folkPopulate();}}
+    if(site){FOLK.W=FOLK_W[site]||(FOLK_W[site]=site==='PC'?folkPC():folkPA(REG_BY_ID[site]));folkPopulate();}}
   if(site)folkTick(Math.min(dt,0.1));
   if(!FOLK_CROWD)FOLK_CROWD=makeCrowd(FOLK_MAX);
   for(const p of FOLK.people){const m=p.man,sit=p.pose==='sit';
