@@ -139,7 +139,8 @@ const NS_NAMES=['Market Street','Canal Row','North Park','Hilltop','Quarry Lane'
 const NS_N_ROW=-144,NS_N_Z=NS_N_ROW*CH+6;  // its north end: a terminus in row NS_N_ROW, buffers at z NS_N_Z
 const nsStationRow=cz=>cz<=-4&&cz>=NS_N_ROW&&(((-4-cz)%STATION_EVERY)===0);
 const nsStationZ=cz=>(cz+0.5)*CH;
-const nsStationName=cz=>cz===AIR_ROW?'Airport':cz===NS_N_ROW?'North Cape':NS_NAMES[Math.round((-4-cz)/STATION_EVERY)%NS_NAMES.length];
+const NS_SPECIAL={[-88]:'Kingsford Park',[-95]:'Kingsford Central',[-102]:'Castle Hill',[-109]:'Kingsford North'};  // (Kingsford's stations)
+const nsStationName=cz=>cz===AIR_ROW?'Airport':cz===NS_N_ROW?'North Cape':NS_SPECIAL[cz]||NS_NAMES[Math.round((-4-cz)/STATION_EVERY)%NS_NAMES.length];
 function nsY(z){const [a,b]=NS_RAMP;return z<=a?DECK_TOP:z>=b?NS_GROUND:DECK_TOP-(DECK_TOP-NS_GROUND)*easeRamp((z-a)/(b-a));}
 // pillars on the street's centre line, clear of the junctions
 const nsPillarOk=(wx,wz)=>{const mz=((wz%CH)+CH)%CH;return Math.min(mz,CH-mz)>10;};

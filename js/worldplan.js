@@ -9,11 +9,11 @@ const wrapCX=cx=>((cx-WRAP_X0)%WORLD_CW+WORLD_CW)%WORLD_CW+WRAP_X0;
 const wrapCZ=cz=>((cz-WRAP_Z0)%WORLD_CH+WORLD_CH)%WORLD_CH+WRAP_Z0;
 const ISLANDS=[
   // Pocket City's island: Pocket City on its straight south coast (the shore row COAST_CZ), headlands and bays elsewhere
-  {id:'pc',name:'Pocket City',
+  {id:'pc',name:'Pocket Island',
    land:[[-95,-144,104,3],[-70,-147,-56,-145],[40,-146,52,-145],[105,-112,110,-96],[105,-30,108,-20],[-101,-88,-96,-78],[-99,-130,-96,-122]],
    cut:[[10,-144,24,-139],[-40,-144,-34,-141],[99,-64,104,-52],[-95,-34,-91,-24],[96,-140,104,-132]]},
   // Port Amber's island: Port Amber on its straight north coast (its quay row FAR_CZ)
-  {id:'pa',name:'Port Amber',
+  {id:'pa',name:'Amber Island',pal:'warm',
    land:[[-100,45,99,194],[100,120,106,134],[-30,195,-14,197],[-106,90,-101,102],[60,195,70,196],[100,60,103,66]],
    cut:[[94,80,99,92],[40,188,56,194],[-100,150,-95,162],[-100,180,-92,194]]},
 ];
@@ -43,9 +43,14 @@ function landAround(cx,cz,n){for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)if(!isL
 // The cities on the islands (rectangles of blocks, like the islands). Everything else on an island is countryside
 // (js/country.js): fields, woods and farms, with a country road only every COUNTRY_EVERY blocks each way (on the
 // node lines countryLineX / countryLineZ, which pass the railway stations) and round the coast.
+// Each city has a recipe: its middle c (in blocks), how far downtown reaches from it (down, blocks), how tall its
+// city blocks are at a distance d metres from the middle (ht: a multiplier on the usual height), and its palette
+// (pal: PALS in js/util.js, the colours and facade styles its generators pick from).
 const CITIES=[
-  {id:'pocket',name:'Pocket City',rects:[[-20,-30,40,3]]},
-  {id:'amber',name:'Port Amber',rects:[[-20,45,25,75]]}];
+  {id:'pocket',name:'Pocket City',rects:[[-20,-30,40,3]],c:[0,0],down:2.6,ht:d=>1+3.2*Math.exp(-d/240),pal:'std'},
+  {id:'amber',name:'Port Amber',rects:[[-20,45,25,75]],c:[0.5,47.5],down:0,ht:d=>0.9+0.5*Math.exp(-d/300),pal:'warm'},
+  // Kingsford: an old northern city of brick and sandstone with slate roofs, round the north-south railway
+  {id:'kings',name:'Kingsford',rects:[[-14,-112,28,-84]],c:[7.5,-97.5],down:2.2,ht:d=>1+2*Math.exp(-d/200),pal:'north'}];
 function cityAt(cx,cz){cx=wrapCX(cx);cz=wrapCZ(cz);return CITIES.find(C=>C.rects.some(r=>inRect(r,cx,cz)))||null;}
 const COUNTRY_EVERY=7;
 const countryLineX=nx=>((nx%COUNTRY_EVERY)+COUNTRY_EVERY)%COUNTRY_EVERY===0||nx===NS_CX;  // (and the north-south railway's street)

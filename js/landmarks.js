@@ -119,3 +119,29 @@ CUSTOM['0,1']=k=>{
     for(const z of [-26,-10,6,20])tree(k,s*28,z,0.9);}
   for(const x of [-18,-6,6,18])tree(k,x,25,1);bench(k,0,24,true);
 };
+// Kingsford's market square, in the middle of the city: cobbles, a brick clock tower whose four faces light up at night,
+// market stalls under striped canopies, trees and benches, and brick buildings with shops on the four corners
+CUSTOM['7,-98']=k=>{
+  const {B,P,G,r}=k,BR=0xb5604a,ST=0xd8c3a0,SL=0x4a5160;
+  P.box(0,0.2,0,62,0.05,62,0xb8ad9c);P.box(0,0.22,0,26,0.05,26,0xa89c8a);
+  // the tower: a brick shaft, a stone band, the clock stage, an open belfry and a slate spire
+  P.box(0,0.25,0,9,1.2,9,ST);B.box(0,1.45,0,7,20,7,BR,'brick');P.box(0,21.45,0,7.6,0.6,7.6,ST);
+  P.box(0,22.05,0,7,5,7,BR);P.box(0,27.05,0,7.6,0.5,7.6,ST);
+  for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]])P.box(sx*3,27.55,sz*3,1,4,1,BR);P.box(0,27.55,0,3.4,3,3.4,0x6b6f7a);  // belfry posts, the bell
+  P.box(0,31.55,0,7.6,0.5,7.6,ST);P.roof(0,32.05,0,7.2,6,7.2,SL,true);P.box(0,37.6,0,0.25,4,0.25,0x3e444c);G.box(0,41.6,0,0.5,0.5,0.5,0xffd36a);
+  for(const [nx,nz] of [[0,1],[0,-1],[1,0],[-1,0]]){const at=d=>[nx*(3.5+d),nz*(3.5+d)],[fx,fz]=at(0.06),[hx,hz]=at(0.14);
+    P.box(fx-nx*0.02,22.8,fz-nz*0.02,nx?0.1:3.8,3.8,nx?3.8:0.1,ST);  // a stone surround
+    G.box(fx,23,fz,nx?0.08:3.2,3.2,nx?3.2:0.08,0xfff2c8);  // the clock face, lit at night
+    P.box(hx,24.5,hz,nx?0.06:0.18,1.3,nx?0.18:0.06,0x24272d);P.box(hx+(nz?0.45:0),24.55,hz+(nx?0.45:0),nx?0.06:0.9,0.16,nx?0.9:0.06,0x24272d);}  // the hands: ten past twelve
+  solid(k,0,0,4.5,4.5,38);
+  // brick buildings on the corners, three or four floors, shops and flats, slate roofs
+  for(const sx of [-1,1])for(const sz of [-1,1]){const x=sx*23,z=sz*23,f=3+(r()*2|0),h=f*3.5,col=pick(NORTH_HOUSE,r);
+    B.box(x,0.2,z,13,h,13,col,'brick');P.roof(x,0.2+h,z,13.6,3,13.6,pick(SLATE_COLS,r),r()<0.5,col);solid(k,x,z,6.5,6.5,h+3.4);towerDoor(k,x,z,13,13,f);}
+  // market stalls along two sides, and trees, benches and lamps round the middle
+  for(const s of [-1,1])for(let i=0;i<3;i++){const x=-9+i*9,z=s*16,c=pick(AWN,r);
+    P.box(x,0.25,z,4,0.9,2,0x8a6a45);for(const a of [-1.9,1.9])for(const b of [-0.9,0.9])P.box(x+a,0.25,z+b,0.1,2.4,0.1,0x6b4a2f);
+    for(let j=0;j<4;j++)P.box(x-1.5+j,2.65,z,1,0.12,2.6,j%2?0xf4f1ea:c);P.box(x,1.15,z,3.6,0.15,1.6,pick([0xd8362f,0xe8b830,0x7fae4a,0xe86f2d],r));solid(k,x,z,2,1,2.7);}
+  for(const [x,z] of [[-16,-8],[16,-8],[-16,8],[16,8],[-8,-24],[8,-24],[-8,24],[8,24]])tree(k,x,z,0.9);
+  for(const [x,z,ax] of [[0,9,true],[0,-9,true],[9,0,false],[-9,0,false]])bench(k,x,z,ax);
+  for(const [x,z] of [[-12,-12],[12,-12],[-12,12],[12,12]])lamp(k,x,z);
+};

@@ -19,7 +19,8 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT
   // jump somewhere on foot (for testing): goTo(x, z), portAmber() for the city across the sea, or airport()
   goTo(x,z){if(player.plane||player.ship||player.car||player.inside||player.train||player.bus||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);},
-  airport(){return this.goTo(AIR_X+150,AIR_Z);}};
+  airport(){return this.goTo(AIR_X+150,AIR_Z);},
+  kingsford(){return this.goTo(600,-7786);}};
 // the world wraps round (js/worldplan.js): crossing a seam, out in the middle of a sea, takes you (and the car you're
 // in) a whole world's width or height back, to the same spot seen from the other side. Nothing is near the seams, so
 // the blocks round you just stream in again and the jump can't be seen.

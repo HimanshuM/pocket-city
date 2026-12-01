@@ -15,7 +15,7 @@ function parkwayRegion(gx,gz){
     reg={x0:gx*PW_CELL+1+(r()*(PW_CELL-w-1)|0),z0:gz*PW_CELL+1+(r()*(PW_CELL-h-1)|0),w,h};
     // not downtown, not near the coast, and never over a landmark
     for(let i=0;i<w&&reg;i++)for(let j=0;j<h&&reg;j++){const cx=reg.x0+i,cz=reg.z0+j;
-      if(Math.hypot(cx+0.5,cz+0.5)<4.5||cz>=COAST_CZ-1||!landAround(cx,cz,2)||!cityAt(cx,cz)||CUSTOM[cx+','+cz]||yardAt(cx,cz)||airportAt(cx,cz)||cx===NS_CX-1||cx===NS_CX)reg=null;}}  // (nor beside the north-south line)
+      if(Math.hypot(cx+0.5,cz+0.5)<4.5||cityAt(cx,cz)&&Math.hypot(cx+0.5-cityAt(cx,cz).c[0],cz+0.5-cityAt(cx,cz).c[1])<4.5||cz>=COAST_CZ-1||!landAround(cx,cz,2)||!cityAt(cx,cz)||CUSTOM[cx+','+cz]||yardAt(cx,cz)||airportAt(cx,cz)||cx===NS_CX-1||cx===NS_CX)reg=null;}}  // (nor beside the north-south line)
   if(reg)reg.seed=hash2(reg.x0*7+3,reg.z0*11-5);
   _pwCache.set(key,reg);return reg;
 }

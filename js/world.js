@@ -104,7 +104,7 @@ function city(k,dt){
     if(roll<0.15){P.box(px,0.2,pz,pw,0.03,pd,0x55585f);for(let s=-1;s<=1;s+=2)P.box(px+s*pw*0.2,0.23,pz,0.15,0.01,pd*0.8,0xe8e8e8);continue;}
     const w=pw-0.5-r()*2.5,d=pd-0.5-r()*2.5,floors=Math.max(2,Math.round((2+r()*5)*dt*(0.55+r()*0.9))),h=floors*3.5;
     // towers are mostly glass or art deco; shorter buildings mix brick, classic, ribbon windows and deco
-    const fs=floors>12?pick(['glass','glass','deco','classic'],r):pick(B_PAL===BCOLS?['brick','brick','classic','classic','ribbon','deco']:['classic','classic','deco','classic','ribbon','deco'],r);  // (Port Amber: plaster, no brick)
+    const fs=pick(floors>12?TALL_PAL:FAC_PAL,r);  // (the city's own mix: Port Amber is plaster, no brick; Kingsford mostly brick)
     const col=fs==='glass'?pick(GLASS_COLS,r):fs==='brick'?pick(BRICK_COLS,r):pick(B_PAL,r);
     B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);const dr=towerDoor(k,px,pz,w,d,floors);
     let top=h+0.65,rw=w,rd=d;
@@ -138,8 +138,8 @@ function townSquare(k){
     B.box(x,0.2,z,12,7,12,cafe[n],'brick');P.box(x,7.2,z,12.4,0.5,12.4,shade(cafe[n],0.8));solid(k,x,z,6,6,7.7);
     P.box(x-sx*6.6,3.3,z,1.2,0.18,9,AWN[n]);P.box(x,3.3,z-sz*6.6,9,0.18,1.2,AWN[n]);n++;}
 }
-// how tall a city block's buildings are: towers near Pocket City's centre; Port Amber stays low
-const cityHt=(ox,oz)=>oz>FAR_Z?0.9+0.5*Math.exp(-Math.hypot(ox-FAR_OX,oz-FAR_OZ)/300):1+3.2*Math.exp(-Math.hypot(ox,oz)/240);
+// how tall a city block's buildings are (its city's recipe): towers near Pocket City's centre; Port Amber stays low
+const cityHt=(ox,oz)=>{const C=cityAt(Math.floor(ox/CH),Math.floor(oz/CH));return C?C.ht(Math.hypot(ox-C.c[0]*CH,oz-C.c[1]*CH)):1;};
 /* districts: the map is split into irregular regions of roughly 4x4 blocks, each with its own kind of block */
 const DCELL=4;
 // Port Amber's quay row: a coast block with land only to the south
@@ -149,13 +149,14 @@ function districtAt(cx,cz){
     if(cz===COAST_CZ&&c.sides===1&&!c.corners)return 'shore';  // Pocket City's seafront
     return cz===FAR_CZ&&isQuayCell(cx)?'quay':'coast';}
   if(isCountry(cx,cz))return 'country';  // outside the cities (js/country.js)
-  if(cz>=FAR_CZ)return farDistrict(cx,cz);  // Port Amber (js/port.js)
-  if(Math.hypot(cx+0.5,cz+0.5)<2.6)return 'downtown';
+  const C=cityAt(cx,cz);
+  if(C.id==='amber')return farDistrict(cx,cz);  // Port Amber (js/port.js)
+  if(Math.hypot(cx+0.5-C.c[0],cz+0.5-C.c[1])<C.down)return 'downtown';
   const gx=Math.floor(cx/DCELL),gz=Math.floor(cz/DCELL);let best=1e9,type='city';
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){  // nearest random centre point wins
     const r=rng(hash2(gx+i+7777,gz+j-7777)),px=(gx+i+r())*DCELL,pz=(gz+j+r())*DCELL,roll=r(),d=Math.hypot(px-cx-0.5,pz-cz-0.5);
     if(d<best){best=d;type=roll<0.45?'residential':roll<0.7?'industrial':'city';}}
-  if(type==='industrial'&&Math.hypot(cx,cz)<5)type='city';  // keep factories away from the centre
+  if(type==='industrial'&&Math.hypot(cx-C.c[0],cz-C.c[1])<5)type='city';  // keep factories away from the centre
   return type;
 }
 function residential(k){
@@ -218,7 +219,7 @@ function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(
 function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],ox,oz,r,type:'city'},P=k.P;
-  const far=cz>=FAR_CZ;HOUSE_PAL=far?WARM_COLS:HOUSE_COLS;ROOF_PAL=far?TERRA_COLS:ROOF_COLS;B_PAL=far?WARM_COLS:BCOLS;  // Port Amber's warm colours
+  {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];HOUSE_PAL=pl.house;ROOF_PAL=pl.roof;B_PAL=pl.b;FAC_PAL=pl.fac;TALL_PAL=pl.tall;}  // the city's (or island's) colours
   const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(yardAt(cx,cz)||airportAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),cty=!custom&&dist==='country';
   if(cty){const [x0,x1,z0,z1]=k.cover=pwCover(cx,cz);P.box((x0+x1)/2,0,(z0+z1)/2,x1-x0,0.2,z1-z0,0x7fb35f);}  // countryside: grass right over the missing streets
   else if(!coast&&!pw&&!yd){  // the raised lot and its curbs
