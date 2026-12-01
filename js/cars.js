@@ -89,10 +89,15 @@ function detach(c){
 function tPose(c){
   let x,z,fx,fz;
   // road: lane centre 3 m right of the road's centre line, shifted toward the oncoming lane by c.lo while overtaking
-  if(c.mode==='road'){const [dx,dz]=c.d;x=c.node[0]*CH-dz*3+dx*(6+c.s)+dz*c.lo;z=c.node[1]*CH+dx*3+dz*(6+c.s)-dx*c.lo;fx=dx;fz=dz;}
+  let y=0;
+  if(c.mode==='road'&&c.link){linkPt(c.link,c.s,c.lo,_tp);x=_tp.x;z=_tp.z;fx=_tp.fx;fz=_tp.fz;y=HW_Y*clamp(Math.min(c.s,c.link.L-c.s)/3,0,1);}  // a highway (js/highway.js), up on its grass
+  else if(c.mode==='road'){const [dx,dz]=c.d;x=c.node[0]*CH-dz*3+dx*(6+c.s)+dz*c.lo;z=c.node[1]*CH+dx*3+dz*(6+c.s)-dx*c.lo;fx=dx;fz=dz;}
   else{const t=c.t,u=1-t,E=c.E,P=c.P,X=c.X;x=u*u*E.x+2*u*t*P.x+t*t*X.x;z=u*u*E.z+2*u*t*P.z+t*t*X.z;
     fx=2*u*(P.x-E.x)+2*t*(X.x-P.x);fz=2*u*(P.z-E.z)+2*t*(X.z-P.z);}
-  c.h=Math.atan2(-fx,-fz)+(c.mode==='road'?Math.atan2(c.lov,Math.max(c.v,1)):0);c.obj.position.set(x,0,z);c.obj.rotation.y=c.h;}  // nose into a lane change
+  c.h=Math.atan2(-fx,-fz)+(c.mode==='road'?Math.atan2(c.lov,Math.max(c.v,1)):0);c.obj.position.set(x,y,z);c.obj.rotation.y=c.h;}  // nose into a lane change
+const _tp={x:0,z:0,fx:0,fz:0};
+// how long the street a car is on is (from the end of one junction curve to the start of the next): a block, or a highway link
+const legLen=c=>c.link?c.link.L:CH-12;
 // the curve through junction `node` from direction d to direction nd: a quadratic Bezier E -> P -> X
 function turnGeom(node,d,nd){
   const [dx,dz]=d,cx=node[0]*CH,cz=node[1]*CH;
@@ -104,20 +109,21 @@ function turnGeom(node,d,nd){
 // choose the direction at the next junction as soon as the car enters a street, so its whole path ahead is known
 function chooseNext(c){
   if(c.bus)return busChooseNext(c);  // buses follow their line (js/bus.js)
-  const [dx,dz]=c.d,node=[c.node[0]+dx,c.node[1]+dz];
-  // (never into the sea or a parkway's removed streets)
-  c.nd=pick([[dx,dz],[dx,dz],[-dz,dx],[dz,-dx]].filter(o=>roadLand(node,o)&&roadOpen(node,o)),R0);c.next=turnGeom(node,c.d,c.nd);
+  const [dx,dz]=c.d,node=c.link?c.link.B:[c.node[0]+dx,c.node[1]+dz];  // (a highway link ends at its far junction)
+  // (never into the sea or a parkway's removed streets; a highway link counts as a street)
+  c.nd=pick([[dx,dz],[dx,dz],[-dz,dx],[dz,-dx]].filter(o=>roadLand(node,o)&&roadOpen(node,o)||linkAt(node,o)),R0);c.next=turnGeom(node,c.d,c.nd);c.next.link=linkAt(node,c.nd)||null;
 }
-function tStartTurn(c){Object.assign(c,c.next,{mode:'turn',t:0,lo:0,loT:0,lov:0});}
+function tStartTurn(c){Object.assign(c,c.next,{mode:'turn',t:0,lo:0,loT:0,lov:0,nlink:c.next.link,link:null});}
 // a point on the lane: s metres along the street leaving `node` in direction d, lo metres toward the oncoming lane
 function roadPt(node,d,s,lo,out){const [dx,dz]=d;out.x=node[0]*CH-dz*3+dx*(6+s)+dz*lo;out.z=node[1]*CH+dx*3+dz*(6+s)-dx*lo;return out;}
 function bzPt(G,t,out){const u=1-t;out.x=u*u*G.E.x+2*u*t*G.P.x+t*t*G.X.x;out.z=u*u*G.E.z+2*u*t*G.P.z+t*t*G.X.z;return out;}
 // where the car's centre will be after driving `dist` metres further along its path (street, junction curve, next street)
 function pathAhead(c,dist,out){
   let G,t;
-  if(c.mode==='road'){const rem=CH-12-c.s;if(dist<=rem)return roadPt(c.node,c.d,c.s+dist,c.lo,out);G=c.next;t=(dist-rem)/G.len;}
+  if(c.mode==='road'){const rem=legLen(c)-c.s;if(dist<=rem)return c.link?linkPt(c.link,c.s+dist,c.lo,out):roadPt(c.node,c.d,c.s+dist,c.lo,out);G=c.next;t=(dist-rem)/G.len;}
   else{G=c;t=c.t+dist/c.len;}
-  return t<=1?bzPt(G,t,out):roadPt(G.node,c.nd,(t-1)*G.len,0,out);
+  const nl=c.mode==='road'?G.link:c.nlink;
+  return t<=1?bzPt(G,t,out):nl?linkPt(nl,(t-1)*G.len,0,out):roadPt(G.node,c.nd,(t-1)*G.len,0,out);
 }
 function spawnTraffic(c,F,init){
   const fx=Math.round(F.x/CH),fz=Math.round(F.z/CH);
@@ -128,7 +134,7 @@ function spawnTraffic(c,F,init){
     if(traffic.some(o=>o!==c&&Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12))continue;
     if(freeCars.some(o=>Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12)||Math.hypot(player.x-x,player.z-z)<12)continue;  // not on top of a car left in the road, or you
     if(!c){c=makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}
-    Object.assign(c,{mode:'road',node,d,s,cruise:8+R0()*4,v:6,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0});chooseNext(c);tPose(c);return;}
+    Object.assign(c,{mode:'road',node,d,s,cruise:8+R0()*4,v:6,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0,link:null});chooseNext(c);tPose(c);return;}
 }
 // is the oncoming lane free from just behind this car to len metres ahead of it?
 function oncomingClear(c,len){
@@ -175,27 +181,27 @@ function updateTraffic(dt,F){
     const still=blocker==='parked'||blocker==='bus'||(blocker==='you'&&(!pc||Math.abs(pc.v)<0.5));
     // (works on the approach, or just after entering the junction, by switching to another exit's curve)
     const turning=c.mode==='turn';
-    if(!c.bus&&still&&c.v<0.5&&(turning?c.t<0.35:gap+c.T.hl>CH-12-c.s)&&(c.rr=(c.rr||0)+dt)>1){c.rr=0;
-      const [dx,dz]=c.d,node=turning?c.node:c.next.node,old=turning?[c.nd,c.E,c.P,c.X,c.len]:[c.nd,c.next];
-      for(const nd of [[dx,dz],[-dz,dx],[dz,-dx]])if(roadLand(node,nd)&&roadOpen(node,nd)&&(nd[0]!==c.nd[0]||nd[1]!==c.nd[1])){
-        const G=turnGeom(node,c.d,nd);c.nd=nd;if(turning){c.E=G.E;c.P=G.P;c.X=G.X;c.len=G.len;}else c.next=G;
+    if(!c.bus&&still&&c.v<0.5&&(turning?c.t<0.35:gap+c.T.hl>legLen(c)-c.s)&&(c.rr=(c.rr||0)+dt)>1){c.rr=0;
+      const [dx,dz]=c.d,node=turning?c.node:c.next.node,old=turning?[c.nd,c.E,c.P,c.X,c.len,c.nlink]:[c.nd,c.next];
+      for(const nd of [[dx,dz],[-dz,dx],[dz,-dx]])if((roadLand(node,nd)&&roadOpen(node,nd)||linkAt(node,nd))&&(nd[0]!==c.nd[0]||nd[1]!==c.nd[1])){
+        const G=turnGeom(node,c.d,nd);G.link=linkAt(node,nd)||null;c.nd=nd;if(turning){c.E=G.E;c.P=G.P;c.X=G.X;c.len=G.len;c.nlink=G.link;}else c.next=G;
         const h=firstHit(c,near,ppl);if(h[0]>8||(h[1]&&typeof h[1]==='object')){[gap,blocker,hitObj]=h;break;}
-        if(turning)[c.nd,c.E,c.P,c.X,c.len]=old;else[c.nd,c.next]=old;}}
+        if(turning)[c.nd,c.E,c.P,c.X,c.len,c.nlink]=old;else[c.nd,c.next]=old;}}
     c.bk=!blocker?null:typeof blocker==='string'?blocker:'car';  // what's holding us up: 'you', 'parked', 'ped' or 'car'
     // impatient drivers: held up by you or a car left in the road, honk after a few seconds, then every few seconds.
     // Not while our light ahead is red or yellow (you're probably waiting at it too), and not when you're just
     // queuing behind other traffic. Once it turns green and you still don't move, they honk.
-    const redAhead=c.mode==='road'&&hasSignals(c.node[0]+c.d[0],c.node[1]+c.d[1])&&signalAt(c.node[0]+c.d[0],c.node[1]+c.d[1],c.d[0]?1:0)!=='g';
+    const redAhead=c.mode==='road'&&!c.link&&hasSignals(c.node[0]+c.d[0],c.node[1]+c.d[1])&&signalAt(c.node[0]+c.d[0],c.node[1]+c.d[1],c.d[0]?1:0)!=='g';
     if((c.bk==='you'||c.bk==='parked')&&c.v<0.5&&gap<6&&!redAhead&&!(c.bk==='you'&&youAreQueued())){c.honk=(c.honk??2.5+R0()*2)-dt;if(c.honk<=0){carHorn(q,c.T.pitch,R0()<0.4);c.honk=3+R0()*5;}}
     else c.honk=null;
     // (on a country road, well before the junction, a bit faster)
-    const cr=c.cruise*(c.mode==='road'&&!c.bus&&c.s<CH-40&&countryRoad(c.node,c.d)?1.6:1);
+    const cr=c.cruise*(c.mode==='road'&&!c.bus&&c.s<legLen(c)-28&&(c.link||countryRoad(c.node,c.d))?1.6:1);
     let target=gap<1.5?0:gap<8?cr*0.35:cr;
     // a car coming toward us in our lane (one that's overtaking): stop well short so it has room to pull back in
     const o2=typeof blocker==='object'&&blocker;if(o2&&o2.lo>0.5&&Math.cos(o2.h-c.h)<-0.5&&gap<14)target=gap<10?0:c.cruise*0.3;
     // traffic lights: stop at the line on red, and on yellow if there's room to stop (about 6 m/s² of braking)
     c.waitLight=false;
-    if(c.mode==='road'){const nx=c.node[0]+c.d[0],nz=c.node[1]+c.d[1];
+    if(c.mode==='road'&&!c.link){const nx=c.node[0]+c.d[0],nz=c.node[1]+c.d[1];
       if(hasSignals(nx,nz)){const st=signalAt(nx,nz,c.d[0]?1:0),dd=CH-16.2-c.T.hl-c.s;  // distance to the stop line
         const key=nx+','+nz;if(st==='y'&&c.v*c.v/12>=dd&&dd>-0.5)c.goJ=key;  // too close to stop on yellow: commit to going
         // (a car still pulling back into its lane after overtaking finishes that first)
@@ -210,7 +216,7 @@ function updateTraffic(dt,F){
     if(c.stuck>3.5){c.ignore=2.5;c.stuck=0;} c.ignore-=dt;
     // overtaking: held up for 1.5 s mid-block by something that isn't moving and isn't traffic (you, your car, a car
     // left in the road), with the oncoming lane clear and room to finish before the junction: swing out, pass, pull in
-    c.held=(!c.bus||c.busLo==null&&!c.bus.at)&&c.mode==='road'&&c.loT===0&&still&&c.v<0.5?c.held+dt:0;
+    c.held=(!c.bus||c.busLo==null&&!c.bus.at)&&c.mode==='road'&&!c.link&&c.loT===0&&still&&c.v<0.5?c.held+dt:0;  // (no overtaking on a winding highway)
     if(c.held>1.5){c.held=0;
       // pull back in once our rear is past the obstacle's front; that, plus ~4 m to merge, must fit before the stop line
       const q2=hitObj?hitObj.obj.position:player,oa=(q2.x-q.x)*c.d[0]+(q2.z-q.z)*c.d[1],ohl=hitObj?hitObj.T.hl:0.4;
@@ -219,8 +225,8 @@ function updateTraffic(dt,F){
     if(c.loT>0&&c.s>c.passEnd)c.loT=0;
     if(c.mode==='road'){const step=4*dt,dl=c.busLo!=null?c.busLo-c.lo:clamp(c.loT-c.lo,-step,step);c.lo+=dl;c.lov=dl/Math.max(dt,1e-4);}
     c.v+=clamp(target-c.v,-16*dt,4*dt);
-    if(c.mode==='road'){c.s+=c.v*dt;if(c.s>=CH-12){const over=c.s-(CH-12);tStartTurn(c);c.t=over/c.len;}}
-    else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}
+    if(c.mode==='road'){c.s+=c.v*dt;const ln=legLen(c);if(c.s>=ln){const over=c.s-ln;tStartTurn(c);c.t=over/c.len;}}
+    else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;c.link=c.nlink||null;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}
     const h0=c.h;tPose(c);
     // front wheels follow the turn: steering angle from how fast the car is turning
     c.wsteer+=(clamp(Math.atan(wrapA(c.h-h0)/Math.max(dt,1e-4)*2.76/Math.max(c.v,1)),-0.6,0.6)-c.wsteer)*(1-Math.exp(-dt*10));

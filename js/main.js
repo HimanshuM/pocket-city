@@ -1,7 +1,7 @@
 /* ---------- boot ---------- */
 // the point the city streams and simulates around: you, your car, or (indoors) the door you came in by
 const focus=()=>player.wheel?WHEEL_FOCUS:player.car?player.car.obj.position:player.inside?{x:player.inside.door.x,y:0,z:player.inside.door.z}:{x:player.x,y:player.y,z:player.z};
-setupBusLines();  // (before any block is built: blocks draw their bus stops)
+setupBusLines();setupHighways();  // (before any block is built: blocks draw their bus stops and highways)
 // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
 const saved=loadGame();
 if(saved){dayT=saved.t;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;

@@ -10,6 +10,7 @@ function countryBlock(k,cx,cz){
   const {r}=k,[x0,x1,z0,z1]=pwCover(cx,cz);k.type='country';
   // which sides face a road (the grass stops at the verge there)
   const open={w:x0===-LOT,e:x1===LOT,n:z0===-LOT,s:z1===LOT};
+  if(HW_BLOCKS.has(cx+','+cz)){roadside(k,x0,x1,z0,z1);return;}  // a highway crosses it (js/highway.js)
   const roll=r();
   if(roll<0.5)fields(k,x0,x1,z0,z1,open);
   else if(roll<0.68)woods(k,x0,x1,z0,z1);
@@ -73,6 +74,11 @@ function meadow(k,x0,x1,z0,z1){const {P,r}=k;
   for(let i=0;i<40;i++){const x=x0+2+r()*(x1-x0-4),z=z0+2+r()*(z1-z0-4);P.box(x,0.2,z,0.5,0.1,0.5,pick([0xf4f1ea,0xe8b830,0xd96aa0,0xb07ad9],r));}
   if(r()<0.6){const x=(r()-0.5)*30,z=(r()-0.5)*30;P.box(x,0.2,z,14,0.06,10,0x8a7a5a);P.box(x,0.22,z,12.6,0.06,8.6,0x4a8fb8);}
 }
+// a block a highway crosses: meadow, with trees and flowers kept well off the road
+function roadside(k,x0,x1,z0,z1){const {P,r}=k,clear=(x,z,m)=>hwDist(k.ox+x,k.oz+z)>m;
+  for(let i=0;i<16;i++){const x=x0+4+r()*(x1-x0-8),z=z0+4+r()*(z1-z0-8);if(clear(x,z,11))tree(k,x,z,0.9+r()*0.6);}
+  for(let i=0;i<40;i++){const x=x0+2+r()*(x1-x0-4),z=z0+2+r()*(z1-z0-4);if(clear(x,z,7.5))P.box(x,0.2,z,0.5,0.1,0.5,pick([0xf4f1ea,0xe8b830,0xd96aa0,0xb07ad9],r));}
+  if(r()<0.5){const x=(r()-0.5)*40,z=(r()-0.5)*40;if(clear(x,z,20)){P.box(x,0.2,z,12,0.06,9,0x8a7a5a);P.box(x,0.22,z,10.6,0.06,7.6,0x4a8fb8);}}}
 function poplar(k,x,z){const {P,r}=k,g=pick(GREENS,r);P.box(x,0.2,z,0.4,2.2,0.4,0x6b4a2f);P.box(x,2,z,2,7.5,2,shade(g,0.85));P.box(x,9.5,z,1.3,2,1.3,shade(g,0.95));solid(k,x,z,0.3,0.3,11);}
 // a small town's village green: grass crossed by paths, an old stone church with a spire on the north side, a pub and
 // shops facing the green, a pond, a memorial, benches, trees and lamps

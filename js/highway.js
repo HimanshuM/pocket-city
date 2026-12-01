@@ -1,0 +1,46 @@
+/* ---------- highways: winding roads between the cities ---------- */
+// A highway is a chain of junctions on the road grid (nodes): where it leaves one city, one on each east-west
+// country road it crosses, and where it enters the next city. Between two of them it doesn't follow the grid but
+// winds through the fields as a link (HW_LINKS): a curve, both ways, that traffic drives like a street (js/cars.js:
+// c.link). Each link leaves and arrives heading straight along the grid (north or south), so the junctions at its ends
+// work as usual, and it stays between two north-south country roads (columns x0..x1), so it never crosses another
+// road. The road is 12 m wide like a street, drawn by the blocks it crosses (drawHighways) on top of their grass, with
+// a short ramp down onto the street at each end. Countryside blocks keep their fields, trees and hedges off it.
+const HIGHWAYS=[{name:'Kingsford Road',x0:14,x1:21,nodes:[[17,-30],[16,-32],[18,-39],[16,-46],[18,-53],[17,-60],[19,-67],[16,-74],[18,-81],[17,-83]]}];
+const HW_W=6,HW_Y=0.2;  // half width; the grass it lies on
+const HW_LINKS=new Map(),HW_BLOCKS=new Map();  // 'nx,nz,dx,dz' -> a link; 'cx,cz' -> the centre lines crossing that block
+const hwKey=(n,d)=>n[0]+','+n[1]+','+d[0]+','+d[1];
+const linkAt=(node,d)=>HW_LINKS.get(hwKey(node,d));
+function setupHighways(){
+  for(const H of HIGHWAYS){const r=rng(hash2(H.x0*31+7,H.nodes[0][1]*17-3));
+    for(let i=0;i+1<H.nodes.length;i++){
+      const A=H.nodes[i],B=H.nodes[i+1],dz=Math.sign(B[1]-A[1]),ax=A[0]*CH,az=A[1]*CH,bx=B[0]*CH,bz=B[1]*CH;
+      // control points: straight out of each junction, then a few bends in between, inside the columns
+      const cp=[[ax,az+dz*6],[ax,az+dz*24]],n=Math.max(0,Math.round((Math.abs(bz-az)-200)/120));
+      for(let j=1;j<=n;j++){const t=j/(n+1);cp.push([clamp(lerp(ax,bx,t)+(r()-0.5)*170,H.x0*CH+24,H.x1*CH-24),lerp(az,bz,t)]);}
+      cp.push([bx,bz-dz*24],[bx,bz-dz*6]);
+      const pts=laneCurve(cp);addLink(A,[0,dz],B,pts);addLink(B,[0,-dz],A,pts.slice().reverse());
+      // the line to draw: 2.4 m more at each end, sloping down onto the street (y: the surface's base)
+      const draw=[[ax,az+dz*3.6,-0.03],...pts.map(([x,z])=>[x,z,HW_Y]),[bx,bz-dz*3.6,-0.03]];
+      const keys=new Set();for(const [x,z] of draw)keys.add(Math.floor(x/CH)+','+Math.floor(z/CH));
+      for(const k of keys){if(!HW_BLOCKS.has(k))HW_BLOCKS.set(k,[]);HW_BLOCKS.get(k).push(draw);}}}}
+function addLink(A,d,B,pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  HW_LINKS.set(hwKey(A,d),{pts,cum,L:cum[cum.length-1],A,B,d});}
+// a point on a link s metres along it, lo metres from the right-hand lane's centre toward the oncoming one; out.fx,
+// out.fz: the way along it there
+function linkPt(L,s,lo,out){const {pts,cum}=L;s=clamp(s,0,L.L);
+  let a=0,b=cum.length-1;while(b-a>1){const m=(a+b)>>1;if(cum[m]<=s)a=m;else b=m;}
+  const p=pts[a],q=pts[b],l=(cum[b]-cum[a])||1,t=(s-cum[a])/l,fx=(q[0]-p[0])/l,fz=(q[1]-p[1])/l,o=3-lo;
+  out.x=p[0]+(q[0]-p[0])*t-fz*o;out.z=p[1]+(q[1]-p[1])*t+fx*o;out.fx=fx;out.fz=fz;return out;}
+// how far (x, z) is from any highway's centre line in its block (for keeping things off the road)
+function hwDist(x,z){const L=HW_BLOCKS.get(Math.floor(x/CH)+','+Math.floor(z/CH));if(!L)return 1e9;
+  let d=1e9;for(const pts of L)d=Math.min(d,laneDist(x,z,pts));return d;}
+// the highways' stretches in block k: the surface, a dashed yellow centre line and white edge lines
+function drawHighways(k,cx,cz){
+  const L=HW_BLOCKS.get(cx+','+cz);if(!L)return;const {P}=k;
+  for(const w of L){const C=w.map(([x,z,y])=>[x-k.ox,z-k.oz,y]),N=lineNormals(C);
+    const own=i=>Math.abs((C[i][0]+C[i+1][0])/2)<=HALF&&Math.abs((C[i][1]+C[i+1][1])/2)<=HALF;
+    lineStrip(P,C,N,-HW_W,HW_W,y=>y-0.05,y=>y+0.03,0x3b3e45,own);
+    for(const s of [-1,1])lineStrip(P,C,N,s>0?5.45:-5.6,s>0?5.6:-5.45,y=>y+0.03,y=>y+0.045,0xe8e8e8,i=>own(i)&&C[i][2]>0&&C[i+1][2]>0);
+    alongLine(C,6,3,(x,z,y,tx,tz)=>{if(y>0)oBox(P,x,z,tx,tz,1.5,0.08,y+0.03,y+0.045,0xf2c443);},own);
+    k.hwy.push(w.map(([x,z])=>[x,z]));}}

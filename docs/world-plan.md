@@ -136,9 +136,11 @@ Each step ends with a playable game and a commit.
    (`js/worldplan.js`: beaches, promenades and rocks facing any way, headlands and bays), their railways end at
    terminus stations, and the world wraps both ways. Ships and planes between them keep working.
 2. **Countryside and roads between cities**, with traffic that can follow them. *Done so far:* countryside
-   outside the cities (fields, woods, farms, meadows) with straight country roads every 7 blocks.
+   outside the cities (fields, woods, farms, meadows) with straight country roads every 7 blocks, and a winding
+   highway (Kingsford Road) that traffic drives.
 3. **A second city on the home island**, joined to Pocket City by a railway with a small town or two
-   between them where trains stop.
+   between them where trains stop. *Done:* Kingsford in the north, on the north-south line, with the towns of
+   Ashby and Fernley at stations between, and Kingsford Road.
 4. **The other two islands**, as a rough first pass from the existing generators with their own recipes.
 5. **The transport network:** choosing a destination, more flights and cruise routes, airstrips with small
    planes, small docks with ferries, a world map.
