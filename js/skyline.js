@@ -43,6 +43,7 @@ function farBlock(cx,cz,add){
   if(key==='0,1'){add(0,0,6,44,17.7,20);return;}  // your home
   if(key==='-1,0'){add(0,0,0,30,14,22);add(0,14,0,10,8,10);return;}  // City Hall
   if(key==='0,0')return;
+  if(dist==='country')return;  // countryside: nothing tall enough to see from there
   if(dist==='oldtown'){for(const s of [-1,1]){for(const t of [-20,0,20]){add(t,0,s*24.5,20,7+r()*7,11);add(s*24.5,0,t*0.63,11,7+r()*7,12.6);}}return;}  // terraces round a courtyard
   if(parkwayAt(cx,cz)){for(let i=0;i<3;i++)add((r()-0.5)*50,0,(r()-0.5)*50,9+r()*4,4+r()*5,9+r()*4);return;}  // parkways: a few low houses
   if(dist==='residential'){const n=4+(r()*3|0);for(let i=0;i<n;i++)add((r()-0.5)*50,0,(r()-0.5)*50,8+r()*5,4+r()*4,8+r()*5);return;}

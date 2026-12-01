@@ -3,7 +3,7 @@
 // traffic that drives up to it on its right-hand side. A junction alternates north-south and east-west green, with
 // yellow and a short all-red gap between, and each junction is offset in time so neighbours don't change together.
 const SIG_CYCLE=28;let signalT=0;
-const hasSignals=(nx,nz)=>isLand(nx-1,nz-1)&&isLand(nx,nz-1)&&isLand(nx-1,nz)&&isLand(nx,nz);  // only with land all round: no lights on the coast roads' junctions
+const hasSignals=(nx,nz)=>[[nx-1,nz-1],[nx,nz-1],[nx-1,nz],[nx,nz]].every(([x,z])=>isLand(x,z)&&!isCountry(x,z));  // only with land all round: no lights on the coast roads' junctions
 // light for traffic on the north-south road (ew=0) or the east-west road (ew=1) at junction node (nx,nz)
 const sigU=(nx,nz,ew)=>{const t=(signalT+hash2(nx,nz)%SIG_CYCLE)%SIG_CYCLE;return ew?(t+14)%SIG_CYCLE:t;};  // seconds into this road's cycle
 function signalAt(nx,nz,ew){const u=sigU(nx,nz,ew);return u<10?'g':u<12.5?'y':'r';}

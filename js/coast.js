@@ -150,17 +150,25 @@ float landKeep(vec2 w){vec2 c=(w-landO)/80.0,f=floor(c),l=(c-f)*80.0;vec4 m=floo
   float s=m.g,k=m.b,n=step(l.y,6.0),e=step(74.0,l.x),so=step(74.0,l.y),we=step(l.x,6.0);
   return step(0.5,landBit(s,1.0)*n+landBit(s,2.0)*e+landBit(s,4.0)*so+landBit(s,8.0)*we
     +landBit(k,1.0)*we*n+landBit(k,2.0)*e*n+landBit(k,4.0)*e*so+landBit(k,8.0)*we*so);}
+// the road texture without the zebra crossings in the countryside (alpha 0): near a junction, read the road from 24 m
+// further along instead (a whole number of centre-line dashes, so they carry on through)
+vec2 landUv(vec2 uv,vec2 w){vec2 c=(w-landO)/80.0,f=floor(c),l=(c-f)*80.0;
+  if(texture2D(landTex,(f+0.5)/${LM}.0).a>0.5)return uv;
+  bool ns=l.x<6.0||l.x>74.0,ew=l.y<6.0||l.y>74.0;if(ns==ew)return uv;
+  float a=ns?l.y:l.x,s=a<12.0?0.3:a>68.0?-0.3:0.0;
+  return ns?uv-vec2(0.0,s):uv+vec2(s,0.0);}
 `;
 let landKey='';
 function updateLandMap(F){
   const c0=Math.floor(F.x/CH)-LM/2,z0=Math.floor(F.z/CH)-LM/2,key=c0+','+z0;if(key===landKey)return;landKey=key;
   for(let j=0;j<LM;j++)for(let i=0;i<LM;i++){const o=(j*LM+i)*4,L=isLand(c0+i,z0+j),c=L?null:coastAt(c0+i,z0+j);
-    landData[o]=L?255:0;landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=255;}
+    landData[o]=L?255:0;landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=L&&isCountry(c0+i,z0+j)?0:255;}
   landTex.needsUpdate=true;LANDMAP_U.landO.value.set(c0*CH,z0*CH);}
 // cut a material away where landKeep is (land) or isn't (sea)
 function landClip(mat,onLand){const prev=mat.onBeforeCompile;
   mat.onBeforeCompile=(sh,rd)=>{if(prev)prev(sh,rd);Object.assign(sh.uniforms,LANDMAP_U);
     sh.vertexShader='varying vec2 vLandW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLandW=(modelMatrix*vec4(transformed,1.0)).xz;');
+    if(onLand)sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',THREE.ShaderChunk.map_fragment.replace('texture2D( map, vUv )','texture2D( map, landUv(vUv,vLandW) )'));
     sh.fragmentShader='varying vec2 vLandW;\n'+LAND_GLSL+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(landKeep(vLandW)'+(onLand?'<':'>')+'0.5)discard;');};}
 landClip(groundMat,true);landClip(water.material,false);
 function updateWater(dt,F){

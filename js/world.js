@@ -148,6 +148,7 @@ function districtAt(cx,cz){
   if(!isLand(cx,cz)){const c=coastAt(cx,cz);if(!c)return 'sea';  // (js/worldplan.js)
     if(cz===COAST_CZ&&c.sides===1&&!c.corners)return 'shore';  // Pocket City's seafront
     return cz===FAR_CZ&&isQuayCell(cx)?'quay':'coast';}
+  if(isCountry(cx,cz))return 'country';  // outside the cities (js/country.js)
   if(cz>=FAR_CZ)return farDistrict(cx,cz);  // Port Amber (js/port.js)
   if(Math.hypot(cx+0.5,cz+0.5)<2.6)return 'downtown';
   const gx=Math.floor(cx/DCELL),gz=Math.floor(cz/DCELL);let best=1e9,type='city';
@@ -218,8 +219,9 @@ function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],ox,oz,r,type:'city'},P=k.P;
   const far=cz>=FAR_CZ;HOUSE_PAL=far?WARM_COLS:HOUSE_COLS;ROOF_PAL=far?TERRA_COLS:ROOF_COLS;B_PAL=far?WARM_COLS:BCOLS;  // Port Amber's warm colours
-  const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(yardAt(cx,cz)||airportAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz);
-  if(!coast&&!pw&&!yd){  // the raised lot and its curbs
+  const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(yardAt(cx,cz)||airportAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),cty=!custom&&dist==='country';
+  if(cty){const [x0,x1,z0,z1]=k.cover=pwCover(cx,cz);P.box((x0+x1)/2,0,(z0+z1)/2,x1-x0,0.2,z1-z0,0x7fb35f);}  // countryside: grass right over the missing streets
+  else if(!coast&&!pw&&!yd){  // the raised lot and its curbs
     P.box(0,0,0,LOT*2,0.2,LOT*2,0xb9b2a5);
     P.box(0,0,LOT-0.15,LOT*2,0.24,0.3,0x8f897e);P.box(0,0,-LOT+0.15,LOT*2,0.24,0.3,0x8f897e);
     P.box(LOT-0.15,0,0,0.3,0.24,LOT*2,0x8f897e);P.box(-LOT+0.15,0,0,0.3,0.24,LOT*2,0x8f897e);}
@@ -229,6 +231,7 @@ function makeChunk(cx,cz){
   else if(cz===RAIL_CZ&&isStation(cx))stationBlock(k,cx);
   else if(cx===NS_CX&&nsStationRow(cz))stationBlock(k,cz,true);  // a north-south line station, facing its street  // a railway station (js/rail.js)
   else if(bendRow(cx)===cz)railLand(k);  // a bend of the railway crosses this block (js/rail.js)
+  else if(cty)countryBlock(k,cx,cz);  // fields, woods and farms (js/country.js)
   else if(pw)parkwayBlock(k,cx,cz,pw);  // part of a parkway (js/parkway.js)
   else if(dist==='oldtown'&&r()>0.08){k.type='oldtown';oldTown(k);}
   else if(dist!=='industrial'&&r()<(dist==='residential'?0.1:0.13)){k.type='park';if(r()<0.5)parkDrive(k);else park(k);}
@@ -238,14 +241,14 @@ function makeChunk(cx,cz){
   if(land&&cx===NS_CX&&cz<YARD.z0&&cz>=NS_N_ROW)nsBlock(k,cz);  // the north-south line over this block's west street
   if(land&&ewOn(cx)&&cz===RAIL_CZ&&bendRow(cx)===null&&!yd){if(rampCol(cx))railCurve(k);else railBlock(k,isStation(cx),cx);}  // the railway viaduct along this block's north street (js/rail.js)
   drawBusStops(k,cx,cz);  // (js/bus.js)
-  if(!coast&&!pw&&!yd)for(const sx of [-1,1])for(const sz of [-1,1]){lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
+  if(!coast&&!pw&&!yd&&!cty)for(const sx of [-1,1])for(const sz of [-1,1]){lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const gl=meshOf(k.GL,airGlassMat,false),ins=meshOf(k.I,propMat,true);if(gl)gl.renderOrder=3;if(ins)ins.receiveShadow=false;  // (the airport's glass, and its insides: no shadows on them, so they're bright like a skylit hall)
   const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false),gl,ins].filter(Boolean);
   meshes.forEach(m=>grp.add(m));scene.add(grp);
-  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd,cover:k.cover,coast:k.coast,shoreRow:dist==='shore'?'pc':dist==='quay'?'pa':null};
+  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd&&!cty,cover:k.cover,coast:k.coast,shoreRow:dist==='shore'?'pc':dist==='quay'?'pa':null};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}
-  if(!custom&&!coast&&!pw&&!yd) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
+  if(!custom&&!coast&&!pw&&!yd&&!cty) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*35+(sx?0:al),z=oz+sz*35+(sz?0:al);
     if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)||busStopNear(x,z,12)){disposeCar(c);continue;}  // don't park across a lane's mouth, or at a bus stop
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}

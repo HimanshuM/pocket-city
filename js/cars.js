@@ -188,7 +188,9 @@ function updateTraffic(dt,F){
     const redAhead=c.mode==='road'&&hasSignals(c.node[0]+c.d[0],c.node[1]+c.d[1])&&signalAt(c.node[0]+c.d[0],c.node[1]+c.d[1],c.d[0]?1:0)!=='g';
     if((c.bk==='you'||c.bk==='parked')&&c.v<0.5&&gap<6&&!redAhead&&!(c.bk==='you'&&youAreQueued())){c.honk=(c.honk??2.5+R0()*2)-dt;if(c.honk<=0){carHorn(q,c.T.pitch,R0()<0.4);c.honk=3+R0()*5;}}
     else c.honk=null;
-    let target=gap<1.5?0:gap<8?c.cruise*0.35:c.cruise;
+    // (on a country road, well before the junction, a bit faster)
+    const cr=c.cruise*(c.mode==='road'&&!c.bus&&c.s<CH-40&&countryRoad(c.node,c.d)?1.6:1);
+    let target=gap<1.5?0:gap<8?cr*0.35:cr;
     // a car coming toward us in our lane (one that's overtaking): stop well short so it has room to pull back in
     const o2=typeof blocker==='object'&&blocker;if(o2&&o2.lo>0.5&&Math.cos(o2.h-c.h)<-0.5&&gap<14)target=gap<10?0:c.cruise*0.3;
     // traffic lights: stop at the line on red, and on yellow if there's room to stop (about 6 m/s² of braking)

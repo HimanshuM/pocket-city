@@ -40,3 +40,24 @@ function roadLand(node,d){const [nx,nz]=node,[dx,dz]=d;
   return dx?isLand(dx>0?nx:nx-1,nz-1)||isLand(dx>0?nx:nx-1,nz):isLand(nx-1,dz>0?nz:nz-1)||isLand(nx,dz>0?nz:nz-1);}
 // no land within n blocks of (cx, cz)'s block edge (used to keep parkways away from the coast)
 function landAround(cx,cz,n){for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)if(!isLand(cx+i,cz+j))return false;return true;}
+// The cities on the islands (rectangles of blocks, like the islands). Everything else on an island is countryside
+// (js/country.js): fields, woods and farms, with a country road only every COUNTRY_EVERY blocks each way (on the
+// node lines countryLineX / countryLineZ, which pass the railway stations) and round the coast.
+const CITIES=[
+  {id:'pocket',name:'Pocket City',rects:[[-20,-30,40,3]]},
+  {id:'amber',name:'Port Amber',rects:[[-20,45,25,75]]}];
+function cityAt(cx,cz){cx=wrapCX(cx);cz=wrapCZ(cz);return CITIES.find(C=>C.rects.some(r=>inRect(r,cx,cz)))||null;}
+const COUNTRY_EVERY=7;
+const countryLineX=nx=>((nx%COUNTRY_EVERY)+COUNTRY_EVERY)%COUNTRY_EVERY===0||nx===NS_CX;  // (and the north-south railway's street)
+const countryLineZ=nz=>(((nz-RAIL_CZ)%COUNTRY_EVERY)+COUNTRY_EVERY)%COUNTRY_EVERY===0;
+// a block of countryside: land outside the cities, but not a railway station's block (stations keep their streets)
+const _countryCache=new Map();
+function isCountry(cx,cz){const key=wrapCX(cx)*1024+wrapCZ(cz);let v=_countryCache.get(key);
+  if(v===undefined){v=isLand(cx,cz)&&!cityAt(cx,cz)&&!(cz===RAIL_CZ&&isStation(cx))&&!(cx===NS_CX&&nsStationRow(cz));_countryCache.set(key,v);}return v;}
+// is the street from junction `node` in direction d there, as far as the countryside goes? Between two country blocks
+// only on a country road line; beside a city block or the coast, always
+function countryRoad(node,d){const [nx,nz]=node,[dx,dz]=d;  // (a street with countryside on both sides)
+  if(dx){const x=Math.min(nx,nx+dx);return isCountry(x,nz-1)&&isCountry(x,nz);}const z=Math.min(nz,nz+dz);return isCountry(nx-1,z)&&isCountry(nx,z);}
+function countryOpen(node,d){const [nx,nz]=node,[dx,dz]=d;
+  if(dx){const x=Math.min(nx,nx+dx);return !(isCountry(x,nz-1)&&isCountry(x,nz))||countryLineZ(nz);}
+  const z=Math.min(nz,nz+dz);return !(isCountry(nx-1,z)&&isCountry(nx,z))||countryLineX(nx);}

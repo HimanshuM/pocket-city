@@ -78,6 +78,8 @@ a different place.
 | Local railway | Cities, the towns between them, suburbs | Stopping trains | Regular |
 | Buses | Inside cities | As today | Frequent |
 
+- **Flights inside an island.** The large islands are big enough (a lap of half of one took over a game day by
+  car) that their cities also get flights between each other, not only to other islands.
 - **Choosing where to go.** Ticket desks and check-in offer a list of destinations from that place, with the
   next departure to each. Big hubs connect to everywhere; small airstrips and docks have one or two routes.
   Departures boards show the real mix ("2 flights a day to …").
@@ -133,7 +135,8 @@ Each step ends with a playable game and a commit.
 1. **World plan and island layer** (*done*). Pocket City and Port Amber are two islands with coasts all round
    (`js/worldplan.js`: beaches, promenades and rocks facing any way, headlands and bays), their railways end at
    terminus stations, and the world wraps both ways. Ships and planes between them keep working.
-2. **Countryside and roads between cities**, with traffic that can follow them.
+2. **Countryside and roads between cities**, with traffic that can follow them. *Done so far:* countryside
+   outside the cities (fields, woods, farms, meadows) with straight country roads every 7 blocks.
 3. **A second city on the home island**, joined to Pocket City by a railway with a small town or two
    between them where trains stop.
 4. **The other two islands**, as a rough first pass from the existing generators with their own recipes.
