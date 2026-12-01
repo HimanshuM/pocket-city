@@ -144,8 +144,9 @@ Each step ends with a playable game and a commit.
    *Then:* Pocket Island became four cities in a diamond (Pocket City in the south, Kingsford in the north,
    Linden in the west, Brightwater in the east) with fifteen towns between them (North Cape at the north-south
    line's end, and twelve round country crossroads), and eleven seaside towns. The country roads only join towns and
-   cities now, and highways make a ring between the four cities (plus Kingsford Road up the middle). Next: railways
-   to Linden and Brightwater.
+   cities now, and highways make a ring between the four cities (plus Kingsford Road up the middle and Midland Way
+   across, with a stack interchange where they cross). Linden moved to the west coast, taking in a headland for its
+   own port later. Next: railways to Linden and Brightwater, and Linden's port.
 4. **The other two islands**, as a rough first pass from the existing generators with their own recipes.
 5. **The transport network:** choosing a destination, more flights and cruise routes, airstrips with small
    planes, small docks with ferries, a world map.

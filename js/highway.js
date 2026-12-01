@@ -19,12 +19,12 @@
 // of an ellipse. exits: the crossings (node rows) with an interchange.
 const HIGHWAYS=[
   {name:'Kingsford Road',x0:14,x1:21,nodes:[[17,-30],[16,-32],[18,-39],[17,-46],[17,-57],[17,-67],[17,-74],[18,-81],[17,-83]],exits:[-46,-67],sys:[[17,-57]]},  // (the roads to Ashby and Fernley; Midland Way crosses at row -57)
-  {name:'West Road',nodes:[[-20,-27,'x'],[-28,-27,'x'],[-35,-27,'x'],[-42,-27,'x'],[-60,-51,'z']],exits:[]},  // Pocket City to Linden
+  {name:'West Road',nodes:[[-20,-27,'x'],[-28,-27,'x'],[-35,-27,'x'],[-42,-27,'x'],[-72,-57,'z']],exits:[]},  // Pocket City to Linden
   {name:'East Road',nodes:[[41,-27,'x'],[49,-27,'x'],[70,-57,'z']],exits:[]},  // Pocket City to Brightwater
-  {name:'Linden Way',nodes:[[-14,-100,'x'],[-21,-100,'x'],[-28,-100,'x'],[-55,-82,'z']],exits:[]},  // Kingsford to Linden
+  {name:'Linden Way',nodes:[[-14,-100,'x'],[-21,-100,'x'],[-28,-100,'x'],[-35,-100,'x'],[-42,-100,'x'],[-49,-100,'x'],[-56,-100,'x'],[-70,-87,'z']],exits:[]},  // Kingsford to Linden, over the road from Thornbury
   {name:'Brightwater Way',nodes:[[29,-100,'x'],[35,-100,'x'],[42,-100,'x'],[70,-90,'z']],exits:[]},  // Kingsford to Brightwater
   // Linden to Brightwater, across the island's middle, over Kingsford Road at a four-level interchange (sys, over)
-  {name:'Midland Way',nodes:[[-49,-60,'x'],[-42,-60,'x'],[-35,-57,'x'],[-28,-57,'x'],[-21,-57,'x'],[-14,-57,'x'],[-7,-57,'x'],[0,-57,'x'],[7,-57,'x'],[17,-57,'x'],[28,-57,'x'],[35,-57,'x'],[42,-57,'x'],[49,-60,'x'],[56,-60,'x'],[60,-60,'x']],exits:[],sys:[[17,-57]],over:true}];
+  {name:'Midland Way',nodes:[[-56,-60,'x'],[-49,-60,'x'],[-42,-60,'x'],[-35,-57,'x'],[-28,-57,'x'],[-21,-57,'x'],[-14,-57,'x'],[-7,-57,'x'],[0,-57,'x'],[7,-57,'x'],[17,-57,'x'],[28,-57,'x'],[35,-57,'x'],[42,-57,'x'],[49,-60,'x'],[56,-60,'x'],[60,-60,'x']],exits:[],sys:[[17,-57]],over:true}];
 // A system interchange (where two highways cross, H.sys on both, the one with `over` on the bridge): every turn from
 // one to the other. Right turns are slip roads at ground level (off SYS_SLIP before the crossing, on SYS_SLIP after);
 // left turns are flyovers: off on the right SYS_FLY before it, out to SYS_LAT beside the highway, then a quarter

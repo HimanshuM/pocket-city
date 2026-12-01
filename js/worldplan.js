@@ -58,8 +58,9 @@ const CITIES=[
   {id:'fernley',name:'Fernley',town:true,rects:[[5,-70,11,-64]],c:[7.5,-66.5],down:0,ht:()=>0.4,pal:'north',mix:[0.7,0]},
   // North Cape: a seaside town at the north-south line's end, on the west shore of the bay beside the terminus
   {id:'ncape',name:'North Cape',town:true,rects:[[3,-144,9,-138]],c:[5.5,-141.5],down:0,ht:()=>0.4,pal:'north',mix:[0.75,0]},
-  // Linden, the west: a leafy garden city, mostly low and mid-rise, pastel houses with green-grey roofs
-  {id:'linden',name:'Linden',rects:[[-86,-82,-50,-52]],c:[-67.5,-66.5],down:1.8,ht:d=>0.9+1.2*Math.exp(-d/220),pal:'garden',mix:[0.6,0.05],parks:2.6},
+  // Linden, the west coast: a leafy garden city, mostly low and mid-rise, pastel houses with green-grey roofs; it takes
+  // in the headland west of it (for its port, later)
+  {id:'linden',name:'Linden',rects:[[-95,-87,-57,-58],[-101,-88,-96,-78]],c:[-79.5,-72.5],down:1.8,ht:d=>0.9+1.2*Math.exp(-d/220),pal:'garden',mix:[0.6,0.05],parks:2.6},
   // Brightwater, the east, near the coast: modern, white and glass, a cluster of tall towers in the middle
   {id:'bright',name:'Brightwater',rects:[[60,-90,98,-58]],c:[79.5,-73.5],down:3,ht:d=>1+3.6*Math.exp(-d/220),pal:'modern'},
   // towns round country crossroads (node nx, nz: on countryLineX / countryLineZ, so country roads lead in from four ways)
