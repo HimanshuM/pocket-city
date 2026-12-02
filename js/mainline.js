@@ -102,7 +102,10 @@ const ML_LINKS=[
   ['nwk.e','roo.w',[[81,-121.5],...sbend(81,-121.5,90,-129.5,'x'),[90,-129.5]]],
   ['nwk.e','eas.n',[[84,-121.5],...arc(91.5,-111.5,10,-90,0)]],
   ['eas.s','bri.e',[[101.5,-99.5],[100.91,-97.125],[99.5,-95.25],[98.09,-93.375],[97.5,-91.5],[97.5,-88],...arc(95,-66,2.5,0,90)]],
-  ['fer.n','bri.w',[...arc(12,-69,2.5,180,270),[20,-71.5],[30,-71.3],[45,-69],[53,-65.5],[57,-63.6]],{plan:1}],
+  // Kingsford to Brightwater: out of Kingsford's south end along a city row, past the Fernley interchange's north end
+  // (the highway ends at Kingsford's edge before it), straight along row -75.5 through the crossroads at (42, -74) where a
+  // town is to go (its station: middle on x = 40, platforms along x), and into Brightwater's west end
+  ['kin.s','bri.w',[...arc(12,-93,2.5,180,90),[20,-90.5],[29,-90.5],...arc(30,-86.5,4,-90,0),[34,-83],...arc(38,-79.5,4,180,90),[43,-75.5],...arc(48,-71.5,4,-90,0),[52,-69.5],...arc(56,-67.5,4,180,90)],{plan:1}],
 ];
 const ML_ST={},ML={links:[],report:''};
 // what's built in the world so far (js/mltrack.js): these stations and every stretch between two of them; the street

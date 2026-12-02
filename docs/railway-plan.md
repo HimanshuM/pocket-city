@@ -97,7 +97,10 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
    - Kingsford – Hartley – North Cape (end); Hartley – Gannet Head (end). Hartley's platforms run north-south, so
      Kingsford – North Cape trains go straight through.
    - Kingsford – Hollins – Northwick – Rookhaven (end); Northwick – Easthope – Brightwater.
-   - Fernley – Brightwater (a town to be added on the way later).
+   - Kingsford – Brightwater, straight out of Kingsford's south end (from Fernley's south end it would have to cross
+     Kingsford Road between the Fernley interchange and the Midland Way stack, where there's no room for a bridge). It
+     runs straight along row -75.5 through the country crossroads at (42, -74), where a new town is to go: a town of the
+     usual 6 x 6 blocks round that crossroads, and its station's middle on x = 40, platforms along x.
    - Services needn't start at Pocket City: cross-country trains (Linden – Kingsford – Brightwater, round the
      north-west loop), turning back at city stations; from Pocket City you change at Linden, Kingsford or Brightwater.
    Steps: (a) the routes on the map, checked *(done)*; (b) the track and stations, river bridges in the countryside;
