@@ -91,9 +91,11 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
    west line; and the east line, Elmstead, Dunmore, Brightwater, Seabrook, Elmstead. A scissors crossover outside the
    terminus on each line; timetables staggered so trains never meet where services share track.
 6. **The rest of the towns** (agreed 2026-12-02; on the map as dashed lines, `js/mainline.js`, not built yet):
-   - Linden – Millbrook – Kingsford; Millbrook – Thornbury – Puffin Point – Ravenscar – Gullsby – Linden (a loop round the
-     north-west coast); Puffin Point – Sandwick (end: Sandwick is round a bay, so it can't be on the way through).
-   - Kingsford – Hartley – North Cape (end); Hartley – Gannet Head (end).
+   - Linden – Millbrook – Kingsford; Millbrook – Thornbury – Sandwick – Puffin Point – Ravenscar – Gullsby – Linden (a
+     loop round the north-west coast; the line comes into Sandwick from the east, round the Wend's loop, as its bay is
+     to the north).
+   - Kingsford – Hartley – North Cape (end); Hartley – Gannet Head (end). Hartley's platforms run north-south, so
+     Kingsford – North Cape trains go straight through.
    - Kingsford – Hollins – Northwick – Rookhaven (end); Northwick – Easthope – Brightwater.
    - Fernley – Brightwater (a town to be added on the way later).
    - Services needn't start at Pocket City: cross-country trains (Linden – Kingsford – Brightwater, round the
