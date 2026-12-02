@@ -36,16 +36,17 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
                   │                Pocket North
                 Saltby                  │                Dunmore ─── Brightwater
                   │                     │                   │             │
-                OAKHAM ── West line ── POCKET JUNCTION ── POCKET EAST ── ELMSTEAD ── Seabrook
+                OAKHAM ── West line ──────┤──────────── POCKET EAST ── ELMSTEAD ── Seabrook
                   │                     │                   │
-              Sandmouth                 │               Brightsea
-                  │             GRAND POCKET TERMINUS       │
+              Sandmouth          GRAND POCKET TERMINUS     Brightsea
+                  │                                         │
               Westcliff (end)                          East Point (end)
 ```
 
 - **Grand Pocket Terminus**, on the old yard by the sea: platforms north-south, buffers at the south end,
   the station building facing the seaside road, a big arched train shed. Tracks leave northward.
-- **Pocket Junction** (in the city, south of the airport): the line splits three ways.
+- The three lines split in the terminus's approach tracks, just north of it (there's no separate junction
+  station: an earlier idea, Pocket Junction, was dropped as it would have been only two blocks away).
   - **West line:** across the city's west half to **Oakham**, which splits:
     Saltby → Westhaven → Linden, and Sandmouth → Westcliff (end).
   - **North line:** **Pocket North** (just inside the city's north edge), then **Ashby**, which splits:
@@ -65,7 +66,8 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
 - Stopping trains (every station) and expresses (Pocket City, the junctions and the end cities) on each
   service: terminus to Westcliff, Linden (both ways), Kingsford, Brightwater (both ways) and East Point.
 - They run to a timetable and keep running when you're far away (like the planes); drawn only near you.
-- Signalling: one train on each stretch of track at a time, one at a time through each split.
+- Signalling: one train on each stretch of track at a time, one at a time through each split (the terminus's
+  approach is the busiest: three lines' trains in and out).
 - Ride them as now (E on a platform); the HUD shows the next stop; the big map and minimap show the lines.
 
 ## Steps (each one playable and committed)
@@ -75,7 +77,7 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
    tight curves, crossings too near a junction), plus a list of the level crossings, river bridges and
    highway crossings. The owner approves the routes on the map.
 2. **Remove the two old lines**, and build **Grand Pocket Terminus** on the old yard.
-3. **The lines inside Pocket City:** track, level crossings, Pocket Junction, Pocket North, Pocket East.
+3. **The lines inside Pocket City:** track, level crossings, the three-way split, Pocket North, Pocket East.
 4. **The north line** to Ashby and Kingsford: the 4-track town station, the split at Ashby, Kingsford's
    station, the intercity trains and the timetable (the first step you can ride).
 5. **The west line, then the east line**, reusing the parts.

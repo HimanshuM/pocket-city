@@ -17,7 +17,6 @@ const arc=(cx,cz,r,a0,a1)=>{const o=[],n=Math.max(2,Math.round(Math.abs(a1-a0)/7
   for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*Math.PI/180;o.push([cx+r*Math.cos(a),cz+r*Math.sin(a)]);}return o;};
 const ML_STATIONS=[
   {id:'gpt',name:'Grand Pocket Terminus',at:[9.5,1.9],ax:'z',buf:'s',plat:100},
-  {id:'pj',name:'Pocket Junction',at:[9.5,-3],ax:'z'},
   {id:'pn',name:'Pocket North',at:[9.5,-29],ax:'z'},
   {id:'pe',name:'Pocket East',at:[34,-7.5],ax:'x'},
   // the west line
@@ -41,11 +40,10 @@ const ML_STATIONS=[
   {id:'ept',name:'East Point',at:[100,0.5],ax:'x',buf:'e'},
 ];
 const ML_LINKS=[
-  ['gpt.n','pj.s'],
-  // Pocket Junction: north, west and east (both along row -8, clear of the parkways)
-  ['pj.n','pn.s'],
-  ['pj.n','oak.e',[...arc(7,-5,2.5,0,-90),[-20,-7.5],[-24,-7.7],[-30,-10.8],[-34,-14.6],[-37,-16.4]]],
-  ['pj.n','pe.w',arc(12,-5,2.5,180,270)],
+  // out of the terminus: north, west and east (both along row -8, clear of the parkways), splitting in its approach
+  ['gpt.n','pn.s'],
+  ['gpt.n','oak.e',[...arc(7,-5,2.5,0,-90),[-20,-7.5],[-24,-7.7],[-30,-10.8],[-34,-14.6],[-37,-16.4]]],
+  ['gpt.n','pe.w',arc(12,-5,2.5,180,270)],
   // Oakham: Saltby, Westhaven, Linden; Sandmouth, Westcliff (along the south coast)
   ['oak.w','sal.e',[[-46.8,-16.85],[-49,-18.2],[-51.5,-19.8],[-56,-21.3],[-64,-23.2],[-71,-23.6]]],
   ['sal.w','wha.s',[[-81,-23.75],[-83.3,-25.1],[-85.6,-27.6],[-87.5,-31.2],[-88.4,-34]]],
@@ -140,13 +138,14 @@ function mlCheck(){
     L.xing=xing;L.rivers=rivers;L.hw=hw;L.minR=minR;
     rows.push(L.name+': '+(L.len/1000).toFixed(1)+' km, tightest curve '+(minR>5000?'none':Math.round(minR)+' m')+', '+xing+' level crossings'+(skew?' ('+skew+' at a slant)':'')+
       (rivers.length?', bridges the '+rivers.join(' and the '):'')+(hw.length?', under '+hw.length+' highway'+(hw.length>1?'s':''):''));}
-  // stretches running into each other away from the stations they share
+  // stretches running into each other away from the stations they share (lines out of the same end of a station run
+  // side by side for up to 900 m before they part: that approach gets its own tracks for each line)
   const G=new Map();
-  for(const L of ML.links)for(let i=0;i<L.C.length;i+=4){if(L.A[i]<400||L.len-L.A[i]<400)continue;const [x,z]=L.C[i],k=Math.floor(x/40)+','+Math.floor(z/40);if(!G.has(k))G.set(k,[]);G.get(k).push([L,x,z]);}
+  for(const L of ML.links)for(let i=0;i<L.C.length;i+=4){if(L.A[i]<400||L.len-L.A[i]<400)continue;const [x,z]=L.C[i],k=Math.floor(x/40)+','+Math.floor(z/40);if(!G.has(k))G.set(k,[]);G.get(k).push([L,x,z,L.A[i]]);}
   const near=new Set();
   for(const [k,list] of G){const [gx,gz]=k.split(',').map(Number);
-    for(const [L,x,z] of list)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [M,u,w] of G.get((gx+i)+','+(gz+j))||[])
-      if(M!==L&&Math.hypot(u-x,w-z)<12){const key=[L.name,M.name].sort().join(' / ');if(!near.has(key)){near.add(key);bad.push(key+' run into each other near '+Math.round(x)+','+Math.round(z));}}}
+    for(const [L,x,z,a] of list)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [M,u,w,b] of G.get((gx+i)+','+(gz+j))||[])
+      if(M!==L&&Math.hypot(u-x,w-z)<12&&!(L.a===M.a&&L.ea===M.ea&&a<900&&b<900)){const key=[L.name,M.name].sort().join(' / ');if(!near.has(key)){near.add(key);bad.push(key+' run into each other near '+Math.round(x)+','+Math.round(z));}}}
   ML.report=rows.join('\n')+(bad.length?'\nProblems:\n'+bad.join('\n'):'\nNo problems.');
   console.info('main lines:\n'+rows.join('\n'));if(bad.length)console.warn('main lines:',bad.join('; '));
 }
