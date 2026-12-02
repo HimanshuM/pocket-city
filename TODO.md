@@ -67,7 +67,8 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 - [x] Every town on Pocket Island joined: the north (Millbrook, Thornbury, Sandwick, Puffin Point, Ravenscar, Gullsby, Hartley, North Cape, Gannet Head, Hollins, Northwick, Rookhaven, Easthope), Kingsford – Brightwater direct, cross-country and circle services.
 - [ ] A new town on the Kingsford – Brightwater line at the crossroads (42, -74) (its station's middle on x = 40, platforms along x).
 - [x] Kingsford: six tracks (two platforms each side, a railing along the through tracks, a footbridge), no level crossings next to any station's platforms.
-- [ ] Kingsford's station hall in the next block (tickets, café, shops, departures board, waiting room), footbridge across the street to it.
+- [x] Kingsford's station hall in the next block (tickets, café, shops, departures board, waiting room), footbridge across the street to it.
+- [ ] Moving people in the station halls and on the platforms (like the airport crowds), platform numbers on the platforms.
 - [ ] Linden and Brightwater: six tracks and a station hall, like Kingsford.
 - [ ] Express trains (through tracks), a station board with the next departures, six tracks at Pocket North, East and West.
 - [ ] Freight trains (a container yard or quarry), at quiet times.

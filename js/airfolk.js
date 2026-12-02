@@ -83,7 +83,7 @@ function folkPC(){
     S.carousel.push(Object.assign(spotOf(P(u,v,g),side>0?0:Math.PI,'stand','R'+v),{door:v>0?1:-1,v}));}
   // the queues: check-in (each side of each island, its open desks) and the six security lanes
   const checkin=[],security=[];
-  for(const iv of ISL)for(const s of [-1,1]){const ql=+(iv+s*5.4).toFixed(1),xl=+(iv+s*4.2).toFixed(1),desks=R.desks.filter(d=>d.iv===iv&&d.s===s&&d.open).sort((a,b)=>b.u-a.u).slice(0,4);  // (the four staffed desks nearest the front of the queue)if(!desks.length)continue;
+  for(const iv of ISL)for(const s of [-1,1]){const ql=+(iv+s*5.4).toFixed(1),xl=+(iv+s*4.2).toFixed(1),desks=R.desks.filter(d=>d.iv===iv&&d.s===s&&d.open).sort((a,b)=>b.u-a.u).slice(0,4);if(!desks.length)continue;  // (the four staffed desks nearest the front of the queue)
     const slots=[];for(let i=0;i<34;i++)slots.push(P(247-i,ql,g));
     checkin.push(folkQueue('F'+ql,slots,P(211.6,ql,g),-Math.PI/2,desks.map(d=>({at:P(d.u,iv+s*3.1,g),h:s>0?0:Math.PI,go:[P(d.u,xl,g),P(d.u,iv+s*3.1,g)],leave:[P(d.u,xl,g),P(249.8,xl,g)],node:'B'+xl}))));}
   for(const c of LANES){const w=c+0.5,slots=[];for(let i=0;i<14;i++)slots.push(P(287.6-0.85*i,w,L1));

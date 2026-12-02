@@ -16,7 +16,8 @@
 // street, with steps up inside to the platform's level.
 const ML_G=1.9,ML_PO=6.5;                          // half the gap between a line's two tracks; a station's platform tracks
 const ML_PE=8.1,ML_PB=12.6,ML_PH=0.95,ML_PL=72;    // its platforms: edge and back (from the middle), top, half length
-const ML_P2=9.6,ML_P1=13.4,ML_BY=6.2;              // a big station's platform tracks (inner, outer), its footbridge's floor
+const ML_P2=9.6,ML_P1=13.4,ML_BY=6.2;
+const ML_HALL={U:30,V0:47,V1:86,SQ:114,H:13};      // a station hall: half as long (u), from the street to the town side (v), the square to the kerb, its walls' height              // a big station's platform tracks (inner, outer), its footbridge's floor
 const ML_CW=2.7,ML_EW=3.8,ML_FW=4.2;               // round a track: its gravel, the kerb at the bed's edge, the fence
 const ML_RT=0.24,ML_RX=0.04;                       // the rails' top on the bed, and flush in a street
 const ML_TRK=[],ML_TB=new Map(),ML_XING=[],ML_BUF=[],ML_STB=new Map();
@@ -25,9 +26,10 @@ const mlRail=(cx,cz)=>ML_TB.has(cx+','+cz);
 // L: its layout across (v, each side): platforms (e: the edge by the track, b: the back), the platform tracks (po), the
 // station building (B0..B1), the steps inside it (ST: top, bottom), its ticket counter (TC) and machines (TM). A big
 // station (S.big): two platform tracks each side, each with its own platform; the inner platform's back is a railing
-// along the through tracks, a footbridge (u FB) over every track reaches it, with stairs down to each platform
+// along the through tracks, a footbridge (u FB) over every track reaches it, with stairs down to each platform; with a
+// station hall (hall: its side) across the street (ML_HALL), the footbridge carries on over the street into it
 function mlFrame(S){const [mx,mz]=mlMid(S),a=S.ax==='x'?[1,0]:[0,1],n=[-a[1],a[0]],H=(S.plat||ML_PLAT)+(S.thr||ML_THROAT);
-  const L=S.big?{pf:[{e:8,b:3.9,rail:true},{e:15,b:19.5}],po:[ML_P2,ML_P1],PB:19.5,B0:19.5,B1:30.5,ST:[20.5,24],TC:[24.8,29.6],TM:[25.6,28.9],FB:[8,12]}
+  const L=S.big?{pf:[{e:8,b:3.9,rail:true},{e:15,b:19.5}],po:[ML_P2,ML_P1],PB:19.5,B0:19.5,B1:30.5,ST:[20.5,24],TC:[24.8,29.6],TM:[25.6,28.9],FB:[8,12],hall:S.hall||0}
     :{pf:[{e:ML_PE,b:ML_PB}],po:[ML_PO],PB:ML_PB,B0:13,B1:29,ST:[18,21.8],TC:[22.6,27.4],TM:[23.4,26.6]};
   return {S,mx,mz,a,n,H,L,W:(u,v)=>[mx+a[0]*u+n[0]*v,mz+a[1]*u+n[1]*v],UV:(x,z)=>[(x-mx)*a[0]+(z-mz)*a[1],(x-mx)*n[0]+(z-mz)*n[1]]};}
 // a platform track's offset from the middle at u along a station: o along the platforms, easing in to the line's
@@ -64,6 +66,8 @@ function mlTrackSetup(){
     // the station's own ground: platforms, buildings, the forecourts on the old street
     for(let u=-H;u<=H;u+=8)for(let v=-34;v<=34;v+=8){const [x,z]=W(u,v),key=Math.floor(x/CH)+','+Math.floor(z/CH);
       if(Math.abs(u)<=ML_PL+8||Math.abs(v)<=F.L.PB+1.5){if(!ML_STB.has(key))ML_STB.set(key,[]);if(!ML_STB.get(key).includes(F))ML_STB.get(key).push(F);}}
+    // a station hall's blocks: the station's too (drawn by mlStation), with no track (so they're railside blocks)
+    for(const key of mlHallBlocks(S)){if(!ML_STB.has(key))ML_STB.set(key,[]);if(!ML_STB.get(key).includes(F))ML_STB.get(key).push(F);if(!ML_TB.has(key))ML_TB.set(key,[]);}
     // buffers where nothing is built beyond an end
     for(const e of S.ax==='x'?['w','e']:['n','s'])if(!(S.ends[e]||[]).some(mlLinkBuilt)){const sg=e==='e'||e==='s'?1:-1;
       for(const v of [-ML_G,ML_G])ML_BUF.push([...W(sg*(H-1),v),F.a[0]*sg,F.a[1]*sg]);}}
@@ -101,7 +105,9 @@ function mlRailTop(x,z){const d=mlRoadD(x,z);if(d<=0)return ML_RX;
   return gptAt(Math.floor(x/CH),Math.floor(z/CH))?ML_RX+(GPT_BED+0.37-ML_RX)*clamp(d/2,0,1):ML_RX+(ML_RT-ML_RX)*smooth(0,3,d);}
 // in a station's ground (its platforms and buildings, and the forecourts on the old street)
 function mlInStation(x,z,m=0){for(const F of ML_STB.get(Math.floor(x/CH)+','+Math.floor(z/CH))||[]){const [u,v]=F.UV(x,z),au=Math.abs(u),av=Math.abs(v);
-  if((au<ML_PL+2+m&&av<F.L.PB+1+m)||(au<9+m&&av<36))return true;}return false;}
+  if((au<ML_PL+2+m&&av<F.L.PB+1+m)||(au<9+m&&av<36))return true;
+  const h=F.L.hall,vs=v*h;if(h&&((au<ML_HALL.U+1+m&&vs>ML_HALL.V0-1-m&&vs<ML_HALL.SQ+m)||(u>F.L.FB[0]-1-m&&u<F.L.FB[1]+1+m&&vs>0&&vs<ML_HALL.V0+m)))return true;}  // (its hall and square, the footbridge over to it)
+  return false;}
 // the ground on the bed (or the bridge's deck); null elsewhere (groundY, js/world.js)
 function mlGround(x,z){if(gptAt(Math.floor(x/CH),Math.floor(z/CH)))return null;const d=mlDist(x,z);if(d>=ML_EW||mlRoadD(x,z)<=0)return null;
   if(d<ML_CW)return 0.03;const v=riverAt(x,z);return v&&v.e<1.5?0.03:null;}
@@ -194,8 +200,9 @@ function mlStation(k,F,mine){const {P}=k,{S,W,L}=F,r=rng(hash2(S.at[0]*10|0,S.at
   const sign=(str,u,v,y,fx,fz,cw,chh,col=0xfff3d6)=>{const [x,z]=W(u,v);if(!mine(x,z))return;
     glyphs(str,[x-k.ox,y,z-k.oz],[fz,0,-fx],[0,1,0],cw,chh,cw,(a,b,c)=>k.G.box(a,b-chh*0.45,c,fx?0.1:cw*0.9,chh*0.9,fx?cw*0.9:0.1,col));};
   // a flight of stairs along u (rising toward u1) between v0 and v1 (both cut to this block by its middle)
-  const flight=(u0,u1,v0,v1,y0,y1,col)=>at((u0+u1)/2,(v0+v1)/2,()=>{const [ax,az]=W(u0,v0),[bx,bz]=W(u1,v1);
-    if(S.ax==='x')stairsOut(k,'x',az-k.oz,bz-k.oz,ax-k.ox,bx-k.ox,y0,y1,col);else stairsOut(k,'z',ax-k.ox,bx-k.ox,az-k.oz,bz-k.oz,y0,y1,col);});
+  // (along 'v' instead: rising from v0 to v1, between u0 and u1; kk: k, or one drawing on k.I)
+  const flight=(u0,u1,v0,v1,y0,y1,col,along='u',kk=k)=>at((u0+u1)/2,(v0+v1)/2,()=>{const [ax,az]=W(u0,v0),[bx,bz]=W(u1,v1),wa=along==='u'?S.ax:S.ax==='x'?'z':'x';
+    if(wa==='x')stairsOut(kk,'x',az-k.oz,bz-k.oz,ax-k.ox,bx-k.ox,y0,y1,col);else stairsOut(kk,'z',ax-k.ox,bx-k.ox,az-k.oz,bz-k.oz,y0,y1,col);});
   const VD=s=>[F.n[0]*s,F.n[1]*s];  // (the world direction of +v times s)
   const FB=L.FB,SU=FB?FB[1]+(ML_BY-ML_PH)/0.6:0;  // (the footbridge, and how far its stairs run along the platforms)
   const stairV=pf=>{const d=Math.sign(pf.b-pf.e);return [pf.b-2.1*d,pf.b-0.1*d];};  // (a platform's stairs to the footbridge: at its back)
@@ -248,20 +255,113 @@ function mlStation(k,F,mine){const {P}=k,{S,W,L}=F,r=rng(hash2(S.at[0]*10|0,S.at
     /* a big station's footbridge: stairs up from each platform at its back, a covered deck across the whole station */
     if(FB){for(const pf of L.pf){const [a0,a1]=stairV(pf);flight(SU,FB[1],v(a0),v(a1),ML_PH,ML_BY,STONE);}
       for(const pv of [5.95+1.0,17.2-1.0])for(const u of [FB[0]+0.3,FB[1]-0.3]){blk('P',u-0.2,u+0.2,v(pv-0.2),v(pv+0.2),ML_PH,ML_BY-0.4,IRON);sol(u-0.25,u+0.25,v(pv-0.25),v(pv+0.25),ML_BY-0.4,ML_PH-0.3);}}}
-  if(FB){const BV=L.PB,[f0,f1]=FB,Y=ML_BY,open=L.pf.map(stairV);
-    blk('P',f0,f1,-BV,BV,Y-0.4,Y,0x9a948a);flat(f0,f1,-BV,BV,Y);ceil(f0,f1,-BV,BV,Y-0.41,0xbdb6aa);
-    blk('P',f0-0.2,f1+0.2,-BV-0.2,BV+0.2,Y+2.7,Y+2.9,ROOF);ceil(f0+0.1,f1-0.1,-BV,BV,Y+2.69,0xe8e2d6);
+  if(FB){const BV=L.PB,[f0,f1]=FB,Y=ML_BY,open=L.pf.map(stairV),h=L.hall,lo=h>0?-BV:-(h?ML_HALL.V0+0.4:BV),hi=h<0?BV:h?ML_HALL.V0+0.4:BV;  // (lo..hi: on over the street into the hall)
+    blk('P',f0,f1,lo,hi,Y-0.4,Y,0x9a948a);flat(f0,f1,lo,hi,Y);ceil(f0,f1,lo,hi,Y-0.41,0xbdb6aa);
+    blk('P',f0-0.2,f1+0.2,lo-0.2,hi+0.2,Y+2.7,Y+2.9,ROOF);ceil(f0+0.1,f1-0.1,lo,hi,Y+2.69,0xe8e2d6);
+    if(h)for(const u of [f0+0.3,f1-0.3]){const pv=h*32;blk('P',u-0.2,u+0.2,pv-0.2,pv+0.2,0.2,Y-0.4,IRON);sol(u-0.25,u+0.25,pv-0.25,pv+0.25,Y-0.4,0);}  // (a pier in the forecourt)
     // its sides: a low wall with glass above, open on the stairs' side where they come up
     const side=(u,v0,v1)=>{if(v1-v0<0.05)return;blk('P',u-0.1,u+0.1,v0,v1,Y,Y+1.05,0x7d8790);blk('GL',u-0.03,u+0.03,v0,v1,Y+1.05,Y+2.7,0xffffff);sol(u-0.15,u+0.15,v0,v1,Y+2.7,Y-0.3);};
-    side(f0,-BV,BV);
+    side(f0,lo,hi);
     const gaps=[];for(const s of [-1,1])for(const [a0,a1] of open)gaps.push([Math.min(s*a0,s*a1),Math.max(s*a0,s*a1)]);gaps.sort((a,b)=>a[0]-b[0]);
-    let v0=-BV;for(const [g0,g1] of gaps){side(f1,v0,g0);v0=g1;}side(f1,v0,BV);
-    for(const e of [-1,1]){blk('P',f0,f1,e*BV-0.1,e*BV+0.1,Y,Y+2.7,BRICK);sol(f0,f1,e*BV-0.15,e*BV+0.15,Y+2.7,Y-0.3);}
-    for(let t=-BV+3;t<BV;t+=6){at((f0+f1)/2,t,(x,z)=>k.hlamps.push(x+k.ox,Y+2.4,z+k.oz,8,0.35));blk('G',(f0+f1)/2-0.6,(f0+f1)/2+0.6,t-0.3,t+0.3,Y+2.6,Y+2.68,0xfff4dc);}}
+    let v0=lo;for(const [g0,g1] of gaps){side(f1,v0,g0);v0=g1;}side(f1,v0,hi);
+    for(const e of [-1,1]){if(h===e)continue;blk('P',f0,f1,e*BV-0.1,e*BV+0.1,Y,Y+2.7,BRICK);sol(f0,f1,e*BV-0.15,e*BV+0.15,Y+2.7,Y-0.3);}
+    for(let t=lo+3;t<hi;t+=6){at((f0+f1)/2,t,(x,z)=>k.hlamps.push(x+k.ox,Y+2.4,z+k.oz,8,0.35));blk('G',(f0+f1)/2-0.6,(f0+f1)/2+0.6,t-0.3,t+0.3,Y+2.6,Y+2.68,0xfff4dc);}}
+  if(L.hall)mlHall(k,F,{R,blk,sol,flat,ceil,at,sign,flight,VD,r});
+}
+/* A big station's hall, across the street from its station building (h: its side; V(t): t metres from the middle that
+   way): a sandstone hall with a slate roof, a gallery along its station side where the footbridge comes in, a grand
+   stair down; ticket counters and machines, the departures board (js/trains.js), a café, a newsagent and a bakery,
+   a waiting area, people. Its town side faces a square (trees, a fountain, benches) with the name and a clock over the
+   main door. The insides are on k.I (no shadows, so the hall isn't dark under its roof). */
+function mlHall(k,F,{R,blk,sol,flat,ceil,at,sign,flight,VD}){const {S,W,L}=F,h=L.hall,V=t=>h*t,{U,V0,V1,SQ,H}=ML_HALL,Y=ML_BY,r=rng(hash2(S.at[0]*13|0,S.at[1]*13|0));
+  const SAND=0xd9c7a0,SAND2=0xc9b48a,TILE=0xd8d0c0,WOOD=0x7a5a3a,NAVY=0x1f3b63,IRON=0x3b4652,SLATE=0x4a5560,LIN=0xeee6d4;
+  const [ox,oz]=VD(h),[ix,iz]=VD(-h),kI={P:k.I,ox:k.ox,oz:k.oz,raised:k.raised},man=(u,v,fx,fz,pose='stand')=>{const rr=rng(r()*1e9|0);at(u,V(v),(x,z)=>bakePerson(k.I,x,0.2,z,fx,fz,pose,rr));};
+  // a wall along u at v (va..vb thick) or along v at u, from a0 to a1, with holes [b0, b1, y0, y1, glass]
+  // (on k.I: inside, its faces are never in the roof's shadow; outside it still casts one)
+  const wall=(along,c0,c1,a0,a1,holes,col)=>{const cuts=[...new Set([a0,a1,...holes.flatMap(q=>[q[0],q[1]])])].filter(t=>t>=a0&&t<=a1).sort((a,b)=>a-b);
+    const box=(g,b0,b1,y0,y1,c)=>along==='u'?blk(g,b0,b1,V(c0),V(c1),y0,y1,c):blk(g,c0,c1,V(b0),V(b1),y0,y1,c);
+    const sbox=(b0,b1,y0,y1)=>along==='u'?sol(b0,b1,V(c0),V(c1),y1,y0):sol(c0,c1,V(b0),V(b1),y1,y0);
+    for(let i=0;i<cuts.length-1;i++){const b0=cuts[i],b1=cuts[i+1],m=(b0+b1)/2,hs=holes.filter(q=>m>q[0]&&m<q[1]).sort((a,b)=>a[2]-b[2]);let y=0.2;
+      for(const q of [...hs,[0,0,H,H]]){if(q[2]>y){box('I',b0,b1,y,q[2],col);sbox(b0,b1,y,q[2]);}
+        if(q[4]&&q[3]>q[2]){box('GL',b0,b1,q[2],q[3],0xffffff);sbox(b0,b1,q[2],q[3]);}y=Math.max(y,q[3]);}}};
+  const win=(a,b,y0,y1)=>[a,b,y0,y1,true];
+  /* the walls: the station side (doors to the street, the footbridge's opening, windows), the town side (the main
+     doors, tall windows), the two ends */
+  wall('u',V0,V0+0.4,-U,U,[[-3,3,0.2,3.6],[F.L.FB[0],F.L.FB[1],Y,Y+2.8],win(-28,-24,2.6,5.6),win(-22,-18,2.6,5.6),win(-16,-12,2.6,5.6),win(15,19,8,11.6),win(21,25,8,11.6)],SAND);
+  wall('u',V1-0.4,V1,-U,U,[[-6,6,0.2,4.4],win(-5,5,5.2,7.9),win(-28,-24,4.4,11),win(-22,-18,4.4,11),win(-16,-12,4.4,11),win(10,14,2.4,11),win(16,20,2.4,11),win(22,26,2.4,11)],SAND);
+  for(const e of [-1,1])wall('v',e<0?-U:U-0.4,e<0?-U+0.4:U,V0+0.4,V1-0.4,[52,60,68,76].map(c=>win(c,c+4,e<0?4.2:3,11)),SAND);
+  for(const e of [-1,1])blk('P',e*U-0.4,e*U+0.4,V(V0-0.4),V(V1+0.4),0.2,0.9,SAND2);  // (a plinth along the ends)
+  blk('P',-U-0.4,U+0.4,V(V0-0.4),V(V0+0.4),H-0.6,H,SAND2);blk('P',-U-0.4,U+0.4,V(V1-0.4),V(V1+0.4),H-0.6,H,SAND2);  // (a cornice)
+  // the roof: a slate gable along the hall; inside, a ceiling with lights
+  at(0.5,V((V0+V1)/2),(x,z)=>{const [x0,z0]=W(-U-0.6,V(V0-0.6)),[x1,z1]=W(U+0.6,V(V1+0.6));k.P.roof((x0+x1)/2-k.ox,H,(z0+z1)/2-k.oz,Math.abs(x1-x0),7,Math.abs(z1-z0),SLATE,S.ax==='x',SAND);});
+  ceil(-U+0.4,U-0.4,V(V0+0.4),V(V1-0.4),H-0.02,0xf3ecdf);
+  const glowDown=(u0,u1,v0,v1,y)=>{const q=R(u0,u1,v0,v1);if(q)downQuad(k.G,q[0]-k.ox,q[1]-k.oz,q[2]-k.ox,q[3]-k.oz,y,0xfff4dc);};  // (a light panel seen from below)
+  for(let u=-24;u<=24;u+=12)for(const v of [55,64,73,82]){glowDown(u-1.6,u+1.6,V(v-0.4),V(v+0.4),H-0.1);if(u%24===0&&v!==82)at(u,V(v),(x,z)=>k.hlamps.push(x+k.ox,H-1.5,z+k.oz,18,0.4));}
+  // the floor: tiles with a darker border
+  blk('I',-U+0.4,U-0.4,V(V0+0.4),V(V1-0.4),0.2,0.215,0xa89c86);blk('I',-U+1.4,U-1.4,V(V0+1.4),V(V1-1.4),0.2,0.22,TILE);
+  /* the gallery along the station side, where the footbridge comes in, and the grand stair down into the hall */
+  const G0=6,G1=U-0.4,GV=52.5,SU0=14,SU1=18,SV=GV+(Y-0.2)/0.6;
+  blk('I',G0,G1,V(V0+0.4),V(GV),Y-0.35,Y,0xcfc6b4);flat(G0,G1,V(V0+0.4),V(GV),Y);ceil(G0,G1,V(V0+0.4),V(GV),Y-0.36,0xe8e2d6);
+  const rail=(along,c,a0,a1)=>{if(a1-a0<0.05)return;if(along==='u'){blk('I',a0,a1,V(c-0.05),V(c+0.05),Y+1.0,Y+1.1,IRON);for(let t=a0;t<=a1;t+=1.2)blk('I',t-0.03,t+0.03,V(c-0.03),V(c+0.03),Y,Y+1,IRON);sol(a0,a1,V(c-0.1),V(c+0.1),Y+1.2,Y-0.3);}
+    else{blk('I',c-0.05,c+0.05,V(a0),V(a1),Y+1.0,Y+1.1,IRON);for(let t=a0;t<=a1;t+=1.2)blk('I',c-0.03,c+0.03,V(t-0.03),V(t+0.03),Y,Y+1,IRON);sol(c-0.1,c+0.1,V(a0),V(a1),Y+1.2,Y-0.3);}};
+  rail('u',GV,G0,SU0);rail('u',GV,SU1,G1);rail('v',G0,V0+0.4,GV);
+  for(let u=G0+2;u<G1;u+=6){if(u>SU0-1&&u<SU1+1)continue;blk('I',u-0.18,u+0.18,V(GV-0.5),V(GV-0.14),0.2,Y-0.35,IRON);sol(u-0.2,u+0.2,V(GV-0.52),V(GV-0.12),Y-0.35,0);}
+  flight(SU0,SU1,V(SV),V(GV),0.2,Y,0xcfc6b4,'v',kI);
+  at((SU0+SU1)/2,V((GV+SV)/2),()=>{for(const u of [SU0,SU1]){const [ax,az]=W(u,V(GV)),[bx,bz]=W(u,V(SV));beam(k.I,[ax-k.ox,Y+1,az-k.oz],[bx-k.ox,1.2,bz-k.oz],0.1,IRON);}});
+  sign('TO PLATFORMS',(F.L.FB[0]+F.L.FB[1])/2,V(V0+0.55),Y+3.2,ox,oz,0.12,0.16);
+  /* ticket office (one end): counters with clerks behind glass, people queuing; ticket machines by the station door */
+  const TU=-U+3,[t0,t1]=[54,74];
+  blk('I',TU-0.6,TU,V(t0),V(t1),0.2,1.1,WOOD);blk('I',TU-0.65,TU+0.05,V(t0),V(t1),1.1,1.17,0xd8cdb8);blk('GL',TU-0.33,TU-0.27,V(t0),V(t1),1.17,2.6,0xffffff);
+  blk('I',TU-0.6,TU,V(t0),V(t1),2.6,3.2,NAVY);sign('TICKETS',TU+0.01,V((t0+t1)/2),3.05,F.a[0],F.a[1],0.11,0.14);
+  for(const e of [t0,t1])blk('I',-U+0.4,TU,V(e-0.1),V(e+0.1),0.2,3.2,LIN);sol(-U,TU,V(t0),V(t1),3.2);
+  for(const v of [58,64,70]){man(-U+1.6,v,F.a[0],F.a[1]);blk('G',TU-0.62,TU-0.58,V(v-0.8),V(v+0.8),2.65,2.75,0xbfe3ff);}
+  for(const [u,v] of [[TU+1.4,64],[TU+2.4,64],[TU+3.4,64.3],[TU+1.4,58]])man(u,v,-F.a[0],-F.a[1]);
+  for(const c of [-13,-10,-7]){blk('I',c-0.5,c+0.5,V(V0+0.4),V(V0+1.4),0.2,2,0x2d5c8a);blk('G',c-0.3,c+0.3,V(V0+1.4),V(V0+1.45),1.3,1.8,0xbfe3ff);sol(c-0.55,c+0.55,V(V0+0.4),V(V0+1.45),2.1);}
+  // the departures board over the station door (its picture: js/trains.js) on a dark frame
+  blk('I',-9.4,3.4,V(V0+0.4),V(V0+0.6),6.9,10.5,0x1d1f22);
+  /* the waiting area: benches back to back, people sitting and standing */
+  for(const u of [-6,2])for(const v of [65,70,75]){blk('I',u-2.5,u+2.5,V(v-0.55),V(v+0.55),0.2,0.62,WOOD);blk('I',u-2.5,u+2.5,V(v-0.06),V(v+0.06),0.62,1.25,WOOD);for(const e of [-1,1])blk('I',u+e*2.5-0.06,u+e*2.5+0.06,V(v-0.55),V(v+0.55),0.2,0.85,IRON);sol(u-2.5,u+2.5,V(v-0.55),V(v+0.55),0.9);
+    for(const e of [-1,1])for(const du of [-1.6,0,1.6])if(r()<0.35)man(u+du,v+e*0.75,...VD(-h*e).map(q=>q),'sit');}
+  for(const [u,v] of [[-14,60],[-15,61],[6,58],[8,80],[-2,80],[12,66],[-18,77],[0,59],[24,58],[-22,62]]){const f=r()<0.5?VD(h*(r()<0.5?1:-1)):[F.a[0]*(r()<0.5?1:-1),F.a[1]*(r()<0.5?1:-1)];if(r()<0.8)man(u,v,f[0],f[1]);}
+  /* the café (by the town side): its counter and a barista, tables with people */
+  const CU0=19,CU1=U-0.4;blk('I',CU0,CU1,V(V1-2.4),V(V1-1.6),0.2,1.1,0x5a3e2a);blk('I',CU0,CU1,V(V1-2.45),V(V1-1.55),1.1,1.16,0xe8e0d0);sol(CU0,CU1,V(V1-2.45),V(V1-0.4),1.2);
+  blk('I',CU0,CU1,V(V1-0.9),V(V1-0.4),0.2,2.4,0x6b4a32);for(let u=CU0+0.6;u<CU1-0.5;u+=1.1)blk('I',u-0.2,u+0.2,V(V1-0.95),V(V1-0.9),1.5,1.8,pick([0xd9534f,0xf0ad4e,0x5bc0de,0xffffff],r));
+  man((CU0+CU1)/2-2,V1-1.2,ix,iz);man((CU0+CU1)/2+2.5,V1-1.2,ix,iz);blk('I',CU0+1,CU0+2.2,V(V1-2.3),V(V1-1.7),1.16,1.6,0x9aa1aa);
+  blk('I',CU0,CU1,V(V1-2.5),V(V1-2.3),3,3.8,0x6b3e26);sign('CAFE',(CU0+CU1)/2,V(V1-2.52),3.55,ix,iz,0.14,0.18,0xffe2b0);
+  for(const u of [20.5,24,27.5])for(const v of [71,75.5,80]){blk('I',u-0.45,u+0.45,V(v-0.45),V(v+0.45),0.95,1.0,0xe8e0d0);blk('I',u-0.06,u+0.06,V(v-0.06),V(v+0.06),0.2,0.95,IRON);sol(u-0.5,u+0.5,V(v-0.5),V(v+0.5),1.0);
+    for(const e of [-1,1]){blk('I',u-0.25,u+0.25,V(v+e*0.95-0.25),V(v+e*0.95+0.25),0.2,0.65,WOOD);if(r()<0.5)man(u,v+e*1.05,...VD(-h*e),'sit');}}
+  /* the shops along the town side: a newsagent and a bakery (counters, shelves, staff, lit names) */
+  for(const [a0,a1,name,col,goods] of [[-U+0.4,-20,'NEWS',0x2f6f4f,[0xd9534f,0x5bc0de,0xf0ad4e,0xffffff,0x9b59b6]],[-18,-10,'BAKERY',0x8a5a2b,[0xe0b070,0xc98a4b,0xf3d9a4,0xa0642d]]]){
+    for(const e of [a0,a1])blk('I',e-0.1,e+0.1,V(V1-5),V(V1-0.4),0.2,3.4,LIN);sol(a0-0.1,a1+0.1,V(V1-5),V(V1-0.4),3.4);
+    blk('I',a0+0.1,a1-0.1,V(V1-5),V(V1-4.3),0.2,1.05,col);blk('I',a0+0.1,a1-0.1,V(V1-5.05),V(V1-4.25),1.05,1.1,0xe8e0d0);
+    blk('I',a0+0.1,a1-0.1,V(V1-1),V(V1-0.4),0.2,2.6,0x8a7a62);for(let u=a0+0.5;u<a1-0.4;u+=0.6)for(const y of [0.9,1.5,2.1])blk('I',u-0.2,u+0.2,V(V1-1.05),V(V1-0.98),y,y+0.35,pick(goods,r));
+    blk('I',a0,a1,V(V1-5.1),V(V1-4.9),2.9,3.6,col);sign(name,(a0+a1)/2,V(V1-5.12),3.35,ix,iz,0.12,0.16,0xfff3d6);man((a0+a1)/2,V1-3,ix,iz);if(r()<0.7)man((a0+a1)/2+1.5,V1-6.2,ox,oz);}
+  // potted trees
+  for(const [u,v] of [[-25,58],[25,58],[-25,78],[8,62]]){blk('I',u-0.5,u+0.5,V(v-0.5),V(v+0.5),0.2,0.8,0x8a7a62);blk('I',u-0.9,u+0.9,V(v-0.9),V(v+0.9),1.6,3.2,0x3f7a3a);blk('I',u-0.1,u+0.1,V(v-0.1),V(v+0.1),0.8,1.6,0x5a4a3a);sol(u-0.55,u+0.55,V(v-0.55),V(v+0.55),1);}
+  /* outside: canopies over the doors, the name and a clock over the main door, a zebra over the street */
+  blk('P',-4,4,V(V0-2.4),V(V0),3.9,4.15,SLATE);blk('P',-7.5,7.5,V(V1),V(V1+3.2),4.6,4.9,SLATE);for(const e of [-1,1])blk('P',e*7.2-0.15,e*7.2+0.15,V(V1+2.9),V(V1+3.2),0.2,4.6,IRON);
+  // the name on navy boards, on both sides (each as wide as its lettering)
+  const nm=S.name.toUpperCase(),bw=(n,cw)=>(n*3*cw+(n-1)*cw)/2+0.6;
+  // (a letter is 3 x 5 cells, y its middle)
+  blk('P',-bw(nm.length,0.36),bw(nm.length,0.36),V(V1),V(V1+0.15),8.2,12.4,NAVY);sign(nm,0,V(V1+0.2),11.25,ox,oz,0.36,0.42,0xfff3d6);sign('STATION',0,V(V1+0.2),9.15,ox,oz,0.2,0.22,0xfff3d6);
+  blk('P',-bw(nm.length,0.28),bw(nm.length,0.28),V(V0-0.15),V(V0),9.1,11.7,NAVY);sign(nm,0,V(V0-0.2),10.4,ix,iz,0.28,0.38,0xfff3d6);
+  blk('P',-4,4,V(V1-0.4),V(V1+0.5),H,H+5,SAND2);blk('G',-1.6,1.6,V(V1+0.5),V(V1+0.56),H+1,H+4.2,0xfff8e8);
+  // (its hands at ten past ten: along the wall is u, the hour hand up and to one side, the minute hand up and to the other)
+  at(0,V(V1+0.6),(x,z)=>{const c=[x,H+2.6,z],[ax,az]=F.a;beam(k.P,c,[x-ax*0.75,H+3.05,z-az*0.75],0.12,0x1d1f22);beam(k.P,c,[x+ax*0.95,H+3.15,z+az*0.95],0.08,0x1d1f22);});
+  for(let v=35;v<=45;v+=1)blk('P',-2.6,2.6,V(v),V(v+0.5),0.005,0.02,0xf2f2ee);
+  /* the square on the town side: paving, trees, benches, lamps, a fountain, bollards along the kerb */
+  blk('P',-U,U,V(V1+0.4),V(SQ-0.6),0.2,0.215,0xc8bfae);
+  for(const [u,v] of [[-22,94],[-22,104],[22,94],[22,104],[-12,108],[12,108]])at(u,V(v),(x,z)=>tree(k,x,z,1.1));
+  for(const [u,v] of [[-26,99],[26,99],[-8,90],[8,90]])at(u,V(v),(x,z)=>lamp(k,x,z));
+  for(const [u,v,a] of [[-15,99,1],[15,99,1]]){blk('P',u-1.4,u+1.4,V(v-0.35),V(v+0.35),0.2,0.65,WOOD);sol(u-1.4,u+1.4,V(v-0.35),V(v+0.35),0.9);}
+  {const fv=100;for(const e of [-1,1]){blk('P',-4,4,V(fv+e*3.75-0.25),V(fv+e*3.75+0.25),0.2,0.75,SAND2);blk('P',e*3.75-0.25,e*3.75+0.25,V(fv-3.5),V(fv+3.5),0.2,0.75,SAND2);}
+    blk('P',-3.5,3.5,V(fv-3.5),V(fv+3.5),0.2,0.6,0x4f8fb5);blk('P',-0.5,0.5,V(fv-0.5),V(fv+0.5),0.7,2.6,SAND);blk('P',-1.2,1.2,V(fv-1.2),V(fv+1.2),2.0,2.25,SAND);sol(-4,4,V(fv-4),V(fv+4),0.9);}
+  for(let u=-U+0.7;u<U;u+=1.4)if(Math.abs(u)>4)at(u,V(SQ-0.6),(x,z)=>bollard(k,x,z));
 }
 // standing at a city station's ticket counter or machines: that station
 function nearStationTickets(){const p=player;if(p.car||p.inside||p.train||p.y>1.2||!ML.frames)return null;
-  for(const F of ML.frames){if(Math.abs(p.x-F.mx)>40||Math.abs(p.z-F.mz)>40)continue;const [u,v0]=F.UV(p.x,p.z),v=Math.abs(v0);
+  for(const F of ML.frames){if(Math.abs(p.x-F.mx)>130||Math.abs(p.z-F.mz)>130)continue;const [u,v0]=F.UV(p.x,p.z),v=Math.abs(v0);
+    if(F.L.hall&&v0*F.L.hall>0){const U=ML_HALL.U,V0=ML_HALL.V0;if(u>-U+3&&u<-U+4.4&&v>54&&v<74)return F.S;if(v>V0+1.4&&v<V0+2.7&&[-13,-10,-7].some(c=>Math.abs(u-c)<0.6))return F.S;}  // (the hall's counters and machines)
     if(u>ML_TC&&u<ML_TC+1.3&&v>F.L.TC[0]&&v<F.L.TC[1])return F.S;
     if(u>4.1&&u<5.3&&F.L.TM.some(c=>Math.abs(v-c)<0.7))return F.S;}
   return null;}

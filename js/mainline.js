@@ -6,7 +6,8 @@
 // ML_PLAT long either side of the middle, which sits on a street line (the street between its two blocks is
 // closed). Its four tracks join into two over ML_THROAT at each end: the end point ('n', 's', 'e' or 'w') is where
 // a stretch of line starts, and where lines split (a junction: two or more stretches from one end). A terminus has
-// buffers at its `buf` end. `plat` overrides ML_PLAT, `thr` ML_THROAT. `big`: a city station with six tracks (js/mltrack.js).
+// buffers at its `buf` end. `plat` overrides ML_PLAT, `thr` ML_THROAT. `big`: a city station with six tracks (js/mltrack.js); `hall`: its
+// station hall's side (1: +v, -1: -v, v across the platforms as in mlFrame: for Kingsford, +v is west), in the next blocks across the street.
 // A stretch (ML_LINKS: [from 'station.end', to 'station.end', via points in blocks, options]) runs straight on ML_EXT out
 // of each end (unless its first turn starts sooner) and through the via points as a smooth curve (mlCurve). Options:
 // `o`, how far its pair of tracks runs to the side of that line (+ right), easing back to it over `e` (metres along),
@@ -36,7 +37,7 @@ const ML_STATIONS=[
   {id:'ash',name:'Ashby',at:[9.5,-46],ax:'z'},
   {id:'cob',name:'Cobham',at:[-20,-48.5],ax:'x'},
   {id:'fer',name:'Fernley',at:[9.5,-67],ax:'z'},
-  {id:'kin',name:'Kingsford',at:[9.5,-97],ax:'z',big:true,thr:80},
+  {id:'kin',name:'Kingsford',at:[9.5,-97],ax:'z',big:true,thr:80,hall:1},
   // the east line
   {id:'elm',name:'Elmstead',at:[64.5,-18],ax:'z'},
   {id:'dun',name:'Dunmore',at:[50.5,-46],ax:'z'},
@@ -133,7 +134,13 @@ const mlBlock=(cx,cz)=>ML_BLOCKS.has(cx+','+cz);
 function setupMainLines(){mlCheck();mlTrackSetup();setupTrains();}  // (the track in the world: js/mltrack.js; the trains: js/trains.js; at boot js/main.js runs the three as steps of its own)
 // the streets a station closes: the one between its two blocks, and the next one at each end, just past its platforms
 // (so it has no level crossings next to them): [node, direction] for each
-function mlStStreets(S){const z=S.ax==='z';return [-1,0,1].map(i=>z?[[Math.floor(S.at[0]),S.at[1]+i],[1,0]]:[[S.at[0]+i,Math.floor(S.at[1])],[0,1]]);}
+function mlStStreets(S){const z=S.ax==='z',o=[-1,0,1].map(i=>z?[[Math.floor(S.at[0]),S.at[1]+i],[1,0]]:[[S.at[0]+i,Math.floor(S.at[1])],[0,1]]);
+  if(S.hall)o.push(z?[[Math.floor(S.at[0])-S.hall,S.at[1]],[1,0]]:[[S.at[0],Math.floor(S.at[1])+S.hall],[0,1]]);  // (and the one under its hall)
+  return o;}
+// the blocks a station's hall stands in (and its square)
+function mlHallBlocks(S){if(!S.hall)return [];const [x,z]=mlMid(S),o=new Set();
+  for(let u=-36;u<=36;u+=4)for(let v=40;v<=118;v+=4){const px=S.ax==='z'?x-S.hall*v:x+u,pz=S.ax==='z'?z+u:z+S.hall*v;o.add(Math.floor(px/CH)+','+Math.floor(pz/CH));}
+  return [...o];}
 function mlBuild(){
   for(const S of ML_STATIONS){ML_ST[S.id]=S;S.ends={};}
   for(const S of ML_STATIONS)if(ML_BUILT.has(S.id)&&S.id!=='gpt')for(const [n,d] of mlStStreets(S))ML_CLOSED.add(roadKey(n,d));
@@ -155,7 +162,8 @@ function mlBuild(){
         if(Math.abs(vert?bx-ax:bz-az)/l>=0.99)continue;
         if(vert?cityAt(line-1,n)&&cityAt(line,n):cityAt(n,line-1)&&cityAt(n,line))ML_CLOSED.add(roadKey(node,d));}}}
   for(const S of ML_STATIONS){const [x,z]=mlMid(S),h=(S.plat||ML_PLAT)+(S.thr||ML_THROAT);
-    for(let t=-h;t<=h;t+=8)for(const o of [-20,0,20])ML_BLOCKS.add(Math.floor((S.ax==='x'?x+t:x+o)/CH)+','+Math.floor((S.ax==='x'?z+o:z+t)/CH));}
+    for(let t=-h;t<=h;t+=8)for(const o of [-20,0,20])ML_BLOCKS.add(Math.floor((S.ax==='x'?x+t:x+o)/CH)+','+Math.floor((S.ax==='x'?z+o:z+t)/CH));
+    for(const k of mlHallBlocks(S))ML_BLOCKS.add(k);}
 }
 // The check: what each stretch passes (level crossings, river bridges, highways over it, its tightest curve) and
 // anything it mustn't touch. Results in the console (ML.report).
@@ -176,6 +184,7 @@ function mlCheck(){
     for(let t=-h;t<=h;t+=4)for(const o of [-16,0,16]){const px=S.ax==='x'?x+t:x+o,pz=S.ax==='x'?z+o:z+t,bx=Math.floor(px/CH),bz=Math.floor(pz/CH),k=bx+','+bz;
       if(seen.has(k))continue;seen.add(k);const w=block(bx,bz);if(w)bad.push(S.name+' station is on '+w+' ('+k+')');}
     // the streets it closes: never a country road (the only way between two places)
+    for(const k of mlHallBlocks(S)){const w=block(...k.split(',').map(Number));if(w)bad.push(S.name+' station hall is on '+w+' ('+k+')');}
     if(S.id!=='gpt')for(const [node,d] of mlStStreets(S))if(ROADS&&ROADS.has(roadKey(node,d)))bad.push(S.name+' station closes a country road ('+node+')');
     for(const e in S.ends)if(S.ends[e].length>1){const p=mlEnd(S,e).p;if(!cityAt(Math.floor(p[0]/CH),Math.floor(p[1]/CH)))bad.push(S.name+': the lines split outside the town');}}
   for(const L of ML.links){const C=L.C,seen=new Set(),rivers=[],hw=[];let xing=0,skew=0,minR=1e9,minAt=null,inRiv=null;

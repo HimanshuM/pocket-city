@@ -154,7 +154,8 @@ function setupTrains(){
   else{trStagger();console.info('trains: new timings; to keep them, set TR_TIMES (js/trains.js) to '+JSON.stringify(Object.fromEntries(TR_LINES.filter(sv=>sv.on).map(sv=>[sig(sv),[sv.off,sv.offB]]))));}
   for(const sv of TR_LINES){if(!sv.on)continue;const h=sv.head,[A,B]=sv.legs,md=x=>((x%h)+h)%h;
     if(!sv.circ){sv.dwell=md(sv.offB-sv.off-A.dur);sv.cyc=A.dur+sv.dwell+B.dur;sv.P=sv.cyc+md(sv.off-sv.offB-B.dur);sv.N=Math.round(sv.P/h);}
-    for(let i=0;i<sv.N;i++)TRAINS.push({sv,off:sv.off+i*h,cars:null,G:null,s:0,tau:0,stop:null,vis:false});}}
+    for(let i=0;i<sv.N;i++)TRAINS.push({sv,off:sv.off+i*h,cars:null,G:null,s:0,tau:0,stop:null,vis:false});}
+  setupTrainBoards();}
 // a service's trains at time t (its offset taken off): for each, its leg and time into it
 function trSvAt(sv,t,out){out.length=0;const o=sv.legs[0],b=sv.legs[1];
   for(let i=0;i<sv.N;i++){const c=((t-i*sv.head)%sv.P+sv.P)%sv.P;
@@ -223,6 +224,7 @@ let TRC=null,TRL=0;
 function trClock(){const n=sailNow();if(TRC===null){TRC=TRL=n;}let d=n-TRL;if(d<-720)d+=1440;TRC+=d;TRL=n;return TRC;}
 function updateTrains(F){
   if(!TRAINS.length)return;const now=trClock(),wall=sailNow(),cx=camera.position.x,cz=camera.position.z;
+  updateTrainBoards(now,wall);
   for(const t of TRAINS){trainState(t,now,wall);const G=t.G;
     trAt(G,t.s,_ta);trAt(G,t.s-TR_LEN,_tb);
     const vis=Math.min(Math.hypot(_ta[0]-cx,_ta[1]-cz),Math.hypot(_tb[0]-cx,_tb[1]-cz),Math.hypot((_ta[0]+_tb[0])/2-cx,(_ta[1]+_tb[1])/2-cz))<1000||(ride&&ride.t===t);  // (the one you're on always)
@@ -370,3 +372,28 @@ const trainMode=()=>{const t=ride.t;return 'Train · '+(t.stop?'at '+ML_ST[t.sto
 function rideLights(U,n,on){if(!ride||ride.view!=='in'||on<=0)return n;ride.g.updateWorldMatrix(true,false);
   for(const z of [-5,5]){_rv.set(0,3.6,z);ride.g.localToWorld(_rv);U.nlP.value[n].set(_rv.x,_rv.y,_rv.z,5);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].set(0.5,0.46,0.38).multiplyScalar(on);n++;}
   return n;}
+
+/* ---- departures boards in the station halls (like the airports': js/flights.js): a canvas redrawn every second
+   while you're near ---- */
+const TR_BOARDS=[];
+function setupTrainBoards(){for(const F of ML.frames){const h=F.L.hall;if(!h)continue;const [x,z]=F.W(-3,h*(ML_HALL.V0+0.62));
+  const cv=document.createElement('canvas');cv.width=512;cv.height=144;const tex=new THREE.CanvasTexture(cv),m=new THREE.Mesh(new THREE.PlaneGeometry(12,3.375),new THREE.MeshBasicMaterial({map:tex}));
+  m.position.set(x,8.7,z);m.rotation.y=Math.atan2(F.n[0]*h,F.n[1]*h);m.visible=false;scene.add(m);TR_BOARDS.push({F,m,cv,tex,t:0});}}
+// the next n departures from station `id` (now: trClock, wall: the time of day): [time, where to, platform, standing
+// there now]. Platforms are numbered across from the hall's side (a big station: 1, 2 that side, 3, 4 the other)
+function trDepartures(id,now,wall,n){const out=[],F=ML.frames.find(f=>f.S.id===id),q=[0,0],side=F.L.hall||1;
+  for(const t of TRAINS){const sv=t.sv,[A,B]=sv.legs,c=((now-t.off)%sv.P+sv.P)%sv.P;
+    for(const [G,g0] of sv.circ?[[A,0]]:[[A,0],[B,A.dur+sv.dwell]])for(const st of G.stops){if(st.id!==id)continue;
+      if(st.pf===undefined){trAt(G,st.s,q);const v=F.UV(q[0],q[1])[1]*side,o=Math.abs(v)>(ML_P2+ML_P1)/2;st.pf=F.L.po.length>1?(v>0?(o?1:2):(o?4:3)):(v>0?1:2);}
+      const dep=g0+st.td,last=G.ids[G.ids.length-1];
+      out.push([wall+((dep-c)%sv.P+sv.P)%sv.P,last==='gpt'?'Pocket City':ML_ST[last].name,st.pf,c>=g0+st.ta&&c<dep]);}}
+  return out.sort((a,b)=>a[0]-b[0]).slice(0,n);}
+function updateTrainBoards(now,wall){for(const B of TR_BOARDS){const d=Math.hypot(camera.position.x-B.m.position.x,camera.position.z-B.m.position.z);B.m.visible=d<250;
+  if(!B.m.visible||performance.now()/1000<B.t)continue;B.t=performance.now()/1000+1;
+  const c=B.cv.getContext('2d'),W=B.cv.width,H=B.cv.height,rows=trDepartures(B.F.S.id,now,wall,6);
+  c.fillStyle='#14161b';c.fillRect(0,0,W,H);c.textBaseline='top';c.fillStyle='#ffd46b';c.font='bold 17px monospace';c.fillText('DEPARTURES',14,7);
+  c.textAlign='right';c.fillText(clockStr(wall),W-14,7);c.textAlign='left';
+  c.font='11px monospace';c.fillStyle='#8a8f99';c.fillText('TIME   DESTINATION        PLATFORM',14,30);
+  c.font='14px monospace';rows.forEach(([t,dest,pf,on],i)=>{c.fillStyle=on?'#7dff9a':'#fff1d0';
+    c.fillText(clockStr(t)+'  '+dest.padEnd(18).slice(0,18)+' '+String(pf).padEnd(3)+(on?' BOARDING':''),14,46+i*16);});
+  B.tex.needsUpdate=true;}}
