@@ -64,6 +64,8 @@ function drawBigBase(g,W,H){
     if(s*CH>=1.2)for(const [x,z,name] of sts){const px=bmX(x+ox),pz=bmZ(z+oz);if(px<-50||px>W+50||pz<-50||pz>H+50)continue;
       g.fillStyle='#fff';g.strokeStyle=BM_COL.rail;g.lineWidth=2*d;g.beginPath();g.arc(px,pz,Math.max(3.5*d,5*s),0,7);g.fill();g.stroke();
       if(s*CH>=9*d)bmLabel(g,name,px+8*d,pz-6*d,11,'600',BM_COL.rail,'left');}  // (names once they have room)
+    // the intercity main lines (js/mainline.js)
+    mlOnMap(g,s,d,ox,oz);
     // labels: islands from far away, then cities and towns, then landmarks up close
     if(s*CH<4*d)for(const I of ISLANDS)bmLabel(g,I.name,bmX((I.label[0]+0.5)*CH+ox),bmZ((I.label[1]+0.5)*CH+oz),16,'800','rgba(20,23,31,.6)');  // (from afar, out in its countryside)
     for(const C of CITIES){const r=C.rects[0],px=bmX((r[0]+r[2]+1)/2*CH+ox),pz=bmZ((r[1]+r[3]+1)/2*CH+oz);
