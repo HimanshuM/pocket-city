@@ -69,7 +69,7 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 - [x] Kingsford: six tracks (two platforms each side, a railing along the through tracks, a footbridge), no level crossings next to any station's platforms.
 - [x] Kingsford's station hall in the next block (tickets, café, shops, departures board, waiting room), footbridge across the street to it.
 - [ ] Moving people in the station halls and on the platforms (like the airport crowds), platform numbers on the platforms.
-- [ ] Linden and Brightwater: six tracks and a station hall, like Kingsford.
+- [x] Linden and Brightwater: six tracks and a station hall, like Kingsford (each in its city's colours).
 - [ ] Express trains (through tracks), a station board with the next departures, six tracks at Pocket North, East and West.
 - [ ] Freight trains (a container yard or quarry), at quiet times.
 - [ ] Train sounds (rumble, horn at crossings), trains on the minimap and big map, a departures board at the terminus.

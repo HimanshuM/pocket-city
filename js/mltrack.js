@@ -269,12 +269,12 @@ function mlStation(k,F,mine){const {P}=k,{S,W,L}=F,r=rng(hash2(S.at[0]*10|0,S.at
   if(L.hall)mlHall(k,F,{R,blk,sol,flat,ceil,at,sign,flight,VD,r});
 }
 /* A big station's hall, across the street from its station building (h: its side; V(t): t metres from the middle that
-   way): a sandstone hall with a slate roof, a gallery along its station side where the footbridge comes in, a grand
+   way): a hall in its city's colours (S.hc: walls, trim, roof; Kingsford's sandstone and slate unless given), a gallery along its station side where the footbridge comes in, a grand
    stair down; ticket counters and machines, the departures board (js/trains.js), a café, a newsagent and a bakery,
    a waiting area, people. Its town side faces a square (trees, a fountain, benches) with the name and a clock over the
    main door. The insides are on k.I (no shadows, so the hall isn't dark under its roof). */
 function mlHall(k,F,{R,blk,sol,flat,ceil,at,sign,flight,VD}){const {S,W,L}=F,h=L.hall,V=t=>h*t,{U,V0,V1,SQ,H}=ML_HALL,Y=ML_BY,r=rng(hash2(S.at[0]*13|0,S.at[1]*13|0));
-  const SAND=0xd9c7a0,SAND2=0xc9b48a,TILE=0xd8d0c0,WOOD=0x7a5a3a,NAVY=0x1f3b63,IRON=0x3b4652,SLATE=0x4a5560,LIN=0xeee6d4;
+  const [SAND,SAND2,SLATE]=S.hc||[0xd9c7a0,0xc9b48a,0x4a5560],TILE=0xd8d0c0,WOOD=0x7a5a3a,NAVY=0x1f3b63,IRON=0x3b4652,LIN=0xeee6d4;
   const [ox,oz]=VD(h),[ix,iz]=VD(-h),kI={P:k.I,ox:k.ox,oz:k.oz,raised:k.raised},man=(u,v,fx,fz,pose='stand')=>{const rr=rng(r()*1e9|0);at(u,V(v),(x,z)=>bakePerson(k.I,x,0.2,z,fx,fz,pose,rr));};
   // a wall along u at v (va..vb thick) or along v at u, from a0 to a1, with holes [b0, b1, y0, y1, glass]
   // (on k.I: inside, its faces are never in the roof's shadow; outside it still casts one)

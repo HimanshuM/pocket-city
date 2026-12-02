@@ -7,7 +7,8 @@
 // closed). Its four tracks join into two over ML_THROAT at each end: the end point ('n', 's', 'e' or 'w') is where
 // a stretch of line starts, and where lines split (a junction: two or more stretches from one end). A terminus has
 // buffers at its `buf` end. `plat` overrides ML_PLAT, `thr` ML_THROAT. `big`: a city station with six tracks (js/mltrack.js); `hall`: its
-// station hall's side (1: +v, -1: -v, v across the platforms as in mlFrame: for Kingsford, +v is west), in the next blocks across the street.
+// station hall's side (1: +v, -1: -v, v across the platforms as in mlFrame: for Kingsford, +v is west), in the next blocks across the street; `hc`: its colours
+// (walls, trim, roof).
 // A stretch (ML_LINKS: [from 'station.end', to 'station.end', via points in blocks, options]) runs straight on ML_EXT out
 // of each end (unless its first turn starts sooner) and through the via points as a smooth curve (mlCurve). Options:
 // `o`, how far its pair of tracks runs to the side of that line (+ right), easing back to it over `e` (metres along),
@@ -30,7 +31,7 @@ const ML_STATIONS=[
   {id:'oak',name:'Oakham',at:[-42,-16.5],ax:'x'},
   {id:'sal',name:'Saltby',at:[-77,-23.5],ax:'x'},
   {id:'wha',name:'Westhaven',at:[-88.5,-39],ax:'z'},
-  {id:'lin',name:'Linden',at:[-76,-63.5],ax:'x'},
+  {id:'lin',name:'Linden',at:[-76,-63.5],ax:'x',big:true,thr:80,hall:-1,hc:[0xeadfca,0xcbbfa5,0x5f7468]},
   {id:'san',name:'Sandmouth',at:[-47.5,-1],ax:'z'},
   {id:'wcl',name:'Westcliff',at:[-91,3.5],ax:'x',buf:'w'},
   // the north line
@@ -42,7 +43,7 @@ const ML_STATIONS=[
   {id:'elm',name:'Elmstead',at:[64.5,-18],ax:'z'},
   {id:'dun',name:'Dunmore',at:[50.5,-46],ax:'z'},
   {id:'sea',name:'Seabrook',at:[92.5,-27],ax:'z'},
-  {id:'bri',name:'Brightwater',at:[76,-63.5],ax:'x'},
+  {id:'bri',name:'Brightwater',at:[76,-63.5],ax:'x',big:true,thr:80,hall:-1,hc:[0xf1f2f0,0xc8cfd4,0x56687a]},
   {id:'bsea',name:'Brightsea',at:[70,0.5],ax:'x'},
   {id:'ept',name:'East Point',at:[100,0.5],ax:'x',buf:'e'},
   // the north (docs/railway-plan.md step 6)
