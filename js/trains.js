@@ -1,19 +1,19 @@
 /* ---------- intercity trains on the main lines (docs/railway-plan.md, step 4) ---------- */
 // Each service (TR_LINES) runs from a platform at Grand Pocket Terminus to the end of what's built of its line and
-// back, two trains half a cycle (TR_PERIOD) apart. Where a train is comes only from the clock (sailNow: seconds of
-// the day = game minutes), like the ships, so they keep time when you hold T or sleep. A trip is a leg: one line of
+// back, stopping at every station, a train every TR_HEAD s. Where a train is comes only from the clock (trClock: the
+// game's seconds, = game minutes, counting on past midnight), so they keep time when you hold T or sleep. A trip is a leg: one line of
 // world points (trLeg) from the platform out along the line (on the track on its right; across the crossover just
 // outside the terminus) to the far station's platform, or back (across the crossover before that station). Its
 // motion is worked out once (trSim: speeding up, keeping to the speed limits, braking to the stop) as the front's
 // distance along the leg every TR_DT s. A train is TR_CARS cars, each its own two meshes (body, lights), placed by
 // its two bogies on the leg; the first car is always the front cab (white lights), the last the rear one (red).
-// Level crossings (ML_XING, js/mltrack.js) see trains coming: the lights flash from TR_WARN m before a train reaches
+// Level crossings (ML_XING, js/mltrack.js) see trains coming: the lights flash from TR_WARN s before a train reaches
 // one until it's past, the barriers come down a few seconds later (one instanced mesh of booms, one of lit lamps,
 // near you), and traffic stops for them (trXingStop, from js/cars.js).
 const TR_CARS=6,TR_CAR=20,TR_GAP=0.8,TR_LEN=TR_CARS*(TR_CAR+TR_GAP)-TR_GAP;
-const TR_PERIOD=480,TR_DWELL=40,TR_ACC=0.7,TR_BRK=0.8,TR_V=22,TR_SLOW=8,TR_XV=9,TR_DT=0.5,TR_WARN=320;
+const TR_HEAD=240,TR_DWELL=40,TR_STOP=30,TR_ACC=0.7,TR_BRK=0.8,TR_V=22,TR_FAST=40,TR_SLOW=8,TR_XV=9,TR_DT=0.5,TR_WARN=16;
 // the services: where to (the far station), the terminus platform (0..7: platform 1..8), when in the cycle the first leaves
-const TR_LINES=[{to:'pw',pi:0,off:0},{to:'pn',pi:3,off:80},{to:'pe',pi:5,off:160}];
+const TR_LINES=[{to:'pw',pi:0,off:0},{to:'kin',pi:3,off:80},{to:'pe',pi:5,off:160}];
 const TRAINS=[];
 
 /* ---- the model: one car, facing -z round its middle, its floor level with the rails' top ---- */
@@ -39,58 +39,92 @@ function makeTrainModel(){if(!TR_GEO)TR_GEO={front:trainCarGeo('front'),mid:trai
 
 /* ---- the legs: lines of points with a speed limit each ---- */
 // a leg: P (points [x, z]), A (distance along), V (speed limit), then its motion S (the front's distance every TR_DT s)
-function trLeg(parts){const P=[],V=[];
-  for(const [pts,v] of parts)for(const p of pts){const q=P[P.length-1];if(q&&Math.hypot(p[0]-q[0],p[1]-q[1])<0.3)continue;P.push(p);
-    V.push(typeof v==='function'?v(p):v);}
+function trLeg(parts){const P=[],V=[],stops=[];
+  for(const [pts,v,stop] of parts){for(const p of pts){const q=P[P.length-1];if(q&&Math.hypot(p[0]-q[0],p[1]-q[1])<0.3)continue;P.push(p);
+      V.push(typeof v==='function'?v(p):v);}
+    if(stop)stops.push({id:stop,i:P.length-1});}
   const A=[0];for(let i=1;i<P.length;i++)A.push(A[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
-  const G={P,A,V,len:A[A.length-1]};trSim(G);trLegXings(G);return G;}
-const trLimit=p=>gptAt(Math.floor(p[0]/CH),Math.floor(p[1]/CH))?TR_SLOW:TR_V;
-// the motion: from standing (its rear at the leg's start) to standing with its front at the end
-function trSim(G){let s=TR_LEN,v=0;const S=[s];
-  for(let n=0;n<8000&&s<G.len-0.01;n++){let i=trIdx(G,s),vt=Math.min(G.V[i],Math.sqrt(2*TR_BRK*Math.max(0,G.len-s)));
-    for(let j=i;j<G.P.length&&G.A[j]<s+400;j++)vt=Math.min(vt,Math.sqrt(G.V[j]*G.V[j]+2*TR_BRK*Math.max(0,G.A[j]-s)));
+  // on a curve, no faster than a comfortable sideways pull allows (its radius over ~10 m either side)
+  for(let i=0,a=0,b=0;i<P.length;i++){while(A[i]-A[a]>10)a++;while(b<P.length-1&&A[b]-A[i]<10)b++;if(a===i||b===i)continue;
+    const [ax,az]=P[a],[bx,bz]=P[i],[cx,cz]=P[b],cr=Math.abs((bx-ax)*(cz-az)-(bz-az)*(cx-ax));if(cr<1e-3)continue;
+    const R=Math.hypot(bx-ax,bz-az)*Math.hypot(cx-bx,cz-bz)*Math.hypot(cx-ax,cz-az)/(2*cr);V[i]=Math.min(V[i],Math.sqrt(2.5*R));}
+  const G={P,A,V,len:A[A.length-1],stops:stops.map(o=>({id:o.id,s:A[o.i]}))};trSim(G);trLegXings(G);return G;}
+// the speed limit at a point: slow in the terminus, a city's pace in a town or city, fast out in the country
+const trLimit=p=>{const cx=Math.floor(p[0]/CH),cz=Math.floor(p[1]/CH);return gptAt(cx,cz)?TR_SLOW:cityAt(cx,cz)?TR_V:TR_FAST;};
+// the motion: from standing (its rear at the leg's start) to standing with its front at the end, standing TR_STOP s
+// at each stop on the way (each stop's arrival and departure, ta and td, in seconds from the start)
+function trSim(G){let s=TR_LEN,v=0,k=0;const S=[s];
+  for(let n=0;n<20000&&s<G.len-0.01;n++){const st=G.stops[k],to=st?st.s:G.len;let i=trIdx(G,s),vt=Math.min(G.V[i],Math.sqrt(2*TR_BRK*Math.max(0,to-s)));
+    for(let j=i;j<G.P.length&&G.A[j]<s+700;j++)vt=Math.min(vt,Math.sqrt(G.V[j]*G.V[j]+2*TR_BRK*Math.max(0,G.A[j]-s)));
     for(let j=i;j>0&&G.A[j]>s-TR_LEN;j--)vt=Math.min(vt,G.V[j]);  // (the whole train keeps to a limit until its rear is past)
-    v=v<vt?Math.min(vt,v+TR_ACC*TR_DT):Math.max(vt,v-TR_BRK*1.6*TR_DT);v=Math.max(v,0.4);s=Math.min(G.len,s+v*TR_DT);S.push(s);}
+    v=v<vt?Math.min(vt,v+TR_ACC*TR_DT):Math.max(vt,v-TR_BRK*1.6*TR_DT);v=Math.max(v,0.4);s=Math.min(to,s+v*TR_DT);S.push(s);
+    if(st&&s>=to-0.01){st.ta=(S.length-1)*TR_DT;for(let w=0;w<TR_STOP/TR_DT;w++)S.push(s);st.td=(S.length-1)*TR_DT;v=0;k++;}}
   G.S=S;G.dur=(S.length-1)*TR_DT;}
 function trIdx(G,s){let a=0,b=G.A.length-1;while(b-a>1){const m=(a+b)>>1;if(G.A[m]<=s)a=m;else b=m;}return a;}
 function trAt(G,s,out){s=clamp(s,0,G.len);const i=Math.min(trIdx(G,s),G.P.length-2),f=(s-G.A[i])/((G.A[i+1]-G.A[i])||1),a=G.P[i],b=G.P[i+1];
   out[0]=a[0]+(b[0]-a[0])*f;out[1]=a[1]+(b[1]-a[1])*f;return out;}
 const trFront=(G,t)=>{const k=t/TR_DT,i=Math.min(G.S.length-2,Math.floor(k));return i<0?G.S[0]:G.S[i]+(G.S[i+1]-G.S[i])*Math.min(1,k-i);};
-// the level crossings a leg passes, and where (the distance along it)
+const trTimeAt=(G,s)=>{let i=0;while(i<G.S.length-1&&G.S[i]<s)i++;return i*TR_DT;};  // (when its front first gets to s)
+// the level crossings a leg passes: [crossing, distance along, lights on from, until] (times from the leg's start)
 function trLegXings(G){G.xs=[];
   for(let i=0;i<G.P.length-1;i++){const [ax,az]=G.P[i],[bx,bz]=G.P[i+1];
     for(const [p0,p1,q0,q1,vert] of [[ax,bx,az,bz,true],[az,bz,ax,bx,false]]){const k0=Math.floor(p0/CH),k1=Math.floor(p1/CH);if(k0===k1)continue;
       const line=Math.max(k0,k1),t=(line*CH-p0)/(p1-p0),q=q0+(q1-q0)*t,n=Math.floor(q/CH),c=ML.xroad.get(roadKey(vert?[line,n]:[n,line],vert?[0,1]:[1,0]));
-      if(c)G.xs.push([c,G.A[i]+(G.A[i+1]-G.A[i])*t]);}}}
-// the two legs of a service: out from the terminus platform to the far station, and back
-function trLegs(sv){const T=ML_ST[sv.to],L=ML.links.find(M=>M.a.id==='gpt'&&M.b===T),F=ML.frames.find(f=>f.S===T),pi=sv.pi;
-  const ue=L.eb==='s'||L.eb==='e'?1:-1,side=-ue,stopU=-ue*(ML_PL-3),H=F.H,P0=T.plat||ML_PLAT,TH=T.thr||ML_THROAT;
-  const po=u=>{const t=(Math.abs(u)-P0)/TH;return t<=0?ML_PO:t>=1?ML_G:ML_G+(ML_PO-ML_G)*(0.5+0.5*Math.cos(Math.PI*t));};
-  const plat=(u0,u1)=>{const o=[],n=Math.ceil(Math.abs(u1-u0)/2);for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n;o.push(F.W(u,side*po(u)));}return o;};
-  const gpt=(z0,z1)=>{const o=[],n=Math.ceil(Math.abs(z1-z0)/2);for(let i=0;i<=n;i++){const z=z0+(z1-z0)*i/n;o.push([gptTrackX(pi,z),z]);}return o;};
-  const [a0,a1,ax]=L.xo.a,[b0,b1,bx]=L.xo.b,t0=L.tr[0],t1=L.tr[1];
-  const out=trLeg([[gpt(GPT_PS-3,GPT_APZ),trLimit],[t0.slice(0,a0+1),TR_V],[ax,TR_XV],[t1.slice(a1),TR_V],[plat(ue*H,stopU),TR_V]]);
-  const back=trLeg([[plat(stopU,ue*H),TR_V],[t1.slice(b1).reverse(),TR_V],[bx.slice().reverse(),TR_XV],[t0.slice(0,b0+1).reverse(),TR_V],[gpt(GPT_APZ,GPT_PS-3),trLimit]]);
-  return {out,back};}
+      if(c){const sc=G.A[i]+(G.A[i+1]-G.A[i])*t;G.xs.push([c,sc,trTimeAt(G,sc-4)-TR_WARN,trTimeAt(G,sc+TR_LEN+12)]);}}}}
+// the stations of a service, from the terminus out to where it goes (along built stretches), and the stretches
+function trRoute(to){const prev=new Map([[ML_ST.gpt,null]]),q=[ML_ST.gpt];
+  while(q.length){const S=q.shift();for(const e in S.ends)for(const L of S.ends[e]){if(!mlLinkBuilt(L))continue;const T=L.a===S?L.b:L.a;if(prev.has(T))continue;prev.set(T,[S,L]);q.push(T);}}
+  const st=[],ln=[];let S=ML_ST[to];while(prev.get(S)){const [P,L]=prev.get(S);st.unshift(S);ln.unshift(L);if(L.a!==P)console.warn('trains: '+L.name+' should run away from the terminus');S=P;}
+  return {st:[ML_ST.gpt,...st],ln};}
+// the two legs of a service: out from the terminus platform to the far station, stopping at every station on the
+// way, and back
+function trLegs(sv){const {st,ln}=trRoute(sv.to),pi=sv.pi,n=ln.length,stopU=ue=>-ue*(ML_PL-3);
+  const fr=S=>ML.frames.find(f=>f.S===S),sg=e=>e==='s'||e==='e'?1:-1;
+  const plat=(F,side,u0,u1)=>{const S=F.S,P0=S.plat||ML_PLAT,TH=S.thr||ML_THROAT,o=[],m=Math.ceil(Math.abs(u1-u0)/2);
+    const po=u=>{const t=(Math.abs(u)-P0)/TH;return t<=0?ML_PO:t>=1?ML_G:ML_G+(ML_PO-ML_G)*(0.5+0.5*Math.cos(Math.PI*t));};
+    for(let i=0;i<=m;i++){const u=u0+(u1-u0)*i/m;o.push(F.W(u,side*po(u)));}return o;};
+  const gpt=(z0,z1)=>{const o=[],m=Math.ceil(Math.abs(z1-z0)/2);for(let i=0;i<=m;i++){const z=z0+(z1-z0)*i/m;o.push([gptTrackX(pi,z),z]);}return o;};
+  // out: platform, the throat, over the crossover onto the outbound track; at each station the platform on the right
+  const out=[[gpt(GPT_PS-3,GPT_APZ),trLimit]];
+  ln.forEach((L,k)=>{const t0=L.tr[0],t1=L.tr[1];
+    if(k===0){const [a0,a1,ax]=L.xo.a;out.push([t0.slice(0,a0+1),trLimit],[ax,TR_XV],[t1.slice(a1),trLimit]);}else out.push([t1,trLimit]);
+    const F=fr(L.b),ue=sg(L.eb);out.push([plat(F,-ue,ue*F.H,stopU(ue)),trLimit,k<n-1?L.b.id:null]);if(k<n-1)out.push([plat(F,-ue,stopU(ue),-ue*F.H),trLimit]);});
+  // back: from the far platform over the crossover before it onto the inbound track, the other platform at each station
+  const back=[];
+  for(let k=n-1;k>=0;k--){const L=ln[k],t0=L.tr[0],t1=L.tr[1];
+    if(k===n-1){const F=fr(L.b),ue=sg(L.eb),[b0,b1,bx]=L.xo.b;back.push([plat(F,-ue,stopU(ue),ue*F.H),trLimit],[t1.slice(b1).reverse(),trLimit],[bx.slice().reverse(),TR_XV],[t0.slice(0,b0+1).reverse(),trLimit]);}
+    else back.push([t0.slice().reverse(),trLimit]);
+    if(k>0){const F=fr(L.a),ue=sg(L.ea);back.push([plat(F,-ue,ue*F.H,stopU(ue)),trLimit,L.a.id],[plat(F,-ue,stopU(ue),-ue*F.H),trLimit]);}}
+  back.push([gpt(GPT_APZ,GPT_PS-3),trLimit]);
+  return {out:trLeg(out),back:trLeg(back)};}
+// each service: its legs, and its timetable: a train every TR_HEAD s, as many as the round trip needs (it stands at
+// the far end a little longer if that makes the times come out even); a train stands at the terminus less than
+// TR_HEAD, so the next one finds its platform free
 function setupTrains(){
-  for(const sv of TR_LINES){if(!ML_BUILT.has(sv.to))continue;const {out,back}=trLegs(sv);sv.out=out;sv.back=back;sv.cyc=out.dur+TR_DWELL+back.dur;
-    if(sv.cyc>TR_PERIOD-60||sv.cyc<TR_PERIOD/2)console.warn('trains: the '+ML_ST[sv.to].name+' service takes '+Math.round(sv.cyc)+' s, which doesn\'t fit its cycle');
-    for(const h of [0,TR_PERIOD/2])TRAINS.push({sv,off:sv.off+h,cars:null,G:null,s:0,leg:null,stop:null,vis:false});}}
+  for(const sv of TR_LINES){if(!ML_BUILT.has(sv.to))continue;const {out,back}=trLegs(sv);sv.out=out;sv.back=back;
+    const run=out.dur+TR_DWELL+back.dur;sv.N=Math.ceil((run+60)/TR_HEAD);sv.P=sv.N*TR_HEAD;sv.dwell=TR_DWELL+Math.max(0,(sv.N-1)*TR_HEAD-run+10);sv.cyc=out.dur+sv.dwell+back.dur;
+    for(let i=0;i<sv.N;i++)TRAINS.push({sv,off:sv.off+i*TR_HEAD,cars:null,G:null,s:0,tau:0,stop:null,vis:false});}}
 
 /* ---- every frame: where each train is (from the clock), the crossings, drawing ---- */
 const _ta=[0,0],_tb=[0,0];
-function trainState(t,now){const sv=t.sv,c=((now-t.off)%TR_PERIOD+TR_PERIOD)%TR_PERIOD;
-  if(c<sv.out.dur){t.G=sv.out;t.s=trFront(sv.out,c);t.stop=null;t.dep=null;t.arr=now+sv.out.dur-c;}
-  else if(c<sv.out.dur+TR_DWELL){t.G=sv.out;t.s=sv.out.len;t.stop=sv.to;t.dep=now+sv.out.dur+TR_DWELL-c;}
-  else if(c<sv.cyc){t.G=sv.back;t.s=trFront(sv.back,c-sv.out.dur-TR_DWELL);t.stop=null;t.dep=null;t.arr=now+sv.cyc-c;}
-  else{t.G=sv.back;t.s=sv.back.len;t.stop='gpt';t.dep=now+TR_PERIOD-c;}
-  t.next=t.G===sv.out?sv.to:'gpt';
-  t.moving=!t.stop;}
+function trainState(t,now,wall=now){const sv=t.sv,c=((now-t.off)%sv.P+sv.P)%sv.P,o=sv.out,b=sv.back;
+  let G,tau;if(c<o.dur){G=o;tau=c;}else if(c<o.dur+sv.dwell){G=o;tau=o.dur;}else if(c<sv.cyc){G=b;tau=c-o.dur-sv.dwell;}else{G=b;tau=b.dur;}
+  t.G=G;t.tau=tau;t.s=trFront(G,tau);t.stop=null;t.dep=null;
+  if(c>=o.dur&&c<o.dur+sv.dwell){t.stop=sv.to;t.dep=wall+o.dur+sv.dwell-c;}
+  else if(c>=sv.cyc){t.stop='gpt';t.dep=wall+sv.P-c;}
+  else for(const st of G.stops)if(tau>=st.ta&&tau<st.td){t.stop=st.id;t.dep=wall+st.td-tau;}
+  // where it's going next (the end of this leg, or a stop on the way), and when it gets there
+  const end=G===o?sv.to:'gpt';t.dest=t.stop===end?(end==='gpt'?sv.to:'gpt'):end;
+  const nx=G.stops.find(st=>st.ta>tau);t.next=nx?nx.id:end;t.arr=wall+(nx?nx.ta:G.dur)-tau;
+  t.moving=!t.stop&&tau<G.dur;}
 // the rails' height where a car is (the terminus's bed is higher)
 const trY=(x,z)=>gptAt(Math.floor(x/CH),Math.floor(z/CH))?ML_RX+(GPT_BED+0.37-ML_RX)*clamp((z-6)/4,0,1):ML_RT;
+// the trains' clock: the game's seconds, counting on past midnight (a timetable needn't fit a day exactly)
+let TRC=null,TRL=0;
+function trClock(){const n=sailNow();if(TRC===null){TRC=TRL=n;}let d=n-TRL;if(d<-720)d+=1440;TRC+=d;TRL=n;return TRC;}
 function updateTrains(F){
-  if(!TRAINS.length)return;const now=sailNow(),cx=camera.position.x,cz=camera.position.z;
-  for(const t of TRAINS){trainState(t,now);const G=t.G;
+  if(!TRAINS.length)return;const now=trClock(),wall=sailNow(),cx=camera.position.x,cz=camera.position.z;
+  for(const t of TRAINS){trainState(t,now,wall);const G=t.G;
     trAt(G,t.s,_ta);trAt(G,t.s-TR_LEN,_tb);
     const vis=Math.min(Math.hypot(_ta[0]-cx,_ta[1]-cz),Math.hypot(_tb[0]-cx,_tb[1]-cz),Math.hypot((_ta[0]+_tb[0])/2-cx,(_ta[1]+_tb[1])/2-cz))<1000||(ride&&ride.t===t);  // (the one you're on always)
     if(vis&&!t.cars)t.cars=makeTrainModel();
@@ -122,7 +156,7 @@ let _xlast=0;
 function updateXings(now){
   let dt=now-_xlast;_xlast=now;const jump=dt<0||dt>2;  // (after a jump in time: barriers straight to where they'd be)
   for(const c of ML_XING)c.on=false;
-  for(const t of TRAINS)if(t.moving)for(const [c,s] of t.G.xs)if(t.s>s-TR_WARN&&t.s<s+TR_LEN+12)c.on=true;
+  for(const t of TRAINS)for(const [c,,on,off] of t.G.xs)if(t.tau>=on&&t.tau<off)c.on=true;
   const cx=camera.position.x,cz=camera.position.z,flash=Math.floor(performance.now()/500)&1;let nb=0,nl=0;
   for(const c of ML_XING){if(jump){c.t=c.on?99:0;c.ang=c.on?1:0;}else{c.t=c.on?c.t+dt:0;c.ang=clamp(c.ang+(c.on&&c.t>5?1:-1)*dt*0.35,0,1);}
     const p0=c.posts[0];if(Math.hypot(p0.x-cx,p0.z-cz)>320)continue;
@@ -174,7 +208,7 @@ function boardableTrain(){const p=player;if(p.car||p.inside||p.deck||p.bus||p.sh
     for(let pi=1;pi<TR_CARS-1;pi++){const g=t.cars[pi],dx=p.x-g.position.x,dz=p.z-g.position.z,fx=-Math.sin(g.rotation.y),fz=-Math.cos(g.rotation.y);
       if(Math.abs(dx*fx+dz*fz)<TR_CAR/2&&Math.abs(dx*fz-dz*fx)<3.6&&Math.abs(p.y-g.position.y-1)<1.2)return {t,pi};}}
   return null;}
-const trainBoardHint=(b,key)=>b.t.stop!=='gpt'||trTicketOk(b.t)?key+' to board the train to '+ML_ST[b.t.stop==='gpt'?b.t.sv.to:'gpt'].name:
+const trainBoardHint=(b,key)=>b.t.stop!=='gpt'||trTicketOk(b.t)?key+' to board the train to '+ML_ST[b.t.dest].name:
   player.railTicket?'Your ticket to '+player.railTicket.name+' isn\'t for the '+trLine(b.t.sv)+' (this train goes to '+ML_ST[b.t.sv.to].name+')':'You need a ticket: the counters are in the booking hall';
 function boardTrain(b){const {t,pi}=b;
   if(t.stop==='gpt'&&!trTicketOk(t)){toast(trainBoardHint(b,''));return;}
@@ -187,7 +221,7 @@ function boardTrain(b){const {t,pi}=b;
     ride={t,g,pi,seat:[sx,sz],glass,people,view:'in'};player.train=ride;
     const h=g.rotation.y,wx=Math.cos(h)*Math.sign(sx),wz=-Math.sin(h)*Math.sign(sx);
     player.man.g.visible=false;cam.yaw=Math.atan2(-wx,-wz);cam.pitch=0.05;carThud(0.06);
-    toast('All aboard for '+ML_ST[t.stop==='gpt'?t.sv.to:'gpt'].name+'! V: view from outside · E at a station: get off');});}
+    toast('All aboard for '+ML_ST[t.dest].name+'! V: view from outside · E at a station: get off');});}
 function leaveTrain(){
   fadeSwap(()=>{const {g,glass,people,seat,t,pi}=ride,[body,glow]=g.children,kind=pi===0?'front':pi===TR_CARS-1?'rear':'mid';
     body.geometry=TR_GEO[kind][0];glow.geometry=TR_GEO[kind][1];body.receiveShadow=true;g.remove(glass);for(const pg of people){g.remove(pg);pg.traverse(o=>{if(o.geometry)o.geometry.dispose();});}

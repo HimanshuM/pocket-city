@@ -73,7 +73,7 @@ const ML_ST={},ML={links:[],report:''};
 // what's built in the world so far (js/mltrack.js): these stations and every stretch between two of them; the street
 // through the middle of each built station is closed, and so is every city street a built line would cross at a
 // slant (ML_CLOSED: roadKeys, checked in roadOpen)
-const ML_BUILT=new Set(['gpt','pn','pw','pe']),ML_CLOSED=new Set();
+const ML_BUILT=new Set(['gpt','pn','pw','pe','ash','fer','kin']),ML_CLOSED=new Set();
 const mlLinkBuilt=L=>ML_BUILT.has(L.a.id)&&ML_BUILT.has(L.b.id);
 const ML_DIR={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
 // a smooth line through control points, a point every ~1.6 m: like laneCurve, but each point's tangent is scaled to
@@ -95,7 +95,7 @@ const mlBlock=(cx,cz)=>ML_BLOCKS.has(cx+','+cz);
 function setupMainLines(){mlCheck();mlTrackSetup();setupTrains();}  // (the track in the world: js/mltrack.js; the trains: js/trains.js)
 function mlBuild(){
   for(const S of ML_STATIONS){ML_ST[S.id]=S;S.ends={};}
-  for(const S of ML_STATIONS)if(ML_BUILT.has(S.id)&&!S.buf){const n=S.ax==='z'?[Math.floor(S.at[0]),S.at[1]]:[S.at[0],Math.floor(S.at[1])];ML_CLOSED.add(roadKey(n,S.ax==='z'?[1,0]:[0,1]));}
+  for(const S of ML_STATIONS)if(ML_BUILT.has(S.id)&&S.id!=='gpt'){const n=S.ax==='z'?[Math.floor(S.at[0]),S.at[1]]:[S.at[0],Math.floor(S.at[1])];ML_CLOSED.add(roadKey(n,S.ax==='z'?[1,0]:[0,1]));}
   for(const [a,b,via=[],opt={}] of ML_LINKS){
     const [sa,ea]=a.split('.'),[sb,eb]=b.split('.'),A=ML_ST[sa],B=ML_ST[sb],PA=mlEnd(A,ea),PB=mlEnd(B,eb);
     const V=via.map(([x,z])=>[x*CH,z*CH]),ext=(P,q)=>!q||Math.hypot(q[0]-P.p[0],q[1]-P.p[1])>ML_EXT*1.5?[[P.p[0]+P.d[0]*ML_EXT,P.p[1]+P.d[1]*ML_EXT]]:[];  // (not when a turn starts sooner)

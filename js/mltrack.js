@@ -30,7 +30,7 @@ function mlAddTrack(P){const ti=ML_TRK.length;ML_TRK.push(P);
         if(!ML_TB.has(key))ML_TB.set(key,[]);ML_TB.get(key).push([x0,z0,x1,z1,ti]);}}}
 // at boot (setupMainLines): every built track, the level crossings and the dead ends
 function mlTrackSetup(){
-  ML.frames=ML_STATIONS.filter(S=>ML_BUILT.has(S.id)&&!S.buf).map(mlFrame);
+  ML.frames=ML_STATIONS.filter(S=>ML_BUILT.has(S.id)&&S.id!=='gpt').map(mlFrame);
   for(const L of ML.links){if(!mlLinkBuilt(L))continue;
     const C=L.C,N=lineNormals(C),off=i=>!L.o?0:L.oe?L.o*(1-smooth(L.oe[0],L.oe[1],L.A[i])):L.o;
     const T=C.map((p,i)=>[p[0]+N[i][0]*off(i),p[1]+N[i][1]*off(i)]),NT=lineNormals(T);
@@ -99,11 +99,11 @@ function mlClear(x,z,hx,hz,m){for(const [a,b] of [[-1,-1],[0,-1],[1,-1],[-1,0],[
 
 /* the lot of a block a line runs through: in 1 m rows, only the cells clear of the bed (the kerb along the bed's
    edge hides their stepped edge), then the kerbs round it, broken where the line comes through */
-function mlLot(k,cx,cz){const {P}=k,c=pwCover(cx,cz)||[-LOT,LOT,-LOT,LOT],[x0,x1,z0,z1]=c,cut=(x,z)=>mlDist(k.ox+x,k.oz+z)<ML_CW+0.5;
+function mlLot(k,cx,cz,col=0xb9b2a5,kerbs=true){const {P}=k,c=pwCover(cx,cz)||[-LOT,LOT,-LOT,LOT],[x0,x1,z0,z1]=c,cut=(x,z)=>mlDist(k.ox+x,k.oz+z)<ML_CW+0.5;
   for(let z=z0;z<z1-0.01;z+=1){const z2=Math.min(z1,z+1);let a=null;
     for(let x=x0;x<=x1;x+=1){const x2=Math.min(x1,x+1),open=x<x1-0.01&&!cut((x+x2)/2,(z+z2)/2);
-      if(open&&a===null)a=x;if(!open&&a!==null){P.box((a+x)/2,0,(z+z2)/2,x-a,0.2,z2-z,0xb9b2a5);a=null;}}}
-  for(const [ax,o] of [[1,LOT-0.15],[1,-LOT+0.15],[0,LOT-0.15],[0,-LOT+0.15]]){if(Math.abs(ax?(o>0?z1:z0):(o>0?x1:x0))>LOT)continue;let a=null;
+      if(open&&a===null)a=x;if(!open&&a!==null){P.box((a+x)/2,0,(z+z2)/2,x-a,0.2,z2-z,col);a=null;}}}
+  if(kerbs)for(const [ax,o] of [[1,LOT-0.15],[1,-LOT+0.15],[0,LOT-0.15],[0,-LOT+0.15]]){if(Math.abs(ax?(o>0?z1:z0):(o>0?x1:x0))>LOT)continue;let a=null;
     for(let t=-LOT;t<=LOT+0.01;t+=1){const x=ax?t:o,z=ax?o:t,on=t<LOT&&mlDist(k.ox+x,k.oz+z)>ML_EW;
       if(on&&a===null)a=t;if(!on&&a!==null){const m=(a+t)/2,l=t-a;if(ax)P.box(m,0,o,l,0.24,0.3,0x8f897e);else P.box(o,0,m,0.3,0.24,l,0x8f897e);a=null;}}}}
 // a city block the line runs through: buildings in strips along the streets wherever they're clear of it
@@ -111,10 +111,17 @@ function railCity(k,cx,cz){k.type='railside';
   cityStrips(k,cx,cz,(px,pz,hx,hz)=>mlClear(k.ox+px,k.oz+pz,hx,hz,2.5));
   for(let i=0;i<6;i++){const x=(k.r()-0.5)*60,z=(k.r()-0.5)*60;if(mlClear(k.ox+x,k.oz+z,2,2,1.5)&&!k.boxes.some(b=>k.ox+x>b[0]-2&&k.ox+x<b[2]+2&&k.oz+z>b[1]-2&&k.oz+z<b[3]+2))tree(k,x,z,0.9);}}
 
+// a country block the line runs through: meadow either side, a few trees and wild flowers, kept off the line (and a
+// highway's embankments where one crosses: js/highway.js)
+function railMeadow(k,x0,x1,z0,z1){const {P,r}=k;k.type='railside';
+  const ok=(x,z,m)=>mlDist(k.ox+x,k.oz+z)>ML_FW+m&&hwEdge(k.ox+x,k.oz+z)>m+1;
+  for(let i=0;i<10;i++){const x=x0+4+r()*(x1-x0-8),z=z0+4+r()*(z1-z0-8),s=0.9+r()*0.6;if(ok(x,z,3))tree(k,x,z,s);}
+  for(let i=0;i<40;i++){const x=x0+2+r()*(x1-x0-4),z=z0+2+r()*(z1-z0-4),c=pick([0xf4f1ea,0xe8b830,0xd96aa0,0xb07ad9],r);if(ok(x,z,1))P.box(x,0.2,z,0.5,0.1,0.5,c);}}
+
 /* drawing a block's share of the line */
 function mlDraw(k,cx,cz){
   const L=ML_TB.get(cx+','+cz);if(!L)return;const {P}=k,X0=cx*CH,Z0=cz*CH,mine=(x,z)=>x>=X0&&x<X0+CH&&z>=Z0&&z<Z0+CH,gpt=gptAt(cx,cz);
-  const GRAVEL=0x8c857a,SLEEPER=0x5a4a3a,RAIL=0x9aa1aa,KERB=0xb9b2a5,FENCE=0x5d646c;
+  const GRAVEL=0x8c857a,SLEEPER=0x5a4a3a,RAIL=0x9aa1aa,KERB=districtAt(cx,cz)==='country'?0x7fb35f:0xb9b2a5,FENCE=0x5d646c;  // (the bed's edge: paving in a town, grass out in the country)
   const wet=(x,z)=>{const v=riverAt(x,z);return v&&v.e<1.5;};
   const tis=[...new Set(L.map(s=>s[4]))];
   for(const ti of tis){const W=ML_TRK[ti],own0=i=>mine((W[i][0]+W[i+1][0])/2,(W[i][1]+W[i+1][1])/2);

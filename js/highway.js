@@ -87,6 +87,13 @@ function hwFinish(H,{pts,inner}){
   for(const q of inner){const [nx,nz]=q.node,o=q.d[0]?[[0,1],[0,-1]]:[[1,0],[-1,0]];
     if(isS(q.node))sys.push(q);if(isS(q.node)?H.over:o.some(d=>roadOpen([nx,nz],d)))cross.push(q.i);if(isX(q.node))exits.push({ci:q.i,node:q.node});}  // (a bridge only where a road (or, at an interchange, the other highway) crosses)
   const A=H.nodes[0],B=H.nodes[H.nodes.length-1],dA=hwDir(H,0),dB=hwDir(H,H.nodes.length-1),cum=cumOf(pts),L=cum[cum.length-1],neg=d=>[-d[0],-d[1]];
+  // a bridge too wherever it crosses a main line that's built (js/mainline.js)
+  for(const M of ML.links){if(!mlLinkBuilt(M))continue;const C=M.C;
+    for(let i=0;i<C.length-1;i+=2){const [ax,az]=C[i],[bx,bz]=C[Math.min(C.length-1,i+2)],ex=bx-ax,ez=bz-az;
+      for(let j=0;j<pts.length-1;j++){const [hx,hz]=pts[j],[gx,gz]=pts[j+1],fx=gx-hx,fz=gz-hz,den=ex*fz-ez*fx;if(!den)continue;
+        const t=((hx-ax)*fz-(hz-az)*fx)/den,u=((hx-ax)*ez-(hz-az)*ex)/den;
+        if(t>=0&&t<1&&u>=0&&u<1){const k=u<0.5?j:j+1;if(!cross.some(c=>Math.abs(cum[c]-cum[k])<40))cross.push(k);}}}}
+  cross.sort((a,b)=>a-b);
   // how high the road is along it: a bridge at each crossing, its ramps as long as there's room (to the next, or the end)
   // (a bridge over the other highway is longer: its deck spans that one's whole width)
   const wide=cross.map(i=>sys.some(q=>q.i===i)),sc=cross.map(i=>cum[i]),lift=cum.map(s=>{let y=0;
