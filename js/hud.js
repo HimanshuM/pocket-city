@@ -72,7 +72,7 @@ function updateHud(){
   else if(ci){near=true;text=checkInHint(ci,coarse?'Tap Car':'Press E');}
   else if(player.train){near=!!player.train.t.stop;text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(boardableTrain()){near=true;text=trainBoardHint(boardableTrain(),coarse?'Tap Car':'Press E');}
-  else if(nearRailCounter()){near=true;text=(coarse?'Tap Car':'Press E')+' to buy a train ticket';}
+  else if(nearRailCounter()||nearStationTickets()){near=true;text=(coarse?'Tap Car':'Press E')+' to buy a train ticket';}
   else if(nearGptGates()){near=true;text=player.railTicket?'Your ticket to '+player.railTicket.name+' opens the gates':'Ticket holders only beyond here: buy a ticket at the counters';}
   else if(player.ship){near=!!player.ship.S.dock&&nearGangway();text=coarse?'Tap Car to go ashore':'Press E to go ashore';}
   else if(boardableShip()){near=true;const S=boardableShip();text=validTicket(S)?(coarse?'Tap Car':'Press E')+' to board the '+S.name+' to '+S.to.name:'You need a ticket: the ticket desk is inside';}

@@ -170,6 +170,7 @@ function mlXing(k,c,mine){const {P}=k;
     if(boom){P.box(bx-k.ox,0.2,bz-k.oz,0.5,1.1,0.5,0xe8e2d4);solid(k,bx-k.ox,bz-k.oz,0.3,0.3,1.3);}}}  // (the boom itself moves: js/trains.js)
 
 /* a station in the city: its share of this block (the frame's u along the platforms, v across) */
+const ML_TC=-4.4,ML_TM=[23.4,26.6];  // (the counter's front, u; the machines along v)
 function mlStation(k,F,mine){const {P}=k,{S,W,H}=F,r=rng(hash2(S.at[0]*10|0,S.at[1]*10|0)),X0=k.ox-HALF,Z0=k.oz-HALF;
   const STONE=0xcfc6b4,EDGE=0xf2d24b,BRICK=0xa8604a,ROOF=0x4a5560,NAVY=0x1f3b63,IRON=0x3b4652,name=S.name.toUpperCase();
   // a rectangle in u, v -> a world rectangle cut to this block
@@ -209,10 +210,23 @@ function mlStation(k,F,mine){const {P}=k,{S,W,H}=F,r=rng(hash2(S.at[0]*10|0,S.at
     blk('I',-6.6,6.6,v(ML_PB-0.1),v(18),0,ML_PH,STONE);flat(-6.6,6.6,v(ML_PB-0.1),v(18),ML_PH);
     at(0,v(19.9),()=>{const ac=S.ax==='z'?'x':'z',[c0x,c0z]=W(-6.6,v(21.8)),[c1x,c1z]=W(6.6,v(18));
       if(ac==='x')stairsOut(k,'x',c0z-k.oz,c1z-k.oz,c0x-k.ox,c1x-k.ox,0.2,ML_PH,STONE);else stairsOut(k,'z',c0x-k.ox,c1x-k.ox,c0z-k.oz,c1z-k.oz,0.2,ML_PH,STONE);});
-    for(const u of [-5.9,5.9]){blk('I',u-0.5,u+0.5,v(24),v(25),0.2,2,0x2d5c8a);blk('G',u-0.4,u+0.4,v(24.3),v(24.7),1.3,1.8,0xbfe3ff);sol(u-0.55,u+0.55,v(24),v(25),2.1);}  // ticket machines
+    // ticket machines (one wall), the ticket counter with a clerk behind glass (the other): E at either (nearStationTickets)
+    for(const c of ML_TM){blk('I',5.4,6.6,v(c-0.5),v(c+0.5),0.2,2,0x2d5c8a);blk('G',5.3,5.42,v(c-0.3),v(c+0.3),1.3,1.8,0xbfe3ff);sol(5.3,6.6,v(c-0.55),v(c+0.55),2.1);}
+    blk('I',ML_TC-0.6,ML_TC,v(22.6),v(27.4),0.2,1.05,0x7a5a3a);blk('I',ML_TC-0.65,ML_TC+0.05,v(22.6),v(27.4),1.05,1.12,0xd8cdb8);sol(-6.6,ML_TC,v(22.6),v(27.4),2.6);
+    blk('GL',ML_TC-0.33,ML_TC-0.27,v(22.6),v(27.4),1.12,2.5,0xffffff);blk('I',ML_TC-0.6,ML_TC,v(22.6),v(27.4),2.5,2.9,NAVY);
+    for(const e of [22.6,27.4])blk('I',-6.6,ML_TC,v(e-0.1),v(e+0.1),0.2,2.9,0xe8e2d6);
+    blk('I',-6.6,ML_TC-0.6,v(22.7),v(27.3),0.2,0.22,0x8a7a62);sign('TICKETS',ML_TC+0.01,v(25),2.76,F.a[0],F.a[1],0.09,0.12);
+    at(-5.8,v(25),(x,z)=>bakePerson(k.I,x,0.2,z,F.a[0],F.a[1],'stand',rng(hash2(S.at[0]*7|0,s))));
     at(0,v(24),(x,z)=>k.hlamps.push(x+k.ox,4.8,z+k.oz,12,0.5));blk('G',-1.5,1.5,v(23.5),v(24.5),5.15,5.28,0xfff4dc);
     blk('P',-6,6,v(B1),v(B1+0.2),4.2,5.2,NAVY);sign(name,0,v(B1+0.21),5.05,fx,fz,0.1,0.13);
     blk('P',-3.4,3.4,v(B1),v(B1+2.2),3.6,3.8,ROOF);  // a canopy over the door
     // the forecourt: bollards along the kerb, so cars stay in the street
     for(let u=-8.4;u<=8.41;u+=1.4)at(u,v(33.4),(x,z)=>bollard(k,x,z));}
 }
+
+// standing at a city station's ticket counter or machines: that station
+function nearStationTickets(){const p=player;if(p.car||p.inside||p.train||p.y>1.2||!ML.frames)return null;
+  for(const F of ML.frames){if(Math.abs(p.x-F.mx)>40||Math.abs(p.z-F.mz)>40)continue;const [u,v0]=F.UV(p.x,p.z),v=Math.abs(v0);
+    if(u>ML_TC&&u<ML_TC+1.3&&v>22.6&&v<27.4)return F.S;
+    if(u>4.1&&u<5.3&&ML_TM.some(c=>Math.abs(v-c)<0.7))return F.S;}
+  return null;}

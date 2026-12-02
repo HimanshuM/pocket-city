@@ -232,20 +232,21 @@ function mlOnMap(g,s,d,ox,oz){
 }
 mlBuild();
 
-/* ---- tickets (bought at Grand Pocket Terminus's counters: js/terminus.js) ---- */
-// every station you can go to, in order along each line out of the terminus (by the line its first stop is on)
-function mlDests(){const from=ML_ST.gpt,seen=new Map([[from,null]]),q=[from],out=[];
+/* ---- tickets (at Grand Pocket Terminus's counters, js/terminus.js, and every station's counter and machines, js/mltrack.js) ---- */
+// every station you can go to from `from`, grouped by the line you leave on (out of the terminus: its three lines)
+function mlDests(from){const seen=new Map([[from,null]]),q=[from],out=[];
   const LINE={pn:'North line',pw:'West line',pe:'East line'};
-  while(q.length){const S=q.shift();for(const e in S.ends)for(const L of S.ends[e]){const T=L.a===S?L.b:L.a;if(seen.has(T))continue;
-    const line=seen.get(S)||LINE[T.id];seen.set(T,line);out.push([T,line]);q.push(T);}}
+  while(q.length){const S=q.shift();for(const e in S.ends)for(const L of S.ends[e]){if(!mlLinkBuilt(L))continue;const T=L.a===S?L.b:L.a;if(seen.has(T))continue;
+    const line=seen.get(S)||(from.id==='gpt'?LINE[T.id]:'Via '+T.name);seen.set(T,line);out.push([T,line]);q.push(T);}}
   return out.sort((a,b)=>a[1].localeCompare(b[1]));}
 // the ticket card (the flights' "Where to?" card, js/flights.js): one row per station; a click or keys 1-9 buy
-function showRailTickets(){TK_AT='rail';$('tickets').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
-  $('tkNote').textContent='Intercity tickets from Grand Pocket Terminus. Pick where you want to go: the ticket opens the gates to the platforms.';
+function showRailTickets(from){TK_AT='rail';$('tickets').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
+  const gpt=from.id==='gpt';
+  $('tkNote').textContent='Train tickets from '+from.name+'. Pick where you want to go: '+(gpt?'the ticket opens the gates to the platforms.':'the guard checks it as you board.')+' It\'s good on any train that takes you there, changing on the way.';
   const rows=$('tkRows');rows.innerHTML='';
-  mlDests().forEach(([S,line],i)=>{const b=document.createElement('button');b.className='tkrow';
+  mlDests(from).forEach(([S,line],i)=>{const b=document.createElement('button');b.className='tkrow';
     b.innerHTML='<span class="tkn">'+(i<9?i+1:'')+'</span><span><b>'+S.name+'</b><small>'+line+'</small></span><span class="tkt"></span>';
     b.addEventListener('click',()=>{showTickets(null);player.railTicket={to:S.id,name:S.name};
-      toast('Ticket to '+S.name+'. Go through the gates at the back of the hall to the platforms. (The trains start running soon.)');});rows.appendChild(b);});}
+      toast('Ticket to '+S.name+'. '+(gpt?'Go through the gates at the back of the hall to the platforms.':'Up the steps to the platforms.'));});rows.appendChild(b);});}
 const railTicketText=()=>player.railTicket?' · train ticket: '+player.railTicket.name:'';
 

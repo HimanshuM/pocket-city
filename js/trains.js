@@ -290,18 +290,36 @@ function trainInsideGeo(){
 let TR_IN=null,ride=null;  // ride: {t, g (the carriage), pi (which one), seat [x, z], glass, people, view}
 const _rv=new THREE.Vector3(),_rt=new THREE.Vector3();
 
-// a ticket's good on a train that calls at its station on the way from here
-const trTicketOk=t=>{const k=player.railTicket;return !!k&&t.ahead.includes(k.to);};
+// journeys by train: from every station the best way to `to` (metres along the lines, plus TR_CHANGE for each train
+// you take, so fewer changes win), riding any service's leg from one stop to any later one (worked out once per destination)
+const TR_CHANGE=3000;let TR_LINKLEN=null;const TR_DIST={};
+function trLen(){if(TR_LINKLEN)return TR_LINKLEN;const m=TR_LINKLEN={};for(const L of ML.links)if(mlLinkBuilt(L))m[L.a.id+">"+L.b.id]=m[L.b.id+">"+L.a.id]=L.len;return m;}
+function trDist(to){if(TR_DIST[to])return TR_DIST[to];const len=trLen(),D={[to]:0};
+  const legs=[];for(const sv of TR_LINES)if(sv.on)for(const G of sv.legs){const c=[0];for(let i=1;i<G.ids.length;i++)c.push(c[i-1]+(len[G.ids[i-1]+'>'+G.ids[i]]||0));legs.push([G.ids,c]);}
+  for(let go=true;go;){go=false;for(const [ids,c] of legs)for(let j=ids.length-1;j>0;j--){if(D[ids[j]]===undefined)continue;
+    for(let i=0;i<j;i++){const d=c[j]-c[i]+TR_CHANGE+D[ids[j]];if(!(D[ids[i]]<=d)){D[ids[i]]=d;go=true;}}}}
+  return TR_DIST[to]=D;}
+// how this train helps you get to `to`: the station to get off at (`to`, or where to change), or null if it doesn't
+// take you there about as well as the best way (the wrong way, the long way round a loop, more changes)
+function trRoute(t,to){const from=t.stop;if(!from||from===to)return null;const D=trDist(to),len=trLen();if(D[from]===undefined)return null;
+  let cum=0,prev=from,best=null,bt=Infinity;for(const id of t.ahead){cum+=len[prev+'>'+id]||0;prev=id;
+    // (on a tie, stay on)
+    if(D[id]!==undefined&&cum+TR_CHANGE+D[id]<=bt+1){best=id;bt=cum+TR_CHANGE+D[id];}if(id===to)break;}
+  return best&&bt<=D[from]*1.15+300?best:null;}
+// a ticket's good on a train that takes you toward its station
+const trTicketOk=t=>{const k=player.railTicket;return !!k&&!!trRoute(t,k.to);};
 // a train standing at a platform you're on, with you beside one of its middle carriages
 function boardableTrain(){const p=player;if(p.car||p.inside||p.deck||p.bus||p.ship||p.plane||p.wheel||ride||p.y<0.7)return null;
   for(const t of TRAINS){if(!t.stop||!t.vis)continue;
     for(let pi=1;pi<TR_CARS-1;pi++){const g=t.cars[pi],dx=p.x-g.position.x,dz=p.z-g.position.z,fx=-Math.sin(g.rotation.y),fz=-Math.cos(g.rotation.y);
       if(Math.abs(dx*fx+dz*fz)<TR_CAR/2&&Math.abs(dx*fz-dz*fx)<3.6&&Math.abs(p.y-g.position.y-1)<1.2)return {t,pi};}}
   return null;}
-const trainBoardHint=(b,key)=>b.t.stop!=='gpt'||trTicketOk(b.t)?key+' to board the train to '+ML_ST[b.t.dest].name:
-  player.railTicket?'This train doesn\'t call at '+player.railTicket.name+' (it goes to '+ML_ST[b.t.dest].name+')':'You need a ticket: the counters are in the booking hall';
+function trainBoardHint(b,key){const k=player.railTicket,go=key+' to board the train to '+ML_ST[b.t.dest].name;
+  if(k){const via=trRoute(b.t,k.to);if(via)return go+(via===k.to?'':' (change at '+ML_ST[via].name+' for '+k.name+')');
+    return 'This train doesn\'t take you to '+k.name+' (it goes to '+ML_ST[b.t.dest].name+')';}
+  return 'You need a ticket: '+(b.t.stop==='gpt'?'the counters are in the booking hall':'from the counter or the machines in the station building');}
 function boardTrain(b){const {t,pi}=b;
-  if(t.stop==='gpt'&&!trTicketOk(t)){toast(trainBoardHint(b,''));return;}
+  if(!trTicketOk(t)){toast(trainBoardHint(b,''));return;}
   fadeSwap(()=>{TR_IN=TR_IN||trainInsideGeo();const g=t.cars[pi],[body,glow]=g.children,r=rng((Date.now()&0xffff)+11);
     body.geometry=TR_IN[0];glow.geometry=TR_IN[1];body.receiveShadow=false;const glass=new THREE.Mesh(TR_IN[2],glassMat);glass.renderOrder=3;g.add(glass);
     // your seat: the one nearest where you got on, on the platform's side; a few others, never in yours
@@ -322,6 +340,7 @@ function leaveTrain(){
     p.x=out[0];p.z=out[1];p.y=out[2];p.vy=0;p.h=Math.atan2(-out[3]*rx,-out[3]*rz);
     p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);cam.yaw=p.h;cam.pitch=0.25;
     if(p.railTicket&&p.railTicket.to===t.stop){p.railTicket=null;toast('Ticket used: welcome to '+ML_ST[t.stop].name+'!');}
+    else if(p.railTicket)toast(ML_ST[t.stop].name+': your ticket\'s still good for '+p.railTicket.name);
     ride=null;p.train=null;carThud(0.06);});}
 function trainExit(){if(ride.t.stop)leaveTrain();else toast('Wait until the train stops at '+ML_ST[ride.t.next].name+' (arrives '+clockStr(ride.t.arr)+')');}
 // each frame while riding: you move with your seat (so the city streams round you)
