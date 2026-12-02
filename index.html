@@ -9,6 +9,14 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<!-- the loading screen: shown while the game's files load and while it lays out the world (js/main.js: boot) -->
+<div id="loader"><div class="ldcard">
+  <h1>Pocket <span>City</span></h1>
+  <div class="ldspin" aria-hidden="true"></div>
+  <p id="ldStep">Loading the game files</p>
+  <div class="ldbar"><i id="ldFill"></i></div>
+  <p class="ldnote" id="ldNote">Laying out the island takes a few seconds.</p>
+</div></div>
 <div id="stage"></div>
 <div id="hud"><div class="chip brand" id="brand">Pocket City</div><div class="chip" id="clock">10:00</div><div class="chip" id="mode">On foot</div><div class="chip" id="fps" style="display:none">60 fps</div></div>
 <div id="stream" class="chip">Streaming…</div>

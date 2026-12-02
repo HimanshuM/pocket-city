@@ -97,9 +97,10 @@ function setupRivers(){
 function riverBridge(R,ax,at,p,bad){
   const k=at/CH,n=Math.floor(p/CH),node=ax==='z'?[k,n]:[n,k],d=ax==='z'?[0,1]:[1,0];
   if(!roadLand(node,d)||!roadOpen(node,d))return;
-  let a0=1e9,a1=-1e9;
-  for(let t=p-60;t<=p+60;t+=0.25)for(const o of [-ROADW,0,ROADW]){const x=ax==='z'?at+o:t,z=ax==='z'?t:at+o,v=riverAt(x,z);
-    if(v&&v.e<RIVER_CUT+0.3){a0=Math.min(a0,t);a1=Math.max(a1,t);}}
+  // (every metre first, then every 0.25 m over the metre before the first wet point and after the last)
+  const wet=t=>[-ROADW,0,ROADW].some(o=>{const v=riverAt(ax==='z'?at+o:t,ax==='z'?t:at+o);return v&&v.e<RIVER_CUT+0.3;});
+  let a0=1e9,a1=-1e9;for(let t=p-60;t<=p+60;t+=1)if(wet(t)){a0=Math.min(a0,t);a1=Math.max(a1,t);}
+  if(a1>=a0){const b0=a0,b1=a1;for(let t=b0-0.75;t<b0;t+=0.25)if(t>=p-60&&wet(t)){a0=t;break;}for(let t=b1+0.75;t>b1;t-=0.25)if(t<=p+60&&wet(t)){a1=t;break;}}
   if(a0-n*CH<ROADW+6||(n+1)*CH-a1<ROADW+6)bad.push(R.id+' bridge too near a junction at '+ax+'='+at+' '+Math.round(p));
   const own=ax==='z'?k+','+n:n+','+k,B={R,ax,at,a0,a1};
   if(!RIV_BRIDGES.has(own))RIV_BRIDGES.set(own,[]);const L=RIV_BRIDGES.get(own);if(L.some(o=>o.ax===ax&&o.at===at&&Math.abs(o.a0-a0)<1))return;L.push(B);

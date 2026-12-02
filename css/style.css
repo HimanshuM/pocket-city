@@ -61,3 +61,16 @@ button.go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .bmkey i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(255,255,255,.6)}
 .bmhelp{position:absolute;left:14px;top:70px;font-size:13px}
 @media(max-width:600px){.bmkey{left:14px;right:14px;bottom:60px}}
+/* the loading screen (js/main.js): over everything until the world is laid out; the ring keeps turning even while the
+   game is busy working things out (a transform animation runs off the main thread) */
+#loader{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at center,#1a2350,#0b1230);transition:opacity .5s}
+#loader.done{opacity:0;pointer-events:none}
+.ldcard{width:min(420px,100%);text-align:center}
+.ldcard h1{margin:0 0 22px;font-size:44px;font-weight:800;line-height:1.1}.ldcard h1 span{color:var(--acc)}
+.ldspin{width:44px;height:44px;margin:0 auto 18px;border-radius:50%;border:4px solid rgba(255,246,234,.18);border-top-color:var(--acc);animation:ldspin .9s linear infinite;will-change:transform}
+@keyframes ldspin{to{transform:rotate(360deg)}}
+#ldStep{margin:0 0 12px;font-weight:600;font-size:16px;min-height:24px}
+.ldbar{height:8px;border-radius:4px;background:rgba(255,246,234,.15);overflow:hidden}
+.ldbar i{display:block;height:100%;width:0;background:var(--acc);border-radius:4px;transition:width .3s}
+.ldnote{margin:12px 0 0;font-size:13px;opacity:.65}
+#loader.err .ldspin{animation:none;border-top-color:#e0524a}#loader.err #ldStep{color:#ffb4a8}

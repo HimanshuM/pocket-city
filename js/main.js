@@ -1,21 +1,8 @@
 /* ---------- boot ---------- */
 // the point the city streams and simulates around: you, your car, or (indoors) the door you came in by
 const focus=()=>player.wheel?WHEEL_FOCUS:player.car?player.car.obj.position:player.inside?{x:player.inside.door.x,y:0,z:player.inside.door.z}:{x:player.x,y:player.y,z:player.z};
-setupHighways();setupRivers();setupMainLines();setupBusLines();  // (before any block is built: highways and the country roads (js/highway.js), the rivers (js/river.js), the main lines (js/mainline.js), then bus stops)
-// a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
-const saved=loadGame();
-if(saved){dayT=saved.t;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
-  $('introNote').textContent="Welcome back! You're outside your home, and your car is waiting in your yellow parking bay.";}
-for(let rr=0;rr<=R;rr++)for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
-  if(Math.max(Math.abs(i),Math.abs(j))!==rr)continue;const cx=Math.floor(player.x/CH)+i,cz=Math.floor(player.z/CH)+j;if(!chunks.has(cx+','+cz))makeChunk(cx,cz);}
-{const sc=saved&&saved.car,c=sc?makeCar(sc.col,sc.type):makeCar(0x19b3a6);
-  if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,75,62,Math.PI);c.src='free';freeCars.push(c);}
-for(let i=0;i<OPT.traffic;i++)spawnTraffic(null,focus(),true);
-for(let i=0;i<OPT.crowd;i++)addPed();
-initBuses();
-player.man.g.position.set(player.x,player.y,player.z);
-camera.position.set(player.x,4,player.z+7);
-window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,saveGame,
+let saved=null;  // (a saved game, js/save.js: loaded during boot)
+window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,saveGame,ready:false,
   // jump somewhere on foot (for testing): goTo(x, z), portAmber() for the city across the sea, or airport()
   goTo(x,z){if(player.plane||player.ship||player.car||player.inside||player.bus||player.train||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);},
@@ -24,6 +11,41 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT
   // a regional airport's landside, in front of the terminal: 'PA', 'KF' (Kingsford), 'LD' (Linden), 'BW' (Brightwater)
   regAirport(id){return this.goTo(...REG_BY_ID[id].T(946,4200));},
   kingsford(){return this.goTo(600,-7786);}};
+// the blocks round you to start with, nearest first: ring rr (0: the one you're in)
+function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
+  if(Math.max(Math.abs(i),Math.abs(j))!==rr)continue;const cx=Math.floor(player.x/CH)+i,cz=Math.floor(player.z/CH)+j;if(!chunks.has(cx+','+cz))makeChunk(cx,cz);}}
+// Boot: laying out the world takes a few seconds, so it runs in steps, each with a line on the loading screen
+// (#loader) and a share of its bar (w: roughly how long it takes, in tenths of a second as measured), letting the page redraw between them. Before any
+// block is built: the highways and country roads (js/highway.js), the rivers (js/river.js), the main lines
+// (js/mainline.js, js/mltrack.js, js/trains.js), then bus stops.
+const BOOT=[
+  ['Laying out the highways and country roads',16,setupHighways],
+  ['Digging the rivers',12,setupRivers],
+  ['Surveying the railway',5,mlCheck],
+  ['Laying the railway track',3.5,mlTrackSetup],
+  ['Writing the train timetables',6,setupTrains],
+  ['Planning the bus routes',0.3,setupBusLines],
+  // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
+  ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){dayT=saved.t;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
+    $('introNote').textContent="Welcome back! You're outside your home, and your car is waiting in your yellow parking bay.";}}],
+  ...Array.from({length:R+1},(_,rr)=>['Building the streets around you',0.2+rr*0.2,()=>bootRing(rr)]),
+  ['Filling the streets with cars and people',0.5,()=>{
+    {const sc=saved&&saved.car,c=sc?makeCar(sc.col,sc.type):makeCar(0x19b3a6);
+      if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,75,62,Math.PI);c.src='free';freeCars.push(c);}
+    for(let i=0;i<OPT.traffic;i++)spawnTraffic(null,focus(),true);
+    for(let i=0;i<OPT.crowd;i++)addPed();
+    initBuses();
+    player.man.g.position.set(player.x,player.y,player.z);
+    camera.position.set(player.x,4,player.z+7);}]];
+const bootPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));  // (the next frame drawn)
+async function boot(){const total=BOOT.reduce((a,s)=>a+s[1],0);let done=0;pocketCity.bootTimes=[];
+  for(const [text,w,f] of BOOT){$('ldStep').textContent=text+'…';$('ldFill').style.width=Math.round(100*done/total)+'%';await bootPaint();
+    const t0=performance.now();
+    try{f();}catch(e){$('loader').classList.add('err');$('ldStep').textContent='Something went wrong: '+e.message;$('ldNote').textContent='Reloading the page may help. Details are in the browser console (F12).';throw e;}
+    pocketCity.bootTimes.push([text,Math.round(performance.now()-t0)]);done+=w;}
+  $('ldStep').textContent='Ready!';$('ldFill').style.width='100%';
+  last=performance.now();requestAnimationFrame(loop);pocketCity.ready=true;
+  await bootPaint();$('loader').classList.add('done');setTimeout(()=>$('loader').remove(),600);}
 // the world wraps round (js/worldplan.js): crossing a seam, out in the middle of a sea, takes you (and the car you're
 // in) a whole world's width or height back, to the same spot seen from the other side. Nothing is near the seams, so
 // the blocks round you just stream in again and the jump can't be seen.
@@ -49,4 +71,4 @@ function loop(now){
   if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();updateBigMap();
   renderFrame();
 }
-requestAnimationFrame(loop);
+boot();

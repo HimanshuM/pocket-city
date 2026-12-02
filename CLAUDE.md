@@ -26,6 +26,7 @@ When you change something visual or behavioural, verify it actually works. Don't
 
 - Run the game with headless Chrome via Playwright. Use the flags `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`, so WebGL works without a GPU. Then take screenshots and look at them. Save screenshots in `screenshots/`, which is gitignored, never anywhere else in the project.
 - Use `window.pocketCity` to teleport the player, enter a car, or set the time before taking a screenshot.
+- The world is laid out in steps after the page loads (`boot` in `js/main.js`, behind the loading screen `#loader`), so wait for `pocketCity.ready` before using it. `pocketCity.bootTimes` lists how long each step took: keep the total a few seconds. A step that does something for every pair of things (every piece of line against every piece of highway) is usually the culprit: look them up by grid cell instead.
 - Check the console for errors. A single exception in the frame loop freezes the game.
 - **Never insert a `//` comment in the middle of a line of code.** Everything after it on that line silently becomes part of the comment (no error, the code just doesn't run). This has broken features four times. Put the comment at the end of the line or on its own line, and after editing, scan with `grep -nE "//.*(;[a-zA-Z_]+[.(=]|\)\{|;\}|push\(|\.box\()" js/*.js`.
 - Software rendering is very slow (~5 fps), so don't judge performance from it. Count draw calls with `renderer.info.render.calls` instead.
@@ -53,7 +54,7 @@ When you change something visual or behavioural, verify it actually works. Don't
 | camera | Third-person orbit camera with wall avoidance and auto-follow when driving |
 | input | Keyboard, pointer lock mouse, touch joystick and buttons |
 | HUD and minimap | Clock, speed, streaming stats, rotating round minimap |
-| boot | Initial chunks, starter car, traffic, pedestrians, main loop |
+| boot | `BOOT`: the setup steps (highways, rivers, railway, timetables, buses, the first blocks, cars and people), run one by one behind the loading screen with a progress bar, then the main loop |
 
 ## World layout and conventions (important, easy to break)
 

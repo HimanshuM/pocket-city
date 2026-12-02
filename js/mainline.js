@@ -130,7 +130,7 @@ function mlEnd(S,e){const [x,z]=mlMid(S),d=ML_DIR[e],h=(S.plat||ML_PLAT)+(S.thr|
 // setupMainLines (at boot, once the highways and rivers are there) runs the check.
 const ML_BLOCKS=new Set();
 const mlBlock=(cx,cz)=>ML_BLOCKS.has(cx+','+cz);
-function setupMainLines(){mlCheck();mlTrackSetup();setupTrains();}  // (the track in the world: js/mltrack.js; the trains: js/trains.js)
+function setupMainLines(){mlCheck();mlTrackSetup();setupTrains();}  // (the track in the world: js/mltrack.js; the trains: js/trains.js; at boot js/main.js runs the three as steps of its own)
 // the streets a station closes: the one between its two blocks, and the next one at each end, just past its platforms
 // (so it has no level crossings next to them): [node, direction] for each
 function mlStStreets(S){const z=S.ax==='z';return [-1,0,1].map(i=>z?[[Math.floor(S.at[0]),S.at[1]+i],[1,0]]:[[S.at[0]+i,Math.floor(S.at[1])],[0,1]]);}

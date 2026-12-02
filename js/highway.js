@@ -88,9 +88,14 @@ function hwFinish(H,{pts,inner}){
     if(isS(q.node))sys.push(q);if(isS(q.node)?H.over:o.some(d=>roadOpen([nx,nz],d)))cross.push(q.i);if(isX(q.node))exits.push({ci:q.i,node:q.node});}  // (a bridge only where a road (or, at an interchange, the other highway) crosses)
   const A=H.nodes[0],B=H.nodes[H.nodes.length-1],dA=hwDir(H,0),dB=hwDir(H,H.nodes.length-1),cum=cumOf(pts),L=cum[cum.length-1],neg=d=>[-d[0],-d[1]];
   // a bridge too wherever it crosses a main line that's built (js/mainline.js)
+  // (its pieces by 50 m cell, so each piece of line is only tested against the highway's pieces near it)
+  const HG=new Map();
+  for(let j=0;j<pts.length-1;j++){const [hx,hz]=pts[j],[gx,gz]=pts[j+1];
+    for(let x=Math.floor(Math.min(hx,gx)/50);x<=Math.floor(Math.max(hx,gx)/50);x++)for(let z=Math.floor(Math.min(hz,gz)/50);z<=Math.floor(Math.max(hz,gz)/50);z++){const k=x*100000+z;if(!HG.has(k))HG.set(k,[]);HG.get(k).push(j);}}
   for(const M of ML.links){if(!mlLinkBuilt(M))continue;const C=M.C;
-    for(let i=0;i<C.length-1;i+=2){const [ax,az]=C[i],[bx,bz]=C[Math.min(C.length-1,i+2)],ex=bx-ax,ez=bz-az;
-      for(let j=0;j<pts.length-1;j++){const [hx,hz]=pts[j],[gx,gz]=pts[j+1],fx=gx-hx,fz=gz-hz,den=ex*fz-ez*fx;if(!den)continue;
+    for(let i=0;i<C.length-1;i+=2){const [ax,az]=C[i],[bx,bz]=C[Math.min(C.length-1,i+2)],ex=bx-ax,ez=bz-az,near=new Set();
+      for(let x=Math.floor(Math.min(ax,bx)/50);x<=Math.floor(Math.max(ax,bx)/50);x++)for(let z=Math.floor(Math.min(az,bz)/50);z<=Math.floor(Math.max(az,bz)/50);z++)for(const j of HG.get(x*100000+z)||[])near.add(j);
+      for(const j of near){const [hx,hz]=pts[j],[gx,gz]=pts[j+1],fx=gx-hx,fz=gz-hz,den=ex*fz-ez*fx;if(!den)continue;
         const t=((hx-ax)*fz-(hz-az)*fx)/den,u=((hx-ax)*ez-(hz-az)*ex)/den;
         if(t>=0&&t<1&&u>=0&&u<1){const k=u<0.5?j:j+1;if(!cross.some(c=>Math.abs(cum[c]-cum[k])<40))cross.push(k);}}}}
   cross.sort((a,b)=>a-b);
