@@ -35,9 +35,9 @@ function mlTrackSetup(){
     const C=L.C,N=lineNormals(C),off=i=>!L.o?0:L.oe?L.o*(1-smooth(L.oe[0],L.oe[1],L.A[i])):L.o;
     const T=C.map((p,i)=>[p[0]+N[i][0]*off(i),p[1]+N[i][1]*off(i)]),NT=lineNormals(T);
     L.tr=[-ML_G,ML_G].map(g=>T.map((p,i)=>[p[0]+NT[i][0]*g,p[1]+NT[i][1]*g]));L.tr.forEach(mlAddTrack);  // (L.tr[1]: the track for trains from a to b, on their right)
-    // a crossover between the two tracks near an end that's the terminus or a dead end, where trains turn back: the
-    // first 26 m clear of streets (L.xo[end] = [i0, i1]: from L.tr[0] at i0 to L.tr[1] at i1)
-    L.xo={};for(const [end,S] of [['a',L.a],['b',L.b]]){if(!(S.buf||!Object.values(S.ends).flat().some(M=>M!==L&&mlLinkBuilt(M))))continue;
+    // a crossover between the two tracks near an end that's the terminus or a dead end, or where a service turns back:
+    // the first 26 m clear of streets (L.xo[end] = [i0, i1]: from L.tr[0] at i0 to L.tr[1] at i1)
+    L.xo={};for(const [end,S] of [['a',L.a],['b',L.b]]){if(!(S.buf||!Object.values(S.ends).flat().some(M=>M!==L&&mlLinkBuilt(M))||TR_TURNS.has(S.id+'>'+(end==='a'?L.b:L.a).id)))continue;  // (or a service turns back at S and leaves along L: js/trains.js)
       const n=C.length,clear=i=>L.tr.every(t=>mlRoadD(t[i][0],t[i][1])>4&&!gptAt(Math.floor(t[i][0]/CH),Math.floor(t[i][1]/CH)));
       for(let k0=1;k0<n-1;k0++){const i=end==='a'?k0:n-1-k0;let j=i,ok=true;
         while(ok&&j>0&&j<n-1&&Math.abs(L.A[j]-L.A[i])<26){ok=clear(j);j+=end==='a'?1:-1;}

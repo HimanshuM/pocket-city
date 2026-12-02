@@ -83,18 +83,18 @@ function roadside(k,x0,x1,z0,z1){const {P,r}=k,clear=(x,z,m)=>hwEdge(k.ox+x,k.oz
   if(r()<0.5){const x=(r()-0.5)*40,z=(r()-0.5)*40;if(clear(x,z,14)){P.box(x,0.2,z,12,0.06,9,0x8a7a5a);P.box(x,0.22,z,10.6,0.06,7.6,0x4a8fb8);}}}
 // a block a river runs through (js/river.js): its banks and bridges, then a meadow with willows leaning over the water,
 // reeds in the shallows, other trees and flowers kept back from it, and now and then a little wooden jetty
-function riverside(k,x0,x1,z0,z1,cx,cz){const {P,r}=k,at=(x,z)=>riverAt(k.ox+x,k.oz+z),e=(x,z)=>{const v=at(x,z);return v?v.e:99;};
-  drawRiver(k,cx,cz);
+function riverside(k,x0,x1,z0,z1,cx,cz){const {P,r}=k,at=(x,z)=>riverAt(k.ox+x,k.oz+z),rl=mlRail(cx,cz),e=(x,z)=>{const v=at(x,z);return Math.min(v?v.e:99,rl?mlDist(k.ox+x,k.oz+z)-ML_FW-1:99);};  // (kept off a main line too: js/mltrack.js)
+  drawRiver(k,cx,cz);if(rl)k.type='railside';
   const inside=(x,z,m)=>x>x0+m&&x<x1-m&&z>z0+m&&z<z1-m;
   for(let i=0;i<14;i++){const x=x0+3+r()*(x1-x0-6),z=z0+3+r()*(z1-z0-6),d=e(x,z);if(d>3.6&&d<8&&inside(x,z,3))willow(k,x,z,0.9+r()*0.4);}
   for(let i=0;i<14;i++){const x=x0+4+r()*(x1-x0-8),z=z0+4+r()*(z1-z0-8);if(e(x,z)>9)tree(k,x,z,0.9+r()*0.6);}
   for(let i=0;i<50;i++){const x=x0+2+r()*(x1-x0-4),z=z0+2+r()*(z1-z0-4);if(e(x,z)>3.6)P.box(x,0.2,z,0.5,0.1,0.5,pick([0xf4f1ea,0xe8b830,0xd96aa0,0xb07ad9],r));}
   // reeds: clumps standing in the shallows along both banks
-  for(let i=0;i<70;i++){const x=x0+r()*(x1-x0),z=z0+r()*(z1-z0),v=at(x,z);if(!v||v.e>-0.8||v.e<-1.7||onRiverBridge(k.ox+x,k.oz+z)||!inside(x,z,0.5))continue;
+  for(let i=0;i<70;i++){const x=x0+r()*(x1-x0),z=z0+r()*(z1-z0),v=at(x,z);if(!v||v.e>-0.8||v.e<-1.7||onRiverBridge(k.ox+x,k.oz+z)||!inside(x,z,0.5)||(rl&&mlDist(k.ox+x,k.oz+z)<ML_FW+1))continue;
     const y=riverGround(k.ox+x,k.oz+z);if(y===null)continue;
     for(let j=0;j<4;j++){const h=0.9+r()*0.8;P.box(x+(r()-0.5)*0.9,y,z+(r()-0.5)*0.9,0.09,SEA_Y+h-y,0.09,j&1?0x6f8a3a:0x86a046);}}
   // a jetty: planks on posts out over the water from the bank, square to it
-  if(r()<0.35)for(let n=0;n<20;n++){const x=x0+8+r()*(x1-x0-16),z=z0+8+r()*(z1-z0-16),v=at(x,z);if(!v||v.e<3||v.e>4.5)continue;
+  if(r()<0.35)for(let n=0;n<20;n++){const x=x0+8+r()*(x1-x0-16),z=z0+8+r()*(z1-z0-16),v=at(x,z);if(!v||v.e<3||v.e>4.5||(rl&&mlDist(k.ox+x,k.oz+z)<ML_FW+8))continue;
     const R=v.R,i=v.i,[ax,az]=R.C[i],[bx,bz]=R.C[i+1],tl=Math.hypot(bx-ax,bz-az)||1,tx=(bx-ax)/tl,tz=(bz-az)/tl;
     let nx=-tz,nz=tx;const wx=k.ox+x,wz=k.oz+z;if((wx-ax)*nx+(wz-az)*nz>0){nx=-nx;nz=-nz;}  // (toward the water)
     if(Math.abs(nx)>Math.abs(nz)){nx=Math.sign(nx);nz=0;}else{nz=Math.sign(nz);nx=0;}  // (square to the grid, so its walkable area is exact)

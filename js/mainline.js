@@ -44,7 +44,7 @@ const ML_STATIONS=[
   {id:'bri',name:'Brightwater',at:[76,-63.5],ax:'x'},
   {id:'bsea',name:'Brightsea',at:[70,0.5],ax:'x'},
   {id:'ept',name:'East Point',at:[100,0.5],ax:'x',buf:'e'},
-  // the north (planned: docs/railway-plan.md step 6, not built yet)
+  // the north (docs/railway-plan.md step 6)
   {id:'mil',name:'Millbrook',at:[-36,-79.5],ax:'x'},
   {id:'tho',name:'Thornbury',at:[-57.5,-110],ax:'z'},
   {id:'puf',name:'Puffin Point',at:[-63,-142.5],ax:'x'},
@@ -85,7 +85,7 @@ const ML_LINKS=[
   ['elm.n','sea.s',[...arc(67,-20,2.5,180,270),...arc(90,-25,2.5,90,0)]],
   ['sea.n','bri.e',arc(90,-61,2.5,0,-90)],
   ['dun.n','bri.w',[...arc(54.5,-48.4,4,180,270),...arc(57.5,-56.4,4,90,0),...arc(64,-61,2.5,180,270)]],
-  // the north (planned)
+  // the north
   ['lin.e','mil.w',[...arc(-60,-66,2.5,90,0),[-57.5,-72],...arc(-55,-76,2.5,180,270),[-48,-78.6],[-43,-79.4]]],
   ['mil.e','kin.s',[[-30,-79.7],[-25,-81.5],[-20.5,-85.5],[-17,-89.3],[-14,-90.5],[0,-90.5],...arc(7,-93,2.5,90,0)]],
   ['mil.w','tho.s',[...arc(-43,-84.5,5,90,180),...sbend(-48,-84.5,-57.5,-96.5,'z',12),[-57.5,-96.5],[-57.5,-101]]],
@@ -105,13 +105,13 @@ const ML_LINKS=[
   // Kingsford to Brightwater: out of Kingsford's south end along a city row, past the Fernley interchange's north end
   // (the highway ends at Kingsford's edge before it), straight along row -75.5 through the crossroads at (42, -74) where a
   // town is to go (its station: middle on x = 40, platforms along x), and into Brightwater's west end
-  ['kin.s','bri.w',[...arc(12,-93,2.5,180,90),[20,-90.5],[29,-90.5],...arc(30,-86.5,4,-90,0),[34,-83],...arc(38,-79.5,4,180,90),[43,-75.5],...arc(48,-71.5,4,-90,0),[52,-69.5],...arc(56,-67.5,4,180,90)],{plan:1}],
+  ['kin.s','bri.w',[...arc(12,-93,2.5,180,90),[20,-90.5],[29,-90.5],...arc(30,-86.5,4,-90,0),[34,-83],...arc(38,-79.5,4,180,90),[43,-75.5],...arc(48,-71.5,4,-90,0),[52,-69.5],...arc(56,-67.5,4,180,90)]],
 ];
 const ML_ST={},ML={links:[],report:''};
 // what's built in the world so far (js/mltrack.js): these stations and every stretch between two of them; the street
 // through the middle of each built station is closed, and so is every city street a built line would cross at a
 // slant (ML_CLOSED: roadKeys, checked in roadOpen)
-const ML_BUILT=new Set(['gpt','pn','pw','pe','oak','sal','wha','lin','san','wcl','ash','cob','fer','kin','elm','dun','sea','bri','bsea','ept']),ML_CLOSED=new Set();
+const ML_BUILT=new Set(ML_STATIONS.map(S=>S.id)),ML_CLOSED=new Set();
 const mlLinkBuilt=L=>ML_BUILT.has(L.a.id)&&ML_BUILT.has(L.b.id)&&!L.plan;  // (plan: on the map, not built yet)
 const ML_DIR={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
 // a smooth line through control points, a point every ~1.6 m: like laneCurve, but each point's tangent is scaled to

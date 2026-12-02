@@ -103,6 +103,8 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
      usual 6 x 6 blocks round that crossroads, and its station's middle on x = 40, platforms along x.
    - Services needn't start at Pocket City: cross-country trains (Linden – Kingsford – Brightwater, round the
      north-west loop), turning back at city stations; from Pocket City you change at Linden, Kingsford or Brightwater.
-   Steps: (a) the routes on the map, checked *(done)*; (b) the track and stations, river bridges in the countryside;
-   (c) the services and timetable.
+   *(Done: the track and stations, river bridges in the countryside, the services and timetable.)* Services from the
+   terminus to North Cape, Westcliff, East Point and round the Linden and Brightwater loops; cross-country Linden –
+   Gannet Head and Brightwater – Rookhaven (every 16 min), and circle services round the north-west coast from Linden
+   and Brightwater – Kingsford – Easthope – Brightwater.
 7. **Later:** the metro.

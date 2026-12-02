@@ -23,7 +23,7 @@ const BUS_LINES=[
   {name:'4',col:0xe8892b,corners:[[4,-8],[12,-8],[12,0],[4,0]],buses:4},      // eastern: east of downtown, back along the terminus's north fence
   {name:'5',col:0x8a4fc4,corners:[[-3,-14],[2,-14],[2,-6],[-3,-6]],buses:3},  // northern: up into the far north of the city
   {name:'6',col:0x1aa6a6,corners:[[-12,2],[6,2],[6,0],[11,0],[11,4],[-12,4]],buses:5},  // seafront: round Grand Pocket Terminus, then the whole seaside road west
-  {name:'7',col:0x6b8e23,corners:[[2,-104],[14,-104],[14,-91],[2,-91]],buses:3}];  // Kingsford: round the market square and Kingsford Central
+  {name:'7',col:0x6b8e23,corners:[[2,-104],[14,-104],[14,-89],[2,-89]],buses:3}];  // Kingsford: round the market square and Kingsford Central (and over the main lines south of the station)
 const BUS_STOP_S=43.5,BUS_DWELL=7,BUS_V=8;  // where on a street a bus stops (its middle, m from the junction), seconds at a stop, cruising speed
 const BUS_STOPS=[],BUS_STOPS_BY_KEY=new Map(),BUSES=[];
 const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Street','Mill Lane','Union Square','Park Avenue','Station Road','High Street',
