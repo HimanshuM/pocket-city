@@ -155,7 +155,7 @@ function setupTrains(){
   for(const sv of TR_LINES){if(!sv.on)continue;const h=sv.head,[A,B]=sv.legs,md=x=>((x%h)+h)%h;
     if(!sv.circ){sv.dwell=md(sv.offB-sv.off-A.dur);sv.cyc=A.dur+sv.dwell+B.dur;sv.P=sv.cyc+md(sv.off-sv.offB-B.dur);sv.N=Math.round(sv.P/h);}
     for(let i=0;i<sv.N;i++)TRAINS.push({sv,off:sv.off+i*h,cars:null,G:null,s:0,tau:0,stop:null,vis:false});}
-  setupTrainBoards();}
+  setupTrainBoards();setupPlatformBoards();}
 // a service's trains at time t (its offset taken off): for each, its leg and time into it
 function trSvAt(sv,t,out){out.length=0;const o=sv.legs[0],b=sv.legs[1];
   for(let i=0;i<sv.N;i++){const c=((t-i*sv.head)%sv.P+sv.P)%sv.P;
@@ -224,7 +224,7 @@ let TRC=null,TRL=0;
 function trClock(){const n=sailNow();if(TRC===null){TRC=TRL=n;}let d=n-TRL;if(d<-720)d+=1440;TRC+=d;TRL=n;return TRC;}
 function updateTrains(F){
   if(!TRAINS.length)return;const now=trClock(),wall=sailNow(),cx=camera.position.x,cz=camera.position.z;
-  updateTrainBoards(now,wall);
+  updateTrainBoards(now,wall);updatePlatformBoards(now,wall);let nb=0;
   for(const t of TRAINS){trainState(t,now,wall);const G=t.G;
     trAt(G,t.s,_ta);trAt(G,t.s-TR_LEN,_tb);
     const vis=Math.min(Math.hypot(_ta[0]-cx,_ta[1]-cz),Math.hypot(_tb[0]-cx,_tb[1]-cz),Math.hypot((_ta[0]+_tb[0])/2-cx,(_ta[1]+_tb[1])/2-cz))<1000||(ride&&ride.t===t);  // (the one you're on always)
@@ -235,9 +235,10 @@ function updateTrains(F){
       const f=t.s-i*(TR_CAR+TR_GAP);trAt(G,f-3,_ta);trAt(G,f-TR_CAR+3,_tb);
       const dx=_ta[0]-_tb[0],dz=_ta[1]-_tb[1];g.position.set((_ta[0]+_tb[0])/2,(trY(..._ta)+trY(..._tb))/2,(_ta[1]+_tb[1])/2);
       g.rotation.y=Math.atan2(-dx,-dz)+(pi===TR_CARS-1?Math.PI:0)+(back?Math.PI:0);
-      if(pi===0||pi===TR_CARS-1){const lg=TR_GEO[(pi===0)!==back?'front':'rear'][1];if(g.children[1].geometry!==lg)g.children[1].geometry=lg;}}  // (white lights at the front, red at the back)
+      if(pi===0||pi===TR_CARS-1){const lg=TR_GEO[(pi===0)!==back?'front':'rear'][1];if(g.children[1].geometry!==lg)g.children[1].geometry=lg;}  // (white lights at the front, red at the back)
+      if(Math.hypot(g.position.x-cx,g.position.z-cz)<400)nb=trRouteBoards(g,pi===0||pi===TR_CARS-1,trRow(trLabel(t)),nb);}
     t.vis=vis;}
-  updateXings(now);trainPush();}
+  trRouteBoardsDone(nb);updateXings(now);trainPush();}
 // you on foot don't stand inside a train: pushed out sideways from any car you're in
 function trainPush(){const p=player;if(p.car||p.inside||p.deck||p.train)return;
   for(const t of TRAINS){if(!t.vis)continue;for(const g of t.cars){const h=g.rotation.y,fx=-Math.sin(h),fz=-Math.cos(h),dx=p.x-g.position.x,dz=p.z-g.position.z;
@@ -379,21 +380,84 @@ const TR_BOARDS=[];
 function setupTrainBoards(){for(const F of ML.frames){const h=F.L.hall;if(!h)continue;const [x,z]=F.W(-3,h*(ML_HALL.V0+0.62));
   const cv=document.createElement('canvas');cv.width=512;cv.height=144;const tex=new THREE.CanvasTexture(cv),m=new THREE.Mesh(new THREE.PlaneGeometry(12,3.375),new THREE.MeshBasicMaterial({map:tex}));
   m.position.set(x,8.7,z);m.rotation.y=Math.atan2(F.n[0]*h,F.n[1]*h);m.visible=false;scene.add(m);TR_BOARDS.push({F,m,cv,tex,t:0});}}
-// the next n departures from station `id` (now: trClock, wall: the time of day): [time, where to, platform, standing
-// there now]. Platforms are numbered across from the hall's side (a big station: 1, 2 that side, 3, 4 the other)
-function trDepartures(id,now,wall,n){const out=[],F=ML.frames.find(f=>f.S.id===id),q=[0,0],side=F.L.hall||1;
-  for(const t of TRAINS){const sv=t.sv,[A,B]=sv.legs,c=((now-t.off)%sv.P+sv.P)%sv.P;
-    for(const [G,g0] of sv.circ?[[A,0]]:[[A,0],[B,A.dur+sv.dwell]])for(const st of G.stops){if(st.id!==id)continue;
-      if(st.pf===undefined){trAt(G,st.s,q);const v=F.UV(q[0],q[1])[1]*side,o=Math.abs(v)>(ML_P2+ML_P1)/2;st.pf=F.L.po.length>1?(v>0?(o?1:2):(o?4:3)):(v>0?1:2);}
-      const dep=g0+st.td,last=G.ids[G.ids.length-1];
-      out.push([wall+((dep-c)%sv.P+sv.P)%sv.P,last==='gpt'?'Pocket City':ML_ST[last].name,st.pf,c>=g0+st.ta&&c<dep]);}}
-  return out.sort((a,b)=>a[0]-b[0]).slice(0,n);}
+// a platform's number at a station, from a point on its track: numbered across from the hall's side (a big station:
+// 1, 2 that side, 3, 4 the other; else 1 on +v, 2 on -v)
+function trPlatOf(F,x,z){const v=F.UV(x,z)[1]*(F.L.hall||1);if(F.L.po.length>1){const o=Math.abs(v)>(ML_P2+ML_P1)/2;return v>0?(o?1:2):(o?4:3);}return v>0?1:2;}
+const trName=id=>id==='gpt'?'Pocket City':ML_ST[id].name;
+// the next n departures from station `id` (now: trClock, wall: the time of day), soonest first: {t (time of day), dest,
+// pf (platform), on (standing there now), via (the stops after it)}: from stops on the way, and trains starting a leg
+function trDepartures(id,now,wall,n){const out=[],F=ML.frames.find(f=>f.S.id===id),q=[0,0];
+  for(const t of TRAINS){const sv=t.sv,[A,B]=sv.legs,c=((now-t.off)%sv.P+sv.P)%sv.P,md=x=>((x%sv.P)+sv.P)%sv.P;
+    // each leg: when it starts in the train's cycle, and when the train got to where it starts (the last leg's end)
+    for(const [G,g0,arr] of sv.circ?[[A,0,-sv.dwell]]:[[A,0,A.dur+sv.dwell+B.dur-sv.P],[B,A.dur+sv.dwell,A.dur]]){
+      const last=G.ids[G.ids.length-1],via=k=>G.stops.slice(k).map(st=>trName(st.id)).concat([trName(last)]);
+      if(G.ids[0]===id){if(G.pf===undefined){trAt(G,TR_LEN,q);G.pf=trPlatOf(F,q[0],q[1]);}
+        const on=md(c-arr)<md(g0-arr);out.push({t:wall+md(g0-c),dest:trName(last),pf:G.pf,on,via:via(0)});}
+      G.stops.forEach((st,k)=>{if(st.id!==id)return;
+        if(st.pf===undefined){trAt(G,st.s,q);st.pf=trPlatOf(F,q[0],q[1]);}
+        const dep=g0+st.td;out.push({t:wall+md(dep-c),dest:trName(last),pf:st.pf,on:c>=g0+st.ta&&c<dep,via:via(k+1)});});}}
+  return out.sort((a,b)=>a.t-b.t).slice(0,n);}
 function updateTrainBoards(now,wall){for(const B of TR_BOARDS){const d=Math.hypot(camera.position.x-B.m.position.x,camera.position.z-B.m.position.z);B.m.visible=d<250;
   if(!B.m.visible||performance.now()/1000<B.t)continue;B.t=performance.now()/1000+1;
   const c=B.cv.getContext('2d'),W=B.cv.width,H=B.cv.height,rows=trDepartures(B.F.S.id,now,wall,6);
   c.fillStyle='#14161b';c.fillRect(0,0,W,H);c.textBaseline='top';c.fillStyle='#ffd46b';c.font='bold 17px monospace';c.fillText('DEPARTURES',14,7);
   c.textAlign='right';c.fillText(clockStr(wall),W-14,7);c.textAlign='left';
   c.font='11px monospace';c.fillStyle='#8a8f99';c.fillText('TIME   DESTINATION        PLATFORM',14,30);
-  c.font='14px monospace';rows.forEach(([t,dest,pf,on],i)=>{c.fillStyle=on?'#7dff9a':'#fff1d0';
+  c.font='14px monospace';rows.forEach(({t,dest,pf,on},i)=>{c.fillStyle=on?'#7dff9a':'#fff1d0';
     c.fillText(clockStr(t)+'  '+dest.padEnd(18).slice(0,18)+' '+String(pf).padEnd(3)+(on?' BOARDING':''),14,46+i*16);});
   B.tex.needsUpdate=true;}}
+
+/* ---- the route boards on the trains: From - To, on both sides of every car and over each cab's windscreen. Each label is
+   a row of one shared canvas (TRB), each board an instance of one mesh showing its row: one draw call for them all ---- */
+const TRB={rows:51,rh:40,map:new Map(),n:0,cv:null,tex:null,mesh:null,row:null,M:[]};
+function trBoardInit(){const cv=document.createElement('canvas');cv.width=512;cv.height=2048;TRB.cv=cv;
+  const tex=TRB.tex=new THREE.CanvasTexture(cv),mat=new THREE.MeshBasicMaterial({map:tex}),f=TRB.rh/2048;
+  // (the row's slice of the canvas: canvas rows run down from the top, uv.y up from the bottom)
+  mat.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float trRow;')
+    .replace('#include <uv_vertex>','#include <uv_vertex>\nvUv.y=1.0-(trRow+1.0-uv.y)*'+f.toFixed(6)+';');};
+  const geo=new THREE.PlaneGeometry(1,1),N=600;TRB.row=new THREE.InstancedBufferAttribute(new Float32Array(N),1);geo.setAttribute('trRow',TRB.row);
+  const m=TRB.mesh=new THREE.InstancedMesh(geo,mat,N);m.count=0;m.frustumCulled=false;scene.add(m);
+  // where they are on a car (facing -z, its floor at 0): each side above the windows, and over the windscreen (cabs)
+  const L=(x,y,z,ry,w,h)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ry,0)),new THREE.Vector3(w,h,1));
+  TRB.M=[L(1.49,3.55,0,Math.PI/2,3.2,0.25),L(-1.49,3.55,0,-Math.PI/2,3.2,0.25),L(0,3.45,-TR_CAR/2+1.24,Math.PI,2.2,0.172)];}
+// a label's row (drawn the first time it's needed; when they run out, all over again)
+function trRow(label){if(!TRB.cv)trBoardInit();let r=TRB.map.get(label);if(r!==undefined)return r;
+  if(TRB.n>=TRB.rows){TRB.map.clear();TRB.n=0;}r=TRB.n++;TRB.map.set(label,r);
+  const c=TRB.cv.getContext('2d'),y=r*TRB.rh;c.fillStyle='#111214';c.fillRect(0,y,512,TRB.rh);c.fillStyle='#ffb21e';
+  let fs=26;c.font='bold '+fs+'px monospace';while(c.measureText(label).width>496&&fs>12){fs--;c.font='bold '+fs+'px monospace';}
+  c.textAlign='center';c.textBaseline='middle';c.fillText(label,256,y+TRB.rh/2+1);TRB.tex.needsUpdate=true;return r;}
+// what a train's boards say: where this trip began and where it's for (round a loop from the terminus: out to `to`,
+// then back from it; a circle service: round from where it starts)
+function trLabel(t){const sv=t.sv,G=t.G,end=t.tau>=G.dur;
+  if(sv.circ)return trName(G.ids[0])+' circle via '+trName(sv.hold);
+  const loop=sv.path[0]===sv.path[sv.path.length-1],from=loop&&!t.ahead.includes(sv.to)?sv.to:end?G.ids[G.ids.length-1]:G.ids[0];
+  return trName(from)+' - '+trName(t.dest);}
+const _trm=new THREE.Matrix4();
+function trRouteBoards(g,cab,row,n){const m=TRB.mesh;g.updateMatrix();
+  for(let k=0;k<(cab?3:2);k++){if(n>=m.instanceMatrix.count)break;_trm.multiplyMatrices(g.matrix,TRB.M[k]);m.setMatrixAt(n,_trm);TRB.row.setX(n,row);n++;}
+  return n;}
+function trRouteBoardsDone(n){const m=TRB.mesh;if(!m)return;m.count=n;m.instanceMatrix.needsUpdate=true;TRB.row.needsUpdate=true;}
+
+/* ---- the next-train displays over every platform (city stations): hanging under the canopy, the same both ways along the
+   platform: its number, the time, the next train's time (or NOW while it stands there), where it's for and where it calls.
+   A canvas each, made the first time you're near, redrawn every second while you are ---- */
+const PF_BOARDS=[],PF_U=-22,PF_Y=ML_PH+2.75;
+function pfBoardGeo(w,h,d){const g=new THREE.BufferGeometry(),x=w/2,y=h/2;  // (two faces back to back, each reading the right way)
+  g.setAttribute('position',new THREE.Float32BufferAttribute([-x,-y,d,x,-y,d,x,y,d,-x,y,d, x,-y,-d,-x,-y,-d,-x,y,-d,x,y,-d],3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1, 0,0,1,0,1,1,0,1],2));g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);return g;}
+function setupPlatformBoards(){const geo=pfBoardGeo(2.6,0.65,0.05);
+  for(const F of ML.frames)for(const s of [-1,1])for(const pf of F.L.pf){const d=Math.sign(pf.b-pf.e),[tx,tz]=F.W(0,s*(pf.e-1.6*d)),[x,z]=F.W(PF_U,s*(pf.e+pf.b)/2);
+    const m=new THREE.Mesh(geo,null);m.position.set(x,PF_Y,z);m.rotation.y=Math.atan2(F.a[0],F.a[1]);m.visible=false;scene.add(m);
+    PF_BOARDS.push({F,pf:trPlatOf(F,tx,tz),m,cv:null,tex:null,t:0});}}
+function updatePlatformBoards(now,wall){const cx=camera.position.x,cz=camera.position.z,T=performance.now()/1000;
+  for(const B of PF_BOARDS){B.m.visible=Math.abs(B.m.position.x-cx)<160&&Math.abs(B.m.position.z-cz)<160;if(!B.m.visible||T<B.t)continue;B.t=T+1;
+    if(!B.cv){B.cv=document.createElement('canvas');B.cv.width=512;B.cv.height=128;B.tex=new THREE.CanvasTexture(B.cv);B.m.material=new THREE.MeshBasicMaterial({map:B.tex});}
+    const c=B.cv.getContext('2d'),d=trDepartures(B.F.S.id,now,wall,10).filter(x=>x.pf===B.pf),n=d[0];
+    c.fillStyle='#101114';c.fillRect(0,0,512,128);c.textBaseline='top';c.font='bold 18px monospace';c.fillStyle='#ffb21e';
+    c.fillText('PLATFORM '+B.pf,12,8);c.textAlign='right';c.fillText(clockStr(wall),500,8);c.textAlign='left';
+    if(!n){c.font='bold 30px monospace';c.fillText('No trains',12,44);}
+    else{c.font='bold 32px monospace';c.fillStyle=n.on?'#7dff9a':'#ffd46b';c.fillText((n.on?'NOW  ':clockStr(n.t)+'  ')+n.dest,12,38);
+      let fs=17,via='Calling at '+n.via.join(', ');c.font=fs+'px monospace';while(c.measureText(via).width>488&&fs>11){fs--;c.font=fs+'px monospace';}
+      c.fillStyle='#e8dcc0';c.fillText(c.measureText(via).width>488?via.slice(0,Math.floor(488/c.measureText('M').width)-1)+'…':via,12,84);
+      if(d[1]){c.font='14px monospace';c.fillStyle='#9a8f78';c.fillText('Then '+clockStr(d[1].t)+' '+d[1].dest,12,108);}}
+    B.tex.needsUpdate=true;}}
