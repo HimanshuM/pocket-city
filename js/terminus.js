@@ -188,7 +188,6 @@ function terminusBlock(k){
   GPT_TR.forEach((x,i)=>{buffers(x,GPT_PS-2.2);
     const pts=[];for(let z=GPT_PS-2;z>=GPT_APZ-0.01;z-=2)pts.push([gptTrackX(i,z),z]);track(pts);});
   // the approach to the street, and crossovers between each pair
-  GPT_AP.forEach(x=>track(line(x,GPT_APZ,x,6.2)));
   for(const [p,q] of [[0,1],[2,3],[4,5]]){track(line(GPT_AP[p],34,GPT_AP[q],14));track(line(GPT_AP[q],34,GPT_AP[p],14));}
   for(const p of [1,3])track(line(GPT_AP[p],52,GPT_AP[p+1],36));
 

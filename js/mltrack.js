@@ -1,0 +1,191 @@
+/* ---------- the main lines in the world: track, level crossings, stations (docs/railway-plan.md) ---------- */
+// Builds what's in ML_BUILT (js/mainline.js): those stations and every stretch between two of them. Everything is on
+// the ground. Each line is a pair of tracks ML_G either side of its middle (the terminus's three lines leave side by
+// side: a link's `o`); a station has four, the two through tracks in line with the stretches and the two platform
+// tracks out at ML_PO, easing in to join them over its throats. At a station end with nothing built beyond, buffers.
+// Every track is a line of world points (ML_TRK); ML_TB maps each block to the pieces of track near it, for
+// mlDist (how far a point is from the nearest track). Through a block the track lies on a gravel bed at ground level
+// (the block's raised lot is cut away round it: mlLot, or riverCover in a river block), with a kerb along the edge
+// of the bed and a fence beyond it (solid), so you can only get onto the line at a level crossing. Where a track
+// crosses a street (ML_XING: one per street, all the tracks there), its rails lie flush in the road on a rubber
+// panel, with a barrier post on each side for the traffic coming up to it (booms up: there are no trains yet), and
+// lights. Over a river, a low girder bridge. A block a line runs through is `railside` (railCity: buildings in
+// strips along the streets, clear of the line), with no pedestrians, street-side cars or bus stops.
+// Stations in the city (two blocks long, on the closed street between them: ML_CLOSED): a side platform for each
+// platform track with a canopy, benches, lamps and name boards, and on each side a station building on the old
+// street, with steps up inside to the platform's level.
+const ML_G=1.9,ML_PO=6.5;                          // half the gap between a line's two tracks; a station's platform tracks
+const ML_PE=8.1,ML_PB=12.6,ML_PH=0.95,ML_PL=72;    // its platforms: edge and back (from the middle), top, half length
+const ML_CW=2.7,ML_EW=3.8,ML_FW=4.2;               // round a track: its gravel, the kerb at the bed's edge, the fence
+const ML_RT=0.24,ML_RX=0.04;                       // the rails' top on the bed, and flush in a street
+const ML_TRK=[],ML_TB=new Map(),ML_XING=[],ML_BUF=[],ML_STB=new Map();
+const mlRail=(cx,cz)=>ML_TB.has(cx+','+cz);
+// a station's frame: u along its platforms, v across; W(u, v) -> world, UV(x, z) -> [u, v]
+function mlFrame(S){const [mx,mz]=mlMid(S),a=S.ax==='x'?[1,0]:[0,1],n=[-a[1],a[0]],H=(S.plat||ML_PLAT)+(S.thr||ML_THROAT);
+  return {S,mx,mz,a,n,H,W:(u,v)=>[mx+a[0]*u+n[0]*v,mz+a[1]*u+n[1]*v],UV:(x,z)=>[(x-mx)*a[0]+(z-mz)*a[1],(x-mx)*n[0]+(z-mz)*n[1]]};}
+function mlAddTrack(P){const ti=ML_TRK.length;ML_TRK.push(P);
+  for(let i=0;i<P.length-1;i++){const [x0,z0]=P[i],[x1,z1]=P[i+1],m=8;
+    for(let bx=Math.floor((Math.min(x0,x1)-m)/CH);bx<=Math.floor((Math.max(x0,x1)+m)/CH);bx++)
+      for(let bz=Math.floor((Math.min(z0,z1)-m)/CH);bz<=Math.floor((Math.max(z0,z1)+m)/CH);bz++){const key=bx+','+bz;
+        if(!ML_TB.has(key))ML_TB.set(key,[]);ML_TB.get(key).push([x0,z0,x1,z1,ti]);}}}
+// at boot (setupMainLines): every built track, the level crossings and the dead ends
+function mlTrackSetup(){
+  ML.frames=ML_STATIONS.filter(S=>ML_BUILT.has(S.id)&&!S.buf).map(mlFrame);
+  for(const L of ML.links){if(!mlLinkBuilt(L))continue;
+    const C=L.C,N=lineNormals(C),off=i=>!L.o?0:L.oe?L.o*(1-smooth(L.oe[0],L.oe[1],L.A[i])):L.o;
+    const T=C.map((p,i)=>[p[0]+N[i][0]*off(i),p[1]+N[i][1]*off(i)]),NT=lineNormals(T);
+    for(const g of [-ML_G,ML_G])mlAddTrack(T.map((p,i)=>[p[0]+NT[i][0]*g,p[1]+NT[i][1]*g]));}
+  for(const F of ML.frames){const {S,H,W}=F,T=S.thr||ML_THROAT,P0=S.plat||ML_PLAT;
+    const po=u=>{const t=(Math.abs(u)-P0)/T;return t<=0?ML_PO:t>=1?ML_G:ML_G+(ML_PO-ML_G)*(0.5+0.5*Math.cos(Math.PI*t));};
+    for(const s of [-1,1]){const th=[],pl=[];for(let u=-H;u<=H+0.01;u+=2){th.push(W(u,s*ML_G));pl.push(W(u,s*po(u)));}mlAddTrack(th);mlAddTrack(pl);}
+    // the station's own ground: platforms, buildings, the forecourts on the old street
+    for(let u=-H;u<=H;u+=8)for(let v=-34;v<=34;v+=8){const [x,z]=W(u,v),key=Math.floor(x/CH)+','+Math.floor(z/CH);
+      if(Math.abs(u)<=ML_PL+8||Math.abs(v)<=14){if(!ML_STB.has(key))ML_STB.set(key,[]);if(!ML_STB.get(key).includes(F))ML_STB.get(key).push(F);}}
+    // buffers where nothing is built beyond an end
+    for(const e of S.ax==='x'?['w','e']:['n','s'])if(!(S.ends[e]||[]).some(mlLinkBuilt)){const sg=e==='e'||e==='s'?1:-1;
+      for(const v of [-ML_G,ML_G])ML_BUF.push([...W(sg*(H-1),v),F.a[0]*sg,F.a[1]*sg]);}}
+  // level crossings: every street a track crosses (where the street is there), one crossing for all its tracks
+  const X=new Map();
+  ML_TRK.forEach((P,ti)=>{for(let i=0;i<P.length-1;i++){const [ax,az]=P[i],[bx,bz]=P[i+1];
+    for(const [p0,p1,q0,q1,vert] of [[ax,bx,az,bz,true],[az,bz,ax,bx,false]]){const k0=Math.floor(p0/CH),k1=Math.floor(p1/CH);if(k0===k1)continue;
+      const line=Math.max(k0,k1),t=(line*CH-p0)/(p1-p0),q=q0+(q1-q0)*t,n=Math.floor(q/CH),node=vert?[line,n]:[n,line],d=vert?[0,1]:[1,0];
+      if(!roadLand(node,d)||!roadOpen(node,d))continue;
+      const key=roadKey(node,d),l=Math.hypot(bx-ax,bz-az),tr=[vert?line*CH:q,vert?q:line*CH,(bx-ax)/l,(bz-az)/l];
+      if(!X.has(key))X.set(key,{st:vert?'z':'x',at:line*CH,tr:[]});X.get(key).tr.push(tr);}}});
+  for(const c of X.values()){const al=c.tr.map(t=>c.st==='x'?t[0]:t[1]);c.lo=Math.min(...al);c.hi=Math.max(...al);ML_XING.push(c);}
+}
+// how far (x, z) is from the nearest track (leaving out track `skip`): 99 when none is near
+function mlDist(x,z,skip){const L=ML_TB.get(Math.floor(x/CH)+','+Math.floor(z/CH));let best=99;if(!L)return best;
+  for(const [x0,z0,x1,z1,ti] of L){if(ti===skip)continue;const dx=x1-x0,dz=z1-z0,t=clamp(((x-x0)*dx+(z-z0)*dz)/(dx*dx+dz*dz||1),0,1),d=Math.hypot(x-x0-dx*t,z-z0-dz*t);if(d<best)best=d;}
+  return best;}
+// how far (x, z) is inside a block from the edge of a street that's there (< 0: in the street)
+function mlRoadD(x,z){let d=99;const X=Math.round(x/CH),Z=Math.round(z/CH),dx=Math.abs(x-X*CH),dz=Math.abs(z-Z*CH);
+  if(dx<20){const n=[X,Math.floor(z/CH)];if(roadLand(n,[0,1])&&roadOpen(n,[0,1]))d=Math.min(d,dx-ROADW);}
+  if(dz<20){const n=[Math.floor(x/CH),Z];if(roadLand(n,[1,0])&&roadOpen(n,[1,0]))d=Math.min(d,dz-ROADW);}
+  return d;}
+// the rails' top: flush in a street, rising to the bed over the first 3 m off it (in the terminus, to its higher bed)
+function mlRailTop(x,z){const d=mlRoadD(x,z);if(d<=0)return ML_RX;
+  return gptAt(Math.floor(x/CH),Math.floor(z/CH))?ML_RX+(GPT_BED+0.37-ML_RX)*clamp(d/2,0,1):ML_RX+(ML_RT-ML_RX)*smooth(0,3,d);}
+// in a station's ground (its platforms and buildings, and the forecourts on the old street)
+function mlInStation(x,z,m=0){for(const F of ML_STB.get(Math.floor(x/CH)+','+Math.floor(z/CH))||[]){const [u,v]=F.UV(x,z),au=Math.abs(u),av=Math.abs(v);
+  if((au<ML_PL+2+m&&av<ML_PB+1+m)||(au<9+m&&av<36))return true;}return false;}
+// the ground on the bed (or the bridge's deck); null elsewhere (groundY, js/world.js)
+function mlGround(x,z){if(gptAt(Math.floor(x/CH),Math.floor(z/CH)))return null;const d=mlDist(x,z);if(d>=ML_EW||mlRoadD(x,z)<=0)return null;
+  if(d<ML_CW)return 0.03;const v=riverAt(x,z);return v&&v.e<1.5?0.03:null;}
+// is (x, z) cut out of the lot for the line (river blocks: riverCover, riverCurbs, the railings along the wall)
+const mlCut=(x,z,m=0)=>mlRail(Math.floor(x/CH),Math.floor(z/CH))&&!gptAt(Math.floor(x/CH),Math.floor(z/CH))&&mlDist(x,z)<(m||ML_CW+0.5);
+// can a building go here (a rectangle round (x, z), half sizes hx, hz, m to spare)
+function mlClear(x,z,hx,hz,m){for(const [a,b] of [[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]]){const px=x+a*hx,pz=z+b*hz;
+  if(mlDist(px,pz)<ML_FW+m||mlInStation(px,pz,m))return false;}return true;}
+
+/* the lot of a block a line runs through: in 1 m rows, only the cells clear of the bed (the kerb along the bed's
+   edge hides their stepped edge), then the kerbs round it, broken where the line comes through */
+function mlLot(k,cx,cz){const {P}=k,c=pwCover(cx,cz)||[-LOT,LOT,-LOT,LOT],[x0,x1,z0,z1]=c,cut=(x,z)=>mlDist(k.ox+x,k.oz+z)<ML_CW+0.5;
+  for(let z=z0;z<z1-0.01;z+=1){const z2=Math.min(z1,z+1);let a=null;
+    for(let x=x0;x<=x1;x+=1){const x2=Math.min(x1,x+1),open=x<x1-0.01&&!cut((x+x2)/2,(z+z2)/2);
+      if(open&&a===null)a=x;if(!open&&a!==null){P.box((a+x)/2,0,(z+z2)/2,x-a,0.2,z2-z,0xb9b2a5);a=null;}}}
+  for(const [ax,o] of [[1,LOT-0.15],[1,-LOT+0.15],[0,LOT-0.15],[0,-LOT+0.15]]){if(Math.abs(ax?(o>0?z1:z0):(o>0?x1:x0))>LOT)continue;let a=null;
+    for(let t=-LOT;t<=LOT+0.01;t+=1){const x=ax?t:o,z=ax?o:t,on=t<LOT&&mlDist(k.ox+x,k.oz+z)>ML_EW;
+      if(on&&a===null)a=t;if(!on&&a!==null){const m=(a+t)/2,l=t-a;if(ax)P.box(m,0,o,l,0.24,0.3,0x8f897e);else P.box(o,0,m,0.3,0.24,l,0x8f897e);a=null;}}}}
+// a city block the line runs through: buildings in strips along the streets wherever they're clear of it
+function railCity(k,cx,cz){k.type='railside';
+  cityStrips(k,cx,cz,(px,pz,hx,hz)=>mlClear(k.ox+px,k.oz+pz,hx,hz,2.5));
+  for(let i=0;i<6;i++){const x=(k.r()-0.5)*60,z=(k.r()-0.5)*60;if(mlClear(k.ox+x,k.oz+z,2,2,1.5)&&!k.boxes.some(b=>k.ox+x>b[0]-2&&k.ox+x<b[2]+2&&k.oz+z>b[1]-2&&k.oz+z<b[3]+2))tree(k,x,z,0.9);}}
+
+/* drawing a block's share of the line */
+function mlDraw(k,cx,cz){
+  const L=ML_TB.get(cx+','+cz);if(!L)return;const {P}=k,X0=cx*CH,Z0=cz*CH,mine=(x,z)=>x>=X0&&x<X0+CH&&z>=Z0&&z<Z0+CH,gpt=gptAt(cx,cz);
+  const GRAVEL=0x8c857a,SLEEPER=0x5a4a3a,RAIL=0x9aa1aa,KERB=0xb9b2a5,FENCE=0x5d646c;
+  const wet=(x,z)=>{const v=riverAt(x,z);return v&&v.e<1.5;};
+  const tis=[...new Set(L.map(s=>s[4]))];
+  for(const ti of tis){const W=ML_TRK[ti],own0=i=>mine((W[i][0]+W[i+1][0])/2,(W[i][1]+W[i+1][1])/2);
+    let i0=W.length,i1=-1;for(let i=0;i<W.length-1;i++)if(own0(i)){i0=Math.min(i0,i);i1=Math.max(i1,i);}
+    if(i1<0)continue;const lo=Math.max(0,i0-1),hi=Math.min(W.length-1,i1+2),Wp=W.slice(lo,hi+1);
+    const C=Wp.map(([x,z])=>[x-k.ox,z-k.oz,mlRailTop(x,z)]),N=lineNormals(C),own=i=>own0(lo+i);
+    const mid=(i,o)=>[k.ox+(C[i][0]+C[i+1][0])/2+(N[i][0]+N[i+1][0])/2*o,k.oz+(C[i][1]+C[i+1][1])/2+(N[i][1]+N[i+1][1])/2*o];
+    const bed=i=>{const [x,z]=mid(i,0);return !gpt&&mlRoadD(x,z)>0;};
+    // the gravel, and over a river the bridge's deck under it
+    lineStrip(P,C,N,-ML_CW,ML_CW,()=>0,()=>0.03,GRAVEL,i=>own(i)&&bed(i));
+    lineStrip(P,C,N,-ML_FW-0.3,ML_FW+0.3,()=>-0.75,()=>0,0x8a867d,i=>own(i)&&bed(i)&&wet(...mid(i,0)),()=>true);
+    // sleepers and rails
+    alongLine(C,1.6,0.8,(x,z,y,tx,tz)=>{if(y>0.15)oBox(P,x,z,tx,tz,0.13,1.2,y-0.15,y-0.07,SLEEPER);},own);
+    for(const g of [-0.72,0.72])lineStrip(P,C,N,g-0.04,g+0.04,y=>y-0.12,y=>y,RAIL,own);
+    // each side: the kerb at the bed's edge, the fence (or over a river the girder), where no other track is
+    for(const s of [-1,1]){const free=(i,o)=>{const [x,z]=mid(i,s*o);return mlDist(x,z,ti)>ML_EW+0.2;};
+      const o0=s<0?-ML_EW:ML_CW-0.1,o1=s<0?-ML_CW+0.1:ML_EW;
+      lineStrip(P,C,N,o0,o1,()=>0,()=>0.21,KERB,i=>own(i)&&bed(i)&&free(i,3.2)&&!wet(...mid(i,s*3.2)));
+      const fon=i=>own(i)&&free(i,ML_FW)&&!mlInStation(...mid(i,s*ML_FW))&&!gpt&&mlRoadD(...mid(i,s*ML_FW))>0.6,
+        g0=s<0?-ML_FW-0.05:ML_FW-0.05,g1=g0+0.1;
+      const river=i=>wet(...mid(i,s*ML_FW));
+      lineStrip(P,C,N,g0,g1,()=>0.85,()=>0.95,FENCE,i=>fon(i)&&!river(i));lineStrip(P,C,N,g0,g1,()=>1.65,()=>1.75,FENCE,i=>fon(i)&&!river(i));
+      lineStrip(P,C,N,g0-0.15,g1+0.15,()=>0,()=>1.15,0x55606a,i=>fon(i)&&river(i));
+      const F=offsetLine(C,N,s*ML_FW);
+      alongLine(F,2.4,1.2,(x,z,y,tx,tz)=>{if(!wet(k.ox+x,k.oz+z))P.box(x,0,z,0.1,1.85,0.1,FENCE);},fon);
+      for(let i=0;i<C.length-1;i++)if(fon(i)){const a=F[i],b=F[i+1];k.boxes.push([k.ox+Math.min(a[0],b[0])-0.15,k.oz+Math.min(a[1],b[1])-0.15,k.ox+Math.max(a[0],b[0])+0.15,k.oz+Math.max(a[1],b[1])+0.15,1.9,-1]);}}
+    // the minimap
+    let run=null;for(let i=0;i<C.length-1;i++){if(!own(i)){run=null;continue;}if(!run){run=[[Wp[i][0],Wp[i][1]]];k.rails.push(run);}run.push([Wp[i+1][0],Wp[i+1][1]]);}}
+  for(const c of ML_XING)mlXing(k,c,mine);
+  for(const [x,z,dx,dz] of ML_BUF)if(mine(x,z)){P.box(x-k.ox,0,z-k.oz,2.6,0.9,0.6,0x5a5f68);P.box(x-k.ox+dx*0.3,0.55,z-k.oz+dz*0.3,2,0.35,0.3,0xc0392b);solid(k,x-k.ox,z-k.oz,1.3,1.3,1.2);}
+  for(const F of ML_STB.get(cx+','+cz)||[])mlStation(k,F,mine);
+}
+// a level crossing: the rubber panels in the road, and on each side of the line a post with lights and a crossbuck
+// at each kerb, the one on traffic's right (as it comes up to the line) with the barrier, raised
+function mlXing(k,c,mine){const {P}=k,S=(al,ac)=>c.st==='x'?[al,c.at+ac]:[c.at+ac,al];
+  for(const [x,z,tx,tz] of c.tr)if(mine(x,z)){const cs=Math.abs(c.st==='x'?tz:tx)||1;oBox(P,x-k.ox,z-k.oz,tx,tz,(ROADW+0.2)/cs,1.3,-0.01,0.025,0x3c3c3e);}
+  for(const [al,ac,dir] of [[c.lo-ML_FW-1.2,ROADW+0.9,1],[c.lo-ML_FW-1.2,-ROADW-0.9,1],[c.hi+ML_FW+1.2,ROADW+0.9,-1],[c.hi+ML_FW+1.2,-ROADW-0.9,-1]]){
+    const [x,z]=S(al,ac);if(!mine(x,z))continue;const lx=x-k.ox,lz=z-k.oz,f=c.st==='x'?[-dir,0]:[0,-dir],acr=c.st==='x'?[0,1]:[1,0];
+    const boom=(c.st==='x'?ac*-dir:ac*dir)<0;  // (traffic drives on the right: the post on its right gets the barrier)
+    P.box(lx,0.2,lz,0.18,3.4,0.18,0x30343a);solid(k,lx,lz,0.2,0.2,3.6);
+    P.box(lx+f[0]*0.12,2.2,lz+f[1]*0.12,f[0]?0.08:1.3,0.5,f[0]?1.3:0.08,0x1d1f22);  // the lights' backboard, facing the traffic
+    for(const s of [-0.38,0.38])P.box(lx+f[0]*0.18+acr[0]*s,2.3,lz+f[1]*0.18+acr[1]*s,f[0]?0.06:0.26,0.26,f[0]?0.26:0.06,0x6e1d1d);
+    for(const s of [-1,1])beam(P,[lx+acr[0]*0.55*s+f[0]*0.1,2.75,lz+acr[1]*0.55*s+f[1]*0.1],[lx-acr[0]*0.55*s+f[0]*0.1,3.65,lz-acr[1]*0.55*s+f[1]*0.1],0.16,0xf2f2ee);  // the crossbuck
+    if(boom){const bx=lx-acr[0]*0.5*Math.sign(ac),bz=lz-acr[1]*0.5*Math.sign(ac);P.box(bx,0.2,bz,0.5,1.1,0.5,0xe8e2d4);solid(k,bx,bz,0.3,0.3,1.3);
+      for(let i=0;i<8;i++)P.box(bx,1.3+i*0.72,bz,0.14,0.72,0.14,i&1?0xffffff:0xc0392b);}}}
+
+/* a station in the city: its share of this block (the frame's u along the platforms, v across) */
+function mlStation(k,F,mine){const {P}=k,{S,W,H}=F,r=rng(hash2(S.at[0]*10|0,S.at[1]*10|0)),X0=k.ox-HALF,Z0=k.oz-HALF;
+  const STONE=0xcfc6b4,EDGE=0xf2d24b,BRICK=0xa8604a,ROOF=0x4a5560,NAVY=0x1f3b63,IRON=0x3b4652,name=S.name.toUpperCase();
+  // a rectangle in u, v -> a world rectangle cut to this block
+  const R=(u0,u1,v0,v1)=>{const [ax,az]=W(u0,v0),[bx,bz]=W(u1,v1),a=Math.max(Math.min(ax,bx),X0),b=Math.min(Math.max(ax,bx),X0+CH),c=Math.max(Math.min(az,bz),Z0),d=Math.min(Math.max(az,bz),Z0+CH);return a<b&&c<d?[a,c,b,d]:null;};
+  const blk=(g,u0,u1,v0,v1,y0,y1,col,wall)=>{const q=R(u0,u1,v0,v1);if(q)k[g].box((q[0]+q[2])/2-k.ox,y0,(q[1]+q[3])/2-k.oz,q[2]-q[0],y1-y0,q[3]-q[1],col,wall);};
+  const sol=(u0,u1,v0,v1,top,bot=0)=>{const q=R(u0,u1,v0,v1);if(q)k.boxes.push([...q,top,bot]);};
+  const flat=(u0,u1,v0,v1,y)=>{const q=R(u0,u1,v0,v1);if(q)k.raised.push({x0:q[0],z0:q[1],x1:q[2],z1:q[3],y});};
+  const ceil=(u0,u1,v0,v1,y,col)=>{const q=R(u0,u1,v0,v1);if(q)k.I.quad([[q[0]-k.ox,y,q[1]-k.oz],[q[2]-k.ox,y,q[1]-k.oz],[q[2]-k.ox,y,q[3]-k.oz],[q[0]-k.ox,y,q[3]-k.oz]],[0,1,0],col);};
+  const at=(u,v,f)=>{const [x,z]=W(u,v);if(mine(x,z))f(x-k.ox,z-k.oz);};
+  // lit letters on a board facing (fx, fz) (world), centred at (u, v)
+  const sign=(str,u,v,y,fx,fz,cw,chh,col=0xfff3d6)=>{const [x,z]=W(u,v);if(!mine(x,z))return;
+    glyphs(str,[x-k.ox,y,z-k.oz],[fz,0,-fx],[0,1,0],cw,chh,cw,(a,b,c)=>k.G.box(a,b-chh*0.45,c,fx?0.1:cw*0.9,chh*0.9,fx?cw*0.9:0.1,col));};
+  const VD=s=>[F.n[0]*s,F.n[1]*s];  // (the world direction of +v times s)
+  for(const s of [-1,1]){const v=t=>s*t,[fx,fz]=VD(s);
+    /* the platform */
+    blk('P',-ML_PL,ML_PL,v(ML_PE),v(ML_PB),0,ML_PH,STONE);blk('P',-ML_PL,ML_PL,v(ML_PE),v(ML_PE+0.4),ML_PH,ML_PH+0.01,EDGE);
+    flat(-ML_PL,ML_PL,v(ML_PE),v(ML_PB),ML_PH);sol(-ML_PL,ML_PL,v(ML_PE-0.1),v(ML_PE+0.05),ML_PH+2.5,ML_PH-0.3);  // (an invisible wall along the edge)
+    for(const u0 of [-1,1]){blk('P',u0*ML_PL-0.08,u0*ML_PL+0.08,v(ML_PE+0.5),v(ML_PB),ML_PH,ML_PH+1.1,IRON);sol(u0*ML_PL-0.15,u0*ML_PL+0.15,v(ML_PE),v(ML_PB),ML_PH+1.2,ML_PH-0.3);}  // the railings at its ends
+    // the back wall, open into the station building
+    for(const [u0,u1] of [[-ML_PL,-7],[7,ML_PL]]){blk('P',u0,u1,v(ML_PB),v(ML_PB+0.35),0,ML_PH+1.3,BRICK);sol(u0,u1,v(ML_PB),v(ML_PB+0.35),ML_PH+1.4);}
+    // the canopy: posts, the roof, lights under it
+    for(let u=-48;u<=48;u+=12){blk('P',u-0.12,u+0.12,v(11.4),v(11.64),ML_PH,ML_PH+3.4,IRON);sol(u-0.15,u+0.15,v(11.35),v(11.7),ML_PH+3.4,ML_PH-0.3);}
+    blk('P',-50,50,v(ML_PE+0.4),v(ML_PB+0.5),ML_PH+3.4,ML_PH+3.62,ROOF);ceil(-50,50,v(ML_PE+0.4),v(ML_PB+0.5),ML_PH+3.39,0xdedad0);
+    for(let u=-40;u<=40;u+=10){blk('G',u-2,u+2,v(10.2),v(10.4),ML_PH+3.24,ML_PH+3.36,0xfff4dc);if(u%20===0)at(u,v(10.3),(x,z)=>k.hlamps.push(x+k.ox,ML_PH+3,z+k.oz,13,0.45));}
+    // benches, name boards (facing the tracks), people waiting
+    for(const u of [-36,-18,18,36]){blk('P',u-1.3,u+1.3,v(11.3),v(11.9),ML_PH,ML_PH+0.45,0x7a5a3a);blk('P',u-1.3,u+1.3,v(11.85),v(12.0),ML_PH+0.45,ML_PH+1.05,0x7a5a3a);sol(u-1.3,u+1.3,v(11.3),v(12),ML_PH+1,ML_PH-0.3);}
+    for(const u of [-60,-27,27,60]){blk('P',u-0.1,u+0.1,v(12.1),v(12.3),ML_PH,ML_PH+2.4,IRON);blk('P',u-2.6,u+2.6,v(12.05),v(12.25),ML_PH+2.1,ML_PH+2.9,NAVY);sign(name,u,v(12.04),ML_PH+2.75,-fx,-fz,0.09,0.11);}
+    for(let i=0;i<6;i++){const u=(r()-0.5)*120,vv=9.3+r()*1.6,face=r()<0.5,rr=rng(r()*1e9|0);at(u,v(vv),(x,z)=>bakePerson(P,x,ML_PH,z,face?-fx:F.a[0],face?-fz:F.a[1],'stand',rr));}
+    /* the station building on the old street: walls, roof, steps up inside to the platform, the name over the door */
+    const B0=13,B1=29;
+    for(const u0 of [-1,1]){blk('B',u0*6.6,u0*7,v(B0),v(B1),0.2,5.4,BRICK,'brick');sol(u0*6.6,u0*7,v(B0),v(B1),5.6);}
+    for(const [u0,u1] of [[-7,-2.5],[2.5,7]]){blk('B',u0,u1,v(B1-0.4),v(B1),0.2,5.4,BRICK,'brick');sol(u0,u1,v(B1-0.4),v(B1),5.6);}
+    blk('B',-2.5,2.5,v(B1-0.4),v(B1),3.6,5.4,BRICK,'brick');
+    for(const [u0,u1] of [[-7,-3],[3,7]]){blk('B',u0,u1,v(B0),v(B0+0.4),0.2,5.4,BRICK,'brick');sol(u0,u1,v(B0),v(B0+0.4),5.6);}
+    blk('B',-3,3,v(B0),v(B0+0.4),ML_PH+3,5.4,BRICK,'brick');
+    blk('P',-7.3,7.3,v(B0-0.3),v(B1+0.3),5.4,5.8,ROOF);ceil(-6.6,6.6,v(B0+0.4),v(B1-0.4),5.3,0xe8e2d6);
+    blk('I',-6.6,6.6,v(ML_PB-0.1),v(18),0,ML_PH,STONE);flat(-6.6,6.6,v(ML_PB-0.1),v(18),ML_PH);
+    at(0,v(19.9),()=>{const ac=S.ax==='z'?'x':'z',[c0x,c0z]=W(-6.6,v(21.8)),[c1x,c1z]=W(6.6,v(18));
+      if(ac==='x')stairsOut(k,'x',c0z-k.oz,c1z-k.oz,c0x-k.ox,c1x-k.ox,0.2,ML_PH,STONE);else stairsOut(k,'z',c0x-k.ox,c1x-k.ox,c0z-k.oz,c1z-k.oz,0.2,ML_PH,STONE);});
+    for(const u of [-5.9,5.9]){blk('I',u-0.5,u+0.5,v(24),v(25),0.2,2,0x2d5c8a);blk('G',u-0.4,u+0.4,v(24.3),v(24.7),1.3,1.8,0xbfe3ff);sol(u-0.55,u+0.55,v(24),v(25),2.1);}  // ticket machines
+    at(0,v(24),(x,z)=>k.hlamps.push(x+k.ox,4.8,z+k.oz,12,0.5));blk('G',-1.5,1.5,v(23.5),v(24.5),5.15,5.28,0xfff4dc);
+    blk('P',-6,6,v(B1),v(B1+0.2),4.2,5.2,NAVY);sign(name,0,v(B1+0.21),5.05,fx,fz,0.1,0.13);
+    blk('P',-3.4,3.4,v(B1),v(B1+2.2),3.6,3.8,ROOF);  // a canopy over the door
+    // the forecourt: bollards along the kerb, so cars stay in the street
+    for(let u=-8.4;u<=8.41;u+=1.4)at(u,v(33.4),(x,z)=>bollard(k,x,z));}
+}

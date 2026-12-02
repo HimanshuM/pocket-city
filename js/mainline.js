@@ -7,8 +7,10 @@
 // closed). Its four tracks join into two over ML_THROAT at each end: the end point ('n', 's', 'e' or 'w') is where
 // a stretch of line starts, and where lines split (a junction: two or more stretches from one end). A terminus has
 // buffers at its `buf` end. `plat` overrides ML_PLAT, `thr` ML_THROAT.
-// A stretch (ML_LINKS: [from 'station.end', to 'station.end', via points in blocks]) runs straight on ML_EXT out of
-// each end (unless its first turn starts sooner) and through the via points as a smooth curve (mlCurve).
+// A stretch (ML_LINKS: [from 'station.end', to 'station.end', via points in blocks, options]) runs straight on ML_EXT out
+// of each end (unless its first turn starts sooner) and through the via points as a smooth curve (mlCurve). Options:
+// `o`, how far its pair of tracks runs to the side of that line (+ right), easing back to it over `e` (metres along),
+// for lines that leave the same end side by side (the terminus's approach).
 const ML_PLAT=75,ML_THROAT=60,ML_EXT=60;
 // arc(cx, cz, r, a0, a1): points (in blocks) along a circle round (cx, cz) from angle a0 to a1 (degrees: 0 east, 90
 // south). In a city a turn is a quarter circle of radius 2.5 round a junction: it runs from the middle of one block's
@@ -43,9 +45,9 @@ const ML_STATIONS=[
 const ML_LINKS=[
   // out of the terminus: north, west and east (both along row -8, clear of the parkways), splitting in its approach
   ['gpt.n','pn.s'],
-  ['gpt.n','pw.e',arc(7,-5,2.5,0,-90)],
+  ['gpt.n','pw.e',arc(7,-5,2.5,0,-90),{o:-8.6,e:[900,1300]}],
   ['pw.w','oak.e',[[-24,-7.7],[-30,-10.8],[-34,-14.6],[-37,-16.4]]],
-  ['gpt.n','pe.w',arc(12,-5,2.5,180,270)],
+  ['gpt.n','pe.w',arc(12,-5,2.5,180,270),{o:8.6,e:[900,1300]}],
   // Oakham: Saltby, Westhaven, Linden; Sandmouth, Westcliff (along the south coast)
   ['oak.w','sal.e',[[-46.8,-16.85],[-49,-18.2],[-51.5,-19.8],[-56,-21.3],[-64,-23.2],[-71,-23.6]]],
   ['sal.w','wha.s',[[-81,-23.75],[-83.3,-25.1],[-85.6,-27.6],[-87.5,-31.2],[-88.4,-34]]],
@@ -68,6 +70,10 @@ const ML_LINKS=[
   ['dun.n','bri.w',[...arc(54.5,-48.4,4,180,270),...arc(57.5,-56.4,4,90,0),...arc(64,-61,2.5,180,270)]],
 ];
 const ML_ST={},ML={links:[],report:''};
+// what's built in the world so far (js/mltrack.js): these stations and every stretch between two of them; the street
+// through the middle of each built station is closed (ML_CLOSED: roadKeys, checked in roadOpen)
+const ML_BUILT=new Set(['gpt','pn','pw','pe']),ML_CLOSED=new Set();
+const mlLinkBuilt=L=>ML_BUILT.has(L.a.id)&&ML_BUILT.has(L.b.id);
 const ML_DIR={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
 // a smooth line through control points, a point every ~1.6 m: like laneCurve, but each point's tangent is scaled to
 // the length of the piece it's on (so a short straight piece next to a long one doesn't overshoot and loop)
@@ -85,15 +91,16 @@ function mlEnd(S,e){const [x,z]=mlMid(S),d=ML_DIR[e],h=(S.plat||ML_PLAT)+(S.thr|
 // setupMainLines (at boot, once the highways and rivers are there) runs the check.
 const ML_BLOCKS=new Set();
 const mlBlock=(cx,cz)=>ML_BLOCKS.has(cx+','+cz);
-function setupMainLines(){mlCheck();}
+function setupMainLines(){mlCheck();mlTrackSetup();}  // (the track in the world: js/mltrack.js)
 function mlBuild(){
   for(const S of ML_STATIONS){ML_ST[S.id]=S;S.ends={};}
-  for(const [a,b,via=[]] of ML_LINKS){
+  for(const S of ML_STATIONS)if(ML_BUILT.has(S.id)&&!S.buf){const n=S.ax==='z'?[Math.floor(S.at[0]),S.at[1]]:[S.at[0],Math.floor(S.at[1])];ML_CLOSED.add(roadKey(n,S.ax==='z'?[1,0]:[0,1]));}
+  for(const [a,b,via=[],opt={}] of ML_LINKS){
     const [sa,ea]=a.split('.'),[sb,eb]=b.split('.'),A=ML_ST[sa],B=ML_ST[sb],PA=mlEnd(A,ea),PB=mlEnd(B,eb);
     const V=via.map(([x,z])=>[x*CH,z*CH]),ext=(P,q)=>!q||Math.hypot(q[0]-P.p[0],q[1]-P.p[1])>ML_EXT*1.5?[[P.p[0]+P.d[0]*ML_EXT,P.p[1]+P.d[1]*ML_EXT]]:[];  // (not when a turn starts sooner)
     const pts=[PA.p,...ext(PA,V[0]),...V,...ext(PB,V[V.length-1]).reverse(),PB.p];
     const C=mlCurve(pts),s=[0];for(let i=1;i<C.length;i++)s.push(s[i-1]+Math.hypot(C[i][0]-C[i-1][0],C[i][1]-C[i-1][1]));
-    const L={a:A,ea,b:B,eb,C,A:s,len:s[s.length-1],name:A.name+' – '+B.name};ML.links.push(L);
+    const L={a:A,ea,b:B,eb,C,A:s,len:s[s.length-1],name:A.name+' – '+B.name,o:opt.o||0,oe:opt.e};ML.links.push(L);
     (A.ends[ea]=A.ends[ea]||[]).push(L);(B.ends[eb]=B.ends[eb]||[]).push(L);
     for(let i=0;i<C.length;i+=3)for(const o of [-12,0,12]){const j=Math.min(C.length-1,i+1),dx=C[j][0]-C[i][0],dz=C[j][1]-C[i][1],l=Math.hypot(dx,dz)||1;
       ML_BLOCKS.add(Math.floor((C[i][0]-dz/l*o)/CH)+','+Math.floor((C[i][1]+dx/l*o)/CH));}}

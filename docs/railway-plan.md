@@ -78,7 +78,9 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
    tight curves, crossings too near a junction), plus a list of the level crossings, river bridges and
    highway crossings. The owner approves the routes on the map.
 2. **Remove the two old lines**, and build **Grand Pocket Terminus** on the old yard. *(Done.)*
-3. **The lines inside Pocket City:** track, level crossings, the three-way split, Pocket North, West and East.
+3. *(Done.)* **The lines inside Pocket City:** track, level crossings, the three-way split, Pocket North, West and East.
+   The crossings' barriers stand raised until there are trains (step 4); the far ends of the three city stations
+   have buffers until the lines go on.
 4. **The north line** to Ashby and Kingsford: the 4-track town station, the split at Ashby, Kingsford's
    station, the intercity trains and the timetable (the first step you can ride).
 5. **The west line, then the east line**, reusing the parts.

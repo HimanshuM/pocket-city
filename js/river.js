@@ -182,10 +182,10 @@ function drawRiver(k,cx,cz){
       // in a city, a railing along the top of the wall (solid), stopping at the bridges
       const cas=i=>castleIn(X+S[i][0]+N[i][0]*(w(i)+5)*s,Z+S[i][1]+N[i][1]*(w(i)+5)*s)||castleIn(X+S[i+1][0]+N[i+1][0]*(w(i+1)+5)*s,Z+S[i+1][1]+N[i+1][1]*(w(i+1)+5)*s);  // (the castle's side: js/castle.js)
       if(wall){const W0=i=>s>0?w(i)+0.25:-w(i)-0.4,W1=i=>s>0?w(i)+0.4:-w(i)-0.25,on0=i=>!cas(i)&&own(i)&&topAt(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s)>0.1&&topAt(X+S[i+1][0]+N[i+1][0]*w(i+1)*s,Z+S[i+1][1]+N[i+1][1]*w(i+1)*s)>0.1;
-        const on=i=>on0(i)&&(L.length<2||riverAtEx(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s,R)>1.2&&riverAtEx(X+S[i+1][0]+N[i+1][0]*w(i+1)*s,Z+S[i+1][1]+N[i+1][1]*w(i+1)*s,R)>1.2);
+        const on=i=>on0(i)&&!mlCut(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s,ML_FW+0.5)&&!mlCut(X+S[i+1][0]+N[i+1][0]*w(i+1)*s,Z+S[i+1][1]+N[i+1][1]*w(i+1)*s,ML_FW+0.5)&&(L.length<2||riverAtEx(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s,R)>1.2&&riverAtEx(X+S[i+1][0]+N[i+1][0]*w(i+1)*s,Z+S[i+1][1]+N[i+1][1]*w(i+1)*s,R)>1.2);
         lineStrip(P,S,N,W0,W1,()=>1.0,()=>1.12,RAIL_COL,on);lineStrip(P,S,N,W0,W1,()=>RIVER_TOP,()=>0.4,QUAY_COL,on);
         alongLine(S,1.6,0.8,(x,z,y,tx,tz)=>{const v=riverAt(X+x,Z+z),o=(v?v.w:w(0))+0.32,px=x-tz*o*s,pz=z+tx*o*s;
-          if(Math.abs(px)>HALF||Math.abs(pz)>HALF||topAt(X+px,Z+pz)<0.1||riverAtEx(X+px,Z+pz,R)<1.2||castleIn(X+px-tz*4*s,Z+pz+tx*4*s))return;P.box(px,0.4,pz,0.08,0.62,0.08,RAIL_COL);solid(k,px,pz,0.7,0.7,1.3);},on);
+          if(Math.abs(px)>HALF||Math.abs(pz)>HALF||topAt(X+px,Z+pz)<0.1||mlCut(X+px,Z+pz,ML_FW+0.5)||riverAtEx(X+px,Z+pz,R)<1.2||castleIn(X+px-tz*4*s,Z+pz+tx*4*s))return;P.box(px,0.4,pz,0.08,0.62,0.08,RAIL_COL);solid(k,px,pz,0.7,0.7,1.3);},on);
         const cw=i=>cas(i)&&(L.length<2||riverAtEx(X+S[i][0]+N[i][0]*w(i)*s,Z+S[i][1]+N[i][1]*w(i)*s,R)>1.2);castleRiverWall(k,S,N,s,w,i=>own(i)&&cw(i),cw,R,lo);}}}
   for(const B of RIV_BRIDGES.get(cx+','+cz)||[])drawBridge(k,B);}
 // the top of the bank at (x, z): the grass, or under a bridge's deck (the coast road too)
@@ -212,11 +212,11 @@ function drawBridge(k,B){const {P}=k,X=k.ox,Z=k.oz,a0=B.a0-1.2,a1=B.a1+1.2,m=(a0
 
 // a block's ground (the cover, 0 to 0.2: grass, or a city's paving) round a river: in 2 m cells, only those clear of
 // the water, joined into runs along x; the lip along the bank hides their stepped edge
-function riverCover(k,x0,x1,z0,z1,col=0x7fb35f){const {P}=k;  // (the castle's grounds are grass)
-  for(let z=z0;z<z1-0.01;z+=2){const z2=Math.min(z1,z+2);let run=null;
+function riverCover(k,x0,x1,z0,z1,col=0x7fb35f,cs=2){const {P}=k;  // (the castle's grounds are grass; cs: the cell size, 1 m where a main line runs through)
+  for(let z=z0;z<z1-0.01;z+=cs){const z2=Math.min(z1,z+cs);let run=null;
     const flush=()=>{if(run!==null&&run.b>run.a)P.box((run.a+run.b)/2,0,(z+z2)/2,run.b-run.a,0.2,z2-z,run.c);run=null;};
-    for(let x=x0;x<x1-0.01;x+=2){const x2=Math.min(x1,x+2),wx=k.ox+(x+x2)/2,wz=k.oz+(z+z2)/2,v=riverAt(wx,wz),c=castleIn(wx,wz)?0x7cb35c:col;
-      if(v&&v.e<1.6){flush();continue;}if(run&&run.c===c)run.b=x2;else{flush();run={a:x,b:x2,c};}}
+    for(let x=x0;x<x1-0.01;x+=cs){const x2=Math.min(x1,x+cs),wx=k.ox+(x+x2)/2,wz=k.oz+(z+z2)/2,v=riverAt(wx,wz),c=castleIn(wx,wz)?0x7cb35c:col;
+      if((v&&v.e<1.6)||mlCut(wx,wz)){flush();continue;}if(run&&run.c===c)run.b=x2;else{flush();run={a:x,b:x2,c};}}
     flush();}}
 // where a river's mouth runs out under a rocky coast's walkway, in that walkway's turned frame (face f: turnKit),
 // as [from, to] along it; null if no river ends here
@@ -228,22 +228,13 @@ function riverGap(k,f,cx,cz){if(!RIV_MOUTHS.has(cx+','+cz))return null;const TI=
 /* a city block a river runs through: paved right across, with buildings along the streets wherever there's room
    (strips along each side, cut into pieces; a piece is built only if it's well clear of the water), houses with
    pitched roofs in residential areas, and a promenade along the water with trees, lamps and benches */
-function riverCity(k,cx,cz){const {B,P,r}=k,e=(x,z)=>{const v=riverAt(k.ox+x,k.oz+z);return v?v.e:99;},ht=cityHt(k.ox,k.oz),homes=districtAt(cx,cz)==='residential';
+function riverCity(k,cx,cz){const e=(x,z)=>{const v=riverAt(k.ox+x,k.oz+z);return v?v.e:99;};
   k.type='riverside';drawRiver(k,cx,cz);
-  const taken=[],clear=(x,z,hx,hz,m)=>[[x-hx,z-hz],[x+hx,z-hz],[x-hx,z+hz],[x+hx,z+hz],[x,z]].every(([a,b])=>e(a,b)>m);
-  // the building strips: north and south ones the whole width, east and west ones between them
-  const pieces=[];for(const s of [-1,1]){for(const [a,b] of [[-32,-16.5],[-15.5,0],[0,15.5],[16.5,32]])pieces.push([(a+b)/2,s*25.5,(b-a)/2,6.5]);
-    for(const [a,b] of [[-18,-0.5],[0.5,18]])pieces.push([s*25.5,(a+b)/2,6.5,(b-a)/2]);}
+  const clear=(x,z,hx,hz,m)=>[[x-hx,z-hz],[x+hx,z-hz],[x-hx,z+hz],[x+hx,z+hz],[x,z]].every(([a,b])=>e(a,b)>m);
   if(castleTouch(cx,cz))castleDraw(k,cx,cz);  // (round Rivermeet Castle: js/castle.js)
-  for(const [px,pz,hx,hz] of pieces){const roll=r(),w=hx*2-0.6-r()*1.5,d=hz*2-0.6-r()*1.5;if(!clear(px,pz,w/2,d/2,5.5)||castleIn(k.ox+px,k.oz+pz))continue;taken.push([px,pz,w/2+1,d/2+1]);
-    if(homes){const floors=2+(r()*2|0),h=floors*3.5,col=pick(HOUSE_PAL,r),along=hx>hz;
-      B.box(px,0.2,pz,w,h,d,col,'house');P.roof(px,0.2+h,pz,w+0.6,2.4,d+0.6,pick(ROOF_PAL,r),along,col);solid(k,px,pz,w/2,d/2,h+2.6);towerDoor(k,px,pz,w,d,floors);continue;}
-    const floors=Math.max(2,Math.round((2+roll*4)*ht*(0.55+r()*0.7))),h=floors*3.5,fs=pick(floors>12?TALL_PAL:FAC_PAL,r);
-    const col=fs==='glass'?pick(GLASS_COLS,r):fs==='brick'?pick(BRICK_COLS,r):pick(B_PAL,r);
-    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);
-    const dr=towerDoor(k,px,pz,w,d,floors);if(dr.kind==='office')officeRoof(k,dr,px,pz,w,d,h+0.65);}
+  const rl=mlRail(cx,cz),taken=cityStrips(k,cx,cz,(px,pz,hx,hz)=>clear(px,pz,hx,hz,5.5)&&!castleIn(k.ox+px,k.oz+pz)&&(!rl||mlClear(k.ox+px,k.oz+pz,hx,hz,2.5)));  // (and clear of a main line: js/mltrack.js)
   // the promenade: evenly along the water on both sides, trees, lamps and benches (each kept off the buildings)
-  const free=(x,z,m)=>Math.abs(x)<LOT-1.5&&Math.abs(z)<LOT-1.5&&!castleIn(k.ox+x,k.oz+z)&&!taken.some(([a,b,hx,hz])=>Math.abs(x-a)<hx+m&&Math.abs(z-b)<hz+m);
+  const free=(x,z,m)=>Math.abs(x)<LOT-1.5&&Math.abs(z)<LOT-1.5&&!castleIn(k.ox+x,k.oz+z)&&!taken.some(([a,b,hx,hz])=>Math.abs(x-a)<hx+m&&Math.abs(z-b)<hz+m)&&!(rl&&mlDist(k.ox+x,k.oz+z)<ML_FW+m);
   for(const {R,i0,i1} of RIV_BLOCKS.get(cx+','+cz)){let arc=0;
     for(let i=Math.max(1,i0);i<i1;i++){const [ax,az]=R.C[i-1],[bx,bz]=R.C[i],l=Math.hypot(bx-ax,bz-az),tx=(bx-ax)/l,tz=(bz-az)/l,a0=arc;arc+=l;
       const at=(o,s)=>[bx-k.ox-tz*o*s,bz-k.oz+tx*o*s],w=R.W[i],hit=p=>Math.floor((a0+R.L*7)/p)!==Math.floor((arc+R.L*7)/p);  // (hit: a multiple of p metres passed)
@@ -252,12 +243,27 @@ function riverCity(k,cx,cz){const {B,P,r}=k,e=(x,z)=>{const v=riverAt(k.ox+x,k.o
         if(hit(24)&&!hit(48)){const [x,z]=at(w+3.6,s);if(free(x,z,1)&&e(x,z)>3)lamp(k,x,z);}
         if(hit(48)){const [x,z]=at(w+2.6,s);if(free(x,z,2)&&e(x,z)>2)bench(k,x,z,Math.abs(tx)>Math.abs(tz));}}}}
 }
+// buildings in strips along a city block's streets (north and south ones the whole width, east and west ones between
+// them, cut into pieces), each only where ok(x, z, half width, half depth) says so: houses with pitched roofs in
+// residential areas, otherwise towers; returns the spaces they take (riverCity; railCity, js/mltrack.js)
+function cityStrips(k,cx,cz,ok){const {B,P,r}=k,ht=cityHt(k.ox,k.oz),homes=districtAt(cx,cz)==='residential',taken=[];
+  const pieces=[];for(const s of [-1,1]){for(const [a,b] of [[-32,-16.5],[-15.5,0],[0,15.5],[16.5,32]])pieces.push([(a+b)/2,s*25.5,(b-a)/2,6.5]);
+    for(const [a,b] of [[-18,-0.5],[0.5,18]])pieces.push([s*25.5,(a+b)/2,6.5,(b-a)/2]);}
+  for(const [px,pz,hx,hz] of pieces){const roll=r(),w=hx*2-0.6-r()*1.5,d=hz*2-0.6-r()*1.5;if(!ok(px,pz,w/2,d/2))continue;taken.push([px,pz,w/2+1,d/2+1]);
+    if(homes){const floors=2+(r()*2|0),h=floors*3.5,col=pick(HOUSE_PAL,r),along=hx>hz;
+      B.box(px,0.2,pz,w,h,d,col,'house');P.roof(px,0.2+h,pz,w+0.6,2.4,d+0.6,pick(ROOF_PAL,r),along,col);solid(k,px,pz,w/2,d/2,h+2.6);towerDoor(k,px,pz,w,d,floors);continue;}
+    const floors=Math.max(2,Math.round((2+roll*4)*ht*(0.55+r()*0.7))),h=floors*3.5,fs=pick(floors>12?TALL_PAL:FAC_PAL,r);
+    const col=fs==='glass'?pick(GLASS_COLS,r):fs==='brick'?pick(BRICK_COLS,r):pick(B_PAL,r);
+    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);
+    const dr=towerDoor(k,px,pz,w,d,floors);if(dr.kind==='office')officeRoof(k,dr,px,pz,w,d,h+0.65);}
+  return taken;
+}
 // the kerbs round a river block's lot, broken where the river passes under the street
 function riverCurbs(k,c=[-LOT,LOT,-LOT,LOT]){const {P}=k;  // (c: the cover; no kerb on a side whose street is closed)
   for(const [ax,o] of [[1,LOT-0.15],[1,-LOT+0.15],[0,LOT-0.15],[0,-LOT+0.15]]){let a=null;if((ax?(o>0?c[3]:c[2]):(o>0?c[1]:c[0]))*Math.sign(o)>LOT)continue;
-    for(let t=-LOT;t<=LOT+0.01;t+=1){const x=ax?t:o,z=ax?o:t,v=riverAt(k.ox+x,k.oz+z),dry=t<LOT&&!(v&&v.e<0.4);
+    for(let t=-LOT;t<=LOT+0.01;t+=1){const x=ax?t:o,z=ax?o:t,v=riverAt(k.ox+x,k.oz+z),dry=t<LOT&&!(v&&v.e<0.4)&&!mlCut(k.ox+x,k.oz+z,ML_EW);
       if(dry&&a===null)a=t;if(!dry&&a!==null){const m=(a+t)/2,l=t-a;if(ax)P.box(m,0,o,l,0.24,0.3,0x8f897e);else P.box(o,0,m,0.3,0.24,l,0x8f897e);a=null;}}}}
 // in the skyline (js/skyline.js): buildings along the sides clear of the water
-function riverFar(cx,cz,add,r){const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,ht=cityHt(ox,oz),e=(x,z)=>{const v=riverAt(ox+x,oz+z);return v?v.e:99;};
+function riverFar(cx,cz,add,r){const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,ht=cityHt(ox,oz),e=(x,z)=>{const v=riverAt(ox+x,oz+z);return Math.min(v?v.e:99,mlDist(ox+x,oz+z)-ML_FW,mlInStation(ox+x,oz+z,2)?0:99);};  // (and a main line: js/mltrack.js)
   for(const [x,z,w,d] of [[0,-25.5,62,13],[0,25.5,62,13],[-25.5,0,13,36],[25.5,0,13,36]])
     if(Math.min(e(x-w/2,z-d/2),e(x+w/2,z+d/2),e(x,z))>5)add(x,0,z,w,Math.max(7,(7+r()*14)*ht),d);}
