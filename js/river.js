@@ -75,7 +75,7 @@ function setupRivers(){
           if(e){e.i0=Math.min(e.i0,i);e.i1=Math.max(e.i1,i+1);}else per.set(key,{R,i0:i,i1:i+1});}}
     for(const [key,e] of per){if(!RIV_BLOCKS.has(key))RIV_BLOCKS.set(key,[]);RIV_BLOCKS.get(key).push(e);
       const [cx,cz]=key.split(',').map(Number);
-      if(isLand(cx,cz)&&(HW_BLOCKS.has(key)||CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||airportAt(cx,cz)))bad.push(R.id+' runs through '+key);}
+      if(isLand(cx,cz)&&(HW_BLOCKS.has(key)||CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||airportAt(cx,cz)||gptAt(cx,cz)))bad.push(R.id+' runs through '+key);}
   }
   // bridges: wherever a river crosses a street that's there
   for(const R of RIVERS){const C=R.C;

@@ -73,11 +73,11 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
 
 ## Steps (each one playable and committed)
 
-1. **The routes on paper:** every line and station as data (`js/mainline.js`), drawn on the big map, with a
+1. *(Done.)* **The routes on paper:** every line and station as data (`js/mainline.js`), drawn on the big map, with a
    check in the console for clashes (sea, landmarks, village greens, the airport, the castle, parkways,
    tight curves, crossings too near a junction), plus a list of the level crossings, river bridges and
    highway crossings. The owner approves the routes on the map.
-2. **Remove the two old lines**, and build **Grand Pocket Terminus** on the old yard.
+2. **Remove the two old lines**, and build **Grand Pocket Terminus** on the old yard. *(Done.)*
 3. **The lines inside Pocket City:** track, level crossings, the three-way split, Pocket North, West and East.
 4. **The north line** to Ashby and Kingsford: the 4-track town station, the split at Ashby, Kingsford's
    station, the intercity trains and the timetable (the first step you can ride).

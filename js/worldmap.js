@@ -38,6 +38,7 @@ function drawBigBase(g,W,H){
       for(let cx=Math.max(r[0],Math.floor((X0-ox)/CH));cx<=Math.min(r[2],Math.floor((X1-ox)/CH));cx++)
         for(let cz=Math.max(r[1],Math.floor((Z0-oz)/CH));cz<=Math.min(r[3],Math.floor((Z1-oz)/CH));cz++){
           const t=bmDistrict(cx,cz);g.fillStyle=BM_COL[t]||(C.town?BM_COL.town:BM_COL.city);g.fillRect(bmX(cx*CH+ox),bmZ(cz*CH+oz),CH*s+0.5,CH*s+0.5);}}
+    rect([GPT_SITE.x0,GPT_SITE.z0,GPT_SITE.x0+GPT_SITE.w-1,GPT_SITE.z0+GPT_SITE.h-1],ox,oz,BM_COL.yard);  // Grand Pocket Terminus (js/terminus.js)
     for(const A of [AIR,...REG_AIR])rect([A.x0,A.z0,A.x0+A.w-1,A.z0+A.h-1],ox,oz,BM_COL.airport);
     // rivers (js/river.js), with their names once there's room
     g.strokeStyle=BM_COL.sea;g.lineCap='round';g.lineJoin='round';
@@ -61,7 +62,7 @@ function drawBigBase(g,W,H){
     for(const C of CITIES){const r=C.rects[0],px=bmX((r[0]+r[2]+1)/2*CH+ox),pz=bmZ((r[1]+r[3]+1)/2*CH+oz);
       if(C.town&&s*CH<1.6*d)continue;bmLabel(g,C.name,px,pz,C.town?13:18,C.town?'700':'800',BM_COL.text);}
     if(s*CH>=3*d)for(const R of RIVERS){const [x,z]=R.C[R.C.length>>1];bmLabel(g,R.name,bmX(x+ox)+10*d,bmZ(z+oz),11,'italic 600','#2b5f86','left');}
-    if(s*CH>=14*d){const lm=STOP_LANDMARKS.filter(l=>l[2]!=='Pocket Central').concat([[AIR_X+260,AIR_Z,'Pocket City Airport'],...REG_AIR.map(A=>[...A.T(860,4200),A.name]),[TERM_X,FAR_Z-30,'Cruise Terminal'],[CASTLE.keep[0],CASTLE.keep[1],CASTLE.name]]);
+    if(s*CH>=14*d){const lm=STOP_LANDMARKS.filter(l=>l[2]!=='Seafront'&&l[2]!=='Grand Pocket Terminus').concat([[AIR_X+260,AIR_Z,'Pocket City Airport'],...REG_AIR.map(A=>[...A.T(860,4200),A.name]),[TERM_X,FAR_Z-30,'Cruise Terminal'],[CASTLE.keep[0],CASTLE.keep[1],CASTLE.name]]);
       for(const [x,z,name] of lm){const px=bmX(x+ox),pz=bmZ(z+oz);g.fillStyle='#ff7a45';g.beginPath();g.arc(px,pz,3.2*d,0,7);g.fill();bmLabel(g,name,px,pz+13*d,11,'600','#5a2a14');}}
   }
   // a scale bar

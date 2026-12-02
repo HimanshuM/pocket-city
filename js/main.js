@@ -37,7 +37,8 @@ function wrapPlayer(){
 let last=performance.now(),frame=0;
 function loop(now){
   requestAnimationFrame(loop);
-  const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;frame++;tickFps(raw);
+  const raw=(now-last)/1000,dt=clamp(raw,0,0.05);last=now;  // (never negative: the first frame's time can come from before last was set)
+  frame++;tickFps(raw);
   const inp=readInput();
   updateShips(dt);  // (before you: aboard, you move with your ship)
   if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.wheel)wheelStep(dt);else if(player.car)drive(dt,inp);else walk(dt,inp);

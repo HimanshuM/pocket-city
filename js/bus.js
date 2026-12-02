@@ -20,9 +20,9 @@ const BUS_LINES=[
   {name:'1',col:0xd8362f,corners:[[-2,-2],[3,-2],[3,4],[-2,4]],buses:3},      // the city loop: downtown, the stadium, the seafront by the pier
   {name:'2',col:0x2f6fd8,corners:[[-6,-6],[6,-6],[6,1],[-6,1]],buses:4},      // crosstown: the north of the city, past the town square
   {name:'3',col:0x2e9b4f,corners:[[-13,-4],[-7,-4],[-7,4],[-13,4]],buses:3},  // westside: the western suburbs down to the sea
-  {name:'4',col:0xe8892b,corners:[[4,-8],[12,-8],[12,1],[4,1]],buses:4},      // eastern: east of downtown, back along the railway yard's north fence
+  {name:'4',col:0xe8892b,corners:[[4,-8],[12,-8],[12,0],[4,0]],buses:4},      // eastern: east of downtown, back along the terminus's north fence
   {name:'5',col:0x8a4fc4,corners:[[-3,-14],[2,-14],[2,-6],[-3,-6]],buses:3},  // northern: up into the far north of the city
-  {name:'6',col:0x1aa6a6,corners:[[-12,2],[6,2],[6,1],[11,1],[11,4],[-12,4]],buses:5},  // seafront: round the railway yard, then the whole seaside road west
+  {name:'6',col:0x1aa6a6,corners:[[-12,2],[6,2],[6,0],[11,0],[11,4],[-12,4]],buses:5},  // seafront: round Grand Pocket Terminus, then the whole seaside road west
   {name:'7',col:0x6b8e23,corners:[[2,-104],[14,-104],[14,-91],[2,-91]],buses:3}];  // Kingsford: round the market square and Kingsford Central
 const BUS_STOP_S=43.5,BUS_DWELL=7,BUS_V=8;  // where on a street a bus stops (its middle, m from the junction), seconds at a stop, cruising speed
 const BUS_STOPS=[],BUS_STOPS_BY_KEY=new Map(),BUSES=[];
@@ -36,7 +36,7 @@ const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Stre
   'Tower Road','Wren Close','Cherry Walk','Violet Road','Robin Lane','Cobble Street','Fountain Row','Lantern Hill','Elder Street','Swan Lane','Badger Road','Otter Way',
   'Silk Street','Paper Lane','Pepper Row','Honey Lane','Cloud Street','Harvest Road','Pebble Way','Drum Street','Lighthouse Road','Sundial Lane','Copse Road','Westgate'];
 // a stop near a landmark takes its name
-const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Pocket Central'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square'],[-575,-1600,'Rivermeet Castle']];
+const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Seafront'],[760,320,'Grand Pocket Terminus'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square'],[-575,-1600,'Rivermeet Castle']];
 // the loop page through each line: unit steps between junctions (nodes[i] -> nodes[i+1] in direction dirs[i]),
 // its stops (one every other street, on the kerb side), and where each stop's shelter, door and waiting spot are
 function setupBusLines(){
@@ -52,7 +52,7 @@ function setupBusLines(){
     // every other street, skipping a street another line already stops on (same side) and blocks without a pavement
     for(let i=0,next=0;i<nodes.length;i++){if(i<next)continue;const [nx,nz]=nodes[i],[dx,dz]=L.dirs[i],rx=-dz,rz=dx,a=6+BUS_STOP_S,X=nx*CH+dx*a,Z=nz*CH+dz*a;
       const bcx=Math.floor((X+rx*8.6)/CH),bcz=Math.floor((Z+rz*8.6)/CH);
-      if(BUS_STOPS.some(o=>o.node[0]===nx&&o.node[1]===nz&&o.d[0]===dx&&o.d[1]===dz)||parkwayAt(bcx,bcz)||!isLand(bcx,bcz)||RIV_BLOCKS.has(bcx+','+bcz)||castleTouch(bcx,bcz))continue;
+      if(BUS_STOPS.some(o=>o.node[0]===nx&&o.node[1]===nz&&o.d[0]===dx&&o.d[1]===dz)||parkwayAt(bcx,bcz)||gptAt(bcx,bcz)||!isLand(bcx,bcz)||RIV_BLOCKS.has(bcx+','+bcz)||castleTouch(bcx,bcz))continue;
       next=i+2;
       const st={line:L,i,node:nodes[i],d:L.dirs[i],s:BUS_STOP_S,x:X+rx*4.5,z:Z+rz*4.5,door:[X+dx*4.35+rx*5.9,Z+dz*4.35+rz*5.9],
         shelter:[X+dx*4.4+rx*8.6,Z+dz*4.4+rz*8.6],wait:[X+dx*4.4+rx*7.3,Z+dz*4.4+rz*7.3],along:[dx,dz],out:[-rx,-rz],face:Math.atan2(rx,rz)};

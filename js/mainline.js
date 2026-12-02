@@ -6,7 +6,7 @@
 // ML_PLAT long either side of the middle, which sits on a street line (the street between its two blocks is
 // closed). Its four tracks join into two over ML_THROAT at each end: the end point ('n', 's', 'e' or 'w') is where
 // a stretch of line starts, and where lines split (a junction: two or more stretches from one end). A terminus has
-// buffers at its `buf` end. `plat` overrides ML_PLAT.
+// buffers at its `buf` end. `plat` overrides ML_PLAT, `thr` ML_THROAT.
 // A stretch (ML_LINKS: [from 'station.end', to 'station.end', via points in blocks]) runs straight on ML_EXT out of
 // each end (unless its first turn starts sooner) and through the via points as a smooth curve (mlCurve).
 const ML_PLAT=75,ML_THROAT=60,ML_EXT=60;
@@ -16,7 +16,7 @@ const ML_PLAT=75,ML_THROAT=60,ML_EXT=60;
 const arc=(cx,cz,r,a0,a1)=>{const o=[],n=Math.max(2,Math.round(Math.abs(a1-a0)/7.5));
   for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*Math.PI/180;o.push([cx+r*Math.cos(a),cz+r*Math.sin(a)]);}return o;};
 const ML_STATIONS=[
-  {id:'gpt',name:'Grand Pocket Terminus',at:[9.5,1.9],ax:'z',buf:'s',plat:100},
+  {id:'gpt',name:'Grand Pocket Terminus',at:[9.5,1.95],ax:'z',buf:'s',plat:70,thr:78},  // (js/terminus.js)
   {id:'pn',name:'Pocket North',at:[9.5,-29],ax:'z'},
   {id:'pw',name:'Pocket West',at:[-18,-7.5],ax:'x'},
   {id:'pe',name:'Pocket East',at:[34,-7.5],ax:'x'},
@@ -79,7 +79,7 @@ function mlCurve(cp){const out=[],D=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
   out.push(cp[cp.length-1]);return out;}
 // a station's middle in metres, and one of its ends: the point where its two tracks begin, and the way out
 function mlMid(S){return [S.at[0]*CH,S.at[1]*CH];}
-function mlEnd(S,e){const [x,z]=mlMid(S),d=ML_DIR[e],h=(S.plat||ML_PLAT)+ML_THROAT;return {p:[x+d[0]*h,z+d[1]*h],d};}
+function mlEnd(S,e){const [x,z]=mlMid(S),d=ML_DIR[e],h=(S.plat||ML_PLAT)+(S.thr||ML_THROAT);return {p:[x+d[0]*h,z+d[1]*h],d};}
 // The lines are laid out as soon as this file loads (mlBuild, at the bottom: they depend on nothing else), so
 // parkways and the like can keep off them (mlBlock: every block a line or station reaches into) from the start;
 // setupMainLines (at boot, once the highways and rivers are there) runs the check.
@@ -97,18 +97,23 @@ function mlBuild(){
     (A.ends[ea]=A.ends[ea]||[]).push(L);(B.ends[eb]=B.ends[eb]||[]).push(L);
     for(let i=0;i<C.length;i+=3)for(const o of [-12,0,12]){const j=Math.min(C.length-1,i+1),dx=C[j][0]-C[i][0],dz=C[j][1]-C[i][1],l=Math.hypot(dx,dz)||1;
       ML_BLOCKS.add(Math.floor((C[i][0]-dz/l*o)/CH)+','+Math.floor((C[i][1]+dx/l*o)/CH));}}
-  for(const S of ML_STATIONS){const [x,z]=mlMid(S),h=(S.plat||ML_PLAT)+ML_THROAT;
+  for(const S of ML_STATIONS){const [x,z]=mlMid(S),h=(S.plat||ML_PLAT)+(S.thr||ML_THROAT);
     for(let t=-h;t<=h;t+=8)for(const o of [-20,0,20])ML_BLOCKS.add(Math.floor((S.ax==='x'?x+t:x+o)/CH)+','+Math.floor((S.ax==='x'?z+o:z+t)/CH));}
 }
 // The check: what each stretch passes (level crossings, river bridges, highways over it, its tightest curve) and
 // anything it mustn't touch. Results in the console (ML.report).
 function mlCheck(){
   const bad=[],rows=[];
+  const HWG=new Map();  // the highways' pieces by 40 m cell (each in every cell round both its ends)
+  for(const H of HW_DRAW){if(H.w<=10)continue;const P=H.pts;
+    for(let k=0;k<P.length-1;k++){const seg=[P[k][0],P[k][1],P[k+1][0],P[k+1][1]],cs=new Set();
+      for(const [x,z] of [[seg[0],seg[1]],[seg[2],seg[3]]])for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)cs.add((Math.floor(x/40)+i)+','+(Math.floor(z/40)+j));
+      for(const c of cs){if(!HWG.has(c))HWG.set(c,[]);HWG.get(c).push(seg);}}}
   const block=(cx,cz)=>{const key=cx+','+cz;
     if(!isLand(cx,cz))return 'the sea';if(CUSTOM[key])return 'a landmark';if(districtAt(cx,cz)==='green')return 'a village green';
     if(airportAt(cx,cz))return 'an airport';if(castleTouch(cx,cz))return 'the castle';if(parkwayAt(cx,cz))return 'a parkway';return null;};
   // stations: in a town or city, and their own blocks clear
-  for(const S of ML_STATIONS){const [x,z]=mlMid(S),h=(S.plat||ML_PLAT)+ML_THROAT,cx=Math.floor(x/CH),cz=Math.floor(z/CH);
+  for(const S of ML_STATIONS){const [x,z]=mlMid(S),h=(S.plat||ML_PLAT)+(S.thr||ML_THROAT),cx=Math.floor(x/CH),cz=Math.floor(z/CH);
     if(!cityAt(cx,cz))bad.push(S.name+' station is not in a town or city');
     const seen=new Set();
     for(let t=-h;t<=h;t+=4)for(const o of [-16,0,16]){const px=S.ax==='x'?x+t:x+o,pz=S.ax==='x'?z+o:z+t,bx=Math.floor(px/CH),bz=Math.floor(pz/CH),k=bx+','+bz;
@@ -138,13 +143,12 @@ function mlCheck(){
     for(let i=12;i<C.length-12;i+=3){const [ax,az]=C[i-12],[bx,bz]=C[i],[cx,cz]=C[i+12],a=Math.hypot(bx-ax,bz-az),b=Math.hypot(cx-bx,cz-bz),c=Math.hypot(cx-ax,cz-az),
       cr=Math.abs((bx-ax)*(cz-az)-(bz-az)*(cx-ax));const R=cr<1e-6?1e9:a*b*c/(2*cr);if(R<minR){minR=R;minAt=C[i];}}
     if(minR<160)bad.push(L.name+' curves too tightly ('+Math.round(minR)+' m) at '+Math.round(minAt[0])+','+Math.round(minAt[1]));
-    // highways over it: every crossing of a highway's middle line
-    for(const H of HW_DRAW){if(H.w<=10)continue;const P=H.pts;
-      for(let k=0;k<P.length-1;k++){const [hx,hz]=P[k],[gx,gz]=P[k+1];
-        for(let i=0;i<C.length-1;i+=2){const [ax,az]=C[i],[bx,bz]=C[Math.min(C.length-1,i+2)],ex=bx-ax,ez=bz-az,fx=gx-hx,fz=gz-hz,den=ex*fz-ez*fx;if(!den)continue;
-          const t=((hx-ax)*fz-(hz-az)*fx)/den,u=((hx-ax)*ez-(hz-az)*ex)/den;
-          if(t>=0&&t<1&&u>=0&&u<1){const ang=Math.round(Math.acos(Math.min(1,Math.abs(ex*fx+ez*fz)/Math.hypot(ex,ez)/Math.hypot(fx,fz)))*180/Math.PI);
-            const at=[Math.round(ax+ex*t),Math.round(az+ez*t)];if(!hw.some(h=>Math.hypot(h[0]-at[0],h[1]-at[1])<60))hw.push([...at,ang]);}}}}
+    // highways over it: every crossing of a highway's middle line (its pieces looked up by 40 m cell)
+    for(let i=0;i<C.length-1;i+=2){const [ax,az]=C[i],[bx,bz]=C[Math.min(C.length-1,i+2)],ex=bx-ax,ez=bz-az;
+      for(const [hx,hz,gx,gz] of HWG.get(Math.floor(ax/40)+','+Math.floor(az/40))||[]){const fx=gx-hx,fz=gz-hz,den=ex*fz-ez*fx;if(!den)continue;
+        const t=((hx-ax)*fz-(hz-az)*fx)/den,u=((hx-ax)*ez-(hz-az)*ex)/den;
+        if(t>=0&&t<1&&u>=0&&u<1){const ang=Math.round(Math.acos(Math.min(1,Math.abs(ex*fx+ez*fz)/Math.hypot(ex,ez)/Math.hypot(fx,fz)))*180/Math.PI);
+          const at=[Math.round(ax+ex*t),Math.round(az+ez*t)];if(!hw.some(h=>Math.hypot(h[0]-at[0],h[1]-at[1])<60))hw.push([...at,ang]);}}}
     for(const h of hw)if(h[2]<55)bad.push(L.name+' meets a highway at a sharp angle ('+h[2]+'°) at '+h[0]+','+h[1]);
     L.xing=xing;L.rivers=rivers;L.hw=hw;L.minR=minR;
     rows.push(L.name+': '+(L.len/1000).toFixed(1)+' km, tightest curve '+(minR>5000?'none':Math.round(minR)+' m')+', '+xing+' level crossings'+(skew?' ('+skew+' at a slant)':'')+

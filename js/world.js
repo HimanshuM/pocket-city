@@ -226,7 +226,7 @@ function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city'},P=k.P;
   {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];HOUSE_PAL=pl.house;ROOF_PAL=pl.roof;B_PAL=pl.b;FAC_PAL=pl.fac;TALL_PAL=pl.tall;}  // the city's (or island's) colours
-  const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&airportAt(cx,cz),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),cty=!custom&&!yd&&dist==='country';
+  const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(airportAt(cx,cz)||gptAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),cty=!custom&&!yd&&dist==='country';
   if(cty){const [x0,x1,z0,z1]=k.cover=pwCover(cx,cz);if(RIV_BLOCKS.has(key))riverCover(k,x0,x1,z0,z1);else P.box((x0+x1)/2,0,(z0+z1)/2,x1-x0,0.2,z1-z0,0x7fb35f);}  // countryside: grass right over the missing streets (round a river: js/river.js)
   else if(!coast&&!pw&&!yd&&RIV_BLOCKS.has(key)){const c=castleTouch(cx,cz)?k.cover=pwCover(cx,cz):undefined;riverCover(k,...(c||[-LOT,LOT,-LOT,LOT]),0xb9b2a5);riverCurbs(k,c);}  // a river through a city block (js/river.js)
   else if(!coast&&castleInner(cx,cz))k.cover=pwCover(cx,cz);  // Rivermeet Castle's grounds (js/castle.js)
@@ -236,7 +236,7 @@ function makeChunk(cx,cz){
     P.box(LOT-0.15,0,0,0.3,0.24,LOT*2,0x8f897e);P.box(-LOT+0.15,0,0,0.3,0.24,LOT*2,0x8f897e);}
   if(custom){k.type='custom';custom(k);}
   else if(coast){if(dist==='shore')shore(k,cx);else if(dist==='quay')quay(k,cx);else if(dist==='coast')coastBlock(k,cx,cz,coastAt(cx,cz));else k.type='sea';}  // (js/coast.js, js/port.js)
-  else if(yd)airportBlock(k);  // the airport (js/airport.js)
+  else if(yd)(yd===GPT_SITE?terminusBlock:airportBlock)(k);  // Grand Pocket Terminus (js/terminus.js) or an airport (js/airport.js)
   else if(cty)countryBlock(k,cx,cz);  // fields, woods and farms (js/country.js)
   else if(land&&RIV_BLOCKS.has(key))riverCity(k,cx,cz);  // a river through the city (js/river.js)
   else if(castleInner(cx,cz))castleBlock(k,cx,cz);  // Rivermeet Castle (js/castle.js)
