@@ -10,13 +10,16 @@
 // A stretch (ML_LINKS: [from 'station.end', to 'station.end', via points in blocks, options]) runs straight on ML_EXT out
 // of each end (unless its first turn starts sooner) and through the via points as a smooth curve (mlCurve). Options:
 // `o`, how far its pair of tracks runs to the side of that line (+ right), easing back to it over `e` (metres along),
-// for lines that leave the same end side by side (the terminus's approach).
+// for lines that leave the same end side by side (the terminus's approach); `plan`: drawn on the map, not built yet.
 const ML_PLAT=75,ML_THROAT=60,ML_EXT=60;
 // arc(cx, cz, r, a0, a1): points (in blocks) along a circle round (cx, cz) from angle a0 to a1 (degrees: 0 east, 90
 // south). In a city a turn is a quarter circle of radius 2.5 round a junction: it runs from the middle of one block's
 // row or column to the middle of another's and meets the streets on the way well clear of the junctions
 const arc=(cx,cz,r,a0,a1)=>{const o=[],n=Math.max(2,Math.round(Math.abs(a1-a0)/7.5));
   for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*Math.PI/180;o.push([cx+r*Math.cos(a),cz+r*Math.sin(a)]);}return o;};
+// sbend(x0, z0, x1, z1, ax): points (in blocks) along a smooth S from (x0, z0) to (x1, z1), heading along ax ('x' or
+// 'z') at both ends: straight along ax, a half cosine across it
+const sbend=(x0,z0,x1,z1,ax,n=10)=>{const o=[];for(let i=1;i<n;i++){const t=i/n,c=(1-Math.cos(Math.PI*t))/2;o.push(ax==='z'?[x0+(x1-x0)*c,z0+(z1-z0)*t]:[x0+(x1-x0)*t,z0+(z1-z0)*c]);}return o;};
 const ML_STATIONS=[
   {id:'gpt',name:'Grand Pocket Terminus',at:[9.5,1.95],ax:'z',buf:'s',plat:70,thr:78},  // (js/terminus.js)
   {id:'pn',name:'Pocket North',at:[9.5,-29],ax:'z'},
@@ -33,7 +36,7 @@ const ML_STATIONS=[
   {id:'ash',name:'Ashby',at:[9.5,-46],ax:'z'},
   {id:'cob',name:'Cobham',at:[-20,-48.5],ax:'x'},
   {id:'fer',name:'Fernley',at:[9.5,-67],ax:'z'},
-  {id:'kin',name:'Kingsford',at:[9.5,-97],ax:'z',buf:'n'},
+  {id:'kin',name:'Kingsford',at:[9.5,-97],ax:'z'},
   // the east line
   {id:'elm',name:'Elmstead',at:[64.5,-18],ax:'z'},
   {id:'dun',name:'Dunmore',at:[50.5,-46],ax:'z'},
@@ -41,6 +44,20 @@ const ML_STATIONS=[
   {id:'bri',name:'Brightwater',at:[76,-63.5],ax:'x'},
   {id:'bsea',name:'Brightsea',at:[70,0.5],ax:'x'},
   {id:'ept',name:'East Point',at:[100,0.5],ax:'x',buf:'e'},
+  // the north (planned: docs/railway-plan.md step 6, not built yet)
+  {id:'mil',name:'Millbrook',at:[-36,-79.5],ax:'x'},
+  {id:'tho',name:'Thornbury',at:[-57.5,-110],ax:'z'},
+  {id:'puf',name:'Puffin Point',at:[-63,-142.5],ax:'x'},
+  {id:'snd',name:'Sandwick',at:[-38,-139.5],ax:'x',buf:'e'},
+  {id:'rav',name:'Ravenscar',at:[-82.5,-129],ax:'z'},
+  {id:'gul',name:'Gullsby',at:[-90.5,-108],ax:'z'},
+  {id:'har',name:'Hartley',at:[27,-128.5],ax:'x'},
+  {id:'nca',name:'North Cape',at:[7.5,-140],ax:'z',buf:'n'},
+  {id:'gan',name:'Gannet Head',at:[43,-141.5],ax:'x',buf:'e'},
+  {id:'hol',name:'Hollins',at:[41,-107.5],ax:'x'},
+  {id:'nwk',name:'Northwick',at:[76,-121.5],ax:'x'},
+  {id:'roo',name:'Rookhaven',at:[98,-129.5],ax:'x',buf:'e'},
+  {id:'eas',name:'Easthope',at:[101.5,-104],ax:'z'},
 ];
 const ML_LINKS=[
   // out of the terminus: north, west and east (both along row -8, clear of the parkways), splitting in its approach
@@ -68,13 +85,31 @@ const ML_LINKS=[
   ['elm.n','sea.s',[...arc(67,-20,2.5,180,270),...arc(90,-25,2.5,90,0)]],
   ['sea.n','bri.e',arc(90,-61,2.5,0,-90)],
   ['dun.n','bri.w',[...arc(54.5,-48.4,4,180,270),...arc(57.5,-56.4,4,90,0),...arc(64,-61,2.5,180,270)]],
+  // the north (planned)
+  ['lin.e','mil.w',[...arc(-60,-66,2.5,90,0),[-57.5,-72],...arc(-55,-76,2.5,180,270),[-48,-78.6],[-43,-79.4]]],
+  ['mil.e','kin.s',[[-30,-79.7],[-25,-81.5],[-20.5,-85.5],[-17,-89.3],[-14,-90.5],[0,-90.5],...arc(7,-93,2.5,90,0)]],
+  ['mil.w','tho.s',[...arc(-43,-84.5,5,90,180),...sbend(-48,-84.5,-57.5,-96.5,'z',12),[-57.5,-96.5],[-57.5,-101]]],
+  ['tho.n','puf.e',[[-57.5,-118],[-57.5,-128],[-57.5,-137],...arc(-60,-140,2.5,0,-90)]],
+  ['puf.e','snd.w',[[-56,-142.4],[-51,-141.4],[-46,-140],[-42,-139.6]]],
+  ['puf.w','rav.n',[[-70.5,-142.5],[-76.5,-141.3],[-80.9,-138.15],[-82.5,-134]]],
+  ['rav.s','gul.n',[[-82.5,-126.5],...sbend(-82.5,-126.5,-90.5,-113,'z'),[-90.5,-113]]],
+  ['gul.s','lin.w',[[-90.5,-100],[-90.5,-80],[-90.5,-70],...arc(-88,-66,2.5,180,90)]],
+  ['kin.n','har.w',[[9.5,-112],[10,-118],[12.5,-123.5],[16.5,-127.2],[21,-128.4]]],
+  ['har.w','nca.s',[[21,-128.6],[15,-129.4],[10.5,-131.5],[8.2,-134],[7.5,-136.2]]],
+  ['har.e','gan.w',[...arc(31.5,-132.5,4,90,0),...arc(39.5,-137.5,4,180,270)]],
+  ['kin.n','hol.w',[...arc(12,-104,2.5,180,270),[20,-106.5],[28,-106.6],[34,-107.4]]],
+  ['hol.e','nwk.w',[[45,-107.6],[49.6,-108.84],[55.2,-112.2],[60.8,-116.8],[66.4,-120.16],[72,-121.5]]],
+  ['nwk.e','roo.w',[[81,-121.5],...sbend(81,-121.5,90,-129.5,'x'),[90,-129.5]]],
+  ['nwk.e','eas.n',[[84,-121.5],...arc(91.5,-111.5,10,-90,0)]],
+  ['eas.s','bri.e',[[101.5,-99.5],[100.91,-97.125],[99.5,-95.25],[98.09,-93.375],[97.5,-91.5],[97.5,-88],...arc(95,-66,2.5,0,90)]],
+  ['fer.n','bri.w',[...arc(12,-69,2.5,180,270),[20,-71.5],[30,-71.3],[45,-69],[53,-65.5],[57,-63.6]],{plan:1}],
 ];
 const ML_ST={},ML={links:[],report:''};
 // what's built in the world so far (js/mltrack.js): these stations and every stretch between two of them; the street
 // through the middle of each built station is closed, and so is every city street a built line would cross at a
 // slant (ML_CLOSED: roadKeys, checked in roadOpen)
-const ML_BUILT=new Set(ML_STATIONS.map(S=>S.id)),ML_CLOSED=new Set();
-const mlLinkBuilt=L=>ML_BUILT.has(L.a.id)&&ML_BUILT.has(L.b.id);
+const ML_BUILT=new Set(['gpt','pn','pw','pe','oak','sal','wha','lin','san','wcl','ash','cob','fer','kin','elm','dun','sea','bri','bsea','ept']),ML_CLOSED=new Set();
+const mlLinkBuilt=L=>ML_BUILT.has(L.a.id)&&ML_BUILT.has(L.b.id)&&!L.plan;  // (plan: on the map, not built yet)
 const ML_DIR={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
 // a smooth line through control points, a point every ~1.6 m: like laneCurve, but each point's tangent is scaled to
 // the length of the piece it's on (so a short straight piece next to a long one doesn't overshoot and loop)
@@ -101,7 +136,7 @@ function mlBuild(){
     const V=via.map(([x,z])=>[x*CH,z*CH]),ext=(P,q)=>!q||Math.hypot(q[0]-P.p[0],q[1]-P.p[1])>ML_EXT*1.5?[[P.p[0]+P.d[0]*ML_EXT,P.p[1]+P.d[1]*ML_EXT]]:[];  // (not when a turn starts sooner)
     const pts=[PA.p,...ext(PA,V[0]),...V,...ext(PB,V[V.length-1]).reverse(),PB.p];
     const C=mlCurve(pts),s=[0];for(let i=1;i<C.length;i++)s.push(s[i-1]+Math.hypot(C[i][0]-C[i-1][0],C[i][1]-C[i-1][1]));
-    const L={a:A,ea,b:B,eb,C,A:s,len:s[s.length-1],name:A.name+' – '+B.name,o:opt.o||0,oe:opt.e};ML.links.push(L);
+    const L={a:A,ea,b:B,eb,C,A:s,len:s[s.length-1],name:A.name+' – '+B.name,o:opt.o||0,oe:opt.e,plan:!!opt.plan};ML.links.push(L);
     (A.ends[ea]=A.ends[ea]||[]).push(L);(B.ends[eb]=B.ends[eb]||[]).push(L);
     for(let i=0;i<C.length;i+=3)for(const o of [-12,0,12]){const j=Math.min(C.length-1,i+1),dx=C[j][0]-C[i][0],dz=C[j][1]-C[i][1],l=Math.hypot(dx,dz)||1;
       ML_BLOCKS.add(Math.floor((C[i][0]-dz/l*o)/CH)+','+Math.floor((C[i][1]+dx/l*o)/CH));}}
@@ -170,23 +205,25 @@ function mlCheck(){
     rows.push(L.name+': '+(L.len/1000).toFixed(1)+' km, tightest curve '+(minR>5000?'none':Math.round(minR)+' m')+', '+xing+' level crossings'+(skew?' ('+skew+' at a slant)':'')+
       (rivers.length?', bridges the '+rivers.join(' and the '):'')+(hw.length?', under '+hw.length+' highway'+(hw.length>1?'s':''):''));}
   // stretches running into each other away from the stations they share (lines out of the same end of a station run
-  // side by side for up to 900 m before they part: that approach gets its own tracks for each line)
+  // side by side for up to 1200 m before they part: that approach gets its own tracks for each line)
   const G=new Map();
   for(const L of ML.links)for(let i=0;i<L.C.length;i+=4){if(L.A[i]<400||L.len-L.A[i]<400)continue;const [x,z]=L.C[i],k=Math.floor(x/40)+','+Math.floor(z/40);if(!G.has(k))G.set(k,[]);G.get(k).push([L,x,z,L.A[i]]);}
+  // (out of the same end of a station: both still within 1200 m of it)
+  const mlShare=(L,a,M,b)=>[[L.a,L.ea,a],[L.b,L.eb,L.len-a]].some(([S,e,d])=>d<1200&&[[M.a,M.ea,b],[M.b,M.eb,M.len-b]].some(([T,f,d2])=>T===S&&f===e&&d2<1200));
   const near=new Set();
   for(const [k,list] of G){const [gx,gz]=k.split(',').map(Number);
     for(const [L,x,z,a] of list)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [M,u,w,b] of G.get((gx+i)+','+(gz+j))||[])
-      if(M!==L&&Math.hypot(u-x,w-z)<12&&!(L.a===M.a&&L.ea===M.ea&&a<900&&b<900)){const key=[L.name,M.name].sort().join(' / ');if(!near.has(key)){near.add(key);bad.push(key+' run into each other near '+Math.round(x)+','+Math.round(z));}}}
+      if(M!==L&&Math.hypot(u-x,w-z)<12&&!mlShare(L,a,M,b)){const key=[L.name,M.name].sort().join(' / ');if(!near.has(key)){near.add(key);bad.push(key+' run into each other near '+Math.round(x)+','+Math.round(z));}}}
   ML.report=rows.join('\n')+(bad.length?'\nProblems:\n'+bad.join('\n'):'\nNo problems.');
   console.info('main lines:\n'+rows.join('\n'));if(bad.length)console.warn('main lines:',bad.join('; '));
 }
 // the big map: the main lines and their stations (js/worldmap.js)
 function mlOnMap(g,s,d,ox,oz){
-  g.strokeStyle='#7a2f3b';g.lineCap='round';g.lineJoin='round';g.lineWidth=Math.max(2.5*d,9*s);g.setLineDash([]);
-  for(const L of ML.links){g.beginPath();L.C.forEach(([x,z],i)=>{if(i%6&&i<L.C.length-1)return;i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz));});g.stroke();}
+  g.lineCap='round';g.lineJoin='round';g.lineWidth=Math.max(2.5*d,9*s);
+  for(const L of ML.links){const b=mlLinkBuilt(L);g.strokeStyle=b?'#7a2f3b':'#b5707b';g.setLineDash(b?[]:[6*d,5*d]);g.beginPath();L.C.forEach(([x,z],i)=>{if(i%6&&i<L.C.length-1)return;i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz));});g.stroke();}  // (planned, not built yet: dashed)
   for(const S of ML_STATIONS){const [x,z]=mlMid(S),h=Math.max(4*d,((S.plat||ML_PLAT)+ML_THROAT)*s),w=Math.max(3*d,16*s),px=bmX(x+ox),pz=bmZ(z+oz);
     const jn=Object.values(S.ends).some(l=>l.length>1);
-    g.fillStyle='#fff';g.strokeStyle='#7a2f3b';g.lineWidth=(jn?3:2)*d;
+    g.fillStyle='#fff';g.strokeStyle=ML_BUILT.has(S.id)?'#7a2f3b':'#b5707b';g.lineWidth=(jn?3:2)*d;g.setLineDash([]);
     if(S.ax==='x'){g.fillRect(px-h,pz-w,2*h,2*w);g.strokeRect(px-h,pz-w,2*h,2*w);}else{g.fillRect(px-w,pz-h,2*w,2*h);g.strokeRect(px-w,pz-h,2*w,2*h);}
     if(s*CH>=4*d)bmLabel(g,S.name,px+(S.ax==='x'?0:w+6*d),pz+(S.ax==='x'?-w-8*d:0),S.id==='gpt'||jn?12:11,jn?'800':'600','#7a2f3b',S.ax==='x'?'center':'left');}
 }

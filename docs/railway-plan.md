@@ -90,4 +90,14 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
    so trains don't turn back there): the terminus, the north line, Cobham, Linden, Westhaven, Saltby, Oakham, the
    west line; and the east line, Elmstead, Dunmore, Brightwater, Seabrook, Elmstead. A scissors crossover outside the
    terminus on each line; timetables staggered so trains never meet where services share track.
-6. **Later:** joining the rest of the towns and cities the same way; then the metro.
+6. **The rest of the towns** (agreed 2026-12-02; on the map as dashed lines, `js/mainline.js`, not built yet):
+   - Linden – Millbrook – Kingsford; Millbrook – Thornbury – Puffin Point – Ravenscar – Gullsby – Linden (a loop round the
+     north-west coast); Puffin Point – Sandwick (end: Sandwick is round a bay, so it can't be on the way through).
+   - Kingsford – Hartley – North Cape (end); Hartley – Gannet Head (end).
+   - Kingsford – Hollins – Northwick – Rookhaven (end); Northwick – Easthope – Brightwater.
+   - Fernley – Brightwater (a town to be added on the way later).
+   - Services needn't start at Pocket City: cross-country trains (Linden – Kingsford – Brightwater, round the
+     north-west loop), turning back at city stations; from Pocket City you change at Linden, Kingsford or Brightwater.
+   Steps: (a) the routes on the map, checked *(done)*; (b) the track and stations, river bridges in the countryside;
+   (c) the services and timetable.
+7. **Later:** the metro.
