@@ -52,7 +52,10 @@ function mlTrackSetup(){
       if(!roadLand(node,d)||!roadOpen(node,d))continue;
       const key=roadKey(node,d),l=Math.hypot(bx-ax,bz-az),tr=[vert?line*CH:q,vert?q:line*CH,(bx-ax)/l,(bz-az)/l];
       if(!X.has(key))X.set(key,{st:vert?'z':'x',at:line*CH,tr:[]});X.get(key).tr.push(tr);}}});
-  for(const c of X.values()){const al=c.tr.map(t=>c.st==='x'?t[0]:t[1]);c.lo=Math.min(...al);c.hi=Math.max(...al);ML_XING.push(c);}
+  // (lo, hi: where the tracks are along the street, at a kerb ac across it: a slanted line is further along there)
+  for(const c of X.values()){const at=ac=>c.tr.map(([x,z,tx,tz])=>{const ta=c.st==='x'?tx:tz,tc=(c.st==='x'?tz:tx)||1e-6;return (c.st==='x'?x:z)+ac*ta/tc;});
+    c.lo=ac=>Math.min(...at(ac))-(ML_FW+1.2)/c.cs;c.hi=ac=>Math.max(...at(ac))+(ML_FW+1.2)/c.cs;
+    c.cs=Math.min(...c.tr.map(([,,tx,tz])=>Math.abs(c.st==='x'?tz:tx)))||1;ML_XING.push(c);}
 }
 // how far (x, z) is from the nearest track (leaving out track `skip`): 99 when none is near
 function mlDist(x,z,skip){const L=ML_TB.get(Math.floor(x/CH)+','+Math.floor(z/CH));let best=99;if(!L)return best;
@@ -132,7 +135,8 @@ function mlDraw(k,cx,cz){
 // at each kerb, the one on traffic's right (as it comes up to the line) with the barrier, raised
 function mlXing(k,c,mine){const {P}=k,S=(al,ac)=>c.st==='x'?[al,c.at+ac]:[c.at+ac,al];
   for(const [x,z,tx,tz] of c.tr)if(mine(x,z)){const cs=Math.abs(c.st==='x'?tz:tx)||1;oBox(P,x-k.ox,z-k.oz,tx,tz,(ROADW+0.2)/cs,1.3,-0.01,0.025,0x3c3c3e);}
-  for(const [al,ac,dir] of [[c.lo-ML_FW-1.2,ROADW+0.9,1],[c.lo-ML_FW-1.2,-ROADW-0.9,1],[c.hi+ML_FW+1.2,ROADW+0.9,-1],[c.hi+ML_FW+1.2,-ROADW-0.9,-1]]){
+  const K=ROADW+0.9;
+  for(const [al,ac,dir] of [[c.lo(K),K,1],[c.lo(-K),-K,1],[c.hi(K),K,-1],[c.hi(-K),-K,-1]]){
     const [x,z]=S(al,ac);if(!mine(x,z))continue;const lx=x-k.ox,lz=z-k.oz,f=c.st==='x'?[-dir,0]:[0,-dir],acr=c.st==='x'?[0,1]:[1,0];
     const boom=(c.st==='x'?ac*-dir:ac*dir)<0;  // (traffic drives on the right: the post on its right gets the barrier)
     P.box(lx,0.2,lz,0.18,3.4,0.18,0x30343a);solid(k,lx,lz,0.2,0.2,3.6);

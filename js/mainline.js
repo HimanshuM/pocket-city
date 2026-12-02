@@ -71,7 +71,8 @@ const ML_LINKS=[
 ];
 const ML_ST={},ML={links:[],report:''};
 // what's built in the world so far (js/mltrack.js): these stations and every stretch between two of them; the street
-// through the middle of each built station is closed (ML_CLOSED: roadKeys, checked in roadOpen)
+// through the middle of each built station is closed, and so is every city street a built line would cross at a
+// slant (ML_CLOSED: roadKeys, checked in roadOpen)
 const ML_BUILT=new Set(['gpt','pn','pw','pe']),ML_CLOSED=new Set();
 const mlLinkBuilt=L=>ML_BUILT.has(L.a.id)&&ML_BUILT.has(L.b.id);
 const ML_DIR={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
@@ -104,6 +105,14 @@ function mlBuild(){
     (A.ends[ea]=A.ends[ea]||[]).push(L);(B.ends[eb]=B.ends[eb]||[]).push(L);
     for(let i=0;i<C.length;i+=3)for(const o of [-12,0,12]){const j=Math.min(C.length-1,i+1),dx=C[j][0]-C[i][0],dz=C[j][1]-C[i][1],l=Math.hypot(dx,dz)||1;
       ML_BLOCKS.add(Math.floor((C[i][0]-dz/l*o)/CH)+','+Math.floor((C[i][1]+dx/l*o)/CH));}}
+  // a built line's curves in a city: the streets it would cross at a slant are closed (traffic goes round), so there
+  // are no long skewed crossings
+  for(const L of ML.links){if(!mlLinkBuilt(L))continue;const C=L.C;
+    for(let i=0;i<C.length-1;i++){const [ax,az]=C[i],[bx,bz]=C[i+1],l=Math.hypot(bx-ax,bz-az)||1;
+      for(const [p0,p1,q0,q1,vert] of [[ax,bx,az,bz,true],[az,bz,ax,bx,false]]){const k0=Math.floor(p0/CH),k1=Math.floor(p1/CH);if(k0===k1)continue;
+        const line=Math.max(k0,k1),q=q0+(q1-q0)*(line*CH-p0)/(p1-p0),n=Math.floor(q/CH),node=vert?[line,n]:[n,line],d=vert?[0,1]:[1,0];
+        if(Math.abs(vert?bx-ax:bz-az)/l>=0.99)continue;
+        if(vert?cityAt(line-1,n)&&cityAt(line,n):cityAt(n,line-1)&&cityAt(n,line))ML_CLOSED.add(roadKey(node,d));}}}
   for(const S of ML_STATIONS){const [x,z]=mlMid(S),h=(S.plat||ML_PLAT)+(S.thr||ML_THROAT);
     for(let t=-h;t<=h;t+=8)for(const o of [-20,0,20])ML_BLOCKS.add(Math.floor((S.ax==='x'?x+t:x+o)/CH)+','+Math.floor((S.ax==='x'?z+o:z+t)/CH));}
 }
