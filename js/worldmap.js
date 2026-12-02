@@ -39,7 +39,6 @@ function drawBigBase(g,W,H){
         for(let cz=Math.max(r[1],Math.floor((Z0-oz)/CH));cz<=Math.min(r[3],Math.floor((Z1-oz)/CH));cz++){
           const t=bmDistrict(cx,cz);g.fillStyle=BM_COL[t]||(C.town?BM_COL.town:BM_COL.city);g.fillRect(bmX(cx*CH+ox),bmZ(cz*CH+oz),CH*s+0.5,CH*s+0.5);}}
     for(const A of [AIR,...REG_AIR])rect([A.x0,A.z0,A.x0+A.w-1,A.z0+A.h-1],ox,oz,BM_COL.airport);
-    rect([YARD.x0,YARD.z0,YARD.x0+YARD.w-1,YARD.z0+YARD.h-1],ox,oz,BM_COL.yard);
     // rivers (js/river.js), with their names once there's room
     g.strokeStyle=BM_COL.sea;g.lineCap='round';g.lineJoin='round';
     for(const R of RIVERS){g.lineWidth=Math.max(1.5*d,(R.w[0]+R.w[1])*s);g.beginPath();R.C.forEach(([x,z],i)=>{if(i%4&&i<R.C.length-1)return;i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz));});g.stroke();}
@@ -55,15 +54,6 @@ function drawBigBase(g,W,H){
     // highways
     g.strokeStyle=BM_COL.hwy;g.lineJoin='round';
     for(const L of HW_DRAW){g.lineWidth=Math.max(L.w>10?2.5:1.2,L.w*s);g.beginPath();L.pts.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.stroke();}  // (highways and slip roads)
-    // railways and stations
-    g.strokeStyle=BM_COL.rail;g.lineWidth=Math.max(2,6*s);g.setLineDash([Math.max(4,10*s),Math.max(3,6*s)]);
-    g.beginPath();for(let x=EW_W_X,i=0;x<=EW_E_X;x+=40,i++)i?g.lineTo(bmX(x+ox),bmZ(railZ(x)+oz)):g.moveTo(bmX(x+ox),bmZ(railZ(x)+oz));g.stroke();
-    g.beginPath();g.moveTo(bmX(NS_X+ox),bmZ(NS_N_Z+oz));g.lineTo(bmX(NS_X+ox),bmZ(NS_RAMP[1]+oz));g.stroke();g.setLineDash([]);
-    const sts=[];for(let cx=EW_W_CX;cx<=EW_E_CX;cx++)if(isStation(cx))sts.push([stationX(cx),RAIL_Z,stationName(cx)]);
-    for(let cz=NS_N_ROW;cz<=-4;cz++)if(nsStationRow(cz))sts.push([NS_X,nsStationZ(cz),nsStationName(cz)]);
-    if(s*CH>=1.2)for(const [x,z,name] of sts){const px=bmX(x+ox),pz=bmZ(z+oz);if(px<-50||px>W+50||pz<-50||pz>H+50)continue;
-      g.fillStyle='#fff';g.strokeStyle=BM_COL.rail;g.lineWidth=2*d;g.beginPath();g.arc(px,pz,Math.max(3.5*d,5*s),0,7);g.fill();g.stroke();
-      if(s*CH>=9*d)bmLabel(g,name,px+8*d,pz-6*d,11,'600',BM_COL.rail,'left');}  // (names once they have room)
     // the intercity main lines (js/mainline.js)
     mlOnMap(g,s,d,ox,oz);
     // labels: islands from far away, then cities and towns, then landmarks up close

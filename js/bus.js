@@ -52,7 +52,7 @@ function setupBusLines(){
     // every other street, skipping a street another line already stops on (same side) and blocks without a pavement
     for(let i=0,next=0;i<nodes.length;i++){if(i<next)continue;const [nx,nz]=nodes[i],[dx,dz]=L.dirs[i],rx=-dz,rz=dx,a=6+BUS_STOP_S,X=nx*CH+dx*a,Z=nz*CH+dz*a;
       const bcx=Math.floor((X+rx*8.6)/CH),bcz=Math.floor((Z+rz*8.6)/CH);
-      if(BUS_STOPS.some(o=>o.node[0]===nx&&o.node[1]===nz&&o.d[0]===dx&&o.d[1]===dz)||parkwayAt(bcx,bcz)||yardAt(bcx,bcz)||!isLand(bcx,bcz)||RIV_BLOCKS.has(bcx+','+bcz)||castleTouch(bcx,bcz))continue;
+      if(BUS_STOPS.some(o=>o.node[0]===nx&&o.node[1]===nz&&o.d[0]===dx&&o.d[1]===dz)||parkwayAt(bcx,bcz)||!isLand(bcx,bcz)||RIV_BLOCKS.has(bcx+','+bcz)||castleTouch(bcx,bcz))continue;
       next=i+2;
       const st={line:L,i,node:nodes[i],d:L.dirs[i],s:BUS_STOP_S,x:X+rx*4.5,z:Z+rz*4.5,door:[X+dx*4.35+rx*5.9,Z+dz*4.35+rz*5.9],
         shelter:[X+dx*4.4+rx*8.6,Z+dz*4.4+rz*8.6],wait:[X+dx*4.4+rx*7.3,Z+dz*4.4+rz*7.3],along:[dx,dz],out:[-rx,-rz],face:Math.atan2(rx,rz)};
@@ -154,7 +154,7 @@ function maybeWaitForBus(p,x,z){
 // one with an inside you can see (seats, poles, a driver, faint glass). V watches it from outside; E at a stop gets
 // you off onto the pavement there. While riding: player.bus = {c, view, seat, old (the body to put back), extra}.
 function boardableBus(){
-  const p=player;if(p.car||p.inside||p.deck||p.train||p.wheel||p.bus||p.y>3)return null;
+  const p=player;if(p.car||p.inside||p.deck||p.wheel||p.bus||p.y>3)return null;
   for(const c of BUSES)if(c.bus.at&&Math.hypot(p.x-c.bus.at.door[0],p.z-c.bus.at.door[1])<3.2)return c;
   return null;
 }

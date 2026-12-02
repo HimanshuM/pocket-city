@@ -15,7 +15,7 @@ function parkwayRegion(gx,gz){
     reg={x0:gx*PW_CELL+1+(r()*(PW_CELL-w-1)|0),z0:gz*PW_CELL+1+(r()*(PW_CELL-h-1)|0),w,h};
     // not downtown, not near the coast, and never over a landmark
     for(let i=0;i<w&&reg;i++)for(let j=0;j<h&&reg;j++){const cx=reg.x0+i,cz=reg.z0+j;
-      if(Math.hypot(cx+0.5,cz+0.5)<4.5||cityAt(cx,cz)&&Math.hypot(cx+0.5-cityAt(cx,cz).c[0],cz+0.5-cityAt(cx,cz).c[1])<4.5||cz>=COAST_CZ-1||!landAround(cx,cz,2)||!cityAt(cx,cz)||CUSTOM[cx+','+cz]||yardAt(cx,cz)||airportAt(cx,cz)||cx===NS_CX-1||cx===NS_CX)reg=null;}}  // (nor beside the north-south line)
+      if(Math.hypot(cx+0.5,cz+0.5)<4.5||cityAt(cx,cz)&&Math.hypot(cx+0.5-cityAt(cx,cz).c[0],cz+0.5-cityAt(cx,cz).c[1])<4.5||cz>=COAST_CZ-1||!landAround(cx,cz,2)||!cityAt(cx,cz)||CUSTOM[cx+','+cz]||airportAt(cx,cz)||mlBlock(cx,cz))reg=null;}}  // (nor where a main line runs: js/mainline.js)
   if(reg)reg.seed=hash2(reg.x0*7+3,reg.z0*11-5);
   _pwCache.set(key,reg);return reg;
 }
@@ -27,7 +27,7 @@ function parkwayAt(cx,cz){
 // is the street from junction `node` one block in direction d open? (Closed if both blocks beside it are one parkway.)
 function roadOpen(node,d){
   const [nx,nz]=node,[dx,dz]=d;let a,b;
-  const at=(x,z)=>parkwayAt(x,z)||yardAt(x,z)||airportAt(x,z);  // (the railway yard and the airport have no streets inside either)
+  const at=(x,z)=>parkwayAt(x,z)||airportAt(x,z);  // (the airport has no streets inside either)
   if(dx){const x=Math.min(nx,nx+dx);a=at(x,nz-1);b=at(x,nz);}
   else{const z=Math.min(nz,nz+dz);a=at(nx-1,z);b=at(nx,z);}
   return !(a&&a===b)&&countryOpen(node,d)&&!castleNode(nx,nz)&&!castleNode(nx+dx,nz+dz);  // (and the streets inside Rivermeet Castle's grounds: js/castle.js)  // (and the countryside's missing streets: js/worldplan.js)
@@ -37,7 +37,7 @@ function roadOpen(node,d){
 const _pwCover=new Map();
 function pwCover(cx,cz){
   const key=cx+','+cz;if(_pwCover.has(key))return _pwCover.get(key);
-  const reg=parkwayAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz);let c=null;
+  const reg=parkwayAt(cx,cz)||airportAt(cx,cz);let c=null;
   if(reg){const op=(n,d,L)=>roadOpen(n,d)?L:Math.sign(L)*HALF;  // (an outer edge reaches over a street that isn't there: an airport out in the countryside)
     c=[cx>reg.x0?-HALF:op([cx,cz],[0,1],-LOT),cx<reg.x0+reg.w-1?HALF:op([cx+1,cz],[0,1],LOT),cz>reg.z0?-HALF:op([cx,cz],[1,0],-LOT),cz<reg.z0+reg.h-1?HALF:op([cx,cz+1],[1,0],LOT)];}
   else if(isCountry(cx,cz)||castleTouch(cx,cz))c=[roadOpen([cx,cz],[0,1])?-LOT:-HALF,roadOpen([cx+1,cz],[0,1])?LOT:HALF,roadOpen([cx,cz],[1,0])?-LOT:-HALF,roadOpen([cx,cz+1],[1,0])?LOT:HALF];  // countryside: grass over the streets that aren't there

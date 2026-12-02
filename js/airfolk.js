@@ -236,7 +236,7 @@ function folkNew(script,x,z,y){
 // leaving the simulation: give back their seat, their place in a queue, their desk
 function folkDrop(p){if(p.spot&&p.spot.who===p)p.spot.who=null;if(p.Q){const i=p.Q.list.indexOf(p);if(i>=0)p.Q.list.splice(i,1);}if(p.sv&&p.sv.busy===p)p.sv.busy=null;}
 // are you right in front of them (on foot, on their floor)?
-function folkYou(p,fx,fz){const q=player;if(q.car||q.plane||q.train||q.bus||q.ship||q.inside||q.deck)return false;
+function folkYou(p,fx,fz){const q=player;if(q.car||q.plane||q.bus||q.ship||q.inside||q.deck)return false;
   const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);return d<1.05&&Math.abs(q.y-p.y)<1.2&&(dx*fx+dz*fz)>0.55*d;}
 function folkStep(p,dt){
   if(!p.cmd){const r=p.gen.next();if(r.done){p.gone=true;return;}p.cmd=r.value;}

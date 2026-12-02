@@ -163,7 +163,7 @@ function structRaised(x,z){let one=null,n=0;for(const S of STRUCTS)if(S.built&&S
 // and round as long as you like, looking out with the mouse: the city to the north, the sea to the south. V watches
 // the wheel from outside. E asks to get off: you step out next time your gondola reaches the bottom.
 // While riding, player.wheel = {i: your gondola, turned, leave, view}.
-const nearWheelGate=()=>{const p=player;return PIER.built&&!p.car&&!p.inside&&!p.train&&!p.wheel&&Math.abs(p.x-WHEEL.x)<4.2&&Math.abs(p.z-WHEEL.z)<3.2&&p.y>1.2&&p.y<2;};
+const nearWheelGate=()=>{const p=player;return PIER.built&&!p.car&&!p.inside&&!p.wheel&&Math.abs(p.x-WHEEL.x)<4.2&&Math.abs(p.z-WHEEL.z)<3.2&&p.y>1.2&&p.y<2;};
 const gondolaAngle=i=>WHEEL.a+i/WHEEL.n*Math.PI*2;
 const atBottom=i=>Math.abs(wrapA(gondolaAngle(i)+Math.PI/2))<0.1;
 function boardWheel(){

@@ -4,9 +4,8 @@ function look(mx,my){cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4
 function updateCamera(dt,F,now){
   if(player.ship){shipCamera(dt);return;}
   if(player.plane){planeCamera(dt);return;}  // on a flight (js/flights.js)  // aboard a cruise ship (js/cruise.js)
-  if(player.train){rideCamera(dt);return;}
   if(player.wheel){wheelCamera(dt);return;}
-  if(player.bus){busCamera(dt);return;}  // riding a bus (js/bus.js)  // on the big wheel (js/pier.js)  // riding a train (js/rail.js)
+  if(player.bus){busCamera(dt);return;}  // riding a bus (js/bus.js)  // on the big wheel (js/pier.js)
   const c=player.car;
   const sp=c?Math.hypot(c.v,c.vl):0,fast=clamp(sp/34,0,1);
   if(c&&now-cam.lastLook>1200){

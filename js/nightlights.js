@@ -96,7 +96,7 @@ function updateNightLights(){
     // up on a roof or Pocket Tower's deck: its own lamps first (small pools of light all round you)
     if(player.deck&&player.deck.lamps)for(const [x,y,z] of player.deck.lamps){if(n>=maxN-4)break;
       U.nlP.value[n].set(x,y,z,7);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].copy(LAMP_COL).multiplyScalar(1.2*on);n++;halo(x,y,z,1.4,0.6*on,0.5*on,0.32*on);}
-    n=rideLights(U,n,on);n=busLights(U,n,on);  // riding a train: its carriage lights
+    n=busLights(U,n,on);  // riding a bus: its lights
     // traffic headlights (and yours): a beam from the front of the car, angled slightly down
     // your car first: a longer, brighter beam (per pixel like every other light, so it lights big flat walls too)
     if(player.car){const c=player.car,s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position;
@@ -126,7 +126,7 @@ function updateNightLights(){
       const g=ch.glows;for(let i=0;i<g.length;i+=7)halo(g[i],g[i+1],g[i+2],g[i+3],g[i+4]*on,g[i+5]*on,g[i+6]*on);  // the airport's runway and taxiway lights
       for(const s of ch.signals){const st=sigLampState(s);if(st==='off')continue;const c=SIG_COL[st];
         halo(s.x+s.fx*0.1,s.walk?1.97:SIG_Y[st],s.z+s.fz*0.1,s.walk?0.9:1.5,c.r*0.45*on,c.g*0.45*on,c.b*0.45*on);}}
-    trainHalos(halo,on);planeHalos(halo,on);
+    planeHalos(halo,on);
     for(const c of cars){const q=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),T=c.T;
       // brighter when the light points at you: headlights from the front, tail lights from behind
       const tx=cp.x-q.x,tz=cp.z-q.z,tl=Math.hypot(tx,tz)||1,face=(-s*tx-co*tz)/tl,fr=on*(0.15+0.85*Math.max(face,0)),bk=on*(0.25+0.75*Math.max(-face,0));

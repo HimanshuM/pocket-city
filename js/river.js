@@ -11,10 +11,8 @@
 // You can wade in (groundY follows the banks and the bed) and drive a car through it, but not under a bridge.
 // Through a city or town a river runs down the middle of a row of blocks between stone embankments (vertical walls,
 // a paved promenade with a railing, lamps, benches and trees), with buildings along the streets either side
-// (riverCity); every street it crosses is a bridge. A river may pass under the main line's viaduct where it's
-// straight and level (its pillars stand in the water), and under the north-south line between stations (no pillars
-// in the water). A river with `into` ends in another river (a tributary): where they meet, each one's banks and
-// railings stop at the other's water (riverAtEx). Keep rivers clear of highways, other railways, stations, airports,
+// (riverCity); every street it crosses is a bridge. A river with `into` ends in another river (a tributary): where they meet, each one's banks and
+// railings stop at the other's water (riverAtEx). Keep rivers clear of highways, airports,
 // landmarks and village greens, crossing streets roughly square on and well away from junctions (checked at boot: see
 // the console).
 const RIVER_BANK=2.2,RIVER_LIP=3.2,RIVER_BED=-1.6,RIVER_TOP=0.23,RIVER_CUT=0.6;
@@ -31,8 +29,7 @@ const RIVERS=[
   {id:'alder',name:'River Alder',w:[5,10],pts:[[4.5,-78.6],[4.6,-80.6],[4.5,-83],[4.45,-86],[4.55,-89],[4.6,-92],[4.5,-95],[4.42,-98],[4.5,-101],[4.58,-104],
     [4.5,-107],[4.45,-110],[4.5,-113],[4.8,-115.5],[5.6,-118],[6.4,-121],[6.6,-124.5],[6,-128],[5.2,-131.5],[4.7,-135],[4.5,-138],[4.5,-141],[4.5,-143.8],[4.5,-144.7]]},
   // the Serpentine: from the fields north of Pocket City, twisting through the western half of the city block by block
-  // (way: down a column, along a row, ...: a quarter turn round a junction in each corner block), under the railway
-  // to the sea between Eastgate and Westfield stations
+  // (way: down a column, along a row, ...: a quarter turn round a junction in each corner block), to the sea
   {id:'serp',name:'The Serpentine',w:[5,9],pts:[[-4.5,-43.5],[-5,-40.5],[-6.4,-37.5],[-7,-34.5],[-6.6,-31.5]],
     way:{start:[-7,-30],runs:[['S',9],['W',7],['S',7],['E',6],['S',7],['W',8],['S',11]]},tail:[[-15.5,4.7]]},
   // the Fleet: from the fields north-east of Pocket City south into the city, then west right along the airport's
@@ -78,7 +75,7 @@ function setupRivers(){
           if(e){e.i0=Math.min(e.i0,i);e.i1=Math.max(e.i1,i+1);}else per.set(key,{R,i0:i,i1:i+1});}}
     for(const [key,e] of per){if(!RIV_BLOCKS.has(key))RIV_BLOCKS.set(key,[]);RIV_BLOCKS.get(key).push(e);
       const [cx,cz]=key.split(',').map(Number);
-      if(isLand(cx,cz)&&(HW_BLOCKS.has(key)||CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||yardAt(cx,cz)||airportAt(cx,cz)||(cz===RAIL_CZ&&ewOn(cx)&&(isStation(cx)||bendRow(cx)!==null||rampCol(cx)))||bendRow(cx)===cz||(cx===NS_CX&&nsStationRow(cz))))bad.push(R.id+' runs through '+key);}
+      if(isLand(cx,cz)&&(HW_BLOCKS.has(key)||CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||airportAt(cx,cz)))bad.push(R.id+' runs through '+key);}
   }
   // bridges: wherever a river crosses a street that's there
   for(const R of RIVERS){const C=R.C;

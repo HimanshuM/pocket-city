@@ -77,11 +77,11 @@ const CITIES=[
     ['brightsea','Brightsea',[67,-3,73,3],[70,-1],'warm'],['westcliff','Westcliff',[-95,-3,-88,3],[-92,-1],'std'],['eastpoint','East Point',[95,-3,104,3],[99,-1],'garden']]
     .map(([id,name,rect,g,pal])=>({id,name,town:true,coast:true,rects:[rect],c:[g[0]+0.5,g[1]+0.5],down:0,ht:()=>0.42,pal,mix:[0.75,0]}))];
 function cityAt(cx,cz){cx=wrapCX(cx);cz=wrapCZ(cz);return CITIES.find(C=>C.rects.some(r=>inRect(r,cx,cz)))||null;}
-const COUNTRY_EVERY=7;  // the country roads run on the grid's lines every this many blocks (x = 7k, z = 3 + 7k): towns sit on their crossings
-// a block of countryside: land outside the cities, but not a railway station's block (stations keep their streets)
+const COUNTRY_EVERY=7,COUNTRY_Z0=3;  // the country roads run on the grid's lines every this many blocks (x = 7k, z = 3 + 7k): towns sit on their crossings
+// a block of countryside: land outside the cities
 const _countryCache=new Map();
 function isCountry(cx,cz){const key=wrapCX(cx)*1024+wrapCZ(cz);let v=_countryCache.get(key);
-  if(v===undefined){v=isLand(cx,cz)&&!cityAt(cx,cz)&&!(cz===RAIL_CZ&&isStation(cx))&&!(cx===NS_CX&&nsStationRow(cz));_countryCache.set(key,v);}return v;}
+  if(v===undefined){v=isLand(cx,cz)&&!cityAt(cx,cz);_countryCache.set(key,v);}return v;}
 // is the street from junction `node` in direction d there, as far as the countryside goes? Between two country blocks
 // only if it's one of the country roads (ROADS); beside a city block or the coast, always
 function countryRoad(node,d){const [nx,nz]=node,[dx,dz]=d;  // (a street with countryside on both sides)
@@ -98,7 +98,7 @@ let ROADS=null;
 const roadKey=(node,d)=>{const [nx,nz]=node,[dx,dz]=d;return dx?'h'+Math.min(nx,nx+dx)+','+nz:'v'+nx+','+Math.min(nz,nz+dz);};
 function setupRoads(){
   const E=COUNTRY_EVERY,GX0=-15,GX1=16,GZ0=-21,GZ1=28,NX=GX1-GX0+1,NZ=GZ1-GZ0+1,id=(gx,gz)=>(gx-GX0)*NZ+(gz-GZ0),N=NX*NZ;
-  const at=i=>[Math.floor(i/NZ)+GX0,i%NZ+GZ0],node=(gx,gz)=>[gx*E,RAIL_CZ+gz*E];
+  const at=i=>[Math.floor(i/NZ)+GX0,i%NZ+GZ0],node=(gx,gz)=>[gx*E,COUNTRY_Z0+gz*E];
   // the edges between neighbouring grid points: their unit streets, and whether they can all be there
   const seg=(gx,gz,h)=>{const [nx,nz]=node(gx,gz),o=[];for(let i=0;i<E;i++)o.push(h?[[nx+i,nz],[1,0]]:[[nx,nz+i],[0,1]]);return o;};
   const edges=new Map();

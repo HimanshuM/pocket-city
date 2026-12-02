@@ -30,18 +30,6 @@ function drawMap(F){
   mg.strokeStyle=SEA_COL;mg.lineCap='round';mg.lineJoin='round';
   for(const ch of chunks.values())for(const l of ch.river){if(!l.p)continue;mg.lineWidth=l.w;mg.beginPath();l.p.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}
   mg.fillStyle='#2f3238';for(const ch of chunks.values())for(const l of ch.river)if(l.b)mg.fillRect(...l.b);
-  // the railway: a grey band with the trains on it in orange
-  if(Math.abs(F.z-RAIL_Z)<300){mg.lineCap='butt';mg.lineJoin='round';mg.beginPath();for(let x=Math.floor((Math.max(F.x-200,EW_W_X))/4)*4,x0=x;x<Math.min(F.x+204,EW_E_X);x+=4)x===x0?mg.moveTo(x,railZ(x)):mg.lineTo(x,railZ(x));
-    mg.strokeStyle='#5b5f68';mg.lineWidth=8.4;mg.stroke();mg.strokeStyle='#8a8f99';mg.lineWidth=0.8;mg.setLineDash([3,3]);mg.stroke();mg.setLineDash([]);
-    for(let c=Math.floor((F.x-240)/CH);c<=Math.floor((F.x+240)/CH);c++)if(isStation(c)){mg.fillStyle='#e8e2d6';mg.fillRect(stationX(c)-PLAT_HALF,RAIL_Z-7.4,PLAT_HALF*2,14.8);mg.fillStyle='#3f6fd9';mg.fillRect(stationX(c)-12,RAIL_Z+10,24,22);}
-  }
-  // the north-south line, down to the yard, and its stations
-  if(Math.abs(F.x-NS_X)<300){mg.beginPath();mg.moveTo(NS_X,Math.max(F.z-210,NS_N_Z));mg.lineTo(NS_X,Math.min(F.z+210,NS_RAMP[1]));mg.strokeStyle='#5b5f68';mg.lineWidth=8.4;mg.stroke();
-    mg.strokeStyle='#8a8f99';mg.lineWidth=0.8;mg.setLineDash([3,3]);mg.stroke();mg.setLineDash([]);
-    for(let c=Math.floor((F.z-240)/CH);c<=Math.floor((F.z+240)/CH);c++)if(nsStationRow(c)){mg.fillStyle='#e8e2d6';mg.fillRect(NS_X-7.4,nsStationZ(c)-PLAT_HALF,14.8,PLAT_HALF*2);mg.fillStyle='#3f6fd9';mg.fillRect(NS_X+10,nsStationZ(c)-12,22,24);}}
-  // the trains, in orange
-  {mg.strokeStyle='#ff7a45';mg.lineWidth=3.4;mg.lineCap='butt';for(const t of trains){if(t.sleep||Math.hypot(t.ends[0]-F.x,t.ends[1]-F.z)>300)continue;
-    mg.beginPath();mg.moveTo(t.ends[0],t.ends[1]);for(const c of carsInOrder(t))mg.lineTo(c.position.x,c.position.z);mg.lineTo(t.ends[2],t.ends[3]);mg.stroke();}}
   planesOnMap(F);  // the airport's planes (js/planes.js)
   // the pier and funfair: the deck in wood, the wheel as a short bar, the carousel as a circle
   for(const T of TERMS)if(T.built&&Math.abs(F.x-T.x)<300&&Math.abs(F.z-T.z0)<300){const z0=Math.min(T.z0,T.z0+T.s*BERTH_V);mg.fillStyle='#cfc8b8';mg.fillRect(T.x-TERM_U,z0,TERM_U*2,BERTH_V);
@@ -75,7 +63,7 @@ function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
   {const F=focus(),bx=Math.floor(F.x/CH),bz=Math.floor(F.z/CH),C=cityAt(bx,bz),I=islandAt(bx,bz),Ap=!C&&airportAt(bx,bz),nm=Ap?Ap.name:C?C.name:I&&I.name;if(nm&&$('brand').textContent!==nm)$('brand').textContent=nm;}  // the city you're in (or an airport out of town), or the island (at sea: the last one)
-  $('mode').textContent=player.plane?flightMode():player.ship?(S=>S.name+' · '+(S.dock?'at '+S.dock.name+' · sails '+clockStr(S.depart):'to '+S.to.name+' · arrives '+clockStr(S.arrive)))(player.ship.S):player.bus?'Bus '+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.train?'Train · '+(ride.t.wait>0?'at '+ride.t.atName:'next: '+ride.t.nextName):player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot')+(player.ticket?' · ticket: '+player.ticket.to+' '+clockStr(player.ticket.sail):'')+flightTicket();
+  $('mode').textContent=player.plane?flightMode():player.ship?(S=>S.name+' · '+(S.dock?'at '+S.dock.name+' · sails '+clockStr(S.depart):'to '+S.to.name+' · arrives '+clockStr(S.arrive)))(player.ship.S):player.bus?'Bus '+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot')+(player.ticket?' · ticket: '+player.ticket.to+' '+clockStr(player.ticket.sail):'')+flightTicket();
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
   const bp=boardablePlane(),ci=nearCheckIn();
@@ -89,8 +77,6 @@ function updateHud(){
   else if(boardableBus()){near=true;text=coarse?'Tap Car to get on the bus':'Press E to get on the bus';}
   else if(player.wheel){near=!player.wheel.leave;text=coarse?'Tap Car to get off at the bottom':'Press E to get off at the bottom';}
   else if(nearWheelGate()){near=true;text=coarse?'Tap Car to ride the big wheel':'Press E to ride the big wheel';}
-  else if(player.train){near=ride.t.wait>0;text=coarse?'Tap Car to get off':'Press E to get off';}
-  else if(boardableTrain()){near=true;text=coarse?'Tap Car to board':'Press E to board';}
   else if(player.inside){near=nearExit();text=coarse?'Tap Car to leave':'Press E to leave';
     if(!near&&nearLift()){near=true;const up=curInt.door.kind==='keep'?'climb to the battlements':'ride the lift up';text=coarse?'Tap Car to '+up:'Press E to '+up;}
     if(!near&&nearBed()){near=true;text=coarse?'Tap Car to sleep and save':'Press E to sleep and save';}}

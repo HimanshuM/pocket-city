@@ -80,7 +80,13 @@ function mlCurve(cp){const out=[],D=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 // a station's middle in metres, and one of its ends: the point where its two tracks begin, and the way out
 function mlMid(S){return [S.at[0]*CH,S.at[1]*CH];}
 function mlEnd(S,e){const [x,z]=mlMid(S),d=ML_DIR[e],h=(S.plat||ML_PLAT)+ML_THROAT;return {p:[x+d[0]*h,z+d[1]*h],d};}
-function setupMainLines(){
+// The lines are laid out as soon as this file loads (mlBuild, at the bottom: they depend on nothing else), so
+// parkways and the like can keep off them (mlBlock: every block a line or station reaches into) from the start;
+// setupMainLines (at boot, once the highways and rivers are there) runs the check.
+const ML_BLOCKS=new Set();
+const mlBlock=(cx,cz)=>ML_BLOCKS.has(cx+','+cz);
+function setupMainLines(){mlCheck();}
+function mlBuild(){
   for(const S of ML_STATIONS){ML_ST[S.id]=S;S.ends={};}
   for(const [a,b,via=[]] of ML_LINKS){
     const [sa,ea]=a.split('.'),[sb,eb]=b.split('.'),A=ML_ST[sa],B=ML_ST[sb],PA=mlEnd(A,ea),PB=mlEnd(B,eb);
@@ -88,8 +94,11 @@ function setupMainLines(){
     const pts=[PA.p,...ext(PA,V[0]),...V,...ext(PB,V[V.length-1]).reverse(),PB.p];
     const C=mlCurve(pts),s=[0];for(let i=1;i<C.length;i++)s.push(s[i-1]+Math.hypot(C[i][0]-C[i-1][0],C[i][1]-C[i-1][1]));
     const L={a:A,ea,b:B,eb,C,A:s,len:s[s.length-1],name:A.name+' – '+B.name};ML.links.push(L);
-    (A.ends[ea]=A.ends[ea]||[]).push(L);(B.ends[eb]=B.ends[eb]||[]).push(L);}
-  mlCheck();
+    (A.ends[ea]=A.ends[ea]||[]).push(L);(B.ends[eb]=B.ends[eb]||[]).push(L);
+    for(let i=0;i<C.length;i+=3)for(const o of [-12,0,12]){const j=Math.min(C.length-1,i+1),dx=C[j][0]-C[i][0],dz=C[j][1]-C[i][1],l=Math.hypot(dx,dz)||1;
+      ML_BLOCKS.add(Math.floor((C[i][0]-dz/l*o)/CH)+','+Math.floor((C[i][1]+dx/l*o)/CH));}}
+  for(const S of ML_STATIONS){const [x,z]=mlMid(S),h=(S.plat||ML_PLAT)+ML_THROAT;
+    for(let t=-h;t<=h;t+=8)for(const o of [-20,0,20])ML_BLOCKS.add(Math.floor((S.ax==='x'?x+t:x+o)/CH)+','+Math.floor((S.ax==='x'?z+o:z+t)/CH));}
 }
 // The check: what each stretch passes (level crossings, river bridges, highways over it, its tightest curve) and
 // anything it mustn't touch. Results in the console (ML.report).
@@ -161,3 +170,4 @@ function mlOnMap(g,s,d,ox,oz){
     if(S.ax==='x'){g.fillRect(px-h,pz-w,2*h,2*w);g.strokeRect(px-h,pz-w,2*h,2*w);}else{g.fillRect(px-w,pz-h,2*w,2*h);g.strokeRect(px-w,pz-h,2*w,2*h);}
     if(s*CH>=4*d)bmLabel(g,S.name,px+(S.ax==='x'?0:w+6*d),pz+(S.ax==='x'?-w-8*d:0),S.id==='gpt'||jn?12:11,jn?'800':'600','#7a2f3b',S.ax==='x'?'center':'left');}
 }
+mlBuild();

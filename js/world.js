@@ -8,10 +8,9 @@ const chunks=new Map();
 function surfH(f,x,z){
   if(x<f.x0||x>f.x1||z<f.z0||z>f.z1)return null;if(!f.ax)return f.y;
   const p=f.ax==='x'?x:z,u=clamp((p-f.b)/(f.t-f.b)+0.5/f.n,0,1);return f.y0+(f.y1-f.y0)*u;}
-// the raised areas that might be under (x,z): its block's, plus the railway row's (station platforms reach over the street)
+// the raised areas that might be under (x,z): its block's
 function raisedAt(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),a=chunks.get(cx+','+cz);
-  const b=cz!==RAIL_CZ&&z>RAIL_Z-12&&z<RAIL_Z?chunks.get(cx+','+RAIL_CZ):cx!==NS_CX&&Math.abs(x-NS_X)<14?chunks.get(NS_CX+','+cz):null;  // (and the north-south line's)
-  const r=b&&b.raised.length?(a&&a.raised.length?a.raised.concat(b.raised):b.raised):a?a.raised:[];
+  const r=a?a.raised:[];
   const s=structRaised(x,z);return s.length?r.concat(s):r;}  // (the pier, the cruise terminals)
 // raised (0.2) on blocks and pavements, 0 on roads; in a parkway, the grass also covers the removed streets (pwCover);
 // plus raised areas (steps, platforms, stairs: ch.raised). y is the height of your feet: the highest surface at most
@@ -154,7 +153,7 @@ function districtAt(cx,cz){
     return cz===FAR_CZ&&isQuayCell(cx)?'quay':'coast';}
   if(isCountry(cx,cz))return 'country';  // outside the cities (js/country.js)
   if(castleInner(cx,cz))return 'castle';  // Rivermeet Castle's grounds (js/castle.js)
-  const C=cityAt(cx,cz);if(!C)return 'station';  // (a station out in the countryside)
+  const C=cityAt(cx,cz);
   if(C.id==='amber')return farDistrict(cx,cz);  // Port Amber (js/port.js)
   if(Math.hypot(cx+0.5-C.c[0],cz+0.5-C.c[1])<C.down)return 'downtown';
   if(C.town&&cx===Math.floor(C.c[0])&&cz===Math.floor(C.c[1]))return 'green';  // a town's village green (js/country.js)
@@ -227,7 +226,7 @@ function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city'},P=k.P;
   {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];HOUSE_PAL=pl.house;ROOF_PAL=pl.roof;B_PAL=pl.b;FAC_PAL=pl.fac;TALL_PAL=pl.tall;}  // the city's (or island's) colours
-  const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(yardAt(cx,cz)||airportAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),cty=!custom&&!yd&&dist==='country';
+  const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&airportAt(cx,cz),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),cty=!custom&&!yd&&dist==='country';
   if(cty){const [x0,x1,z0,z1]=k.cover=pwCover(cx,cz);if(RIV_BLOCKS.has(key))riverCover(k,x0,x1,z0,z1);else P.box((x0+x1)/2,0,(z0+z1)/2,x1-x0,0.2,z1-z0,0x7fb35f);}  // countryside: grass right over the missing streets (round a river: js/river.js)
   else if(!coast&&!pw&&!yd&&RIV_BLOCKS.has(key)){const c=castleTouch(cx,cz)?k.cover=pwCover(cx,cz):undefined;riverCover(k,...(c||[-LOT,LOT,-LOT,LOT]),0xb9b2a5);riverCurbs(k,c);}  // a river through a city block (js/river.js)
   else if(!coast&&castleInner(cx,cz))k.cover=pwCover(cx,cz);  // Rivermeet Castle's grounds (js/castle.js)
@@ -237,10 +236,7 @@ function makeChunk(cx,cz){
     P.box(LOT-0.15,0,0,0.3,0.24,LOT*2,0x8f897e);P.box(-LOT+0.15,0,0,0.3,0.24,LOT*2,0x8f897e);}
   if(custom){k.type='custom';custom(k);}
   else if(coast){if(dist==='shore')shore(k,cx);else if(dist==='quay')quay(k,cx);else if(dist==='coast')coastBlock(k,cx,cz,coastAt(cx,cz));else k.type='sea';}  // (js/coast.js, js/port.js)
-  else if(yd)(yd===YARD?yardBlock:airportBlock)(k);  // the railway yard and Harbour Junction (js/yard.js), or the airport (js/airport.js)
-  else if(cz===RAIL_CZ&&isStation(cx))stationBlock(k,cx);
-  else if(cx===NS_CX&&nsStationRow(cz))stationBlock(k,cz,true);  // a north-south line station, facing its street  // a railway station (js/rail.js)
-  else if(bendRow(cx)===cz)railLand(k);  // a bend of the railway crosses this block (js/rail.js)
+  else if(yd)airportBlock(k);  // the airport (js/airport.js)
   else if(cty)countryBlock(k,cx,cz);  // fields, woods and farms (js/country.js)
   else if(land&&RIV_BLOCKS.has(key))riverCity(k,cx,cz);  // a river through the city (js/river.js)
   else if(castleInner(cx,cz))castleBlock(k,cx,cz);  // Rivermeet Castle (js/castle.js)
@@ -252,8 +248,6 @@ function makeChunk(cx,cz){
   else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=cityHt(ox,oz);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
-  if(land&&cx===NS_CX&&cz<YARD.z0&&cz>=NS_N_ROW)nsBlock(k,cz);  // the north-south line over this block's west street
-  if(land&&ewOn(cx)&&cz===RAIL_CZ&&bendRow(cx)===null&&!yd){if(rampCol(cx))railCurve(k);else railBlock(k,isStation(cx),cx);}  // the railway viaduct along this block's north street (js/rail.js)
   drawBusStops(k,cx,cz);  // (js/bus.js)
   if(cty)drawHighways(k,cx,cz);  // a winding road between the cities (js/highway.js)
   if(!coast&&!pw&&!yd&&!cty)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}

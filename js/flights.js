@@ -190,7 +190,7 @@ function togglePlaneView(){const P=player.plane;if(!P)return;P.view=P.view==='in
 /* boarding and getting off */
 // where you board: the cab of a shuttle gate's jet bridge (Pocket City), or the airstairs of a stand (a regional
 // airport): {q: the shuttle boarding there or null, at, gate}
-function boardablePlane(){const p=player;if(p.car||p.plane||p.ship||p.train||p.bus||p.wheel||p.inside||p.deck)return null;
+function boardablePlane(){const p=player;if(p.car||p.plane||p.ship||p.bus||p.wheel||p.inside||p.deck)return null;
   for(const G of AIR_GATES)if(G.shuttle){const x=AIR_X+G.u-G.d*4.45,z=AIR_Z+G.cv-G.d*14;
     if(Math.hypot(p.x-x,p.z-z)<2.6&&Math.abs(p.y-PLANE_SILL)<1)return {q:PLANES.find(q=>q.shuttle&&q.G===G&&q.ph==='gate'&&q.at==='PC')||null,at:'PC',gate:G.name};}
   for(const A of REG_AIR){const [tx,tz]=A.TI(p.x,p.z);if(Math.abs(tx-873)>20||Math.abs(tz-4200)>40)continue;

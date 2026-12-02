@@ -29,14 +29,9 @@ camera.far=1300;camera.updateProjectionMatrix();  // far enough to see the outer
 function farBlock(cx,cz,add){
   const key=cx+','+cz,dist=districtAt(cx,cz),r=rng(hash2(cx*3+11,cz*5-7));
   if(!isLand(cx,cz)){if(dist==='quay'&&quayType(cx)==='harbour')add((r()-0.5)*40,0,10,9,5.7,6);return;}  // nothing over the sea (Port Amber's quay: a hut at most)
-  if(cx===NS_CX&&cz<YARD.z0&&cz>=NS_N_ROW){if(nsStationRow(cz)){add(-19,0,0,22,12.5,24);add(-40,8.6,0,15,4,64);}add(-40,7.4,0,8.2,1.7,CH);for(const z of [-24,8])add(-40,0,z,1.2,7.4,1.2);}  // the north-south line
   if(airportAt(cx,cz)){const A=airportAt(cx,cz),W=A===AIR?(u,v)=>[AIR_X+u,AIR_Z+v]:A.T;  // the airport: flat, but for its big buildings
     for(const [u0,v0,u1,v1,h] of A===AIR?AIR_BIG:REG_BIG){const [x0,z0]=W(u0,v0),[x1,z1]=W(u1,v1),x=(x0+x1)/2,z=(z0+z1)/2;
       if(Math.floor(x/CH)===cx&&Math.floor(z/CH)===cz)add(x-(cx+0.5)*CH,0,z-(cz+0.5)*CH,Math.abs(x1-x0),h,Math.abs(z1-z0));}return;}
-  if(yardAt(cx,cz)){add(0,0,0,40,2.5,60);add(0,0,0,60,2,12);if(cx===8&&cz===1)add(8,0,-5,18,8.5,62);return;}  // the railway yard: low trains and sheds
-  if(cz===RAIL_CZ&&isStation(cx)){add(0,0,-19,24,12.5,22);add(0,8.6,-HALF,64,4,15);}
-  if(cz===RAIL_CZ&&ewOn(cx)&&bendRow(cx)===null){add(0,7.4,-HALF,CH,1.7,8.2);for(const x of [-24,8])add(x,0,-HALF,1.2,7.4,1.2);}  // the railway viaduct
-  if(bendRow(cx)===cz){for(let x=-35;x<=35;x+=10)add(x,7.4,railZ((cx+0.5)*CH+x)-(cz+0.5)*CH,10.5,1.7,8.2);return;}  // a bend, in short steps
   if(key==='1,-1'){  // Pocket Tower
     let y=0.2;for(const [w,f] of TOWER_TIERS){add(0,y,0,w,f*3.5,w);y+=f*3.5+0.5;}
     add(0,y,0,19,0.5,19);y+=0.5;add(0,y,0,8,4,8);add(0,y+4,0,5,2,5);add(0,y+6,0,0.8,22,0.8);return;}
@@ -44,7 +39,7 @@ function farBlock(cx,cz,add){
   if(key===HOME_B.join(',')){add(0,0,6,44,17.7,20);return;}  // your home
   if(key==='-1,0'){add(0,0,0,30,14,22);add(0,14,0,10,8,10);return;}  // City Hall
   if(key==='0,0')return;
-  if(dist==='country'||dist==='station')return;  // countryside: nothing tall enough to see from there
+  if(dist==='country')return;  // countryside: nothing tall enough to see from there
   if(castleTouch(cx,cz)){castleFar(cx,cz,add);return;}  // Rivermeet Castle (js/castle.js)
   if(RIV_BLOCKS.has(key)){riverFar(cx,cz,add,r);return;}  // a river through the city (js/river.js)
   if(dist==='oldtown'){for(const s of [-1,1]){for(const t of [-20,0,20]){add(t,0,s*24.5,20,7+r()*7,11);add(s*24.5,0,t*0.63,11,7+r()*7,12.6);}}return;}  // terraces round a courtyard
