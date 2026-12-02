@@ -1,10 +1,14 @@
 /* ---------- Grand Pocket Terminus: the main lines' terminus by the sea ---------- */
 // Where the intercity main lines start (docs/railway-plan.md, js/mainline.js). A site of 4 x 4 blocks (GPT_SITE)
 // between the seaside road and the city, with no streets inside (like the airport: roadOpen, pwCover). From the
-// sea inward: a paved forecourt; the station building (two sandstone halves either side of a central archway with
-// steps up into it, a clock tower, the name in lights, an iron and glass canopy), a red-brick hotel wing to the
-// west and an office wing to the east; the concourse at the buffer end (departures board, clock, a café and a
-// newsagent); the train shed, an arched roof 80 m across (glass down the middle) over 8 platform tracks on four
+// sea inward: a paved forecourt; the station building (two sandstone halves either side of the booking hall, steps
+// up to its three doors, a clock tower, the name in lights, an iron and glass canopy), a red-brick hotel wing to the
+// west and an office wing to the east. The booking hall is open to everyone: ticket counters with clerks behind
+// glass (E: buy a ticket, js/mainline.js mlTickets), ticket machines, an information desk, a departures board. Its
+// back wall is a glazed screen with a line of ticket gates (GPT_GATES) that open only for you with a ticket
+// (gptGateBoxes, updateGptGates; you can always walk out). Beyond them the passengers' lobby at the buffer end
+// (departures board and clock, a café and a newsagent, seating) opens onto the platforms; there's no other way in.
+// The train shed, an arched roof 80 m across (glass down the middle) over 8 platform tracks on four
 // island platforms; north of it the throat, where the 8 tracks fan into the 6 of the approach (a pair each for the
 // west, north and east lines), with crossovers and a signal box. To the east, carriage sidings off a ladder; to the
 // west, a depot shed and the station car park (in from the street on the west side).
@@ -13,14 +17,15 @@
 const GPT_SITE={x0:7,z0:0,w:4,h:4};
 const gptAt=(cx,cz)=>cx>=GPT_SITE.x0&&cx<GPT_SITE.x0+GPT_SITE.w&&cz>=GPT_SITE.z0&&cz<GPT_SITE.z0+GPT_SITE.h?GPT_SITE:null;
 const GPT_X=760,GPT_Y=1.25,GPT_BED=0.2;
-const GPT_PN=86,GPT_PS=226;                                      // the platforms: from z GPT_PN (north) to GPT_PS (the concourse)
+const GPT_PN=86,GPT_PS=214;                                      // the platforms: from z GPT_PN (north) to GPT_PS (the passengers' lobby)
 const GPT_ISL=[-25.2,-8.4,8.4,25.2].map(o=>GPT_X+o),GPT_IW=4.5;  // island platforms' middles and half width
 const GPT_TR=GPT_ISL.flatMap(x=>[x-6.15,x+6.15]);                // the 8 platform tracks, west to east (platforms 1 to 8)
 const GPT_AP=[-10.5,-6.7,-1.9,1.9,6.7,10.5].map(o=>GPT_X+o);     // the approach: west line, north line, east line (pairs)
 const GPT_APZ=8;                                                 // where the throat meets the approach (the main lines' start)
 const GPT_SHED=[722,798,80,248];                                 // the train shed's walls (x) and ends (z)
 const GPT_HALL=[690,830,248,290];                                // the station building
-const GPT_ARCH=[748,772];                                        // its central archway (x)
+const GPT_ARCH=[724,796];                                        // its middle: the booking hall (x), between the two solid halves
+const GPT_GZ=249,GPT_GATES=Array.from({length:12},(_,i)=>751.6+0.7+1.4*i);  // the ticket gates: their line (z), each aisle's middle (x)
 // a platform track's way through the throat: straight from the platforms' north end, then an S to its approach
 // track (two platform tracks share each of the middle approach tracks)
 const GPT_MAP=[0,1,1,2,3,4,4,5];
@@ -43,7 +48,7 @@ function terminusBlock(k){
   const inQuad=(G,v,n,col)=>{const e1=[v[1][0]-v[0][0],v[1][1]-v[0][1],v[1][2]-v[0][2]],e2=[v[2][0]-v[0][0],v[2][1]-v[0][1],v[2][2]-v[0][2]];
     const c=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];G.quad(c[0]*n[0]+c[1]*n[1]+c[2]*n[2]<0?v.slice().reverse():v,[0,1,0],col);};
   // a ceiling: a face looking down, lit as if it faced up (on the indoor mesh, so it isn't in the roof's shadow)
-  const ceil=(x0,z0,x1,z1,y,col)=>{const c=clip(x0,z0,x1,z1);if(c)k.I.quad([[c[0]-k.ox,y,c[1]-k.oz],[c[0]-k.ox,y,c[3]-k.oz],[c[2]-k.ox,y,c[3]-k.oz],[c[2]-k.ox,y,c[1]-k.oz]],[0,1,0],col);};
+  const ceil=(x0,z0,x1,z1,y,col)=>{const c=clip(x0,z0,x1,z1);if(c)k.I.quad([[c[0]-k.ox,y,c[1]-k.oz],[c[2]-k.ox,y,c[1]-k.oz],[c[2]-k.ox,y,c[3]-k.oz],[c[0]-k.ox,y,c[3]-k.oz]],[0,1,0],col);};
   const hl=(x,y,z,reach,str)=>{if(mine(x,z))k.hlamps.push(x,y,z,reach,str);};
   const lampAt=(x,z)=>{if(mine(x,z))lamp(k,x-k.ox,z-k.oz);};
   const treeAt=(x,z,s)=>{if(mine(x,z))tree(k,x-k.ox,z-k.oz,s);};
@@ -61,6 +66,7 @@ function terminusBlock(k){
   const buffers=(x,z)=>{box('P',x,0.35,z,2.6,0.9,0.6,0x5a5f68);box('P',x,0.85,z-0.35,2,0.35,0.3,0xc0392b);};
   // lit characters on a wall facing +z (south) or -z, centred at (x, y), cells cw across and ch up
   const sign=(str,x,y,z,face,cw,ch,col=0xfff3d6)=>glyphs(str,[x,y,z],[face,0,0],[0,1,0],cw,ch,cw,(a,b,c)=>box('G',a,b-ch*0.45,c,cw*0.9,ch*0.9,0.12,col));
+  const signX=(str,x,y,z,face,cw,ch,col=0xfff3d6)=>glyphs(str,[x,y,z],[0,0,-face],[0,1,0],cw,ch,cw,(a,b,c)=>box('G',a,b-ch*0.45,c,0.12,ch*0.9,cw*0.9,col));  // (facing +x or -x)
   const person=(x,z,y,fx,fz,pose,rr)=>{if(mine(x,z))bakePerson(k.P,x-k.ox,y,z-k.oz,fx,fz,pose,rr);};
 
   /* ---- the forecourt, between the station and the seaside road ---- */
@@ -90,10 +96,50 @@ function terminusBlock(k){
       box('P',cxx+dx*0.13,Y-0.15,czz+dz*0.13,dx?0.1:0.3,2.6,dz?0.1:0.3,0x22252a);box('P',cxx+dx*0.13+(dz?0.9:0),Y-0.15,czz+dz*0.13+(dx?0.9:0),dx?0.1:2,0.3,dz?0.1:2,0x22252a);}
     wall(TX-T/2,TZ-T/2,TX+T/2,TZ+T/2,TB+40,TB);
     sign('GRAND POCKET TERMINUS',x,15.6,HZ1+0.75,1,0.5,0.5);}
-  // the archway: a passage through the building, steps up from the forecourt, a ceiling with lights
-  {const [a,b]=GPT_ARCH;flat(a,HZ0,b,HZ1,GPT_Y);slab('P',a,HZ0,b,HZ1,0.2,GPT_Y,FLOOR);
-    steps('z',a,b,HZ1+7,HZ1,0.2,GPT_Y,SAND2);ceil(a,HZ0,b,HZ1,12.2,0xe8dfcc);
-    for(let z=HZ0+6;z<HZ1;z+=10){box('G',(a+b)/2,10.6,z,1.2,0.4,1.2,0xfff1d0);hl((a+b)/2,10,z,14,0.45);}}
+  // the booking hall: three doors in the front, steps up to them; ticket counters (west), machines (east), an
+  // information desk; at the back a glazed screen with the ticket gates in it
+  {const P0=k.P;k.P=k.I;  // (all of it on the indoor mesh: no shadows, so the hall is bright like a lit interior)
+   const [a,b]=GPT_ARCH,y=GPT_Y,FZ=HZ1-2,BZ0=HZ0,BZ1=HZ0+2,top=12.2,PLASTER=0xeee5d3,WOOD=0x7a4b2c;
+    flat(a,BZ0,b,HZ1,y);slab('P',a,BZ0,b,HZ1,0.2,y,FLOOR);for(let z=BZ1+6;z<FZ;z+=8)slab('P',a+1,z-0.3,b-1,z+0.3,y,y+0.01,0xc2b8a3);
+    steps('z',a,b,HZ1+7,HZ1,0.2,y,SAND2);ceil(a,BZ1,b,FZ,top,0xe8dfcc);
+    for(const x of [a+0.15,b-0.15])slab('I',x-0.15,BZ1,x+0.15,FZ,y,top,PLASTER);  // (plaster on the side walls inside)
+    // the front wall and its doors (fanlights over them, lit at night)
+    const doors=[[741,749],[756,764],[771,779]];let x0=a;
+    for(const [d0,d1] of doors.concat([[b,b]])){if(d0>x0){slab('P',x0,FZ,d0,HZ1,0.2,top,SAND);wall(x0,FZ,d0,HZ1,top);}x0=d1;}
+    for(const [d0,d1] of doors){slab('P',d0,FZ,d1,HZ1,y+6,top,SAND);box('G',(d0+d1)/2,y+6.4,HZ1+0.06,d1-d0-1.2,3.4,0.1,0xffe7b0);box('G',(d0+d1)/2,y+6.4,FZ-0.06,d1-d0-1.2,3.4,0.1,0xffe7b0);
+      slab('P',d0-0.5,HZ1,d0,HZ1+0.4,0.2,y+6,SAND2);slab('P',d1,HZ1,d1+0.5,HZ1+0.4,0.2,y+6,SAND2);}
+    // the ticket office: a counter with glass over it, clerks behind, partitions between the windows, a lit sign
+    const OX=732.2,OZ0=254,OZ1=284;wall(a,OZ0,OX,OZ1,y+4.6,y);
+    slab('P',OX-1.2,OZ0,OX,OZ1,y,y+1.1,WOOD);slab('P',a,OZ0,OX+0.2,OZ1,y+3.4,y+4.6,0x2f3540);
+    {const c=clip(OX-0.7,OZ0,OX-0.65,OZ1);if(c)k.GL.box((c[0]+c[2])/2-k.ox,y+1.1,(c[1]+c[3])/2-k.oz,c[2]-c[0],2.3,c[3]-c[1],0xdfeaf2);}
+    for(let z=OZ0;z<=OZ1;z+=5)slab('P',OX-1.3,z-0.08,OX,z+0.08,y+1.1,y+3.4,WOOD);
+    [258.5,263.5,268.5,273.5,278.5].forEach((z,i)=>{person(OX-2.6,z,y,1,0,'stand',r);box('G',OX-0.05,y+2.9,z,0.06,0.35,1.6,0x9fe3a8);
+      if(i!==2&&i!==4)person(OX+1.6,z,y,-1,0,'stand',r);});  // (customers at three windows; two are free for you)
+    signX('TICKETS',OX+0.22,y+4,(OZ0+OZ1)/2,1,0.16,0.16);for(let z=OZ0+5;z<OZ1;z+=10)hl(OX+2,y+3.2,z,9,0.35);
+    for(let i=0;i<7;i++)person(OX+5.2,262+i*2.2,y,0,-1,'stand',r);  // the queue, between ropes
+    for(const x of [OX+4.3,OX+6.1])for(let z=258;z<=280;z+=2.75){box('P',x,y,z,0.12,1,0.12,IRON);if(z<280)box('P',x,y+0.85,z+1.375,0.05,0.06,2.75,0xa33a3a);}
+    // ticket machines along the east wall
+    for(let z=258;z<=280;z+=4.4){box('P',b-0.9,y,z,1.1,1.9,1.2,0x3c5f8a);box('G',b-1.47,y+1.05,z,0.06,0.6,0.75,0x9fd3ff);wall(b-1.5,z-0.6,b,z+0.6,y+1.9,y);}
+    signX('TICKETS',b-0.25,y+3.4,269,-1,0.14,0.14);
+    // the information desk, benches, a board over the gates, people, lights
+    box('P',GPT_X,y,266,7,1.1,2.4,WOOD);box('P',GPT_X,y+1.1,266,7.2,0.1,2.6,0xd9c7a0);wall(GPT_X-3.5,264.8,GPT_X+3.5,267.2,y+1.2,y);person(GPT_X,264.3,y,0,1,'stand',r);
+    sign('INFO',GPT_X,y+3.1,267.25,1,0.14,0.14);box('P',GPT_X,y+2.4,267.15,2.6,1.4,0.1,0x2e6da4);
+    for(const z of [262,268,274]){box('P',b-6,y,z,1.2,0.45,4,WOOD);wall(b-6.6,z-2,b-5.4,z+2,y+0.6,y);if(r()<0.7)person(b-6,z+(r()-0.5)*2,y,-1,0,'sit',r);}
+    for(const [x,z] of [[a+16,FZ-3],[b-16,FZ-3]]){box('P',x,y,z,2.2,0.8,2.2,SAND2);box('P',x,y+0.8,z,1.8,1.4,1.8,0x4f8a4b);wall(x-1.1,z-1.1,x+1.1,z+1.1,y+1.6,y);}
+    box('P',GPT_X,y+4.7,BZ1+1.2,20,3.6,0.4,0x22252a);for(let i=0;i<5;i++)for(const [o,l] of [[-6,4],[0,6],[6,3]])box('G',GPT_X+o,y+7.6-i*0.55,BZ1+1.42,l,0.28,0.04,i===0?0xffffff:0xffc94a);
+    for(const s2 of [-1,1])box('P',GPT_X+s2*9,y+8.3,BZ1+1.2,0.1,top-y-8.3,0.1,IRON);
+    for(let i=0;i<10;i++)person(744+r()*32,BZ1+6+r()*22,y,r()-0.5,r()-0.5,'stand',r);
+    for(let x=a+12;x<b-6;x+=16)for(let z=BZ1+8;z<FZ-4;z+=12){box('G',x,top-1.6,z,1.4,0.5,1.4,0xfff1d0);box('P',x,top-1.1,z,0.06,1.1,0.06,IRON);hl(x,top-2.2,z,16,0.4);}
+    // the back: a glazed screen; the gate line in its middle (cabinets here; the paddles move: updateGptGates)
+    const G0=GPT_GATES[0]-0.88,G1=GPT_GATES[GPT_GATES.length-1]+0.88;
+    for(const [p,q] of [[a,G0],[G1,b]]){slab('P',p,BZ0,q,BZ1,y,y+1.1,SAND2);wall(p,BZ0,q,BZ1,top,y);
+      {const c=clip(p,GPT_GZ-0.03,q,GPT_GZ+0.03);if(c)k.GL.box((c[0]+c[2])/2-k.ox,y+1.1,(c[1]+c[3])/2-k.oz,c[2]-c[0],top-y-1.1,c[3]-c[1],0xdfeaf2);}
+      for(let x=p;x<=q+0.01;x+=(q-p)/Math.max(1,Math.round((q-p)/4)))box('P',x,y+1.1,GPT_GZ,0.2,top-y-1.1,0.2,IRON);}
+    slab('P',G0,BZ0,G1,BZ1,y+3.2,y+3.9,0x2f3540);{const c=clip(G0,GPT_GZ-0.03,G1,GPT_GZ+0.03);if(c)k.GL.box((c[0]+c[2])/2-k.ox,y+3.9,(c[1]+c[3])/2-k.oz,c[2]-c[0],top-y-3.9,c[3]-c[1],0xdfeaf2);}
+    sign('PLATFORMS',GPT_X,y+3.55,BZ1+0.02,1,0.09,0.09);sign('WAY OUT',GPT_X,y+3.55,BZ0-0.02,-1,0.09,0.09,0xffd27a);
+    for(const x of GPT_GATES.map(g=>g-0.7).concat([GPT_GATES[GPT_GATES.length-1]+0.7])){box('P',x,y,GPT_GZ,0.36,1.05,1.8,0x8d96a0);box('G',x,y+1.05,GPT_GZ+0.7,0.3,0.04,0.3,0x6fe08a);
+      wall(x-0.18,GPT_GZ-0.9,x+0.18,GPT_GZ+0.9,y+1.1,y);}
+  k.P=P0;}
   // the canopy over the front: iron posts and a glass roof
   {const z0=HZ1,z1=HZ1+8,y=6.4;for(let x=HX0+6;x<=HX1-6;x+=12)if(x<GPT_ARCH[0]-3||x>GPT_ARCH[1]+3){box('P',x,0.2,z1-0.4,0.3,y,0.3,IRON);wall(x-0.2,z1-0.6,x+0.2,z1-0.2,y);}
     slab('P',HX0,z1-0.6,HX1,z1-0.3,y,y+0.5,IRON);const c=clip(HX0,z0,HX1,z1);if(c)k.GL.box((c[0]+c[2])/2-k.ox,y+0.5,(c[1]+c[3])/2-k.oz,c[2]-c[0],0.1,c[3]-c[1],0xdfeaf2);}
@@ -106,11 +152,11 @@ function terminusBlock(k){
   {const x0=HX1,x1=876,z0=HZ0,z1=HZ1,H=15;box('B',(x0+x1)/2,0.2,(z0+z1)/2,x1-x0,H,z1-z0,SAND,'ashlar');box('P',(x0+x1)/2,H+0.2,(z0+z1)/2,x1-x0+1,0.6,z1-z0+1,SAND2);
     if(mine((x0+x1)/2,(z0+z1)/2))k.P.roof((x0+x1)/2-k.ox,H+0.8,(z0+z1)/2-k.oz,x1-x0,4,z1-z0,SLATE,true,SAND);wall(x0,z0,x1,z1,H+5);}
 
-  /* ---- the concourse, at the buffer end of the platforms ---- */
+  /* ---- the passengers' lobby, through the gates, at the buffer end of the platforms ---- */
   const [SX0,SX1,SZ0,SZ1]=GPT_SHED;
   flat(SX0+2,GPT_PS,SX1-2,HZ0,GPT_Y);slab('P',SX0+2,GPT_PS,SX1-2,HZ0,0.2,GPT_Y,FLOOR);
   {const y=GPT_Y;
-    // the departures board, hung facing the archway, with a clock on top; a café and a newsagent; benches; people
+    // the departures board, hung facing the gates, with a clock on top; a café and a newsagent; seating; people
     box('P',GPT_X,y+5.6,GPT_PS+8,22,4.4,0.6,0x22252a);box('G',GPT_X,y+6,GPT_PS+8.31,20.6,3.6,0.05,0x1d2a3a);
     for(let i=0;i<6;i++)for(const [o,l] of [[-7.5,4],[-1.5,7],[5.5,3]])box('G',GPT_X+o,y+8.95-i*0.55,GPT_PS+8.35,l,0.28,0.04,i===0?0xffffff:0xffc94a);
     for(const s of [-1,1])box('P',GPT_X+s*10,y+10,GPT_PS+8,0.12,4,0.12,IRON);
@@ -118,9 +164,9 @@ function terminusBlock(k){
     for(const [x,col,name] of [[SX0+12,0x7a4b2c,'CAFE'],[SX1-12,0x2e6da4,'NEWS']]){const z=HZ0-6;
       box('P',x,y,z,12,3.2,7,0xe9e2d2);box('P',x,y+3.2,z,12.6,0.5,7.6,col);box('G',x,y+1.1,z-3.52,10,1.6,0.06,0xfff1d0);box('P',x,y,z-4.2,10,1.1,1.2,col);
       sign(name,x,y+3.9,z-3.86,-1,0.13,0.13);wall(x-6.3,z-4.8,x+6.3,z+3.8,y+3.7,y);person(x,z-1.6,y,0,-1,'stand',r);hl(x,y+3.5,z-5,9,0.35);}
-    for(const x of [GPT_X-16,GPT_X+16]){const z=GPT_PS+11;box('P',x,y,z,5,0.45,1.2,0x7a5a3a);box('P',x,y+0.45,z+0.5,5,0.6,0.15,0x7a5a3a);wall(x-2.5,z-0.6,x+2.5,z+0.7,y+1,y);
-      if(r()<0.8)person(x+(r()-0.5)*2,z,y,0,-1,'sit',r);}
-    for(let i=0;i<9;i++){const x=GPT_X+(r()-0.5)*56,z=GPT_PS+4+r()*14;person(x,z,y,r()-0.5,r()-0.5,'stand',r);}
+    for(const x0 of [737,773])for(const z of [226,229.5,233]){box('P',x0+5,y,z,10,0.45,1.2,0x7a5a3a);box('P',x0+5,y+0.45,z+0.5,10,0.6,0.15,0x7a5a3a);wall(x0,z-0.6,x0+10,z+0.7,y+1,y);
+      for(let i=0;i<4;i++)if(r()<0.4)person(x0+1.2+i*2.5,z,y,0,-1,'sit',r);}
+    for(let i=0;i<12;i++){const x=GPT_X+(r()-0.5)*20,z=GPT_PS+4+r()*26;if(Math.abs(z-GPT_PS-8)<1.5)continue;person(x,z,y,r()-0.5,r()-0.5,'stand',r);}
     for(let x=SX0+8;x<SX1-4;x+=16)for(const z of [GPT_PS+6,HZ0-8]){box('G',x,y+9,z,1,0.35,1,0xfff1d0);hl(x,y+8.5,z,13,0.4);}}
 
   /* ---- the platforms and their tracks ---- */
@@ -207,3 +253,26 @@ function terminusBlock(k){
 function terminusFar(cx,cz,add){const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,at=(x,z)=>Math.floor(x/CH)===cx&&Math.floor(z/CH)===cz;
   const B=(x,y,z,sx,sy,sz)=>{if(at(x,z))add(x-ox,y,z-oz,sx,sy,sz);};
   B(760,0,269,140,24,42);B(760,18,282,12,32,12);B(645,0,263,90,30,54);B(853,0,269,46,18,42);B(760,0,164,76,22,168);B(639,0,67,122,15,90);}
+
+/* ---- the ticket gates: glass paddles that slide open for you with a ticket (one instanced mesh, 1 draw call) ---- */
+// Each aisle has two paddles meeting in its middle. With a ticket, the one you walk up to opens; on the lobby side
+// it always opens (the way out). Without a ticket the closed ones are solid from the hall's side (gptGateBoxes).
+const GPT_GO=GPT_GATES.map(()=>0);  // how open each aisle is, 0..1
+const GPT_PADDLES=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xcfe6f5,transparent:true,opacity:0.6}),GPT_GATES.length*2);
+GPT_PADDLES.frustumCulled=false;scene.add(GPT_PADDLES);
+const _gm=new THREE.Matrix4(),_gq=new THREE.Quaternion(),_gp=new THREE.Vector3(),_gs=new THREE.Vector3();
+const gptNear=(x,z)=>Math.abs(x-GPT_X)<60&&Math.abs(z-GPT_GZ)<60;
+let GPT_SIDE=1;  // which side of the gate line you came to it from: 1 the hall, -1 the lobby (set while you're clear of it)
+function updateGptGates(dt){const p=player,near=gptNear(p.x,p.z);if(Math.abs(p.z-GPT_GZ)>1.3)GPT_SIDE=p.z>GPT_GZ?1:-1;GPT_PADDLES.visible=Math.hypot(p.x-GPT_X,p.z-GPT_GZ)<400;if(!GPT_PADDLES.visible)return;
+  GPT_GATES.forEach((ax,i)=>{const at=near&&!p.car&&Math.abs(p.x-ax)<0.9&&Math.abs(p.z-GPT_GZ)<2.4&&Math.abs(p.y-GPT_Y)<0.8,want=at&&(p.railTicket||GPT_SIDE<0)?1:0;  // (on the way out it opens for anyone)
+    GPT_GO[i]+=(want-GPT_GO[i])*Math.min(1,dt*7);const o=GPT_GO[i];
+    for(const s of [-1,1]){const w=0.5*(1-o)+0.06,cx=ax+s*(0.52-w/2);_gp.set(cx,GPT_Y+0.35+0.45,GPT_GZ);_gs.set(w,0.9,0.05);
+      GPT_PADDLES.setMatrixAt(i*2+(s>0?1:0),_gm.compose(_gp,_gq,_gs));}});
+  GPT_PADDLES.instanceMatrix.needsUpdate=true;}
+// the closed paddles as solid boxes, for you on the hall's side without a ticket (collision.js gatherBoxes)
+const _gb=GPT_GATES.map(ax=>[ax-0.52,GPT_GZ-0.1,ax+0.52,GPT_GZ+0.1,GPT_Y+1.3,GPT_Y]);
+function gptGateBoxes(x,z){return !gptNear(x,z)||player.railTicket||GPT_SIDE<0?[]:_gb.filter((b,i)=>GPT_GO[i]<0.5);}
+// by the gates on the hall's side (for the hint), at the ticket counters or a machine (E: buy a ticket)
+const nearGptGates=()=>{const p=player;return !p.car&&!p.inside&&p.z>GPT_GZ&&p.z<GPT_GZ+3&&p.x>GPT_GATES[0]-1.5&&p.x<GPT_GATES[GPT_GATES.length-1]+1.5&&Math.abs(p.y-GPT_Y)<0.8;};
+const nearRailCounter=()=>{const p=player;if(p.car||p.inside||Math.abs(p.y-GPT_Y)>0.8||p.z<255||p.z>283)return false;return (p.x>732.2&&p.x<735.8)||(p.x>791.4&&p.x<794.8);};
+
