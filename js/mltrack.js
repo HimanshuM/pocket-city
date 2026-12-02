@@ -43,7 +43,11 @@ function mlTrackSetup(){
         while(ok&&j>0&&j<n-1&&Math.abs(L.A[j]-L.A[i])<26){ok=clear(j);j+=end==='a'?1:-1;}
         if(!ok||!clear(j))continue;const i0=Math.min(i,j),i1=Math.max(i,j),pts=[];
         for(let m=i0;m<=i1;m++){const f=smooth(L.A[i0],L.A[i1],L.A[m]);pts.push([L.tr[0][m][0]+(L.tr[1][m][0]-L.tr[0][m][0])*f,L.tr[0][m][1]+(L.tr[1][m][1]-L.tr[0][m][1])*f]);}
-        L.xo[end]=[i0,i1,pts];mlAddTrack(pts);break;}}}
+        L.xo[end]=[i0,i1,pts];mlAddTrack(pts);
+        // at the terminus a second one the other way, making a scissors (from L.tr[1] at i0 to L.tr[0] at i1), so trains
+        // can come in to the platforms of the outbound track too
+        if(S.id==='gpt'){const q=[];for(let m=i0;m<=i1;m++){const f=smooth(L.A[i0],L.A[i1],L.A[m]);q.push([L.tr[1][m][0]+(L.tr[0][m][0]-L.tr[1][m][0])*f,L.tr[1][m][1]+(L.tr[0][m][1]-L.tr[1][m][1])*f]);}L.xo2=q;mlAddTrack(q);}
+        break;}}}
   for(const F of ML.frames){const {S,H,W}=F,T=S.thr||ML_THROAT,P0=S.plat||ML_PLAT;
     const po=u=>{const t=(Math.abs(u)-P0)/T;return t<=0?ML_PO:t>=1?ML_G:ML_G+(ML_PO-ML_G)*(0.5+0.5*Math.cos(Math.PI*t));};
     for(const s of [-1,1]){const th=[],pl=[];for(let u=-H;u<=H+0.01;u+=2){th.push(W(u,s*ML_G));pl.push(W(u,s*po(u)));}mlAddTrack(th);mlAddTrack(pl);}

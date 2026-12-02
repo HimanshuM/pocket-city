@@ -63,6 +63,8 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 - [x] The lines inside Pocket City: track, level crossings, river bridges, Pocket North, West and East stations.
 - [x] Intercity trains on the city lines (to Pocket North, West and East and back), working level crossings, riding with a ticket.
 - [x] The north line out to Ashby, Fernley and Kingsford, with trains stopping at every station.
+- [x] All the main lines on the plan, with services to Westcliff, Kingsford, East Point and round the Linden and Brightwater loops.
+- [ ] Express trains (through tracks), more towns joined (Millbrook, Thornbury, North Cape, ...), a station board with the next departures.
 - [ ] Train sounds (rumble, horn at crossings), trains on the minimap and big map, a departures board at the terminus.
 - [ ] **Fill the empty spaces beside the curves** where the west and east lines turn (the closed streets left wide
       paved areas): trees, small parks, a car park or buildings.

@@ -73,7 +73,7 @@ const ML_ST={},ML={links:[],report:''};
 // what's built in the world so far (js/mltrack.js): these stations and every stretch between two of them; the street
 // through the middle of each built station is closed, and so is every city street a built line would cross at a
 // slant (ML_CLOSED: roadKeys, checked in roadOpen)
-const ML_BUILT=new Set(['gpt','pn','pw','pe','ash','fer','kin']),ML_CLOSED=new Set();
+const ML_BUILT=new Set(ML_STATIONS.map(S=>S.id)),ML_CLOSED=new Set();
 const mlLinkBuilt=L=>ML_BUILT.has(L.a.id)&&ML_BUILT.has(L.b.id);
 const ML_DIR={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
 // a smooth line through control points, a point every ~1.6 m: like laneCurve, but each point's tangent is scaled to

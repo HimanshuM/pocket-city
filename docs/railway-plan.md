@@ -85,5 +85,9 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
    end for now), Midland Way bridging it; trains on the clock to Pocket West, Kingsford and Pocket East and back,
    stopping at every station, with crossovers to turn back; working level crossings (traffic waits); riding them
    with a ticket. Expresses (non-stop on the through tracks) come once there are longer lines.
-5. **The west line, then the east line**, reusing the parts.
+5. *(Done.)* **All the rest:** every station and stretch on the plan. Services: out and back to Kingsford, Westcliff and
+   East Point, and two loops run both ways round (Linden and Brightwater are through stations where two lines meet,
+   so trains don't turn back there): the terminus, the north line, Cobham, Linden, Westhaven, Saltby, Oakham, the
+   west line; and the east line, Elmstead, Dunmore, Brightwater, Seabrook, Elmstead. A scissors crossover outside the
+   terminus on each line; timetables staggered so trains never meet where services share track.
 6. **Later:** joining the rest of the towns and cities the same way; then the metro.
