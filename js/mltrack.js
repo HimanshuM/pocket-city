@@ -16,13 +16,23 @@
 // street, with steps up inside to the platform's level.
 const ML_G=1.9,ML_PO=6.5;                          // half the gap between a line's two tracks; a station's platform tracks
 const ML_PE=8.1,ML_PB=12.6,ML_PH=0.95,ML_PL=72;    // its platforms: edge and back (from the middle), top, half length
+const ML_P2=9.6,ML_P1=13.4,ML_BY=6.2;              // a big station's platform tracks (inner, outer), its footbridge's floor
 const ML_CW=2.7,ML_EW=3.8,ML_FW=4.2;               // round a track: its gravel, the kerb at the bed's edge, the fence
 const ML_RT=0.24,ML_RX=0.04;                       // the rails' top on the bed, and flush in a street
 const ML_TRK=[],ML_TB=new Map(),ML_XING=[],ML_BUF=[],ML_STB=new Map();
 const mlRail=(cx,cz)=>ML_TB.has(cx+','+cz);
 // a station's frame: u along its platforms, v across; W(u, v) -> world, UV(x, z) -> [u, v]
+// L: its layout across (v, each side): platforms (e: the edge by the track, b: the back), the platform tracks (po), the
+// station building (B0..B1), the steps inside it (ST: top, bottom), its ticket counter (TC) and machines (TM). A big
+// station (S.big): two platform tracks each side, each with its own platform; the inner platform's back is a railing
+// along the through tracks, a footbridge (u FB) over every track reaches it, with stairs down to each platform
 function mlFrame(S){const [mx,mz]=mlMid(S),a=S.ax==='x'?[1,0]:[0,1],n=[-a[1],a[0]],H=(S.plat||ML_PLAT)+(S.thr||ML_THROAT);
-  return {S,mx,mz,a,n,H,W:(u,v)=>[mx+a[0]*u+n[0]*v,mz+a[1]*u+n[1]*v],UV:(x,z)=>[(x-mx)*a[0]+(z-mz)*a[1],(x-mx)*n[0]+(z-mz)*n[1]]};}
+  const L=S.big?{pf:[{e:8,b:3.9,rail:true},{e:15,b:19.5}],po:[ML_P2,ML_P1],PB:19.5,B0:19.5,B1:30.5,ST:[20.5,24],TC:[24.8,29.6],TM:[25.6,28.9],FB:[8,12]}
+    :{pf:[{e:ML_PE,b:ML_PB}],po:[ML_PO],PB:ML_PB,B0:13,B1:29,ST:[18,21.8],TC:[22.6,27.4],TM:[23.4,26.6]};
+  return {S,mx,mz,a,n,H,L,W:(u,v)=>[mx+a[0]*u+n[0]*v,mz+a[1]*u+n[1]*v],UV:(x,z)=>[(x-mx)*a[0]+(z-mz)*a[1],(x-mx)*n[0]+(z-mz)*n[1]]};}
+// a platform track's offset from the middle at u along a station: o along the platforms, easing in to the line's
+// track (ML_G) over the throat
+function mlPOff(S,o,u){const t=(Math.abs(u)-(S.plat||ML_PLAT))/(S.thr||ML_THROAT);return t<=0?o:t>=1?ML_G:ML_G+(o-ML_G)*(0.5+0.5*Math.cos(Math.PI*t));}
 function mlAddTrack(P){const ti=ML_TRK.length;ML_TRK.push(P);
   for(let i=0;i<P.length-1;i++){const [x0,z0]=P[i],[x1,z1]=P[i+1],m=8;
     for(let bx=Math.floor((Math.min(x0,x1)-m)/CH);bx<=Math.floor((Math.max(x0,x1)+m)/CH);bx++)
@@ -48,12 +58,12 @@ function mlTrackSetup(){
         // can come in to the platforms of the outbound track too
         if(S.id==='gpt'){const q=[];for(let m=i0;m<=i1;m++){const f=smooth(L.A[i0],L.A[i1],L.A[m]);q.push([L.tr[1][m][0]+(L.tr[0][m][0]-L.tr[1][m][0])*f,L.tr[1][m][1]+(L.tr[0][m][1]-L.tr[1][m][1])*f]);}L.xo2=q;mlAddTrack(q);}
         break;}}}
-  for(const F of ML.frames){const {S,H,W}=F,T=S.thr||ML_THROAT,P0=S.plat||ML_PLAT;
-    const po=u=>{const t=(Math.abs(u)-P0)/T;return t<=0?ML_PO:t>=1?ML_G:ML_G+(ML_PO-ML_G)*(0.5+0.5*Math.cos(Math.PI*t));};
-    for(const s of [-1,1]){const th=[],pl=[];for(let u=-H;u<=H+0.01;u+=2){th.push(W(u,s*ML_G));pl.push(W(u,s*po(u)));}mlAddTrack(th);mlAddTrack(pl);}
+  for(const F of ML.frames){const {S,H,W}=F;
+    for(const s of [-1,1]){const th=[];for(let u=-H;u<=H+0.01;u+=2)th.push(W(u,s*ML_G));mlAddTrack(th);
+      for(const o of F.L.po){const pl=[];for(let u=-H;u<=H+0.01;u+=2)pl.push(W(u,s*mlPOff(S,o,u)));mlAddTrack(pl);}}
     // the station's own ground: platforms, buildings, the forecourts on the old street
     for(let u=-H;u<=H;u+=8)for(let v=-34;v<=34;v+=8){const [x,z]=W(u,v),key=Math.floor(x/CH)+','+Math.floor(z/CH);
-      if(Math.abs(u)<=ML_PL+8||Math.abs(v)<=14){if(!ML_STB.has(key))ML_STB.set(key,[]);if(!ML_STB.get(key).includes(F))ML_STB.get(key).push(F);}}
+      if(Math.abs(u)<=ML_PL+8||Math.abs(v)<=F.L.PB+1.5){if(!ML_STB.has(key))ML_STB.set(key,[]);if(!ML_STB.get(key).includes(F))ML_STB.get(key).push(F);}}
     // buffers where nothing is built beyond an end
     for(const e of S.ax==='x'?['w','e']:['n','s'])if(!(S.ends[e]||[]).some(mlLinkBuilt)){const sg=e==='e'||e==='s'?1:-1;
       for(const v of [-ML_G,ML_G])ML_BUF.push([...W(sg*(H-1),v),F.a[0]*sg,F.a[1]*sg]);}}
@@ -91,7 +101,7 @@ function mlRailTop(x,z){const d=mlRoadD(x,z);if(d<=0)return ML_RX;
   return gptAt(Math.floor(x/CH),Math.floor(z/CH))?ML_RX+(GPT_BED+0.37-ML_RX)*clamp(d/2,0,1):ML_RX+(ML_RT-ML_RX)*smooth(0,3,d);}
 // in a station's ground (its platforms and buildings, and the forecourts on the old street)
 function mlInStation(x,z,m=0){for(const F of ML_STB.get(Math.floor(x/CH)+','+Math.floor(z/CH))||[]){const [u,v]=F.UV(x,z),au=Math.abs(u),av=Math.abs(v);
-  if((au<ML_PL+2+m&&av<ML_PB+1+m)||(au<9+m&&av<36))return true;}return false;}
+  if((au<ML_PL+2+m&&av<F.L.PB+1+m)||(au<9+m&&av<36))return true;}return false;}
 // the ground on the bed (or the bridge's deck); null elsewhere (groundY, js/world.js)
 function mlGround(x,z){if(gptAt(Math.floor(x/CH),Math.floor(z/CH)))return null;const d=mlDist(x,z);if(d>=ML_EW||mlRoadD(x,z)<=0)return null;
   if(d<ML_CW)return 0.03;const v=riverAt(x,z);return v&&v.e<1.5?0.03:null;}
@@ -170,8 +180,8 @@ function mlXing(k,c,mine){const {P}=k;
     if(boom){P.box(bx-k.ox,0.2,bz-k.oz,0.5,1.1,0.5,0xe8e2d4);solid(k,bx-k.ox,bz-k.oz,0.3,0.3,1.3);}}}  // (the boom itself moves: js/trains.js)
 
 /* a station in the city: its share of this block (the frame's u along the platforms, v across) */
-const ML_TC=-4.4,ML_TM=[23.4,26.6];  // (the counter's front, u; the machines along v)
-function mlStation(k,F,mine){const {P}=k,{S,W,H}=F,r=rng(hash2(S.at[0]*10|0,S.at[1]*10|0)),X0=k.ox-HALF,Z0=k.oz-HALF;
+const ML_TC=-4.4;  // (the ticket counter's front, u)
+function mlStation(k,F,mine){const {P}=k,{S,W,L}=F,r=rng(hash2(S.at[0]*10|0,S.at[1]*10|0)),X0=k.ox-HALF,Z0=k.oz-HALF;
   const STONE=0xcfc6b4,EDGE=0xf2d24b,BRICK=0xa8604a,ROOF=0x4a5560,NAVY=0x1f3b63,IRON=0x3b4652,name=S.name.toUpperCase();
   // a rectangle in u, v -> a world rectangle cut to this block
   const R=(u0,u1,v0,v1)=>{const [ax,az]=W(u0,v0),[bx,bz]=W(u1,v1),a=Math.max(Math.min(ax,bx),X0),b=Math.min(Math.max(ax,bx),X0+CH),c=Math.max(Math.min(az,bz),Z0),d=Math.min(Math.max(az,bz),Z0+CH);return a<b&&c<d?[a,c,b,d]:null;};
@@ -183,50 +193,75 @@ function mlStation(k,F,mine){const {P}=k,{S,W,H}=F,r=rng(hash2(S.at[0]*10|0,S.at
   // lit letters on a board facing (fx, fz) (world), centred at (u, v)
   const sign=(str,u,v,y,fx,fz,cw,chh,col=0xfff3d6)=>{const [x,z]=W(u,v);if(!mine(x,z))return;
     glyphs(str,[x-k.ox,y,z-k.oz],[fz,0,-fx],[0,1,0],cw,chh,cw,(a,b,c)=>k.G.box(a,b-chh*0.45,c,fx?0.1:cw*0.9,chh*0.9,fx?cw*0.9:0.1,col));};
+  // a flight of stairs along u (rising toward u1) between v0 and v1 (both cut to this block by its middle)
+  const flight=(u0,u1,v0,v1,y0,y1,col)=>at((u0+u1)/2,(v0+v1)/2,()=>{const [ax,az]=W(u0,v0),[bx,bz]=W(u1,v1);
+    if(S.ax==='x')stairsOut(k,'x',az-k.oz,bz-k.oz,ax-k.ox,bx-k.ox,y0,y1,col);else stairsOut(k,'z',ax-k.ox,bx-k.ox,az-k.oz,bz-k.oz,y0,y1,col);});
   const VD=s=>[F.n[0]*s,F.n[1]*s];  // (the world direction of +v times s)
+  const FB=L.FB,SU=FB?FB[1]+(ML_BY-ML_PH)/0.6:0;  // (the footbridge, and how far its stairs run along the platforms)
+  const stairV=pf=>{const d=Math.sign(pf.b-pf.e);return [pf.b-2.1*d,pf.b-0.1*d];};  // (a platform's stairs to the footbridge: at its back)
+  const nearStair=u=>FB&&u>FB[0]-1&&u<SU+1;
   for(const s of [-1,1]){const v=t=>s*t,[fx,fz]=VD(s);
-    /* the platform */
-    blk('P',-ML_PL,ML_PL,v(ML_PE),v(ML_PB),0,ML_PH,STONE);blk('P',-ML_PL,ML_PL,v(ML_PE),v(ML_PE+0.4),ML_PH,ML_PH+0.01,EDGE);
-    flat(-ML_PL,ML_PL,v(ML_PE),v(ML_PB),ML_PH);sol(-ML_PL,ML_PL,v(ML_PE-0.1),v(ML_PE+0.05),ML_PH+2.5,ML_PH-0.3);  // (an invisible wall along the edge)
-    for(const u0 of [-1,1]){blk('P',u0*ML_PL-0.08,u0*ML_PL+0.08,v(ML_PE+0.5),v(ML_PB),ML_PH,ML_PH+1.1,IRON);sol(u0*ML_PL-0.15,u0*ML_PL+0.15,v(ML_PE),v(ML_PB),ML_PH+1.2,ML_PH-0.3);}  // the railings at its ends
-    // the back wall, open into the station building
-    for(const [u0,u1] of [[-ML_PL,-7],[7,ML_PL]]){blk('P',u0,u1,v(ML_PB),v(ML_PB+0.35),0,ML_PH+1.3,BRICK);sol(u0,u1,v(ML_PB),v(ML_PB+0.35),ML_PH+1.4);}
-    // the canopy: posts, the roof, lights under it
-    for(let u=-48;u<=48;u+=12){blk('P',u-0.12,u+0.12,v(11.4),v(11.64),ML_PH,ML_PH+3.4,IRON);sol(u-0.15,u+0.15,v(11.35),v(11.7),ML_PH+3.4,ML_PH-0.3);}
-    blk('P',-50,50,v(ML_PE+0.4),v(ML_PB+0.5),ML_PH+3.4,ML_PH+3.62,ROOF);ceil(-50,50,v(ML_PE+0.4),v(ML_PB+0.5),ML_PH+3.39,0xdedad0);
-    for(let u=-40;u<=40;u+=10){blk('G',u-2,u+2,v(10.2),v(10.4),ML_PH+3.24,ML_PH+3.36,0xfff4dc);if(u%20===0)at(u,v(10.3),(x,z)=>k.hlamps.push(x+k.ox,ML_PH+3,z+k.oz,13,0.45));}
-    // benches, name boards (facing the tracks), people waiting
-    for(const u of [-36,-18,18,36]){blk('P',u-1.3,u+1.3,v(11.3),v(11.9),ML_PH,ML_PH+0.45,0x7a5a3a);blk('P',u-1.3,u+1.3,v(11.85),v(12.0),ML_PH+0.45,ML_PH+1.05,0x7a5a3a);sol(u-1.3,u+1.3,v(11.3),v(12),ML_PH+1,ML_PH-0.3);}
-    for(const u of [-60,-27,27,60]){blk('P',u-0.1,u+0.1,v(12.1),v(12.3),ML_PH,ML_PH+2.4,IRON);blk('P',u-2.6,u+2.6,v(12.05),v(12.25),ML_PH+2.1,ML_PH+2.9,NAVY);sign(name,u,v(12.04),ML_PH+2.75,-fx,-fz,0.09,0.11);}
-    for(let i=0;i<6;i++){const u=(r()-0.5)*120,vv=9.3+r()*1.6,face=r()<0.5,rr=rng(r()*1e9|0);at(u,v(vv),(x,z)=>bakePerson(P,x,ML_PH,z,face?-fx:F.a[0],face?-fz:F.a[1],'stand',rr));}
+    for(const pf of L.pf){const {e,b}=pf,d=Math.sign(b-e),[tx,tz]=VD(-s*d);  // (d: toward its back; t: the way its edge faces)
+      /* the platform */
+      blk('P',-ML_PL,ML_PL,v(e),v(b),0,ML_PH,STONE);blk('P',-ML_PL,ML_PL,v(e),v(e+0.4*d),ML_PH,ML_PH+0.01,EDGE);
+      flat(-ML_PL,ML_PL,v(e),v(b),ML_PH);sol(-ML_PL,ML_PL,v(e-0.1*d),v(e+0.05*d),ML_PH+2.5,ML_PH-0.3);  // (an invisible wall along the edge)
+      for(const u0 of [-1,1]){blk('P',u0*ML_PL-0.08,u0*ML_PL+0.08,v(e+0.5*d),v(b),ML_PH,ML_PH+1.1,IRON);sol(u0*ML_PL-0.15,u0*ML_PL+0.15,v(e),v(b),ML_PH+1.2,ML_PH-0.3);}  // the railings at its ends
+      // its back: a railing along the through tracks, or a wall open into the station building
+      if(pf.rail){blk('P',-ML_PL,ML_PL,v(b),v(b-0.1*d),ML_PH+1.0,ML_PH+1.1,IRON);for(let u=-ML_PL;u<=ML_PL;u+=2.4)blk('P',u-0.05,u+0.05,v(b),v(b-0.1*d),ML_PH,ML_PH+1.0,IRON);
+        sol(-ML_PL,ML_PL,v(b-0.05*d),v(b+0.2*d),ML_PH+1.2,ML_PH-0.3);}
+      else for(const [u0,u1] of [[-ML_PL,-7],[7,ML_PL]]){blk('P',u0,u1,v(b),v(b+0.35*d),0,ML_PH+1.3,BRICK);sol(u0,u1,v(b),v(b+0.35*d),ML_PH+1.4);}
+      // the canopy: posts, the roof (open over the stairs up to the footbridge), lights under it
+      const pv=b-1.2*d,st=FB?stairV(pf):null;
+      for(let u=-48;u<=48;u+=12){if(nearStair(u))continue;blk('P',u-0.12,u+0.12,v(pv-0.12),v(pv+0.12),ML_PH,ML_PH+3.4,IRON);sol(u-0.15,u+0.15,v(pv-0.18),v(pv+0.18),ML_PH+3.4,ML_PH-0.3);}
+      const roof=(u0,u1,a0,a1)=>{blk('P',u0,u1,v(a0),v(a1),ML_PH+3.4,ML_PH+3.62,ROOF);ceil(u0,u1,v(a0),v(a1),ML_PH+3.39,0xdedad0);};
+      const r0=e+0.4*d,r1=pf.rail?b:b+0.5*d;
+      if(FB){roof(-50,FB[0]-0.5,r0,r1);roof(SU+0.5,50,r0,r1);roof(FB[0]-0.5,SU+0.5,r0,st[0]-0.1*d);}else roof(-50,50,r0,r1);
+      for(let u=-40;u<=40;u+=10){if(nearStair(u))continue;const lv=(e+b)/2-0.4*d;blk('G',u-2,u+2,v(lv-0.1),v(lv+0.1),ML_PH+3.24,ML_PH+3.36,0xfff4dc);if(u%20===0)at(u,v(lv),(x,z)=>k.hlamps.push(x+k.ox,ML_PH+3,z+k.oz,13,0.45));}
+      // benches, name boards (facing the tracks), people waiting
+      for(const u of FB?[-40,-22,28,46]:[-36,-18,18,36]){blk('P',u-1.3,u+1.3,v(b-1.3*d),v(b-0.7*d),ML_PH,ML_PH+0.45,0x7a5a3a);blk('P',u-1.3,u+1.3,v(b-0.75*d),v(b-0.6*d),ML_PH+0.45,ML_PH+1.05,0x7a5a3a);sol(u-1.3,u+1.3,v(b-1.3*d),v(b-0.6*d),ML_PH+1,ML_PH-0.3);}
+      for(const u of [-60,-27,27,60]){const bv=b-0.4*d;blk('P',u-0.1,u+0.1,v(bv-0.1),v(bv+0.1),ML_PH,ML_PH+2.4,IRON);blk('P',u-2.6,u+2.6,v(bv-0.1),v(bv+0.1),ML_PH+2.1,ML_PH+2.9,NAVY);sign(name,u,v(bv-0.11*d),ML_PH+2.75,tx,tz,0.09,0.11);}
+      for(let i=0;i<6;i++){const u=(r()-0.5)*120,vv=e+(0.9+r()*Math.max(0.3,Math.abs(b-e)-2.6))*d,face=r()<0.5,rr=rng(r()*1e9|0);if(nearStair(u))continue;at(u,v(vv),(x,z)=>bakePerson(P,x,ML_PH,z,face?tx:F.a[0],face?tz:F.a[1],'stand',rr));}}
     /* the station building on the old street: walls, roof, steps up inside to the platform, the name over the door */
-    const B0=13,B1=29;
+    const {B0,B1,ST,TC,TM}=L;
     for(const u0 of [-1,1]){blk('B',u0*6.6,u0*7,v(B0),v(B1),0.2,5.4,BRICK,'brick');sol(u0*6.6,u0*7,v(B0),v(B1),5.6);}
     for(const [u0,u1] of [[-7,-2.5],[2.5,7]]){blk('B',u0,u1,v(B1-0.4),v(B1),0.2,5.4,BRICK,'brick');sol(u0,u1,v(B1-0.4),v(B1),5.6);}
     blk('B',-2.5,2.5,v(B1-0.4),v(B1),3.6,5.4,BRICK,'brick');
     for(const [u0,u1] of [[-7,-3],[3,7]]){blk('B',u0,u1,v(B0),v(B0+0.4),0.2,5.4,BRICK,'brick');sol(u0,u1,v(B0),v(B0+0.4),5.6);}
     blk('B',-3,3,v(B0),v(B0+0.4),ML_PH+3,5.4,BRICK,'brick');
     blk('P',-7.3,7.3,v(B0-0.3),v(B1+0.3),5.4,5.8,ROOF);ceil(-6.6,6.6,v(B0+0.4),v(B1-0.4),5.3,0xe8e2d6);
-    blk('I',-6.6,6.6,v(ML_PB-0.1),v(18),0,ML_PH,STONE);flat(-6.6,6.6,v(ML_PB-0.1),v(18),ML_PH);
-    at(0,v(19.9),()=>{const ac=S.ax==='z'?'x':'z',[c0x,c0z]=W(-6.6,v(21.8)),[c1x,c1z]=W(6.6,v(18));
+    blk('I',-6.6,6.6,v(L.PB-0.1),v(ST[0]),0,ML_PH,STONE);flat(-6.6,6.6,v(L.PB-0.1),v(ST[0]),ML_PH);
+    at(0,v((ST[0]+ST[1])/2),()=>{const ac=S.ax==='z'?'x':'z',[c0x,c0z]=W(-6.6,v(ST[1])),[c1x,c1z]=W(6.6,v(ST[0]));
       if(ac==='x')stairsOut(k,'x',c0z-k.oz,c1z-k.oz,c0x-k.ox,c1x-k.ox,0.2,ML_PH,STONE);else stairsOut(k,'z',c0x-k.ox,c1x-k.ox,c0z-k.oz,c1z-k.oz,0.2,ML_PH,STONE);});
     // ticket machines (one wall), the ticket counter with a clerk behind glass (the other): E at either (nearStationTickets)
-    for(const c of ML_TM){blk('I',5.4,6.6,v(c-0.5),v(c+0.5),0.2,2,0x2d5c8a);blk('G',5.3,5.42,v(c-0.3),v(c+0.3),1.3,1.8,0xbfe3ff);sol(5.3,6.6,v(c-0.55),v(c+0.55),2.1);}
-    blk('I',ML_TC-0.6,ML_TC,v(22.6),v(27.4),0.2,1.05,0x7a5a3a);blk('I',ML_TC-0.65,ML_TC+0.05,v(22.6),v(27.4),1.05,1.12,0xd8cdb8);sol(-6.6,ML_TC,v(22.6),v(27.4),2.6);
-    blk('GL',ML_TC-0.33,ML_TC-0.27,v(22.6),v(27.4),1.12,2.5,0xffffff);blk('I',ML_TC-0.6,ML_TC,v(22.6),v(27.4),2.5,2.9,NAVY);
-    for(const e of [22.6,27.4])blk('I',-6.6,ML_TC,v(e-0.1),v(e+0.1),0.2,2.9,0xe8e2d6);
-    blk('I',-6.6,ML_TC-0.6,v(22.7),v(27.3),0.2,0.22,0x8a7a62);sign('TICKETS',ML_TC+0.01,v(25),2.76,F.a[0],F.a[1],0.09,0.12);
-    at(-5.8,v(25),(x,z)=>bakePerson(k.I,x,0.2,z,F.a[0],F.a[1],'stand',rng(hash2(S.at[0]*7|0,s))));
-    at(0,v(24),(x,z)=>k.hlamps.push(x+k.ox,4.8,z+k.oz,12,0.5));blk('G',-1.5,1.5,v(23.5),v(24.5),5.15,5.28,0xfff4dc);
+    for(const c of TM){blk('I',5.4,6.6,v(c-0.5),v(c+0.5),0.2,2,0x2d5c8a);blk('G',5.3,5.42,v(c-0.3),v(c+0.3),1.3,1.8,0xbfe3ff);sol(5.3,6.6,v(c-0.55),v(c+0.55),2.1);}
+    const [t0,t1]=TC,tm=(t0+t1)/2;
+    blk('I',ML_TC-0.6,ML_TC,v(t0),v(t1),0.2,1.05,0x7a5a3a);blk('I',ML_TC-0.65,ML_TC+0.05,v(t0),v(t1),1.05,1.12,0xd8cdb8);sol(-6.6,ML_TC,v(t0),v(t1),2.6);
+    blk('GL',ML_TC-0.33,ML_TC-0.27,v(t0),v(t1),1.12,2.5,0xffffff);blk('I',ML_TC-0.6,ML_TC,v(t0),v(t1),2.5,2.9,NAVY);
+    for(const e of TC)blk('I',-6.6,ML_TC,v(e-0.1),v(e+0.1),0.2,2.9,0xe8e2d6);
+    blk('I',-6.6,ML_TC-0.6,v(t0+0.1),v(t1-0.1),0.2,0.22,0x8a7a62);sign('TICKETS',ML_TC+0.01,v(tm),2.76,F.a[0],F.a[1],0.09,0.12);
+    at(-5.8,v(tm),(x,z)=>bakePerson(k.I,x,0.2,z,F.a[0],F.a[1],'stand',rng(hash2(S.at[0]*7|0,s))));
+    at(0,v(tm),(x,z)=>k.hlamps.push(x+k.ox,4.8,z+k.oz,12,0.5));blk('G',-1.5,1.5,v(tm-0.5),v(tm+0.5),5.15,5.28,0xfff4dc);
     blk('P',-6,6,v(B1),v(B1+0.2),4.2,5.2,NAVY);sign(name,0,v(B1+0.21),5.05,fx,fz,0.1,0.13);
     blk('P',-3.4,3.4,v(B1),v(B1+2.2),3.6,3.8,ROOF);  // a canopy over the door
     // the forecourt: bollards along the kerb, so cars stay in the street
-    for(let u=-8.4;u<=8.41;u+=1.4)at(u,v(33.4),(x,z)=>bollard(k,x,z));}
+    for(let u=-8.4;u<=8.41;u+=1.4)at(u,v(33.4),(x,z)=>bollard(k,x,z));
+    /* a big station's footbridge: stairs up from each platform at its back, a covered deck across the whole station */
+    if(FB){for(const pf of L.pf){const [a0,a1]=stairV(pf);flight(SU,FB[1],v(a0),v(a1),ML_PH,ML_BY,STONE);}
+      for(const pv of [5.95+1.0,17.2-1.0])for(const u of [FB[0]+0.3,FB[1]-0.3]){blk('P',u-0.2,u+0.2,v(pv-0.2),v(pv+0.2),ML_PH,ML_BY-0.4,IRON);sol(u-0.25,u+0.25,v(pv-0.25),v(pv+0.25),ML_BY-0.4,ML_PH-0.3);}}}
+  if(FB){const BV=L.PB,[f0,f1]=FB,Y=ML_BY,open=L.pf.map(stairV);
+    blk('P',f0,f1,-BV,BV,Y-0.4,Y,0x9a948a);flat(f0,f1,-BV,BV,Y);ceil(f0,f1,-BV,BV,Y-0.41,0xbdb6aa);
+    blk('P',f0-0.2,f1+0.2,-BV-0.2,BV+0.2,Y+2.7,Y+2.9,ROOF);ceil(f0+0.1,f1-0.1,-BV,BV,Y+2.69,0xe8e2d6);
+    // its sides: a low wall with glass above, open on the stairs' side where they come up
+    const side=(u,v0,v1)=>{if(v1-v0<0.05)return;blk('P',u-0.1,u+0.1,v0,v1,Y,Y+1.05,0x7d8790);blk('GL',u-0.03,u+0.03,v0,v1,Y+1.05,Y+2.7,0xffffff);sol(u-0.15,u+0.15,v0,v1,Y+2.7,Y-0.3);};
+    side(f0,-BV,BV);
+    const gaps=[];for(const s of [-1,1])for(const [a0,a1] of open)gaps.push([Math.min(s*a0,s*a1),Math.max(s*a0,s*a1)]);gaps.sort((a,b)=>a[0]-b[0]);
+    let v0=-BV;for(const [g0,g1] of gaps){side(f1,v0,g0);v0=g1;}side(f1,v0,BV);
+    for(const e of [-1,1]){blk('P',f0,f1,e*BV-0.1,e*BV+0.1,Y,Y+2.7,BRICK);sol(f0,f1,e*BV-0.15,e*BV+0.15,Y+2.7,Y-0.3);}
+    for(let t=-BV+3;t<BV;t+=6){at((f0+f1)/2,t,(x,z)=>k.hlamps.push(x+k.ox,Y+2.4,z+k.oz,8,0.35));blk('G',(f0+f1)/2-0.6,(f0+f1)/2+0.6,t-0.3,t+0.3,Y+2.6,Y+2.68,0xfff4dc);}}
 }
-
 // standing at a city station's ticket counter or machines: that station
 function nearStationTickets(){const p=player;if(p.car||p.inside||p.train||p.y>1.2||!ML.frames)return null;
   for(const F of ML.frames){if(Math.abs(p.x-F.mx)>40||Math.abs(p.z-F.mz)>40)continue;const [u,v0]=F.UV(p.x,p.z),v=Math.abs(v0);
-    if(u>ML_TC&&u<ML_TC+1.3&&v>22.6&&v<27.4)return F.S;
-    if(u>4.1&&u<5.3&&ML_TM.some(c=>Math.abs(v-c)<0.7))return F.S;}
+    if(u>ML_TC&&u<ML_TC+1.3&&v>F.L.TC[0]&&v<F.L.TC[1])return F.S;
+    if(u>4.1&&u<5.3&&F.L.TM.some(c=>Math.abs(v-c)<0.7))return F.S;}
   return null;}

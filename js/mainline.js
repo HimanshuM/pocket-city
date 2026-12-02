@@ -6,7 +6,7 @@
 // ML_PLAT long either side of the middle, which sits on a street line (the street between its two blocks is
 // closed). Its four tracks join into two over ML_THROAT at each end: the end point ('n', 's', 'e' or 'w') is where
 // a stretch of line starts, and where lines split (a junction: two or more stretches from one end). A terminus has
-// buffers at its `buf` end. `plat` overrides ML_PLAT, `thr` ML_THROAT.
+// buffers at its `buf` end. `plat` overrides ML_PLAT, `thr` ML_THROAT. `big`: a city station with six tracks (js/mltrack.js).
 // A stretch (ML_LINKS: [from 'station.end', to 'station.end', via points in blocks, options]) runs straight on ML_EXT out
 // of each end (unless its first turn starts sooner) and through the via points as a smooth curve (mlCurve). Options:
 // `o`, how far its pair of tracks runs to the side of that line (+ right), easing back to it over `e` (metres along),
@@ -36,7 +36,7 @@ const ML_STATIONS=[
   {id:'ash',name:'Ashby',at:[9.5,-46],ax:'z'},
   {id:'cob',name:'Cobham',at:[-20,-48.5],ax:'x'},
   {id:'fer',name:'Fernley',at:[9.5,-67],ax:'z'},
-  {id:'kin',name:'Kingsford',at:[9.5,-97],ax:'z'},
+  {id:'kin',name:'Kingsford',at:[9.5,-97],ax:'z',big:true,thr:80},
   // the east line
   {id:'elm',name:'Elmstead',at:[64.5,-18],ax:'z'},
   {id:'dun',name:'Dunmore',at:[50.5,-46],ax:'z'},
@@ -131,9 +131,12 @@ function mlEnd(S,e){const [x,z]=mlMid(S),d=ML_DIR[e],h=(S.plat||ML_PLAT)+(S.thr|
 const ML_BLOCKS=new Set();
 const mlBlock=(cx,cz)=>ML_BLOCKS.has(cx+','+cz);
 function setupMainLines(){mlCheck();mlTrackSetup();setupTrains();}  // (the track in the world: js/mltrack.js; the trains: js/trains.js)
+// the streets a station closes: the one between its two blocks, and the next one at each end, just past its platforms
+// (so it has no level crossings next to them): [node, direction] for each
+function mlStStreets(S){const z=S.ax==='z';return [-1,0,1].map(i=>z?[[Math.floor(S.at[0]),S.at[1]+i],[1,0]]:[[S.at[0]+i,Math.floor(S.at[1])],[0,1]]);}
 function mlBuild(){
   for(const S of ML_STATIONS){ML_ST[S.id]=S;S.ends={};}
-  for(const S of ML_STATIONS)if(ML_BUILT.has(S.id)&&S.id!=='gpt'){const n=S.ax==='z'?[Math.floor(S.at[0]),S.at[1]]:[S.at[0],Math.floor(S.at[1])];ML_CLOSED.add(roadKey(n,S.ax==='z'?[1,0]:[0,1]));}
+  for(const S of ML_STATIONS)if(ML_BUILT.has(S.id)&&S.id!=='gpt')for(const [n,d] of mlStStreets(S))ML_CLOSED.add(roadKey(n,d));
   for(const [a,b,via=[],opt={}] of ML_LINKS){
     const [sa,ea]=a.split('.'),[sb,eb]=b.split('.'),A=ML_ST[sa],B=ML_ST[sb],PA=mlEnd(A,ea),PB=mlEnd(B,eb);
     const V=via.map(([x,z])=>[x*CH,z*CH]),ext=(P,q)=>!q||Math.hypot(q[0]-P.p[0],q[1]-P.p[1])>ML_EXT*1.5?[[P.p[0]+P.d[0]*ML_EXT,P.p[1]+P.d[1]*ML_EXT]]:[];  // (not when a turn starts sooner)
@@ -172,9 +175,8 @@ function mlCheck(){
     const seen=new Set();
     for(let t=-h;t<=h;t+=4)for(const o of [-16,0,16]){const px=S.ax==='x'?x+t:x+o,pz=S.ax==='x'?z+o:z+t,bx=Math.floor(px/CH),bz=Math.floor(pz/CH),k=bx+','+bz;
       if(seen.has(k))continue;seen.add(k);const w=block(bx,bz);if(w)bad.push(S.name+' station is on '+w+' ('+k+')');}
-    // the street between its two blocks is closed: never a country road (the only way between two places)
-    const node=S.ax==='z'?[Math.floor(S.at[0]),S.at[1]]:[S.at[0],Math.floor(S.at[1])],d=S.ax==='z'?[1,0]:[0,1];
-    if(ROADS&&ROADS.has(roadKey(node,d)))bad.push(S.name+' station closes a country road');
+    // the streets it closes: never a country road (the only way between two places)
+    if(S.id!=='gpt')for(const [node,d] of mlStStreets(S))if(ROADS&&ROADS.has(roadKey(node,d)))bad.push(S.name+' station closes a country road ('+node+')');
     for(const e in S.ends)if(S.ends[e].length>1){const p=mlEnd(S,e).p;if(!cityAt(Math.floor(p[0]/CH),Math.floor(p[1]/CH)))bad.push(S.name+': the lines split outside the town');}}
   for(const L of ML.links){const C=L.C,seen=new Set(),rivers=[],hw=[];let xing=0,skew=0,minR=1e9,minAt=null,inRiv=null;
     for(let i=0;i<C.length;i++){const [x,z]=C[i],j=Math.min(C.length-1,i+1),dx=C[j][0]-x||1e-9,dz=C[j][1]-z,dl=Math.hypot(dx,dz)||1,nx=-dz/dl,nz=dx/dl;

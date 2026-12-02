@@ -20,19 +20,19 @@ const TR_DWELL=40,TR_STOP=30,TR_ACC=0.7,TR_BRK=0.8,TR_V=22,TR_FAST=40,TR_SLOW=8,
 // ways round in turn (the second leg is always the first backwards; `alt`: the two ways leave the terminus half a
 // `head` apart, so its trains go each way in turn). Services needn't start at the terminus: they turn back at a city
 // station (Linden, Kingsford, Brightwater: a crossover just outside on the line they leave by), and you change trains
-// there. `to` is where it's for (the tickets, the boards).
+// there. `to` is where it's for (the tickets, the boards). `outer`: big stations where it calls at the outer platforms.
 const TR_LINES=[
   // (the loops first: trStagger fits the services in this order, and they're the hardest to fit)
   {to:'puf',path:['lin','mil','tho','snd','puf','rav','gul','lin'],circ:true,hold:'puf',head:960},
-  {to:'eas',path:['bri','kin','hol','nwk','eas','bri'],circ:true,hold:'eas',head:960},
+  {to:'eas',path:['bri','kin','hol','nwk','eas','bri'],circ:true,hold:'eas',head:960,outer:['kin']},
   {to:'lin',path:['gpt','pn','ash','cob','lin','wha','sal','oak','pw','gpt'],pa:4,pb:0,head:960,alt:true},
   {to:'bri',path:['gpt','pe','elm','dun','bri','sea','elm','pe','gpt'],pa:7,pb:6,head:960,alt:true},
+  {to:'gan',path:['lin','mil','kin','har','gan'],head:480,outer:['kin']},
   {to:'nca',path:['gpt','pn','ash','fer','kin','har','nca'],pa:3,head:480},
   {to:'wcl',path:['gpt','pw','oak','san','wcl'],pa:2,head:960},
   {to:'ept',path:['gpt','pe','bsea','ept'],pa:5,head:960},
-  // cross-country (through Kingsford, so none turns back on its two platforms)
-  {to:'gan',path:['lin','mil','kin','har','gan'],head:960},
-  {to:'roo',path:['bri','kin','hol','nwk','roo'],head:960}];
+  // cross-country (through Kingsford: Linden - Gannet Head, placed above, and Brightwater - Rookhaven)
+  {to:'roo',path:['bri','kin','hol','nwk','roo'],head:960,outer:['kin']}];
 // where services turn back other than at the terminus or a dead end: 'station>next station' (js/mltrack.js lays a
 // crossover there)
 const TR_TURNS=new Set(TR_LINES.filter(sv=>!sv.circ).flatMap(sv=>{const p=sv.path,n=p.length;return [p[0]+'>'+p[1],p[n-1]+'>'+p[n-2]];}));
@@ -100,16 +100,18 @@ function trLegXings(G){G.xs=[];
 // platform on the outbound track, they cross over just outside it (L.xo2).
 function trLegPath(ids,p0,p1,opt={}){const st=ids.map(id=>ML_ST[id]),n=st.length-1,stopU=ue=>-ue*(ML_PL-3),parts=[];
   const fr=S=>ML.frames.find(f=>f.S===S),sg=e=>e==='s'||e==='e'?1:-1,inTrack=pi=>GPT_MAP[pi]%2===0;
-  const plat=(F,side,u0,u1)=>{const S=F.S,P0=S.plat||ML_PLAT,TH=S.thr||ML_THROAT,o=[],m=Math.ceil(Math.abs(u1-u0)/2);
-    const po=u=>{const t=(Math.abs(u)-P0)/TH;return t<=0?ML_PO:t>=1?ML_G:ML_G+(ML_PO-ML_G)*(0.5+0.5*Math.cos(Math.PI*t));};
-    for(let i=0;i<=m;i++){const u=u0+(u1-u0)*i/m;o.push(F.W(u,side*po(u)));}return o;};
+  // along a station's platform track on `side` from u0 to u1: at a big station the inner one for a train calling on
+  // its way, the outer one (end) where it starts, ends or turns back, or where the service says (opt.outer)
+  const OUT=new Set(opt.outer||[]);
+  const plat=(F,side,u0,u1,end)=>{end=end||OUT.has(F.S.id);const S=F.S,P=F.L.po,po=P[end?P.length-1:0],o=[],m=Math.ceil(Math.abs(u1-u0)/2);
+    for(let i=0;i<=m;i++){const u=u0+(u1-u0)*i/m;o.push(F.W(u,side*mlPOff(S,po,u)));}return o;};
   const gpt=(pi,z0,z1)=>{const o=[],m=Math.ceil(Math.abs(z1-z0)/2);for(let i=0;i<=m;i++){const z=z0+(z1-z0)*i/m;o.push([gptTrackX(pi,z),z]);}return o;};
   const R=a=>a.slice().reverse();
   if(st[0].id==='gpt')parts.push([gpt(p0,GPT_PS-3,GPT_APZ),trLimit]);
   else if(opt.cont){const L=ML.links.find(M=>mlLinkBuilt(M)&&(M.a===st[0]&&M.b===st[1]||M.b===st[0]&&M.a===st[1])),ue=sg(L.a===st[0]?L.ea:L.eb),F=fr(st[0]);
-    parts.push([plat(F,ue,ue*(ML_PL-3-TR_LEN),ue*F.H),trLimit]);}  // (round a loop again: on from the platform it came in on, the way it was going)
+    parts.push([plat(F,ue,ue*(ML_PL-3-TR_LEN),ue*F.H,true),trLimit]);}  // (round a loop again: on from the platform it came in on, the way it was going)
   else{const L=ML.links.find(M=>mlLinkBuilt(M)&&(M.a===st[0]&&M.b===st[1]||M.b===st[0]&&M.a===st[1])),e=L.a===st[0]?L.ea:L.eb,F=fr(st[0]),ue=sg(e);
-    parts.push([plat(F,-ue,stopU(ue),ue*F.H),trLimit]);}  // (the platform it came in on, from where its front stood: on the left now)
+    parts.push([plat(F,-ue,stopU(ue),ue*F.H,true),trLimit]);}  // (the platform it came in on, from where its front stood: on the left now)
   for(let k=0;k<n;k++){const X=st[k],Y=st[k+1],L=ML.links.find(M=>mlLinkBuilt(M)&&(M.a===X&&M.b===Y||M.b===X&&M.a===Y));
     if(!L){console.warn('trains: no line between '+X.name+' and '+Y.name);return null;}
     const fw=L.a===X,t0=L.tr[0],t1=L.tr[1],right=fw?t1:R(t0);
@@ -119,7 +121,7 @@ function trLegPath(ids,p0,p1,opt={}){const st=ids.map(id=>ML_ST[id]),n=st.length
     else if(k===n-1&&Y.id==='gpt'&&!inTrack(p1)){const [a0,a1]=L.xo.a;parts.push([R(t0.slice(a1)),trLimit],[R(L.xo2),TR_XV],[R(t1.slice(0,a0+1)),trLimit]);}
     else parts.push([right,trLimit]);
     if(Y.id==='gpt'){parts.push([gpt(p1,GPT_APZ,GPT_PS-3),trLimit]);continue;}
-    const F=fr(Y),ue=sg(fw?L.eb:L.ea);parts.push([plat(F,-ue,ue*F.H,stopU(ue)),trLimit,k<n-1?Y.id:null]);
+    const F=fr(Y),ue=sg(fw?L.eb:L.ea);parts.push([plat(F,-ue,ue*F.H,stopU(ue),k===n-1),trLimit,k<n-1?Y.id:null]);
     if(k<n-1)parts.push([plat(F,-ue,stopU(ue),-ue*F.H),trLimit]);}
   const G=trLeg(parts,opt.extra);G.ids=ids;return G;}
 // Each service's two legs and timetable: a train every `head` s. Each leg's start is placed within that (trStagger:
@@ -134,18 +136,18 @@ const TR_TIMES={
   "bri-kin-hol-nwk-eas-bri@960:1850/1850":[0,0],
   "gpt-pn-ash-cob-lin-wha-sal-oak-pw-gpt@960:1462/1465":[0,360],
   "gpt-pe-elm-dun-bri-sea-elm-pe-gpt@960:1425/1431":[0,360],
-  "gpt-pn-ash-fer-kin-har-nca@480:922/931":[90,222],
+  "lin-mil-kin-har-gan@480:838/841":[84,36],
+  "gpt-pn-ash-fer-kin-har-nca@480:922/931":[96,228],
   "gpt-pw-oak-san-wcl@960:619/638":[0,0],
   "gpt-pe-bsea-ept@960:471/486":[90,72],
-  "lin-mil-kin-har-gan@960:838/840":[78,30],
-  "bri-kin-hol-nwk-roo@960:841/842":[402,354]};
+  "bri-kin-hol-nwk-roo@960:842/843":[408,198]};
 function setupTrains(){
   for(const sv of TR_LINES){if(!sv.path.every(id=>ML_BUILT.has(id)))continue;const loop=sv.path[sv.path.length-1]===sv.path[0];
     if(!sv.head)sv.head=960;
-    if(sv.circ){const A0=trLegPath(sv.path,null,null,{cont:true});if(!A0)continue;  // (round one way only: a lap every M heads, the spare time standing at `hold`)
-      const M=Math.ceil((A0.dur+TR_TURN)/sv.head),A=trLegPath(sv.path,null,null,{cont:true,extra:{[sv.hold]:M*sv.head-TR_TURN-A0.dur}});
+    if(sv.circ){const A0=trLegPath(sv.path,null,null,{cont:true,outer:sv.outer});if(!A0)continue;  // (round one way only: a lap every M heads, the spare time standing at `hold`)
+      const M=Math.ceil((A0.dur+TR_TURN)/sv.head),A=trLegPath(sv.path,null,null,{cont:true,outer:sv.outer,extra:{[sv.hold]:M*sv.head-TR_TURN-A0.dur}});
       sv.legs=[A,A];sv.dwell=M*sv.head-A.dur;sv.P=sv.cyc=M*sv.head;sv.N=M;sv.on=true;continue;}
-    const A=trLegPath(sv.path,sv.pa,loop?sv.pb:null),B=trLegPath(sv.path.slice().reverse(),loop?sv.pb:null,sv.pa);if(!A||!B)continue;sv.legs=[A,B];sv.on=true;}
+    const A=trLegPath(sv.path,sv.pa,loop?sv.pb:null,{outer:sv.outer}),B=trLegPath(sv.path.slice().reverse(),loop?sv.pb:null,sv.pa,{outer:sv.outer});if(!A||!B)continue;sv.legs=[A,B];sv.on=true;}
   // the timings found last time (TR_TIMES: kept here, as finding them takes a few seconds), if they still fit
   const sig=sv=>sv.path.join('-')+'@'+sv.head+':'+sv.legs.map(G=>Math.round(G.dur)).join('/');
   if(TR_LINES.every(sv=>!sv.on||TR_TIMES[sig(sv)]))for(const sv of TR_LINES){if(sv.on)[sv.off,sv.offB]=TR_TIMES[sig(sv)];}
