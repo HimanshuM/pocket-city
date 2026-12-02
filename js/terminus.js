@@ -187,9 +187,7 @@ function terminusBlock(k){
   {let a=GPT_SHED[0];for(const xi of GPT_ISL.concat([1e9])){const b=Math.min(xi-GPT_IW,GPT_SHED[1]);wall(a,GPT_PS-0.4,b,GPT_PS+0.1,GPT_Y+1.5,0);a=xi+GPT_IW;}}  // (the track ends: you can't step down onto them)
   GPT_TR.forEach((x,i)=>{buffers(x,GPT_PS-2.2);
     const pts=[];for(let z=GPT_PS-2;z>=GPT_APZ-0.01;z-=2)pts.push([gptTrackX(i,z),z]);track(pts);});
-  // the approach to the street, and crossovers between each pair
-  for(const [p,q] of [[0,1],[2,3],[4,5]]){track(line(GPT_AP[p],34,GPT_AP[q],14));track(line(GPT_AP[q],34,GPT_AP[p],14));}
-  for(const p of [1,3])track(line(GPT_AP[p],52,GPT_AP[p+1],36));
+  // (the crossovers between each line's two tracks are just across the street: js/mltrack.js)
 
   /* ---- the train shed: side walls, an arched roof on iron ribs (glass down the middle), the north end's screen ---- */
   {const span=(SX1-SX0)/2,rise=18,spring=9.5,R=(span*span+rise*rise)/(2*rise),cy=spring+rise-R,a0=Math.asin(span/R),N=16;

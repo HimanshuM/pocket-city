@@ -34,7 +34,16 @@ function mlTrackSetup(){
   for(const L of ML.links){if(!mlLinkBuilt(L))continue;
     const C=L.C,N=lineNormals(C),off=i=>!L.o?0:L.oe?L.o*(1-smooth(L.oe[0],L.oe[1],L.A[i])):L.o;
     const T=C.map((p,i)=>[p[0]+N[i][0]*off(i),p[1]+N[i][1]*off(i)]),NT=lineNormals(T);
-    for(const g of [-ML_G,ML_G])mlAddTrack(T.map((p,i)=>[p[0]+NT[i][0]*g,p[1]+NT[i][1]*g]));}
+    L.tr=[-ML_G,ML_G].map(g=>T.map((p,i)=>[p[0]+NT[i][0]*g,p[1]+NT[i][1]*g]));L.tr.forEach(mlAddTrack);  // (L.tr[1]: the track for trains from a to b, on their right)
+    // a crossover between the two tracks near an end that's the terminus or a dead end, where trains turn back: the
+    // first 26 m clear of streets (L.xo[end] = [i0, i1]: from L.tr[0] at i0 to L.tr[1] at i1)
+    L.xo={};for(const [end,S] of [['a',L.a],['b',L.b]]){if(!(S.buf||!Object.values(S.ends).flat().some(M=>M!==L&&mlLinkBuilt(M))))continue;
+      const n=C.length,clear=i=>L.tr.every(t=>mlRoadD(t[i][0],t[i][1])>4&&!gptAt(Math.floor(t[i][0]/CH),Math.floor(t[i][1]/CH)));
+      for(let k0=1;k0<n-1;k0++){const i=end==='a'?k0:n-1-k0;let j=i,ok=true;
+        while(ok&&j>0&&j<n-1&&Math.abs(L.A[j]-L.A[i])<26){ok=clear(j);j+=end==='a'?1:-1;}
+        if(!ok||!clear(j))continue;const i0=Math.min(i,j),i1=Math.max(i,j),pts=[];
+        for(let m=i0;m<=i1;m++){const f=smooth(L.A[i0],L.A[i1],L.A[m]);pts.push([L.tr[0][m][0]+(L.tr[1][m][0]-L.tr[0][m][0])*f,L.tr[0][m][1]+(L.tr[1][m][1]-L.tr[0][m][1])*f]);}
+        L.xo[end]=[i0,i1,pts];mlAddTrack(pts);break;}}}
   for(const F of ML.frames){const {S,H,W}=F,T=S.thr||ML_THROAT,P0=S.plat||ML_PLAT;
     const po=u=>{const t=(Math.abs(u)-P0)/T;return t<=0?ML_PO:t>=1?ML_G:ML_G+(ML_PO-ML_G)*(0.5+0.5*Math.cos(Math.PI*t));};
     for(const s of [-1,1]){const th=[],pl=[];for(let u=-H;u<=H+0.01;u+=2){th.push(W(u,s*ML_G));pl.push(W(u,s*po(u)));}mlAddTrack(th);mlAddTrack(pl);}
@@ -55,7 +64,14 @@ function mlTrackSetup(){
   // (lo, hi: where the tracks are along the street, at a kerb ac across it: a slanted line is further along there)
   for(const c of X.values()){const at=ac=>c.tr.map(([x,z,tx,tz])=>{const ta=c.st==='x'?tx:tz,tc=(c.st==='x'?tz:tx)||1e-6;return (c.st==='x'?x:z)+ac*ta/tc;});
     c.lo=ac=>Math.min(...at(ac))-(ML_FW+1.2)/c.cs;c.hi=ac=>Math.max(...at(ac))+(ML_FW+1.2)/c.cs;
-    c.cs=Math.min(...c.tr.map(([,,tx,tz])=>Math.abs(c.st==='x'?tz:tx)))||1;ML_XING.push(c);}
+    c.cs=Math.min(...c.tr.map(([,,tx,tz])=>Math.abs(c.st==='x'?tz:tx)))||1;ML_XING.push(c);
+    // its posts: on each side of the line at each kerb, facing the traffic coming up to it; the one on that traffic's
+    // right has the barrier (boom: the way it comes down, across the street)
+    const K=ROADW+0.9,S=(al,ac)=>c.st==='x'?[al,c.at+ac]:[c.at+ac,al],acr=c.st==='x'?[0,1]:[1,0];c.on=false;c.t=0;c.ang=0;
+    c.posts=[[c.lo(K),K,1],[c.lo(-K),-K,1],[c.hi(K),K,-1],[c.hi(-K),-K,-1]].map(([al,ac,dir])=>{const [x,z]=S(al,ac),f=c.st==='x'?[-dir,0]:[0,-dir];
+      const boom=(c.st==='x'?ac*-dir:ac*dir)<0;  // (traffic drives on the right)
+      return {x,z,f,acr,ac,boom,bx:x-acr[0]*0.5*Math.sign(ac),bz:z-acr[1]*0.5*Math.sign(ac)};});}
+  ML.xroad=X;
 }
 // how far (x, z) is from the nearest track (leaving out track `skip`): 99 when none is near
 function mlDist(x,z,skip){const L=ML_TB.get(Math.floor(x/CH)+','+Math.floor(z/CH));let best=99;if(!L)return best;
@@ -133,18 +149,14 @@ function mlDraw(k,cx,cz){
 }
 // a level crossing: the rubber panels in the road, and on each side of the line a post with lights and a crossbuck
 // at each kerb, the one on traffic's right (as it comes up to the line) with the barrier, raised
-function mlXing(k,c,mine){const {P}=k,S=(al,ac)=>c.st==='x'?[al,c.at+ac]:[c.at+ac,al];
+function mlXing(k,c,mine){const {P}=k;
   for(const [x,z,tx,tz] of c.tr)if(mine(x,z)){const cs=Math.abs(c.st==='x'?tz:tx)||1;oBox(P,x-k.ox,z-k.oz,tx,tz,(ROADW+0.2)/cs,1.3,-0.01,0.025,0x3c3c3e);}
-  const K=ROADW+0.9;
-  for(const [al,ac,dir] of [[c.lo(K),K,1],[c.lo(-K),-K,1],[c.hi(K),K,-1],[c.hi(-K),-K,-1]]){
-    const [x,z]=S(al,ac);if(!mine(x,z))continue;const lx=x-k.ox,lz=z-k.oz,f=c.st==='x'?[-dir,0]:[0,-dir],acr=c.st==='x'?[0,1]:[1,0];
-    const boom=(c.st==='x'?ac*-dir:ac*dir)<0;  // (traffic drives on the right: the post on its right gets the barrier)
+  for(const {x,z,f,acr,boom,bx,bz} of c.posts){if(!mine(x,z))continue;const lx=x-k.ox,lz=z-k.oz;
     P.box(lx,0.2,lz,0.18,3.4,0.18,0x30343a);solid(k,lx,lz,0.2,0.2,3.6);
     P.box(lx+f[0]*0.12,2.2,lz+f[1]*0.12,f[0]?0.08:1.3,0.5,f[0]?1.3:0.08,0x1d1f22);  // the lights' backboard, facing the traffic
     for(const s of [-0.38,0.38])P.box(lx+f[0]*0.18+acr[0]*s,2.3,lz+f[1]*0.18+acr[1]*s,f[0]?0.06:0.26,0.26,f[0]?0.26:0.06,0x6e1d1d);
     for(const s of [-1,1])beam(P,[lx+acr[0]*0.55*s+f[0]*0.1,2.75,lz+acr[1]*0.55*s+f[1]*0.1],[lx-acr[0]*0.55*s+f[0]*0.1,3.65,lz-acr[1]*0.55*s+f[1]*0.1],0.16,0xf2f2ee);  // the crossbuck
-    if(boom){const bx=lx-acr[0]*0.5*Math.sign(ac),bz=lz-acr[1]*0.5*Math.sign(ac);P.box(bx,0.2,bz,0.5,1.1,0.5,0xe8e2d4);solid(k,bx,bz,0.3,0.3,1.3);
-      for(let i=0;i<8;i++)P.box(bx,1.3+i*0.72,bz,0.14,0.72,0.14,i&1?0xffffff:0xc0392b);}}}
+    if(boom){P.box(bx-k.ox,0.2,bz-k.oz,0.5,1.1,0.5,0xe8e2d4);solid(k,bx-k.ox,bz-k.oz,0.3,0.3,1.3);}}}  // (the boom itself moves: js/trains.js)
 
 /* a station in the city: its share of this block (the frame's u along the platforms, v across) */
 function mlStation(k,F,mine){const {P}=k,{S,W,H}=F,r=rng(hash2(S.at[0]*10|0,S.at[1]*10|0)),X0=k.ox-HALF,Z0=k.oz-HALF;

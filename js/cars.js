@@ -242,6 +242,8 @@ function updateTraffic(dt,F){
         const key=nx+','+nz;if(st==='y'&&c.v*c.v/12>=dd&&dd>-0.5)c.goJ=key;  // too close to stop on yellow: commit to going
         // (a car still pulling back into its lane after overtaking finishes that first)
         if(st!=='g'&&dd>-0.5&&c.goJ!==key&&c.lo<0.5&&(st==='r'||c.v*c.v/12<dd)){target=Math.min(target,dd<=0.3?0:Math.sqrt(10*dd));c.waitLight=true;}}}
+    // a level crossing with its lights on (a train coming: js/trains.js): stop at the line, like at a red light
+    if(c.mode==='road'&&!c.link){const dd=trXingStop(c);if(dd!==null&&(c.xw||c.v*c.v/12<dd+1)){c.xw=true;target=Math.min(target,dd<=0.3?0:Math.sqrt(10*dd));c.waitLight=true;}else c.xw=false;}
     if(c.bus)target=busDrive(c,dt,target);  // stopping at bus stops (js/bus.js)
     // queueing behind a car that waits at a light (or for people crossing) isn't "stuck", so it never pushes through the queue. Only a real
     // queue counts (same road, same direction), and anything still waiting after 30 s may unstick as a safety net.

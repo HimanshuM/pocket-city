@@ -92,7 +92,7 @@ function mlEnd(S,e){const [x,z]=mlMid(S),d=ML_DIR[e],h=(S.plat||ML_PLAT)+(S.thr|
 // setupMainLines (at boot, once the highways and rivers are there) runs the check.
 const ML_BLOCKS=new Set();
 const mlBlock=(cx,cz)=>ML_BLOCKS.has(cx+','+cz);
-function setupMainLines(){mlCheck();mlTrackSetup();}  // (the track in the world: js/mltrack.js)
+function setupMainLines(){mlCheck();mlTrackSetup();setupTrains();}  // (the track in the world: js/mltrack.js; the trains: js/trains.js)
 function mlBuild(){
   for(const S of ML_STATIONS){ML_ST[S.id]=S;S.ends={};}
   for(const S of ML_STATIONS)if(ML_BUILT.has(S.id)&&!S.buf){const n=S.ax==='z'?[Math.floor(S.at[0]),S.at[1]]:[S.at[0],Math.floor(S.at[1])];ML_CLOSED.add(roadKey(n,S.ax==='z'?[1,0]:[0,1]));}

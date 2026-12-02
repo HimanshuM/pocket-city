@@ -58,11 +58,12 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 - [ ] Petrol stations, multi-storey car parks, road tunnels.
 - [ ] More weather: fog, thunderstorms, maybe snow.
 
-## Railway (paused)
-- [ ] Bends on the north-south line.
-- [ ] A second junction further north, or more lines.
-- [ ] A brighter railway yard at night.
-- [ ] Shorter waits at Harbour Junction's signal.
+## Railway (the intercity main lines: plan in `docs/railway-plan.md`)
+- [x] Grand Pocket Terminus: booking hall, ticket gates, passengers' lobby, train shed, 8 platforms.
+- [x] The lines inside Pocket City: track, level crossings, river bridges, Pocket North, West and East stations.
+- [ ] **Fill the empty spaces beside the curves** where the west and east lines turn (the closed streets left wide
+      paved areas): trees, small parks, a car park or buildings.
+- [ ] A metro for getting round inside the cities (after the main lines).
 
 ## Done
 - [x] Buses: six lines (22 buses) out to the suburbs and the seafront, with stops, shelters, people waiting, getting on and off, and you can ride them.
