@@ -12,23 +12,25 @@
 // near you), and traffic stops for them (trXingStop, from js/cars.js).
 const TR_CARS=6,TR_CAR=20,TR_GAP=0.8,TR_LEN=TR_CARS*(TR_CAR+TR_GAP)-TR_GAP;
 const TR_DWELL=40,TR_STOP=30,TR_ACC=0.7,TR_BRK=0.8,TR_V=22,TR_FAST=40,TR_SLOW=8,TR_XV=9,TR_DT=0.5,TR_WARN=16;
-// The services: the stations they run through (path), a train every `head` s (none: 8 minutes). `circ`: round a loop one
+// The services: the stations they run through (path), a train every `head` s. The city to city services run every
+// 8 minutes (Kingsford, and Linden and Brightwater by either route in turn), the rest every 16. `circ`: round a loop one
 // way only, like a circle line, the spare time standing longer at `hold` (a quiet station) instead of where it starts. From the
 // terminus: its platforms (0..7: platforms 1..8) they leave from (pa) and, round a loop that comes back to it by another
 // line, come in to (pb). A path ending at a dead end runs out and back; one ending where it started is a loop, run both
-// ways round in turn (the second leg is always the first backwards). Services needn't start at the terminus: they turn
-// back at a city station (Linden, Kingsford, Brightwater: a crossover just outside on the line they leave by), and you
-// change trains there. `to` is where it's for (the tickets, the boards).
+// ways round in turn (the second leg is always the first backwards; `alt`: the two ways leave the terminus half a
+// `head` apart, so its trains go each way in turn). Services needn't start at the terminus: they turn back at a city
+// station (Linden, Kingsford, Brightwater: a crossover just outside on the line they leave by), and you change trains
+// there. `to` is where it's for (the tickets, the boards).
 const TR_LINES=[
-  {to:'nca',path:['gpt','pn','ash','fer','kin','har','nca'],pa:3,head:240},
-  {to:'wcl',path:['gpt','pw','oak','san','wcl'],pa:0,head:240},
-  {to:'ept',path:['gpt','pe','bsea','ept'],pa:7,head:240},
-  {to:'lin',path:['gpt','pn','ash','cob','lin','wha','sal','oak','pw','gpt'],pa:4,pb:1,head:480},
-  {to:'bri',path:['gpt','pe','elm','dun','bri','sea','elm','pe','gpt'],pa:5,pb:6,head:480},
-  // cross-country (through Kingsford, so none turns back on its two platforms)
   // (the loops first: trStagger fits the services in this order, and they're the hardest to fit)
-  {to:'puf',path:['lin','mil','tho','snd','puf','rav','gul','lin'],circ:true,hold:'puf'},
-  {to:'eas',path:['bri','kin','hol','nwk','eas','bri'],circ:true,hold:'eas'},
+  {to:'puf',path:['lin','mil','tho','snd','puf','rav','gul','lin'],circ:true,hold:'puf',head:960},
+  {to:'eas',path:['bri','kin','hol','nwk','eas','bri'],circ:true,hold:'eas',head:960},
+  {to:'lin',path:['gpt','pn','ash','cob','lin','wha','sal','oak','pw','gpt'],pa:4,pb:0,head:960,alt:true},
+  {to:'bri',path:['gpt','pe','elm','dun','bri','sea','elm','pe','gpt'],pa:7,pb:6,head:960,alt:true},
+  {to:'nca',path:['gpt','pn','ash','fer','kin','har','nca'],pa:3,head:480},
+  {to:'wcl',path:['gpt','pw','oak','san','wcl'],pa:2,head:960},
+  {to:'ept',path:['gpt','pe','bsea','ept'],pa:5,head:960},
+  // cross-country (through Kingsford, so none turns back on its two platforms)
   {to:'gan',path:['lin','mil','kin','har','gan'],head:960},
   {to:'roo',path:['bri','kin','hol','nwk','roo'],head:960}];
 // where services turn back other than at the terminus or a dead end: 'station>next station' (js/mltrack.js lays a
@@ -124,34 +126,32 @@ function trLegPath(ids,p0,p1,opt={}){const st=ids.map(id=>ML_ST[id]),n=st.length
 // out at sv.off, back at sv.offB) so that no two trains ever meet where services share track; the wait between the
 // legs (at the far end, or between a loop's legs) makes up the difference, and so does the wait at the terminus
 // platform before the next trip, always less than `head` so the next train finds the platform free.
-const TR_TURN=45;  // (the shortest wait at either end)
+const TR_TURN=70,TR_PAD=60,TR_HIST=600;  // (the shortest wait at either end; nothing where another train was in the last TR_PAD s, up to TR_HIST m behind it)
 // the services' timings (sv.off, sv.offB) as trStagger last found them, by route, frequency and trip times: used as they
 // are while those still match; otherwise found again at boot (a few seconds) and printed in the console to put here
 const TR_TIMES={
-  "gpt-pn-ash-fer-kin-har-nca@240:922/931":[0, 30],
-  "gpt-pw-oak-san-wcl@240:621/637":[0, 0],
-  "gpt-pe-bsea-ept@240:470/488":[0, 36],
-  "gpt-pn-ash-cob-lin-wha-sal-oak-pw-gpt@480:1463/1463":[66, 72],
-  "gpt-pe-elm-dun-bri-sea-elm-pe-gpt@480:1426/1429":[126, 162],
-  "lin-mil-tho-snd-puf-rav-gul-lin@480:1395/1395":[0, 0],
-  "bri-kin-hol-nwk-eas-bri@480:1155/1155":[60, 300],
-  "lin-mil-kin-har-gan@960:838/840":[42, 84],
-  "bri-kin-hol-nwk-roo@960:841/842":[606, 678]};
+  "lin-mil-tho-snd-puf-rav-gul-lin@960:1850/1850":[0,0],
+  "bri-kin-hol-nwk-eas-bri@960:1850/1850":[0,0],
+  "gpt-pn-ash-cob-lin-wha-sal-oak-pw-gpt@960:1462/1465":[0,360],
+  "gpt-pe-elm-dun-bri-sea-elm-pe-gpt@960:1425/1431":[0,360],
+  "gpt-pn-ash-fer-kin-har-nca@480:922/931":[90,222],
+  "gpt-pw-oak-san-wcl@960:619/638":[0,0],
+  "gpt-pe-bsea-ept@960:471/486":[90,72],
+  "lin-mil-kin-har-gan@960:838/840":[78,30],
+  "bri-kin-hol-nwk-roo@960:841/842":[402,354]};
 function setupTrains(){
   for(const sv of TR_LINES){if(!sv.path.every(id=>ML_BUILT.has(id)))continue;const loop=sv.path[sv.path.length-1]===sv.path[0];
-    if(sv.circ){if(!sv.head)sv.head=480;const A0=trLegPath(sv.path,null,null,{cont:true});if(!A0)continue;  // (round one way only: both legs the same, the spare time standing at `hold`)
-      const N=Math.ceil((2*A0.dur+2*TR_TURN)/sv.head),extra=(N*sv.head-2*TR_TURN-2*A0.dur)/2,A=trLegPath(sv.path,null,null,{cont:true,extra:{[sv.hold]:extra}});
-      sv.legs=[A,A];sv.on=true;continue;}
-    const A=trLegPath(sv.path,sv.pa,loop?sv.pb:null),B=trLegPath(sv.path.slice().reverse(),loop?sv.pb:null,sv.pa);if(!A||!B)continue;sv.legs=[A,B];sv.on=true;
-    // (cross-country: every 8 minutes; every service runs every 4 or 8, so they all repeat together and can be fitted
-    // round each other)
-    if(!sv.head)sv.head=480;}
+    if(!sv.head)sv.head=960;
+    if(sv.circ){const A0=trLegPath(sv.path,null,null,{cont:true});if(!A0)continue;  // (round one way only: a lap every M heads, the spare time standing at `hold`)
+      const M=Math.ceil((A0.dur+TR_TURN)/sv.head),A=trLegPath(sv.path,null,null,{cont:true,extra:{[sv.hold]:M*sv.head-TR_TURN-A0.dur}});
+      sv.legs=[A,A];sv.dwell=M*sv.head-A.dur;sv.P=sv.cyc=M*sv.head;sv.N=M;sv.on=true;continue;}
+    const A=trLegPath(sv.path,sv.pa,loop?sv.pb:null),B=trLegPath(sv.path.slice().reverse(),loop?sv.pb:null,sv.pa);if(!A||!B)continue;sv.legs=[A,B];sv.on=true;}
   // the timings found last time (TR_TIMES: kept here, as finding them takes a few seconds), if they still fit
   const sig=sv=>sv.path.join('-')+'@'+sv.head+':'+sv.legs.map(G=>Math.round(G.dur)).join('/');
   if(TR_LINES.every(sv=>!sv.on||TR_TIMES[sig(sv)]))for(const sv of TR_LINES){if(sv.on)[sv.off,sv.offB]=TR_TIMES[sig(sv)];}
   else{trStagger();console.info('trains: new timings; to keep them, set TR_TIMES (js/trains.js) to '+JSON.stringify(Object.fromEntries(TR_LINES.filter(sv=>sv.on).map(sv=>[sig(sv),[sv.off,sv.offB]]))));}
   for(const sv of TR_LINES){if(!sv.on)continue;const h=sv.head,[A,B]=sv.legs,md=x=>((x%h)+h)%h;
-    sv.dwell=md(sv.offB-sv.off-A.dur);sv.cyc=A.dur+sv.dwell+B.dur;sv.P=sv.cyc+md(sv.off-sv.offB-B.dur);sv.N=Math.round(sv.P/h);
+    if(!sv.circ){sv.dwell=md(sv.offB-sv.off-A.dur);sv.cyc=A.dur+sv.dwell+B.dur;sv.P=sv.cyc+md(sv.off-sv.offB-B.dur);sv.N=Math.round(sv.P/h);}
     for(let i=0;i<sv.N;i++)TRAINS.push({sv,off:sv.off+i*h,cars:null,G:null,s:0,tau:0,stop:null,vis:false});}}
 // a service's trains at time t (its offset taken off): for each, its leg and time into it
 function trSvAt(sv,t,out){out.length=0;const o=sv.legs[0],b=sv.legs[1];
@@ -159,41 +159,48 @@ function trSvAt(sv,t,out){out.length=0;const o=sv.legs[0],b=sv.legs[1];
     if(c<o.dur)out.push(o,c);else if(c<o.dur+sv.dwell)out.push(o,o.dur);else if(c<sv.cyc)out.push(b,c-o.dur-sv.dwell);else out.push(b,b.dur);}
   return out;}
 // Staggering: each service in turn (in TR_LINES order) picks when its legs start within `head` (out: sv.off, back:
-// sv.offB, in 6 s steps) so its trains come nearest no other's: within 2.5 m of a point of another train's body, its
-// own body or the 150 m ahead of a moving one, checked every 3 s over the timetables' whole repeat. Every start is
-// scored for each leg on its own, then the pairs (both waits at least TR_TURN) best first, adding the train standing
-// between legs (except at the terminus or a dead end: platforms of its own); ties go to the pair standing least where
-// others stand too.
-function trStagger(){const SV=TR_LINES.filter(sv=>sv.on),win=SV.reduce((a,sv)=>{let x=a,y=sv.head;while(y){[x,y]=[y,x%y];}return a*sv.head/x;},1),DT=3,cell=5;
-  const body=(G,s,out)=>{const q=[0,0];for(let d=0;d<=TR_LEN;d+=10){trAt(G,s-d,q);out.push(q[0],q[1]);}};
-  const pts=(G,h,t,b,ahead)=>{const q=[0,0];for(let tau=((t%h)+h)%h;tau<G.dur;tau+=h){const s=trFront(G,tau),mv=!G.stops.some(st=>tau>=st.ta&&tau<st.td);
-    body(G,s,b);if(mv)for(let d=10;d<=150;d+=10){if(s+d>G.len)break;trAt(G,s+d,q);ahead.push(q[0],q[1]);}}};
-  const own=S=>S.id==='gpt'||S.buf||!Object.values(S.ends).flat().filter(mlLinkBuilt).slice(1).length;  // (a platform of its own: the terminus, a dead end)
-  const key=(x,z)=>(Math.floor(x/cell)+5000)*20000+Math.floor(z/cell)+5000,put=(M,a)=>{for(let i=0;i<a.length;i+=2){const k=key(a[i],a[i+1]);if(!M.has(k))M.set(k,[]);M.get(k).push(a[i],a[i+1]);}};
-  const hit=(M,a)=>{let n=0;for(let i=0;i<a.length;i+=2){const cx=Math.floor(a[i]/cell),cz=Math.floor(a[i+1]/cell);
-    out:for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const L=M.get((cx+dx+5000)*20000+cz+dz+5000);if(!L)continue;for(let j=0;j<L.length;j+=2)if(Math.hypot(L[j]-a[i],L[j+1]-a[i+1])<2.5){n++;break out;}}}return n;};
-  const T=[];for(let t=0;t<win;t+=DT)T.push({body:new Map(),ahead:new Map()});
-  for(const sv of SV){const h=sv.head,md=x=>((x%h)+h)%h,[A,B]=sv.legs,O=[];for(let o=0;o<h;o+=DT*2)O.push(o);
-    const endA=own(ML_ST[A.ids[A.ids.length-1]])?null:[],endB=own(ML_ST[B.ids[B.ids.length-1]])?null:[];
-    if(endA)body(A,A.len,endA);if(endB)body(B,B.len,endB);
-    const mv=[A,B].map(G=>{const m=[];for(let t=0;t<h;t+=DT){const b=[],a=[];pts(G,h,t,b,a);m.push([b,a]);}return m;});
-    const at=(li,k,o)=>mv[li][Math.floor(md(k*DT-o)/DT)],CAP=2000;
-    const score=li=>O.map(o=>{let sc=0;for(let k=0;k<T.length&&sc<CAP;k++){const [b,a]=at(li,k,o);sc+=10*hit(T[k].body,b)+hit(T[k].ahead,b)+hit(T[k].body,a);}return sc;});  // (trains touching count ten times a train running up close behind one)
-    const sA=score(0),sB=score(1);
-    // standing between legs: at A's end from A's arrival until B leaves, at B's end until A leaves again. Where it
-    // stands doesn't change, so how often others are there is worked out once (occupied, summed along: cum)
-    const cum=end=>{const c=[0];for(let k=0;k<T.length;k++)c.push(c[k]+(end?10*hit(T[k].body,end)+hit(T[k].ahead,end):0));return c;},cA=cum(endA),cB=cum(endB),n=T.length;
-    const span=(c,t0,len)=>{let sum=0;for(let r=0;r<win;r+=h){const k0=Math.floor(((t0+r)%win+win)%win/DT),k1=k0+Math.ceil(len/DT);
-      sum+=k1<=n?c[k1]-c[k0]:c[n]-c[k0]+c[k1-n];}return sum;};
-    const stand=(o,p)=>(endA?md(p-o-A.dur):0)+(endB?md(o-p-B.dur):0);
+// sv.offB, in 6 s steps) so its trains come nearest no other train, its own included. The whole repeat of the
+// timetables is checked every 3 s on a grid of 2 m cells, each holding the times a train's body is there and the times
+// one was there in the last TR_PAD s (a train mustn't touch another: ten points; nor come where one was a minute ago:
+// one). Every start is scored for each leg on its own against the services already placed; the two legs against each
+// other (which only depends on how far apart they start); and the train standing between legs. Then the best pair
+// with both waits at least TR_TURN (`alt`: starting about half a head apart, within 2 minutes; a circle has one leg).
+function trStagger(){const SV=TR_LINES.filter(sv=>sv.on),win=SV.reduce((a,sv)=>{let x=a,y=sv.head;while(y){[x,y]=[y,x%y];}return a*sv.head/x;},1),DT=3,n=win/DT,NW=Math.ceil(n/32),q=[0,0];
+  const ck=(x,z)=>(Math.floor(x/2)+50000)*100000+Math.floor(z/2)+50000;
+  // the cells a train covers at tau into leg G (every st m): its body, and behind it where it's been in the last TR_PAD s
+  const cells=(G,tau,st,bo,hi)=>{const s=trFront(G,tau);for(let d=0;d<=TR_LEN;d+=st){trAt(G,s-d,q);bo.push(ck(q[0],q[1]));}
+    const s0=Math.max(trFront(G,Math.max(0,tau-TR_PAD)),s-TR_HIST)-TR_LEN;for(let d=s-TR_LEN-st;d>=s0&&d>=0;d-=st){trAt(G,d,q);hi.push(ck(q[0],q[1]));}};
+  const setb=(M,c,k)=>{let b=M.get(c);if(!b)M.set(c,b=new Uint32Array(NW));b[k>>5]|=1<<(k&31);};
+  const has=(M,c,k)=>{const b=M.get(c);return b?(b[k>>5]>>>(k&31))&1:0;};
+  const md=(x,h)=>((x%h)+h)%h;
+  // a leg's trains at each time within the head: the cells (every 4 m) to look up
+  const phases=(G,h)=>{const P=[];for(let t=0;t<h;t+=DT){const b=[],hh=[];for(let tau=t;tau<G.dur;tau+=h)cells(G,tau,4,b,hh);P.push({b,h:hh});}return P;};
+  const score=(P,h,o,BO,HI)=>{let sc=0;const m=h/DT,oo=o/DT;for(let k=0;k<n;k++){const L=P[md(k-oo,m)];for(const c of L.b)sc+=10*has(BO,c,k)+has(HI,c,k);for(const c of L.h)sc+=has(BO,c,k);}return sc;};
+  // put a leg's trains (starting at o, every h) on the grid
+  const mark=(G,h,o,BO,HI)=>{for(let k=0;k<n;k++)for(let tau=md(k*DT-o,h);tau<G.dur;tau+=h){const b=[],hh=[];cells(G,tau,1,b,hh);for(const c of b)setb(BO,c,k);for(const c of hh)setb(HI,c,k);}};
+  // a train standing at a leg's end, from t0 for len s (every h): on the grid; and how often it meets others there
+  const endCells=(G,st)=>{const b=[];for(let d=0;d<=TR_LEN;d+=st){trAt(G,G.len-d,q);b.push(ck(q[0],q[1]));}return b;};
+  const markStand=(G,h,t0,len,BO,HI)=>{const b=endCells(G,1);for(let r=0;r<win;r+=h)for(let t=t0;t<t0+len+TR_PAD;t+=DT){const k=Math.floor(md(t+r,win)/DT);for(const c of b)setb(t<t0+len?BO:HI,c,k);}};
+  const cum=(b,w,BO,HI)=>{const c=[0];for(let k=0;k<n;k++){let x=0;for(const e of b)x+=w*has(BO,e,k)+(w>1?has(HI,e,k):0);c.push(c[k]+x);}return c;};
+  const span=(c,h,t0,len)=>{let sum=0;for(let r=0;r<win;r+=h){const k0=Math.floor(md(t0+r,win)/DT),k1=k0+Math.ceil(len/DT);sum+=k1<=n?c[k1]-c[k0]:c[n]-c[k0]+c[k1-n];}return sum;};
+  const BO=new Map(),HI=new Map();
+  for(const sv of SV){const h=sv.head,[A,B]=sv.legs,O=[];for(let o=0;o<h;o+=DT*2)O.push(o);
+    const PA=phases(A,h),sA=O.map(o=>score(PA,h,o,BO,HI)),eA=endCells(A,4),cA=cum(eA,10,BO,HI),dA=cum(eA,1,BO,HI);
     let best=null,bs=1e9;
-    O.forEach((o,i)=>O.forEach((p,j)=>{const dw=md(p-o-A.dur),wt=md(o-p-B.dur);if(dw<TR_TURN||wt<TR_TURN||(sv.circ&&Math.abs(dw-wt)>DT*2))return;  // (round a loop one way: as long at the end each time round)
-      const sc=sA[i]+sB[j]+(endA?span(cA,o+A.dur,dw):0)+(endB?span(cB,p+B.dur,wt):0),st=stand(o,p);
-      if(sc<bs||(sc===bs&&st<best[1])){bs=sc;best=[sc,st,o,p];}}));
-    sv.off=best[2];sv.offB=best[3];
+    if(sv.circ){O.forEach((o,i)=>{const sc=sA[i]+span(cA,h,o+A.dur,sv.dwell)+span(dA,h,o+A.dur+sv.dwell,TR_PAD);if(sc<bs){bs=sc;best=[o,o];}});}
+    else{const PB=phases(B,h),sB=O.map(o=>score(PB,h,o,BO,HI)),eB=endCells(B,4),cB=cum(eB,10,BO,HI),dB=cum(eB,1,BO,HI);
+      // the two legs against each other: A starting at 0, B at d
+      const oB=new Map(),oH=new Map();mark(A,h,0,oB,oH);const own=O.map(d=>score(PB,h,d,oB,oH));
+      O.forEach((o,i)=>O.forEach((p,j)=>{const d=md(p-o,h),dw=md(p-o-A.dur,h),wt=md(o-p-B.dur,h);
+        if(dw<TR_TURN||wt<TR_TURN||(sv.alt&&Math.abs(d-h/2)>120))return;
+        const sc=sA[i]+sB[j]+own[d/(DT*2)]+span(cA,h,o+A.dur,dw)+span(dA,h,o+A.dur+dw,TR_PAD)+span(cB,h,p+B.dur,wt)+span(dB,h,p+B.dur+wt,TR_PAD);
+        if(sc<bs||(sc===bs&&dw+wt<best[2])){bs=sc;best=[o,p,dw+wt];}}));}
+    if(!best){console.warn('trains: no timing fits the '+sv.path.map(id=>ML_ST[id].name).join(' - ')+' service');best=[0,0];}
+    sv.off=best[0];sv.offB=best[1];
     if(bs)console.warn('trains: the '+sv.path.map(id=>ML_ST[id].name).join(' - ')+' service still comes close to another '+bs+' times');
-    for(let k=0;k<T.length;k++){for(const [li,o] of [[0,sv.off],[1,sv.offB]]){const [b,a]=at(li,k,o);put(T[k].body,b);put(T[k].ahead,a);}
-      const t=k*DT;if(endA&&md(t-sv.off-A.dur)<md(sv.offB-sv.off-A.dur))put(T[k].body,endA);if(endB&&md(t-sv.offB-B.dur)<md(sv.off-sv.offB-B.dur))put(T[k].body,endB);}}}
+    mark(A,h,sv.off,BO,HI);
+    if(sv.circ)markStand(A,h,sv.off+A.dur,sv.dwell,BO,HI);
+    else{const dw=md(sv.offB-sv.off-A.dur,h),wt=md(sv.off-sv.offB-B.dur,h);mark(B,h,sv.offB,BO,HI);markStand(A,h,sv.off+A.dur,dw,BO,HI);markStand(B,h,sv.offB+B.dur,wt,BO,HI);}}}
 
 /* ---- every frame: where each train is (from the clock), the crossings, drawing ---- */
 const _ta=[0,0],_tb=[0,0];
