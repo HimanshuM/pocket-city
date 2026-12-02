@@ -67,7 +67,9 @@ function interact(){
   if(p.plane){planeExit();return;}  // on a flight (js/flights.js)
   {const b=boardablePlane();if(b){if(validFlight(b.q))boardPlane(b.q);else noFlight(b);return;}}
   {const at=nearCheckIn();if(at){buyFlight(at);return;}}
-  if(nearRailCounter()){showRailTickets();return;}  // the terminus's ticket counters and machines (js/terminus.js)
+  if(nearRailCounter()){showRailTickets();return;}
+  if(p.train){trainExit();return;}  // on a train (js/trains.js)
+  {const tb=boardableTrain();if(tb){boardTrain(tb);return;}}  // a train standing at your platform  // the terminus's ticket counters and machines (js/terminus.js)
   if(p.ship){shipExit();return;}  // aboard a cruise ship (js/cruise.js)
   {const sb=boardableShip();if(sb){if(validTicket(sb))boardShip(sb);else noTicket(sb);return;}}  // (only with a ticket)
   {const td=nearTicketDesk();if(td){buyTicket(td);return;}}

@@ -61,6 +61,8 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 ## Railway (the intercity main lines: plan in `docs/railway-plan.md`)
 - [x] Grand Pocket Terminus: booking hall, ticket gates, passengers' lobby, train shed, 8 platforms.
 - [x] The lines inside Pocket City: track, level crossings, river bridges, Pocket North, West and East stations.
+- [x] Intercity trains on the city lines (to Pocket North, West and East and back), working level crossings, riding with a ticket.
+- [ ] Train sounds (rumble, horn at crossings), trains on the minimap and big map, a departures board at the terminus.
 - [ ] **Fill the empty spaces beside the curves** where the west and east lines turn (the closed streets left wide
       paved areas): trees, small parks, a car park or buildings.
 - [ ] A metro for getting round inside the cities (after the main lines).

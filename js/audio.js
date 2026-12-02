@@ -34,7 +34,7 @@ const GEARS=[0,8,15,22,29,40];  // m/s where each of the 5 gears starts
 function updateAudio(dt,inp){
   if(!actx)return;const c=player.car,t=actx.currentTime;
   updateHorn(!!(c&&playing()&&inp.horn));
-  const muf=c||player.inside||player.bus;rainSnd.g.gain.setTargetAtTime(playing()?rain*(muf?(c?0.07:0.05):0.1):0,t,0.5);rainSnd.lp.frequency.setTargetAtTime(muf?(c?1800:1100):4500,t,0.2);  // muffled in a car or indoors
+  const muf=c||player.inside||player.bus||player.train;rainSnd.g.gain.setTargetAtTime(playing()?rain*(muf?(c?0.07:0.05):0.1):0,t,0.5);rainSnd.lp.frequency.setTargetAtTime(muf?(c?1800:1100):4500,t,0.2);  // muffled in a car or indoors
   if(!c||!playing()){eng.g.gain.setTargetAtTime(0,t,0.15);screech.g.gain.setTargetAtTime(0,t,0.05);return;}
   // gears are spread over each car's own top speed; pitch makes vans deeper and sports cars higher
   const sp=Math.abs(c.v)*34/c.T.top,thr=Math.abs(inp.y);let gi=0;while(gi<4&&sp>GEARS[gi+1])gi++;

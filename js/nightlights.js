@@ -96,7 +96,7 @@ function updateNightLights(){
     // up on a roof or Pocket Tower's deck: its own lamps first (small pools of light all round you)
     if(player.deck&&player.deck.lamps)for(const [x,y,z] of player.deck.lamps){if(n>=maxN-4)break;
       U.nlP.value[n].set(x,y,z,7);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].copy(LAMP_COL).multiplyScalar(1.2*on);n++;halo(x,y,z,1.4,0.6*on,0.5*on,0.32*on);}
-    n=busLights(U,n,on);  // riding a bus: its lights
+    n=busLights(U,n,on);n=rideLights(U,n,on);  // riding a bus or a train: its lights
     // traffic headlights (and yours): a beam from the front of the car, angled slightly down
     // your car first: a longer, brighter beam (per pixel like every other light, so it lights big flat walls too)
     if(player.car){const c=player.car,s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position;

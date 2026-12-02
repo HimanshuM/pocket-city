@@ -158,7 +158,7 @@ function oncomingClear(c,len){
   const busy=(x,z)=>{const rx=x-ox,rz=z-oz,a=rx*dx+rz*dz;return a>-4&&a<len&&Math.abs(rx*dz-rz*dx)<1.6;};  // 1.6 m: in that lane, not parked at its kerb
   for(const o of traffic)if(o!==c&&busy(o.obj.position.x,o.obj.position.z))return false;
   for(const o of freeCars)if(busy(o.obj.position.x,o.obj.position.z))return false;
-  const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):player.y<3&&!player.bus&&busy(player.x,player.z));
+  const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):player.y<3&&!player.bus&&!player.train&&busy(player.x,player.z));
 }
 // on a highway: is the lane at offset lo free from `back` metres behind this car to `ahead` metres in front?
 const _hlc={x:0,z:0};
@@ -167,7 +167,7 @@ function hwLaneClear(c,lo,back,ahead){
   const by=o=>Math.abs(o.x-q.x)<ahead+20&&Math.abs(o.z-q.z)<ahead+20&&Math.abs(o.y-q.y)<3;  // (nearby, and not on the road under a bridge)
   for(const o of traffic)if(o!==c&&by(o.obj.position))others.push(o.obj.position);
   for(const o of freeCars)if(by(o.obj.position))others.push(o.obj.position);
-  if(pc?by(pc.obj.position):by(player)&&!player.bus)others.push(pc?pc.obj.position:player);
+  if(pc?by(pc.obj.position):by(player)&&!player.bus&&!player.train)others.push(pc?pc.obj.position:player);
   for(let a=-back;a<=ahead;a+=3){linkPt(c.link,c.s+a,lo,_hlc);for(const o of others)if(Math.hypot(o.x-_hlc.x,o.z-_hlc.z)<2.6)return false;}
   return true;
 }
@@ -199,7 +199,7 @@ function updateTraffic(dt,F){
     // of our front bumper. Traffic never drives through traffic, except a car stuck inside a junction behind other
     // traffic (gridlock, once we've been stuck 3.5 s). A car held up by you or a parked car is never driven through.
     const near=_near;near.length=0;const rr=c.link?46:22,close=o=>Math.abs(o.obj.position.x-q.x)<rr&&Math.abs(o.obj.position.z-q.z)<rr;
-    if(pc){if(Math.abs(pc.obj.position.y-q.y)<3)near.push('you',pc);}else if(Math.abs(player.y-q.y)<3&&!player.inside&&!player.deck&&!player.bus&&!player.wheel)near.push('you',null);  // (not you up on a platform or roof, or on a bus)
+    if(pc){if(Math.abs(pc.obj.position.y-q.y)<3)near.push('you',pc);}else if(Math.abs(player.y-q.y)<3&&!player.inside&&!player.deck&&!player.bus&&!player.train&&!player.wheel)near.push('you',null);  // (not you up on a platform or roof, or on a bus)
     for(const o of freeCars)if(close(o)&&Math.abs(o.obj.position.y-q.y)<3)near.push('parked',o);  // (not a car on a bridge above, or below)
     for(const o of traffic)if(o!==c&&close(o)&&Math.abs(o.obj.position.y-q.y)<3&&(c.ignore<=0||o.mode!=='turn'||o.bk!=='car'))near.push(o.bus&&o.bus.at?'bus':o,o);  // (a bus at a stop can be overtaken)
     const ppl=_ppl;ppl.length=0;for(const g of _cross)if(Math.abs(g.x-q.x)<22&&Math.abs(g.z-q.z)<22)ppl.push(g);

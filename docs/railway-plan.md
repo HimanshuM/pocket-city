@@ -81,7 +81,9 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
 3. *(Done.)* **The lines inside Pocket City:** track, level crossings, the three-way split, Pocket North, West and East.
    The crossings' barriers stand raised until there are trains (step 4); the far ends of the three city stations
    have buffers until the lines go on.
-4. **The north line** to Ashby and Kingsford: the 4-track town station, the split at Ashby, Kingsford's
+4. *(Started.)* **Trains** on what's built: two on each line out to Pocket North, West and East and back, on the
+   clock; crossovers to turn back; working level crossings (traffic waits); riding them with a ticket.
+   **Still to do:** the north line to Ashby and Kingsford: the 4-track town station, the split at Ashby, Kingsford's
    station, the intercity trains and the timetable (the first step you can ride).
 5. **The west line, then the east line**, reusing the parts.
 6. **Later:** joining the rest of the towns and cities the same way; then the metro.
