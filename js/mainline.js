@@ -18,6 +18,7 @@ const arc=(cx,cz,r,a0,a1)=>{const o=[],n=Math.max(2,Math.round(Math.abs(a1-a0)/7
 const ML_STATIONS=[
   {id:'gpt',name:'Grand Pocket Terminus',at:[9.5,1.9],ax:'z',buf:'s',plat:100},
   {id:'pn',name:'Pocket North',at:[9.5,-29],ax:'z'},
+  {id:'pw',name:'Pocket West',at:[-18,-7.5],ax:'x'},
   {id:'pe',name:'Pocket East',at:[34,-7.5],ax:'x'},
   // the west line
   {id:'oak',name:'Oakham',at:[-42,-16.5],ax:'x'},
@@ -42,7 +43,8 @@ const ML_STATIONS=[
 const ML_LINKS=[
   // out of the terminus: north, west and east (both along row -8, clear of the parkways), splitting in its approach
   ['gpt.n','pn.s'],
-  ['gpt.n','oak.e',[...arc(7,-5,2.5,0,-90),[-20,-7.5],[-24,-7.7],[-30,-10.8],[-34,-14.6],[-37,-16.4]]],
+  ['gpt.n','pw.e',arc(7,-5,2.5,0,-90)],
+  ['pw.w','oak.e',[[-24,-7.7],[-30,-10.8],[-34,-14.6],[-37,-16.4]]],
   ['gpt.n','pe.w',arc(12,-5,2.5,180,270)],
   // Oakham: Saltby, Westhaven, Linden; Sandmouth, Westcliff (along the south coast)
   ['oak.w','sal.e',[[-46.8,-16.85],[-49,-18.2],[-51.5,-19.8],[-56,-21.3],[-64,-23.2],[-71,-23.6]]],

@@ -36,7 +36,7 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
                   │                Pocket North
                 Saltby                  │                Dunmore ─── Brightwater
                   │                     │                   │             │
-                OAKHAM ── West line ──────┤──────────── POCKET EAST ── ELMSTEAD ── Seabrook
+                OAKHAM ── POCKET WEST ────┤──────────── POCKET EAST ── ELMSTEAD ── Seabrook
                   │                     │                   │
               Sandmouth          GRAND POCKET TERMINUS     Brightsea
                   │                                         │
@@ -47,7 +47,8 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
   the station building facing the seaside road, a big arched train shed. Tracks leave northward.
 - The three lines split in the terminus's approach tracks, just north of it (there's no separate junction
   station: an earlier idea, Pocket Junction, was dropped as it would have been only two blocks away).
-  - **West line:** across the city's west half to **Oakham**, which splits:
+  - **West line:** across the city's west half to **Pocket West** (just inside the city's west edge), then
+    **Oakham**, which splits:
     Saltby → Westhaven → Linden, and Sandmouth → Westcliff (end).
   - **North line:** **Pocket North** (just inside the city's north edge), then **Ashby**, which splits:
     Cobham → Linden, and Fernley → Kingsford.
@@ -77,7 +78,7 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
    tight curves, crossings too near a junction), plus a list of the level crossings, river bridges and
    highway crossings. The owner approves the routes on the map.
 2. **Remove the two old lines**, and build **Grand Pocket Terminus** on the old yard.
-3. **The lines inside Pocket City:** track, level crossings, the three-way split, Pocket North, Pocket East.
+3. **The lines inside Pocket City:** track, level crossings, the three-way split, Pocket North, West and East.
 4. **The north line** to Ashby and Kingsford: the 4-track town station, the split at Ashby, Kingsford's
    station, the intercity trains and the timetable (the first step you can ride).
 5. **The west line, then the east line**, reusing the parts.
