@@ -92,6 +92,7 @@ function updateHud(){
     if(!near&&nearBed()){near=true;text=coarse?'Tap Car to sleep and save':'Press E to sleep and save';}}
   else if(player.deck){near=nearLift();text=coarse?'Tap Car to go down':'Press E to go down';}
   else if(!player.car&&playing()){if(nearDoor(player.x,player.z,1.4)){near=true;text=coarse?'Tap Car to go in':'Press E to go in';}
+    else if(nearParkedBus()){near=true;text=nearParkedBus();}  // (a bus parked in a depot's yard: js/intercity.js)
     else for(const c of nearCars(player.x,player.z,7))if(obbDist(player.x,player.z,c)<1.8){near=true;if(c.T===CAR_TYPES.bus)text=coarse?'Tap Car to drive the bus':'Press E to drive the bus';break;}}
   const hint=$('hint');hint.style.display=near&&playing()?'block':'none';hint.textContent=text;
   runBtn.textContent=player.car?'Brake':'Run';$('btnTaxi').textContent=onCoach()?'Skip':'Taxi';

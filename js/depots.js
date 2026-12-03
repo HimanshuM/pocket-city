@@ -75,15 +75,19 @@ function depotBlock(k,D){
   {const t=D.name.toUpperCase(),c=Math.min(0.29,30/(t.length*4));signText(G,t,14,5.95,sz1+0.02,c,0xfff1c8);}
   // buses: three inside, a row in the yard (built into the block's mesh: they're scenery)
   const cols=[...BUS_LINES.filter(L=>L.ok&&!L.inter).map(L=>L.col),INTER_COL];
-  for(const dx of doors)if(r()<0.85)bakedBus(K,dx,-14,pick(cols,r),r);
-  for(let x=1.25,i=0;x<29;x+=4.5,i++)if(r()<0.7)bakedBus(K,x,12,pick(cols,r),r);
+  // (they show NOT IN SERVICE; D.parked: where they are, for the hint that coaches leave from the bay)
+  D.parked=[];const park=(x,z)=>{bakedBus(K,x,z,pick(cols,r));D.parked.push(W(x,z));};
+  for(const dx of doors)if(r()<0.85)park(dx,-14);
+  for(let x=1.25,i=0;x<29;x+=4.5,i++)if(r()<0.7)park(x,12);
   // the office (staff), with the bus wash beside it
   B.box(-20,0.2,-22,18,7,14,0xd8d2c6,'brick');P.box(-20,7.2,-22,18.4,0.3,14.4,0x5c6168);solid(K,-20,-22,9,7,7.2);
   for(const x of [-25,-15])P.box(x,0.2,-14.9,1.2,2.2,0.1,0x3a3e44);
   P.box(-6,0.2,-24,0.4,5,0.4,0x9aa0a8);P.box(-6,0.2,-6,0.4,5,0.4,0x9aa0a8);P.box(-6,5,-15,0.6,0.5,19,0x2f7fbf);  // the wash: a gantry with brushes
   for(const z of [-20,-15,-10])P.box(-6,0.4,z,1.6,4.2,1.2,0x3b7fd0);solid(K,-6,-15,0.8,9.5,5.5);
   // fences round the yard
-  P.box(14,0.2,20.4,32,1.6,0.12,0x8d9299);solid(K,14,20.4,16,0.1,1.6);  // (the fence between the yard and the front)
+  P.box(18.5,0.2,20.4,23,1.6,0.12,0x8d9299);solid(K,18.5,20.4,11.5,0.1,1.6);  // (the fence between the yard and the front, with the gate)
+  P.box(3,0.2,27.2,8,0.04,13.6,DEPOT_COLS.yard);for(const x of [-0.6,6.6]){P.box(x,0.2,20.4,0.35,2.2,0.35,0x5c6168);solid(K,x,20.4,0.18,0.18,2.2);}  // the gate (open) and the driveway out across the pavement
+  P.box(6.4,0.2,19.6,0.08,1.6,1.6,0x8d9299);P.box(-0.4,0.2,19.6,0.08,1.6,1.6,0x8d9299);  // (the gate's leaves, swung in)
   P.box(-2,0.2,11,0.12,1.6,18,0x8d9299);solid(K,-2,11,0.1,9,1.6);
   P.box(20,0.2,25,20,0.1,9,0x7fb35f);for(const x of [12,20,28])tree(K,x,25);  // planting between the fence and the pavement
   // the waiting hall: a roof over benches open to the bay, its back wall with the departures board, the ticket office
@@ -97,32 +101,34 @@ function depotBlock(k,D){
   for(const x of [-24,-16,-8])for(const z of [14,22])G.box(x,hh+0.12,z,3,0.08,1,0xffffff);  // lights under the roof
   for(const [x,z] of [[-20,13],[-20,22],[-11,13],[-11,22]]){const [wx,wz]=W(x,z);k.hlamps.push(wx,hh,wz,9,0.3);}
   for(const z of [17,20.5,24])for(const x of [-14,-8]){P.box(x,0.2,z,4,0.45,0.6,0x8a5a3a);P.box(x,0.65,z-0.3,4,0.5,0.1,0x8a5a3a);solid(K,x,z,2,0.3,0.6);}
-  // the departures board on the back wall (lit), and a route map beside it
-  P.box(-14,1.9,hz0+0.68,9,1.7,0.12,0x15171a);signText(G,'DEPARTURES',-14,3.05,hz0+0.76,0.075,0xffd75e);
-  for(let i=0;i<3;i++)G.box(-14,2.2+i*0.25,hz0+0.76,8,0.08,0.01,0xbfe8ff);
-  P.box(-23,1.4,hz0+0.68,4,2,0.1,0xf4efe4);for(const [a,b,c,d2] of [[-24.6,1.8,4,0.06],[-23,2.2,0.06,1.2],[-22,1.7,2.4,0.06]])P.box(a+c/2-0.8,b,hz0+0.75,c,d2,0.02,INTER_COL);
+  // the arrivals and departures board on the back wall: its frame here, the live board itself is js/intercity.js (DEPOT_BOARD)
+  P.box(DEPOT_BOARD.x,DEPOT_BOARD.y-DEPOT_BOARD.h/2-0.12,hz0+0.68,DEPOT_BOARD.w+0.3,DEPOT_BOARD.h+0.24,0.12,0x15171a);
+  // over the bay, on the front of the roof: the routes that call here
+  {const R=[...new Set(interStopsAt(D).map(st=>st.line.name))],t=R.length?'COACHES  '+R.join(' '):'CITY BUSES ONLY';
+    P.box(-17,hh+0.73,33.1,Math.min(25,t.length*4*0.13+1),0.95,0.14,0x15171a);signText(G,t,-17,hh+0.86,33.18,0.13,0xffd75e);}
   // the ticket office: a booth with a window onto the hall, a clerk behind it
   P.box(-26,0.2,12,7,3,7,0xe4ded2);P.box(-26,3.2,12,7.4,0.25,7.4,INTER_COL);solid(K,-26,12,3.5,3.5,3.2);
-  P.box(-22.47,1.1,12,0.06,1.2,3.2,0x9fc3d8);G.box(-22.44,2.45,12,0.05,0.35,3,0xfff6ea);signText(G,'TICKETS',-22.42,2.5,12,0.05,0x1f6b4a,'x');
+  P.box(-22.47,1.1,12,0.06,1.2,3.2,0x9fc3d8);G.box(-22.44,2.45,12,0.05,0.35,3,0xfff6ea);signText(G,'TICKETS',-22.42,2.5,12,0.05,0x1f6b4a,'+x');
   bakePerson(K.P,-23.6,0.2,12,1,0,'stand',r,[0x2f6a4a,0x1d2a3a,null]);
   P.box(-22.2,0.95,12,0.4,0.08,3,0xb9b2a5);  // the counter's ledge
   // people waiting on the benches and standing about
   for(const [x,z] of [[-15,17.2],[-9,20.7],[-13,24.2]])if(r()<0.8)bakePerson(K.P,x,0.2,z+0.05,0,1,'sit',r,null,0.65);
   for(const [x,z,fx,fz] of [[-18,27,0,1],[-7,26,0,1],[-21,12,-1,0]])if(r()<0.6)bakePerson(K.P,x,0.2,z,fx,fz,'stand',r);
-  lamp(K,-1,26);lamp(K,29,3.5);lamp(K,-1,3.5);
+  lamp(K,-2.6,26);lamp(K,29,3.5);lamp(K,-1,3.5);
 }
 const INTER_COL=0x1f6b4a;  // the intercity buses' green
-// lit block letters (AGLYPH) on a face: middle (x, y bottom, z); ax 'z' (default): the face looks along +z, else +x
-function signText(G,str,x,y,z,c,col,ax='z'){const cols=str.length*4-1;let a=-cols*c/2;
+// lit block letters (AGLYPH) on a face: middle (x, y bottom, z), the face looking along face ('+z', '-z', '+x', '-x')
+function signText(G,str,x,y,z,c,col,face='+z'){const cols=str.length*4-1,nx=face[1]==='x'?(face[0]==='+'?1:-1):0,nz=nx?0:face[0]==='+'?1:-1,rx=nz,rz=-nx;let a=-cols*c/2;  // (right as you read it)
   for(const ch of str){const g=AGLYPH[ch];
     if(g)for(let r=0;r<5;r++){let run=-1;for(let cl=0;cl<=3;cl++){const on=cl<3&&g[r*3+cl]==='1';
         if(on&&run<0)run=cl;if(!on&&run>=0){const m=a+(run+cl)/2*c,len=(cl-run)*c;
-          if(ax==='z')G.box(x+m,y+(4-r)*c,z,len,c,0.02,col);else G.box(x,y+(4-r)*c,z-m,0.02,c,len,col);run=-1;}}}
+          G.box(x+rx*m,y+(4-r)*c,z+rz*m,rx?len:0.02,c,rz?len:0.02,col);run=-1;}}}
     a+=4*c;}}
 // a bus as scenery: its model and wheels built into the block, facing -z, its middle at (x, z)
-function bakedBus(K,x,z,col,r){
+function bakedBus(K,x,z,col){
   const off=g=>({box(a,y,b,sx,sy,sz,c){g.box(x+a,y+0.2,z+b,sx,sy,sz,c);}});
   CAR_TYPES.bus.build(off(K.P),off(K.P),col);
+  signText(K.G,'NOT IN SERVICE',x,2.92,z-6.065,0.038,0xffb21e,'-z');signText(K.G,'NOT IN SERVICE',x,2.9,z+6.1,0.028,0xffb21e,'+z');  // (its signs: front and back)
   for(const sx of [-1,1])for(const wz of [-4.1,4.1])K.P.box(x+sx*1.05,0.2,z+wz,0.32,1,1,0x1c1c20);
   solid(K,x,z,1.25,6,3.4);}
 // for the skyline (js/skyline.js): the shed and the hall as boxes

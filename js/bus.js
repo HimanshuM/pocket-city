@@ -294,9 +294,16 @@ function bsText(c,txt,x,y,w,size,col,center){let fs=size;c.font='bold '+fs+'px s
   c.fillStyle=col;c.textAlign=center?'center':'left';c.textBaseline='middle';c.fillText(txt,x,y);}
 // the line's number on a square of its colour
 function bsChip(c,L,x,y){c.fillStyle=bsHex(L.col);c.fillRect(x,y+6,84,52);bsText(c,L.name,x+42,y+33,76,40,'#fff',true);}
-function busSignRow(c){const b=c.bus;if(!b)return bsRow('bus:-',(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsText(g,'NOT IN SERVICE',BSB.W/2,y+33,480,34,'#ffb21e',true);});
-  const to=busHeadsign(b),L=b.line;
-  return bsRow('bus:'+L.name+':'+to,(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsChip(g,L,6,y);bsText(g,to,104,y+33,396,36,'#ffb21e');});}
+// the stops on the way to where a bus says it's going (up to three; for a coach, the towns)
+function busVia(b){const L=b.line,n=L.nodes.length,to=busHeadsign(b),out=[];
+  for(let k=0;k<n&&out.length<3;k++){const st=L.stopAt[(b.i+k)%n];if(!st||st===b.served||st===b.at)continue;const nm=L.inter?st.depot.city.name:st.name;if(nm===to)break;if(!out.includes(nm))out.push(nm);}
+  return out;}
+// a bus's sign: its number and where it's going; the side signs (side) also say which way: via its next stops
+function busSignRow(c,side){const b=c.bus;if(!b)return bsRow('bus:-',(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsText(g,'NOT IN SERVICE',BSB.W/2,y+33,480,34,'#ffb21e',true);});
+  const to=busHeadsign(b),L=b.line,via=side?busVia(b):[];
+  if(!via.length)return bsRow('bus:'+L.name+':'+to,(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsChip(g,L,6,y);bsText(g,to,104,y+33,396,36,'#ffb21e');});
+  return bsRow('busv:'+L.name+':'+to+':'+via.join('|'),(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsChip(g,L,6,y);
+    bsText(g,to,104,y+21,396,30,'#ffb21e');bsText(g,'via '+via.join(' · '),104,y+49,396,19,'#ffe2a6');});}
 function stopSignRow(st){return bsRow('stop:'+st.name+':'+st.line.name,(g,y)=>{g.fillStyle='#1d2a3a';g.fillRect(0,y,BSB.W,BSB.rh);
   bsText(g,st.name,16,y+33,384,36,'#fff');bsChip(g,st.line,BSB.W-92,y);});}
 function updateBusSigns(){
@@ -304,7 +311,7 @@ function updateBusSigns(){
   const put=(mat,row)=>{if(n>=m.instanceMatrix.count)return;m.setMatrixAt(n,mat);BSB.row.setX(n,row);n++;};
   if(!player.inside){
     const seen=new Set(),bus=c=>{if(!c||c.T!==CAR_TYPES.bus||seen.has(c)||!c.obj.visible)return;seen.add(c);const q=c.obj.position;if(Math.hypot(q.x-cp.x,q.z-cp.z)>220)return;
-      const row=busSignRow(c);c.obj.updateMatrixWorld();for(const L of BUS_SIGNS){_bsm.multiplyMatrices(c.rig.matrixWorld,L);put(_bsm,row);}};
+      const row=busSignRow(c),rowS=busSignRow(c,true);c.obj.updateMatrixWorld();BUS_SIGNS.forEach((L,i)=>{_bsm.multiplyMatrices(c.rig.matrixWorld,L);put(_bsm,i===1||i===2?rowS:row);});};  // (front and back: number and where to; the sides: which way too)
     for(const c of traffic)bus(c);for(const c of freeCars)bus(c);bus(player.car);
     for(const st of BUS_STOPS){const [sx,sz]=st.shelter;if(st.depot||Math.abs(sx-cp.x)>180||Math.abs(sz-cp.z)>180||!chunks.has(st.key))continue;
       const row=stopSignRow(st),[ox,oz]=st.out,a=Math.atan2(ox,oz);

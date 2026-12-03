@@ -56,7 +56,7 @@ function setupIntercity(){
     if(!ok)continue;
     // a stop at each depot's bay (the ends wait longer); where a coach goes from each stop: the end it's heading for
     seq.forEach((D,j)=>{const st=busStop(L,at[j],L.nodes[at[j]],L.dirs[at[j]]);st.name=D.name;st.lm=true;st.depot=D;
-      const end=j===0||j===deps.length-1;st.dwell=end?45:20;st.toward=(j<deps.length-1?deps[deps.length-1]:deps[0]).city.name;
+      const end=j===0||j===deps.length-1;st.dwell=end?45:20;st.toward=(j<deps.length-1?deps[deps.length-1]:deps[0]).city.name;st.from=(j===0||j>deps.length-1?deps[deps.length-1]:deps[0]).city.name;
       // the depots its coach calls at from here before it's back here, in order (the way it's going)
       st.ahead=[];for(let q=1;q<seq.length;q++){const o=seq[(j+q)%seq.length];if(o===D)break;if(!st.ahead.includes(o))st.ahead.push(o);}});
     L.len=L.nodes.length*CH;L.buses=Math.max(3,Math.min(12,Math.round(L.len/5000)));  // (a coach about every 7 minutes each way)
@@ -139,3 +139,43 @@ function interSkip(){
     dayT=(dayT+secs/DAY_LEN)%1;const hh=Math.floor(dayT*24),mm=Math.floor((dayT*24-hh)*60);
     toast(st.name+' · the ride took '+taxiGameDur(secs)+', it\'s now '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0'));});}
 const onCoach=()=>!!(player.bus&&player.bus.c.bus&&player.bus.c.bus.line.inter);
+
+/* ---- each depot's arrivals and departures board: a canvas on the waiting hall's back wall (DEPOT_BOARD: where, in the
+   depot's layout facing south), made when you come within 150 m and redrawn every 2 seconds: the next coaches calling
+   here, worked out from where every coach is now (interSkipSecs), with the time on the game clock ---- */
+const DEPOT_BOARD={x:-13.5,y:2.65,z:8.78,w:16,h:2.2},DBOARDS=new Map();  // depot -> {m, cv, tex, t}
+// the coaches due at stop st: [{c, eta (s), at (standing there now)}]
+function interDue(st){const out=[];for(const c of BUSES)if(c.bus.line===st.line){const at=c.bus.at===st;
+  out.push({c,at,eta:at?0:interSkipSecs(c,st)+(c.bus.at?Math.max(0,c.bus.dwell):0)});}return out;}
+function depotBoardRows(D){const now=sailNow(),dep=[],arr=[];
+  for(const st of interStopsAt(D))for(const {c,at,eta} of interDue(st)){
+    const via=st.ahead.find(o=>o.city.name!==st.toward),name=st.toward.toUpperCase()+(via&&st.ahead.indexOf(via)<st.ahead.length-1?' VIA '+via.city.name.toUpperCase():'');
+    dep.push({t:now+eta+(at?Math.max(0,c.bus.dwell):st.dwell||BUS_DWELL),r:st.line.name,to:name,s:at?'BOARDING':'ON TIME'});
+    if(!at||c.bus.dwell>(st.dwell||BUS_DWELL)-60)arr.push({t:now+eta,r:st.line.name,to:st.from.toUpperCase(),s:at?'ARRIVED':eta<90?'DUE':'ON TIME'});}
+  const by=(a,b)=>a.t-b.t;return [dep.sort(by).slice(0,6),arr.sort(by).slice(0,6)];}
+function drawDepotBoard(B,D){const c=B.cv.getContext('2d'),W=B.cv.width,H=B.cv.height,half=W/2;
+  c.fillStyle='#121418';c.fillRect(0,0,W,H);c.fillStyle='#2a2e36';c.fillRect(half-2,0,4,H);
+  if(!interServed(D)){c.fillStyle='#ffd46b';c.font='bold '+Math.round(H*0.17)+'px monospace';c.textBaseline='middle';c.textAlign='center';
+    const o=DEPOTS.filter(x=>x.city===D.city&&interServed(x));c.fillText('NO INTERCITY COACHES FROM THIS DEPOT',W/2,H*0.38);
+    c.font=Math.round(H*0.12)+'px monospace';c.fillStyle='#fff1d0';c.fillText(o.length?'COACHES LEAVE FROM '+o.map(x=>x.name.toUpperCase()).join(' AND '):'',W/2,H*0.65);c.textAlign='left';return;}
+  const [dep,arr]=depotBoardRows(D);c.textBaseline='top';c.textAlign='left';
+  // (laid out as shares of the board's height: a title, the column heads, five rows)
+  const f=s=>Math.round(H*s),st=half*0.25,to=half*0.27,sx=half*0.76;
+  [['DEPARTURES',dep,'TO'],['ARRIVALS',arr,'FROM']].forEach(([title,rows,col],k)=>{const x0=k*half+H*0.08;
+    c.fillStyle='#ffd46b';c.font='bold '+f(0.15)+'px monospace';c.fillText(title,x0,f(0.04));c.font=f(0.075)+'px monospace';c.fillStyle='#9aa3b0';
+    c.fillText('TIME',x0,f(0.23));c.fillText('ROUTE',x0+st*0.62,f(0.23));c.fillText(col,x0+to,f(0.23));c.fillText('STATUS',x0+sx,f(0.23));
+    c.font=f(0.1)+'px monospace';rows.slice(0,5).forEach((r,i)=>{const y=f(0.34+i*0.13);c.fillStyle=r.s==='BOARDING'||r.s==='ARRIVED'?'#7dff9a':r.s==='DUE'?'#ffd46b':'#fff1d0';
+      c.fillText(clockStr(r.t),x0,y);c.fillText(r.r,x0+st*0.62,y);let t=r.to;while(c.measureText(t).width>sx-to-H*0.06&&t.length>4)t=t.slice(0,-1);c.fillText(t,x0+to,y);c.fillText(r.s,x0+sx,y);});});}
+function updateDepotBoards(){const cx=camera.position.x,cz=camera.position.z,now=performance.now()/1000;
+  for(const D of DEPOTS){const near=Math.abs(D.x-cx)<150&&Math.abs(D.z-cz)<150&&chunks.has(D.cx+','+D.cz);let B=DBOARDS.get(D);
+    if(!near){if(B){scene.remove(B.m);B.m.geometry.dispose();B.m.material.dispose();B.tex.dispose();DBOARDS.delete(D);}continue;}
+    if(!B){const cv=document.createElement('canvas');cv.width=2048;cv.height=Math.round(2048*DEPOT_BOARD.h/DEPOT_BOARD.w);
+      const tex=new THREE.CanvasTexture(cv),m=new THREE.Mesh(new THREE.PlaneGeometry(DEPOT_BOARD.w,DEPOT_BOARD.h),new THREE.MeshBasicMaterial({map:tex}));
+      const T=depotT(D),[a,b]=T(DEPOT_BOARD.x,DEPOT_BOARD.z),[nx,nz]=T(0,1);m.position.set(D.x+a,DEPOT_BOARD.y,D.z+b);m.rotation.y=Math.atan2(nx,nz);scene.add(m);
+      B={m,cv,tex,t:0};DBOARDS.set(D,B);}
+    if(now>B.t){B.t=now+2;drawDepotBoard(B,D);B.tex.needsUpdate=true;}}}
+// walking up to a bus parked in a depot's yard: it's out of service, and where the coaches leave from
+function nearParkedBus(){const p=player;if(p.car||p.bus||p.inside||p.taxi)return null;const D=DEPOT_AT.get(Math.floor(p.x/CH)+','+Math.floor(p.z/CH));
+  if(!D||!D.parked||!D.parked.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<7.5))return null;
+  if(interServed(D))return 'Parked, not in service. Coaches ('+[...new Set(interStopsAt(D).map(st=>st.line.name))].join(', ')+') stop at the bay in front of the waiting hall: buy a ticket inside';
+  const o=DEPOTS.filter(x=>x.city===D.city&&interServed(x));return 'Parked, not in service. No coaches call at this depot'+(o.length?': they leave from '+o.map(x=>x.name).join(' and '):'');}
