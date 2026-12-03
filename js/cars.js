@@ -194,6 +194,7 @@ function updateTraffic(dt,F){
   // people out on a zebra crossing (walking across, or turning back once they've stepped off the kerb)
   _cross.length=0;for(const p of peds)if(p.ok&&p.cr&&(p.cr.go||p.cr.back&&p.cr.u>1.5))_cross.push(p.man.g.position);
   for(const c of traffic){
+    if(c.sched)continue;  // (an intercity coach away from you keeps to its timetable instead: js/intercity.js)
     const q=c.obj.position;
     // look along the path we're about to drive (including the curve through the next junction) for the first thing
     // in the way: 'you' (you or your car), 'parked' (a car left in the road) or a traffic car. gap = free road ahead

@@ -55,12 +55,14 @@ function setupIntercity(){
       at.push(L.nodes.length);for(const s of p){L.nodes.push(s.node);L.dirs.push(s.d);}}
     if(!ok)continue;
     // a stop at each depot's bay (the ends wait longer); where a coach goes from each stop: the end it's heading for
-    seq.forEach((D,j)=>{const st=busStop(L,at[j],L.nodes[at[j]],L.dirs[at[j]]);st.name=D.name;st.lm=true;st.depot=D;
+    // (each line at a depot has its own bay along the kerb: INTER_BAYS, in the order the lines come)
+    seq.forEach((D,j)=>{D.lines=D.lines||[];if(!D.lines.includes(L))D.lines.push(L);const bay=D.lines.indexOf(L);
+      const st=busStop(L,at[j],L.nodes[at[j]],L.dirs[at[j]],INTER_BAYS[bay%INTER_BAYS.length]);st.name=D.name;st.lm=true;st.depot=D;st.bay=bay+1;
       const end=j===0||j===deps.length-1;st.dwell=end?45:20;st.toward=(j<deps.length-1?deps[deps.length-1]:deps[0]).city.name;st.from=(j===0||j>deps.length-1?deps[deps.length-1]:deps[0]).city.name;
       // the depots its coach calls at from here before it's back here, in order (the way it's going)
       st.ahead=[];for(let q=1;q<seq.length;q++){const o=seq[(j+q)%seq.length];if(o===D)break;if(!st.ahead.includes(o))st.ahead.push(o);}});
     L.len=L.nodes.length*CH;L.buses=Math.max(3,Math.min(12,Math.round(L.len/5000)));  // (a coach about every 7 minutes each way)
-    BUS_LINES.push(L);INTER_LINES.push(L);}
+    interTimetable(L);BUS_LINES.push(L);INTER_LINES.push(L);}
   for(const L of INTER_LINES)L.keys=L.stops.slice(0,1).concat(L.stops.filter(st=>st.dwell>20&&st!==L.stops[0]));
   interGraph();
 }
@@ -81,10 +83,7 @@ function interChange(st,to){if(st.ahead.some(D=>D.id===to))return null;const now
 // the stops at depot D (one per line and way)
 const interStopsAt=D=>INTER_LINES.flatMap(L=>L.stops.filter(st=>st.depot===D));
 // about how long until line L's next coach is at stop st (seconds), from where its coaches are now
-function interNext(L,st){const n=L.nodes.length;let best=1e9;
-  for(const c of BUSES){if(c.bus.line!==L)continue;if(c.bus.at===st)return 0;
-    const k=(st.i-c.bus.i+n)%n,dist=k*CH+(st.s-(c.mode==='road'?c.s:-10));best=Math.min(best,Math.max(0,dist)/(INTER_V*1.2)+(c.bus.at?c.bus.dwell:0));}
-  return best;}
+function interNext(st){const now=trClock();let best=null;for(const T of interTimes(st)){const t=T.tD+T.late;if(t>=now&&(best===null||t<best))best=t;}return best;}
 
 /* ---- tickets ---- */
 function nearDepotCounter(){const p=player;if(p.car||p.inside||p.bus||p.taxi||p.y>1.5)return null;
@@ -98,8 +97,8 @@ function showBusTickets(D){TK_AT='bus';$('tickets').classList.remove('hidden');i
   dests.forEach((o,i)=>{const b=document.createElement('button');b.className='tkrow';
     const sts=interStopsAt(D).filter(st=>interChange(st,o.id)!==undefined),direct=[...new Set(sts.filter(st=>interChange(st,o.id)===null).map(st=>st.line.name))];
     const how=direct.length?'Direct: '+direct.join(', '):'Change '+(interRides(D.id,o.id)-1>1?interRides(D.id,o.id)-1+' times':'once')+' · first take the '+[...new Set(sts.map(st=>st.line.name))].join(' or ');
-    const next=sts.length?Math.min(...sts.map(st=>interNext(st.line,st))):null;
-    b.innerHTML='<span class="tkn">'+(i<9?i+1:'')+'</span><span><b>'+o.name+'</b><small>'+how+'</small></span><span class="tkt">'+(next===null?'':next<30?'boarding':'in ~'+Math.max(1,Math.round(next/60))+' min')+'</span>';
+    const nx=sts.map(st=>interNext(st)).filter(t=>t!==null),next=nx.length?Math.min(...nx):null,boarding=sts.some(st=>BUSES.some(c=>c.bus.at===st));
+    b.innerHTML='<span class="tkn">'+(i<9?i+1:'')+'</span><span><b>'+o.name+'</b><small>'+how+'</small></span><span class="tkt">'+(boarding?'boarding':next===null?'':'next '+clockStr(next))+'</span>';
     b.addEventListener('click',()=>{showTickets(null);player.busTicket={to:o.id,name:o.name};
       toast('Coach ticket to '+o.name+'. '+(direct.length?'Take the '+direct.join(' or ')+' from the bay outside.':'Wait at the bay outside: the next coach the right way takes you to your change.'));});
     rows.appendChild(b);});}
@@ -145,13 +144,12 @@ const onCoach=()=>!!(player.bus&&player.bus.c.bus&&player.bus.c.bus.line.inter);
    here, worked out from where every coach is now (interSkipSecs), with the time on the game clock ---- */
 const DEPOT_BOARD={x:-13.5,y:2.65,z:8.78,w:16,h:2.2},DBOARDS=new Map();  // depot -> {m, cv, tex, t}
 // the coaches due at stop st: [{c, eta (s), at (standing there now)}]
-function interDue(st){const out=[];for(const c of BUSES)if(c.bus.line===st.line){const at=c.bus.at===st;
-  out.push({c,at,eta:at?0:interSkipSecs(c,st)+(c.bus.at?Math.max(0,c.bus.dwell):0)});}return out;}
-function depotBoardRows(D){const now=sailNow(),dep=[],arr=[];
-  for(const st of interStopsAt(D))for(const {c,at,eta} of interDue(st)){
+function depotBoardRows(D){const now=trClock(),dep=[],arr=[];
+  for(const st of interStopsAt(D))for(const {at,tA,tD,late} of interTimes(st)){
     const via=st.ahead.find(o=>o.city.name!==st.toward),name=st.toward.toUpperCase()+(via&&st.ahead.indexOf(via)<st.ahead.length-1?' VIA '+via.city.name.toUpperCase():'');
-    dep.push({t:now+eta+(at?Math.max(0,c.bus.dwell):st.dwell||BUS_DWELL),r:st.line.name,to:name,s:at?'BOARDING':'ON TIME'});
-    if(!at||c.bus.dwell>(st.dwell||BUS_DWELL)-60)arr.push({t:now+eta,r:st.line.name,to:st.from.toUpperCase(),s:at?'ARRIVED':eta<90?'DUE':'ON TIME'});}
+    const exp=t=>'EXP '+clockStr(t+late);
+    if(at||tD+late>=now)dep.push({t:tD,r:st.line.name+' B'+st.bay,to:name,s:at?'BOARDING':late>60?exp(tD):'ON TIME'});
+    if(at||tA+late>=now-30)arr.push({t:tA,r:st.line.name+' B'+st.bay,to:st.from.toUpperCase(),s:at?'ARRIVED':late>60?exp(tA):tA-now<90?'DUE':'ON TIME'});}
   const by=(a,b)=>a.t-b.t;return [dep.sort(by).slice(0,6),arr.sort(by).slice(0,6)];}
 function drawDepotBoard(B,D){const c=B.cv.getContext('2d'),W=B.cv.width,H=B.cv.height,half=W/2;
   c.fillStyle='#121418';c.fillRect(0,0,W,H);c.fillStyle='#2a2e36';c.fillRect(half-2,0,4,H);
@@ -179,3 +177,50 @@ function nearParkedBus(){const p=player;if(p.car||p.bus||p.inside||p.taxi)return
   if(!D||!D.parked||!D.parked.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<7.5))return null;
   if(interServed(D))return 'Parked, not in service. Coaches ('+[...new Set(interStopsAt(D).map(st=>st.line.name))].join(', ')+') stop at the bay in front of the waiting hall: buy a ticket inside';
   const o=DEPOTS.filter(x=>x.city===D.city&&interServed(x));return 'Parked, not in service. No coaches call at this depot'+(o.length?': they leave from '+o.map(x=>x.name).join(' and '):'');}
+
+/* ---- the timetable: coaches keep time with the game clock ----
+   Each line has a timetable for one trip round its loop (interTimetable: every street at the pace interSkipSecs uses,
+   L.T[i] = when a coach starts street i, the stops' arrival and departure st.arr / st.dep, L.P the whole loop), its
+   coaches spaced evenly round it (coach k is k·P/N ahead). A coach away from you (more than the streamed blocks) is
+   simply where the timetable puts it now (interPlace, c.sched: the traffic code leaves it alone); near you it drives
+   like any traffic, and if it reaches a stop early it waits there until its time (interHold). While the clock runs
+   fast (T held) or jumps (sleep, a skip), every coach but the one you're on goes to where its timetable says. The
+   boards and ticket office show the timetable's times (interTimes), and a coach near you that's running late as EXP. */
+const INTER_BAYS=[43.5,57.5,29.5];  // where along a depot's bay street each line stops (first, second, third line there)
+const interPace=(node,d)=>(countryRoad(node,d)?INTER_V*1.6:INTER_V)*INTER_PACE;
+function interTimetable(L){const n=L.nodes.length;L.T=[0];
+  for(let i=0;i<n;i++){const v=interPace(L.nodes[i],L.dirs[i]),st=L.stopAt[i];let t=L.T[i];
+    if(st){st.arr=t+st.s/v;st.dep=st.arr+st.dwell;t+=st.dwell;}L.T.push(t+CH/v);}
+  L.P=L.T[n];}
+const imod=(a,m)=>((a%m)+m)%m;
+// where coach c is in its line's timetable at clock time t: its phase (s into the loop)
+const interPhase=(c,t)=>{const L=c.bus.line;return imod(t+c.bus.k*L.P/L.buses,L.P);};
+// put coach c where its timetable says it is now
+function interPlace(c,now){const L=c.bus.line,b=c.bus,u=interPhase(c,now),T=L.T;let lo=0,hi=L.nodes.length-1;
+  while(lo<hi){const m=(lo+hi+1)>>1;if(T[m]<=u)lo=m;else hi=m-1;}
+  const i=lo,v=interPace(L.nodes[i],L.dirs[i]),st=L.stopAt[i],tau=u-T[i];let s,at=null,dwell=0,served=null;
+  if(st){const a=st.s/v;if(tau<a)s=tau*v;else if(tau<a+st.dwell){s=st.s;at=st;dwell=a+st.dwell-tau;}else{s=(tau-st.dwell)*v;served=st;}}else s=tau*v;
+  b.i=i;b.at=at;b.dwell=dwell;b.served=served;
+  Object.assign(c,{mode:'road',node:L.nodes[i].slice(),d:L.dirs[i].slice(),s:Math.min(s,CH-12.1),link:null,v:at?0:c.cruise,lo:at?-1.5:0,loT:0,lov:0,busLo:at?-1.5:null,stuck:0,held:0,wait:0,honk:null});
+  chooseNext(c);tPose(c);}
+// how long a coach arriving at stop st waits: until its departure time if it's early (but at most a minute longer than
+// usual: coaches for the other bays may be queuing behind it), else a short stop to catch up
+function interHold(c,st){const L=c.bus.line;let d=imod(st.dep-interPhase(c,trClock()),L.P);if(d>L.P/2)d-=L.P;return clamp(d,8,st.dwell+60);}
+// the line's coaches at stop st: [{c, at (standing there), tA, tD (arrival and departure by the timetable, clock time), late (s)}]
+function interTimes(st){const now=trClock(),L=st.line,D=st.dep-st.arr,out=[];
+  for(const c of BUSES){if(c.bus.line!==L)continue;const u=interPhase(c,now),dd=imod(st.dep-u,L.P);let tA,tD;
+    if(dd<D){tD=now+dd;tA=tD-D;}else{tA=now+imod(st.arr-u,L.P);tD=tA+D;}
+    const at=c.bus.at===st;let late=0;
+    if(!at&&!c.sched){const eta=interSkipSecs(c,st)+(c.bus.at?Math.max(0,c.bus.dwell):0);late=Math.max(0,eta-(tA-now));if(late>L.P/2)late=0;}  // (running late near you)
+    out.push({c,at,tA,tD,late});}
+  return out;}
+let _iClk=null;
+function updateInterSched(dt){const now=trClock(),F=focus(),fast=keys.KeyT&&playing(),jump=_iClk===null||Math.abs(now-_iClk-dt)>2;_iClk=now;
+  const near=R*CH+40,far=R*CH+80;
+  for(const c of BUSES){if(!c.bus.line.inter)continue;
+    if(player.bus&&player.bus.c===c){c.sched=false;c.obj.visible=true;continue;}  // (the one you're on drives on)
+    const q=c.obj.position,d=()=>Math.hypot(q.x-F.x,q.z-F.z);
+    if(fast||jump){interPlace(c,now);c.sched=fast||d()>near;}
+    else if(c.sched){interPlace(c,now);if(d()<near&&!traffic.some(o=>o!==c&&Math.hypot(o.obj.position.x-q.x,o.obj.position.z-q.z)<10))c.sched=false;}  // (coming near: it drives from here, once it's clear of other cars)
+    else if(d()>far){c.sched=true;interPlace(c,now);}
+    c.obj.visible=d()<R*CH+60;}}

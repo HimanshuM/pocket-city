@@ -48,10 +48,10 @@ const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'Ci
 // (and the stop nearest each railway station's door, within 160 m, takes the station's name: setupBusLines)
 // the loop page through each line: unit steps between junctions (nodes[i] -> nodes[i+1] in direction dirs[i]),
 // its stops (one every other street, on the kerb side), and where each stop's shelter, door and waiting spot are
-// a stop on line L's street i (from node in direction d), on the kerb side, BUS_STOP_S along: where the bus stands,
+// a stop on line L's street i (from node in direction d), on the kerb side, s along (BUS_STOP_S): where the bus stands,
 // its door, the shelter, where people wait, and its place on the block's pavement loop; registered in BUS_STOPS
-function busStop(L,i,node,d){const [nx,nz]=node,[dx,dz]=d,rx=-dz,rz=dx,a=6+BUS_STOP_S,X=nx*CH+dx*a,Z=nz*CH+dz*a;
-  const st={line:L,i,node,d,s:BUS_STOP_S,x:X+rx*4.5,z:Z+rz*4.5,door:[X+dx*4.35+rx*5.9,Z+dz*4.35+rz*5.9],
+function busStop(L,i,node,d,s0=BUS_STOP_S){const [nx,nz]=node,[dx,dz]=d,rx=-dz,rz=dx,a=6+s0,X=nx*CH+dx*a,Z=nz*CH+dz*a;
+  const st={line:L,i,node,d,s:s0,x:X+rx*4.5,z:Z+rz*4.5,door:[X+dx*4.35+rx*5.9,Z+dz*4.35+rz*5.9],
     shelter:[X+dx*4.4+rx*8.6,Z+dz*4.4+rz*8.6],wait:[X+dx*4.4+rx*7.3,Z+dz*4.4+rz*7.3],along:[dx,dz],out:[-rx,-rz],face:Math.atan2(rx,rz)};
   const cx=Math.floor(st.shelter[0]/CH),cz=Math.floor(st.shelter[1]/CH),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;st.key=cx+','+cz;
   let best=0,bd=1e9;for(let s=0;s<256;s+=0.5){const [lx,lz]=pathAt(s),dd=Math.hypot(ox+lx-st.wait[0],oz+lz-st.wait[1]);if(dd<bd){bd=dd;best=s;}}st.ls=best;st.ox=ox;st.oz=oz;
@@ -112,7 +112,8 @@ function initBuses(){
     for(let j=0;j<L.buses;j++){let i=Math.floor(j*n/L.buses)%n;
       for(let t=0;t<n&&BUSES.some(o=>Math.hypot(o.obj.position.x-L.nodes[i][0]*CH,o.obj.position.z-L.nodes[i][1]*CH)<30);t++)i=(i+1)%n;  // (not on top of another line's bus: lines share streets)
       const c=makeCar(L.col,'bus');c.src='traffic';
-      c.bus={line:L,i,at:null,served:null,dwell:0};Object.assign(c,{mode:'road',node:L.nodes[i].slice(),d:L.dirs[i],s:8,cruise:L.v||BUS_V,v:0,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0});
+      c.bus={line:L,i,k:j,at:null,served:null,dwell:0};  // (k: its place in the line's timetable, for intercity coaches: js/intercity.js)
+      Object.assign(c,{mode:'road',node:L.nodes[i].slice(),d:L.dirs[i],s:8,cruise:L.v||BUS_V,v:0,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0});
       chooseNext(c);tPose(c);traffic.push(c);BUSES.push(c);}}
 }
 // the bus's next turn: along its line
@@ -138,7 +139,7 @@ function busDrive(c,dt,target){
   if(st&&b.served!==st&&b.blk>5){b.served=st;b.blk=0;c.busLo=null;c.loT=0;}
   if(st&&b.served!==st){const dd=st.s-c.s;
     if(dd>-1){if(dd<28&&c.loT<=0)c.busLo=-1.5*smooth01((28-dd)/24);target=Math.min(target,Math.sqrt(4*Math.max(0,dd)));
-      if(dd<0.5&&c.v<0.6){b.at=st;b.dwell=st.dwell||BUS_DWELL;c.v=0;busArrive(c,st);return 0;}}}
+      if(dd<0.5&&c.v<0.6){b.at=st;b.dwell=b.line.inter?interHold(c,st):st.dwell||BUS_DWELL;c.v=0;busArrive(c,st);return 0;}}}
   return target;
 }
 // arriving at a stop: a few passengers get off (people from the crowd who are far away or unused come back here)
@@ -244,7 +245,8 @@ function keepLinesRunning(F){
     const n=L.nodes.length,start=(R0()*n)|0;
     for(let k=0;k<n;k++){const i=(start+k)%n,[nx,nz]=L.nodes[i],x=nx*CH,z=nz*CH;
       if(Math.hypot(x-F.x,z-F.z)<300||BUSES.some(c=>Math.hypot(c.obj.position.x-x,c.obj.position.z-z)<120))continue;
-      const c=makeCar(L.col,'bus');c.src='traffic';c.bus={line:L,i,at:null,served:null,dwell:0};
+      const used=BUSES.filter(o=>o.bus.line===L).map(o=>o.bus.k);let kk=0;while(used.includes(kk))kk++;  // (the timetable slot that's missing)
+      const c=makeCar(L.col,'bus');c.src='traffic';c.bus={line:L,i,k:kk,at:null,served:null,dwell:0};
       Object.assign(c,{mode:'road',node:[nx,nz],d:L.dirs[i],s:8,cruise:L.v||BUS_V,v:0,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0});chooseNext(c);tPose(c);traffic.push(c);BUSES.push(c);break;}}
 }
 let _drivenStopT=0;

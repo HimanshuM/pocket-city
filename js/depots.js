@@ -71,6 +71,7 @@ function depotBlock(k,D){
   for(const dx of doors){P.box(dx,5.8,sz1-0.3,5.6,H-5.6,0.6,DEPOT_COLS.shed);P.box(dx,5.6,sz1+0.05,6,0.2,0.3,0x8a8f96);}  // over the doors
   P.box(14,0.2,-14,31,0.03,31,0x3b3e44);  // the floor inside
   for(const gx of [3.33,14,24.67])P.roof(gx,H+0.2,-14,10.67,2.6,32.4,DEPOT_COLS.roof,false,DEPOT_COLS.shed);
+  {const y=H+0.2;k.I.quad([[-2,-30],[30,-30],[30,2],[-2,2]].map(([x,z])=>{const [a,b]=T(x,z);return [a,y,b];}),[0,1,0],0x8a8f96);}  // (the shed's ceiling)
   // the depot's name in lights over the doors
   {const t=D.name.toUpperCase(),c=Math.min(0.29,30/(t.length*4));signText(G,t,14,5.95,sz1+0.02,c,0xfff1c8);}
   // buses: three inside, a row in the yard (built into the block's mesh: they're scenery)
@@ -97,6 +98,11 @@ function depotBlock(k,D){
   P.box(hx0+0.3,0.2,(hz0+hz1)/2-4,0.6,hh,hz1-hz0-8,DEPOT_COLS.brick);solid(K,hx0+0.3,(hz0+hz1)/2-4,0.3,(hz1-hz0-8)/2,hh);
   P.box((hx0+hx1)/2,hh+0.2,(hz0+hz1)/2+1.6,hx1-hx0+0.6,0.35,hz1-hz0+3.4,0xeceae4);  // the roof, out over the pavement to the bay
   P.box((hx0+hx1)/2,hh+0.55,(hz0+hz1)/2+1.6,hx1-hx0+0.8,0.18,hz1-hz0+3.6,INTER_COL);
+  // (a box has no bottom face, so the roofs get an underside: a face looking down, lit as if up, on the indoor mesh)
+  const under=(x0,z0,x1,z1,y,col)=>k.I.quad([[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(([x,z])=>{const [a,b]=T(x,z);return [a,y,b];}),[0,1,0],col);
+  under(-30.3,7.9,-3.7,33.3,hh+0.2,0xdedad2);
+  P.box(4,hh+0.2,31.6,15.4,0.35,3.4,0xeceae4);P.box(4,hh+0.55,31.6,15.6,0.18,3.6,INTER_COL);under(-3.7,29.9,11.7,33.3,hh+0.2,0xdedad2);  // (and over the third bay)
+  P.box(11,0.2,30.2,0.3,hh,0.3,0x6b6f7a);solid(K,11,30.2,0.15,0.15,hh);
   for(const x of [-28,-17,-6])for(const z of [16,29.6]){P.box(x,0.2,z,0.3,hh,0.3,0x6b6f7a);solid(K,x,z,0.15,0.15,hh);}
   for(const x of [-24,-16,-8])for(const z of [14,22])G.box(x,hh+0.12,z,3,0.08,1,0xffffff);  // lights under the roof
   for(const [x,z] of [[-20,13],[-20,22],[-11,13],[-11,22]]){const [wx,wz]=W(x,z);k.hlamps.push(wx,hh,wz,9,0.3);}
@@ -104,6 +110,10 @@ function depotBlock(k,D){
   // the arrivals and departures board on the back wall: its frame here, the live board itself is js/intercity.js (DEPOT_BOARD)
   P.box(DEPOT_BOARD.x,DEPOT_BOARD.y-DEPOT_BOARD.h/2-0.12,hz0+0.68,DEPOT_BOARD.w+0.3,DEPOT_BOARD.h+0.24,0.12,0x15171a);
   // over the bay, on the front of the roof: the routes that call here
+  // a post at each line's bay, just ahead of where its coach stands: the bay's number and the route, lit
+  for(const L of D.lines||[]){const st=L.stops.find(s=>s.depot===D),px=34-st.s-6.5;
+    P.box(px,0.2,33.3,0.12,2.3,0.12,0x5c6168);P.box(px,2.5,33.3,1.1,1.05,0.1,INTER_COL);solid(K,px,33.3,0.08,0.08,3.5);
+    for(const [z,f] of [[33.36,'+z'],[33.24,'-z']]){signText(G,'BAY '+st.bay,px,3.2,z,0.05,0xffffff,f);signText(G,L.name,px,2.62,z,0.1,0xffd75e,f);}}
   {const R=[...new Set(interStopsAt(D).map(st=>st.line.name))],t=R.length?'COACHES  '+R.join(' '):'CITY BUSES ONLY';
     P.box(-17,hh+0.73,33.1,Math.min(25,t.length*4*0.13+1),0.95,0.14,0x15171a);signText(G,t,-17,hh+0.86,33.18,0.13,0xffd75e);}
   // the ticket office: a booth with a window onto the hall, a clerk behind it
