@@ -13,7 +13,7 @@ CAR_TYPES.bus={name:'Bus',top:16,accel:3,steer:0.6,grip:0.8,hw:1.25,hl:6,wr:0.5,
   B.box(0,1.2,-5.98,2.3,1.5,0.06,GLASS);B.box(0,1.6,5.98,2,0.8,0.06,GLASS);  // windscreen, back window
   for(const z of [-4.35,0.9])B.box(1.255,0.35,z,0.04,2.3,1.15,0x3a4048);  // doors on the kerb side (right)
   B.box(0,0.3,-6.02,2.5,0.4,0.12,BUMP);B.box(0,0.3,6.02,2.5,0.4,0.12,BUMP);
-  L.box(0,2.68,-6.02,1.8,0.36,0.05,0xffb347);  // the destination sign
+  B.box(0,2.64,-6.02,2.34,0.38,0.07,0x15171a);B.box(0,2.62,6.02,1.74,0.3,0.06,0x15171a);  // behind the destination signs (BSB draws them)
   carLights(L,6,0.75,0.95,0.95,0.3);}};
 
 const BUS_LINES=[
@@ -28,7 +28,10 @@ const BUS_LINES=[
   {name:'9',col:0xd84f8a,corners:[[-84,-78],[-72,-78],[-72,-64],[-84,-64]],buses:3},  // Linden: downtown, over the Lind and past Linden station
   {name:'10',col:0x5c6bc0,corners:[[-92,-84],[-84,-84],[-84,-70],[-92,-70]],buses:2},  // Linden west: the garden suburbs and Linden West station
   {name:'11',col:0xc9a227,corners:[[72,-80],[86,-80],[86,-65],[72,-65]],buses:3},  // Brightwater: round the towers downtown and past Brightwater station
-  {name:'12',col:0x3fa9e0,corners:[[84,-86],[97,-86],[97,-66],[84,-66]],buses:2}];  // Brightwater east: out to the coast and Brightwater Airport station
+  {name:'12',col:0x3fa9e0,corners:[[84,-86],[97,-86],[97,-66],[84,-66]],buses:2},  // Brightwater east: out to the coast and Brightwater Airport station
+  {name:'13',col:0x2a9d8f,corners:[[-2,-106],[8,-106],[8,-96],[-2,-96]],buses:2},  // Kingsford Central: the station square and the old town west of it
+  {name:'14',col:0xb5452b,corners:[[11,-106],[20,-106],[20,-99],[21,-99],[21,-91],[11,-91]],buses:3},  // Kingsford east: Kingsford East and Kingsford Northeast stations
+  {name:'15',col:0x7cb342,corners:[[-68,-78],[-58,-78],[-58,-68],[-68,-68]],buses:2}];  // Linden east: Linden East station
 const BUS_STOP_S=43.5,BUS_DWELL=7,BUS_V=8;  // where on a street a bus stops (its middle, m from the junction), seconds at a stop, cruising speed
 const BUS_STOPS=[],BUS_STOPS_BY_KEY=new Map(),BUSES=[];
 const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Street','Mill Lane','Union Square','Park Avenue','Station Road','High Street',
@@ -41,8 +44,8 @@ const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Stre
   'Tower Road','Wren Close','Cherry Walk','Violet Road','Robin Lane','Cobble Street','Fountain Row','Lantern Hill','Elder Street','Swan Lane','Badger Road','Otter Way',
   'Silk Street','Paper Lane','Pepper Row','Honey Lane','Cloud Street','Harvest Road','Pebble Way','Drum Street','Lighthouse Road','Sundial Lane','Copse Road','Westgate'];
 // a stop near a landmark takes its name
-const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Seafront'],[760,320,'Grand Pocket Terminus'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square'],[-575,-1600,'Rivermeet Castle'],
-  [-454,-7289,'Kingsford West Station'],[-6214,-5129,'Linden Station'],[-7351,-6374,'Linden West Station'],[6106,-5209,'Brightwater Station'],[7751,-5946,'Brightwater Airport Station']];
+const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Seafront'],[760,320,'Grand Pocket Terminus'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square'],[-575,-1600,'Rivermeet Castle']];
+// (and the stop nearest each railway station's door, within 160 m, takes the station's name: setupBusLines)
 // the loop page through each line: unit steps between junctions (nodes[i] -> nodes[i+1] in direction dirs[i]),
 // its stops (one every other street, on the kerb side), and where each stop's shelter, door and waiting spot are
 function setupBusLines(){
@@ -65,9 +68,18 @@ function setupBusLines(){
       const cx=Math.floor(st.shelter[0]/CH),cz=Math.floor(st.shelter[1]/CH),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;st.key=cx+','+cz;
       // where it is on the block's pavement loop (for people stopping to wait, and passengers walking away)
       let best=0,bd=1e9;for(let s=0;s<256;s+=0.5){const [lx,lz]=pathAt(s),d=Math.hypot(ox+lx-st.wait[0],oz+lz-st.wait[1]);if(d<bd){bd=d;best=s;}}st.ls=best;st.ox=ox;st.oz=oz;
-      const lm=STOP_LANDMARKS.find(([x,z])=>Math.hypot(x-st.shelter[0],z-st.shelter[1])<70);st.name=lm?lm[2]:STOP_NAMES[nameI++%STOP_NAMES.length];
+      const lm=STOP_LANDMARKS.find(([x,z])=>Math.hypot(x-st.shelter[0],z-st.shelter[1])<70);st.name=lm?lm[2]:STOP_NAMES[nameI++%STOP_NAMES.length];st.lm=!!lm;
       L.stopAt[i]=st;L.stops.push(st);BUS_STOPS.push(st);if(!BUS_STOPS_BY_KEY.has(st.key))BUS_STOPS_BY_KEY.set(st.key,[]);BUS_STOPS_BY_KEY.get(st.key).push(st);}}
+  // stations: the stop nearest the door (a big station's hall faces its square, out to one side)
+  for(const S of Object.values(ML_ST)){if(!ML_BUILT.has(S.id)||S.id==='gpt')continue;const [mx,mz]=mlMid(S),o=S.hall?S.hall*100:0,px=S.ax==='z'?mx-o:mx,pz=S.ax==='z'?mz:mz+o;
+    let best=null,bd=160;for(const st of BUS_STOPS){const d=Math.hypot(st.shelter[0]-px,st.shelter[1]-pz);if(d<bd&&!st.lm){bd=d;best=st;}}
+    if(best){best.name=S.name+' Station';best.lm=true;}}
+  // what the buses' signs say: the next of the line's main stops (landmarks, stations; else two stops half way round)
+  for(const L of BUS_LINES){L.keys=L.stops.filter(st=>st.lm);if(!L.stops.length)continue;
+    while(L.keys.length<2&&L.keys.length<L.stops.length){const a=L.keys[0]||L.stops[0],j=L.stops.indexOf(a),b=L.stops[(j+(L.stops.length>>1))%L.stops.length];if(!L.keys.includes(a))L.keys.push(a);if(!L.keys.includes(b))L.keys.push(b);}}
 }
+// where a bus says it's going: the next main stop on its line (not the one it's standing at or has just left)
+function busHeadsign(b){const L=b.line,n=L.nodes.length;for(let k=0;k<n;k++){const st=L.stopAt[(b.i+k)%n];if(st&&L.keys.includes(st)&&st!==b.served&&st!==b.at)return st.name;}return L.keys[0]?L.keys[0].name:'';}
 // is (x,z) where a bus pulls in at a stop? (street-side parked cars stay away)
 const busStopNear=(x,z,r)=>BUS_STOPS.some(st=>Math.hypot(st.x-x,st.z-z)<r);
 // the next stop a bus on edge i will come to (one it hasn't just served)
@@ -81,6 +93,7 @@ function drawBusStops(k,cx,cz){
     bx(0,-0.55,0.2,3.8,0.08,2.3,0x9fc3d8);bx(0,-0.55,0.2,3.8,0.12,0.1,0x6b6f7a);bx(0,-0.55,2.4,3.8,0.12,0.1,0x6b6f7a);  // the glass back
     for(const a of [-1.85,1.85]){bx(a,-0.55,0.2,0.1,0.12,2.3,0x6b6f7a);bx(a,0.55,0.2,0.1,0.1,2.3,0x6b6f7a);}  // posts
     bx(0,0,2.5,4.1,1.5,0.12,0x5a6068);bx(0,0,2.45,3.4,1.2,0.04,0xffffff,'G');  // the roof, with a light under it
+    bx(0,0,2.62,3.9,0.06,0.56,0x1d2a3a);  // the name board on the roof (its faces: BSB)
     bx(0,-0.25,0.45,3,0.42,0.08,0x8a5a3a);for(const a of [-1.3,1.3])bx(a,-0.25,0.2,0.08,0.3,0.25,0x6b6f7a);  // bench (bx: along, out, y, length, depth, height)
     bx(-1.1,-0.49,0.9,0.9,0.05,1.1,0x2b2d33);bx(-1.1,-0.46,0.98,0.76,0.03,0.94,0xfff6ea,'G');  // the timetable, lit at night
     bx(2.6,1.35,0.2,0.12,0.12,2.6,0x3e444c);bx(2.6,1.35,2.5,0.7,0.1,0.7,st.line.col);bx(2.6,1.35,2.6,0.5,0.14,0.5,0xffffff,'G');  // the sign by the kerb
@@ -246,3 +259,47 @@ function updateDrivenBus(dt,F){
 function busLights(U,n,on){if(!player.bus||on<=0)return n;const c=player.bus.c;c.rig.updateWorldMatrix(true,false);
   for(const z of [-3,3]){_bv.set(0,2.9,z);c.rig.localToWorld(_bv);U.nlP.value[n].set(_bv.x,_bv.y,_bv.z,4);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].set(0.5,0.45,0.36).multiplyScalar(on);n++;}
   return n;}
+
+/* ---- signs: the buses' destination signs (front, both sides, back: line number and where it's going) and the name
+   boards on the stops' roofs. Each text is a row of one shared canvas (BSB), each sign an instance of one mesh showing
+   its row (like the trains' route boards), so all of them together are one draw call. Rows are reused when a text
+   hasn't been shown for a frame ---- */
+const BSB={W:512,rh:64,rows:64,cv:null,tex:null,mesh:null,row:null,slots:[],map:new Map(),frame:0,n:0};
+const _bsm=new THREE.Matrix4(),_bsq=new THREE.Quaternion(),_bse=new THREE.Euler(),_bsp=new THREE.Vector3(),_bss=new THREE.Vector3();
+const bsMat=(x,y,z,ry,w,h)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ry,0)),new THREE.Vector3(w,h,1));
+// where the signs are on a bus (facing -z, wheels at 0): over the windscreen, along the roof band each side, over the back window
+const BUS_SIGNS=[bsMat(0,2.83,-6.066,Math.PI,2.2,0.275),bsMat(1.258,2.85,0.4,Math.PI/2,3.6,0.45),bsMat(-1.258,2.85,0.4,-Math.PI/2,3.6,0.45),bsMat(0,2.77,6.06,0,1.6,0.2)];
+function bsInit(){const cv=document.createElement('canvas');cv.width=BSB.W;cv.height=BSB.rh*BSB.rows;BSB.cv=cv;
+  const tex=BSB.tex=new THREE.CanvasTexture(cv),f=1/BSB.rows,mat=new THREE.MeshBasicMaterial({map:tex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  mat.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float bsRow;')
+    .replace('#include <uv_vertex>','#include <uv_vertex>\nvUv.y=1.0-(bsRow+1.0-uv.y)*'+f.toFixed(6)+';');};
+  const geo=new THREE.PlaneGeometry(1,1),N=400;BSB.row=new THREE.InstancedBufferAttribute(new Float32Array(N),1);geo.setAttribute('bsRow',BSB.row);
+  const m=BSB.mesh=new THREE.InstancedMesh(geo,mat,N);m.count=0;m.frustumCulled=false;scene.add(m);
+  for(let i=0;i<BSB.rows;i++)BSB.slots.push({key:null,last:-1});}
+// a text's row: drawn by paint(ctx, y) the first time, into the row least recently shown
+function bsRow(key,paint){let r=BSB.map.get(key);if(r!==undefined){BSB.slots[r].last=BSB.frame;return r;}
+  r=0;for(let i=1;i<BSB.rows;i++)if(BSB.slots[i].last<BSB.slots[r].last)r=i;
+  const sl=BSB.slots[r];if(sl.key!==null)BSB.map.delete(sl.key);sl.key=key;sl.last=BSB.frame;BSB.map.set(key,r);
+  const c=BSB.cv.getContext('2d');c.save();c.beginPath();c.rect(0,r*BSB.rh,BSB.W,BSB.rh);c.clip();paint(c,r*BSB.rh);c.restore();BSB.tex.needsUpdate=true;return r;}
+const bsHex=col=>'#'+col.toString(16).padStart(6,'0');
+// text fitted to a width, starting at x (or centred on it)
+function bsText(c,txt,x,y,w,size,col,center){let fs=size;c.font='bold '+fs+'px sans-serif';while(c.measureText(txt).width>w&&fs>14){fs--;c.font='bold '+fs+'px sans-serif';}
+  c.fillStyle=col;c.textAlign=center?'center':'left';c.textBaseline='middle';c.fillText(txt,x,y);}
+// the line's number on a square of its colour
+function bsChip(c,L,x,y){c.fillStyle=bsHex(L.col);c.fillRect(x,y+6,84,52);bsText(c,L.name,x+42,y+33,76,40,'#fff',true);}
+function busSignRow(c){const b=c.bus;if(!b)return bsRow('bus:-',(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsText(g,'NOT IN SERVICE',BSB.W/2,y+33,480,34,'#ffb21e',true);});
+  const to=busHeadsign(b),L=b.line;
+  return bsRow('bus:'+L.name+':'+to,(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsChip(g,L,6,y);bsText(g,to,104,y+33,396,36,'#ffb21e');});}
+function stopSignRow(st){return bsRow('stop:'+st.name+':'+st.line.name,(g,y)=>{g.fillStyle='#1d2a3a';g.fillRect(0,y,BSB.W,BSB.rh);
+  bsText(g,st.name,16,y+33,384,36,'#fff');bsChip(g,st.line,BSB.W-92,y);});}
+function updateBusSigns(){
+  if(!BSB.mesh)bsInit();BSB.frame++;const m=BSB.mesh,cp=camera.position;let n=0;
+  const put=(mat,row)=>{if(n>=m.instanceMatrix.count)return;m.setMatrixAt(n,mat);BSB.row.setX(n,row);n++;};
+  if(!player.inside){
+    const seen=new Set(),bus=c=>{if(!c||c.T!==CAR_TYPES.bus||seen.has(c)||!c.obj.visible)return;seen.add(c);const q=c.obj.position;if(Math.hypot(q.x-cp.x,q.z-cp.z)>220)return;
+      const row=busSignRow(c);c.obj.updateMatrixWorld();for(const L of BUS_SIGNS){_bsm.multiplyMatrices(c.rig.matrixWorld,L);put(_bsm,row);}};
+    for(const c of traffic)bus(c);for(const c of freeCars)bus(c);bus(player.car);
+    for(const st of BUS_STOPS){const [sx,sz]=st.shelter;if(Math.abs(sx-cp.x)>180||Math.abs(sz-cp.z)>180||!chunks.has(st.key))continue;
+      const row=stopSignRow(st),[ox,oz]=st.out,a=Math.atan2(ox,oz);
+      for(const s of [1,-1]){_bse.set(0,s>0?a:a+Math.PI,0);_bsq.setFromEuler(_bse);_bsp.set(sx+ox*0.035*s,2.9,sz+oz*0.035*s);_bss.set(3.7,0.4625,1);put(_bsm.compose(_bsp,_bsq,_bss),row);}}}
+  m.count=n;m.instanceMatrix.needsUpdate=true;BSB.row.needsUpdate=true;}
