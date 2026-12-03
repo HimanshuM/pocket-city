@@ -304,10 +304,10 @@ function trXingStop(car){const c=ML.xroad&&ML.xroad.get(roadKey(car.node,car.d))
 // the station it's for. V: the view from outside, circling the train; E while it stands at a station: get off.
 const TR_WINS=[];for(let z=-TR_CAR/2+3.2;z<TR_CAR/2-2.4;z+=2.3)if(Math.abs(Math.abs(z)-TR_CAR/2+1.6)>1.6)TR_WINS.push(z);
 const TR_ROWS=TR_WINS.flatMap(w=>[+(w-0.62).toFixed(2),+(w+0.62).toFixed(2)]);  // (a bay at each window: two rows facing each other over a table)
-function trainInsideGeo(){
-  const B=new GB(),L=new GB(),Gl=new GB(),hl=TR_CAR/2,W=1.42,CREAM=0xece6da,RED=0x7a2f3b,WALL=0xe9e3d6,DARK=0x24262b;
+function trainInsideGeo(lv){  // lv: the train's colours (TR_LV), outside under and over the windows; an express has a blue carpet
+  const B=new GB(),L=new GB(),Gl=new GB(),hl=TR_CAR/2,W=1.42,CREAM=lv.hi,RED=lv.lo,WALL=0xe9e3d6,DARK=0x24262b;
   for(const z of [-hl+3,hl-3])B.box(0,0.05,z,2.3,0.7,2.6,DARK);B.box(0,0.75,0,2.7,0.35,TR_CAR-0.8,0x33302d);
-  B.box(0,1.05,0,2.86,0.1,TR_CAR-0.3,0x5a5f68);B.box(0,1.151,0,0.9,0.005,TR_CAR-0.6,0x6b3a3f);  // the floor, a carpet up the aisle
+  B.box(0,1.05,0,2.86,0.1,TR_CAR-0.3,0x5a5f68);B.box(0,1.151,0,0.9,0.005,TR_CAR-0.6,lv===TR_LV.exp?0x2c3d63:0x6b3a3f);  // the floor, a carpet up the aisle
   const wins=TR_WINS;
   for(const s of [-1,1]){
     B.box(s*W,1.1,0,0.08,1.2,TR_CAR-0.3,WALL);B.box(s*W,3.3,0,0.08,0.5,TR_CAR-0.3,WALL);  // the wall below and above the windows
@@ -322,7 +322,8 @@ function trainInsideGeo(){
   for(const z of wins)for(const s of [-1,1]){B.box(s*1.05,1.83,z,0.7,0.05,0.5,0xd8cdb8);B.box(s*1.05,1.15,z,0.08,0.68,0.08,0x9aa1aa);}  // the tables
   for(const z of [-hl+0.8,hl-0.8])L.box(0,3.72,z,1.6,0.05,0.25,0xffffff);L.box(0,3.72,0,0.3,0.05,TR_CAR-2.6,0xffffff);
   return [B.build(),L.build(),Gl.build()];}
-let TR_IN=null,ride=null;  // ride: {t, g (the carriage), pi (which one), seat [x, z], glass, people, view}
+let TR_IN={},ride=null;  // TR_IN: the carriage with an inside, per livery
+  // ride: {t, g (the carriage), pi (which one), seat [x, z], glass, people, view}
 const _rv=new THREE.Vector3(),_rt=new THREE.Vector3();
 
 // journeys by train: from every station the quickest way to `to` (seconds on the trains, plus TR_CHANGE for each train
@@ -357,8 +358,8 @@ function trainBoardHint(b,key){const k=player.railTicket,go=key+' to board the t
   return 'You need a ticket: '+(b.t.stop==='gpt'?'the counters are in the booking hall':'from the counter or the machines in the station building');}
 function boardTrain(b){const {t,pi}=b;
   if(!trTicketOk(t)){toast(trainBoardHint(b,''));return;}
-  fadeSwap(()=>{TR_IN=TR_IN||trainInsideGeo();const g=t.cars[pi],[body,glow]=g.children,r=rng((Date.now()&0xffff)+11);
-    body.geometry=TR_IN[0];glow.geometry=TR_IN[1];body.receiveShadow=false;const glass=new THREE.Mesh(TR_IN[2],glassMat);glass.renderOrder=3;g.add(glass);
+  fadeSwap(()=>{const lv=t.sv.express?'exp':'reg',IN=TR_IN[lv]||(TR_IN[lv]=trainInsideGeo(TR_LV[lv]));const g=t.cars[pi],[body,glow]=g.children,r=rng((Date.now()&0xffff)+11);
+    body.geometry=IN[0];glow.geometry=IN[1];body.receiveShadow=false;const glass=new THREE.Mesh(IN[2],glassMat);glass.renderOrder=3;g.add(glass);
     // your seat: the one nearest where you got on, on the platform's side; a few others, never in yours
     g.updateWorldMatrix(true,false);_rv.set(player.x,0,player.z);g.worldToLocal(_rv);const sx=_rv.x<0?-0.9:0.9;
     let sz=TR_ROWS[0];for(const z of TR_ROWS)if(Math.abs(z-_rv.z)<Math.abs(sz-_rv.z))sz=z;
