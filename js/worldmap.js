@@ -76,11 +76,13 @@ function drawBigBase(g,W,H){
     if(s*CH>=3*d)for(const R of RIVERS){const [x,z]=R.C[R.C.length>>1];bmLabel(g,R.name,bmX(x+ox)+10*d,bmZ(z+oz),11,'italic 600','#2b5f86','left');}
     if(s*CH>=14*d){const lm=STOP_LANDMARKS.filter(l=>l[2]!=='Seafront'&&l[2]!=='Grand Pocket Terminus').concat([[AIR_X+260,AIR_Z,'Pocket City Airport'],...REG_AIR.map(A=>[...A.T(860,4200),A.name]),[TERM_X,FAR_Z-30,'Cruise Terminal'],[CASTLE.keep[0],CASTLE.keep[1],CASTLE.name],...DEPOTS.map(D=>[D.x,D.z,D.name])]);  // (the bus depots: js/depots.js)
       for(const [x,z,name] of lm){const px=bmX(x+ox),pz=bmZ(z+oz);g.fillStyle='#ff7a45';g.beginPath();g.arc(px,pz,3.2*d,0,7);g.fill();bmLabel(g,name,px,pz+13*d,11,'600','#5a2a14');}}
+    mtOnMap(g,s,d,ox,oz);  // the metro (js/metro.js), over everything else
   }
   // a scale bar
   const units=[100,200,500,1000,2000,5000,10000],len=units.find(u=>u*s>=90*d)||10000,bx=16*d,by=H-18*d;
   g.fillStyle='rgba(255,246,234,.85)';g.fillRect(bx-6*d,by-20*d,len*s+12*d,28*d);g.fillStyle=BM_COL.text;g.fillRect(bx,by,len*s,3*d);
   g.font=`700 ${11*d}px Rubik,sans-serif`;g.textAlign='left';g.fillText(len>=1000?len/1000+' km':len+' m',bx,by-6*d);
+  mtMapKey(g);
 }
 function bmLabel(g,t,x,y,size,weight,col,align='center'){const d=BM.dpr;g.font=`${weight} ${size*d}px Rubik,sans-serif`;g.textAlign=align;g.textBaseline='middle';
   g.lineWidth=3*d;g.strokeStyle='rgba(255,246,234,.9)';g.lineJoin='round';g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y);}
