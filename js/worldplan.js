@@ -103,7 +103,7 @@ function setupRoads(){
   const seg=(gx,gz,h)=>{const [nx,nz]=node(gx,gz),o=[];for(let i=0;i<E;i++)o.push(h?[[nx+i,nz],[1,0]]:[[nx,nz+i],[0,1]]);return o;};
   const edges=new Map();
   for(let gx=GX0;gx<=GX1;gx++)for(let gz=GZ0;gz<=GZ1;gz++)for(const h of [true,false]){const S=seg(gx,gz,h);
-    if(S.every(([n,d])=>roadLand(n,d)&&roadOpen(n,d)&&!HW_NOGO.has(roadKey(n,d))))edges.set(id(gx,gz)+(h?'h':'v'),S);}  // (and clear of the highways)
+    if(S.every(([n,d])=>roadLand(n,d)&&roadOpen(n,d)&&!HW_NOGO.has(roadKey(n,d))&&!mtnNoRoad(n[0]-(d[1]?1:0),n[1]-(d[0]?1:0))&&!mtnNoRoad(n[0],n[1])))edges.set(id(gx,gz)+(h?'h':'v'),S);}  // (and clear of the highways)
   const nb=i=>{const [gx,gz]=at(i),o=[];const add=(j,k)=>{const S=edges.get(k);if(S&&j>=0&&j<N)o.push([j,S]);};
     if(gx<GX1)add(id(gx+1,gz),i+'h');if(gx>GX0)add(id(gx-1,gz),id(gx-1,gz)+'h');if(gz<GZ1)add(id(gx,gz+1),i+'v');if(gz>GZ0)add(id(gx,gz-1),id(gx,gz-1)+'v');return o;};
   const cost=S=>S.reduce((a,[n,d])=>a+(countryRoad(n,d)?(R.has(roadKey(n,d))?0.35:1):0.25),0);

@@ -375,6 +375,7 @@ function updateInterior(){
   if(player.deck){scene.fog.near+=150;scene.fog.far*=3.2;}  // up on the deck you can see across the city
   else if(player.plane){const h=clamp(player.y/150,0,1);scene.fog.near+=300*h;scene.fog.far*=1+3*h;}  // flying: you see far across the city and the sea
   else if(player.wheel){const h=clamp((player.y-4)/30,0,1);scene.fog.near+=100*h;scene.fog.far*=1+1.6*h;}  // higher up the big wheel, you see further
+  else if(!curInt){const h=clamp(((player.car?player.car.obj.position.y:player.y)-40)/400,0,1);scene.fog.near+=150*h;scene.fog.far*=1+1.2*h;}  // up in the mountains (js/mountains.js)
   if(!curInt)return;
   winMat.color.copy(skyMat.uniforms.hor.value).lerp(skyMat.uniforms.top.value,0.3).multiplyScalar(1.15);
   const U=nlU;U.nlWet.value=0;let n=0;
