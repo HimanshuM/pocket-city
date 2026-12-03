@@ -143,7 +143,7 @@ function spawnTraffic(c,F,init){
 }
 // a car somewhere on a highway link near F (in either lane where it's wide), if one passes close enough
 function spawnOnHighway(c,F,init){
-  const L=pick(HW_ALL,R0);if(!L)return false;let bi=-1,bd=1e9;
+  const L=pick(HW_ALL,R0);if(!L||(L.pass&&traffic.filter(c=>c.link&&c.link.pass).length>=6))return false;let bi=-1,bd=1e9;  // (at most 6 on the pass road: js/mountains.js)
   for(let i=0;i<L.pts.length;i+=8){const d=Math.hypot(L.pts[i][0]-F.x,L.pts[i][1]-F.z);if(d<bd){bd=d;bi=i;}}
   if(bd>R*CH*0.8)return false;
   const s=clamp(L.cum[bi]+(R0()-0.5)*2*R*CH,Math.min(20,L.L/4),L.L-(L.B?80:20)),lo=linkW(L,s)>=1?HW_LANE2*[0,0,0,0,0,1,1,1,2,2][R0()*10|0]:0,p=linkPt(L,s,lo,{}),dist=Math.hypot(p.x-F.x,p.z-F.z);
@@ -222,7 +222,7 @@ function updateTraffic(dt,F){
     if((c.bk==='you'||c.bk==='parked')&&c.v<0.5&&gap<6&&!redAhead&&!(c.bk==='you'&&youAreQueued())){c.honk=(c.honk??2.5+R0()*2)-dt;if(c.honk<=0){carHorn(q,c.T.pitch,R0()<0.4);c.honk=3+R0()*5;}}
     else c.honk=null;
     // (on a country road, well before the junction, a bit faster; on a highway faster still)
-    const cr=c.cruise*(c.link?(c.link.ramp?1.4:2.2):c.mode==='road'&&!c.bus&&c.s<legLen(c)-28&&countryRoad(c.node,c.d)?1.6:1);
+    const cr=c.cruise*(c.link?(c.link.ramp?1.4:(c.link.cv||2.2)):c.mode==='road'&&!c.bus&&c.s<legLen(c)-28&&countryRoad(c.node,c.d)?1.6:1);
     let target=gap<1.5?0:gap<8?cr*0.35:cr;
     c.waitLight=false;
     // on a highway: keep a distance that grows with speed behind whatever is ahead, and slow down for the junction at the end

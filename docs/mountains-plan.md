@@ -14,7 +14,7 @@ A high mountain range across the north of Pocket Island, between Kingsford and H
    through the range in tunnels at ground level: the mountains are allowed over the track (it no longer counts as
    "built" for the terrain inside the tunnel), cut away in cuttings near each portal, a portal wall with an arch, a
    lined tube inside so you see walls when riding, and `groundY` keeps you on the track bed inside.
-4. **The pass road**: a mountain road from Kingsford up the Serpentine's valley, climbing the valley head in
+4. **The pass road** (done: Kingsford Pass, Kingsford to Hartley, 5.8 km, nine hairpins, top 150 m; traffic drives it): a mountain road from Kingsford up the Serpentine's valley, climbing the valley head in
    hairpin bends over the ridge and down to Hartley / North Cape. The road has its own height profile; the terrain
    is cut and filled to it (`clamp` round the road), it's drawn as a strip with markings and guard rails, it's on
    the maps, and traffic drives it if the highway link code can carry it.

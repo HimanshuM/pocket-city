@@ -40,7 +40,7 @@ function setupMountains(){const [X0,Z0,X1,Z1]=MTN_BOX,S=MTN_STEP,NX=MTN_NX=Math.
   const H=MTN_H=new Float32Array(NX*NZ);
   for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=X0+i*S,z=Z0+j*S,p=mtnProfile(x,z);if(p<=0)continue;
     H[j*NX+i]=p*mtnNoise(x,z);}
-  mtnTunnels();}
+  mtnTunnels();mprPlan();}
 // the range's height at (x, z), before the hills: the grid, rising over the first 4 blocks from anything built
 function mtnH(x,z){if(!MTN_H)return 0;const [X0,Z0]=MTN_BOX,gx=(x-X0)/MTN_STEP,gz=(z-Z0)/MTN_STEP,i=Math.floor(gx),j=Math.floor(gz);
   if(i<0||j<0||i+1>=MTN_NX||j+1>=MTN_NZ)return 0;const W=MTN_NX,H=MTN_H,a=H[j*W+i],b=H[j*W+i+1],c=H[(j+1)*W+i],d=H[(j+1)*W+i+1];
@@ -155,3 +155,97 @@ function mtnRailDraw(k,cx,cz){if(!MTN_RAIL.length)return;const {P,G}=k,X0=cx*CH,
       for(let a=0;a<4;a++){const w=0.3*(a+1)**1.4,v0=5.4+0.45*a;piece(-OW,-OW+w,v0,OH,STONE);piece(OW-w,OW,v0,OH,STONE);}
       piece(-OW-1,OW+1,Hp,Hp+0.5,TRIM,1);piece(-OW-0.6,-OW,0,OH+0.6,TRIM,0.95);piece(OW,OW+0.6,0,OH+0.6,TRIM,0.95);
       for(let u=-MR_W-2;u<MR_W+2;u+=1.5){if(Math.abs(u+0.75)<OW+0.4)continue;const px=x+nx*(u+0.75),pz=z+nz*(u+0.75);k.boxes.push([px-0.9,pz-0.9,px+0.9,pz+0.9,Hp,-1]);}}}}
+
+// the pass road (Kingsford Pass): from Kingsford's north edge (MPR_A) north up the Serpentine's valley, in hairpin
+// bends up its head, over the ridge, down hairpins into the Alder's valley and along the foot of the range into
+// Hartley (MPR_B, from the west). Laid out at boot (mprPlan, after the tunnels): each climb follows the slope at a
+// steady grade (mprClimb: across the slope, turning back in a half circle where it reaches the side of its strip),
+// so it hugs the hillside; its height (MPR.y, the surface) is the ground along it, smoothed, at most MPR_G steep.
+// terH cuts and fills the ground to it (mprCut: level MPR_W either side, banks 1 : 1/MPR_K). It's a link each way
+// for traffic, like a highway's (one lane each way, cruising slower: L.cv), drawn by the blocks it crosses (mprDraw:
+// tarmac, lines, guard rails where the ground falls away), on the minimap and the big map
+const MPR={pts:[],y:[],S:[],N:[],blk:new Map(),name:'Kingsford Pass'},MPR_A=[7,-112],MPR_B=[25,-130],MPR_W=10,MPR_K=1.3,MPR_HW=4,MPR_G=0.1,MPR_RUN=30;
+let MPR_OFF=false;
+function mprClimb(x,z,sx,x0,x1,top,up,R=15,g=0.085,h=terH){const out=[[x,z]];let n=0,yr=h(x,z);
+  // (yr: the road's own height, rising g a metre; each step steers so the ground under it keeps level with that:
+  // after a hairpin, which climbs fast by itself, the next leg runs nearly level until the road catches up)
+  while((yr<top||h(x,z)<top-6)&&n++<6000){const e=3,gx=(h(x+e,z)-h(x-e,z))/(2*e),gz=(h(x,z+e)-h(x,z-e))/(2*e),G0=Math.hypot(gx,gz),G=Math.max(G0,0.02),ux=G0>0.01?gx/G0:up[0],uz=G0>0.01?gz/G0:up[1];  // (on the flat: `up`)
+    let tx=-uz,tz=ux;if(tx*sx<0){tx=-tx;tz=-tz;}yr+=g*3;
+    // (but never back down onto the road already laid, beyond the hairpin just made: keep 2R - 3 m clear of it)
+    let u=clamp((yr-h(x,z))/(3*G),-0.5,1);for(let j=0;j<out.length-30;j+=2)if(Math.hypot(out[j][0]-x,out[j][1]-z)<2*R-3){u=Math.max(u,0.5);break;}
+    const c=Math.sqrt(1-u*u),vx=c*tx+u*ux,vz=c*tz+u*uz;
+    x+=vx*3;z+=vz*3;out.push([x,z]);
+    if((sx>0&&x>x1)||(sx<0&&x<x0)){  // a hairpin: half a circle round toward uphill, then back the other way
+      let nx=-vz,nz=vx;if(nx*ux+nz*uz<0){nx=-nx;nz=-nz;}const cx=x+nx*R,cz=z+nz*R,a0=Math.atan2(z-cz,x-cx),sg=Math.sign((x-cx)*vz-(z-cz)*vx)||1;
+      for(let k=1;k<=16;k++){const a=a0+sg*Math.PI*k/16;out.push([cx+Math.cos(a)*R,cz+Math.sin(a)*R]);}
+      [x,z]=out[out.length-1];sx=-sx;yr+=g*Math.PI*R;}}
+  return out;}
+function mprPlan(){MPR_OFF=true;const top=182,A=[MPR_A[0]*CH,MPR_A[1]*CH],B=[MPR_B[0]*CH,MPR_B[1]*CH],raw=[];
+  // each side worked out from the col at the head of the two valleys down (a climb on the ground upside down), so
+  // both start there; the south side is then turned round to run up
+  const col=[506,-9910],neg=(x,z)=>-terH(x,z),bot=-8;
+  const up=mprClimb(512,-9850,1,548,715,bot,[0,1],15,0.085,neg).reverse(),dn=mprClimb(516,-9962,1,588,770,bot,[0,-1],15,0.085,neg);  // (each starting a little down its own face)
+  for(let z=A[1];z>up[0][1]+60;z-=20)raw.push([A[0],z]);  // north up the valley
+  raw.push([A[0],up[0][1]+30],...up,col,...dn);  // up the head of the Serpentine's valley, over the col, down into the Alder's
+  // then north past the end of the hairpins and east along the foot into Hartley
+  const e=dn[dn.length-1],zt=Math.min(...dn.map(p=>p[1]))-45,xr=Math.max(...dn.map(p=>p[0]))+40;
+  for(let z=e[1]-20;z>zt;z-=20)raw.push([e[0],z]);raw.push([e[0]+25,zt-15],[xr,zt-20],[xr+80,(zt-20+B[1])/2]);for(let x=xr+160;x<=B[0];x+=20)raw.push([x,B[1]]);
+  // smoothed (the climbs wobble a little as they steer), then evenly every 3 m
+  const sm=raw.map((p,i)=>{if(i<3||i>raw.length-4)return p;let x=0,z=0;for(let j=i-3;j<=i+3;j++){x+=raw[j][0];z+=raw[j][1];}return [x/7,z/7];});
+  const C=laneCurve(sm.filter((p,i)=>i===0||Math.hypot(p[0]-sm[i-1][0],p[1]-sm[i-1][1])>1.5)),pts=[C[0]];
+  for(const c of C){const l=pts[pts.length-1];if(Math.hypot(c[0]-l[0],c[1]-l[1])>=3)pts.push(c);}
+  pts[0]=A;pts.push(B);
+  // its height: the ground along it, smoothed, no steeper than MPR_G either way
+  let y=pts.map(([x,z])=>terH(x,z));for(let it=0;it<3;it++)y=y.map((v,i)=>{let a=0,n=0;for(let j=Math.max(0,i-6);j<=Math.min(y.length-1,i+6);j++){a+=y[j];n++;}return a/n;});
+  const S=[0];for(let i=1;i<pts.length;i++)S.push(S[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  for(let i=1;i<y.length;i++)y[i]=Math.min(y[i],y[i-1]+MPR_G*(S[i]-S[i-1]));for(let i=y.length-2;i>=0;i--)y[i]=Math.min(y[i],y[i+1]+MPR_G*(S[i+1]-S[i]));
+  y[0]=y[y.length-1]=0;MPR.pts=pts;MPR.S=S;MPR.y=y.map(v=>Math.max(0,v)+0.27);MPR.N=lineNormals(pts);
+  for(let i=0;i<pts.length-1;i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],m=MR_REACH;
+    for(let cx=Math.floor((Math.min(ax,bx)-m)/CH);cx<=Math.floor((Math.max(ax,bx)+m)/CH);cx++)for(let cz=Math.floor((Math.min(az,bz)-m)/CH);cz<=Math.floor((Math.max(az,bz)+m)/CH);cz++){
+      const k=mrKey(cx,cz);if(!MPR.blk.has(k))MPR.blk.set(k,[]);MPR.blk.get(k).push(i);}}
+  MPR_OFF=false;
+  // the links for traffic, one each way (lane 1.8 m right of the middle; at Kingsford's edge north, at Hartley's east)
+  const lift=a=>a.map(v=>v+0.08-HW_TOP),n=pts.length,F=mkLink(pts.slice(),lift(MPR.y),pts.map(()=>0),pts.map(()=>1.8),[1,0]),
+    Bk=mkLink(pts.slice().reverse(),lift(MPR.y.slice().reverse()),pts.map(()=>0),pts.map(()=>1.8),[0,1]);
+  F.A=MPR_A;F.B=MPR_B;Bk.A=MPR_B;Bk.B=MPR_A;F.cv=Bk.cv=1;F.pass=Bk.pass=true;HW_LINKS.set(hwKey(MPR_A,[0,-1]),F);HW_LINKS.set(hwKey(MPR_B,[-1,0]),Bk);
+  console.log('Kingsford Pass: '+(S[n-1]/1000).toFixed(1)+' km, top '+Math.round(Math.max(...MPR.y))+' m');}
+// the road's surface nearest (x, z): [distance, y], from the pieces near its block
+function mprNear(x,z){const E=MPR.blk.get(mrKey(Math.floor(x/CH),Math.floor(z/CH)));if(!E)return null;let bd=1e9,by=0;
+  for(const i of E){const [ax,az]=MPR.pts[i],[bx,bz]=MPR.pts[i+1],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1),d=Math.hypot(x-ax-dx*t,z-az-dz*t);
+    if(d<bd){bd=d;by=MPR.y[i]+(MPR.y[i+1]-MPR.y[i])*t;}}
+  return [bd,by];}
+// the ground cut and filled to the road: for each stretch of it nearby (MPR_RUN pieces at a time), the nearest point,
+// farthest first, so the nearest has the last word
+function mprCut(x,z,h){if(MPR_OFF||!MPR.blk.size)return h;const E=MPR.blk.get(mrKey(Math.floor(x/CH),Math.floor(z/CH)));if(!E)return h;
+  const best=new Map();
+  for(const i of E){const [ax,az]=MPR.pts[i],[bx,bz]=MPR.pts[i+1],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1),d=Math.hypot(x-ax-dx*t,z-az-dz*t),r=(i/MPR_RUN)|0,b=best.get(r);
+    if(!b||d<b[0])best.set(r,[d,MPR.y[i]+(MPR.y[i+1]-MPR.y[i])*t-0.2]);}
+  for(const [d,y] of [...best.values()].sort((a,b)=>b[0]-a[0])){const m=Math.max(0,d-MPR_W)*MPR_K;h=clamp(h,y-m,y+m);}
+  return Math.max(0,h);}
+const mprDist=(x,z)=>{const n=mprNear(x,z);return n?n[0]:1e9;};
+// a block's share of the road: every piece whose middle is in it
+function mprDraw(k,cx,cz){if(!MPR.pts.length)return;const {P}=k,X0=cx*CH,Z0=cz*CH,M=MPR.pts,Y=MPR.y,N=MPR.N,n=M.length;
+  const q4=(a,b,c,d,col)=>{const cr=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);P.quad(cr>0?[a,b,c,d]:[d,c,b,a],[0,1,0],col);};
+  const at=(i,o,dy)=>[M[i][0]+N[i][0]*o-k.ox,Y[i]+dy,M[i][1]+N[i][1]*o-k.oz];
+  const ramp=i=>Math.min(1,MPR.S[i]/3,(MPR.S[n-1]-MPR.S[i])/3);  // (down onto the street at each end)
+  for(let i=0;i<n-1;i++){const mx=(M[i][0]+M[i+1][0])/2,mz=(M[i][1]+M[i+1][1])/2;if(mx<X0||mx>=X0+CH||mz<Z0||mz>=Z0+CH)continue;
+    const r0=ramp(i),r1=ramp(i+1),dy0=0.08*r0-0.27*(1-r0),dy1=0.08*r1-0.27*(1-r1),A=(o,d0=dy0,d1=dy1)=>[at(i,o,d0),at(i+1,o,d1)];
+    {const [a,b]=A(-MPR_HW),[c,d]=A(MPR_HW);q4(a,b,d,c,0x4a4d52);}  // the tarmac
+    for(const s of [-1,1]){const [a,b]=A(s*(MPR_HW-0.35),dy0+0.01,dy1+0.01),[c,d]=A(s*(MPR_HW-0.2),dy0+0.01,dy1+0.01);q4(a,b,d,c,0xe8e8e0);  // edge lines
+      const [e,f]=A(s*MPR_HW,dy0-0.05,dy1-0.05),[g,h]=A(s*(MPR_HW+1.4),dy0-0.15,dy1-0.15);q4(e,f,h,g,0x8f8778);}  // gravel verge
+    if(Math.floor(MPR.S[i]/6)%2===0){const [a,b]=A(-0.08,dy0+0.01,dy1+0.01),[c,d]=A(0.08,dy0+0.01,dy1+0.01);q4(a,b,d,c,0xe0b83a);}  // the dashed centre line
+    // guard rails where the ground falls away beside it: posts every 3 m, a steel rail, solid
+    for(const s of [-1,1]){const ox=M[i][0]+N[i][0]*s*(MPR_HW+3),oz=M[i][1]+N[i][1]*s*(MPR_HW+3);if(terH(ox,oz)+0.2>Y[i]-1.2||r0<1)continue;
+      const [a,b]=A(s*(MPR_HW+0.9),0,0);const y0=Math.min(a[1],b[1]);
+      oBox(P,(a[0]+b[0])/2,(a[2]+b[2])/2,(b[0]-a[0])/(Math.hypot(b[0]-a[0],b[2]-a[2])||1),(b[2]-a[2])/(Math.hypot(b[0]-a[0],b[2]-a[2])||1),Math.hypot(b[0]-a[0],b[2]-a[2])/2+0.05,0.06,y0+0.5,y0+0.85,0xb9bec4);
+      if(i%2===0)P.box(a[0],a[1]-0.3,a[2],0.14,1.05,0.14,0x8a8f96);
+      k.boxes.push([Math.min(a[0],b[0])+k.ox-0.25,Math.min(a[2],b[2])+k.oz-0.25,Math.max(a[0],b[0])+k.ox+0.25,Math.max(a[2],b[2])+k.oz+0.25,y0+1,y0-1]);}}
+  // the minimap
+  let run=null;for(let i=0;i<n-1;i++){const mx=(M[i][0]+M[i+1][0])/2,mz=(M[i][1]+M[i+1][1])/2;if(mx<X0||mx>=X0+CH||mz<Z0||mz>=Z0+CH){run=null;continue;}
+    if(!run){run=[M[i].slice()];k.lanes.push(run);}run.push(M[i+1].slice());}}
+
+// does the pass road run through block (cx, cz)? (its flat country blocks are meadow, kept off it: mprMeadow)
+function mprIn(cx,cz){const X0=cx*CH-12,Z0=cz*CH-12,X1=X0+CH+24,Z1=Z0+CH+24;return MPR.pts.some(([x,z])=>x>X0&&x<X1&&z>Z0&&z<Z1);}
+function mprMeadow(k,x0,x1,z0,z1){const {P,r}=k;k.type='country';const ok=(x,z,m)=>mprDist(k.ox+x,k.oz+z)>MPR_HW+m;
+  for(let i=0;i<12;i++){const x=x0+4+r()*(x1-x0-8),z=z0+4+r()*(z1-z0-8);if(ok(x,z,8))tree(k,x,z,0.9+r()*0.6);}
+  for(let i=0;i<40;i++){const x=x0+2+r()*(x1-x0-4),z=z0+2+r()*(z1-z0-4);if(ok(x,z,3))P.box(x,0.2,z,0.3,0.1,0.3,pick([0xf4f1ea,0xe8b830,0xd96aa0,0xb07ad9],r));}}

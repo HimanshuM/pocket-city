@@ -33,11 +33,11 @@ function terDist(x,z){if(!TER_D)return 0;
   const u=gx-cx,v=gz-cz,row=r=>_terCR(D[r*W+i-1],D[r*W+i],D[r*W+i+1],D[r*W+i+2],u);
   return Math.max(0,_terCR(row(j-1),row(j),row(j+1),row(j+2),v)-0.08);}  // (less a little: no hump along a built block's edge)
 // the height of the hills above the grass at (x, z), in metres
-function terH(x,z){const d=terDist(x,z);if(d<=0)return 0;
+function terH(x,z){const d=terDist(x,z);if(d<=0)return MPR.blk.size?mprCut(x,z,0):0;  // (the pass road can fill even here)
   const amp=22+68*terVN(x/2300+31.7,z/2300-12.1)**2;  // gentle downs in some parts, big hills in others
   const n=0.55*terVN(x/390,z/390)+0.3*terVN(x/150+17.3,z/150-9.1)+0.15*terVN(x/58+3.7,z/58+41.9);
   const s=clamp((n-0.18)/0.7,0,1),h=Math.max(0,Math.min(Math.max(amp*(1-Math.exp(-d*d/2.5))*s*s*(3-2*s),mtnH(x,z)),terCap(x,z)));
-  return h>0&&MTN_RAIL.length?mtnRailCut(x,z,h):h;}  // (cut away round a line through the range: js/mountains.js)  // (or the mountains: js/mountains.js)
+  return mprCut(x,z,h>0&&MTN_RAIL.length?mtnRailCut(x,z,h):h);}  // (cut away round a line through the range, and to the pass road: js/mountains.js)  // (or the mountains: js/mountains.js)
 // the flight ceiling at (x, z): the nodes' (TER_CAP), bilinear
 function terCap(x,z){const gx=x/CH,gz=z/CH,cx=Math.floor(gx),cz=Math.floor(gz),i=wrapCX(cx)-WRAP_X0,j=wrapCZ(cz)-WRAP_Z0,W=TER_W,C=TER_CAP;
   if(!C||i<0||j<0||i+1>=W||j+1>=TER_HT)return 1e4;const u=gx-cx,v=gz-cz;
@@ -95,7 +95,7 @@ function hills(k,cx,cz){const {r}=k,P=k.T,Y=(lx,lz)=>0.2+terH(k.ox+lx,k.oz+lz);k
   terGround(k);
   const wood=terVN(k.ox/260+8.3,k.oz/260+2.9),trees=Math.round(3+42*clamp((wood-0.55)/0.25,0,1));
   const mtn=terH(k.ox,k.oz)>90,nt=mtn?Math.round(trees*0.6+14):trees;  // (in the mountains: pine forest up to the tree line)
-  const wet=MTN_STREAMS.has(cx+','+cz),rl=mlRail(cx,cz),dry=(x,z)=>(!wet||mtnStreamDist(k.ox+x,k.oz+z)>7)&&(!rl||mlDist(k.ox+x,k.oz+z)>MR_W+2);  // (off a mountain stream, and a line's cutting)
+  const wet=MTN_STREAMS.has(cx+','+cz),rl=mlRail(cx,cz),rd=MPR.blk.has(mrKey(cx,cz)),dry=(x,z)=>(!wet||mtnStreamDist(k.ox+x,k.oz+z)>7)&&(!rl||mlDist(k.ox+x,k.oz+z)>MR_W+2)&&(!rd||mprDist(k.ox+x,k.oz+z)>MPR_W+3);  // (off a mountain stream, and a line's cutting)
   for(let i=0;i<nt;i++){const x=(r()-0.5)*74,z=(r()-0.5)*74,y=Y(x,z)-0.15,s=0.9+r()*0.7,g=pick(GREENS,r);
     if(y>270+r()*40||!dry(x,z))continue;
     if(y>38||r()<0.2){P.box(x,y,z,0.4*s,2*s,0.4*s,0x5e4128);  // a pine
@@ -153,6 +153,10 @@ function terMapImage(){if(TER_IMG||!TER_D)return TER_IMG;const s=2,W=TER_W*s,H=T
   for(let j=0;j<=H;j++)for(let i=0;i<=W;i++)h[j*(W+1)+i]=terH((WRAP_X0+i/s)*CH,(WRAP_Z0+j/s)*CH);
   for(let j=0;j<H;j++)for(let i=0;i<W;i++){const a=h[j*(W+1)+i],b=h[(j+1)*(W+1)+i+1],m=(a+b)/2;if(m<0.5)continue;
     const sl=clamp((a-b)/(CH/s)*2,-1,1),q=(sl+1)/2,o=(j*W+i)*4;
-    if(m>300){const sn=m>380,v=sn?235+20*q:120+120*q;im.data[o]=v;im.data[o+1]=sn?v:v*0.96;im.data[o+2]=sn?255:v*0.9;im.data[o+3]=Math.min(255,150+m*0.2);continue;}  // rock and snow up high
-    im.data[o]=40+215*q;im.data[o+1]=70+180*q;im.data[o+2]=30+195*q;im.data[o+3]=Math.min(255,Math.abs(sl)*150+m*1.4);}
+    if(m>300){const sn=m>380,v=sn?235+20*q:120+120*q;im.data[o]=v;im.data[o+1]=sn?v:v*0.96;im.data[o+2]=sn?255:v*0.9;im.data[o+3]=Math.min(200,110+m*0.15);continue;}  // rock and snow up high
+    im.data[o]=40+215*q;im.data[o+1]=70+180*q;im.data[o+2]=30+195*q;im.data[o+3]=Math.min(130,Math.abs(sl)*90+m*0.8);}
   g.putImageData(im,0,0);return TER_IMG=cv;}
+// the ground as the hills' grid draws it (5 m cells, each split corner to corner like terGround), not as terH has it:
+// things laid on top of the ground (the pass road) use it so the grid never shows through them
+function terGridH(x,z){const S=5,i=Math.floor(x/S),j=Math.floor(z/S),u=x/S-i,v=z/S-j,X=i*S,Z=j*S,h00=terH(X,Z),h11=terH(X+S,Z+S);
+  return v>=u?h00+(h11-terH(X,Z+S))*u+(terH(X,Z+S)-h00)*v:h00+(terH(X+S,Z)-h00)*u+(h11-terH(X+S,Z))*v;}

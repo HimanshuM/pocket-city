@@ -56,6 +56,7 @@ function drawBigBase(g,W,H){
     // highways
     g.strokeStyle=BM_COL.hwy;g.lineJoin='round';
     for(const L of HW_DRAW){g.lineWidth=Math.max(L.w>10?2.5:1.2,L.w*s);g.beginPath();L.pts.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.stroke();}  // (highways and slip roads)
+    if(MPR.pts.length){g.lineWidth=Math.max(1.4*d,8*s);g.beginPath();MPR.pts.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.stroke();}  // the pass road over the mountains (js/mountains.js)
     // the intercity main lines (js/mainline.js)
     mlOnMap(g,s,d,ox,oz);
     // labels: islands from far away, then cities and towns, then landmarks up close

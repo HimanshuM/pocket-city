@@ -26,7 +26,7 @@ const RIVERS=[
     [-73,-72.58],[-76,-72.5],[-79,-72.44],[-82,-72.5],[-85,-72.56],[-88,-72.5],[-91,-72.5],[-94,-72.5],[-95.1,-72.5],[-95.7,-72.5]]},
   // the Alder: from its spring in a valley of the Northern Range (js/mountains.js), north through North Cape to the
   // north coast
-  {id:'alder',name:'River Alder',w:[4,10],spring:[6.3,-124.6],pts:[[6.5,-127.5],[6.4,-129.5],[5.9,-131.5],[5.2,-133.5],[4.7,-135.5],[4.5,-138],[4.5,-141],[4.5,-143.8],[4.5,-144.7]]},
+  {id:'alder',name:'River Alder',w:[4,10],spring:[6.3,-125.4],pts:[[6.5,-127.5],[6.4,-129.5],[5.9,-131.5],[5.2,-133.5],[4.7,-135.5],[4.5,-138],[4.5,-141],[4.5,-143.8],[4.5,-144.7]]},
   // the Serpentine: from its spring in a valley of the Northern Range, south through the western half of Kingsford,
   // past Fernley, under Midland Way (which bridges it) and over the fields into Pocket City, twisting through the
   // western half of the city block by block (way: down a column, along a row, ...: a quarter turn round a junction in

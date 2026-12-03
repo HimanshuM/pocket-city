@@ -256,6 +256,7 @@ function makeChunk(cx,cz){
   mtnStreamDraw(k,key);  // a mountain stream down to a river's source (js/mountains.js)
   if(ML_TB.has(key))mlDraw(k,cx,cz);  // a main line's track, crossings and stations (js/mltrack.js)
   mtnRailDraw(k,cx,cz);  // a line's tunnels through the mountains (js/mountains.js)
+  mprDraw(k,cx,cz);  // the pass road over the mountains (js/mountains.js)
   if(cty)drawHighways(k,cx,cz);  // a winding road between the cities (js/highway.js)
   if(!coast&&!pw&&!yd&&!cty)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
