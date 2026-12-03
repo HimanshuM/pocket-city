@@ -10,7 +10,7 @@ A high mountain range across the north of Pocket Island, between Kingsford and H
    north of it and flows to North Cape; the southern half rises south of it, flows through Kingsford and on, under
    Midland Way (highways now bridge rivers), into Pocket City: it *is* the Serpentine. Each spring has a cascade
    down the valley head.
-3. **Railway tunnels**: the Kingsford – Hartley line and the Hollins – Northwick line keep their routes and go
+3. **Railway tunnels** (done; also Thornbury – Sandwick and Northwick – Easthope, found automatically): the Kingsford – Hartley line and the Hollins – Northwick line keep their routes and go
    through the range in tunnels at ground level: the mountains are allowed over the track (it no longer counts as
    "built" for the terrain inside the tunnel), cut away in cuttings near each portal, a portal wall with an arch, a
    lined tube inside so you see walls when riding, and `groundY` keeps you on the track bed inside.

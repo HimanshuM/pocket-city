@@ -21,9 +21,9 @@ const groundY=(x,z,y,car)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-c
   if(!quay&&!isLand(cx,cz)){let g=coastY(x,z);const lim=y===undefined?1.5:y+0.5;for(const s of structRaised(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}return g;}  // the coast and the sea (and the pier: js/pier.js)
   const c=quay?QUAY_COVER:pwCover(cx,cz);  // (Port Amber's quay: paved right across)
   let g=c?(lx>c[0]&&lx<c[1]&&lz>c[2]&&lz<c[3]?0.2:0):(Math.abs(lx)<LOT&&Math.abs(lz)<LOT)?0.2:0;
-  {const th=terH(x,z);if(th>0)g=0.2+th;}  // the hills in the open countryside (js/terrain.js)
+  const th=terH(x,z);if(th>0)g=0.2+th;  // the hills in the open countryside (js/terrain.js)
   if(RIV_BLOCKS.has(cx+','+cz)){const h=riverGround(x,z);if(h!==null)g=h;}  // down a river's bank (js/river.js)
-  if(ML_TB.has(cx+','+cz)){const h=mlGround(x,z);if(h!==null)g=h;}  // a main line's bed (js/mltrack.js)
+  if(ML_TB.has(cx+','+cz)){const h=mlGround(x,z);if(h!==null&&!(th>6&&(y===undefined||y>h+4)))g=h;}  // a main line's bed (js/mltrack.js; in a tunnel only if you're down in it: js/mountains.js)
   const lim=y===undefined?1.5:y+0.5;
   if(HW_BLOCKS.has(cx+','+cz)){const h=hwGround(x,z,lim);if(h!==null&&h>g)g=h;}  // a highway's surface, embankment or bridge (js/highway.js)
   if(car)return Math.max(g,groundY(x,z));
@@ -255,6 +255,7 @@ function makeChunk(cx,cz){
   drawBusStops(k,cx,cz);  // (js/bus.js)
   mtnStreamDraw(k,key);  // a mountain stream down to a river's source (js/mountains.js)
   if(ML_TB.has(key))mlDraw(k,cx,cz);  // a main line's track, crossings and stations (js/mltrack.js)
+  mtnRailDraw(k,cx,cz);  // a line's tunnels through the mountains (js/mountains.js)
   if(cty)drawHighways(k,cx,cz);  // a winding road between the cities (js/highway.js)
   if(!coast&&!pw&&!yd&&!cty)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);

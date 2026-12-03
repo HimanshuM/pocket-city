@@ -39,7 +39,8 @@ function mtnFlights(){const out=[];
 function setupMountains(){const [X0,Z0,X1,Z1]=MTN_BOX,S=MTN_STEP,NX=MTN_NX=Math.round((X1-X0)/S)+1,NZ=MTN_NZ=Math.round((Z1-Z0)/S)+1;
   const H=MTN_H=new Float32Array(NX*NZ);
   for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=X0+i*S,z=Z0+j*S,p=mtnProfile(x,z);if(p<=0)continue;
-    H[j*NX+i]=p*mtnNoise(x,z);}}
+    H[j*NX+i]=p*mtnNoise(x,z);}
+  mtnTunnels();}
 // the range's height at (x, z), before the hills: the grid, rising over the first 4 blocks from anything built
 function mtnH(x,z){if(!MTN_H)return 0;const [X0,Z0]=MTN_BOX,gx=(x-X0)/MTN_STEP,gz=(z-Z0)/MTN_STEP,i=Math.floor(gx),j=Math.floor(gz);
   if(i<0||j<0||i+1>=MTN_NX||j+1>=MTN_NZ)return 0;const W=MTN_NX,H=MTN_H,a=H[j*W+i],b=H[j*W+i+1],c=H[(j+1)*W+i],d=H[(j+1)*W+i+1];
@@ -80,3 +81,77 @@ function mtnStreamDraw(k,key){const S=MTN_STREAMS.get(key);if(!S)return;const {r
     const foam=clamp((sl-0.12)/0.4,0,1),c=Math.round(0x5a+(0xe6-0x5a)*foam)*65536+Math.round(0x8c+(0xf0-0x8c)*foam)*256+Math.round(0xb4+(0xf6-0xb4)*foam);
     P.quad([[x0+px*w0-k.ox,y0+o,z0+pz*w0-k.oz],[x1+px*w1-k.ox,y1+o,z1+pz*w1-k.oz],[x1-px*w1-k.ox,y1+o,z1-pz*w1-k.oz],[x0-px*w0-k.ox,y0+o,z0-pz*w0-k.oz]],[0,1,0],c);
     if(foam>0.5&&r()<0.25){const t=r(),x=x0+dx*t-k.ox+px*(w0+0.4)*(r()<0.5?1:-1),z=z0+dz*t-k.oz+pz*(w0+0.4)*(r()<0.5?1:-1);P.box(x,y0+(y1-y0)*t-0.2,z,0.9,0.7,0.9,0x7d7a72);}}}
+
+// the main lines through the range (every built line the crest comes near: MTN_RAIL). Their blocks don't count as
+// built for the terrain (terFreeBlock), so the mountains stand over them; instead the ground is cut down to a flat
+// strip MR_W either side of the line, with banks 1 : 1/MR_K (mtnRailCut, in terH), except in a tunnel: wherever the
+// ground over the line would be more than MR_TUN high (mtnTunnels, at boot), from MR_IN past each portal. A tunnel
+// is a lined tube with lights (mtnRailDraw), a stone headwall with an arch at each portal; inside it groundY keeps
+// you on the bed (mtnInTunnel) and the camera under the roof
+const MTN_RAIL=[],MTN_RAIL_BLK=new Map(),MR_W=14,MR_K=1.3,MR_REACH=90,MR_IN=8,MR_TUN=16,MR_TW=6.1,MR_TH=7.6;
+let MR_OFF=false;
+const mrKey=(cx,cz)=>(cx+2000)*10000+(cz+2000);
+function mtnRailSetup(){
+  for(const L of ML.links){if(!mlLinkBuilt(L))continue;let top=0;for(const [x,z] of L.C)top=Math.max(top,mtnProfile(x,z));if(top<100)continue;
+    const M=L.tr[0].map((p,i)=>[(p[0]+L.tr[1][i][0])/2,(p[1]+L.tr[1][i][1])/2]),S=[0];for(let i=1;i<M.length;i++)S.push(S[i-1]+Math.hypot(M[i][0]-M[i-1][0],M[i][1]-M[i-1][1]));
+    const tis=new Set();ML_TRK.forEach((t,ti)=>{if(t===L.tr[0]||t===L.tr[1]||Object.values(L.xo||{}).some(x=>x.includes(t)))tis.add(ti);});
+    const R={L,M,S,N:lineNormals(M),tun:[],tis};MTN_RAIL.push(R);
+    for(let i=0;i<M.length-1;i++){const [ax,az]=M[i],[bx,bz]=M[i+1],m=MR_REACH;
+      for(let cx=Math.floor((Math.min(ax,bx)-m)/CH);cx<=Math.floor((Math.max(ax,bx)+m)/CH);cx++)for(let cz=Math.floor((Math.min(az,bz)-m)/CH);cz<=Math.floor((Math.max(az,bz)+m)/CH);cz++){
+        const k=mrKey(cx,cz);if(!MTN_RAIL_BLK.has(k))MTN_RAIL_BLK.set(k,[]);MTN_RAIL_BLK.get(k).push([R,i]);}}}}
+// is every bit of track in this block one of the lines through the range? (then the terrain may cover it)
+const mtnRailOnly=key=>{const L=ML_TB.get(key);return !!L&&L.every(s=>MTN_RAIL.some(R=>R.tis.has(s[4])));};
+// the nearest point of a line through the range: [R, distance, s along it]
+function mtnRailNear(x,z){const E=MTN_RAIL_BLK.get(mrKey(Math.floor(x/CH),Math.floor(z/CH)));if(!E)return null;let best=null;
+  for(const [R,i] of E){const [ax,az]=R.M[i],[bx,bz]=R.M[i+1],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1),d=Math.hypot(x-ax-dx*t,z-az-dz*t);
+    if(!best||d<best[1])best=[R,d,R.S[i]+(R.S[i+1]-R.S[i])*t];}
+  return best;}
+const mrTun=(R,s,m=0)=>R.tun.some(([a,b])=>s>a+m&&s<b-m);
+function mtnRailCut(x,z,h){if(MR_OFF)return h;const n=mtnRailNear(x,z);if(!n)return h;const [R,d,s]=n;if(mrTun(R,s,MR_IN))return h;return Math.min(h,Math.max(0,d-MR_W)*MR_K);}
+// inside a tunnel's tube (x, z)?
+function mtnInTunnel(x,z){if(!MTN_RAIL.length)return false;const n=mtnRailNear(x,z);return !!n&&n[1]<MR_TW&&mrTun(n[0],n[2]);}
+// is (x, z) over a tunnel's tube near a portal? (the hills' ground leaves its triangles out there: the ground's
+// slope up from the cutting to the hillside would show inside the arch)
+function mtnTube(x,z){const n=mtnRailNear(x,z);if(!n||n[1]>MR_TW+0.5)return false;const [R,,s]=n;
+  return R.tun.some(([a,b])=>(s>a-1&&s<a+MR_IN+9)||(s>b-MR_IN-9&&s<b+1));}
+// at boot, after the mountains: where the ground over each line is high enough for a tunnel (gaps under 120 m are
+// closed; tunnels under 120 m long are left as cuttings)
+function mtnTunnels(){MR_OFF=true;
+  for(const R of MTN_RAIL){const L=R.S[R.S.length-1],at=s=>{let i=0;while(i<R.S.length-2&&R.S[i+1]<s)i++;const t=(s-R.S[i])/(R.S[i+1]-R.S[i]||1);return [R.M[i][0]+(R.M[i+1][0]-R.M[i][0])*t,R.M[i][1]+(R.M[i+1][1]-R.M[i][1])*t,i];};
+    let run=null;const T=[];for(let s=0;s<=L;s+=5){const [x,z]=at(s),hi=terH(x,z)>MR_TUN;if(hi&&!run)run=[s,s];if(hi)run[1]=s;if(!hi&&run){T.push(run);run=null;}}if(run)T.push(run);
+    const M=[];for(const t of T){if(M.length&&t[0]-M[M.length-1][1]<120)M[M.length-1][1]=t[1];else M.push(t);}
+    R.tun=M.filter(([a,b])=>b-a>=120);R.at=at;}
+  MR_OFF=false;
+  console.log('tunnels: '+MTN_RAIL.map(R=>R.L.a.name+' – '+R.L.b.name+': '+(R.tun.map(([a,b])=>Math.round(b-a)+' m').join(', ')||'none')).join('; '));}
+// a block's share: the tube (walls, a vaulted roof, lights) along every bit of tunnel whose middle is in it, and the
+// portals standing in it
+function mtnRailDraw(k,cx,cz){if(!MTN_RAIL.length)return;const {P,G}=k,X0=cx*CH,Z0=cz*CH,mine=(x,z)=>x>=X0&&x<X0+CH&&z>=Z0&&z<Z0+CH;
+  const WALL=0x4d4a45,ROOF=0x403d39,STONE=0xa49d8e,TRIM=0x7d776c;
+  for(const R of MTN_RAIL)for(const [s0,s1] of R.tun){
+    for(let i=0;i<R.M.length-1;i++){if(R.S[i+1]<s0||R.S[i]>s1)continue;const a=R.M[i],b=R.M[i+1];if(!mine((a[0]+b[0])/2,(a[1]+b[1])/2))continue;
+      const na=R.N[i],nb=R.N[i+1],p=(q,n,o)=>[q[0]+n[0]*o-k.ox,q[1]+n[1]*o-k.oz];
+      for(const sd of [-1,1]){const A=p(a,na,sd*MR_TW),B=p(b,nb,sd*MR_TW),C=p(a,na,sd*(MR_TW-1.6)),D=p(b,nb,sd*(MR_TW-1.6)),n=[-sd*(na[0]+nb[0])/2,0,-sd*(na[1]+nb[1])/2];
+        const wall=sd<0?[[A[0],0,A[1]],[B[0],0,B[1]],[B[0],MR_TH-1.6,B[1]],[A[0],MR_TH-1.6,A[1]]]:[[B[0],0,B[1]],[A[0],0,A[1]],[A[0],MR_TH-1.6,A[1]],[B[0],MR_TH-1.6,B[1]]];
+        P.quad(wall,n,WALL);
+        const hn=[n[0]*0.7,0.7,n[2]*0.7],hq=sd<0?[[A[0],MR_TH-1.6,A[1]],[B[0],MR_TH-1.6,B[1]],[D[0],MR_TH,D[1]],[C[0],MR_TH,C[1]]]:[[B[0],MR_TH-1.6,B[1]],[A[0],MR_TH-1.6,A[1]],[C[0],MR_TH,C[1]],[D[0],MR_TH,D[1]]];
+        P.quad(hq,[-hn[0],-hn[1],-hn[2]].map((v,j)=>j===1?0.7:v),ROOF);  // (the haunch: lit as if it faced up, like the roof)
+        k.boxes.push([Math.min(A[0],B[0])+k.ox-0.3,Math.min(A[1],B[1])+k.oz-0.3,Math.max(A[0],B[0])+k.ox+0.3,Math.max(A[1],B[1])+k.oz+0.3,MR_TH,-1]);}
+      {const C=p(a,na,-(MR_TW-1.6)),D=p(b,nb,-(MR_TW-1.6)),E=p(b,nb,MR_TW-1.6),F=p(a,na,MR_TW-1.6);P.quad([[C[0],MR_TH,C[1]],[D[0],MR_TH,D[1]],[E[0],MR_TH,E[1]],[F[0],MR_TH,F[1]]],[0,1,0],ROOF);}  // (facing down, lit as if it faced up)
+      for(const sd of [-1,1]){const A=p(a,na,sd*MR_TW),B=p(b,nb,sd*MR_TW),C=p(a,na,sd*5.5),D=p(b,nb,sd*5.5),y=0.22;  // a walkway of dark ballast along each wall
+        upQuad(P,A,B,D,C,y,0x57544e);}
+      // near a portal the ground's left out over the tube (mtnTube), so its top shows: concrete
+      if(R.S[i]<s0+MR_IN+10||R.S[i+1]>s1-MR_IN-10){const C=p(a,na,-MR_TW-0.3),D=p(b,nb,-MR_TW-0.3),E=p(b,nb,MR_TW+0.3),F=p(a,na,MR_TW+0.3),y=MR_TH+0.25;
+        upQuad(P,C,D,E,F,y,0x8f8a80);}
+      // a light on each wall every 20 m or so
+      if(Math.floor(R.S[i]/20)!==Math.floor(R.S[i+1]/20))for(const sd of [-1,1]){const q=p(a,na,sd*(MR_TW-0.15));G.box(q[0],4.6,q[1],0.35,0.25,0.35,0xffe2b0);}}
+    // the portals: a stone headwall across the cutting, its top level with the hillside just inside, an arched opening
+    for(const [sp,dir] of [[s0,1],[s1,-1]]){const [x,z,i]=R.at(sp);if(!mine(x,z))continue;const dx=R.M[i+1][0]-R.M[i][0],dz=R.M[i+1][1]-R.M[i][1],dl=Math.hypot(dx,dz)||1,tx=dx/dl*dir,tz=dz/dl*dir;
+      const OW=5.2,OH=7.2,Hp=OH+4.6,W=MR_W+(Hp-3)/MR_K,lx=x-k.ox,lz=z-k.oz,nx=-tz,nz=tx;
+      // (in courses of stone, a little lighter and darker in turn)
+      const piece=(u0,u1,v0,v1,col,th=0.8)=>{const u=(u0+u1)/2;for(let v=v0;v<v1-0.01;v+=1.1){const w=Math.min(v1,v+1.1);oBox(P,lx+nx*u,lz+nz*u,tx,tz,th,(u1-u0)/2,v,w,col===STONE&&Math.floor(v/1.1)%2?0x968f80:col);}};
+      // (across the cutting, its top stepping down with the cutting's sides, 3 m above them, into the banks)
+      piece(-OW,OW,OH,Hp,STONE);
+      for(const sd of [-1,1])for(let u=OW;u<W;u+=2){const u1=Math.min(W,u+2),top=Math.min(Hp,Math.max(OH+2.5,(u1-MR_W)*MR_K+3));sd<0?piece(-u1,-u,0,top,STONE):piece(u,u1,0,top,STONE);}
+      for(let a=0;a<4;a++){const w=0.3*(a+1)**1.4,v0=5.4+0.45*a;piece(-OW,-OW+w,v0,OH,STONE);piece(OW-w,OW,v0,OH,STONE);}
+      piece(-OW-1,OW+1,Hp,Hp+0.5,TRIM,1);piece(-OW-0.6,-OW,0,OH+0.6,TRIM,0.95);piece(OW,OW+0.6,0,OH+0.6,TRIM,0.95);
+      for(let u=-MR_W-2;u<MR_W+2;u+=1.5){if(Math.abs(u+0.75)<OW+0.4)continue;const px=x+nx*(u+0.75),pz=z+nz*(u+0.75);k.boxes.push([px-0.9,pz-0.9,px+0.9,pz+0.9,Hp,-1]);}}}}

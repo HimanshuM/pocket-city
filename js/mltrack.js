@@ -160,8 +160,10 @@ function mlDraw(k,cx,cz){
     // each side: the kerb at the bed's edge, the fence (or over a river the girder), where no other track is
     for(const s of [-1,1]){const free=(i,o)=>{const [x,z]=mid(i,s*o);return mlDist(x,z,ti)>ML_EW+0.2;};
       const o0=s<0?-ML_EW:ML_CW-0.1,o1=s<0?-ML_CW+0.1:ML_EW;
-      lineStrip(P,C,N,o0,o1,()=>0,()=>0.21,KERB,i=>own(i)&&bed(i)&&free(i,3.2)&&!wet(...mid(i,s*3.2)));
-      const fon=i=>own(i)&&free(i,ML_FW)&&!mlInStation(...mid(i,s*ML_FW))&&!gpt&&mlRoadD(...mid(i,s*ML_FW))>0.6,
+      const tun=i=>mtnInTunnel(...mid(i,0));  // (in a tunnel through the mountains: dark ballast, js/mountains.js)
+      lineStrip(P,C,N,o0,o1,()=>0,()=>0.21,KERB,i=>own(i)&&bed(i)&&free(i,3.2)&&!wet(...mid(i,s*3.2))&&!tun(i));
+      lineStrip(P,C,N,o0,o1,()=>0,()=>0.21,0x57544e,i=>own(i)&&bed(i)&&free(i,3.2)&&tun(i));
+      const fon=i=>own(i)&&free(i,ML_FW)&&!mtnInTunnel(...mid(i,0))&&!mlInStation(...mid(i,s*ML_FW))&&!gpt&&mlRoadD(...mid(i,s*ML_FW))>0.6,
         g0=s<0?-ML_FW-0.05:ML_FW-0.05,g1=g0+0.1;
       const river=i=>wet(...mid(i,s*ML_FW));
       lineStrip(P,C,N,g0,g1,()=>0.85,()=>0.95,FENCE,i=>fon(i)&&!river(i));lineStrip(P,C,N,g0,g1,()=>1.65,()=>1.75,FENCE,i=>fon(i)&&!river(i));

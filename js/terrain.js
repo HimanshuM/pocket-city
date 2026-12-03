@@ -36,7 +36,8 @@ function terDist(x,z){if(!TER_D)return 0;
 function terH(x,z){const d=terDist(x,z);if(d<=0)return 0;
   const amp=22+68*terVN(x/2300+31.7,z/2300-12.1)**2;  // gentle downs in some parts, big hills in others
   const n=0.55*terVN(x/390,z/390)+0.3*terVN(x/150+17.3,z/150-9.1)+0.15*terVN(x/58+3.7,z/58+41.9);
-  const s=clamp((n-0.18)/0.7,0,1);return Math.max(0,Math.min(Math.max(amp*(1-Math.exp(-d*d/2.5))*s*s*(3-2*s),mtnH(x,z)),terCap(x,z)));}  // (or the mountains: js/mountains.js)
+  const s=clamp((n-0.18)/0.7,0,1),h=Math.max(0,Math.min(Math.max(amp*(1-Math.exp(-d*d/2.5))*s*s*(3-2*s),mtnH(x,z)),terCap(x,z)));
+  return h>0&&MTN_RAIL.length?mtnRailCut(x,z,h):h;}  // (cut away round a line through the range: js/mountains.js)  // (or the mountains: js/mountains.js)
 // the flight ceiling at (x, z): the nodes' (TER_CAP), bilinear
 function terCap(x,z){const gx=x/CH,gz=z/CH,cx=Math.floor(gx),cz=Math.floor(gz),i=wrapCX(cx)-WRAP_X0,j=wrapCZ(cz)-WRAP_Z0,W=TER_W,C=TER_CAP;
   if(!C||i<0||j<0||i+1>=W||j+1>=TER_HT)return 1e4;const u=gx-cx,v=gz-cz;
@@ -50,12 +51,12 @@ function setupTerCap(){const W=TER_W,H=TER_HT,C=TER_CAP=new Float32Array(W*H).fi
       const d=Math.hypot((i+WRAP_X0)*CH-x,(j+WRAP_Z0)*CH-z),c=y-80+0.9*Math.max(0,d-150);if(c<C[j*W+i])C[j*W+i]=c;}}}
 // is block (cx, cz) open country with nothing in it?
 function terFreeBlock(cx,cz){const key=cx+','+cz;
-  if(!isCountry(cx,cz)||CUSTOM[key]||RIV_BLOCKS.has(key)||HW_BLOCKS.has(key)||HW_SIGNS.has(key)||ML_TB.has(key)||mlRail(cx,cz)||airportAt(cx,cz)||gptAt(cx,cz)||castleTouch(cx,cz)||parkwayAt(cx,cz))return false;
+  if(!isCountry(cx,cz)||CUSTOM[key]||RIV_BLOCKS.has(key)||HW_BLOCKS.has(key)||HW_SIGNS.has(key)||(ML_TB.has(key)&&!mtnRailOnly(key))||ML_STB.has(key)||airportAt(cx,cz)||gptAt(cx,cz)||castleTouch(cx,cz)||parkwayAt(cx,cz))return false;
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(!isLand(cx+i,cz+j))return false;
   const c=pwCover(cx,cz);return !!c&&c[0]===-HALF&&c[1]===HALF&&c[2]===-HALF&&c[3]===HALF;}  // (not with a road along one of its sides)
 // at boot: which blocks are free, then each node's distance from the nearest node touching a block that isn't
 // (two passes over the grid, steps of 1 and 1.4)
-function setupTerrain(){const W=TER_W,H=TER_HT,F=TER_FREE=new Uint8Array(W*H),D=new Float32Array(W*H);setupTerCap();
+function setupTerrain(){const W=TER_W,H=TER_HT,F=TER_FREE=new Uint8Array(W*H),D=new Float32Array(W*H);setupTerCap();mtnRailSetup();
   for(const I of ISLANDS)for(const [x0,z0,x1,z1] of I.land)for(let cx=x0;cx<=x1;cx++)for(let cz=z0;cz<=z1;cz++){
     const i=wrapCX(cx)-WRAP_X0,j=wrapCZ(cz)-WRAP_Z0;if(!F[j*W+i]&&terFreeBlock(cx,cz))F[j*W+i]=1;}
   const fr=(i,j)=>i>=0&&j>=0&&i<W&&j<H&&F[j*W+i];
@@ -85,13 +86,16 @@ function terColor(x,z,h,ny){const f=Math.min(1,h/3),p=terVN(x/23+5.1,z/23-7.3),h
 function terGround(k){const N=16,S=CH/N,P=k.T,b=P.p.length/3;
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const lx=-HALF+i*S,lz=-HALF+j*S,x=k.ox+lx,z=k.oz+lz,h=terH(x,z),n=terNormal(x,z,2.5);
     P.p.push(lx,0.2+h,lz);P.n.push(...n);P.c.push(...terColor(x,z,h,n[1]));P.uv.push(0.02,0.48);}
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=b+j*(N+1)+i,c=a+N+1;P.i.push(a,c,c+1,a,c+1,a+1);}}
+  const flat=mlRail(Math.floor(k.ox/CH),Math.floor(k.oz/CH)),fl=v=>P.p[v*3+1]<0.21;  // (a line's block has its own flat ground: mlLot)
+  const tube=(u,v,w)=>flat&&mtnTube(k.ox+(P.p[u*3]+P.p[v*3]+P.p[w*3])/3,k.oz+(P.p[u*3+2]+P.p[v*3+2]+P.p[w*3+2])/3);  // (js/mountains.js)
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=b+j*(N+1)+i,c=a+N+1;
+    if((!flat||!(fl(a)&&fl(c)&&fl(c+1)))&&!tube(a,c,c+1))P.i.push(a,c,c+1);if((!flat||!(fl(a)&&fl(c+1)&&fl(a+1)))&&!tube(a,c+1,a+1))P.i.push(a,c+1,a+1);}}
 // hills: grassy slopes, woods in some parts, lone trees (pines up high), boulders, now and then a flock of sheep
 function hills(k,cx,cz){const {r}=k,P=k.T,Y=(lx,lz)=>0.2+terH(k.ox+lx,k.oz+lz);k.type='hills';
   terGround(k);
   const wood=terVN(k.ox/260+8.3,k.oz/260+2.9),trees=Math.round(3+42*clamp((wood-0.55)/0.25,0,1));
   const mtn=terH(k.ox,k.oz)>90,nt=mtn?Math.round(trees*0.6+14):trees;  // (in the mountains: pine forest up to the tree line)
-  const wet=MTN_STREAMS.has(cx+','+cz),dry=(x,z)=>!wet||mtnStreamDist(k.ox+x,k.oz+z)>7;  // (off a mountain stream)
+  const wet=MTN_STREAMS.has(cx+','+cz),rl=mlRail(cx,cz),dry=(x,z)=>(!wet||mtnStreamDist(k.ox+x,k.oz+z)>7)&&(!rl||mlDist(k.ox+x,k.oz+z)>MR_W+2);  // (off a mountain stream, and a line's cutting)
   for(let i=0;i<nt;i++){const x=(r()-0.5)*74,z=(r()-0.5)*74,y=Y(x,z)-0.15,s=0.9+r()*0.7,g=pick(GREENS,r);
     if(y>270+r()*40||!dry(x,z))continue;
     if(y>38||r()<0.2){P.box(x,y,z,0.4*s,2*s,0.4*s,0x5e4128);  // a pine
