@@ -57,6 +57,11 @@ separate piece of work; the intercity lines don't stop at the airport or anywher
     Brightsea → East Point (end).
 - **Linden** and **Brightwater** each have one station where both of their lines meet (the line runs
   through it). **Kingsford** is the end of its line for now (it could go on to North Cape later).
+- Like Pocket North, West and East, the other cities have local stations on the lines through them:
+  **Linden West** (Gullsby line), **Linden East** (Millbrook line, north of the Lind), **Kingsford West**
+  (Linden line), **Kingsford East** (Brightwater line), **Kingsford Northeast** (Hollins line) and
+  **Brightwater Airport** (Easthope line, across the street from the airport's terminal). Stopping trains call
+  there; expresses run through.
 - Only two highway crossings in the whole network: Midland Way over the Ashby–Fernley stretch, and East Road
   over the Elmstead–Dunmore stretch. Two river bridges: the Serpentine (west line, in the city) and the Fleet
   (north line, by the airport).

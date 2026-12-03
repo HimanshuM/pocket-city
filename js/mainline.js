@@ -32,6 +32,8 @@ const ML_STATIONS=[
   {id:'sal',name:'Saltby',at:[-77,-23.5],ax:'x'},
   {id:'wha',name:'Westhaven',at:[-88.5,-39],ax:'z'},
   {id:'lin',name:'Linden',at:[-76,-63.5],ax:'x',big:true,thr:80,hall:-1,hc:[0xeadfca,0xcbbfa5,0x5f7468]},
+  {id:'lnw',name:'Linden West',at:[-90.5,-80],ax:'z'},  // (on the Gullsby line)
+  {id:'lne',name:'Linden East',at:[-57.5,-75],ax:'z'},  // (on the Millbrook line, north of the Lind)
   {id:'san',name:'Sandmouth',at:[-47.5,-1],ax:'z'},
   {id:'wcl',name:'Westcliff',at:[-91,3.5],ax:'x',buf:'w'},
   // the north line
@@ -39,11 +41,15 @@ const ML_STATIONS=[
   {id:'cob',name:'Cobham',at:[-20,-48.5],ax:'x'},
   {id:'fer',name:'Fernley',at:[9.5,-67],ax:'z'},
   {id:'kin',name:'Kingsford',at:[9.5,-97],ax:'z',big:true,thr:80,hall:1},
+  {id:'kw',name:'Kingsford West',at:[-5,-90.5],ax:'x'},  // (on the Linden line)
+  {id:'ke',name:'Kingsford East',at:[20,-90.5],ax:'x'},  // (on the Brightwater line)
+  {id:'kne',name:'Kingsford Northeast',at:[20,-106.5],ax:'x'},  // (on the Hollins line)
   // the east line
   {id:'elm',name:'Elmstead',at:[64.5,-18],ax:'z'},
   {id:'dun',name:'Dunmore',at:[50.5,-46],ax:'z'},
   {id:'sea',name:'Seabrook',at:[92.5,-27],ax:'z'},
   {id:'bri',name:'Brightwater',at:[76,-63.5],ax:'x',big:true,thr:80,hall:-1,hc:[0xf1f2f0,0xc8cfd4,0x56687a]},
+  {id:'bap',name:'Brightwater Airport',at:[97.5,-75],ax:'z'},  // (on the Easthope line, across the street from the airport's terminal)
   {id:'bsea',name:'Brightsea',at:[70,0.5],ax:'x'},
   {id:'ept',name:'East Point',at:[100,0.5],ax:'x',buf:'e'},
   // the north (docs/railway-plan.md step 6)
@@ -88,26 +94,32 @@ const ML_LINKS=[
   ['sea.n','bri.e',arc(90,-61,2.5,0,-90)],
   ['dun.n','bri.w',[...arc(54.5,-48.4,4,180,270),...arc(57.5,-56.4,4,90,0),...arc(64,-61,2.5,180,270)]],
   // the north
-  ['lin.e','mil.w',[...arc(-60,-66,2.5,90,0),[-57.5,-72],...arc(-55,-76,2.5,180,270),[-48,-78.6],[-43,-79.4]]],
-  ['mil.e','kin.s',[[-30,-79.7],[-25,-81.5],[-20.5,-85.5],[-17,-89.3],[-14,-90.5],[0,-90.5],...arc(7,-93,2.5,90,0)]],
+  ['lin.e','lne.s',arc(-60,-66,2.5,90,0)],
+  ['lne.n','mil.w',arc(-55,-77,2.5,180,270)],
+  ['mil.e','kw.w',[[-30,-79.7],[-25,-81.5],[-20.5,-85.5],[-17,-89.3],[-14,-90.5]]],
+  ['kw.e','kin.s',arc(7,-93,2.5,90,0)],
   ['mil.w','tho.s',[...arc(-43,-84.5,5,90,180),...sbend(-48,-84.5,-57.5,-96.5,'z',12),[-57.5,-96.5],[-57.5,-101]]],
   ['tho.n','snd.e',[[-57.5,-118],...arc(-55,-124,2.5,180,270),[-48,-126.5],[-40,-126.5],[-38.52,-126.64],[-37.09,-127.07],[-35.75,-127.77],[-34.54,-128.72],[-33.49,-129.89],[-32.64,-131.25],[-32.01,-132.75],[-31.63,-134.35],[-31.5,-136],...arc(-34,-137,2.5,0,-90)]],  // (round the Wend's loop, into Sandwick from the east: the bay is north of it)
   ['puf.e','snd.w',[[-56,-142.4],[-51,-141.4],[-46,-140],[-42,-139.6]]],
   ['puf.w','rav.n',[[-70.5,-142.5],[-76.5,-141.3],[-80.9,-138.15],[-82.5,-134]]],
   ['rav.s','gul.n',[[-82.5,-126.5],...sbend(-82.5,-126.5,-90.5,-113,'z'),[-90.5,-113]]],
-  ['gul.s','lin.w',[[-90.5,-100],[-90.5,-80],[-90.5,-70],...arc(-88,-66,2.5,180,90)]],
+  ['gul.s','lnw.n',[[-90.5,-100]]],
+  ['lnw.s','lin.w',arc(-88,-66,2.5,180,90)],
   ['kin.n','har.s',[[9.5,-112],...arc(13.5,-115.5,4,180,270),[19,-119.5],...arc(25.5,-123.5,4,90,0)]],
   ['har.n','nca.s',[...arc(27,-132,2.5,0,-90),[18,-134.5],...arc(10,-137,2.5,90,180)]],
   ['har.n','gan.w',[...arc(32,-132,2.5,180,270),...arc(32,-137,2.5,90,0),[34.5,-138.2],...arc(37,-139,2.5,180,270),[40,-141.5]]],
-  ['kin.n','hol.w',[...arc(12,-104,2.5,180,270),[20,-106.5],[28,-106.6],[34,-107.4]]],
+  ['kin.n','kne.w',arc(12,-104,2.5,180,270)],
+  ['kne.e','hol.w',[[28,-106.6],[34,-107.4]]],
   ['hol.e','nwk.w',[[45,-107.6],[49.6,-108.84],[55.2,-112.2],[60.8,-116.8],[66.4,-120.16],[72,-121.5]]],
   ['nwk.e','roo.w',[[81,-121.5],...sbend(81,-121.5,90,-129.5,'x'),[90,-129.5]]],
   ['nwk.e','eas.n',[[84,-121.5],...arc(91.5,-111.5,10,-90,0)]],
-  ['eas.s','bri.e',[[101.5,-99.5],[100.91,-97.125],[99.5,-95.25],[98.09,-93.375],[97.5,-91.5],[97.5,-88],...arc(95,-66,2.5,0,90)]],
+  ['eas.s','bap.n',[[101.5,-99.5],[100.91,-97.125],[99.5,-95.25],[98.09,-93.375],[97.5,-91.5]]],
+  ['bap.s','bri.e',arc(95,-66,2.5,0,90)],
   // Kingsford to Brightwater: out of Kingsford's south end along a city row, past the Fernley interchange's north end
   // (the highway ends at Kingsford's edge before it), straight along row -75.5 through the crossroads at (42, -74) where a
   // town is to go (its station: middle on x = 40, platforms along x), and into Brightwater's west end
-  ['kin.s','bri.w',[...arc(12,-93,2.5,180,90),[20,-90.5],[29,-90.5],...arc(30,-86.5,4,-90,0),[34,-83],...arc(38,-79.5,4,180,90),[43,-75.5],...arc(48,-71.5,4,-90,0),[52,-69.5],...arc(56,-67.5,4,180,90)]],
+  ['kin.s','ke.w',arc(12,-93,2.5,180,90)],
+  ['ke.e','bri.w',[[29,-90.5],...arc(30,-86.5,4,-90,0),[34,-83],...arc(38,-79.5,4,180,90),[43,-75.5],...arc(48,-71.5,4,-90,0),[52,-69.5],...arc(56,-67.5,4,180,90)]],
 ];
 const ML_ST={},ML={links:[],report:''};
 // what's built in the world so far (js/mltrack.js): these stations and every stretch between two of them; the street

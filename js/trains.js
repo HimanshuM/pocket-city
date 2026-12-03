@@ -25,23 +25,23 @@ const TR_DWELL=40,TR_STOP=30,TR_ACC=0.7,TR_BRK=0.8,TR_V=22,TR_FAST=40,TR_SLOW=8,
 // it uses the inner platforms even to turn back (the outer ones are busy with the cross-country trains).
 const TR_LINES=[
   // (the loops first: trStagger fits the services in this order, and they're the hardest to fit)
-  {to:'puf',path:['lin','mil','tho','snd','puf','rav','gul','lin'],circ:true,hold:'puf',head:960},
-  {to:'eas',path:['bri','kin','hol','nwk','eas','bri'],circ:true,hold:'eas',head:960,outer:['kin']},
+  {to:'puf',path:['lin','lne','mil','tho','snd','puf','rav','gul','lnw','lin'],circ:true,hold:'puf',head:960},
+  {to:'eas',path:['bri','ke','kin','kne','hol','nwk','eas','bap','bri'],circ:true,hold:'eas',head:960,outer:['kin']},
   {to:'lin',path:['gpt','pn','ash','cob','lin','wha','sal','oak','pw','gpt'],pa:4,pb:0,head:960,alt:true},
   {to:'bri',path:['gpt','pe','elm','dun','bri','sea','elm','pe','gpt'],pa:7,pb:6,head:960,alt:true},
   {to:'nca',path:['gpt','pn','ash','fer','kin','har','nca'],pa:3,head:480},
-  {to:'gan',path:['lin','mil','kin','har','gan'],head:480,outer:['kin']},
+  {to:'gan',path:['lin','lne','mil','kw','kin','har','gan'],head:480,outer:['kin']},
   // expresses between the cities: stopping only at the ends (`calls`), through every other station on its through
   // tracks, faster through the towns and cities on the way (TR_EXP), in their own colours (fitted early: they catch up
   // with the stopping trains, so they may only pass them while they stand at a station)
   {to:'kin',path:['gpt','pn','ash','fer','kin'],pa:4,head:960,express:true,calls:['gpt','kin'],inner:['kin']},
   {to:'lin',path:['gpt','pw','oak','sal','wha','lin'],pa:1,head:960,express:true,calls:['gpt','lin'],inner:['lin']},
   {to:'bri',path:['gpt','pe','elm','dun','bri'],pa:7,head:960,express:true,calls:['gpt','bri'],inner:['bri']},
-  {to:'kin',path:['lin','mil','kin'],head:960,express:true,calls:['lin','kin'],inner:['lin','kin']},
+  {to:'kin',path:['lin','lne','mil','kw','kin'],head:960,express:true,calls:['lin','kin'],inner:['lin','kin']},
   {to:'wcl',path:['gpt','pw','oak','san','wcl'],pa:2,head:960},
   {to:'ept',path:['gpt','pe','bsea','ept'],pa:5,head:960},
   // cross-country (through Kingsford: Linden - Gannet Head, placed above, and Brightwater - Rookhaven)
-  {to:'roo',path:['bri','kin','hol','nwk','roo'],head:960,outer:['kin']}];
+  {to:'roo',path:['bri','ke','kin','kne','hol','nwk','roo'],head:960,outer:['kin']}];
 // where services turn back other than at the terminus or a dead end: 'station>next station' (js/mltrack.js lays a
 // crossover there)
 const TR_TURNS=new Set(TR_LINES.filter(sv=>!sv.circ).flatMap(sv=>{const p=sv.path,n=p.length;return [p[0]+'>'+p[1],p[n-1]+'>'+p[n-2]];}));
@@ -151,19 +151,19 @@ const TR_TURN=70,TR_PAD=60,TR_HIST=600;  // (the shortest wait at either end; no
 // the services' timings (sv.off, sv.offB) as trStagger last found them, by route, frequency and trip times: used as they
 // are while those still match; otherwise found again at boot (a few seconds) and printed in the console to put here
 const TR_TIMES={
-  "lin-mil-tho-snd-puf-rav-gul-lin@960:1850/1850":[0,0],
-  "bri-kin-hol-nwk-eas-bri@960:1850/1850":[0,0],
-  "gpt-pn-ash-cob-lin-wha-sal-oak-pw-gpt@960:1462/1465":[0,360],
+  "lin-lne-mil-tho-snd-puf-rav-gul-lnw-lin@960:1850/1850":[0,0],
+  "bri-ke-kin-kne-hol-nwk-eas-bap-bri@960:1850/1850":[0,0],
+  "gpt-pn-ash-cob-lin-wha-sal-oak-pw-gpt@960:1462/1465":[264,648],
   "gpt-pe-elm-dun-bri-sea-elm-pe-gpt@960:1425/1431":[0,360],
-  "gpt-pn-ash-fer-kin-har-nca@480:922/931":[90,222],
-  "lin-mil-kin-har-gan@480:838/841":[78,30],
-  "gpt-pn-ash-fer-kin@960:294/312":[462,78],
-  "gpt-pw-oak-sal-wha-lin@960:474/492":[0,72],
+  "gpt-pn-ash-fer-kin-har-nca@480:922/931":[474,132],
+  "lin-lne-mil-kw-kin-har-gan@480:957/960":[78,210],
+  "gpt-pn-ash-fer-kin@960:294/312":[912,462],
+  "gpt-pw-oak-sal-wha-lin@960:474/492":[180,336],
   "gpt-pe-elm-dun-bri@960:447/465":[552,588],
-  "lin-mil-kin@960:343/339":[888,474],
-  "gpt-pw-oak-san-wcl@960:619/638":[54,108],
+  "lin-lne-mil-kw-kin@960:346/342":[378,870],
+  "gpt-pw-oak-san-wcl@960:619/638":[0,0],
   "gpt-pe-bsea-ept@960:471/486":[90,72],
-  "bri-kin-hol-nwk-roo@960:842/843":[450,480]};
+  "bri-ke-kin-kne-hol-nwk-roo@960:958/959":[366,150]};
 function setupTrains(){
   for(const sv of TR_LINES){if(!sv.path.every(id=>ML_BUILT.has(id)))continue;const loop=sv.path[sv.path.length-1]===sv.path[0];
     if(!sv.head)sv.head=960;
