@@ -225,7 +225,7 @@ function mlStation(k,F,mine){const {P}=k,{S,W,L}=F,r=rng(hash2(S.at[0]*10|0,S.at
       if(FB){roof(-50,FB[0]-0.5,r0,r1);roof(SU+0.5,50,r0,r1);roof(FB[0]-0.5,SU+0.5,r0,st[0]-0.1*d);}else roof(-50,50,r0,r1);
       for(let u=-40;u<=40;u+=10){if(nearStair(u))continue;const lv=(e+b)/2-0.4*d;blk('G',u-2,u+2,v(lv-0.1),v(lv+0.1),ML_PH+3.24,ML_PH+3.36,0xfff4dc);if(u%20===0)at(u,v(lv),(x,z)=>k.hlamps.push(x+k.ox,ML_PH+3,z+k.oz,13,0.45));}
       // the next-train display hanging from the canopy (its picture: js/trains.js, PF_BOARDS), on two rods
-      {const m=(e+b)/2;blk('P',-22.04,-21.96,v(m-1.36),v(m+1.36),ML_PH+2.38,ML_PH+3.12,0x1d1f22);for(const o of [-1.1,1.1])blk('P',-22.03,-21.97,v(m+o-0.03),v(m+o+0.03),ML_PH+3.12,ML_PH+3.4,IRON);}
+      {const m=(e+b)/2;blk('P',-22.04,-21.96,v(m-1.36),v(m+1.36),ML_PH+2.19,ML_PH+3.12,0x1d1f22);for(const o of [-1.1,1.1])blk('P',-22.03,-21.97,v(m+o-0.03),v(m+o+0.03),ML_PH+3.12,ML_PH+3.4,IRON);}
       // benches, name boards (facing the tracks), people waiting
       for(const u of FB?[-40,-22,28,46]:[-36,-18,18,36]){blk('P',u-1.3,u+1.3,v(b-1.3*d),v(b-0.7*d),ML_PH,ML_PH+0.45,0x7a5a3a);blk('P',u-1.3,u+1.3,v(b-0.75*d),v(b-0.6*d),ML_PH+0.45,ML_PH+1.05,0x7a5a3a);sol(u-1.3,u+1.3,v(b-1.3*d),v(b-0.6*d),ML_PH+1,ML_PH-0.3);}
       for(const u of [-60,-27,27,60]){const bv=b-0.4*d;blk('P',u-0.1,u+0.1,v(bv-0.1),v(bv+0.1),ML_PH,ML_PH+2.4,IRON);blk('P',u-2.6,u+2.6,v(bv-0.1),v(bv+0.1),ML_PH+2.1,ML_PH+2.9,NAVY);sign(name,u,v(bv-0.11*d),ML_PH+2.75,tx,tz,0.09,0.11);}
@@ -319,8 +319,8 @@ function mlHall(k,F,{R,blk,sol,flat,ceil,at,sign,flight,VD}){const {S,W,L}=F,h=L
   for(const v of [58,64,70]){man(-U+1.6,v,F.a[0],F.a[1]);blk('G',TU-0.62,TU-0.58,V(v-0.8),V(v+0.8),2.65,2.75,0xbfe3ff);}
   for(const [u,v] of [[TU+1.4,64],[TU+2.4,64],[TU+3.4,64.3],[TU+1.4,58]])man(u,v,-F.a[0],-F.a[1]);
   for(const c of [-13,-10,-7]){blk('I',c-0.5,c+0.5,V(V0+0.4),V(V0+1.4),0.2,2,0x2d5c8a);blk('G',c-0.3,c+0.3,V(V0+1.4),V(V0+1.45),1.3,1.8,0xbfe3ff);sol(c-0.55,c+0.55,V(V0+0.4),V(V0+1.45),2.1);}
-  // the departures board over the station door (its picture: js/trains.js) on a dark frame
-  blk('I',-9.4,3.4,V(V0+0.4),V(V0+0.6),6.9,10.5,0x1d1f22);
+  // the departures and arrivals boards over the station door (their pictures: js/trains.js) on dark frames
+  blk('I',-9.4,3.4,V(V0+0.4),V(V0+0.6),6.9,10.5,0x1d1f22);blk('I',-23.4,-10.6,V(V0+0.4),V(V0+0.6),6.9,10.5,0x1d1f22);
   /* the waiting area: benches back to back, people sitting and standing */
   for(const u of [-6,2])for(const v of [65,70,75]){blk('I',u-2.5,u+2.5,V(v-0.55),V(v+0.55),0.2,0.62,WOOD);blk('I',u-2.5,u+2.5,V(v-0.06),V(v+0.06),0.62,1.25,WOOD);for(const e of [-1,1])blk('I',u+e*2.5-0.06,u+e*2.5+0.06,V(v-0.55),V(v+0.55),0.2,0.85,IRON);sol(u-2.5,u+2.5,V(v-0.55),V(v+0.55),0.9);
     for(const e of [-1,1])for(const du of [-1.6,0,1.6])if(r()<0.35)man(u+du,v+e*0.75,...VD(-h*e).map(q=>q),'sit');}

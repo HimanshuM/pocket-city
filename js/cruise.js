@@ -22,7 +22,7 @@ const termCol=cx=>cx===Math.floor(TERM_X/CH)-1||cx===Math.floor(TERM_X/CH);
 /* the timetable */
 const sailNow=()=>dayT*DAY_LEN;  // seconds into the day (= game minutes since midnight)
 const nextSailing=t=>Math.ceil((t+0.01)/(SAIL.loop/2))*(SAIL.loop/2);  // the next departure from either city
-const clockStr=t=>{const m=Math.floor(t)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+const clockStr=t=>{const m=((Math.floor(t)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
 
 /* still people, built into a structure's own meshes (no extra draw calls): standing, sitting (on a seat sh above
    their feet) or leaning on a rail; (x, y, z) is where their feet are, (fx, fz) the way they face (along x or z) */
