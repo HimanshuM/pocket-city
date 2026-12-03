@@ -51,9 +51,15 @@ function drive(dt,inp){
   // suspension: the wheels follow the ground at once and the body lags on springs, so kerbs make it bob;
   // the nose lifts when you accelerate and dips when you brake, and the body leans in turns
   // (where the ground drops away, off the end of a bank, say, the car flies and falls: c.vy; it lands with a thud and a bounce)
-  const g=groundY(pos.x,pos.z,pos.y,true);c.vy=c.vy||0;
-  if(pos.y>g+0.08||c.vy<0){c.vy-=20*dt;pos.y+=c.vy*dt;if(pos.y<=g){if(c.vy<-4){carThud(Math.min(1,-c.vy/14));c.svy+=c.vy*0.3;}pos.y=g;c.vy=0;}}
-  else{c.sy-=g-pos.y;pos.y=g;}
+  // (on a hill, js/terrain.js: the drop of the slope itself doesn't count, so the car follows it without hopping or
+  // bobbing, and the car tilts with the ground and runs faster downhill)
+  const g=groundY(pos.x,pos.z,pos.y,true),hh=terH(pos.x,pos.z),tdy=c.th===undefined?0:hh-c.th;c.th=hh;c.vy=c.vy||0;
+  if(pos.y>g+0.08-Math.min(0,tdy)||c.vy<0){c.vy-=20*dt;pos.y+=c.vy*dt;if(pos.y<=g){if(c.vy<-4){carThud(Math.min(1,-c.vy/14));c.svy+=c.vy*0.3;}pos.y=g;c.vy=0;}}
+  else{c.sy-=g-pos.y-tdy;pos.y=g;}
+  {const T=c.T,fx=-Math.sin(c.h),fz=-Math.cos(c.h),hl=T.hl*0.8,hw=T.hw*0.9;
+    const tp=Math.atan2(terH(pos.x+fx*hl,pos.z+fz*hl)-terH(pos.x-fx*hl,pos.z-fz*hl),2*hl),tr=Math.atan2(terH(pos.x-fz*hw,pos.z+fx*hw)-terH(pos.x+fz*hw,pos.z-fx*hw),2*hw),e=1-Math.exp(-dt*10);
+    c.obj.rotation.order='YXZ';c.obj.rotation.x+=(tp-c.obj.rotation.x)*e;c.obj.rotation.z+=(tr-c.obj.rotation.z)*e;
+    if(pos.y<=g+0.01)c.v-=9.8*Math.sin(tp)*0.6*dt;}
   c.obj.rotation.y=c.h;
   c.svy+=(-160*c.sy-10*c.svy)*dt;c.sy=clamp(c.sy+c.svy*dt,-0.25,0.25);
   const pitch=clamp((c.v-v0)/Math.max(dt,1e-4)*0.004,-0.06,0.045);

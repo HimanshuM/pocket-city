@@ -13,6 +13,7 @@ function countryBlock(k,cx,cz){
   if(RIV_BLOCKS.has(cx+','+cz)){riverside(k,x0,x1,z0,z1,cx,cz);return;}  // a river runs through it (js/river.js)
   if(mlRail(cx,cz)){railMeadow(k,x0,x1,z0,z1);if(HW_BLOCKS.has(cx+','+cz))k.type='roadside';return;}  // a main line runs through it (js/mltrack.js)
   if(HW_BLOCKS.has(cx+','+cz)){roadside(k,x0,x1,z0,z1);return;}  // a highway crosses it (js/highway.js)
+  if(terBlock(cx,cz)){hills(k,cx,cz);return;}  // open country away from everything: hills (js/terrain.js)
   const roll=r();
   if(roll<0.5)fields(k,x0,x1,z0,z1,open);
   else if(roll<0.68)woods(k,x0,x1,z0,z1);
