@@ -23,7 +23,12 @@ const BUS_LINES=[
   {name:'4',col:0xe8892b,corners:[[4,-8],[12,-8],[12,0],[4,0]],buses:4},      // eastern: east of downtown, back along the terminus's north fence
   {name:'5',col:0x8a4fc4,corners:[[-3,-14],[2,-14],[2,-6],[-3,-6]],buses:3},  // northern: up into the far north of the city
   {name:'6',col:0x1aa6a6,corners:[[-12,2],[6,2],[6,0],[11,0],[11,4],[-12,4]],buses:5},  // seafront: round Grand Pocket Terminus, then the whole seaside road west
-  {name:'7',col:0x6b8e23,corners:[[2,-104],[14,-104],[14,-89],[2,-89]],buses:3}];  // Kingsford: round the market square and Kingsford Central (and over the main lines south of the station)
+  {name:'7',col:0x6b8e23,corners:[[2,-104],[14,-104],[14,-89],[2,-89]],buses:3},  // Kingsford: round the market square and Kingsford Central (and over the main lines south of the station)
+  {name:'8',col:0x9c5b2e,corners:[[-10,-108],[4,-108],[4,-91],[-10,-91]],buses:3},  // Kingsford west: along the Serpentine and past Kingsford West station
+  {name:'9',col:0xd84f8a,corners:[[-84,-78],[-72,-78],[-72,-64],[-84,-64]],buses:3},  // Linden: downtown, over the Lind and past Linden station
+  {name:'10',col:0x5c6bc0,corners:[[-92,-84],[-84,-84],[-84,-70],[-92,-70]],buses:2},  // Linden west: the garden suburbs and Linden West station
+  {name:'11',col:0xc9a227,corners:[[72,-80],[86,-80],[86,-65],[72,-65]],buses:3},  // Brightwater: round the towers downtown and past Brightwater station
+  {name:'12',col:0x3fa9e0,corners:[[84,-86],[97,-86],[97,-66],[84,-66]],buses:2}];  // Brightwater east: out to the coast and Brightwater Airport station
 const BUS_STOP_S=43.5,BUS_DWELL=7,BUS_V=8;  // where on a street a bus stops (its middle, m from the junction), seconds at a stop, cruising speed
 const BUS_STOPS=[],BUS_STOPS_BY_KEY=new Map(),BUSES=[];
 const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Street','Mill Lane','Union Square','Park Avenue','Station Road','High Street',
@@ -36,7 +41,8 @@ const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Stre
   'Tower Road','Wren Close','Cherry Walk','Violet Road','Robin Lane','Cobble Street','Fountain Row','Lantern Hill','Elder Street','Swan Lane','Badger Road','Otter Way',
   'Silk Street','Paper Lane','Pepper Row','Honey Lane','Cloud Street','Harvest Road','Pebble Way','Drum Street','Lighthouse Road','Sundial Lane','Copse Road','Westgate'];
 // a stop near a landmark takes its name
-const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Seafront'],[760,320,'Grand Pocket Terminus'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square'],[-575,-1600,'Rivermeet Castle']];
+const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Seafront'],[760,320,'Grand Pocket Terminus'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square'],[-575,-1600,'Rivermeet Castle'],
+  [-454,-7289,'Kingsford West Station'],[-6214,-5129,'Linden Station'],[-7351,-6374,'Linden West Station'],[6106,-5209,'Brightwater Station'],[7751,-5946,'Brightwater Airport Station']];
 // the loop page through each line: unit steps between junctions (nodes[i] -> nodes[i+1] in direction dirs[i]),
 // its stops (one every other street, on the kerb side), and where each stop's shelter, door and waiting spot are
 function setupBusLines(){
