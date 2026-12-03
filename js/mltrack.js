@@ -28,9 +28,10 @@ const mlRail=(cx,cz)=>ML_TB.has(cx+','+cz);
 // station (S.big): two platform tracks each side, each with its own platform; the inner platform's back is a railing
 // along the through tracks, a footbridge (u FB) over every track reaches it, with stairs down to each platform; with a
 // station hall (hall: its side) across the street (ML_HALL), the footbridge carries on over the street into it
+// Every station has a footbridge (FB, its pillars at v FP): a small one's crosses all four tracks between its two platforms
 function mlFrame(S){const [mx,mz]=mlMid(S),a=S.ax==='x'?[1,0]:[0,1],n=[-a[1],a[0]],H=(S.plat||ML_PLAT)+(S.thr||ML_THROAT);
-  const L=S.big?{pf:[{e:8,b:3.9,rail:true},{e:15,b:19.5}],po:[ML_P2,ML_P1],PB:19.5,B0:19.5,B1:30.5,ST:[20.5,24],TC:[24.8,29.6],TM:[25.6,28.9],FB:[8,12],hall:S.hall||0}
-    :{pf:[{e:ML_PE,b:ML_PB}],po:[ML_PO],PB:ML_PB,B0:13,B1:29,ST:[18,21.8],TC:[22.6,27.4],TM:[23.4,26.6]};
+  const L=S.big?{pf:[{e:8,b:3.9,rail:true},{e:15,b:19.5}],po:[ML_P2,ML_P1],PB:19.5,B0:19.5,B1:30.5,ST:[20.5,24],TC:[24.8,29.6],TM:[25.6,28.9],FB:[8,12],FP:[6.95,16.2],hall:S.hall||0}
+    :{pf:[{e:ML_PE,b:ML_PB}],po:[ML_PO],PB:ML_PB,B0:13,B1:29,ST:[18,21.8],TC:[22.6,27.4],TM:[23.4,26.6],FB:[8,12],FP:[9.6]};
   return {S,mx,mz,a,n,H,L,W:(u,v)=>[mx+a[0]*u+n[0]*v,mz+a[1]*u+n[1]*v],UV:(x,z)=>[(x-mx)*a[0]+(z-mz)*a[1],(x-mx)*n[0]+(z-mz)*n[1]]};}
 // a platform track's offset from the middle at u along a station: o along the platforms, easing in to the line's
 // track (ML_G) over the throat
@@ -256,7 +257,7 @@ function mlStation(k,F,mine){const {P}=k,{S,W,L}=F,r=rng(hash2(S.at[0]*10|0,S.at
     for(let u=-8.4;u<=8.41;u+=1.4)at(u,v(33.4),(x,z)=>bollard(k,x,z));
     /* a big station's footbridge: stairs up from each platform at its back, a covered deck across the whole station */
     if(FB){for(const pf of L.pf){const [a0,a1]=stairV(pf);flight(SU,FB[1],v(a0),v(a1),ML_PH,ML_BY,STONE);}
-      for(const pv of [5.95+1.0,17.2-1.0])for(const u of [FB[0]+0.3,FB[1]-0.3]){blk('P',u-0.2,u+0.2,v(pv-0.2),v(pv+0.2),ML_PH,ML_BY-0.4,IRON);sol(u-0.25,u+0.25,v(pv-0.25),v(pv+0.25),ML_BY-0.4,ML_PH-0.3);}}}
+      for(const pv of L.FP)for(const u of [FB[0]+0.3,FB[1]-0.3]){blk('P',u-0.2,u+0.2,v(pv-0.2),v(pv+0.2),ML_PH,ML_BY-0.4,IRON);sol(u-0.25,u+0.25,v(pv-0.25),v(pv+0.25),ML_BY-0.4,ML_PH-0.3);}}}
   if(FB){const BV=L.PB,[f0,f1]=FB,Y=ML_BY,open=L.pf.map(stairV),h=L.hall,lo=h>0?-BV:-(h?ML_HALL.V0+0.4:BV),hi=h<0?BV:h?ML_HALL.V0+0.4:BV;  // (lo..hi: on over the street into the hall)
     blk('P',f0,f1,lo,hi,Y-0.4,Y,0x9a948a);flat(f0,f1,lo,hi,Y);ceil(f0,f1,lo,hi,Y-0.41,0xbdb6aa);
     blk('P',f0-0.2,f1+0.2,lo-0.2,hi+0.2,Y+2.7,Y+2.9,ROOF);ceil(f0+0.1,f1-0.1,lo,hi,Y+2.69,0xe8e2d6);
