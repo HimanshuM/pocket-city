@@ -13,7 +13,7 @@ const METRO_LINES=[
   // main line's south side; the Blue Line ends on its north side)
   {id:'red',name:'Red Line',col:'#d8362f',pts:[[-17.95,3],[6,3],[6,-1],[35,-1],[35,-6.925]],
    st:[['Westside',-17.5,3],['Seaview',-12.5,3],['Harbour Street',-7.5,3],['Southgate',-2.5,3],['Pier',1.5,3],['Cruise Terminal',4.5,3],
-       ['Eastgate',11.5,-1],['Foundry Lane',16.5,-1],['Ironworks',21.5,-1],['Mill Street',26.5,-1],['Docklands',31.5,-1],['Pocket East',35,-6.5]]},
+       ['Eastgate',11.5,-1],['Foundry Lane',16.5,-1],['Ironworks',21.5,-1],['Mill Street',26.5,-1],['Docklands',31.5,-1],['Wharf Road',35,-2.5],['Pocket East',35,-6.5]]},
   // Blue: across the middle (row -9), along the airport's south fence (row -11), down to Pocket East
   {id:'blue',name:'Blue Line',col:'#2f6fd8',pts:[[-18.9,-9],[13,-9],[13,-11],[35,-11],[35,-8.075]],
    st:[['Pocket West',-18.5,-9],['Brookfield',-13.5,-9],['Serpentine',-8.5,-9],['Elm Park',-3.5,-9],['Northfield',1.5,-9],['Northeast Depot',6.5,-9],
