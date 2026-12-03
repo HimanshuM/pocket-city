@@ -45,7 +45,7 @@ button.go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #joy{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(20,23,31,.25);display:none;pointer-events:none}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,246,234,.85)}
 .tbtn{position:fixed;right:20px;width:68px;height:68px;border-radius:50%;border:0;font:800 15px Rubik,sans-serif;background:rgba(20,23,31,.72);color:var(--cream);touch-action:none;user-select:none;-webkit-user-select:none}
-#btnCar{bottom:146px;background:var(--acc);color:var(--ink)}#btnRun{bottom:226px}#btnHorn{bottom:306px}
+#btnCar{bottom:146px;background:var(--acc);color:var(--ink)}#btnRun{bottom:226px}#btnHorn{bottom:306px}#btnTaxi{bottom:386px;background:#f2c12e;color:#14171f}
 @media(max-width:600px){#map{width:112px;height:112px}#stream{display:none}.keys{font-size:14px}}
 
 /* the big map (js/worldmap.js) */
@@ -60,7 +60,15 @@ button.go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .bmkey{position:absolute;right:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px 14px;max-width:min(560px,calc(100% - 28px));white-space:normal;font-size:13px}
 .bmkey i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(255,255,255,.6)}
 .bmhelp{position:absolute;left:14px;top:70px;font-size:13px}
-@media(max-width:600px){.bmkey{left:14px;right:14px;bottom:60px}}
+/* picking a taxi ride on the big map (js/taxi.js) */
+#taxiBar{position:absolute;left:50%;top:70px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:center;max-width:calc(100% - 28px);white-space:normal;font-size:15px;font-weight:700;border:2px solid #f2c12e}
+#taxiBar.hidden{display:none}
+#bigmap:has(#taxiBar:not(.hidden)) .bmhelp{display:none}
+#taxiBar .txbtns{display:flex;gap:8px}
+#taxiBar button{width:auto;min-height:40px;padding:8px 16px;font-size:15px}
+#taxiBar button.ghost{border-color:var(--cream);color:var(--cream)}
+#taxiBar button:disabled{opacity:.4;cursor:default}
+@media(max-width:600px){.bmkey{left:14px;right:14px;bottom:60px}#taxiBar{top:auto;bottom:120px}}
 /* the loading screen (js/main.js): over everything until the world is laid out; the ring keeps turning even while the
    game is busy working things out (a transform animation runs off the main thread) */
 #loader{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at center,#1a2350,#0b1230);transition:opacity .5s}

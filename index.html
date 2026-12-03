@@ -24,7 +24,7 @@
 <div id="hint" class="chip">Press E to drive</div>
 <div id="fade"></div>
 <div id="toast" class="chip"></div>
-<div id="touch"><div id="joy"><div id="knob"></div></div><button class="tbtn" id="btnCar">Car</button><button class="tbtn" id="btnRun">Run</button><button class="tbtn" id="btnHorn">Horn</button></div>
+<div id="touch"><div id="joy"><div id="knob"></div></div><button class="tbtn" id="btnCar">Car</button><button class="tbtn" id="btnRun">Run</button><button class="tbtn" id="btnHorn">Horn</button><button class="tbtn" id="btnTaxi">Taxi</button></div>
 <div id="intro"><div class="card">
   <h1>Pocket <span>City</span></h1>
   <p id="introText">A tiny open world that builds itself around you as you explore. Walk the blocks, borrow any car, and stay out for the sunset.</p>
@@ -40,6 +40,7 @@
     <div><kbd>N</kbd></div><div>The big map of the whole world (or click the round map)</div>
     <div><kbd>2</kbd></div><div>Car horn (hold)</div>
     <div><kbd>M</kbd></div><div>Sound on or off</div>
+    <div><kbd>C</kbd></div><div>Call a taxi (in a city): get in, then pick where to go on the map</div>
     <div><kbd>V</kbd></div><div>On a bus, a ship, a plane or the big wheel: switch the view</div>
     <div><kbd>R</kbd></div><div>Rain on or off (showers also come and go by themselves)</div>
   </div>
@@ -48,6 +49,7 @@
     <div><kbd>Right thumb</kbd></div><div>Drag to look around</div>
     <div><kbd>Car</kbd></div><div>Get in or out of the nearest car</div>
     <div><kbd>Run</kbd></div><div>Hold to run, or handbrake in a car</div>
+    <div><kbd>Taxi</kbd></div><div>Call a taxi (in a city), then tap a street on the map to go there</div>
     <div><kbd>Round map</kbd></div><div>Tap it for the big map of the whole world</div>
   </div>
   <button class="go" id="go">Start exploring</button>
@@ -59,6 +61,7 @@
   <div class="bmbar"><div class="chip brand">Map</div><button class="bmb" id="bmIn" title="Zoom in">+</button><button class="bmb" id="bmOut" title="Zoom out">&minus;</button><button class="bmb" id="bmMe" title="Back to you">&#9678;</button><button class="bmb" id="bmClose" title="Close (N)">&times;</button></div>
   <div class="bmkey chip"><span><i style="background:#ff7a45"></i>You</span><span><i style="background:#3f6fd9"></i>Home</span><span><i style="background:#19b3a6"></i>Your car</span><span><i style="background:#d9d1c1"></i>City</span><span><i style="background:#b5d496"></i>Countryside</span><span><i style="background:#3f434c"></i>Highway</span><span><i style="background:#6b4f8a"></i>Railway</span></div>
   <div class="bmhelp chip deskonly">Drag to move · scroll to zoom · N or Esc to close</div>
+  <div id="taxiBar" class="chip hidden"><span id="txText"></span><span class="txbtns"><button class="go" id="txRide">Ride there (1)</button><button class="ghost" id="txSkip">Skip the ride (2)</button></span></div>
 </div>
 
 <div id="tickets" class="hidden"><div class="card setcard">
@@ -106,6 +109,7 @@
 <script src="js/signals.js"></script>
 <script src="js/people.js"></script>
 <script src="js/bus.js"></script>
+<script src="js/taxi.js"></script>
 <script src="js/railkit.js"></script>
 <script src="js/airport.js"></script>
 <script src="js/terrain.js"></script>

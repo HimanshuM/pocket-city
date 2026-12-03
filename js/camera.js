@@ -7,7 +7,7 @@ function updateCamera(dt,F,now){
   if(player.wheel){wheelCamera(dt);return;}
   if(player.train){rideCamera(dt);return;}  // riding a train (js/trains.js)
   if(player.bus){busCamera(dt);return;}  // riding a bus (js/bus.js)  // on the big wheel (js/pier.js)
-  const c=player.car;
+  const c=player.car||(player.taxi&&player.taxi.c);  // (in a taxi, js/taxi.js: the same camera, behind the cab)
   const sp=c?Math.hypot(c.v,c.vl):0,fast=clamp(sp/34,0,1);
   if(c&&now-cam.lastLook>1200){
     // swing behind the car; during a slide, partly toward the direction of travel so you see the car's side.

@@ -47,6 +47,7 @@ function drawMap(F){
   for(const c of BUSES){const q=c.obj.position;if(Math.abs(q.x-F.x)>130||Math.abs(q.z-F.z)>130)continue;mg.save();mg.translate(q.x,q.z);mg.rotate(-c.h);
     mg.fillStyle='#'+c.bus.line.col.toString(16).padStart(6,'0');mg.fillRect(-2.6,-6,5.2,12);mg.restore();}
   mg.fillStyle='#19b3a6';for(const c of freeCars){mg.beginPath();mg.arc(c.obj.position.x,c.obj.position.z,4,0,7);mg.fill();}
+  if(TAXI.c&&!player.taxi){const q=TAXI.c.obj.position;mg.fillStyle='#f2c12e';mg.strokeStyle='#14171f';mg.lineWidth=1.5;mg.beginPath();mg.arc(q.x,q.z,5,0,7);mg.fill();mg.stroke();}  // (the taxi you called: js/taxi.js)
   // home: a blue house marker, kept on the map's rim when it's further away, so you can always find your way back
   {let hx=HOME.door[0]-F.x,hz=HOME.door[1]-F.z;const d=Math.hypot(hx,hz);if(d>104){hx*=104/d;hz*=104/d;}
    mg.save();mg.translate(F.x+hx,F.z+hz);mg.rotate(-cam.yaw);mg.fillStyle='#3f6fd9';mg.strokeStyle='#fff6ea';mg.lineWidth=1.5;
@@ -63,7 +64,7 @@ function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
   {const F=focus(),bx=Math.floor(F.x/CH),bz=Math.floor(F.z/CH),C=cityAt(bx,bz),I=islandAt(bx,bz),Ap=!C&&airportAt(bx,bz),nm=Ap?Ap.name:C?C.name:I&&I.name;if(nm&&$('brand').textContent!==nm)$('brand').textContent=nm;}  // the city you're in (or an airport out of town), or the island (at sea: the last one)
-  $('mode').textContent=player.train?trainMode():player.plane?flightMode():player.ship?(S=>S.name+' · '+(S.dock?'at '+S.dock.name+' · sails '+clockStr(S.depart):'to '+S.to.name+' · arrives '+clockStr(S.arrive)))(player.ship.S):player.bus?'Bus '+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot')+(player.ticket?' · ticket: '+player.ticket.to+' '+clockStr(player.ticket.sail):'')+flightTicket()+railTicketText();
+  $('mode').textContent=player.train?trainMode():player.plane?flightMode():player.ship?(S=>S.name+' · '+(S.dock?'at '+S.dock.name+' · sails '+clockStr(S.depart):'to '+S.to.name+' · arrives '+clockStr(S.arrive)))(player.ship.S):player.taxi?taxiMode():player.bus?'Bus '+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot')+(player.ticket?' · ticket: '+player.ticket.to+' '+clockStr(player.ticket.sail):'')+flightTicket()+railTicketText()+taxiWaitText();
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
   const bp=boardablePlane(),ci=nearCheckIn();
@@ -77,6 +78,8 @@ function updateHud(){
   else if(player.ship){near=!!player.ship.S.dock&&nearGangway();text=coarse?'Tap Car to go ashore':'Press E to go ashore';}
   else if(boardableShip()){near=true;const S=boardableShip();text=validTicket(S)?(coarse?'Tap Car':'Press E')+' to board the '+S.name+' to '+S.to.name:'You need a ticket: the ticket desk is inside';}
   else if(nearTicketDesk()){near=true;const T=nearTicketDesk();text=(coarse?'Tap Car':'Press E')+' to buy a ticket to '+T.dest+' ('+clockStr(nextSailing(sailNow()))+' sailing)';}
+  else if(player.taxi){const c=player.taxi.c;near=Math.abs(c.v)<0.5;text=(coarse?'Tap Car':'Press E')+' to get out'+(c.taxi.ph==='go'?'':' · N to pick where to go');}
+  else if(boardableTaxi()){near=true;text=coarse?'Tap Car to get in the taxi':'Press E to get in the taxi';}
   else if(player.bus){near=!!player.bus.c.bus.at;text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(boardableBus()){near=true;text=coarse?'Tap Car to get on the bus':'Press E to get on the bus';}
   else if(player.wheel){near=!player.wheel.leave;text=coarse?'Tap Car to get off at the bottom':'Press E to get off at the bottom';}

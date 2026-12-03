@@ -9,7 +9,8 @@ const BM_COL={castle:'#a9c98a',sea:'#3b7fae',land:'#b5d496',city:'#d9d1c1',town:
   oldtown:'#e3c29b',airport:'#9cc785',yard:'#b0a99c',road:'#5d616b',street:'#8a8e96',hwy:'#3f434c',rail:'#6b4f8a',text:'#14171f'};
 function showBigMap(on){
   BM.open=on;$('bigmap').classList.toggle('hidden',!on);for(const k in keys)keys[k]=false;
-  if(on){if(document.pointerLockElement)document.exitPointerLock();const F=focus();BM.x=F.x;BM.z=F.z;BM.dirty=true;sizeBigMap();drawBigMap();}}
+  if(on){if(document.pointerLockElement)document.exitPointerLock();const F=focus();BM.x=F.x;BM.z=F.z;BM.dirty=true;sizeBigMap();if(player.taxi)taxiMapView();drawBigMap();}
+  taxiBar();}  // (in a taxi: pick where to go, js/taxi.js)
 function sizeBigMap(){const c=$('bigmapC'),d=Math.min(2,devicePixelRatio||1),w=Math.round(c.clientWidth*d),h=Math.round(c.clientHeight*d);
   if(c.width!==w||c.height!==h){c.width=w;c.height=h;BM.dirty=true;}BM.dpr=d;}
 // world -> canvas pixels
@@ -78,6 +79,7 @@ function bmLabel(g,t,x,y,size,weight,col,align='center'){const d=BM.dpr;g.font=`
 function drawBigMarkers(g){
   const d=BM.dpr,F=focus(),pin=(x,z,col,r)=>{g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2*d;g.beginPath();g.arc(bmX(x),bmZ(z),r*d,0,7);g.fill();g.stroke();};
   pin(HOME.door[0],HOME.door[1],'#3f6fd9',5);
+  taxiMapMarkers(g);  // (the city's edge and the destination while you pick a taxi ride; your called cab: js/taxi.js)
   const mc=player.myCar;if(mc&&mc!==player.car&&mc.obj.parent)pin(mc.obj.position.x,mc.obj.position.z,'#19b3a6',4.5);
   const h=player.car?player.car.h:player.h,px=bmX(F.x),pz=bmZ(F.z),t=performance.now()/1000;
   g.strokeStyle='rgba(255,122,69,.6)';g.lineWidth=2*d;g.beginPath();g.arc(px,pz,(10+6*(t%1.2))*d,0,7);g.stroke();
@@ -88,12 +90,15 @@ function zoomBigMap(f,sx,sy){const c=$('bigmapC'),d=BM.dpr,ns=clamp(BM.s*f,c.cli
   BM.s=ns;BM.dirty=true;}
 function updateBigMap(){if(!BM.open)return;const now=performance.now();if(!BM.dirty&&now-BM.last<120)return;BM.last=now;sizeBigMap();drawBigMap();}
 {const c=$('bigmapC'),pts=new Map();let pinch=0;
-  c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);});
+  let tap=null;  // (a click or tap that doesn't drag: in a taxi, that picks where to go)
+  c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);tap=pts.size===1?[e.clientX,e.clientY]:null;});
   c.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;
     if(pts.size===1){BM.x-=(e.clientX-p[0])/BM.s;BM.z-=(e.clientY-p[1])/BM.s;BM.dirty=true;}
-    pts.set(e.pointerId,[e.clientX,e.clientY]);
+    pts.set(e.pointerId,[e.clientX,e.clientY]);if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>6)tap=null;
     if(pts.size===2){const [a,b]=[...pts.values()],dd=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoomBigMap(dd/pinch,(a[0]+b[0])/2,(a[1]+b[1])/2);pinch=dd;}});
-  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=0;};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=0;
+    if(e.type==='pointerup'&&tap&&!pts.size&&taxiPicking()){const d=BM.dpr;taxiMapClick(BM.x+(tap[0]*d-c.width/2)/(BM.s*d),BM.z+(tap[1]*d-c.height/2)/(BM.s*d));BM.last=0;}tap=null;};
+  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
   c.addEventListener('wheel',e=>{e.preventDefault();zoomBigMap(Math.exp(-e.deltaY*0.0015),e.clientX,e.clientY);},{passive:false});
   $('bmIn').addEventListener('click',()=>zoomBigMap(1.6));$('bmOut').addEventListener('click',()=>zoomBigMap(1/1.6));
   $('bmMe').addEventListener('click',()=>{const F=focus();BM.x=F.x;BM.z=F.z;BM.dirty=true;});

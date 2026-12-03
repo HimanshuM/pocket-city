@@ -109,6 +109,7 @@ function turnGeom(node,d,nd){
 // choose the direction at the next junction as soon as the car enters a street, so its whole path ahead is known
 function chooseNext(c){
   if(c.bus)return busChooseNext(c);  // buses follow their line (js/bus.js)
+  if(c.taxi&&taxiChooseNext(c))return;  // a taxi on a job takes the shortest way (js/taxi.js)
   // a highway piece that goes on into another (js/highway.js): straight on, or now and then off at a slip road
   if(c.link&&c.link.next){const n=c.link.next;c.nextLink=n.length>1&&R0()<0.3?n[1]:n[0];c.next=null;return;}
   c.nextLink=null;
@@ -138,7 +139,7 @@ function spawnTraffic(c,F,init){
     if(dist<(init?25:80)||dist>R*CH||!roadLand(node,d)||!roadOpen(node,d))continue;  // no roads into the sea or a parkway
     if(traffic.some(o=>o!==c&&Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12))continue;
     if(freeCars.some(o=>Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12)||Math.hypot(player.x-x,player.z-z)<12)continue;  // not on top of a car left in the road, or you
-    if(!c){c=makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}
+    if(!c){c=taxiCityAt(x,z)&&R0()<0.12?makeCar(TAXI_COL,'taxi'):makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}  // (some of a city's traffic is taxis: js/taxi.js)
     Object.assign(c,{mode:'road',node,d,s,cruise:8+R0()*4,v:6,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0,link:null});chooseNext(c);tPose(c);return;}
 }
 // a car somewhere on a highway link near F (in either lane where it's wide), if one passes close enough
@@ -158,7 +159,7 @@ function oncomingClear(c,len){
   const busy=(x,z)=>{const rx=x-ox,rz=z-oz,a=rx*dx+rz*dz;return a>-4&&a<len&&Math.abs(rx*dz-rz*dx)<1.6;};  // 1.6 m: in that lane, not parked at its kerb
   for(const o of traffic)if(o!==c&&busy(o.obj.position.x,o.obj.position.z))return false;
   for(const o of freeCars)if(busy(o.obj.position.x,o.obj.position.z))return false;
-  const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):player.y<3&&!player.bus&&!player.train&&busy(player.x,player.z));
+  const pc=player.car;return !(pc?busy(pc.obj.position.x,pc.obj.position.z):player.y<3&&!player.bus&&!player.train&&!player.taxi&&busy(player.x,player.z));
 }
 // on a highway: is the lane at offset lo free from `back` metres behind this car to `ahead` metres in front?
 const _hlc={x:0,z:0};
@@ -167,7 +168,7 @@ function hwLaneClear(c,lo,back,ahead){
   const by=o=>Math.abs(o.x-q.x)<ahead+20&&Math.abs(o.z-q.z)<ahead+20&&Math.abs(o.y-q.y)<3;  // (nearby, and not on the road under a bridge)
   for(const o of traffic)if(o!==c&&by(o.obj.position))others.push(o.obj.position);
   for(const o of freeCars)if(by(o.obj.position))others.push(o.obj.position);
-  if(pc?by(pc.obj.position):by(player)&&!player.bus&&!player.train)others.push(pc?pc.obj.position:player);
+  if(pc?by(pc.obj.position):by(player)&&!player.bus&&!player.train&&!player.taxi)others.push(pc?pc.obj.position:player);
   for(let a=-back;a<=ahead;a+=3){linkPt(c.link,c.s+a,lo,_hlc);for(const o of others)if(Math.hypot(o.x-_hlc.x,o.z-_hlc.z)<2.6)return false;}
   return true;
 }
@@ -199,9 +200,9 @@ function updateTraffic(dt,F){
     // of our front bumper. Traffic never drives through traffic, except a car stuck inside a junction behind other
     // traffic (gridlock, once we've been stuck 3.5 s). A car held up by you or a parked car is never driven through.
     const near=_near;near.length=0;const rr=c.link?46:22,close=o=>Math.abs(o.obj.position.x-q.x)<rr&&Math.abs(o.obj.position.z-q.z)<rr;
-    if(pc){if(Math.abs(pc.obj.position.y-q.y)<3)near.push('you',pc);}else if(Math.abs(player.y-q.y)<3&&!player.inside&&!player.deck&&!player.bus&&!player.train&&!player.wheel)near.push('you',null);  // (not you up on a platform or roof, or on a bus)
+    if(pc){if(Math.abs(pc.obj.position.y-q.y)<3)near.push('you',pc);}else if(Math.abs(player.y-q.y)<3&&!player.inside&&!player.deck&&!player.bus&&!player.train&&!player.taxi&&!player.wheel)near.push('you',null);  // (not you up on a platform or roof, or on a bus)
     for(const o of freeCars)if(close(o)&&Math.abs(o.obj.position.y-q.y)<3)near.push('parked',o);  // (not a car on a bridge above, or below)
-    for(const o of traffic)if(o!==c&&close(o)&&Math.abs(o.obj.position.y-q.y)<3&&(c.ignore<=0||o.mode!=='turn'||o.bk!=='car'))near.push(o.bus&&o.bus.at?'bus':o,o);  // (a bus at a stop can be overtaken)
+    for(const o of traffic)if(o!==c&&close(o)&&Math.abs(o.obj.position.y-q.y)<3&&(c.ignore<=0||o.mode!=='turn'||o.bk!=='car'))near.push(o.bus&&o.bus.at||o.taxi&&o.taxi.job&&o.taxi.ph!=='go'?'bus':o,o);  // (a bus at a stop, or a taxi at the kerb, can be overtaken)
     const ppl=_ppl;ppl.length=0;for(const g of _cross)if(Math.abs(g.x-q.x)<22&&Math.abs(g.z-q.z)<22)ppl.push(g);
     let [gap,blocker,hitObj]=firstHit(c,near,ppl);
     // something standing in the junction ahead (you, your car, a car left there): try another way through it
@@ -245,6 +246,7 @@ function updateTraffic(dt,F){
     // a level crossing with its lights on (a train coming: js/trains.js): stop at the line, like at a red light
     if(c.mode==='road'&&!c.link){const dd=trXingStop(c);if(dd!==null&&(c.xw||c.v*c.v/12<dd+1)){c.xw=true;target=Math.min(target,dd<=0.3?0:Math.sqrt(10*dd));c.waitLight=true;}else c.xw=false;}
     if(c.bus)target=busDrive(c,dt,target);  // stopping at bus stops (js/bus.js)
+    else if(c.taxi)target=taxiDrive(c,dt,target);  // a taxi picking you up or taking you somewhere (js/taxi.js)
     // queueing behind a car that waits at a light (or for people crossing) isn't "stuck", so it never pushes through the queue. Only a real
     // queue counts (same road, same direction), and anything still waiting after 30 s may unstick as a safety net.
     const o=typeof blocker==='object'?blocker:null;c.queued=!!(o&&gap<8&&o.mode==='road'&&c.mode==='road'&&o.d[0]===c.d[0]&&o.d[1]===c.d[1]&&(o.waitLight||o.queued||o.bk==='ped'));
@@ -281,7 +283,7 @@ function updateTraffic(dt,F){
     // front wheels follow the turn: steering angle from how fast the car is turning
     c.wsteer+=(clamp(Math.atan(wrapA(c.h-h0)/Math.max(dt,1e-4)*2.76/Math.max(c.v,1)),-0.6,0.6)-c.wsteer)*(1-Math.exp(-dt*10));
     if(c.bus)c.obj.visible=Math.hypot(q.x-F.x,q.z-F.z)<R*CH+60;  // buses keep to their line wherever you are
-    else if(Math.hypot(q.x-F.x,q.z-F.z)>R*CH+30)spawnTraffic(c,F,false);
+    else if(!(c.taxi&&c.taxi.job)&&Math.hypot(q.x-F.x,q.z-F.z)>R*CH+30){c.taxi=null;c.busLo=null;spawnTraffic(c,F,false);}  // (not a taxi on a job)
   }
   for(let i=freeCars.length-1;i>=0;i--){const c=freeCars[i];if(Math.hypot(c.obj.position.x-F.x,c.obj.position.z-F.z)>460){disposeCar(c);freeCars.splice(i,1);}}
 }
