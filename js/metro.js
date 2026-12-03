@@ -7,12 +7,13 @@
 const MT_R=50,MT_PL=30,MT_STEP=2;  // curve radius (m), half a platform's length, spacing of the laid-out points
 // METRO_LINES: pts are corners in blocks (street junctions, or anywhere for the airport's spur), an optional third
 // value a corner's own radius in metres; st the stations [name, x, z] in blocks, put on the nearest point of the line.
-// air: the line may run inside the airport's landside (Pocket City airport: u < LAND_U, |v| < LAND_V).
+// air: the line may run inside the airport's landside strip (Pocket City airport: u < LAND_U).
 const METRO_LINES=[
-  // Red: along the seafront (row 3), up past the terminus's west side and east along row -1 to the east end
-  {id:'red',name:'Red Line',col:'#d8362f',pts:[[-17.95,3],[6,3],[6,-1],[37.93,-1]],
+  // Red: along the seafront (row 3), up past the terminus's west side, east along row -1 and up to Pocket East (the
+  // main line's south side; the Blue Line ends on its north side)
+  {id:'red',name:'Red Line',col:'#d8362f',pts:[[-17.95,3],[6,3],[6,-1],[35,-1],[35,-6.925]],
    st:[['Westside',-17.5,3],['Seaview',-12.5,3],['Harbour Street',-7.5,3],['Southgate',-2.5,3],['Pier',1.5,3],['Cruise Terminal',4.5,3],
-       ['Eastgate',11.5,-1],['Foundry Lane',16.5,-1],['Ironworks',21.5,-1],['Mill Street',26.5,-1],['Docklands',31.5,-1],['East End',37.5,-1]]},
+       ['Eastgate',11.5,-1],['Foundry Lane',16.5,-1],['Ironworks',21.5,-1],['Mill Street',26.5,-1],['Docklands',31.5,-1],['Pocket East',35,-6.5]]},
   // Blue: across the middle (row -9), along the airport's south fence (row -11), down to Pocket East
   {id:'blue',name:'Blue Line',col:'#2f6fd8',pts:[[-18.9,-9],[13,-9],[13,-11],[35,-11],[35,-8.075]],
    st:[['Pocket West',-18.5,-9],['Brookfield',-13.5,-9],['Serpentine',-8.5,-9],['Elm Park',-3.5,-9],['Northfield',1.5,-9],['Northeast Depot',6.5,-9],
@@ -22,14 +23,21 @@ const METRO_LINES=[
    st:[['Pier',2,2.5],['Town Square',2,-0.5],['Midtown',2,-4.5],['Northfield',2,-8.5],['Hillcrest',2,-13.5],['Fleetside',-1.5,-19],
        ['Rivermeet Castle',-6,-21.5],['Northgate',-6,-26.5]]},
   // Orange: the airport line, from Grand Pocket Terminus north (column 11), over to column 10 (the airport's west
-  // street) and in above the covered walkway to a station against the terminal building
-  {id:'orange',name:'Orange Line',col:'#ee8a1e',air:true,pts:[[11,2.92],[11,-10,40],[10,-10,40],[10,-17.5],[12.44,-17.5]],
-   st:[['Grand Pocket Terminus',11,2.5],['Eastgate',11,-1.5],['Lowfield',11,-5.5],['Airport Road',11,-8.5],['Airport',12,-17.5]]},
+  // street), in above the covered walkway to a station in front of the terminal, then north up the drop-off road
+  // (in line with column 12), over the end of the north runway's approach lights and out of the airport to Pocket North
+  {id:'orange',name:'Orange Line',col:'#ee8a1e',air:true,pts:[[11,2.92],[11,-10,40],[10,-10,40],[10,-17.5],[12,-17.5,30],[12,-28],[10.075,-28]],
+   st:[['Grand Pocket Terminus',11,2.5],['Eastgate',11,-1.5],['Lowfield',11,-5.5],['Airport Road',11,-8.5],['Airport',11.2,-17.5],['Pocket North',10.5,-28]]},
   // Purple: up the west side (column -17) and right along the north (row -27) to the north-east
   {id:'purple',name:'Purple Line',col:'#8a4fc4',pts:[[-17,2.92],[-17,-27],[36.93,-27]],
    st:[['Westside',-17,2.5],['West Depot',-17,-3.5],['Pocket West',-17,-9.5],['Westfield',-17,-14.5],['Moorside',-17,-19.5],['Northwood',-17,-24.5],
        ['Upper Park',-12.5,-27],['Northgate',-5.5,-27],['Hilltop',1.5,-27],['Pocket North',8.5,-27],['Fleet Bridge',15.5,-27],['Northbank',22.5,-27],
        ['Cranfield',29.5,-27],['North End',36.5,-27]]},
+  // Teal: from the West Depot east along row -4 past the gardens (the parkway at 6 West & 4 North), down column -2 to
+  // row -1 and Town Square (by Pocket Tower), up past the stadium (column 5) and over to column 8: the Northeast
+  // Depot, up beside the Fleet to Pocket North
+  {id:'teal',name:'Teal Line',col:'#17a2a8',pts:[[-17.925,-4],[-2,-4],[-2,-1],[5,-1],[5,-6],[8,-6],[8,-28.925]],
+   st:[['West Depot',-17.5,-4],['Westbrook',-12.5,-4],['Elmwood',-8.5,-4],['The Gardens',-4.5,-4],['Town Square',1.5,-1],['Stadium',5,-2.5],
+       ['Northeast Depot',8,-9.5],['Brookside',8,-13.5],['Fleetway',8,-18.5],['Northmoor',8,-23.5],['Pocket North',8,-28.5]]},
 ];
 const METRO={lines:[],stations:[],report:''};
 
@@ -60,15 +68,15 @@ function mtAt(M,s){const A=M.A;let lo=0,hi=A.length-1;s=clamp(s,0,A[hi]);while(h
   const f=(s-A[lo])/((A[hi]-A[lo])||1),a=M.C[lo],b=M.C[hi];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,b[0]-a[0],b[1]-a[1]];}
 
 function setupMetro(){METRO.lines=METRO_LINES.map(mtLay);METRO.stations=METRO.lines.flatMap(M=>M.st);
-  // interchanges: stations of other lines within 200 m (they share a name on the map)
-  for(const S of METRO.stations)for(const T of METRO.stations)if(T.line!==S.line&&Math.hypot(T.x-S.x,T.z-S.z)<200)S.ix.push(T);
+  // interchanges: stations of other lines with the same name (within 250 m)
+  for(const S of METRO.stations)for(const T of METRO.stations)if(T.line!==S.line&&T.name===S.name&&Math.hypot(T.x-S.x,T.z-S.z)<250)S.ix.push(T);
   mtCheck();}
 
 // what each line runs into, as a report in the console (METRO.report) with warnings for anything to fix
 function mtCheck(){const out=[],W=[];
   const blockWhy=(M,x,z)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),k=cx+','+cz;
     if(!isLand(cx,cz))return 'the sea';if(castleIn(x,z))return 'the castle';if(gptAt(cx,cz))return 'the terminus';
-    if(airportAt(cx,cz)){const u=x-AIR_X,v=z-AIR_Z;return M.L.air&&airportAt(cx,cz)===AIR&&u<LAND_U&&Math.abs(v)<LAND_V?null:'the airport';}
+    if(airportAt(cx,cz)){const u=x-AIR_X;return M.L.air&&airportAt(cx,cz)===AIR&&u<LAND_U?null:'the airport';}
     if(CUSTOM[k])return 'a landmark';if(cx===HOME_B[0]&&cz===HOME_B[1])return 'home';if(DEPOT_AT.has(k))return 'a bus depot';
     if(ML_STB.has(k))return 'a main-line station';if(parkwayAt(cx,cz))return 'a parkway';return null;};
   for(const M of METRO.lines){const seen=new Set(),corners=new Set();let closed=0,river=0,rail=0;
@@ -77,7 +85,7 @@ function mtCheck(){const out=[],W=[];
       if((onX&&alongZ)||(onZ&&alongX)){  // over a street: is it open?
         const node=alongZ?[Math.round(fx),Math.floor(fz)]:[Math.floor(fx),Math.round(fz)],d=alongZ?[0,1]:[1,0],near=(alongZ?fz:fx)%1;
         const j=Math.abs(near-Math.round(near))*CH<7;  // (in a junction)
-        if(!j&&!roadOpen(node,d)){const why=ML_CLOSED.has(roadKey(node,d))?'a street closed by a main-line station or curve':(blockWhy(M,x+(alongZ?-1:0)*2,z+(alongX?-1:0)*2)||'a closed street');
+        if(!j&&!roadOpen(node,d)&&!(M.L.air&&airportAt(Math.floor(fx),Math.floor(fz))===AIR&&x-AIR_X<LAND_U)){const why=ML_CLOSED.has(roadKey(node,d))?'a street closed by a main-line station or curve':(blockWhy(M,x+(alongZ?-1:0)*2,z+(alongX?-1:0)*2)||'a closed street');
           if(why==='a street closed by a main-line station or curve')closed++;else{const t=`${M.name} runs along ${why} at (${fx.toFixed(1)}, ${fz.toFixed(1)})`;if(!seen.has(t)){seen.add(t);W.push(t);}}}}
       else{const why=blockWhy(M,x,z),cx=Math.floor(fx),cz=Math.floor(fz);corners.add(cx+','+cz);
         if(why){const t=`${M.name} crosses ${why} in block (${cx}, ${cz})`;if(!seen.has(t)){seen.add(t);W.push(t);}}}
@@ -102,7 +110,7 @@ function mtCheck(){const out=[],W=[];
       const at=`(${(p[0]/CH).toFixed(1)}, ${(p[1]/CH).toFixed(1)})`;out.push(`${P.name} crosses ${Q.name} at ${at}`);
       if(P.K[i]||Q.K[j])W.push(`${P.name} and ${Q.name} cross on a curve at ${at}`);
       for(const S of [...P.st,...Q.st])if(Math.hypot(S.x-p[0],S.z-p[1])<MT_PL+6)W.push(`${P.name} and ${Q.name} cross at ${S.name}'s platform`);}}}
-  out.push('interchanges: '+[...new Set(METRO.stations.filter(S=>S.ix.length).map(S=>S.name+' ('+[S,...S.ix].map(T=>T.line.name.split(' ')[0]).join('/')+')'))].join(', '));
+  out.push('interchanges: '+[...new Set(METRO.stations.filter(S=>S.ix.length).map(S=>S.name+' ('+[S,...S.ix].map(T=>T.line.name.split(' ')[0]).sort().join('/')+')'))].join(', '));
   METRO.report=out.join('\n');console.log('Metro plan:\n'+METRO.report);for(const w of W)console.warn('Metro: '+w);METRO.warnings=W;}
 // a line's pieces of 16 segments, each [first segment's end index, its bounding box]
 function mtBoxes(M){if(M._bx)return M._bx;M._bx=[];for(let i=1;i<M.C.length;i+=16){const b=[1e9,1e9,-1e9,-1e9];
