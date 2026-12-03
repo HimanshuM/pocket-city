@@ -106,6 +106,8 @@ const _wg=new THREE.Color();
 const greyOut=(c,k)=>{const l=c.r*0.3+c.g*0.59+c.b*0.11;c.lerp(_wg.setRGB(l*0.78,l*0.8,l*0.86),k);};
 let rainTime=0;
 // runs after updateSky every frame, and adjusts what it set
+// under a roof you can walk under: the airports' terminals, the stations' halls and buildings, the terminus
+function rainIndoor(x,z){return airIndoor(x,z)||mlIndoor(x,z)||gptIndoor(x,z);}
 function updateWeather(dt){
   weatherT-=dt;if(weatherT<=0)setRain(rainTarget===0);
   rain+=clamp(rainTarget-rain,-dt/20,dt/20);
@@ -123,8 +125,10 @@ function updateWeather(dt){
   // the drops: a little lighter than the haze, so they show against it day and night
   rainTime+=dt;const m=rainMat.uniforms;m.t.value=rainTime;m.camP.value.copy(camera.position);
   m.col.value.copy(scene.fog.color).multiplyScalar(1.5).addScalar(0.1);m.alpha.value=0.45*k;
-  rainLines.visible=!(player.bus&&player.bus.view==="in")&&!(player.train&&player.train.view==="in")&&!(!player.car&&airIndoor(player.x,player.z))&&!(player.plane&&player.plane.view==="in");  // (no rain inside the bus or the airport terminal)
+  const roof=!player.car&&rainIndoor(player.x,player.z);
+  rainLines.visible=!(player.bus&&player.bus.view==="in")&&!(player.train&&player.train.view==="in")&&!roof&&!(player.plane&&player.plane.view==="in");  // (no rain inside the bus, a terminal or a station hall)
   rainGeo.setDrawRange(0,Math.round((OPT.weather?RAIN_N:RAIN_N*0.45)*(0.35+0.65*k))*2);
-  splashes.visible=true;splMat.uniforms.amt.value=k;splGeo.instanceCount=OPT.weather?SPL_N:220;
+  splashes.visible=!roof;  // (nor splashes on its floor)
+  splMat.uniforms.amt.value=k;splGeo.instanceCount=OPT.weather?SPL_N:220;
   nlU.nlSky.value.copy(scene.fog.color);
 }

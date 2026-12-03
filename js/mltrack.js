@@ -361,6 +361,14 @@ function mlHall(k,F,{R,blk,sol,flat,ceil,at,sign,flight,VD}){const {S,W,L}=F,h=L
   for(let u=-U+0.7;u<U;u+=1.4)if(Math.abs(u)>4)at(u,V(SQ-0.6),(x,z)=>bollard(k,x,z));
 }
 // standing at a city station's ticket counter or machines: that station
+// under a roof at a city station (no rain drawn): its building on either side, a big station's covered footbridge,
+// its station hall
+function mlIndoor(x,z){if(!ML.frames)return false;
+  for(const F of ML.frames){if(Math.abs(x-F.mx)>140||Math.abs(z-F.mz)>140)continue;const [u,v]=F.UV(x,z),av=Math.abs(v),L=F.L,h=L.hall;
+    if(Math.abs(u)<7&&av>L.B0&&av<L.B1)return true;
+    if(L.FB&&u>L.FB[0]&&u<L.FB[1]&&(av<L.PB||h&&v*h>0&&v*h<ML_HALL.V0+1))return true;
+    if(h&&Math.abs(u)<ML_HALL.U&&v*h>ML_HALL.V0&&v*h<ML_HALL.V1)return true;}
+  return false;}
 function nearStationTickets(){const p=player;if(p.car||p.inside||p.train||p.y>1.2||!ML.frames)return null;
   for(const F of ML.frames){if(Math.abs(p.x-F.mx)>130||Math.abs(p.z-F.mz)>130)continue;const [u,v0]=F.UV(p.x,p.z),v=Math.abs(v0);
     if(F.L.hall&&v0*F.L.hall>0){const U=ML_HALL.U,V0=ML_HALL.V0;if(u>-U+3&&u<-U+4.4&&v>54&&v<74)return F.S;if(v>V0+1.4&&v<V0+2.7&&[-13,-10,-7].some(c=>Math.abs(u-c)<0.6))return F.S;}  // (the hall's counters and machines)

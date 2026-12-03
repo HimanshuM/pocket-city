@@ -273,3 +273,6 @@ function gptGateBoxes(x,z){return !gptNear(x,z)||player.railTicket||GPT_SIDE<0?[
 const nearGptGates=()=>{const p=player;return !p.car&&!p.inside&&p.z>GPT_GZ&&p.z<GPT_GZ+3&&p.x>GPT_GATES[0]-1.5&&p.x<GPT_GATES[GPT_GATES.length-1]+1.5&&Math.abs(p.y-GPT_Y)<0.8;};
 const nearRailCounter=()=>{const p=player;if(p.car||p.inside||Math.abs(p.y-GPT_Y)>0.8||p.z<255||p.z>283)return false;return (p.x>732.2&&p.x<735.8)||(p.x>791.4&&p.x<794.8);};
 
+
+// under the terminus's roofs (no rain drawn): the booking hall, the passengers' lobby and the train shed
+function gptIndoor(x,z){return x>GPT_ARCH[0]&&x<GPT_ARCH[1]&&z>GPT_HALL[2]&&z<GPT_HALL[3]||x>GPT_SHED[0]&&x<GPT_SHED[1]&&z>GPT_SHED[2]&&z<GPT_SHED[3];}
