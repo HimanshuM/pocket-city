@@ -47,6 +47,7 @@ function setupDepots(){
       const D={id:C.id+(C.town?'':'-'+dir.toLowerCase()),city:C,cx,cz,side:s,bay:depotBay(cx,cz,s),
         name:C.town?C.name+' Bus Depot':C.name+' '+dir+' Depot',x:(cx+0.5)*CH,z:(cz+0.5)*CH};
       if(DEPOTS.some(o=>o.name===D.name)){D.name=C.name+' Depot '+(DEPOTS.filter(o=>o.city===C).length+1);D.id+=DEPOTS.length;}
+      {const [a,b]=SHORE_TURN[s](-21,12);D.counter=[D.x+a,D.z+b];}  // (where you stand at the ticket office's window: as depotBlock lays it out)
       DEPOTS.push(D);DEPOT_AT.set(cx+','+cz,D);}}
 }
 // a depot's canonical layout (facing south) turned into the block: T(x, z) as turnKit turns it
@@ -105,7 +106,6 @@ function depotBlock(k,D){
   P.box(-22.47,1.1,12,0.06,1.2,3.2,0x9fc3d8);G.box(-22.44,2.45,12,0.05,0.35,3,0xfff6ea);signText(G,'TICKETS',-22.42,2.5,12,0.05,0x1f6b4a,'x');
   bakePerson(K.P,-23.6,0.2,12,1,0,'stand',r,[0x2f6a4a,0x1d2a3a,null]);
   P.box(-22.2,0.95,12,0.4,0.08,3,0xb9b2a5);  // the counter's ledge
-  D.counter=W(-21,12);  // where you stand to buy a ticket
   // people waiting on the benches and standing about
   for(const [x,z] of [[-15,17.2],[-9,20.7],[-13,24.2]])if(r()<0.8)bakePerson(K.P,x,0.2,z+0.05,0,1,'sit',r,null,0.65);
   for(const [x,z,fx,fz] of [[-18,27,0,1],[-7,26,0,1],[-21,12,-1,0]])if(r()<0.6)bakePerson(K.P,x,0.2,z,fx,fz,'stand',r);

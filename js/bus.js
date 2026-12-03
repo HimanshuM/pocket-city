@@ -48,6 +48,15 @@ const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'Ci
 // (and the stop nearest each railway station's door, within 160 m, takes the station's name: setupBusLines)
 // the loop page through each line: unit steps between junctions (nodes[i] -> nodes[i+1] in direction dirs[i]),
 // its stops (one every other street, on the kerb side), and where each stop's shelter, door and waiting spot are
+// a stop on line L's street i (from node in direction d), on the kerb side, BUS_STOP_S along: where the bus stands,
+// its door, the shelter, where people wait, and its place on the block's pavement loop; registered in BUS_STOPS
+function busStop(L,i,node,d){const [nx,nz]=node,[dx,dz]=d,rx=-dz,rz=dx,a=6+BUS_STOP_S,X=nx*CH+dx*a,Z=nz*CH+dz*a;
+  const st={line:L,i,node,d,s:BUS_STOP_S,x:X+rx*4.5,z:Z+rz*4.5,door:[X+dx*4.35+rx*5.9,Z+dz*4.35+rz*5.9],
+    shelter:[X+dx*4.4+rx*8.6,Z+dz*4.4+rz*8.6],wait:[X+dx*4.4+rx*7.3,Z+dz*4.4+rz*7.3],along:[dx,dz],out:[-rx,-rz],face:Math.atan2(rx,rz)};
+  const cx=Math.floor(st.shelter[0]/CH),cz=Math.floor(st.shelter[1]/CH),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;st.key=cx+','+cz;
+  let best=0,bd=1e9;for(let s=0;s<256;s+=0.5){const [lx,lz]=pathAt(s),dd=Math.hypot(ox+lx-st.wait[0],oz+lz-st.wait[1]);if(dd<bd){bd=dd;best=s;}}st.ls=best;st.ox=ox;st.oz=oz;
+  L.stopAt[i]=st;L.stops.push(st);BUS_STOPS.push(st);if(!BUS_STOPS_BY_KEY.has(st.key))BUS_STOPS_BY_KEY.set(st.key,[]);BUS_STOPS_BY_KEY.get(st.key).push(st);
+  return st;}
 function setupBusLines(){
   let nameI=0;
   for(const L of BUS_LINES){
@@ -63,13 +72,9 @@ function setupBusLines(){
       const bcx=Math.floor((X+rx*8.6)/CH),bcz=Math.floor((Z+rz*8.6)/CH);
       if(BUS_STOPS.some(o=>o.node[0]===nx&&o.node[1]===nz&&o.d[0]===dx&&o.d[1]===dz)||parkwayAt(bcx,bcz)||gptAt(bcx,bcz)||!isLand(bcx,bcz)||RIV_BLOCKS.has(bcx+','+bcz)||mlRail(bcx,bcz)||castleTouch(bcx,bcz))continue;
       next=i+2;
-      const st={line:L,i,node:nodes[i],d:L.dirs[i],s:BUS_STOP_S,x:X+rx*4.5,z:Z+rz*4.5,door:[X+dx*4.35+rx*5.9,Z+dz*4.35+rz*5.9],
-        shelter:[X+dx*4.4+rx*8.6,Z+dz*4.4+rz*8.6],wait:[X+dx*4.4+rx*7.3,Z+dz*4.4+rz*7.3],along:[dx,dz],out:[-rx,-rz],face:Math.atan2(rx,rz)};
-      const cx=Math.floor(st.shelter[0]/CH),cz=Math.floor(st.shelter[1]/CH),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;st.key=cx+','+cz;
-      // where it is on the block's pavement loop (for people stopping to wait, and passengers walking away)
-      let best=0,bd=1e9;for(let s=0;s<256;s+=0.5){const [lx,lz]=pathAt(s),d=Math.hypot(ox+lx-st.wait[0],oz+lz-st.wait[1]);if(d<bd){bd=d;best=s;}}st.ls=best;st.ox=ox;st.oz=oz;
+      const st=busStop(L,i,nodes[i],L.dirs[i]);
       const lm=STOP_LANDMARKS.find(([x,z])=>Math.hypot(x-st.shelter[0],z-st.shelter[1])<70);st.name=lm?lm[2]:junctionName(nx+dx,nz+dz)||STOP_NAMES[nameI++%STOP_NAMES.length];st.lm=!!lm;  // (in a city: the junction it's near, js/streets.js)
-      L.stopAt[i]=st;L.stops.push(st);BUS_STOPS.push(st);if(!BUS_STOPS_BY_KEY.has(st.key))BUS_STOPS_BY_KEY.set(st.key,[]);BUS_STOPS_BY_KEY.get(st.key).push(st);}}
+    }}
   // stations: the stop nearest the door (a big station's hall faces its square, out to one side)
   for(const S of Object.values(ML_ST)){if(!ML_BUILT.has(S.id)||S.id==='gpt')continue;const [mx,mz]=mlMid(S),o=S.hall?S.hall*100:0,px=S.ax==='z'?mx-o:mx,pz=S.ax==='z'?mz:mz+o;
     let best=null,bd=160;for(const st of BUS_STOPS){const d=Math.hypot(st.shelter[0]-px,st.shelter[1]-pz);if(d<bd&&!st.lm){bd=d;best=st;}}
@@ -79,7 +84,7 @@ function setupBusLines(){
     while(L.keys.length<2&&L.keys.length<L.stops.length){const a=L.keys[0]||L.stops[0],j=L.stops.indexOf(a),b=L.stops[(j+(L.stops.length>>1))%L.stops.length];if(!L.keys.includes(a))L.keys.push(a);if(!L.keys.includes(b))L.keys.push(b);}}
 }
 // where a bus says it's going: the next main stop on its line (not the one it's standing at or has just left)
-function busHeadsign(b){const L=b.line,n=L.nodes.length;for(let k=0;k<n;k++){const st=L.stopAt[(b.i+k)%n];if(st&&L.keys.includes(st)&&st!==b.served&&st!==b.at)return st.name;}return L.keys[0]?L.keys[0].name:'';}
+function busHeadsign(b){const L=b.line,n=L.nodes.length;for(let k=0;k<n;k++){const st=L.stopAt[(b.i+k)%n];if(st&&L.keys.includes(st)&&st!==b.served&&st!==b.at)return L.inter?st.depot.city.name:st.name;}return L.keys[0]?L.keys[0].name:'';}
 // is (x,z) where a bus pulls in at a stop? (street-side parked cars stay away)
 const busStopNear=(x,z,r)=>BUS_STOPS.some(st=>Math.hypot(st.x-x,st.z-z)<r);
 // the next stop a bus on edge i will come to (one it hasn't just served)
@@ -88,7 +93,7 @@ function busNextStop(b){const L=b.line,n=L.nodes.length;for(let k=0;k<n;k++){con
 // the stop shelters in this block: a glass back, a roof on posts, a bench, a sign by the kerb and a timetable
 function drawBusStops(k,cx,cz){
   const list=BUS_STOPS_BY_KEY.get(cx+','+cz);if(!list)return;const {P,G}=k;
-  for(const st of list){const [sx,sz]=st.shelter,x=sx-k.ox,z=sz-k.oz,[ax,az]=st.along,[ox,oz]=st.out,alX=ax!==0;
+  for(const st of list){if(st.depot)continue;const [sx,sz]=st.shelter,x=sx-k.ox,z=sz-k.oz,[ax,az]=st.along,[ox,oz]=st.out,alX=ax!==0;
     const at=(a,o)=>[x+ax*a+ox*o,z+az*a+oz*o],bx=(a,o,y,la,lo,h,col,g='P')=>{const [px,pz]=at(a,o);k[g].box(px,y,pz,alX?la:lo,h,alX?lo:la,col);};
     bx(0,-0.55,0.2,3.8,0.08,2.3,0x9fc3d8);bx(0,-0.55,0.2,3.8,0.12,0.1,0x6b6f7a);bx(0,-0.55,2.4,3.8,0.12,0.1,0x6b6f7a);  // the glass back
     for(const a of [-1.85,1.85]){bx(a,-0.55,0.2,0.1,0.12,2.3,0x6b6f7a);bx(a,0.55,0.2,0.1,0.1,2.3,0x6b6f7a);}  // posts
@@ -104,8 +109,10 @@ function drawBusStops(k,cx,cz){
 /* ---- the buses ---- */
 function initBuses(){
   for(const L of BUS_LINES){if(!L.ok)continue;const n=L.nodes.length;
-    for(let j=0;j<L.buses;j++){const i=Math.floor(j*n/L.buses)%n,c=makeCar(L.col,'bus');c.src='traffic';
-      c.bus={line:L,i,at:null,served:null,dwell:0};Object.assign(c,{mode:'road',node:L.nodes[i].slice(),d:L.dirs[i],s:8,cruise:BUS_V,v:0,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0});
+    for(let j=0;j<L.buses;j++){let i=Math.floor(j*n/L.buses)%n;
+      for(let t=0;t<n&&BUSES.some(o=>Math.hypot(o.obj.position.x-L.nodes[i][0]*CH,o.obj.position.z-L.nodes[i][1]*CH)<30);t++)i=(i+1)%n;  // (not on top of another line's bus: lines share streets)
+      const c=makeCar(L.col,'bus');c.src='traffic';
+      c.bus={line:L,i,at:null,served:null,dwell:0};Object.assign(c,{mode:'road',node:L.nodes[i].slice(),d:L.dirs[i],s:8,cruise:L.v||BUS_V,v:0,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0});
       chooseNext(c);tPose(c);traffic.push(c);BUSES.push(c);}}
 }
 // the bus's next turn: along its line
@@ -131,7 +138,7 @@ function busDrive(c,dt,target){
   if(st&&b.served!==st&&b.blk>5){b.served=st;b.blk=0;c.busLo=null;c.loT=0;}
   if(st&&b.served!==st){const dd=st.s-c.s;
     if(dd>-1){if(dd<28&&c.loT<=0)c.busLo=-1.5*smooth01((28-dd)/24);target=Math.min(target,Math.sqrt(4*Math.max(0,dd)));
-      if(dd<0.5&&c.v<0.6){b.at=st;b.dwell=BUS_DWELL;c.v=0;busArrive(c,st);return 0;}}}
+      if(dd<0.5&&c.v<0.6){b.at=st;b.dwell=st.dwell||BUS_DWELL;c.v=0;busArrive(c,st);return 0;}}}
   return target;
 }
 // arriving at a stop: a few passengers get off (people from the crowd who are far away or unused come back here)
@@ -207,7 +214,7 @@ function leaveBus(){
   fadeSwap(()=>{
     const {c,old,extra}=player.bus,body=c.rig.children[0];body.geometry.dispose();body.geometry=old;
     for(const o of extra){c.rig.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose();});}
-    const st=c.bus.at,p=player;p.x=st?st.wait[0]:c.obj.position.x+Math.cos(c.h)*3;p.z=st?st.wait[1]:c.obj.position.z-Math.sin(c.h)*3;p.y=groundY(p.x,p.z);p.vy=0;
+    const st=c.bus.at,p=player;interArrived(st);p.x=st?st.wait[0]:c.obj.position.x+Math.cos(c.h)*3;p.z=st?st.wait[1]:c.obj.position.z-Math.sin(c.h)*3;p.y=groundY(p.x,p.z);p.vy=0;
     p.h=st?st.face+Math.PI:c.h;p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);cam.yaw=p.h;cam.pitch=0.25;
     player.bus=null;carThud(0.06);});
 }
@@ -238,7 +245,7 @@ function keepLinesRunning(F){
     for(let k=0;k<n;k++){const i=(start+k)%n,[nx,nz]=L.nodes[i],x=nx*CH,z=nz*CH;
       if(Math.hypot(x-F.x,z-F.z)<300||BUSES.some(c=>Math.hypot(c.obj.position.x-x,c.obj.position.z-z)<120))continue;
       const c=makeCar(L.col,'bus');c.src='traffic';c.bus={line:L,i,at:null,served:null,dwell:0};
-      Object.assign(c,{mode:'road',node:[nx,nz],d:L.dirs[i],s:8,cruise:BUS_V,v:0,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0});chooseNext(c);tPose(c);traffic.push(c);BUSES.push(c);break;}}
+      Object.assign(c,{mode:'road',node:[nx,nz],d:L.dirs[i],s:8,cruise:L.v||BUS_V,v:0,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0});chooseNext(c);tPose(c);traffic.push(c);BUSES.push(c);break;}}
 }
 let _drivenStopT=0;
 function updateDrivenBus(dt,F){
@@ -299,7 +306,7 @@ function updateBusSigns(){
     const seen=new Set(),bus=c=>{if(!c||c.T!==CAR_TYPES.bus||seen.has(c)||!c.obj.visible)return;seen.add(c);const q=c.obj.position;if(Math.hypot(q.x-cp.x,q.z-cp.z)>220)return;
       const row=busSignRow(c);c.obj.updateMatrixWorld();for(const L of BUS_SIGNS){_bsm.multiplyMatrices(c.rig.matrixWorld,L);put(_bsm,row);}};
     for(const c of traffic)bus(c);for(const c of freeCars)bus(c);bus(player.car);
-    for(const st of BUS_STOPS){const [sx,sz]=st.shelter;if(Math.abs(sx-cp.x)>180||Math.abs(sz-cp.z)>180||!chunks.has(st.key))continue;
+    for(const st of BUS_STOPS){const [sx,sz]=st.shelter;if(st.depot||Math.abs(sx-cp.x)>180||Math.abs(sz-cp.z)>180||!chunks.has(st.key))continue;
       const row=stopSignRow(st),[ox,oz]=st.out,a=Math.atan2(ox,oz);
       for(const s of [1,-1]){_bse.set(0,s>0?a:a+Math.PI,0);_bsq.setFromEuler(_bse);_bsp.set(sx+ox*0.035*s,2.9,sz+oz*0.035*s);_bss.set(3.7,0.4625,1);put(_bsm.compose(_bsp,_bsq,_bss),row);}}}
   m.count=n;m.instanceMatrix.needsUpdate=true;BSB.row.needsUpdate=true;}

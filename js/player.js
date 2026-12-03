@@ -83,7 +83,8 @@ function interact(){
   if(p.bus){busExit();return;}  // on a bus (js/bus.js)
   if(p.taxi){taxiExit();return;}  // in a taxi (js/taxi.js)
   {const tx=boardableTaxi();if(tx){boardTaxi(tx);return;}}
-  {const bb=boardableBus();if(bb){boardBus(bb);return;}}
+  {const bb=boardableBus();if(bb){const no=bb.bus.line.inter&&interBoardNo(bb,bb.bus.at);if(no){toast(no);return;}boardBus(bb);return;}}  // (an intercity coach needs a ticket: js/intercity.js)
+  {const D=nearDepotCounter();if(D){showBusTickets(D);return;}}  // a depot's ticket office (js/intercity.js)
   if(p.wheel){wheelExit();return;}  // on the big wheel (js/pier.js)
   if(nearWheelGate()){boardWheel();return;}
   if(p.inside){if(nearExit())exitInterior();else if(nearLift())liftUp();else if(nearBed())sleep();return;}  // indoors, E leaves (at the door you came in by) or takes the lift

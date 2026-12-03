@@ -1,0 +1,117 @@
+/* ---------- intercity buses ---------- */
+// Green coaches on long routes across Pocket Island, city to city through the towns between, calling at each place's
+// bus depot (js/depots.js) and back again. Each route (INTER_ROUTES: places by CITIES id) becomes a bus line in
+// BUS_LINES (L.inter) whose loop (L.nodes, L.dirs) is the way there and back along the streets and country roads:
+// setupIntercity plans each leg between two depots' bays (interPath: A* over the streets, preferring country roads,
+// never turning back on itself), and the bus code drives it like any line (stops at the depots' bays, a longer wait
+// at the ends: st.dwell; 1.6x faster on country roads). A city has several depots: a route uses the one nearest the
+// place it comes from or goes to. Tickets are sold at a depot's ticket office (E at its window: D.counter): a ticket
+// to any depot the coaches reach, good on any coach that takes you nearer (changing on the way: interRides).
+const INTER_ROUTES=[
+  ['X1',['pocket','ashby','fernley','kings']],
+  ['X2',['pocket','oakham','saltby','westhaven','linden']],
+  ['X3',['pocket','elmstead','seabrook','bright']],
+  ['X4',['westcliff','sandmouth','pocket','brightsea','eastpoint']],
+  ['X5',['linden','millbrook','cobham','pocket']],
+  ['X6',['linden','gullsby','ravenscar','puffin','sandwick','thornbury','kings']],
+  ['X7',['bright','easthope','rookhaven','northwick','hollins','kings']],
+  ['X8',['kings','ncape','hartley','gannet']],
+  ['X9',['pocket','dunmore','bright']]];
+const INTER_V=10,INTER_LINES=[];  // a coach's cruising speed in town (m/s; on country roads 1.6x)
+// the street from node in direction d, as a number; and whether a coach may drive it
+const isKey=(n,d)=>((n[0]+1024)*2048+(n[1]+1024))*4+(d[0]?(d[0]>0?0:2):(d[1]>0?1:3));
+const _isOk=new Map();
+function interStreet(n,d){const k=isKey(n,d);let v=_isOk.get(k);if(v===undefined){v=roadLand(n,d)&&roadOpen(n,d)&&!linkAt(n,d);_isOk.set(k,v);}return v;}
+// the way from street A to street B (both {node, d}): the streets from A up to (not including) B. A* with a cost per
+// street (a country road 1, a town or city street 1.25) and per turn (0.4); no U-turns unless there's no other way
+function interPath(A,B){
+  const goal=isKey(B.node,B.d),h=n=>Math.abs(n[0]-B.node[0])+Math.abs(n[1]-B.node[1]);
+  for(const uturn of [false,true]){
+    const heap=[],best=new Map(),from=new Map(),push=(f,item)=>{heap.push([f,item]);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}};
+    const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return top;};
+    const k0=isKey(A.node,A.d);best.set(k0,0);push(h(A.node),[A.node,A.d,k0,0]);let n=0;
+    while(heap.length&&n++<200000){const [,[node,d,k,g]]=pop();if(g>best.get(k))continue;
+      if(k===goal){const path=[];let c=k;while(c!==k0){const [pn,pd,pk]=from.get(c);path.push({node:pn,d:pd});c=pk;}path.reverse();
+        // (path holds the streets before each step: A first, the one before B last)
+        return path;}
+      const m=[node[0]+d[0],node[1]+d[1]],opts=[d,[-d[1],d[0]],[d[1],-d[0]]];if(uturn)opts.push([-d[0],-d[1]]);
+      for(const nd of opts){if(!interStreet(m,nd))continue;const nk=isKey(m,nd),ng=g+(countryRoad(m,nd)?1:1.25)+(nd===d?0:0.4)+(nd[0]===-d[0]&&nd[1]===-d[1]?20:0);
+        if(ng<(best.get(nk)??1e9)){best.set(nk,ng);from.set(nk,[node,d,k]);push(ng+h(m),[m,nd,nk,ng]);}}}}
+  return null;}
+// the depot a route uses in place id, coming from or going to the places beside it on the route
+function interDepot(id,near){const ds=DEPOTS.filter(D=>D.city.id===id);if(ds.length<2)return ds[0]||null;
+  const tx=near.reduce((a,C)=>a+C.c[0],0)/near.length,tz=near.reduce((a,C)=>a+C.c[1],0)/near.length;
+  return ds.reduce((b,D)=>Math.hypot(D.cx-tx,D.cz-tz)<Math.hypot(b.cx-tx,b.cz-tz)?D:b);}
+function setupIntercity(){
+  const byId=Object.fromEntries(CITIES.map(C=>[C.id,C]));
+  for(const [name,ids] of INTER_ROUTES){
+    const deps=ids.map((id,i)=>interDepot(id,[ids[i-1],ids[i+1]].filter(Boolean).map(j=>byId[j])));
+    if(deps.some(D=>!D)){console.warn('intercity '+name+': a place without a depot');continue;}
+    // the loop: there (every depot in turn) and back
+    const seq=[...deps,...deps.slice(1,-1).reverse()],L={name,col:INTER_COL,inter:true,v:INTER_V,nodes:[],dirs:[],stopAt:{},stops:[],ok:true,deps};
+    const at=[];let ok=true;
+    for(let j=0;j<seq.length;j++){const a=seq[j].bay,b=seq[(j+1)%seq.length].bay,p=interPath(a,b);
+      if(!p){console.warn('intercity '+name+': no way from '+seq[j].name+' to '+seq[(j+1)%seq.length].name);ok=false;break;}
+      at.push(L.nodes.length);for(const s of p){L.nodes.push(s.node);L.dirs.push(s.d);}}
+    if(!ok)continue;
+    // a stop at each depot's bay (the ends wait longer); where a coach goes from each stop: the end it's heading for
+    seq.forEach((D,j)=>{const st=busStop(L,at[j],L.nodes[at[j]],L.dirs[at[j]]);st.name=D.name;st.lm=true;st.depot=D;
+      const end=j===0||j===deps.length-1;st.dwell=end?45:20;st.toward=(j<deps.length-1?deps[deps.length-1]:deps[0]).city.name;
+      // the depots its coach calls at from here before it's back here, in order (the way it's going)
+      st.ahead=[];for(let q=1;q<seq.length;q++){const o=seq[(j+q)%seq.length];if(o===D)break;if(!st.ahead.includes(o))st.ahead.push(o);}});
+    L.len=L.nodes.length*CH;L.buses=Math.max(3,Math.min(12,Math.round(L.len/5000)));  // (a coach about every 7 minutes each way)
+    BUS_LINES.push(L);INTER_LINES.push(L);}
+  for(const L of INTER_LINES)L.keys=L.stops.slice(0,1).concat(L.stops.filter(st=>st.dwell>20&&st!==L.stops[0]));
+  interGraph();
+}
+// how many coach rides from each depot to every other (fewest changes), for tickets: INTER_RIDES.get(a).get(b)
+const INTER_RIDES=new Map();
+function interGraph(){const ids=new Set(INTER_LINES.flatMap(L=>L.deps.map(D=>D.id)));
+  for(const a of ids){const dist=new Map([[a,0]]),q=[a];
+    while(q.length){const x=q.shift();for(const L of INTER_LINES)if(L.deps.some(D=>D.id===x))for(const D of L.deps)if(!dist.has(D.id)){dist.set(D.id,dist.get(x)+1);q.push(D.id);}}
+    INTER_RIDES.set(a,dist);}}
+const interRides=(a,b)=>(INTER_RIDES.get(a)||new Map()).get(b)??99;
+const interServed=D=>INTER_RIDES.has(D.id);
+// the lines calling at depot D
+const interLinesAt=D=>INTER_LINES.filter(L=>L.deps.includes(D));
+// a coach leaving stop st, for depot `to`: null if it goes there, else where to change (the depot ahead that's fewest rides
+// from `to`), or undefined if it goes nowhere nearer (the wrong way)
+function interChange(st,to){if(st.ahead.some(D=>D.id===to))return null;const now=interRides(st.depot.id,to);
+  return st.ahead.filter(D=>interRides(D.id,to)<now).sort((a,b)=>interRides(a.id,to)-interRides(b.id,to))[0]||undefined;}
+// the stops at depot D (one per line and way)
+const interStopsAt=D=>INTER_LINES.flatMap(L=>L.stops.filter(st=>st.depot===D));
+// about how long until line L's next coach is at stop st (seconds), from where its coaches are now
+function interNext(L,st){const n=L.nodes.length;let best=1e9;
+  for(const c of BUSES){if(c.bus.line!==L)continue;if(c.bus.at===st)return 0;
+    const k=(st.i-c.bus.i+n)%n,dist=k*CH+(st.s-(c.mode==='road'?c.s:-10));best=Math.min(best,Math.max(0,dist)/(INTER_V*1.2)+(c.bus.at?c.bus.dwell:0));}
+  return best;}
+
+/* ---- tickets ---- */
+function nearDepotCounter(){const p=player;if(p.car||p.inside||p.bus||p.taxi||p.y>1.5)return null;
+  for(const D of DEPOTS)if(D.counter&&Math.hypot(p.x-D.counter[0],p.z-D.counter[1])<1.6)return D;return null;}
+function showBusTickets(D){TK_AT='bus';$('tickets').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
+  const rows=$('tkRows');rows.innerHTML='';
+  if(!interServed(D)){const other=DEPOTS.filter(o=>o.city===D.city&&interServed(o)).map(o=>o.name);
+    $('tkNote').textContent='No intercity coaches call at '+D.name+'.'+(other.length?' They leave from '+other.join(' and ')+'.':'');return;}
+  $('tkNote').textContent='Intercity coach tickets from '+D.name+'. Pick where you want to go: the ticket is good on any coach that takes you there, changing on the way.';
+  const dests=DEPOTS.filter(o=>o!==D&&interServed(o)&&interRides(D.id,o.id)<99).sort((a,b)=>interRides(D.id,a.id)-interRides(D.id,b.id)||a.name.localeCompare(b.name));
+  dests.forEach((o,i)=>{const b=document.createElement('button');b.className='tkrow';
+    const sts=interStopsAt(D).filter(st=>interChange(st,o.id)!==undefined),direct=[...new Set(sts.filter(st=>interChange(st,o.id)===null).map(st=>st.line.name))];
+    const how=direct.length?'Direct: '+direct.join(', '):'Change '+(interRides(D.id,o.id)-1>1?interRides(D.id,o.id)-1+' times':'once')+' · first take the '+[...new Set(sts.map(st=>st.line.name))].join(' or ');
+    const next=sts.length?Math.min(...sts.map(st=>interNext(st.line,st))):null;
+    b.innerHTML='<span class="tkn">'+(i<9?i+1:'')+'</span><span><b>'+o.name+'</b><small>'+how+'</small></span><span class="tkt">'+(next===null?'':next<30?'boarding':'in ~'+Math.max(1,Math.round(next/60))+' min')+'</span>';
+    b.addEventListener('click',()=>{showTickets(null);player.busTicket={to:o.id,name:o.name};
+      toast('Coach ticket to '+o.name+'. '+(direct.length?'Take the '+direct.join(' or ')+' from the bay outside.':'Wait at the bay outside: the next coach the right way takes you to your change.'));});
+    rows.appendChild(b);});}
+const busTicketText=()=>player.busTicket?' · coach ticket: '+player.busTicket.name:'';
+// may you board coach c standing at stop st? null if yes, else why not
+function interBoardNo(c,st){const t=player.busTicket;
+  if(!t)return 'You need a ticket for the coach: buy one at the ticket office in the waiting hall';
+  const L=c.bus.line;if(interChange(st,t.to)===undefined)return 'This '+L.name+' is going the other way, to '+st.toward+': '+interAdvice(st.depot,t.to);
+  return null;}
+function interAdvice(D,to){const ok=interStopsAt(D).filter(st=>interChange(st,to)!==undefined);return ok.length?'take the '+[...new Set(ok.map(st=>st.line.name+' to '+st.toward))].join(' or '):'no coach from here goes that way';}
+// the hint by a coach's door, and on the way
+function interBoardHint(c,tap){const st=c.bus.at,no=interBoardNo(c,st);if(no)return no;
+  const ch=interChange(st,player.busTicket.to);return tap+' to board the '+c.bus.line.name+' to '+st.toward+(ch?' (change at '+ch.name+')':'');}
+// getting off at a depot: the ticket is used up there
+function interArrived(st){const t=player.busTicket;if(t&&st&&st.depot&&st.depot.id===t.to){player.busTicket=null;toast('Welcome to '+st.depot.city.name+'. Your coach ticket is used up.');}}

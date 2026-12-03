@@ -28,6 +28,7 @@ const BOOT=[
   ['Writing the train timetables',6,setupTrains],
   ['Planning the bus routes',0.3,setupBusLines],
   ['Opening the bus depots',0.3,setupDepots],
+  ['Planning the coach routes',1,setupIntercity],
   // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
   ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){dayT=saved.t;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
     $('introNote').textContent="Welcome back! You're outside your home, and your car is waiting in your yellow parking bay.";}}],
