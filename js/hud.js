@@ -78,7 +78,8 @@ function updateHud(){
   else if(player.ship){near=!!player.ship.S.dock&&nearGangway();text=coarse?'Tap Car to go ashore':'Press E to go ashore';}
   else if(boardableShip()){near=true;const S=boardableShip();text=validTicket(S)?(coarse?'Tap Car':'Press E')+' to board the '+S.name+' to '+S.to.name:'You need a ticket: the ticket desk is inside';}
   else if(nearTicketDesk()){near=true;const T=nearTicketDesk();text=(coarse?'Tap Car':'Press E')+' to buy a ticket to '+T.dest+' ('+clockStr(nextSailing(sailNow()))+' sailing)';}
-  else if(player.taxi){const c=player.taxi.c;near=Math.abs(c.v)<0.5;text=(coarse?'Tap Car':'Press E')+' to get out'+(c.taxi.ph==='go'?'':' · N to pick where to go');}
+  else if(player.taxi){const c=player.taxi.c,go=c.taxi.ph==='go',stopped=Math.abs(c.v)<0.5;near=true;  // (on the way: N to skip the rest, js/taxi.js)
+    text=(stopped?(coarse?'Tap Car':'Press E')+' to get out · ':'')+(go?(coarse?'Tap the map to skip the ride':'N: map, skip the rest of the ride'):'N to pick where to go');}
   else if(boardableTaxi()){near=true;text=coarse?'Tap Car to get in the taxi':'Press E to get in the taxi';}
   else if(player.bus){near=!!player.bus.c.bus.at;text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(boardableBus()){near=true;text=coarse?'Tap Car to get on the bus':'Press E to get on the bus';}

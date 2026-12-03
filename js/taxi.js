@@ -4,7 +4,8 @@
 // (or a new one comes from out of sight) and pulls in to the kerb. E beside it gets you in, and the big map opens to
 // pick where to go: a click on a street in the same city (taxis never leave their city). Then either ride there (the
 // cab drives the streets, stopping at lights, and pulls in at the kerb; E gets you out) or skip the ride (a fade, and
-// you're there, with no time passing). N in the cab picks a new destination.
+// you're there, the clock moving on as long as the ride would have taken). N in the cab, on the way, offers to skip
+// the rest of the ride or to pick a new destination; E gets you out whenever the cab is stopped (at a light, say).
 // A cab on a job: c.taxi = {job: 'come' | 'ride', ph: 'go' | 'wait' | 'arrived', city, goal: {node, d, s}, from}.
 // It follows the shortest way through the city's streets (taxiRoute, worked out again at every junction, so a
 // detour round a blocked junction just gets a new route) and stops at goal.s along the street goal.node -> d.
@@ -142,7 +143,8 @@ function taxiStep(){const c=player.taxi.c,q=c.obj.position;player.x=q.x;player.z
 function taxiExit(){const c=player.taxi.c;if(Math.abs(c.v)>0.5){toast('Wait until the taxi stops');return;}leaveTaxi();}
 function leaveTaxi(){
   fadeSwap(()=>{const c=player.taxi.c,q=c.obj.position,p=player,rx=Math.cos(c.h),rz=-Math.sin(c.h);  // out on the kerb side (the right)
-    p.x=q.x+rx*(c.T.hw+1.6);p.z=q.z+rz*(c.T.hw+1.6);p.y=groundY(p.x,p.z,q.y+0.5);p.vy=0;p.h=c.h;p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);
+    const free=o=>!gatherBoxes(q.x+rx*o,q.z+rz*o).some(b=>q.x+rx*o>b[0]-0.4&&q.x+rx*o<b[2]+0.4&&q.z+rz*o>b[1]-0.4&&q.z+rz*o<b[3]+0.4);
+    const o=[3.4,2.6].find(free)||2.6;p.x=q.x+rx*o;p.z=q.z+rz*o;  // (onto the pavement if there's room: stopped in the lane at a light, the kerb is a bit further)p.y=groundY(p.x,p.z,q.y+0.5);p.vy=0;p.h=c.h;p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);
     cam.yaw=c.h;cam.pitch=0.25;p.taxi=null;TAXI.c=null;TAXI.pick=null;taxiDone(c);carThud(0.12);});}
 
 /* ---- choosing where to go on the big map (js/worldmap.js): pick mode while you're in a cab ---- */
@@ -156,21 +158,38 @@ function taxiMapClick(x,z){
   const st=taxiStreetNear(C,x,z);
   if(!st||st.dist>70||there&&there!==C){TAXI.pick=null;taxiBar(there&&there!==C?there.name+' is out of town: taxis only drive within '+C.name:'Taxis only drive within '+C.name+': pick a street in the city');return;}
   const q=c.obj.position;if(Math.hypot(st.x-q.x,st.z-q.z)<60){TAXI.pick=null;taxiBar("That's right here: pick somewhere further away");return;}
-  const hops=c.mode==='road'?taxiHops(C,c.node,c.d,{node:st.node,d:st.d}):null,blocks=hops??(Math.abs(st.x-q.x)+Math.abs(st.z-q.z))/CH;
-  const secs=Math.round(blocks*CH/(TAXI_V*0.7))+20;  // (lights and corners slow it to about 70%)
-  TAXI.pick={node:st.node,d:st.d,s:st.s,x:st.x,z:st.z,name:taxiPlaceName(st.x,st.z,C),secs};taxiBar();}
+  TAXI.pick={node:st.node,d:st.d,s:st.s,x:st.x,z:st.z,name:taxiPlaceName(st.x,st.z,C)};TAXI.pick.secs=taxiSecs(c,TAXI.pick);taxiBar();}
+// how long the cab will take from where it is now to goal, in real seconds (= game minutes): the way it'll drive
+// (taxiHops), at about 55% of its cruising speed for lights and corners (as measured on test rides)
+function taxiSecs(c,goal){
+  const q=c.obj.position,gp=roadPt(goal.node,goal.d,goal.s,0,{});let dist=null;
+  if(c.mode==='road'&&!c.link){
+    if(c.node[0]===goal.node[0]&&c.node[1]===goal.node[1]&&c.d[0]===goal.d[0]&&c.d[1]===goal.d[1]&&c.s<=goal.s)dist=goal.s-c.s;  // (on its street already)
+    else{const h=taxiHops(c.taxi.city,c.node,c.d,goal);if(h!==null)dist=legLen(c)-c.s+12+h*CH+goal.s;}}
+  if(dist===null)dist=Math.abs(gp.x-q.x)+Math.abs(gp.z-q.z);
+  return Math.round(dist/(TAXI_V*0.55))+10;}
 const taxiDur=s=>Math.max(1,Math.round(s/60))+' min';  // (real minutes)
-// the bar along the bottom of the map: what to do, the chosen place, and the two buttons
+const taxiGameDur=s=>{const m=Math.max(1,Math.round(s));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min';};  // (s real seconds = s game minutes)
+// on the way somewhere, with no new place picked: the trip under way (keep riding, or skip the rest of it)
+const taxiUnderway=()=>{const T=player.taxi&&player.taxi.c.taxi;return !TAXI.pick&&T&&T.ph==='go'&&T.goal?T:null;};
+// the bar at the top of the map: what to do, the place, and the two buttons
 function taxiBar(msg){
   const el=$('taxiBar');el.classList.toggle('hidden',!taxiPicking());if(!taxiPicking())return;
-  const P=TAXI.pick,C=player.taxi.c.taxi.city;
-  $('txText').textContent=msg||(P?P.name+' · about a '+taxiDur(P.secs)+' ride':'Where to? Click a street in '+C.name);
-  $('txRide').disabled=$('txSkip').disabled=!P;}
-// go: drive there, or (skip) be there at once
+  const P=TAXI.pick,c=player.taxi.c,C=c.taxi.city,U=taxiUnderway(),secs=P?P.secs:U?taxiSecs(c,U.goal):0;
+  $('txText').textContent=msg||(P?P.name+' · about a '+taxiDur(secs)+' ride ('+taxiGameDur(secs)+' of game time)':
+    U?'On the way to '+U.name+' · about '+taxiDur(secs)+' to go ('+taxiGameDur(secs)+' of game time) · or click a street to go somewhere else':'Where to? Click a street in '+C.name);
+  $('txRide').textContent=U?'Keep riding (1)':'Ride there (1)';$('txSkip').textContent=U?'Skip the rest (2)':'Skip the ride (2)';
+  $('txRide').disabled=$('txSkip').disabled=!P&&!U;}
+// go: drive there, or (skip) be there at once, the clock moving on as long as the ride would have taken. With nothing
+// new picked while on the way somewhere: keep riding, or skip the rest of that ride
 function taxiGo(skip){
-  const P=TAXI.pick;if(!P||!player.taxi)return;const c=player.taxi.c,T=c.taxi;TAXI.pick=null;
-  T.goal={node:P.node,d:P.d,s:P.s};T.name=P.name;T.job='ride';T.t=0;c.cruise=TAXI_V;showBigMap(false);
-  if(!skip){if(T.ph==='arrived'&&c.mode==='road')T.from={node:c.node,d:c.d,s:c.s};T.ph='go';if(c.mode==='road'&&legLen(c)-c.s>18)chooseNext(c);toast('Off to '+P.name);return;}
+  if(!player.taxi)return;const c=player.taxi.c,T=c.taxi,U=taxiUnderway();
+  const P=TAXI.pick||(U&&{node:T.goal.node,d:T.goal.d,s:T.goal.s,name:T.name,...(p=>({x:p.x,z:p.z}))(roadPt(T.goal.node,T.goal.d,T.goal.s,0,{}))});
+  if(!P)return;TAXI.pick=null;
+  if(!U||P.node!==T.goal.node){T.goal={node:P.node,d:P.d,s:P.s};T.name=P.name;T.t=0;}
+  T.job='ride';c.cruise=TAXI_V;showBigMap(false);
+  if(!skip){if(U)return;if(T.ph==='arrived'&&c.mode==='road')T.from={node:c.node,d:c.d,s:c.s};T.ph='go';if(c.mode==='road'&&legLen(c)-c.s>18)chooseNext(c);toast('Off to '+P.name);return;}
+  const secs=taxiSecs(c,T.goal);
   fadeSwap(()=>{
     // the cab at the kerb there, standing; the blocks round it built now, behind the fade
     const cx=Math.floor(P.x/CH),cz=Math.floor(P.z/CH);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(!chunks.has((cx+i)+','+(cz+j)))makeChunk(cx+i,cz+j);
@@ -178,7 +197,8 @@ function taxiGo(skip){
     Object.assign(c,{mode:'road',node:P.node.slice(),d:P.d.slice(),s,v:0,lo:TAXI_LO,loT:0,lov:0,link:null,stuck:0,held:0,busLo:TAXI_LO});
     for(const o of traffic)if(o!==c&&Math.hypot(o.obj.position.x-P.x,o.obj.position.z-P.z)<14)spawnTraffic(o,{x:P.x,z:P.z},false);  // (nothing parked on top of it)
     chooseNext(c);tPose(c);taxiStep();camera.position.set(c.obj.position.x+Math.sin(cam.yaw)*9,c.obj.position.y+4,c.obj.position.z+Math.cos(cam.yaw)*9);
-    T.ph='arrived';toast('Here we are: '+P.name+'. '+(coarse?'Tap Car':'Press E')+' to get out');});}
+    dayT=(dayT+secs/DAY_LEN)%1;const hh=Math.floor(dayT*24),mm=Math.floor((dayT*24-hh)*60);  // (trains, planes and ships keep to the clock, so they move on too)
+    T.ph='arrived';toast('Here we are: '+P.name+' · the ride took '+taxiGameDur(secs)+', it\'s now '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+' · '+(coarse?'Tap Car':'Press E')+' to get out');});}
 {$('txRide').addEventListener('click',()=>taxiGo(false));$('txSkip').addEventListener('click',()=>taxiGo(true));}
 function taxiKey(e){if(!taxiPicking())return false;if(e.code==='Digit1'||e.code==='Enter'){taxiGo(false);return true;}if(e.code==='Digit2'){taxiGo(true);return true;}return false;}
 // on the big map: the city's edge, the chosen spot and the cab you've called
