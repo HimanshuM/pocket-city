@@ -77,7 +77,8 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 - [ ] Departures and arrivals boards in the small stations' buildings.
 - [ ] Six tracks at Pocket North, East and West.
 - [ ] Freight trains (a container yard or quarry), at quiet times.
-- [ ] Train sounds (rumble, horn at crossings), trains on the minimap and big map, a departures board at the terminus.
+- [ ] Train sounds (rumble, horn at crossings), trains on the minimap and big map.
+- [x] Live departures and arrivals boards at Grand Pocket Terminus (booking hall and lobby), next-train displays for its 8 platforms.
 - [ ] **Fill the empty spaces beside the curves** where lines turn in a city or town (the west and east lines in
       Pocket City, Kingsford's south side, and others: the closed streets left wide paved areas): trees, small parks,
       a car park or buildings.

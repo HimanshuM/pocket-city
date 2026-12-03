@@ -126,7 +126,7 @@ function terminusBlock(k){
     sign('INFO',GPT_X,y+3.1,267.25,1,0.14,0.14);box('P',GPT_X,y+2.4,267.15,2.6,1.4,0.1,0x2e6da4);
     for(const z of [262,268,274]){box('P',b-6,y,z,1.2,0.45,4,WOOD);wall(b-6.6,z-2,b-5.4,z+2,y+0.6,y);if(r()<0.7)person(b-6,z+(r()-0.5)*2,y,-1,0,'sit',r);}
     for(const [x,z] of [[a+16,FZ-3],[b-16,FZ-3]]){box('P',x,y,z,2.2,0.8,2.2,SAND2);box('P',x,y+0.8,z,1.8,1.4,1.8,0x4f8a4b);wall(x-1.1,z-1.1,x+1.1,z+1.1,y+1.6,y);}
-    box('P',GPT_X,y+4.7,BZ1+1.2,20,3.6,0.4,0x22252a);for(let i=0;i<5;i++)for(const [o,l] of [[-6,4],[0,6],[6,3]])box('G',GPT_X+o,y+7.6-i*0.55,BZ1+1.42,l,0.28,0.04,i===0?0xffffff:0xffc94a);
+    box('P',GPT_X,y+4.7,BZ1+1.2,20.6,3.8,0.4,0x22252a);  // (the departures and arrivals boards' frame: their pictures are js/trains.js, TR_BOARDS)
     for(const s2 of [-1,1])box('P',GPT_X+s2*9,y+8.3,BZ1+1.2,0.1,top-y-8.3,0.1,IRON);
     for(let i=0;i<10;i++)person(744+r()*32,BZ1+6+r()*22,y,r()-0.5,r()-0.5,'stand',r);
     for(let x=a+12;x<b-6;x+=16)for(let z=BZ1+8;z<FZ-4;z+=12){box('G',x,top-1.6,z,1.4,0.5,1.4,0xfff1d0);box('P',x,top-1.1,z,0.06,1.1,0.06,IRON);hl(x,top-2.2,z,16,0.4);}
@@ -157,8 +157,7 @@ function terminusBlock(k){
   flat(SX0+2,GPT_PS,SX1-2,HZ0,GPT_Y);slab('P',SX0+2,GPT_PS,SX1-2,HZ0,0.2,GPT_Y,FLOOR);
   {const y=GPT_Y;
     // the departures board, hung facing the gates, with a clock on top; a café and a newsagent; seating; people
-    box('P',GPT_X,y+5.6,GPT_PS+8,22,4.4,0.6,0x22252a);box('G',GPT_X,y+6,GPT_PS+8.31,20.6,3.6,0.05,0x1d2a3a);
-    for(let i=0;i<6;i++)for(const [o,l] of [[-7.5,4],[-1.5,7],[5.5,3]])box('G',GPT_X+o,y+8.95-i*0.55,GPT_PS+8.35,l,0.28,0.04,i===0?0xffffff:0xffc94a);
+    box('P',GPT_X,y+5.6,GPT_PS+8,22,4.4,0.6,0x22252a);  // (the boards themselves: js/trains.js, TR_BOARDS)
     for(const s of [-1,1])box('P',GPT_X+s*10,y+10,GPT_PS+8,0.12,4,0.12,IRON);
     {const cy=y+10;box('P',GPT_X,cy,GPT_PS+8,1.8,1.8,1.8,IRON);for(const dz of [0.92,-0.92])box('G',GPT_X,cy+0.2,GPT_PS+8+dz,1.4,1.4,0.04,0xfff8e6);}  // (a clock on top of the board)
     for(const [x,col,name] of [[SX0+12,0x7a4b2c,'CAFE'],[SX1-12,0x2e6da4,'NEWS']]){const z=HZ0-6;
@@ -181,6 +180,7 @@ function terminusBlock(k){
       box('G',xi,y+6.6,z+12,0.8,0.3,0.8,0xfff1d0);hl(xi,y+6,z+12,14,0.4);wall(xi-0.6,z-1.8,xi+0.6,z+1.8,y+0.6,y);}
     const nums=(2*n+1)+'  '+(2*n+2);
     box('P',xi,y+4.4,GPT_PS-0.5,6.4,1.8,0.3,0x22252a);sign(nums,xi,y+5.65,GPT_PS-0.32,1,0.24,0.24);
+    box('P',xi,y+3.1,GPT_PS-0.5,6.2,1.3,0.06,0x1d1f22);  // (under it, the two platforms' next-train displays: js/trains.js, PF_BOARDS)
     box('P',xi,y,GPT_PN+6,0.2,3.2,0.2,IRON);box('P',xi,y+3.2,GPT_PN+6,3,1.2,0.2,0x22252a);sign(nums,xi,y+4.15,GPT_PN+6.12,1,0.16,0.16);
     if(r()<0.8)for(let i=0;i<3;i++)person(xi+(r()-0.5)*5,GPT_PN+40+r()*80,y,0,r()<0.5?1:-1,'stand',r);});
   // between the platforms at the concourse end: buffers, and a barrier at the concourse edge

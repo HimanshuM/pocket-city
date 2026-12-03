@@ -402,13 +402,17 @@ function rideLights(U,n,on){if(!ride||ride.view!=='in'||on<=0)return n;ride.g.up
 /* ---- departures and arrivals boards in the station halls (like the airports': js/flights.js), side by side over the
    station door: a canvas each, redrawn every second while you're near ---- */
 const TR_BOARDS=[];
+function trBoard(id,arr,x,y,z,ry,w,h){const cv=document.createElement('canvas');cv.width=512;cv.height=Math.round(512*h/w);
+  const tex=new THREE.CanvasTexture(cv),m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex}));
+  m.position.set(x,y,z);m.rotation.y=ry;m.visible=false;scene.add(m);TR_BOARDS.push({id,m,cv,tex,t:0,arr});}
 function setupTrainBoards(){for(const F of ML.frames){const h=F.L.hall;if(!h)continue;
-  for(const [u,arr] of [[-3,false],[-17,true]]){const [x,z]=F.W(u,h*(ML_HALL.V0+0.62));
-    const cv=document.createElement('canvas');cv.width=512;cv.height=144;const tex=new THREE.CanvasTexture(cv),m=new THREE.Mesh(new THREE.PlaneGeometry(12,3.375),new THREE.MeshBasicMaterial({map:tex}));
-    m.position.set(x,8.7,z);m.rotation.y=Math.atan2(F.n[0]*h,F.n[1]*h);m.visible=false;scene.add(m);TR_BOARDS.push({F,m,cv,tex,t:0,arr});}}}
+    for(const [u,arr] of [[-3,false],[-17,true]]){const [x,z]=F.W(u,h*(ML_HALL.V0+0.62));trBoard(F.S.id,arr,x,8.7,z,Math.atan2(F.n[0]*h,F.n[1]*h),12,3.375);}}
+  // Grand Pocket Terminus: over the ticket gates in the booking hall, and in the passengers' lobby (both facing south)
+  for(const [y,z] of [[GPT_Y+4.7+1.9,GPT_HALL[2]+3.43],[GPT_Y+5.6+2.2,GPT_PS+8.34]])for(const arr of [false,true])trBoard('gpt',arr,GPT_X+(arr?5.1:-5.1),y,z,0,9.9,3.5);}
 // a platform's number at a station, from a point on its track: numbered across from the hall's side (a big station:
 // 1, 2 that side, 3, 4 the other; else 1 on +v, 2 on -v)
-function trPlatOf(F,x,z){const v=F.UV(x,z)[1]*(F.L.hall||1);if(F.L.po.length>1){const o=Math.abs(v)>(ML_P2+ML_P1)/2;return v>0?(o?1:2):(o?4:3);}return v>0?1:2;}
+function trPlatOf(F,x,z){if(!F){let b=0;GPT_TR.forEach((t,i)=>{if(Math.abs(t-x)<Math.abs(GPT_TR[b]-x))b=i;});return b+1;}  // (the terminus: 1 to 8 west to east)
+  const v=F.UV(x,z)[1]*(F.L.hall||1);if(F.L.po.length>1){const o=Math.abs(v)>(ML_P2+ML_P1)/2;return v>0?(o?1:2):(o?4:3);}return v>0?1:2;}
 const trName=id=>id==='gpt'?'Pocket City':ML_ST[id].name;
 // every train calling at station `id` (now: trClock, wall: the time of day), each the next time it's there: {ta (arrives,
 // null if it starts here), td (leaves, null if it ends here), from (where its trip began), dest, pf (platform), on (standing
@@ -420,7 +424,9 @@ function trCalls(id,now,wall){const out=[],F=ML.frames.find(f=>f.S.id===id),q=[0
     for(const [G,g0,arr,nx] of sv.circ?[[A,0,-sv.dwell,sv.P]]:[[A,0,A.dur+sv.dwell+B.dur-sv.P,A.dur+sv.dwell],[B,A.dur+sv.dwell,A.dur,sv.P]]){
       const ids=G.ids,last=ids[ids.length-1],via=k=>G.stops.slice(k).map(st=>trName(st.id)).concat([trName(last)]);
       // where it's for from stop k on (round a loop: its far end until it's been there), and where it came from at stop k
-      const dest=k=>trName(loop&&G.stops.slice(k).some(st=>st.id===sv.to)?sv.to:last);
+      // (both ways round a loop are for its far end, so say which: via the stop before it, unless that's here)
+      const dest=k=>{const j=loop?G.stops.findIndex((st,i)=>i>=k&&st.id===sv.to):-1;if(j<0)return trName(last);
+        const pr=j?G.stops[j-1].id:ids[0];return trName(sv.to)+(pr!==id?' via '+trName(pr):'');};
       const from=k=>trName(sv.circ?(k?G.stops[k-1].id:ids[0]):loop&&G.stops.slice(0,k).some(st=>st.id===sv.to)?sv.to:ids[0]);  // (k: the stops it has called at; a circle: the last of them)
       const pfAt=(o,s)=>{if(o.pf===undefined){trAt(G,s,q);o.pf=trPlatOf(F,q[0],q[1]);}return o.pf;};
       // (the next time it leaves, and when it got there for that; or, standing there now, when it did)
@@ -437,14 +443,15 @@ const trDepartures=(id,now,wall,n)=>trCalls(id,now,wall).filter(e=>e.td!==null).
 const trArrivals=(id,now,wall,n)=>trCalls(id,now,wall).filter(e=>e.ta!==null).map(e=>({...e,t:e.ta})).sort((a,b)=>a.t-b.t).slice(0,n);
 function updateTrainBoards(now,wall){for(const B of TR_BOARDS){const d=Math.hypot(camera.position.x-B.m.position.x,camera.position.z-B.m.position.z);B.m.visible=d<250;
   if(!B.m.visible||performance.now()/1000<B.t)continue;B.t=performance.now()/1000+1;
-  const c=B.cv.getContext('2d'),W=B.cv.width,H=B.cv.height,rows=(B.arr?trArrivals:trDepartures)(B.F.S.id,now,wall,6);
+  const c=B.cv.getContext('2d'),W=B.cv.width,H=B.cv.height,rows=(B.arr?trArrivals:trDepartures)(B.id,now,wall,Math.floor((H-46)/16));
   c.fillStyle='#14161b';c.fillRect(0,0,W,H);c.textBaseline='top';c.fillStyle='#ffd46b';c.font='bold 17px monospace';c.fillText(B.arr?'ARRIVALS':'DEPARTURES',14,7);
   c.textAlign='right';c.fillText(clockStr(wall),W-14,7);c.textAlign='left';
-  c.font='11px monospace';c.fillStyle='#8a8f99';c.fillText(B.arr?'TIME   FROM               PLATFORM':'TIME   DESTINATION        PLATFORM',14,30);
+  c.font='14px monospace';const cw=c.measureText('M').width;c.font='11px monospace';c.fillStyle='#8a8f99';
+  c.fillText('TIME',14,30);c.fillText(B.arr?'FROM':'DESTINATION',14+7*cw,30);c.fillText('PLATFORM',14+32*cw,30);
   // (arrivals: ARRIVED while it stands there, TERMINATES if it goes no further; departures: BOARDING while it stands there)
   c.font='14px monospace';rows.forEach(({t,dest,from,pf,on,x,td},i)=>{const nm=B.arr?from:dest;c.fillStyle=on?'#7dff9a':'#fff1d0';
     const st=B.arr?(on?' ARRIVED':td===null?' TERMINATES':''):(on?' BOARDING':'');
-    c.fillText(clockStr(t)+'  '+(x?nm.slice(0,14)+' Exp':nm).padEnd(18).slice(0,18)+' '+String(pf).padEnd(3)+st,14,46+i*16);});
+    c.fillText(clockStr(t)+'  '+(x?nm.slice(0,20)+' Exp':nm).padEnd(24).slice(0,24)+' '+String(pf).padEnd(3)+st,14,46+i*16);});
   B.tex.needsUpdate=true;}}
 
 /* ---- the route boards on the trains: From - To, on both sides of every car and over each cab's windscreen. Each label is
@@ -487,9 +494,11 @@ function pfBoardGeo(w,h,d){const g=new THREE.BufferGeometry(),x=w/2,y=h/2;  // (
   g.setAttribute('position',new THREE.Float32BufferAttribute([-x,-y,d,x,-y,d,x,y,d,-x,y,d, x,-y,-d,-x,-y,-d,-x,y,-d,x,y,-d],3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1, 0,0,1,0,1,1,0,1],2));g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);return g;}
 function setupPlatformBoards(){const geo=pfBoardGeo(2.6,0.85,0.05);
+  // the terminus: at the lobby end of each island, under its numbers (west platform on the west)
+  GPT_ISL.forEach((xi,n)=>{for(const e of [0,1]){const m=new THREE.Mesh(geo,null);m.position.set(xi+(e?1.5:-1.5),GPT_Y+3.75,GPT_PS-0.5);m.visible=false;scene.add(m);PF_BOARDS.push({id:'gpt',pf:2*n+1+e,m,cv:null,tex:null,t:0});}});
   for(const F of ML.frames)for(const s of [-1,1])for(const pf of F.L.pf){const d=Math.sign(pf.b-pf.e),[tx,tz]=F.W(0,s*(pf.e-1.6*d)),[x,z]=F.W(PF_U,s*(pf.e+pf.b)/2);
     const m=new THREE.Mesh(geo,null);m.position.set(x,PF_Y,z);m.rotation.y=Math.atan2(F.a[0],F.a[1]);m.visible=false;scene.add(m);
-    PF_BOARDS.push({F,pf:trPlatOf(F,tx,tz),m,cv:null,tex:null,t:0});}}
+    PF_BOARDS.push({id:F.S.id,pf:trPlatOf(F,tx,tz),m,cv:null,tex:null,t:0});}}
 // (the trains using a platform in turn: one standing there first, then by when each gets in, or leaves if it starts here;
 // a train that ended its trip here and stands waiting shows as its next trip)
 const pfKey=e=>e.on?-1e9:e.ta!==null?e.ta:e.td;
@@ -497,7 +506,7 @@ function pfWhat(e){return e.td===null?'arr. from '+e.from+' (terminates)':e.dest
 function updatePlatformBoards(now,wall){const cx=camera.position.x,cz=camera.position.z,T=performance.now()/1000;
   for(const B of PF_BOARDS){B.m.visible=Math.abs(B.m.position.x-cx)<160&&Math.abs(B.m.position.z-cz)<160;if(!B.m.visible||T<B.t)continue;B.t=T+1;
     if(!B.cv){B.cv=document.createElement('canvas');B.cv.width=512;B.cv.height=168;B.tex=new THREE.CanvasTexture(B.cv);B.m.material=new THREE.MeshBasicMaterial({map:B.tex});}
-    const c=B.cv.getContext('2d'),d=trCalls(B.F.S.id,now,wall).filter(x=>x.pf===B.pf&&!(x.on&&x.td===null)).sort((a,b)=>pfKey(a)-pfKey(b)),n=d[0];
+    const c=B.cv.getContext('2d'),d=trCalls(B.id,now,wall).filter(x=>x.pf===B.pf&&!(x.on&&x.td===null)).sort((a,b)=>pfKey(a)-pfKey(b)),n=d[0];
     const fit=(txt,fs,min,y,col,bold)=>{const f=()=>(bold?'bold ':'')+fs+'px monospace';c.font=f();while(c.measureText(txt).width>488&&fs>min){fs--;c.font=f();}
       if(c.measureText(txt).width>488)txt=txt.slice(0,Math.floor(488/c.measureText('M').width)-1)+'…';c.fillStyle=col;c.fillText(txt,12,y);};
     c.fillStyle='#101114';c.fillRect(0,0,512,168);c.textBaseline='top';c.font='bold 18px monospace';c.fillStyle='#ffb21e';
