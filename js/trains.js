@@ -37,6 +37,7 @@ const TR_LINES=[
   {to:'kin',path:['gpt','pn','ash','fer','kin'],pa:4,head:960,express:true,calls:['gpt','kin'],inner:['kin']},
   {to:'lin',path:['gpt','pw','oak','sal','wha','lin'],pa:1,head:960,express:true,calls:['gpt','lin'],inner:['lin']},
   {to:'bri',path:['gpt','pe','elm','dun','bri'],pa:7,head:960,express:true,calls:['gpt','bri'],inner:['bri']},
+  {to:'kin',path:['lin','mil','kin'],head:960,express:true,calls:['lin','kin'],inner:['lin','kin']},
   {to:'wcl',path:['gpt','pw','oak','san','wcl'],pa:2,head:960},
   {to:'ept',path:['gpt','pe','bsea','ept'],pa:5,head:960},
   // cross-country (through Kingsford: Linden - Gannet Head, placed above, and Brightwater - Rookhaven)
@@ -159,9 +160,10 @@ const TR_TIMES={
   "gpt-pn-ash-fer-kin@960:294/312":[462,78],
   "gpt-pw-oak-sal-wha-lin@960:474/492":[0,72],
   "gpt-pe-elm-dun-bri@960:447/465":[552,588],
+  "lin-mil-kin@960:343/339":[888,474],
   "gpt-pw-oak-san-wcl@960:619/638":[54,108],
   "gpt-pe-bsea-ept@960:471/486":[90,72],
-  "bri-kin-hol-nwk-roo@960:842/843":[78,672]};
+  "bri-kin-hol-nwk-roo@960:842/843":[450,480]};
 function setupTrains(){
   for(const sv of TR_LINES){if(!sv.path.every(id=>ML_BUILT.has(id)))continue;const loop=sv.path[sv.path.length-1]===sv.path[0];
     if(!sv.head)sv.head=960;

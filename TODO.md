@@ -72,7 +72,8 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 - [x] Linden and Brightwater: six tracks and a station hall, like Kingsford (each in its city's colours).
 - [x] Departures boards in the station halls, a next-train display over every platform, From – To boards on the trains.
 - [x] Express trains from Pocket City to Kingsford, Linden and Brightwater (through tracks, own colours).
-- [ ] Expresses between the other cities (Kingsford – Linden, Kingsford – Brightwater); six tracks at Pocket North, East and West.
+- [x] Linden – Kingsford express (past Millbrook).
+- [ ] Six tracks at Pocket North, East and West.
 - [ ] Freight trains (a container yard or quarry), at quiet times.
 - [ ] Train sounds (rumble, horn at crossings), trains on the minimap and big map, a departures board at the terminus.
 - [ ] **Fill the empty spaces beside the curves** where lines turn in a city or town (the west and east lines in
