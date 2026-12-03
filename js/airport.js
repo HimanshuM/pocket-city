@@ -41,7 +41,7 @@ const airGlassMat=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,
 // is (x, z) under the terminal's roof, in a pier or a jet bridge? (no rain drawn there)
 function airIndoor(x,z){const u=x-AIR_X,v=z-AIR_Z,av=Math.abs(v);return u>200&&u<320&&av<120||u>320&&u<644&&Math.abs(av-90)<(u>620?13:21)||REG_AIR.some(A=>{const [tx,tz]=A.TI(x,z);return tx>884&&tx<934&&tz>4166&&tz<4234;});}
 // a regional airport's big buildings (template coordinates), for the skyline
-const REG_BIG=[[881,4163,937,4237,9.2],[852,4112,868,4128,6.4],[857,4117,863,4123,24.4]];
+const REG_BIG=[[881,4163,937,4237,9.2],[852,4062,868,4078,6.4],[857,4067,863,4073,24.4]];
 // the big buildings as plain boxes [u0, v0, u1, v1, height], for the distant skyline (js/skyline.js)
 const AIR_BIG=[[190,-128,326,128,19.6],[320,-98,620,-82,12],[320,82,620,98,12],[620,-104,645,-76,12.3],[620,76,645,104,12.3],[30,-190,130,-62,14],
   [1060,-100,1380,-40,16.6],[1060,40,1180,110,26],[1240,40,1400,110,26],[1525,-30,1565,10,8.7],[1538,-17,1552,-3,53.3],[1544.7,-10.3,1545.3,-9.7,62]];
@@ -421,7 +421,7 @@ function airportBlock(k){
      south, in over the sea, and take off heading south too), a parallel taxiway, a small apron with two stands where
      you walk out to the plane and up its airstairs, a terminal under a gable roof, a little control tower, two car
      parks; in the city's colours (Port Amber: plaster and terracotta) */
-  const RX=600,RZ0=3720,RZ1=5080,TXX=700,ST=[4180,4220],PLS=A.wall,TERRA=A.roof,ACC=A.acc;
+  const RX=600,RZ0=3720,RZ1=5080,TXX=700,ST=TST,PLS=A.wall,TERRA=A.roof,ACC=A.acc;
   pave(RX-30,RZ0,RX+30,RZ1,RW,RWM);
   for(const s of [-1,1])paint(RX+s*22-0.45,RZ0,RX+s*22+0.45,RZ1);
   for(let z=RZ0+110;z<RZ1-130;z+=50)paint(RX-0.45,z,RX+0.45,z+30);
@@ -436,11 +436,11 @@ function airportBlock(k){
   // the taxiway beside it, joined to the runway at both ends and at the exit (4780); blue edge lights
   pave(TXX-11.5,3748.5,TXX+11.5,5071.5,TW,TWM);paint(TXX-0.25,3760,TXX+0.25,5060,YEL);
   for(const z of [3760,4780,5060]){pave(RX+30,z-11.5,TXX-11.5,z+11.5,TW,TWM);paint(RX+30,z-0.25,TXX,z+0.25,YEL);}
-  for(let z=3790;z<5040;z+=30){if([3760,4780,5060].every(c=>Math.abs(z-c)>16))light(TXX-12.5,z,0x3f7fff,0.25,0.26,1);if(z<4120||z>4280)light(TXX+12.5,z,0x3f7fff,0.25,0.26,1);}
+  for(let z=3790;z<5040;z+=30){if([3760,4780,5060].every(c=>Math.abs(z-c)>16))light(TXX-12.5,z,0x3f7fff,0.25,0.26,1);if(z<4090||z>4310)light(TXX+12.5,z,0x3f7fff,0.25,0.26,1);}
   for(const o of [-1.8,-0.6])paint(660+o-0.15,5048.5,660+o+0.15,5071.5,YEL);for(const o of [0.6,1.8])for(let z=5048.5;z<5071;z+=2)paint(660-o-0.15,z,660-o+0.15,z+1,YEL);  // holding point
-  // the apron: two stands nose-in to the terminal, each with airstairs to the plane's front door
-  pave(TXX+11.5,4130,884,4270,CON,'#a9a7a0');
-  for(let x=TXX+31.5;x<884;x+=20)rect(x-0.06,4130,x+0.06,4270,AY.pave,AY.pave+0.012,0x9c9a93);
+  // the apron: four stands nose-in to the terminal (TST in js/flights.js), each with airstairs to the plane's front door
+  pave(TXX+11.5,4100,884,4300,CON,'#a9a7a0');
+  for(let x=TXX+31.5;x<884;x+=20)rect(x-0.06,4100,x+0.06,4300,AY.pave,AY.pave+0.012,0x9c9a93);
   ST.forEach((zc,i)=>{paint(TXX+12,zc-0.2,874,zc+0.2,YEL);paint(873.8,zc-3,874.2,zc+3,YEL);text(String(i+1),830,zc+9,1,0,1.8,1,1);
     const s0=872.2,s1=873.8,zb=zc-9.6,zt=zc-3.4;
     stairsT('z',s0,s1,zb,zt,AY.pave,3.5,0xd8dbe0);
@@ -449,11 +449,11 @@ function airportBlock(k){
         rect(x-0.04,za,x+0.04,zz,yy+0.85,yy+0.95,0xe8b830);rect(x-0.04,za,x+0.04,za+0.08,yy-0.3,yy+0.9,0xe8b830);sol(x-0.07,za,x+0.07,zz,yy+1,0);}
       rect(x-0.04,zt,x+0.04,zc-2.2,4.35,4.45,0xe8b830);sol(x-0.07,zt,x+0.07,zc-2.2,4.5,3.4);}
     for(const x of [s0,s1-0.15])rect(x,zt,x+0.15,zt+0.15,AY.pave,3.1,0x8a9098);rect(871.6,zc-3.2,874.4,zc-2.4,AY.pave,1.4,0xe8b830);});
-  // the control tower, by the apron
-  {rect(852,4112,868,4128,AY.grass,6,PLS);sol(852,4112,868,4128,6);rect(851.5,4111.5,868.5,4128.5,6,6.4,TERRA);
-   rect(857,4117,863,4123,6.4,20,PLS);sol(857,4117,863,4123,24.4);rect(855.5,4115.5,864.5,4124.5,20,20.4,PLS);under(855.5,4115.5,864.5,4124.5,20,0xd8d2c4);
-   rect(855.8,4115.8,864.2,4124.2,20.4,23.6,GLS,'GL');for(const [a,b] of [[855.8,4115.8],[864.2,4115.8],[855.8,4124.2],[864.2,4124.2]])rect(a-0.15,b-0.15,a+0.15,b+0.15,20.4,23.6,MUL);
-   rect(855,4115,865,4125,23.6,24.4,TERRA);rect(859.8,4119.8,860.2,4120.2,24.4,28,MUL);rect(859.7,4119.7,860.3,4120.3,28,28.4,0xff3030,'G');at(860,4120,(lx,lz,x,z)=>k.glows.push(x,28.2,z,2.5,1,0.15,0.1));}
+  // the control tower, north of the apron
+  {rect(852,4062,868,4078,AY.grass,6,PLS);sol(852,4062,868,4078,6);rect(851.5,4061.5,868.5,4078.5,6,6.4,TERRA);
+   rect(857,4067,863,4073,6.4,20,PLS);sol(857,4067,863,4073,24.4);rect(855.5,4065.5,864.5,4074.5,20,20.4,PLS);under(855.5,4065.5,864.5,4074.5,20,0xd8d2c4);
+   rect(855.8,4065.8,864.2,4074.2,20.4,23.6,GLS,'GL');for(const [a,b] of [[855.8,4065.8],[864.2,4065.8],[855.8,4074.2],[864.2,4074.2]])rect(a-0.15,b-0.15,a+0.15,b+0.15,20.4,23.6,MUL);
+   rect(855,4065,865,4075,23.6,24.4,TERRA);rect(859.8,4069.8,860.2,4070.2,24.4,28,MUL);rect(859.7,4069.7,860.3,4070.3,28,28.4,0xff3030,'G');at(860,4070,(lx,lz,x,z)=>k.glows.push(x,28.2,z,2.5,1,0.15,0.1));}
   // the terminal: one hall under a terracotta roof, an arcade along its front, doors to the apron. Inside: the
   // ticket desk, security, a little café, and the lounge by the gates
   indoor(()=>{const x0=884,x1=934,z0=4166,z1=4234,H=5;
@@ -470,7 +470,7 @@ function airportBlock(k){
     rect(907,4194.5,915,4195.8,AY.pave,0.85,0x8a9098);sol(907,4194.5,915,4195.8,0.9);man(907.6,4203,AY.pave,-1,0,'stand',true);man(911,4193.6,AY.pave,0,1,'stand',true);
     sign('SECURITY',906.35,4200,3.6,1,0,0.18,0.2,0xffffff,0x2f5fbf);sign('EXIT',905.65,4216,3.6,-1,0,0.18,0.2,0xffffff,0x3f9f5a);
     for(const [z,f] of [[4176,1],[4228,-1]])seatRow(888,12,z,AY.pave,f,0.4,ACC);
-    for(const [z,n] of [[4184,'GATE 1'],[4220,'GATE 2']])sign(n,x0+0.4,z,3.7,1,0,0.16,0.2,0xffffff,TERRA);
+    for(const [z,n] of [[4184,'GATES 1-2'],[4220,'GATES 3-4']])sign(n,x0+0.4,z,3.7,1,0,0.16,0.2,0xffffff,TERRA);
     rect(920,4226,930,4227.2,AY.pave,1.1,0x8a5a3a);sol(920,4226,930,4227.2,1.1);man(925,4228.4,AY.pave,0,-1,'stand',true);sign('CAFE',925,z1-0.3,3.4,0,-1,0.22,0.26,0xffffff,0x8a5a3a);
     for(const x of [916,924])for(const z of [4212,4218]){rect(x-0.6,z-0.6,x+0.6,z+0.6,AY.pave,0.75,0xf4f1ea);sol(x-0.6,z-0.6,x+0.6,z+0.6,0.75);for(const e of [-1,1])man(x+e*1.05,z,AY.pave,-e,0,'sit',false,0.5);}
     for(const [x,z] of [[930,4172],[930,4186],[912,4172]]){rect(x-0.7,z-0.7,x+0.7,z+0.7,AY.pave,0.6,0xb86a4a);sol(x-0.7,z-0.7,x+0.7,z+0.7,0.6);at(x,z,(lx,lz)=>tree(k,lx,lz,0.6));}

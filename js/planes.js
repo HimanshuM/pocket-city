@@ -165,7 +165,7 @@ function planeStep(dt){
       if(q.d>=P.len-0.05&&q.v<0.2){
         if(q.rev){q.rev=false;q.ph='taxi';if(q.shuttle)shuttlePushed(q);q.P=q.shuttle&&q.at!=='PC'?regDeparturePath(q):departurePath(G,u,q.shuttle);q.d=0;q.hold=0;}
         else if(P.end==='roll'){q.ph='roll';q.v=0;q.rd=P.rd;q.legs++;if(q.shuttle)shuttleRoll(q);else G.plane=null;}  // (lined up: off it goes, and its gate is free)
-        else{q.ph='gate';q.t=240+R0()*300;if(LANE_LOCK.get(G.lane)===q)LANE_LOCK.set(G.lane,null);if(q.shuttle)shuttleParked(q);}}}  // (parked at its gate)
+        else{q.ph='gate';q.t=240+R0()*300;if(G&&LANE_LOCK.get(G.lane)===q)LANE_LOCK.set(G.lane,null);if(q.shuttle)shuttleParked(q);}}}  // (parked at its gate)
   }
   if(PLANES.some(q=>q.gone))PLANES=PLANES.filter(q=>!q.gone);
 }

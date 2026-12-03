@@ -1,8 +1,9 @@
 /* ---------- flights: Pocket City and the regional airports ---------- */
-// Shuttles fly back and forth on routes (ROUTES) between Pocket City International, the hub, and each regional
-// airport (REG_AIR in js/airport.js: Port Amber, Kingsford, Linden, Brightwater). At Pocket City a route has two gates
+// Shuttles fly back and forth on routes (ROUTES) between every two of Pocket City International, the hub, and the
+// regional airports (REG_AIR in js/airport.js: Port Amber, Kingsford, Linden, Brightwater). At Pocket City a route has two gates
 // (jet bridges) and its shuttles use the big airport's taxiways, runways and locks like every other plane
-// (js/planes.js); at a regional airport they use its two stands (where you walk out to the airstairs), its taxiway
+// (js/planes.js); at a regional airport every route shares its two stands (where you walk out to the airstairs: a
+// shuttle takes whichever is free when it gets to the apron), its taxiway
 // (one moving at a time: A.lock) and its runway. In the air a shuttle follows a route (routePA, routePC between
 // Pocket City and Port Amber; autoRoute for the others: corners in airport coordinates, rounded off with a wide
 // radius), climbing to cruise and coming down onto the other airport's glide path (`app`), banking into the turns.
@@ -15,24 +16,38 @@
 // (u = x - AIR_X, v = z - AIR_Z, like every plane's pu, pv); a regional airport's come from its template (RP).
 const PLANE_SILL=3.5;                               // a plane's floor at its front door (the jet bridge cab's floor)
 const RP=(A,x,z)=>{const [wx,wz]=A.T(x,z);return [wx-AIR_X,wz-AIR_Z];};
-const TST=[4180,4220];                              // a regional airport's stands (template z; the plane's middle at x 859, facing the terminal)
-for(const A of REG_AIR){A.rw={d:A.D(0,1),td:RP(A,600,3970)};A.st=TST.map(z=>RP(A,859,z));A.sth=-Math.PI/2+A.dh;A.lock=null;A.stand=[null,null];}
+const TST=[4140,4180,4220,4260];                    // a regional airport's stands (template z; the plane's middle at x 859, facing the terminal)
+const STAND_PREF=[1,2,0,3];                         // (the ones by the gate doors first)
+for(const A of REG_AIR){A.rw={d:A.D(0,1),td:RP(A,600,3970)};A.st=TST.map(z=>RP(A,859,z));A.sth=-Math.PI/2+A.dh;A.lock=null;A.stand=TST.map(()=>null);}
 const PA_ST=TST.map(z=>z+1400);                     // (Port Amber's, in airport coordinates: js/airfolk.js)
 const rwOf=c=>c==='PC'?RW_PC:REG_BY_ID[c].rw;
 const cityName=c=>c==='PC'?'Pocket City':REG_BY_ID[c].city;
 // The routes. Each has its airline (al: the flight numbers' letters, air: its name, L: its livery in PLANE_LIV), its
-// timetable (a flight from each end every `slot` game minutes, on the slots `off` minutes after midnight), flight
-// numbers (no: from Pocket City no[0], no[0]+2 ... through the day, from the other end no[1] ...), Pocket City gates
-// (one for even slots, one for odd ones; the regional airport's stands 1 and 2 the same way) and how many shuttles.
+// timetable (a flight from each end every `slot` game minutes, from `a` on the slots `off` minutes after midnight,
+// from `b` on those `offB` after (default: the same)), flight numbers (no: from `a` no[0], no[0]+2 ... through the
+// day, from `b` no[1] ...), Pocket City gates (one for even slots, one for odd ones) and how many shuttles (n: as many
+// as one shuttle's round trip takes slots, routeCycle; the console says if not).
 // The island routes are spread over the hours (01:00, 02:00, 05:00 ...), so Pocket City's lanes are never busy at once:
 // Kingsford and Brightwater share pier A's outer lane (no other planes use it), Port Amber and Linden pier B's (whose
 // gates are reached straight across the apron, G.direct).
+// Between the regional airports: Bayline round the island (Kingsford, Linden, Brightwater) twice a day each way, two
+// shuttles each; Amber Wings from Port Amber once a day each way, one shuttle each (Port Amber's apron is already
+// busy with the Pocket City flights every 3 hours: only one plane moves on an apron at a time, A.lock). Their times
+// (off, offB) were picked by a search over every quarter hour (using routeCycle: stands, the apron, nothing taking
+// off while a plane is landing), then tuned against a simulation of a few days. Change a route's times or add one,
+// and check it the same way: run planeStep for a few game days and look at how late each departure pushes back.
 const ROUTES=[
   {a:'PC',b:'PA',al:'AW',air:'Amber Wings',L:1,no:[101,102],slot:180,off:0,gates:['B1','B2'],n:7},
   {a:'PC',b:'KF',al:'PK',air:'Pocket Air',L:0,no:[301,302],slot:360,off:60,gates:['A1','A2'],n:4},
   {a:'PC',b:'BW',al:'PK',air:'Pocket Air',L:0,no:[501,502],slot:360,off:120,gates:['A3','A4'],n:4},
-  {a:'PC',b:'LD',al:'PK',air:'Pocket Air',L:0,no:[401,402],slot:360,off:300,gates:['B3','B4'],n:4}];
-for(const R of ROUTES)for(const g of R.gates)AIR_GATES.find(G=>G.name===g).shuttle=true;
+  {a:'PC',b:'LD',al:'PK',air:'Pocket Air',L:0,no:[401,402],slot:360,off:300,gates:['B3','B4'],n:4},
+  {a:'PA',b:'KF',al:'AW',air:'Amber Wings',L:1,no:[711,712],slot:1440,off:255,offB:1080,n:1},
+  {a:'PA',b:'LD',al:'AW',air:'Amber Wings',L:1,no:[721,722],slot:1440,off:1020,offB:345,n:1},
+  {a:'PA',b:'BW',al:'AW',air:'Amber Wings',L:1,no:[731,732],slot:1440,off:120,offB:930,n:1},
+  {a:'KF',b:'LD',al:'BL',air:'Bayline',L:2,no:[811,812],slot:720,off:210,offB:150,n:2},
+  {a:'KF',b:'BW',al:'BL',air:'Bayline',L:2,no:[821,822],slot:720,off:690,offB:690,n:2},
+  {a:'LD',b:'BW',al:'BL',air:'Bayline',L:2,no:[831,832],slot:720,off:480,offB:525,n:2}];
+for(const R of ROUTES)for(const g of R.gates||[])AIR_GATES.find(G=>G.name===g).shuttle=true;
 const oth=(R,c)=>c===R.a?R.b:R.a;
 const routeOf=(a,b)=>ROUTES.find(R=>R.a===a&&R.b===b||R.a===b&&R.b===a);
 const destsFrom=at=>ROUTES.filter(R=>R.a===at||R.b===at).map(R=>oth(R,at));
@@ -45,13 +60,23 @@ const TURN=45,TURN_MIN=25;  // (a turn-round as planned, and the quickest one wh
 // roughly how long: pushback to take-off, touchdown to parked
 const TAXI_OUT=c=>c==='PC'?230:190,TAXI_IN=c=>c==='PC'?100:90;
 let FCLK=0,FLAST=0;
-const slotK=(R,dep)=>{const m=1440/R.slot;return ((Math.round((dep-R.off)/R.slot)%m)+m)%m;};
-const flightNo=(R,at,dep)=>R.al+(R.no[at===R.a?0:1]+2*slotK(R,dep));
-const gateFor=(R,at,dep)=>at==='PC'?'gate '+R.gates[slotK(R,dep)%2]:'gate '+(1+slotK(R,dep)%2);
+const offAt=(R,at)=>at===R.b&&R.offB!==undefined?R.offB:R.off;
+const slotAfter=(R,at,t)=>Math.ceil((t-offAt(R,at))/R.slot)*R.slot+offAt(R,at);
+const slotK=(R,dep,at)=>{const m=1440/R.slot;return ((Math.round((dep-offAt(R,at))/R.slot)%m)+m)%m;};
+const flightNo=(R,at,dep)=>R.al+(R.no[at===R.a?0:1]+2*slotK(R,dep,at));
+// the gate: at Pocket City the route's own, by the slot; at a regional airport the stand it's parked on ('gate -'
+// until it's there)
+const gateOf=q=>{const at=q.dest;return at==='PC'?'gate '+q.rt.gates[slotK(q.rt,q.dep,at)%2]:'gate '+(q.ph==='gate'&&q.at===at?q.S+1:'-');};
+const gateTxt=g=>g==='gate -'?'the gate shown when it lands':g;
 const flightName=q=>q.ph==='gate'?flightNo(q.rt,q.at,q.dep):q.fno;
 const gateName=(q,at)=>(at||q.at)==='PC'?'gate '+q.G.name:'gate '+(q.S+1);
 // the first departure from `at` at or after t that no other shuttle on route R has
-function nextSlot(R,at,t,q){let s=Math.ceil((t-R.off)/R.slot)*R.slot+R.off;while(PLANES.some(o=>o!==q&&o.shuttle&&o.rt===R&&o.dest===at&&o.dep===s))s+=R.slot;return s;}
+function nextSlot(R,at,t,q){let s=slotAfter(R,at,t);while(PLANES.some(o=>o!==q&&o.shuttle&&o.rt===R&&o.dest===at&&o.dep===s))s+=R.slot;return s;}
+// one shuttle's round trip as planned, from its departure from `a` at `off`: [{from, dep, to, arr (parked)}] both
+// ways, and how long until it leaves `a` again (C: R.n slots, if R.n is right)
+function routeCycle(R){const ev=[],o=offAt(R,R.a);let t=o,at=R.a;
+  for(let i=0;i<2;i++){const to=oth(R,at),arr=t+TAXI_OUT(at)+R.leg[to];ev.push({from:at,dep:t,to,arr});t=slotAfter(R,to,arr+TURN);at=to;}
+  return {ev,C:t-o};}
 // when a shuttle should be parked at q.dest (roughly), and when it touches down at Pocket City (seconds from now, or
 // a long way off): random arrivals keep clear of it
 function shuttleEta(q){
@@ -63,32 +88,52 @@ function shuttleEta(q){
 const shuttleTd=q=>!q.shuttle||q.dest!=='PC'?1e9:q.ph==='fly'?(q.R.len-q.d)/80+q.R.axEnd/69:q.ph==='app'?q.ax/69:1e9;
 // when it'll actually go, and whether that's late
 const shuttleGo=q=>q.ph==='gate'?q.go:Math.max(q.dep,shuttleEta(q)+TURN_MIN);
-function shuttleGateFor(q){const k=slotK(q.rt,q.dep)%2;q.S=k;q.G=AIR_GATES.find(g=>g.name===q.rt.gates[k]);}
-// at the start, on each route: shuttles at the gates at both ends (the next departures); Port Amber's, with seven,
-// also has one landing at each end and one further out
+// a free stand at a regional airport (or -1)
+const freeStand=(A,q)=>STAND_PREF.find(k=>A.stand[k]===null||A.stand[k]===q)??-1;
+// its gate at Pocket City (by the slot), or a stand to aim for at a regional airport (it takes the free one when it
+// gets there: regArrivalPath)
+function shuttleGateFor(q){const R=q.rt,A=REG_BY_ID[q.dest];
+  if(A){q.G=null;q.S=freeStand(A,q);if(q.S<0)q.S=STAND_PREF[0];}else{const k=slotK(R,q.dep,'PC')%2;q.S=k;q.G=AIR_GATES.find(g=>g.name===R.gates[k]);}}
+// at the start: every shuttle where its timetable says it is now (routeCycle; shuttle i of a route is i slots after
+// the first): parked at a gate or stand, in the air, or on the approach
 function initShuttles(){
   FCLK=FLAST=sailNow();let sid=0;
-  for(const R of ROUTES){const s0=Math.ceil((FCLK+60-R.off)/R.slot)*R.slot+R.off;
-    const park=(at,dep)=>{const k=slotK(R,dep)%2,G=AIR_GATES.find(g=>g.name===R.gates[k]),A=REG_BY_ID[at];
-      const q=at==='PC'?newPlane(R.L,'gate',G.u,G.cv,G.h):newPlane(R.L,'gate',...A.st[k],A.sth);
-      Object.assign(q,{shuttle:true,rt:R,sid:sid++,at,dest:at,dep,go:dep,G,S:k});if(at==='PC')G.plane=q;else A.stand[k]=q;};
-    park('PC',s0);park('PC',s0+R.slot);park(R.b,s0);park(R.b,s0+R.slot);
-    if(R.n<7)continue;
-    for(const [to,x] of [['PC',3800],[R.b,3800],['PC',9000]]){const rw=rwOf(to);
-      const q=newPlane(R.L,'app',rw.td[0]-rw.d[0]*x,rw.td[1]-rw.d[1]*x,Math.atan2(-rw.d[0],-rw.d[1]));
-      Object.assign(q,{shuttle:true,rt:R,sid:sid++,at:null,dest:to,rw,ax:x,v:PLN.app,y:x*PLN.glide,pitch:0.05,gear:true,fno:flightNo(R,oth(R,to),s0-2*R.slot)});
-      q.dep=nextSlot(R,to,FCLK+x/69+TAXI_IN(to)+TURN,q);q.eta=FCLK;shuttleGateFor(q);}}}
+  const park=(q,at,dep)=>{const A=REG_BY_ID[at];let k=0,G=null;
+    if(A){k=freeStand(A,q);if(k<0)return false;}else{k=slotK(q.rt,dep,at)%2;G=AIR_GATES.find(g=>g.name===q.rt.gates[k]);if(G.plane)return false;}
+    Object.assign(q,{ph:'gate',at,dest:at,dep,go:dep,G,S:k,y:0,v:0,gear:true});
+    if(A){[q.pu,q.pv]=A.st[k];q.h=A.sth;A.stand[k]=q;}else{q.pu=G.u;q.pv=G.cv;q.h=G.h;G.plane=q;}return true;};
+  // between two airports: e game minutes after leaving `from` (taxiing out: just lifted off; then along the route in
+  // the air, down the glide path, or already in and parked)
+  const travel=(q,from,dep,to,next)=>{const R=q.rt,A=REG_BY_ID[from],e=FCLK-dep;
+    Object.assign(q,{at:null,dest:to,dep:next,eta:FCLK,fno:flightNo(R,from,dep),rd:A?A.rw.d:[-1,0],y:15,v:86,gear:false});
+    if(A)[q.pu,q.pv]=RP(A,600,4430);else{q.pu=900;q.pv=-400;}
+    startFlight(q);const air=q.R.len/84,x=Math.max(0,e-TAXI_OUT(from)-30);
+    if(x<air){q.d=x*84;[q.pu,q.pv,q.h]=planePathAt(q.R,q.d);q.y=flyAlt(q,q.d);q.gear=q.d>q.R.len-3000;}
+    else{const ax=q.R.axEnd-(x-air)*69;
+      if(ax<300&&park(q,to,next))return;
+      const rw=rwOf(to),d=Math.max(ax,600);
+      Object.assign(q,{ph:'app',rw,ax:d,v:PLN.app,y:d*PLN.glide,pitch:0.05,gear:true,pu:rw.td[0]-rw.d[0]*d,pv:rw.td[1]-rw.d[1]*d,h:Math.atan2(-rw.d[0],-rw.d[1])});}
+    shuttleGateFor(q);};
+  for(const R of ROUTES){const {ev,C}=routeCycle(R),o=offAt(R,R.a),[e0,e1]=ev;
+    if(C!==R.n*R.slot)console.warn('flights: '+R.a+'-'+R.b+' needs '+C/R.slot+' shuttles, has '+R.n);
+    for(let i=0;i<R.n;i++){const ph=((FCLK-o-i*R.slot)%C+C)%C,base=FCLK-ph;  // (how far into its round trip; when it began)
+      const q=newPlane(R.L,'gate',0,0,0);Object.assign(q,{shuttle:true,rt:R,sid:sid++});
+      if(ph<e0.arr-o)travel(q,e0.from,base,e0.to,base+e1.dep-o);
+      else if(ph<e1.dep-o){if(!park(q,e0.to,base+e1.dep-o))travel(q,e0.from,FCLK-TAXI_OUT(e0.from)-30-q.rt.leg[e0.to],e0.to,base+e1.dep-o);}
+      else if(ph<e1.arr-o)travel(q,e1.from,base+e1.dep-o,e1.to,base+C);
+      else if(!park(q,R.a,base+C))travel(q,e1.from,FCLK-TAXI_OUT(e1.from)-30-q.rt.leg[e1.to],R.a,base+C);}}}
 
 /* on the ground at a regional airport (in its template's coordinates, turned to suit: RP) */
 // One runway, used one way: planes land heading "south" and take off that way too. Arrivals leave at the exit
 // (z 4780) and come "north" up the south half of the taxiway; departures go north up its north half to the runway's
 // north end, so the two never meet on it. Only the apron is shared (A.lock), and the stands (A.stand).
 // landing: the rollout, off at the exit, up the taxiway, holding before the apron (letting a shuttle that's about to
-// leave go first), onto the stand
+// leave go first) until a stand is free, onto it (the path's the same up to the hold whichever stand, so it's simply
+// swapped for the one to the stand it gets)
 function regArrivalPath(q){const A=REG_BY_ID[q.dest],T=(x,z)=>RP(A,x,z),sz=TST[q.S],P=planePath([T(600,3970),T(600,4780),T(700,4780),T(700,sz),T(859,sz)]);
   P.fastEnd=planePathNear(P,...T(600,4720));P.end='gate';
-  P.holds=[{d:planePathNear(P,...T(700,4320)),ok:o=>(A.lock===o||A.lock===null&&!PLANES.some(w=>w.shuttle&&w.ph==='gate'&&w.at===A.id&&w.dest===A.id&&w.go-FCLK<40))&&(A.stand[o.S]===null||A.stand[o.S]===o),
-    pass:o=>{A.lock=o;A.stand[o.S]=o;}}];return P;}
+  P.holds=[{d:planePathNear(P,...T(700,4320)),ok:o=>(A.lock===o||A.lock===null&&!PLANES.some(w=>w.shuttle&&w.ph==='gate'&&w.at===A.id&&w.dest===A.id&&w.go-FCLK<40))&&freeStand(A,o)>=0,
+    pass:o=>{A.lock=o;const k=freeStand(A,o);if(k!==o.S){o.S=k;o.P=regArrivalPath(o);}A.stand[k]=o;}}];return P;}
 // pushed back off the stand, tail swinging "south", so it ends up facing north
 const regPushPath=q=>{const A=REG_BY_ID[q.at],sz=TST[q.S];return planePath([RP(A,859,sz),RP(A,805,sz),RP(A,805,sz+30)],18);};
 // then across the apron onto the taxiway (letting go of the apron), up to the runway's north end and onto it facing
@@ -105,7 +150,9 @@ function shuttleGate(q,dt){q.t=q.go-FCLK;if(q.t>0)return;
   const P=player.plane;if(P&&P.q===q&&P.done)leavePlane('The crew saw you off the plane: a ticket is good for one flight');  // (still aboard after arriving)
   const f=player.flight;if(f&&f.q===q.id&&f.dep===q.dep&&!(P&&P.q===q)){player.flight=null;toast('Flight '+f.fno+' to '+cityName(f.to)+' has left without you');}
   q.fno=flightNo(q.rt,q.at,q.dep);q.dest=oth(q.rt,q.at);
-  q.eta=FCLK+TAXI_OUT(q.at)+q.rt.leg[q.dest];q.dep=nextSlot(q.rt,q.dest,q.eta+TURN,q);
+  // (a route's only shuttle keeps to its timetable even when it's late, leaving late too rather than standing a
+  // whole day; with several, a late one takes the next slot it can make)
+  const run=TAXI_OUT(q.at)+q.rt.leg[q.dest];q.eta=FCLK+run;q.dep=nextSlot(q.rt,q.dest,(q.rt.n>1?FCLK:q.dep)+run+TURN,q);
   q.ph='push';q.d=0;q.v=0;q.rev=true;q.hold=0;
   if(A){A.lock=q;q.P=regPushPath(q);}else{LANE_LOCK.set(q.G.lane,q);q.P=pushPath(q.G);}}
 // off its stand: the gate is free for the next one
@@ -131,14 +178,16 @@ function autoRoute(q){const rw=rwOf(q.dest),d=rw.d,ax=q.dest==='PC'?2500:3850,F=
   if(cosTo(p,o,B)<-0.2)pts.push(side(p,o,B,2500));
   const p0=pts[pts.length-1],w=[B[0]-p0[0],B[1]-p0[1]];if((w[0]*d[0]+w[1]*d[1])/(Math.hypot(...w)||1)<-0.2)pts.push(side(B,d,p0,1500));
   pts.push(B,F);return Object.assign(planePath(pts,700),{axEnd:ax});}
+// the way in the air: Pocket City - Port Amber by hand, the rest automatic
+const flightRoute=q=>q.rt.a==='PC'&&q.rt.b==='PA'?(q.dest==='PA'?routePA(q):routePC(q)):autoRoute(q);
 // take-off to parked on route R, flying to `to` (R.leg): the take-off run, the route in the air (from where planes
 // usually lift off), the approach and taxiing in (at Pocket City, up the spine to lane A, longer)
 function legTime(R,to){const fr=oth(R,to),A=REG_BY_ID[fr],q={pu:0,pv:0,rd:A?A.rw.d:[-1,0],dest:to,rt:R};
   if(A)[q.pu,q.pv]=RP(A,600,4430);else{q.pu=900;q.pv=-400;}
-  const P=R.b==='PA'?(to==='PA'?routePA(q):routePC(q)):autoRoute(q);
+  const P=flightRoute(q);
   return 30+P.len/84+P.axEnd/69+(to==='PC'?(AIR_GATES.find(G=>G.name===R.gates[0]).direct?150:200):90);}
 for(const R of ROUTES)R.leg={[R.a]:legTime(R,R.a),[R.b]:legTime(R,R.b)};
-function startFlight(q){q.ph='fly';q.R=q.rt.b==='PA'?(q.dest==='PA'?routePA(q):routePC(q)):autoRoute(q);q.d=0;q.y0=q.y;q.R.yEnd=q.R.axEnd*PLN.glide;}
+function startFlight(q){q.ph='fly';q.R=flightRoute(q);q.d=0;q.y0=q.y;q.R.yEnd=q.R.axEnd*PLN.glide;}
 // height along the route: climbing, cruising at 320 m, then down to meet the glide path where the route ends
 const flyAlt=(q,s)=>Math.min(q.y0+s*PLN.climb,320,q.R.yEnd+(q.R.len-s)*0.055);
 function flyStep(q,dt){const R=q.R,L=R.len,tv=q.d>L-1800?PLN.app:86;
@@ -193,8 +242,8 @@ function togglePlaneView(){const P=player.plane;if(!P)return;P.view=P.view==='in
 function boardablePlane(){const p=player;if(p.car||p.plane||p.ship||p.bus||p.wheel||p.inside||p.deck)return null;
   for(const G of AIR_GATES)if(G.shuttle){const x=AIR_X+G.u-G.d*4.45,z=AIR_Z+G.cv-G.d*14;
     if(Math.hypot(p.x-x,p.z-z)<2.6&&Math.abs(p.y-PLANE_SILL)<1)return {q:PLANES.find(q=>q.shuttle&&q.G===G&&q.ph==='gate'&&q.at==='PC')||null,at:'PC',gate:G.name};}
-  for(const A of REG_AIR){const [tx,tz]=A.TI(p.x,p.z);if(Math.abs(tx-873)>20||Math.abs(tz-4200)>40)continue;
-    for(let i=0;i<2;i++){const z=TST[i];
+  for(const A of REG_AIR){const [tx,tz]=A.TI(p.x,p.z);if(Math.abs(tx-873)>20||Math.abs(tz-4200)>80)continue;
+    for(let i=0;i<TST.length;i++){const z=TST[i];
       if(Math.hypot(tx-873,tz-(z-10.4))<2.2&&p.y<1||Math.hypot(tx-873,tz-(z-2.8))<1.6&&Math.abs(p.y-PLANE_SILL)<1)
         return {q:PLANES.find(q=>q.shuttle&&q.S===i&&q.ph==='gate'&&q.at===A.id)||null,at:A.id,gate:String(i+1)};}}
   return null;}
@@ -219,20 +268,28 @@ function nearCheckIn(){const p=player;if(p.car||p.plane||p.inside||p.deck||p.y>1
   if(u>211&&u<249&&[-90,-55,55,90].some(iv=>Math.abs(Math.abs(v-iv)-3.8)<1.2))return 'PC';
   for(const A of REG_AIR){const [tx,tz]=A.TI(p.x,p.z);if(Math.abs(tx-921)<5.5&&Math.abs(tz-4172.6)<1.3)return A.id;}
   return null;}
-// the next flight from `at` to `to` you can still make (the earliest departure of a shuttle parked there or on its way there)
-function nextFlight(at,to){let best=null;
-  for(const q of PLANES)if(q.shuttle&&q.dest===at&&oth(q.rt,at)===to&&!(q.ph==='gate'&&q.at!==at)){const go=shuttleGo(q);
-    if(go-FCLK<(at==='PC'?40:20))continue;
-    if(!best||q.dep<best.q.dep)best={q,go,fno:flightNo(q.rt,at,q.dep),gate:gateFor(q.rt,at,q.dep)};}
-  return best;}
+// the next departures from `at`: every shuttle parked there or on its way there {q, dep, go (when it'll really go)};
+// and a route's only shuttle while it's at the other end (or on its way there): when its timetable has it leave `at`
+// next (the same time it'll be given when it heads this way: shuttleGate), so its flight can be sold already
+function nextDeps(at){const o=[];
+  for(const q of PLANES){if(!q.shuttle)continue;const R=q.rt;
+    if(q.dest===at&&!(q.ph==='gate'&&q.at!==at))o.push({q,dep:q.dep,go:shuttleGo(q)});
+    else if(R.n===1&&(R.a===at||R.b===at)){const fr=oth(R,at),run=TAXI_OUT(fr)+R.leg[at],dep=slotAfter(R,at,q.dep+run+TURN);
+      o.push({q,dep,go:Math.max(dep,shuttleGo(q)+run+TURN_MIN),pred:true});}}
+  return o.sort((a,b)=>a.dep-b.dep);}
+// the next flight from `at` to `to` you can still make
+function nextFlight(at,to){
+  for(const d of nextDeps(at)){const q=d.q;if(oth(q.rt,at)!==to||d.go-FCLK<(at==='PC'?40:20))continue;
+    return {q,go:d.go,dep:d.dep,fno:flightNo(q.rt,at,d.dep),gate:d.pred?gateTxt('gate -'):gateTxt(gateOf(q))};}
+  return null;}
 // with more than one place to fly to, E opens the menu instead
 function buyFlight(at,to){const ds=destsFrom(at);if(!to){if(ds.length>1){showTickets(at);return;}to=ds[0];}
   const f=nextFlight(at,to);if(!f){toast('No more flights to '+cityName(to)+' right now, sorry: check the departures board');return;}const q=f.q;
-  if(player.flight&&player.flight.q===q.id&&player.flight.dep===q.dep){toast('You already have a ticket for flight '+f.fno);return;}
-  player.flight={q:q.id,dep:q.dep,fno:f.fno,to,from:at};carThud(0.03);
-  const late=f.go>q.dep+1?' (delayed, about '+clockStr(f.go)+')':'',every=q.rt.slot/60;
-  toast('One ticket to '+cityName(to)+' · flight '+f.fno+' at '+clockStr(q.dep)+late+' from '+f.gate+' · '
-    +(q.ph==='gate'?'boarding now':'boarding when the plane gets in')+' · flights leave every '+every+' hours');}
+  if(player.flight&&player.flight.q===q.id&&player.flight.dep===f.dep){toast('You already have a ticket for flight '+f.fno);return;}
+  player.flight={q:q.id,dep:f.dep,fno:f.fno,to,from:at};carThud(0.03);
+  const late=f.go>f.dep+1?' (delayed, about '+clockStr(f.go)+')':'',every=q.rt.slot/60;
+  toast('One ticket to '+cityName(to)+' · flight '+f.fno+' at '+clockStr(f.dep)+late+' from '+f.gate+' · '
+    +(q.ph==='gate'&&q.dep===f.dep?'boarding now':'boarding when the plane gets in')+' · '+(every>=24?'one flight a day':'flights leave every '+every+' hours'));}
 // the menu: one row per destination with its next flight; a click, or keys 1-4, buys; Esc or E closes it
 let TK_AT=null;
 const ticketsOpen=()=>TK_AT!==null;
@@ -241,8 +298,8 @@ function showTickets(at){TK_AT=at;$('tickets').classList.toggle('hidden',at===nu
   $('tkNote').textContent='Flights from '+cityName(at)+'. Pick where you want to go: your ticket is for the next flight there.';
   const rows=$('tkRows');rows.innerHTML='';
   destsFrom(at).forEach((to,i)=>{const f=nextFlight(at,to),R=routeOf(at,to),b=document.createElement('button');b.className='tkrow';b.disabled=!f;
-    const late=f&&f.go>f.q.dep+1?' · delayed, about '+clockStr(f.go):'';
-    b.innerHTML='<span class="tkn">'+(i+1)+'</span><span><b>'+cityName(to)+'</b><small>'+(f?R.air+' '+f.fno+' · '+clockStr(f.q.dep)+late+' · '+f.gate:'No more flights right now')+'</small></span><span class="tkt">every '+R.slot/60+' h</span>';
+    const late=f&&f.go>f.dep+1?' · delayed, about '+clockStr(f.go):'';
+    b.innerHTML='<span class="tkn">'+(i+1)+'</span><span><b>'+cityName(to)+'</b><small>'+(f?R.air+' '+f.fno+' · '+clockStr(f.dep)+late+' · '+f.gate:'No more flights right now')+'</small></span><span class="tkt">'+(R.slot>=1440?'daily':'every '+R.slot/60+' h')+'</span>';
     b.addEventListener('click',()=>{showTickets(null);buyFlight(at,to);});rows.appendChild(b);});}
 $('tkClose').addEventListener('click',()=>showTickets(null));
 // keys while it's open (js/input.js): true if it took the key
@@ -253,13 +310,13 @@ function ticketKey(e){if(!ticketsOpen())return false;
 // the hint by a desk
 function checkInHint(at,tap){const ds=destsFrom(at);
   if(ds.length>1)return tap+' to buy a ticket: flights to '+ds.map(cityName).join(', ');
-  const f=nextFlight(at,ds[0]);return f?tap+' to buy a ticket to '+cityName(ds[0])+' (flight '+f.fno+' at '+clockStr(f.q.dep)+', '+f.gate+')':'No more flights today';}
+  const f=nextFlight(at,ds[0]);return f?tap+' to buy a ticket to '+cityName(ds[0])+' (flight '+f.fno+' at '+clockStr(f.dep)+', '+f.gate+')':'No more flights today';}
 // the HUD's words for it
 function flightMode(){const P=player.plane,q=P.q,st=q.ph==='gate'?(P.done?'arrived at '+gateName(q):'boarding · departs '+clockStr(q.go)+(q.go>q.dep+1?' (delayed)':''))
     :q.ph==='push'?'pushing back':q.ph==='taxi'?(q.P.end==='gate'?'taxiing to '+gateName(q,q.dest):'taxiing to the runway'):q.ph==='roll'?'taking off':q.ph==='app'?'landing':'in the air';
   return 'Flight '+P.fno+' · to '+cityName(P.to)+' · '+st;}
 const flightTicket=()=>{const f=player.flight;if(!f)return '';const q=PLANES.find(o=>o.id===f.q),go=q&&q.dep===f.dep?shuttleGo(q):f.dep;
-  return ' · ticket: flight '+f.fno+' to '+cityName(f.to)+' at '+clockStr(f.dep)+(go>f.dep+1?' (delayed, '+clockStr(go)+')':'')+', '+gateFor(routeOf(f.from,f.to),f.from,f.dep);};
+  return ' · ticket: flight '+f.fno+' to '+cityName(f.to)+' at '+clockStr(f.dep)+(go>f.dep+1?' (delayed, '+clockStr(go)+')':'')+(q&&q.dep===f.dep?', '+gateTxt(gateOf(q)):'');};
 
 /* departures boards (a canvas, redrawn every couple of seconds while you're near): the shuttles, and a few more */
 const BOARDS=[];
@@ -275,9 +332,8 @@ const MORE=[['PC','FARHOLM','A7',35,'PA'],['PC','SALT BAY','B6',95,'BL'],['PC','
 function updateFlightBoards(){const now=FCLK;
   for(const B of BOARDS){const d=Math.hypot(camera.position.x-B.m.position.x,camera.position.z-B.m.position.z);B.m.visible=d<350;if(!B.m.visible||performance.now()/1000<B.t)continue;B.t=performance.now()/1000+2;
     const c=B.cv.getContext('2d'),W=B.cv.width,H=B.cv.height,at=B.at;
-    const sh=PLANES.filter(q=>q.shuttle&&q.dest===at&&!(q.ph==='gate'&&q.at!==at)).sort((a,b)=>a.dep-b.dep).slice(0,at==='PC'?5:3);
-    const rows=sh.map(q=>{const go=shuttleGo(q),late=go>q.dep+1;
-      return [q.dep,flightNo(q.rt,at,q.dep),cityName(oth(q.rt,at)).toUpperCase(),gateFor(q.rt,at,q.dep).split(' ')[1],q.ph==='gate'?(q.t>12?'BOARDING':'CLOSED'):late?'EXP '+clockStr(go):'ON TIME'];});
+    const rows=nextDeps(at).slice(0,5).map(({q,dep,go,pred})=>{const late=go>dep+1;
+      return [dep,flightNo(q.rt,at,dep),cityName(oth(q.rt,at)).toUpperCase(),pred?'-':gateOf(q).split(' ')[1],!pred&&q.ph==='gate'?(q.t>12?'BOARDING':'CLOSED'):late?'EXP '+clockStr(go):'ON TIME'];});
     const more=MORE.filter(m=>m[0]===at).map(([,dest,g,t0,al],i)=>{const t=t0+Math.ceil((now+5-t0)/360)*360;return [t,al+(210+i*23+Math.round(t0/90)),dest,g,''];});
     more.sort((a,b)=>a[0]-b[0]);rows.push(...more.slice(0,6-rows.length));
     rows.sort((a,b)=>a[0]-b[0]);

@@ -208,6 +208,7 @@ function* pcWander(p){const W=FOLK.W,dv=p.door;
 // apron, up the stairs
 const paShuttle=()=>{const at=FOLK.site;let b=null;for(const q of PLANES)if(q.shuttle&&q.dest===at&&!(q.ph==='gate'&&q.at!==at)&&(!b||q.dep<b.dep))b=q;return b;};
 const paBoarding=(q,m=30)=>!!q&&q.ph==='gate'&&q.at===FOLK.site&&q.dest===FOLK.site&&q.t>m&&q.t<140;
+const paDoor=k=>'O'+(k<2?1:2);  // (the gate door nearer stand k)
 const paStairs=(k,P)=>{const zc=TST[k];return [P(882,zc-8,AY.pave),P(873,zc-11.5,AY.pave),P(873,zc-9.6,AY.pave),P(873,zc-3.4,3.5),P(873,zc-2.6,3.5)];};
 function* paDepart(p,start){const W=FOLK.W,P=W.P;
   if(start==='kerb'){yield {walk:[fNode('out')]};p.node=W.G.id.out;yield* fGo(p,'L0');
@@ -221,9 +222,9 @@ function* paDepart(p,start){const W=FOLK.W,P=W.P;
     if(paBoarding(q))yield {wait:R0()*10,h,pose};
     if(seat){yield {walk:seat.via.slice().reverse().concat([fNode(seat.node)])};seat.who=null;p.spot=null;p.node=W.G.id[seat.node];}
     else{yield {walk:[fNode('A0')]};p.node=W.G.id.A0;}
-    if(paBoarding(q,15)){yield* fGo(p,'O'+(q.S+1));if(paBoarding(q,4)){yield {walk:paStairs(q.S,P)};return;}yield* fGo(p,'A0');}}}
+    if(paBoarding(q,15)){yield* fGo(p,paDoor(q.S));if(paBoarding(q,4)){yield {walk:paStairs(q.S,P)};return;}yield* fGo(p,'A0');}}}
 function* paArrive(p,k){const W=FOLK.W,P=W.P,st=paStairs(k,P).reverse();
-  [p.x,p.z,p.y]=st[0];yield {walk:st.slice(1).concat([fNode('O'+(k+1))])};p.node=W.G.id['O'+(k+1)];
+  [p.x,p.z,p.y]=st[0];yield {walk:st.slice(1).concat([fNode(paDoor(k))])};p.node=W.G.id[paDoor(k)];
   yield* fGo(p,'out');yield {walk:[P(950,4186+R0()*28,0.36)]};}
 function* paWander(p){const W=FOLK.W,P=W.P;yield {walk:[fNode('out')]};p.node=W.G.id.out;
   yield* fSpot(p,'cafe',2+R0()*5);yield* fGo(p,'out');yield {walk:[P(950,4186+R0()*28,0.36)]};}
