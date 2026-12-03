@@ -3,7 +3,8 @@
 // a grid city: the streets running east-west are numbered by how many blocks north or south of the middle they are
 // (1 North, 2 North, ..., 1 South, ...), the ones running north-south east or west of it (1 East, ..., 1 West), and
 // the two through the middle have the city's own names (CITY_ST). A junction is named by its two streets,
-// east-west first: "3 North & 2 East". Each city counts from its own middle: the grid junction nearest its `c`.
+// east-west first: "3 North & 2 East". A few numbered streets have names instead (CITY_NAMED), without changing
+// the others' numbers. Each city counts from its own middle: the grid junction nearest its `c`.
 // Used by the bus stops (js/bus.js), taxi destinations (js/taxi.js), the big map (js/worldmap.js) and the green
 // name signs on a lamp post at every city junction (drawStreetSigns, from makeChunk).
 const CITY_ST={  // [east-west, north-south, and the same as they're written on the signs]
@@ -12,6 +13,14 @@ const CITY_ST={  // [east-west, north-south, and the same as they're written on 
   kings:['Market Street','Kings Road','MARKET ST','KINGS RD'],
   linden:['Garden Row','Lind Avenue','GARDEN ROW','LIND AVE'],
   bright:['Sun Street','Glass Avenue','SUN ST','GLASS AVE']};
+// a few numbered streets have names instead, by their number (the others keep theirs: naming 2 North doesn't move 3 North)
+const CITY_NAMED={  // number: [name, as written on the signs]
+  pocket:{'4 South':['Seafront Road','SEAFRONT RD'],'2 North':['Stadium Way','STADIUM WAY'],'2 East':['Tower Street','TOWER ST'],  // (the coast road; past the stadium; beside Pocket Tower)
+    '1 West':['Hall Street','HALL ST'],'7 East':['Station Road','STATION RD'],'6 North':['Elm Street','ELM ST'],'5 West':['Rose Lane','ROSE LN']},  // (behind City Hall; along Grand Pocket Terminus)
+  amber:{'3 North':['Harbour Road','HARBOUR RD'],'2 East':['Lemon Street','LEMON ST'],'2 West':['Olive Street','OLIVE ST'],'3 South':['Vine Street','VINE ST']},  // (the quay road)
+  kings:{'4 West':['Riverside','RIVERSIDE'],'3 North':['Abbey Road','ABBEY RD'],'2 South':['Wool Street','WOOL ST'],'3 East':['Mill Lane','MILL LN'],'5 North':['Guild Street','GUILD ST']},  // (along the Serpentine)
+  linden:{'1 North':['Willow Walk','WILLOW WALK'],'3 West':['Orchard Road','ORCHARD RD'],'2 East':['Blossom Street','BLOSSOM ST'],'3 South':['Fern Road','FERN RD'],'5 North':['Meadow Lane','MEADOW LN']},  // (beside the River Lind)
+  bright:{'2 East':['Skyline Avenue','SKYLINE AVE'],'3 North':['Lumen Street','LUMEN ST'],'4 South':['Harbour Way','HARBOUR WAY'],'5 West':['Crystal Row','CRYSTAL ROW'],'6 East':['Bay Street','BAY ST']}};
 const stCity=(cx,cz)=>{const C=cityAt(cx,cz);return C&&!C.town&&CITY_ST[C.id]?C:null;};
 const stMid=C=>C._mid||(C._mid=[Math.round(C.c[0]),Math.round(C.c[1])]);
 // the name of city C's street along grid line `line` (ax 'x': the east-west street at z = line·CH; 'z': the
@@ -19,7 +28,8 @@ const stMid=C=>C._mid||(C._mid=[Math.round(C.c[0]),Math.round(C.c[1])]);
 function lineName(C,ax,line,sign){
   const m=stMid(C),n=line-m[ax==='x'?1:0],N=CITY_ST[C.id];
   if(!n)return N[(ax==='x'?0:1)+(sign?2:0)];
-  const t=Math.abs(n)+' '+(ax==='x'?n<0?'North':'South':n>0?'East':'West');return sign?t.toUpperCase():t;}
+  const t=Math.abs(n)+' '+(ax==='x'?n<0?'North':'South':n>0?'East':'West'),nm=(CITY_NAMED[C.id]||{})[t];  // (named instead of numbered)
+  return nm?nm[sign?1:0]:sign?t.toUpperCase():t;}
 // the city a street piece belongs to (the piece from node (nx, nz) one block along ax): a city on either side of it
 const segCity=(nx,nz,ax)=>ax==='x'?stCity(nx,nz-1)||stCity(nx,nz):stCity(nx-1,nz)||stCity(nx,nz);
 const streetName=(nx,nz,ax,sign)=>{const C=segCity(nx,nz,ax);return C?lineName(C,ax,ax==='x'?nz:nx,sign):null;};
