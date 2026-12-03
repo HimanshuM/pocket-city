@@ -226,7 +226,7 @@ function industrial(k){
 function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;return m;}
 function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city'},P=k.P;
+  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city'},P=k.P;
   {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];HOUSE_PAL=pl.house;ROOF_PAL=pl.roof;B_PAL=pl.b;FAC_PAL=pl.fac;TALL_PAL=pl.tall;}  // the city's (or island's) colours
   const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(airportAt(cx,cz)||gptAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),cty=!custom&&!yd&&dist==='country',rl=!custom&&land&&!yd&&!cty&&mlRail(cx,cz);  // (rl: a main line runs through: js/mltrack.js)
   if(cty){const [x0,x1,z0,z1]=k.cover=pwCover(cx,cz);if(RIV_BLOCKS.has(key))riverCover(k,x0,x1,z0,z1,undefined,mlRail(cx,cz)?1:2);else if(mlRail(cx,cz))mlLot(k,cx,cz,0x7fb35f,false);else if(!terBlock(cx,cz))P.box((x0+x1)/2,0,(z0+z1)/2,x1-x0,0.2,z1-z0,0x7fb35f);}  // countryside: grass right over the missing streets (round a river: js/river.js)
@@ -253,12 +253,13 @@ function makeChunk(cx,cz){
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=cityHt(ox,oz);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
   drawBusStops(k,cx,cz);  // (js/bus.js)
+  mtnStreamDraw(k,key);  // a mountain stream down to a river's source (js/mountains.js)
   if(ML_TB.has(key))mlDraw(k,cx,cz);  // a main line's track, crossings and stations (js/mltrack.js)
   if(cty)drawHighways(k,cx,cz);  // a winding road between the cities (js/highway.js)
   if(!coast&&!pw&&!yd&&!cty)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const gl=meshOf(k.GL,airGlassMat,false),ins=meshOf(k.I,propMat,true);if(gl)gl.renderOrder=3;if(ins)ins.receiveShadow=false;  // (the airport's glass, and its insides: no shadows on them, so they're bright like a skylit hall)
-  const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.G,glowMat,false),gl,ins,meshOf(k.W,riverUnderMat,false)].filter(Boolean);  // (k.W: the water under a river's bridges)
+  const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.T,terMat,true),meshOf(k.G,glowMat,false),gl,ins,meshOf(k.W,riverUnderMat,false)].filter(Boolean);  // (k.W: the water under a river's bridges)
   meshes.forEach(m=>grp.add(m));scene.add(grp);
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd&&!cty&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz),cover:k.cover,coast:k.coast,hwy:k.hwy,river:k.river,shoreRow:dist==='shore'&&!RIV_MOUTHS.has(key)?'pc':dist==='quay'?'pa':null};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}

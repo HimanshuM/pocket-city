@@ -24,13 +24,16 @@ const RIVERS=[
   // the Lind: from the fields east of Linden west along the middle of the city, through downtown, to the west coast
   {id:'lind',name:'River Lind',w:[5,10],pts:[[-44.5,-76.4],[-46.5,-74.6],[-49,-73.4],[-52,-72.6],[-55,-72.5],[-58,-72.45],[-61,-72.55],[-64,-72.5],[-67,-72.42],[-70,-72.5],
     [-73,-72.58],[-76,-72.5],[-79,-72.44],[-82,-72.5],[-85,-72.56],[-88,-72.5],[-91,-72.5],[-94,-72.5],[-95.1,-72.5],[-95.7,-72.5]]},
-  // the Alder: from just south of Kingsford north through its western half, past its airport and through North Cape
-  // to the north coast
-  {id:'alder',name:'River Alder',w:[5,10],pts:[[4.5,-78.6],[4.6,-80.6],[4.5,-83],[4.45,-86],[4.55,-89],[4.6,-92],[4.5,-95],[4.42,-98],[4.5,-101],[4.58,-104],
-    [4.5,-107],[4.45,-110],[4.5,-113],[4.8,-115.5],[5.6,-118],[6.4,-121],[6.6,-124.5],[6,-128],[5.2,-131.5],[4.7,-135],[4.5,-138],[4.5,-141],[4.5,-143.8],[4.5,-144.7]]},
-  // the Serpentine: from the fields north of Pocket City, twisting through the western half of the city block by block
-  // (way: down a column, along a row, ...: a quarter turn round a junction in each corner block), to the sea
-  {id:'serp',name:'The Serpentine',w:[5,9],pts:[[-4.5,-43.5],[-5,-40.5],[-6.4,-37.5],[-7,-34.5],[-6.6,-31.5]],
+  // the Alder: from its spring in a valley of the Northern Range (js/mountains.js), north through North Cape to the
+  // north coast
+  {id:'alder',name:'River Alder',w:[4,10],spring:[6.3,-124.6],pts:[[6.5,-127.5],[6.4,-129.5],[5.9,-131.5],[5.2,-133.5],[4.7,-135.5],[4.5,-138],[4.5,-141],[4.5,-143.8],[4.5,-144.7]]},
+  // the Serpentine: from its spring in a valley of the Northern Range, south through the western half of Kingsford,
+  // past Fernley, under Midland Way (which bridges it) and over the fields into Pocket City, twisting through the
+  // western half of the city block by block (way: down a column, along a row, ...: a quarter turn round a junction in
+  // each corner block), to the sea
+  {id:'serp',name:'The Serpentine',w:[4,10],spring:[6.1,-122.3],pts:[[5.8,-119.5],[5.4,-117.5],[4.8,-115.4],[4.5,-113],[4.45,-110],[4.5,-107],[4.58,-104],[4.5,-101],[4.42,-98],
+    [4.5,-95],[4.6,-92],[4.55,-89],[4.45,-86],[4.5,-83],[4.6,-80.6],[4.5,-78],[4.4,-75],[4.1,-72],[3.7,-69],[3.5,-66],[3.5,-63],[3.5,-60],[3.5,-57],[3.4,-54],
+    [2.6,-51.8],[0.6,-50.2],[-1.7,-48.6],[-3.1,-47.3],[-3.5,-46],[-4,-44.6],[-4.5,-43.5],[-5,-40.5],[-6.4,-37.5],[-7,-34.5],[-6.6,-31.5]],
     way:{start:[-7,-30],runs:[['S',9],['W',7],['S',7],['E',6],['S',7],['W',8],['S',11]]},tail:[[-15.5,4.7]]},
   // the Fleet: from the fields north-east of Pocket City south into the city, then west right along the airport's
   // north fence (off: the run keeps 18 m toward it), north round its corner, under the north-south line, and
@@ -59,9 +62,11 @@ function wayPts(way){const B=[way.start.slice()],D=[],O=[];
     const X=[c[0]+dout[0]*0.5,c[1]+dout[1]*0.5],K=[E[0]+X[0]-c[0],E[1]+X[1]-c[1]],u=[(E[0]-K[0])*2,(E[1]-K[1])*2],v=[(X[0]-K[0])*2,(X[1]-K[1])*2];
     for(const a of [22.5,45,67.5]){const t=a*Math.PI/180;out.push([K[0]+0.5*(Math.cos(t)*u[0]+Math.sin(t)*v[0]),K[1]+0.5*(Math.cos(t)*u[1]+Math.sin(t)*v[1])]);}}
   return out;}
+// a river's whole line in blocks (its points, then its way through a city): highways need it before setupRivers
+const riverAllPts=R=>R.way?R.pts.concat(wayPts(R.way),R.tail||[]):R.pts;
 function setupRivers(){
   const bad=[];
-  for(const R of RIVERS)if(R.way)R.pts=R.pts.concat(wayPts(R.way),R.tail||[]);
+  for(const R of RIVERS)R.pts=riverAllPts(R),R.way=null;
   for(const R of RIVERS){
     const C=laneCurve(R.pts.map(([x,z])=>[x*CH,z*CH])),s=[0];
     for(let i=1;i<C.length;i++)s.push(s[i-1]+Math.hypot(C[i][0]-C[i-1][0],C[i][1]-C[i-1][1]));
@@ -75,8 +80,11 @@ function setupRivers(){
           if(e){e.i0=Math.min(e.i0,i);e.i1=Math.max(e.i1,i+1);}else per.set(key,{R,i0:i,i1:i+1});}}
     for(const [key,e] of per){if(!RIV_BLOCKS.has(key))RIV_BLOCKS.set(key,[]);RIV_BLOCKS.get(key).push(e);
       const [cx,cz]=key.split(',').map(Number);
-      if(isLand(cx,cz)&&(HW_BLOCKS.has(key)||CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||airportAt(cx,cz)||gptAt(cx,cz)))bad.push(R.id+' runs through '+key);}
+      if(isLand(cx,cz)&&(CUSTOM[key]||!(isCountry(cx,cz)||cityAt(cx,cz))||districtAt(cx,cz)==='green'||parkwayAt(cx,cz)||airportAt(cx,cz)||gptAt(cx,cz)))bad.push(R.id+' runs through '+key);}
   }
+  // a highway may cross a river only on a bridge (hwFinish, js/highway.js, puts one there)
+  for(const R of RIVERS)for(let i=0;i<R.C.length;i+=2){const [x,z]=R.C[i],cx=Math.floor(x/CH),cz=Math.floor(z/CH);if(!HW_BLOCKS.has(cx+','+cz))continue;
+    let hit=false;hwEach(x,z,(d,w,lift,deck)=>{if(!deck&&d<hwFoot(w,lift,false)+R.W[i]+RIVER_BANK)hit=true;});if(hit){bad.push(R.id+' runs into a highway at '+cx+','+cz);i+=40;}}
   // bridges: wherever a river crosses a street that's there
   for(const R of RIVERS){const C=R.C;
     for(let i=0;i<C.length-1;i++){const [ax,az]=C[i],[bx,bz]=C[i+1];

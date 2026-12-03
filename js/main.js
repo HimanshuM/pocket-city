@@ -24,7 +24,7 @@ const BOOT=[
   ['Surveying the railway',5,mlCheck],
   ['Laying the railway track',3.5,mlTrackSetup],
   ['Raising the hills',2,setupTerrain],
-  ['Raising the mountains',3,()=>{setupMountains();buildMtnFar();}],
+  ['Raising the mountains',3,()=>{setupMountains();setupSprings();buildMtnFar();}],
   ['Writing the train timetables',6,setupTrains],
   ['Planning the bus routes',0.3,setupBusLines],
   // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)

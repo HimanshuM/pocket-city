@@ -230,7 +230,7 @@ function mlCheck(){
     for(const h of hw)if(h[2]<55)bad.push(L.name+' meets a highway at a sharp angle ('+h[2]+'°) at '+h[0]+','+h[1]);
     L.xing=xing;L.rivers=rivers;L.hw=hw;L.minR=minR;
     rows.push(L.name+': '+(L.len/1000).toFixed(1)+' km, tightest curve '+(minR>5000?'none':Math.round(minR)+' m')+', '+xing+' level crossings'+(skew?' ('+skew+' at a slant)':'')+
-      (rivers.length?', bridges the '+rivers.join(' and the '):'')+(hw.length?', under '+hw.length+' highway'+(hw.length>1?'s':''):''));}
+      (rivers.length?', bridges '+rivers.map(n=>/^The /.test(n)?n.replace(/^The/,'the'):'the '+n).join(' and '):'')+(hw.length?', under '+hw.length+' highway'+(hw.length>1?'s':''):''));}
   // stretches running into each other away from the stations they share (lines out of the same end of a station run
   // side by side for up to 1200 m before they part: that approach gets its own tracks for each line)
   const G=new Map();

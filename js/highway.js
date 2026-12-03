@@ -98,13 +98,21 @@ function hwFinish(H,{pts,inner}){
       for(const j of near){const [hx,hz]=pts[j],[gx,gz]=pts[j+1],fx=gx-hx,fz=gz-hz,den=ex*fz-ez*fx;if(!den)continue;
         const t=((hx-ax)*fz-(hz-az)*fx)/den,u=((hx-ax)*ez-(hz-az)*ex)/den;
         if(t>=0&&t<1&&u>=0&&u<1){const k=u<0.5?j:j+1;if(!cross.some(c=>Math.abs(cum[c]-cum[k])<40))cross.push(k);}}}}
+  // and over every river (js/river.js), on a longer deck that spans the water and its banks, square on or not
+  const rdeck=new Map();
+  for(const R of RIVERS){const C=laneCurve(riverAllPts(R).map(([x,z])=>[x*CH,z*CH])),hw=Math.max(R.w[0],R.w[1])+RIVER_BANK+RIVER_LIP+2;
+    for(let i=0;i<C.length-1;i++){const [ax,az]=C[i],[bx,bz]=C[i+1],ex=bx-ax,ez=bz-az,near=new Set();
+      for(let x=Math.floor(Math.min(ax,bx)/50);x<=Math.floor(Math.max(ax,bx)/50);x++)for(let z=Math.floor(Math.min(az,bz)/50);z<=Math.floor(Math.max(az,bz)/50);z++)for(const j of HG.get(x*100000+z)||[])near.add(j);
+      for(const j of near){const [hx,hz]=pts[j],[gx,gz]=pts[j+1],fx=gx-hx,fz=gz-hz,den=ex*fz-ez*fx;if(!den)continue;
+        const t=((hx-ax)*fz-(hz-az)*fx)/den,u=((hx-ax)*ez-(hz-az)*ex)/den;
+        if(t>=0&&t<1&&u>=0&&u<1){const k=u<0.5?j:j+1,sin=Math.abs(den)/Math.hypot(ex,ez)/Math.hypot(fx,fz);if(!cross.some(c=>Math.abs(cum[c]-cum[k])<40)){cross.push(k);rdeck.set(k,hw/Math.max(0.5,sin));}}}}}
   cross.sort((a,b)=>a-b);
   // how high the road is along it: a bridge at each crossing, its ramps as long as there's room (to the next, or the end)
   // (a bridge over the other highway is longer: its deck spans that one's whole width)
-  const wide=cross.map(i=>sys.some(q=>q.i===i)),sc=cross.map(i=>cum[i]),lift=cum.map(s=>{let y=0;
+  const wide=cross.map(i=>sys.some(q=>q.i===i)),dk=cross.map((i,j)=>rdeck.get(i)||(wide[j]?HW_FULL+3:HW_DECK)),sc=cross.map(i=>cum[i]),lift=cum.map(s=>{let y=0;
     sc.forEach((c,j)=>{const room=Math.min(HW_RAMP,(j?(c-sc[j-1])/2:c-12)-HW_FLAT,(j<sc.length-1?(sc[j+1]-c)/2:L-c-12)-HW_FLAT),d=Math.abs(s-c);
-      const fl=wide[j]?HW_FULL+4:HW_FLAT;y=Math.max(y,d<fl?HW_LIFT:d<fl+room?HW_LIFT*(1+Math.cos(Math.PI*(d-fl)/room))/2:0);});return y;});
-  const deck=cum.map(s=>sc.some((c,j)=>Math.abs(s-c)<(wide[j]?HW_FULL+3:HW_DECK))),E=cum.map(s=>hwE(Math.min(s,L-s)));
+      const fl=Math.max(HW_FLAT,dk[j]+1);y=Math.max(y,d<fl?HW_LIFT:d<fl+room?HW_LIFT*(1+Math.cos(Math.PI*(d-fl)/room))/2:0);});return y;});
+  const deck=cum.map(s=>sc.some((c,j)=>Math.abs(s-c)<dk[j])),E=cum.map(s=>hwE(Math.min(s,L-s)));
   // the pieces, both ways (a car keeps the direction it arrives in at the far end: L.d)
   const near=s=>{let b=0;cum.forEach((c,i)=>{if(Math.abs(c-s)<Math.abs(cum[b]-s))b=i;});return b;};
   for(const X of exits){X.kS=near(cum[X.ci]-HW_XS);X.kN=near(cum[X.ci]+HW_XS);}

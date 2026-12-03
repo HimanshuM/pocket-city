@@ -84,7 +84,7 @@ function roadside(k,x0,x1,z0,z1){const {P,r}=k,clear=(x,z,m)=>hwEdge(k.ox+x,k.oz
   if(r()<0.5){const x=(r()-0.5)*40,z=(r()-0.5)*40;if(clear(x,z,14)){P.box(x,0.2,z,12,0.06,9,0x8a7a5a);P.box(x,0.22,z,10.6,0.06,7.6,0x4a8fb8);}}}
 // a block a river runs through (js/river.js): its banks and bridges, then a meadow with willows leaning over the water,
 // reeds in the shallows, other trees and flowers kept back from it, and now and then a little wooden jetty
-function riverside(k,x0,x1,z0,z1,cx,cz){const {P,r}=k,at=(x,z)=>riverAt(k.ox+x,k.oz+z),rl=mlRail(cx,cz),e=(x,z)=>{const v=at(x,z);return Math.min(v?v.e:99,rl?mlDist(k.ox+x,k.oz+z)-ML_FW-1:99);};  // (kept off a main line too: js/mltrack.js)
+function riverside(k,x0,x1,z0,z1,cx,cz){const {P,r}=k,at=(x,z)=>riverAt(k.ox+x,k.oz+z),rl=mlRail(cx,cz),hw=HW_BLOCKS.has(cx+','+cz),e=(x,z)=>{const v=at(x,z);return Math.min(v?v.e:99,rl?mlDist(k.ox+x,k.oz+z)-ML_FW-1:99,hw?hwEdge(k.ox+x,k.oz+z)-2:99);};  // (kept off a main line too: js/mltrack.js)
   drawRiver(k,cx,cz);if(rl)k.type='railside';
   const inside=(x,z,m)=>x>x0+m&&x<x1-m&&z>z0+m&&z<z1-m;
   for(let i=0;i<14;i++){const x=x0+3+r()*(x1-x0-6),z=z0+3+r()*(z1-z0-6),d=e(x,z);if(d>3.6&&d<8&&inside(x,z,3))willow(k,x,z,0.9+r()*0.4);}

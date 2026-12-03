@@ -9,7 +9,16 @@
 // like the skyline. Hills and mountains stay well under every flight path (TER_CAP).
 const TER_W=WORLD_CW,TER_HT=WORLD_CH,TER_MAX=6;  // (TER_MAX: the hills are at full height this many blocks from anything)
 let TER_D=null,TER_FREE=null,TER_CAP=null,TER_IMG=null;
-const TER_GREEN=0x7fb35f;  // the countryside's grass (makeChunk's cover): a hill block's edges match it
+const TER_GREEN=0x7fb35f;
+// the hills' ground has its own material (k.T): the scene's fog hides the streaming edge at about 230 m, which would
+// turn near slopes the fog's colour while the far mesh behind them stays darker. On this material the fog never gets
+// thicker than the far meshes' haze at the same distance (terHz), so a mountainside fades evenly into the distance
+const TER_HAZE={value:0.45},TER_HZ_GLSL=`uniform float terHaze;float terHz(float d){return clamp(terHaze*0.8+0.5*(1.0-exp(-d/4000.0)),0.0,0.95);}`;
+const terMat=new THREE.MeshLambertMaterial({vertexColors:true});terMat.customProgramCacheKey=()=>'terrain';
+terMat.onBeforeCompile=sh=>{sh.uniforms.terHaze=TER_HAZE;
+  sh.fragmentShader=TER_HZ_GLSL+'\n'+sh.fragmentShader.replace('#include <fog_fragment>',`#ifdef USE_FOG
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,min(smoothstep(fogNear,fogFar,fogDepth),terHz(fogDepth)));
+#endif`);};  // the countryside's grass (makeChunk's cover): a hill block's edges match it
 // value noise, fixed for the world (no rng: the same everywhere, every visit)
 function _terHash(i,j){let h=(i*374761393+j*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;}
 function terVN(x,z){const i=Math.floor(x),j=Math.floor(z),fx=x-i,fz=z-j,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);
@@ -68,29 +77,30 @@ const _sstep=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 function terColor(x,z,h,ny){const f=Math.min(1,h/3),p=terVN(x/23+5.1,z/23-7.3),hi=Math.min(1,h/45);
   let r=0.498+f*(0.05*hi-0.04*(p-0.5)),g=0.702+f*(0.03*hi+0.06*(p-0.5)),b=0.373+f*(0.03*hi-0.03*(p-0.5));
   const mix=(c,a)=>{r+=(c[0]-r)*a;g+=(c[1]-g)*a;b+=(c[2]-b)*a;};
-  mix([0.3,0.46,0.26],_sstep(90,160,h)*(1-_sstep(240,300,h))*(0.7+0.3*p));  // the forest belt
-  mix([0.44,0.41,0.37],Math.max(f*clamp((0.93-ny)/0.12,0,1),_sstep(250,330,h)*(0.75+0.25*p)));  // rock: steep, or high
+  mix([0.3,0.46,0.26],_sstep(60,130,h)*(1-_sstep(260,320,h))*(0.7+0.3*p));  // the forest belt
+  mix([0.44,0.41,0.37],Math.max(f*clamp((0.8-ny)/0.15,0,1),_sstep(270,350,h)*(0.75+0.25*p)));  // rock: cliffs, or high
   const sl=440+110*(terVN(x/300+9.1,z/300-3.3)-0.5);mix([0.94,0.95,0.97],_sstep(sl-15,sl+15,h)*_sstep(0.5,0.72,ny));  // snow
   return [r,g,b];}
 // a hill block's ground: a 16 x 16 grid of 5 m cells following terH (local coordinates, from the block's middle)
-function terGround(k){const N=16,S=CH/N,P=k.P,b=P.p.length/3;
+function terGround(k){const N=16,S=CH/N,P=k.T,b=P.p.length/3;
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const lx=-HALF+i*S,lz=-HALF+j*S,x=k.ox+lx,z=k.oz+lz,h=terH(x,z),n=terNormal(x,z,2.5);
     P.p.push(lx,0.2+h,lz);P.n.push(...n);P.c.push(...terColor(x,z,h,n[1]));P.uv.push(0.02,0.48);}
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=b+j*(N+1)+i,c=a+N+1;P.i.push(a,c,c+1,a,c+1,a+1);}}
 // hills: grassy slopes, woods in some parts, lone trees (pines up high), boulders, now and then a flock of sheep
-function hills(k,cx,cz){const {P,r}=k,Y=(lx,lz)=>0.2+terH(k.ox+lx,k.oz+lz);k.type='hills';
+function hills(k,cx,cz){const {r}=k,P=k.T,Y=(lx,lz)=>0.2+terH(k.ox+lx,k.oz+lz);k.type='hills';
   terGround(k);
   const wood=terVN(k.ox/260+8.3,k.oz/260+2.9),trees=Math.round(3+42*clamp((wood-0.55)/0.25,0,1));
   const mtn=terH(k.ox,k.oz)>90,nt=mtn?Math.round(trees*0.6+14):trees;  // (in the mountains: pine forest up to the tree line)
+  const wet=MTN_STREAMS.has(cx+','+cz),dry=(x,z)=>!wet||mtnStreamDist(k.ox+x,k.oz+z)>7;  // (off a mountain stream)
   for(let i=0;i<nt;i++){const x=(r()-0.5)*74,z=(r()-0.5)*74,y=Y(x,z)-0.15,s=0.9+r()*0.7,g=pick(GREENS,r);
-    if(y>270+r()*40)continue;
+    if(y>270+r()*40||!dry(x,z))continue;
     if(y>38||r()<0.2){P.box(x,y,z,0.4*s,2*s,0.4*s,0x5e4128);  // a pine
       for(let t=0;t<3;t++)P.box(x,y+(1.4+t*1.7)*s,z,(3-t*0.8)*s,1.9*s,(3-t*0.8)*s,shade(0x3f6e3a,0.9+t*0.08));}
     else{P.box(x,y,z,0.45*s,2.3*s,0.45*s,0x6b4a2f);P.box(x,y+2*s,z,2.6*s,1.9*s,2.6*s,g);P.box(x,y+3.7*s,z,1.7*s,1.3*s,1.7*s,shade(g,1.15));}
     solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
   const rocks=1+(r()*4|0)+(terH(k.ox,k.oz)>30?3:0)+(mtn?6:0);
   for(let i=0;i<rocks;i++){const x=(r()-0.5)*72,z=(r()-0.5)*72,w=1.2+r()*2.6,d=1.2+r()*2.6,y=Math.min(Y(x-w/2,z-d/2),Y(x+w/2,z-d/2),Y(x-w/2,z+d/2),Y(x+w/2,z+d/2))-0.3,h=0.8+r()*1.6+Y(x,z)-y-0.5;  // (sunk to its lowest corner)
-    P.box(x,y,z,w,h,d,shade(0x8d8a80,0.85+r()*0.25));if(r()<0.5)P.box(x+(r()-0.5)*w*0.4,y+h-0.1,z+(r()-0.5)*d*0.4,w*0.6,h*0.45,d*0.6,0x9a978c);
+    if(!dry(x,z))continue;P.box(x,y,z,w,h,d,shade(0x8d8a80,0.85+r()*0.25));if(r()<0.5)P.box(x+(r()-0.5)*w*0.4,y+h-0.1,z+(r()-0.5)*d*0.4,w*0.6,h*0.45,d*0.6,0x9a978c);
     solidUp(k,x,z,w/2,d/2,y+h+0.3,y);}
   if(trees<12&&r()<0.3&&Y(0,0)<80){const fx=(r()-0.5)*40,fz=(r()-0.5)*40,n=4+(r()*6|0);  // sheep grazing
     for(let i=0;i<n;i++){const x=fx+(r()-0.5)*16,z=fz+(r()-0.5)*16,y=Y(x,z),ax=r()<0.5,hx=ax?0.75:0,hz=ax?0:0.75,sg=r()<0.5?1:-1;
@@ -103,17 +113,17 @@ function hills(k,cx,cz){const {P,r}=k,Y=(lx,lz)=>0.2+terH(k.ox+lx,k.oz+lz);k.typ
 // block (each block's piece is kept), drawn like the skyline as a hazy shape in the fog colour
 const TER_FAR=8,_terFarCache=new Map();
 // (its colours, light and haze are the mountains' far mesh's: js/mountains.js, terFarSetup)
-const TER_FAR_GLSL=`uniform vec3 fogCol,camP;uniform float haze,light,cut;varying vec3 vW,vN,vC;`;
+const TER_FAR_GLSL=`uniform vec3 fogCol,camP;uniform float haze,light,cut;varying vec3 vW,vN,vC;varying float vD;`;
 const terFarMat=new THREE.ShaderMaterial({
   uniforms:{fogCol:{value:new THREE.Color()},camP:{value:new THREE.Vector3()},haze:{value:0.45},light:{value:1},cut:{value:0}},
   vertexShader:TER_FAR_GLSL+`attribute vec3 col;
-void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vN=normal;vC=col;vec3 r=w.xyz-cameraPosition;float d=length(r);
+void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vN=normal;vC=col;vD=-(viewMatrix*w).z;vec3 r=w.xyz-cameraPosition;float d=length(r);
   if(d>950.0)w.xyz=cameraPosition+r*((950.0+300.0*(1.0-exp(-(d-950.0)/5000.0)))/d);
   gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:TER_FAR_GLSL+`
 void main(){float d=distance(vW.xz,camP.xz);if(d<cut)discard;
   vec3 lit=vC*(0.62+0.38*max(0.0,dot(vN,normalize(vec3(-0.4,0.8,0.45)))))*light;
-  float hz=clamp(haze*0.8+0.5*(1.0-exp(-d/4000.0)),0.0,0.95);gl_FragColor=vec4(mix(lit,fogCol,hz),1.0);}`,
+  float hz=clamp(haze*0.8+0.5*(1.0-exp(-vD/4000.0)),0.0,0.95);gl_FragColor=vec4(mix(lit,fogCol,hz),1.0);}`,
   polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
 function terFarUniforms(m,cut){const u=m.uniforms,f=scene.fog.color;u.fogCol.value.copy(f);u.camP.value.copy(camera.position);u.haze.value=0.45+0.5*rain;
   u.light.value=clamp((f.r*0.3+f.g*0.55+f.b*0.15)*1.5,0.04,1);u.cut.value=cut;}
@@ -132,7 +142,7 @@ function updateFarTerrain(F){terFar.visible=OPT.skyline&&!player.inside;if(!terF
       for(let v=0;v<N;v++)for(let u=0;u<N;u++){const a=b+v*(N+1)+u,c=a+N+1;idx.push(a,c,c+1,a,c+1,a+1);}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
     g.setAttribute('col',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);terFar.geometry.dispose();terFar.geometry=g;}
-  terFarUniforms(terFarMat,0);}
+  terFarUniforms(terFarMat,0);TER_HAZE.value=0.45+0.5*rain;}
 // the big map's shading: two pixels a block, lit from the north-west, made the first time the map is opened
 function terMapImage(){if(TER_IMG||!TER_D)return TER_IMG;const s=2,W=TER_W*s,H=TER_HT*s,cv=document.createElement('canvas');cv.width=W;cv.height=H;
   const g=cv.getContext('2d'),im=g.createImageData(W,H),h=new Float32Array((W+1)*(H+1));

@@ -59,3 +59,24 @@ function buildMtnFar(){const [X0,Z0,X1,Z1]=MTN_BOX,S=80,NX=Math.round((X1-X0)/S)
   g.setAttribute('col',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);mtnFar.geometry.dispose();mtnFar.geometry=g;}
 // every frame: the same haze as the hills' far mesh, and not over the blocks that mesh covers
 function updateMtnFar(){mtnFar.visible=OPT.skyline&&!player.inside&&!!MTN_H;if(mtnFar.visible)terFarUniforms(mtnFarMat,(TER_FAR-0.5)*CH);}
+
+// the rivers' springs (js/river.js: a river's `spring`, in blocks, up the valley head above where it starts): a
+// stream tumbles down the slope to the river, white where it's steep. Worked out at boot (setupSprings, after the
+// mountains): pieces of ribbon kept by block (MTN_STREAMS), drawn by the block they're in (mtnStreamDraw, from
+// makeChunk); mtnStreamDist keeps trees and rocks off it
+const MTN_STREAMS=new Map(),MTN_STREAM_LINES=[];
+function setupSprings(){
+  for(const R of RIVERS){if(!R.spring)continue;const [sx,sz]=[R.spring[0]*CH,R.spring[1]*CH],[ex,ez]=R.C[0],L=Math.hypot(ex-sx,ez-sz),n=Math.ceil(L/2),line=[];
+    // a little wander, so it isn't ruler-straight
+    const px=-(ez-sz)/L,pz=(ex-sx)/L;
+    for(let i=0;i<=n;i++){const t=i/n,w=Math.sin(t*Math.PI)*(9*Math.sin(t*7.3)+5*Math.sin(t*17.1)),x=sx+(ex-sx)*t+px*w,z=sz+(ez-sz)*t+pz*w;line.push([x,z,terH(x,z)+0.2,1.4+2.6*t]);}
+    MTN_STREAM_LINES.push(line);
+    for(let i=0;i<n;i++){const [x0,z0,y0,w0]=line[i],[x1,z1,y1,w1]=line[i+1],cx=Math.floor((x0+x1)/2/CH),cz=Math.floor((z0+z1)/2/CH),key=cx+','+cz;
+      if(!MTN_STREAMS.has(key))MTN_STREAMS.set(key,[]);MTN_STREAMS.get(key).push([x0,z0,y0,w0,x1,z1,y1,w1,Math.abs(y1-y0)/2]);}}}
+function mtnStreamDist(x,z){let d=1e9;for(const L of MTN_STREAM_LINES){if(Math.abs(L[0][0]-x)>600&&Math.abs(L[L.length-1][0]-x)>600)continue;
+  for(let i=0;i<L.length;i+=2)d=Math.min(d,Math.hypot(L[i][0]-x,L[i][1]-z));}return d;}
+function mtnStreamDraw(k,key){const S=MTN_STREAMS.get(key);if(!S)return;const {r}=k,P=k.T;
+  for(const [x0,z0,y0,w0,x1,z1,y1,w1,sl] of S){const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,px=-dz/l,pz=dx/l,o=0.45;
+    const foam=clamp((sl-0.12)/0.4,0,1),c=Math.round(0x5a+(0xe6-0x5a)*foam)*65536+Math.round(0x8c+(0xf0-0x8c)*foam)*256+Math.round(0xb4+(0xf6-0xb4)*foam);
+    P.quad([[x0+px*w0-k.ox,y0+o,z0+pz*w0-k.oz],[x1+px*w1-k.ox,y1+o,z1+pz*w1-k.oz],[x1-px*w1-k.ox,y1+o,z1-pz*w1-k.oz],[x0-px*w0-k.ox,y0+o,z0-pz*w0-k.oz]],[0,1,0],c);
+    if(foam>0.5&&r()<0.25){const t=r(),x=x0+dx*t-k.ox+px*(w0+0.4)*(r()<0.5?1:-1),z=z0+dz*t-k.oz+pz*(w0+0.4)*(r()<0.5?1:-1);P.box(x,y0+(y1-y0)*t-0.2,z,0.9,0.7,0.9,0x7d7a72);}}}
