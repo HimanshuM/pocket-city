@@ -115,3 +115,27 @@ function interBoardHint(c,tap){const st=c.bus.at,no=interBoardNo(c,st);if(no)ret
   const ch=interChange(st,player.busTicket.to);return tap+' to board the '+c.bus.line.name+' to '+st.toward+(ch?' (change at '+ch.name+')':'');}
 // getting off at a depot: the ticket is used up there
 function interArrived(st){const t=player.busTicket;if(t&&st&&st.depot&&st.depot.id===t.to){player.busTicket=null;toast('Welcome to '+st.depot.city.name+'. Your coach ticket is used up.');}}
+
+/* ---- skipping ahead: F on a coach (or Skip on a touch screen): a fade, and you're at the next stop, the clock moved on
+   by about as long as the ride would take (street by street: faster on country roads, with a little for lights and
+   corners) ---- */
+function interSkipSecs(c,st){const L=c.bus.line,n=L.nodes.length;let i=c.bus.i,secs=0,first=true;
+  for(let k=0;k<n;k++){const node=L.nodes[i],d=L.dirs[i],v=(countryRoad(node,d)?INTER_V*1.6:INTER_V)*INTER_PACE;
+    const from=first?(c.mode==='road'?c.s:0):0,to=i===st.i&&!(first&&c.mode==='road'&&c.s>st.s)?st.s:CH;
+    secs+=Math.max(0,to-from)/v;if(i===st.i&&to===st.s)break;i=(i+1)%n;first=false;}
+  return Math.round(secs);}
+const INTER_PACE=0.75;  // (the share of its cruising speed a coach averages: lights, corners, slowing for stops)
+function interSkip(){
+  if(!playing()||fading)return;const R=player.bus;if(!R||!R.c.bus||!R.c.bus.line.inter)return;
+  const c=R.c,b=c.bus;if(b.at){toast('The coach is standing at '+b.at.name+': '+(coarse?'tap Car':'press E')+' to get off, or wait for it to leave');return;}
+  const st=busNextStop(b);if(!st)return;const secs=interSkipSecs(c,st);
+  fadeSwap(()=>{
+    // the coach at the stop's bay, standing; the blocks round it built now, behind the fade
+    const cx=Math.floor(st.x/CH),cz=Math.floor(st.z/CH);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(!chunks.has((cx+i)+','+(cz+j)))makeChunk(cx+i,cz+j);
+    Object.assign(c,{mode:'road',node:st.node.slice(),d:st.d.slice(),s:st.s,v:0,lo:-1.5,loT:0,lov:0,link:null,stuck:0,held:0,busLo:-1.5});
+    b.i=st.i;b.at=st;b.dwell=st.dwell||BUS_DWELL;b.served=null;chooseNext(c);tPose(c);
+    for(const o of traffic)if(o!==c&&!o.bus&&Math.hypot(o.obj.position.x-st.x,o.obj.position.z-st.z)<16)spawnTraffic(o,{x:st.x,z:st.z},false);  // (nothing in its way)
+    busStep();camera.position.set(c.obj.position.x+Math.sin(cam.yaw)*12,c.obj.position.y+5,c.obj.position.z+Math.cos(cam.yaw)*12);
+    dayT=(dayT+secs/DAY_LEN)%1;const hh=Math.floor(dayT*24),mm=Math.floor((dayT*24-hh)*60);
+    toast(st.name+' · the ride took '+taxiGameDur(secs)+', it\'s now '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0'));});}
+const onCoach=()=>!!(player.bus&&player.bus.c.bus&&player.bus.c.bus.line.inter);

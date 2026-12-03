@@ -81,7 +81,8 @@ function updateHud(){
   else if(player.taxi){const c=player.taxi.c,go=c.taxi.ph==='go',stopped=Math.abs(c.v)<0.5;near=true;  // (on the way: N to skip the rest, js/taxi.js)
     text=(stopped?(coarse?'Tap Car':'Press E')+' to get out · ':'')+(go?(coarse?'Tap the map to skip the ride':'N: map, skip the rest of the ride'):'N to pick where to go');}
   else if(boardableTaxi()){near=true;text=coarse?'Tap Car to get in the taxi':'Press E to get in the taxi';}
-  else if(player.bus){near=!!player.bus.c.bus.at;text=coarse?'Tap Car to get off':'Press E to get off';}
+  else if(player.bus){const b=player.bus.c.bus;near=!!b.at;text=coarse?'Tap Car to get off':'Press E to get off';
+    if(onCoach()&&!b.at&&b.next){near=true;text=(coarse?'Tap Skip':'Press F')+' to skip to '+b.next.name;}}  // (js/intercity.js)
   else if(boardableBus()){near=true;const bb=boardableBus();text=bb.bus.line.inter?interBoardHint(bb,coarse?'Tap Car':'Press E'):coarse?'Tap Car to get on the bus':'Press E to get on the bus';}
   else if(nearDepotCounter()){near=true;text=(coarse?'Tap Car':'Press E')+' to buy a coach ticket';}
   else if(player.wheel){near=!player.wheel.leave;text=coarse?'Tap Car to get off at the bottom':'Press E to get off at the bottom';}
@@ -93,5 +94,5 @@ function updateHud(){
   else if(!player.car&&playing()){if(nearDoor(player.x,player.z,1.4)){near=true;text=coarse?'Tap Car to go in':'Press E to go in';}
     else for(const c of nearCars(player.x,player.z,7))if(obbDist(player.x,player.z,c)<1.8){near=true;if(c.T===CAR_TYPES.bus)text=coarse?'Tap Car to drive the bus':'Press E to drive the bus';break;}}
   const hint=$('hint');hint.style.display=near&&playing()?'block':'none';hint.textContent=text;
-  runBtn.textContent=player.car?'Brake':'Run';
+  runBtn.textContent=player.car?'Brake':'Run';$('btnTaxi').textContent=onCoach()?'Skip':'Taxi';
 }
