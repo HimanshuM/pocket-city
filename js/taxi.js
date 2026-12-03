@@ -214,3 +214,16 @@ function taxiMapMarkers(g){
 function taxiMode(){const c=player.taxi.c,T=c.taxi;
   return 'Taxi · '+(T.ph==='go'?'to '+T.name+' · '+Math.round(Math.abs(c.v)*3.6)+' km/h':T.ph==='arrived'&&T.name?'at '+T.name:'press N to pick where to go');}
 const taxiWaitText=()=>TAXI.c&&!player.taxi&&TAXI.c.taxi?(TAXI.c.taxi.ph==='wait'?' · your taxi is here':' · taxi coming ('+Math.round(Math.hypot(TAXI.c.obj.position.x-player.x,TAXI.c.obj.position.z-player.z))+' m)'):'';
+
+/* ---- holding T in a cab: the clock runs 40x, so the cab does too. It leaves the traffic (c.sched, which updateTraffic
+   skips) and runs along its route at the pace its time estimate uses (taxiSecs: TAXI_V x 0.55), through junctions
+   on its route, until it's at the kerb at your destination; let go of T and it drives on as traffic from there. ---- */
+function taxiFast(c,secs){const T=c.taxi;if(!T||T.ph!=='go'||!T.goal)return;const G=T.goal;T.from=null;let dist=secs*TAXI_V*0.55;
+  if(c.mode==='turn'){c.d=c.nd;c.mode='road';c.s=0;c.link=null;chooseNext(c);}  // (finish the turn it's in)
+  for(let n=0;n<400&&dist>0;n++){
+    const onGoal=c.node[0]===G.node[0]&&c.node[1]===G.node[1]&&c.d[0]===G.d[0]&&c.d[1]===G.d[1];
+    if(onGoal&&!G.fixed&&chunks.has(Math.floor((c.node[0]+c.d[0]*0.5)*CH/CH)+','+Math.floor((c.node[1]+c.d[1]*0.5)*CH/CH))){G.fixed=true;G.s=taxiSpot(G.node,G.d,G.s);}
+    if(onGoal&&c.s<=G.s){if(c.s+dist>=G.s){c.s=G.s;Object.assign(c,{v:0,lo:TAXI_LO,loT:0,lov:0,busLo:TAXI_LO});tPose(c);taxiArrive(c);return;}c.s+=dist;break;}
+    const rem=legLen(c)-c.s;if(dist<rem){c.s+=dist;break;}
+    dist-=rem+12;c.node=[c.node[0]+c.d[0],c.node[1]+c.d[1]];c.d=c.nd;c.s=0;chooseNext(c);}  // (on through the junction, ~12 m of turn)
+  Object.assign(c,{v:c.cruise,lo:0,loT:0,lov:0,busLo:null,stuck:0,held:0});tPose(c);}

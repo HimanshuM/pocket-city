@@ -232,6 +232,21 @@ function busCamera(dt){
   if(Math.abs(camera.fov-62)>0.05){camera.fov=lerp(camera.fov,62,0.1);camera.updateProjectionMatrix();}
 }
 function toggleBusView(){const b=player.bus;b.view=b.view==='in'?'out':'in';if(b.view==='out'){cam.yaw=b.c.h;cam.pitch=0.3;}else{cam.yaw=b.c.h-Math.PI/2;cam.pitch=0.05;}}
+/* ---- holding T on a bus or a coach: the clock runs 40x, so the bus does too. It leaves the traffic (c.sched) and
+   runs along its line at an average pace (a coach: its timetable's pace, interPace; a city bus: 60% of BUS_V),
+   calling at its stops on the way (and standing there as long as it would, in fast time); let go of T and it drives
+   on as traffic from wherever it is. ---- */
+function busFast(c,secs){const b=c.bus;if(!b)return;const L=b.line,n=L.nodes.length;
+  if(c.mode==='turn'){b.i=(b.i+1)%n;c.d=c.nd;c.mode='road';c.s=0;c.link=null;chooseNext(c);}  // (finish the turn it's in)
+  for(let k=0;k<400&&secs>0;k++){
+    if(b.at){if(b.dwell>secs){b.dwell-=secs;secs=0;break;}secs-=Math.max(0,b.dwell);b.served=b.at;b.at=null;continue;}  // (standing at a stop)
+    const pace=L.inter?interPace(c.node,c.d):BUS_V*0.6,st=L.stopAt[b.i];
+    if(st&&b.served!==st&&c.s<=st.s){const t=(st.s-c.s)/pace;if(secs<t){c.s+=secs*pace;secs=0;break;}
+      secs-=t;c.s=st.s;b.at=st;b.dwell=L.inter?interHold(c,st):st.dwell||BUS_DWELL;continue;}
+    const t=(legLen(c)-c.s)/pace;if(secs<t){c.s+=secs*pace;secs=0;break;}
+    secs-=t+12/pace;b.i=(b.i+1)%n;c.node=L.nodes[b.i].slice();c.d=L.dirs[b.i].slice();c.s=0;chooseNext(c);}  // (on through the junction)
+  Object.assign(c,{v:b.at?0:c.cruise,lo:b.at?-1.5:0,loT:0,lov:0,busLo:b.at?-1.5:null,stuck:0,held:0});tPose(c);}
+
 /* ---- driving a bus yourself ---- */
 // Any bus can be driven: E beside it (away from its door at a stop, which means "ride") takes the driver's seat. It
 // leaves its line (takeBus) and is yours like any car; its line gets a new bus later, somewhere out of sight

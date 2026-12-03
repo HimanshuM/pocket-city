@@ -60,6 +60,10 @@ function wrapPlayer(){
   player.x+=dx;player.z+=dz;player.man.g.position.x+=dx;player.man.g.position.z+=dz;
   if(c){c.obj.position.x+=dx;c.obj.position.z+=dz;}
   camera.position.x+=dx;camera.position.z+=dz;}
+// holding T (the clock 40x) in a taxi or on a bus or coach: the one you're on keeps pace with the clock (taxiFast in
+// js/taxi.js, busFast in js/bus.js) instead of driving at real speed in the traffic
+function updateRideFast(dt){const fast=keys.KeyT&&playing(),c=player.taxi?player.taxi.c:player.bus?player.bus.c:null;if(!c)return;
+  c.sched=fast;if(!fast)return;if(player.taxi)taxiFast(c,dt*40);else busFast(c,dt*40);}
 let last=performance.now(),frame=0;
 function loop(now){
   requestAnimationFrame(loop);
@@ -69,7 +73,7 @@ function loop(now){
   updateShips(dt);  // (before you: aboard, you move with your ship)
   if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.car)drive(dt,inp);else walk(dt,inp);
   wrapPlayer();const F=focus();
-  updateStreaming(F);updateSignals(dt);updateInterSched(dt);updateTraffic(dt,F);updateTaxi(dt);updateTrains(F);updateGptGates(dt);updatePlanes();updateAirFolk(dt);updateCastleFolk(dt);updateFlightBoards();updateDepotBoards();updateDrivenBus(dt,F);updateBusSigns();updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateFarTerrain(F);updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);updatePlaneSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);shipLife(dt);
+  updateStreaming(F);updateSignals(dt);updateInterSched(dt);updateRideFast(dt);updateTraffic(dt,F);updateTaxi(dt);updateTrains(F);updateGptGates(dt);updatePlanes();updateAirFolk(dt);updateCastleFolk(dt);updateFlightBoards();updateDepotBoards();updateDrivenBus(dt,F);updateBusSigns();updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateFarTerrain(F);updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);updatePlaneSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);shipLife(dt);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();updateBigMap();
