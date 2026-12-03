@@ -259,6 +259,7 @@ function makeChunk(cx,cz){
   mprDraw(k,cx,cz);  // the pass road over the mountains (js/mountains.js)
   if(cty)drawHighways(k,cx,cz);  // a winding road between the cities (js/highway.js)
   if(!coast&&!pw&&!yd&&!cty)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
+  if(!coast&&!pw&&!yd&&!cty)drawStreetSigns(k,cx,cz);  // the street name signs at a city's junctions (js/streets.js)
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const gl=meshOf(k.GL,airGlassMat,false),ins=meshOf(k.I,propMat,true);if(gl)gl.renderOrder=3;if(ins)ins.receiveShadow=false;  // (the airport's glass, and its insides: no shadows on them, so they're bright like a skylit hall)
   const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.T,terMat,true),meshOf(k.G,glowMat,false),gl,ins,meshOf(k.W,riverUnderMat,false)].filter(Boolean);  // (k.W: the water under a river's bridges)

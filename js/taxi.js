@@ -62,11 +62,10 @@ function taxiStreetNear(C,x,z){
         const along=ax?(x-node[0]*CH)*sg:(z-node[1]*CH)*sg,s=clamp(along-6,10,50);roadPt(node,d,s,0,pt);
         const dist=Math.hypot(pt.x-x,pt.z-z);if(!best||dist<best.dist-0.01)best={node,d,s,x:pt.x,z:pt.z,dist};}}}
   return best;}
-// a name for a place: the nearest bus stop (or landmark), else the district
-function taxiPlaceName(x,z,C){let best=null,bd=320;
-  for(const st of BUS_STOPS){const d=Math.hypot(st.x-x,st.z-z);if(d<bd&&cityAt(Math.floor(st.x/CH),Math.floor(st.z/CH))===C){bd=d;best=st.name;}}
-  for(const [lx,lz,name] of STOP_LANDMARKS){const d=Math.hypot(lx-x,lz-z);if(d<bd*0.8){bd=d;best=name;}}
-  return best||'a street in '+C.name;}
+// a name for a place on street st: a landmark close by, else the junction at the nearer end of its street (js/streets.js)
+function taxiPlaceName(st,C){
+  for(const [lx,lz,name] of STOP_LANDMARKS)if(Math.hypot(lx-st.x,lz-st.z)<130)return name;
+  const n=st.s<34?st.node:[st.node[0]+st.d[0],st.node[1]+st.d[1]];return junctionName(n[0],n[1])||'a street in '+C.name;}
 // is this car free to be called (a cab driving along a city street, not on a job)?
 const taxiFree=(c,C)=>c.type==='taxi'&&!c.taxi&&!c.bus&&!c.link&&!(c.mode==='turn'&&c.nlink)&&taxiCityAt(c.obj.position.x,c.obj.position.z)===C;
 
@@ -144,7 +143,8 @@ function taxiExit(){const c=player.taxi.c;if(Math.abs(c.v)>0.5){toast('Wait unti
 function leaveTaxi(){
   fadeSwap(()=>{const c=player.taxi.c,q=c.obj.position,p=player,rx=Math.cos(c.h),rz=-Math.sin(c.h);  // out on the kerb side (the right)
     const free=o=>!gatherBoxes(q.x+rx*o,q.z+rz*o).some(b=>q.x+rx*o>b[0]-0.4&&q.x+rx*o<b[2]+0.4&&q.z+rz*o>b[1]-0.4&&q.z+rz*o<b[3]+0.4);
-    const o=[3.4,2.6].find(free)||2.6;p.x=q.x+rx*o;p.z=q.z+rz*o;  // (onto the pavement if there's room: stopped in the lane at a light, the kerb is a bit further)p.y=groundY(p.x,p.z,q.y+0.5);p.vy=0;p.h=c.h;p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);
+    // (onto the pavement if there's room: stopped in the lane at a light, the kerb is a bit further)
+    const o=[3.4,2.6].find(free)||2.6;p.x=q.x+rx*o;p.z=q.z+rz*o;p.y=groundY(p.x,p.z,q.y+0.5);p.vy=0;p.h=c.h;p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);
     cam.yaw=c.h;cam.pitch=0.25;p.taxi=null;TAXI.c=null;TAXI.pick=null;taxiDone(c);carThud(0.12);});}
 
 /* ---- choosing where to go on the big map (js/worldmap.js): pick mode while you're in a cab ---- */
@@ -158,7 +158,7 @@ function taxiMapClick(x,z){
   const st=taxiStreetNear(C,x,z);
   if(!st||st.dist>70||there&&there!==C){TAXI.pick=null;taxiBar(there&&there!==C?there.name+' is out of town: taxis only drive within '+C.name:'Taxis only drive within '+C.name+': pick a street in the city');return;}
   const q=c.obj.position;if(Math.hypot(st.x-q.x,st.z-q.z)<60){TAXI.pick=null;taxiBar("That's right here: pick somewhere further away");return;}
-  TAXI.pick={node:st.node,d:st.d,s:st.s,x:st.x,z:st.z,name:taxiPlaceName(st.x,st.z,C)};TAXI.pick.secs=taxiSecs(c,TAXI.pick);taxiBar();}
+  TAXI.pick={node:st.node,d:st.d,s:st.s,x:st.x,z:st.z,name:taxiPlaceName(st,C)};TAXI.pick.secs=taxiSecs(c,TAXI.pick);taxiBar();}
 // how long the cab will take from where it is now to goal, in real seconds (= game minutes): the way it'll drive
 // (taxiHops), at about 55% of its cruising speed for lights and corners (as measured on test rides)
 function taxiSecs(c,goal){

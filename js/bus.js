@@ -43,7 +43,7 @@ const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Stre
   'Sparrow Lane','Primrose Hill','Thistle Street','Heron Way','Barley Road','Glass Street','Pottery Lane','Mason Row','Saddle Street','Ferry Road','Lock Lane','Bell Street',
   'Tower Road','Wren Close','Cherry Walk','Violet Road','Robin Lane','Cobble Street','Fountain Row','Lantern Hill','Elder Street','Swan Lane','Badger Road','Otter Way',
   'Silk Street','Paper Lane','Pepper Row','Honey Lane','Cloud Street','Harvest Road','Pebble Way','Drum Street','Lighthouse Road','Sundial Lane','Copse Road','Westgate'];
-// a stop near a landmark takes its name
+// a stop near a landmark takes its name; in a city, else, the junction ahead of it (js/streets.js); elsewhere one of these
 const STOP_LANDMARKS=[[40,40,'Town Square'],[120,-40,'Pocket Tower'],[-40,40,'City Hall'],[280,-120,'Stadium'],[40,280,'Seafront'],[760,320,'Grand Pocket Terminus'],[40,330,'The Pier'],[40,120,'Home Street'],[TERM_X,320,'Cruise Terminal'],[600,-7800,'Market Square'],[-575,-1600,'Rivermeet Castle']];
 // (and the stop nearest each railway station's door, within 160 m, takes the station's name: setupBusLines)
 // the loop page through each line: unit steps between junctions (nodes[i] -> nodes[i+1] in direction dirs[i]),
@@ -68,7 +68,7 @@ function setupBusLines(){
       const cx=Math.floor(st.shelter[0]/CH),cz=Math.floor(st.shelter[1]/CH),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;st.key=cx+','+cz;
       // where it is on the block's pavement loop (for people stopping to wait, and passengers walking away)
       let best=0,bd=1e9;for(let s=0;s<256;s+=0.5){const [lx,lz]=pathAt(s),d=Math.hypot(ox+lx-st.wait[0],oz+lz-st.wait[1]);if(d<bd){bd=d;best=s;}}st.ls=best;st.ox=ox;st.oz=oz;
-      const lm=STOP_LANDMARKS.find(([x,z])=>Math.hypot(x-st.shelter[0],z-st.shelter[1])<70);st.name=lm?lm[2]:STOP_NAMES[nameI++%STOP_NAMES.length];st.lm=!!lm;
+      const lm=STOP_LANDMARKS.find(([x,z])=>Math.hypot(x-st.shelter[0],z-st.shelter[1])<70);st.name=lm?lm[2]:junctionName(nx+dx,nz+dz)||STOP_NAMES[nameI++%STOP_NAMES.length];st.lm=!!lm;  // (in a city: the junction it's near, js/streets.js)
       L.stopAt[i]=st;L.stops.push(st);BUS_STOPS.push(st);if(!BUS_STOPS_BY_KEY.has(st.key))BUS_STOPS_BY_KEY.set(st.key,[]);BUS_STOPS_BY_KEY.get(st.key).push(st);}}
   // stations: the stop nearest the door (a big station's hall faces its square, out to one side)
   for(const S of Object.values(ML_ST)){if(!ML_BUILT.has(S.id)||S.id==='gpt')continue;const [mx,mz]=mlMid(S),o=S.hall?S.hall*100:0,px=S.ax==='z'?mx-o:mx,pz=S.ax==='z'?mz:mz+o;

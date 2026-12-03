@@ -18,6 +18,9 @@ const bmX=x=>(x-BM.x)*BM.s*BM.dpr+$('bigmapC').width/2,bmZ=z=>(z-BM.z)*BM.s*BM.d
 const _bmStreet=new Map(),_bmDist=new Map();
 function bmStreetOpen(nx,nz,dx,dz){const key=(nx*4096+nz)*4+(dx?0:1)+(dx+dz>0?0:2);let v=_bmStreet.get(key);
   if(v===undefined){v=roadLand([nx,nz],[dx,dz])&&roadOpen([nx,nz],[dx,dz]);_bmStreet.set(key,v);}return v;}
+const _bmName=new Map();  // (a street piece's name, or null: js/streets.js)
+function bmStreetName(nx,nz,ax){const key=(nx*4096+nz)*2+(ax==='x'?0:1);let v=_bmName.get(key);
+  if(v===undefined){v=bmStreetOpen(nx,nz,ax==='x'?1:0,ax==='x'?0:1)?streetName(nx,nz,ax):null;_bmName.set(key,v);}return v;}
 function bmDistrict(cx,cz){const key=cx*4096+cz;let v=_bmDist.get(key);if(v===undefined){v=districtAt(cx,cz);_bmDist.set(key,v);}return v;}
 function drawBigMap(){
   const c=$('bigmapC'),W=c.width,H=c.height;if(!BM.base||BM.base.width!==W||BM.base.height!==H){BM.base=document.createElement('canvas');BM.base.width=W;BM.base.height=H;BM.dirty=true;}
@@ -60,6 +63,12 @@ function drawBigBase(g,W,H){
     if(MPR.pts.length){g.lineWidth=Math.max(1.4*d,8*s);g.beginPath();MPR.pts.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.stroke();}  // the pass road over the mountains (js/mountains.js)
     // the intercity main lines (js/mainline.js)
     mlOnMap(g,s,d,ox,oz);
+    // the city streets' names, close up (js/streets.js): along each street, every few blocks so they don't crowd
+    if(s*CH>=56*d&&(nx1-nx0)*(nz1-nz0)<6000){g.font=`600 ${10*d}px Rubik,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3*d;
+      for(let nx=nx0;nx<=nx1;nx++)for(let nz=nz0;nz<=nz1;nz++)for(const ax of ['x','z']){const t=bmStreetName(nx,nz,ax);if(!t)continue;
+        const step=Math.ceil((g.measureText(t).width+16*d)/(CH*s)),i=ax==='x'?nx:nz;if((i%step+step)%step)continue;
+        g.save();g.translate(bmX((nx+(ax==='x'?0.5:0))*CH+ox),bmZ((nz+(ax==='z'?0.5:0))*CH+oz));if(ax==='z')g.rotate(-Math.PI/2);
+        g.strokeStyle='rgba(255,255,255,.88)';g.strokeText(t,0,0);g.fillStyle='#2a2e36';g.fillText(t,0,0);g.restore();}}
     // labels: islands from far away, then cities and towns, then landmarks up close
     if(s*CH<4*d)for(const I of ISLANDS)bmLabel(g,I.name,bmX((I.label[0]+0.5)*CH+ox),bmZ((I.label[1]+0.5)*CH+oz),16,'800','rgba(20,23,31,.6)');  // (from afar, out in its countryside)
     for(const C of CITIES){const r=C.rects[0],px=bmX((r[0]+r[2]+1)/2*CH+ox),pz=bmZ((r[1]+r[3]+1)/2*CH+oz);
@@ -85,7 +94,7 @@ function drawBigMarkers(g){
   g.strokeStyle='rgba(255,122,69,.6)';g.lineWidth=2*d;g.beginPath();g.arc(px,pz,(10+6*(t%1.2))*d,0,7);g.stroke();
   g.save();g.translate(px,pz);g.rotate(-h);g.fillStyle='#ff7a45';g.strokeStyle='#fff';g.lineWidth=2*d;
   g.beginPath();g.moveTo(0,-10*d);g.lineTo(7*d,8*d);g.lineTo(0,4*d);g.lineTo(-7*d,8*d);g.closePath();g.fill();g.stroke();g.restore();}
-function zoomBigMap(f,sx,sy){const c=$('bigmapC'),d=BM.dpr,ns=clamp(BM.s*f,c.clientWidth/(WORLD_CW*CH)*0.9,0.6);  // (out to about the whole world, no further)
+function zoomBigMap(f,sx,sy){const c=$('bigmapC'),d=BM.dpr,ns=clamp(BM.s*f,c.clientWidth/(WORLD_CW*CH)*0.9,1.5);  // (out to about the whole world, no further)
   if(sx!==undefined){const wx=BM.x+(sx*d-c.width/2)/(BM.s*d),wz=BM.z+(sy*d-c.height/2)/(BM.s*d);BM.x=wx-(sx*d-c.width/2)/(ns*d);BM.z=wz-(sy*d-c.height/2)/(ns*d);}
   BM.s=ns;BM.dirty=true;}
 function updateBigMap(){if(!BM.open)return;const now=performance.now();if(!BM.dirty&&now-BM.last<120)return;BM.last=now;sizeBigMap();drawBigMap();}
