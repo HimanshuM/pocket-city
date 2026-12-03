@@ -29,7 +29,8 @@ camera.far=1300;camera.updateProjectionMatrix();  // far enough to see the outer
 function farBlock(cx,cz,add){
   const key=cx+','+cz,dist=districtAt(cx,cz),r=rng(hash2(cx*3+11,cz*5-7));
   if(!isLand(cx,cz)){if(dist==='quay'&&quayType(cx)==='harbour')add((r()-0.5)*40,0,10,9,5.7,6);return;}  // nothing over the sea (Port Amber's quay: a hut at most)
-  if(gptAt(cx,cz)){terminusFar(cx,cz,add);return;}  // Grand Pocket Terminus (js/terminus.js)
+  if(gptAt(cx,cz)){terminusFar(cx,cz,add);return;}
+  if(DEPOT_AT.has(key)){depotFar(DEPOT_AT.get(key),add);return;}  // a bus depot (js/depots.js)  // Grand Pocket Terminus (js/terminus.js)
   if(airportAt(cx,cz)){const A=airportAt(cx,cz),W=A===AIR?(u,v)=>[AIR_X+u,AIR_Z+v]:A.T;  // the airport: flat, but for its big buildings
     for(const [u0,v0,u1,v1,h] of A===AIR?AIR_BIG:REG_BIG){const [x0,z0]=W(u0,v0),[x1,z1]=W(u1,v1),x=(x0+x1)/2,z=(z0+z1)/2;
       if(Math.floor(x/CH)===cx&&Math.floor(z/CH)===cz)add(x-(cx+0.5)*CH,0,z-(cz+0.5)*CH,Math.abs(x1-x0),h,Math.abs(z1-z0));}return;}

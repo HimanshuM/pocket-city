@@ -244,6 +244,7 @@ function makeChunk(cx,cz){
   else if(land&&RIV_BLOCKS.has(key))riverCity(k,cx,cz);  // a river through the city (js/river.js)
   else if(rl)railCity(k,cx,cz);  // a main line through the city (js/mltrack.js)
   else if(castleInner(cx,cz))castleBlock(k,cx,cz);  // Rivermeet Castle (js/castle.js)
+  else if(DEPOT_AT.has(key))depotBlock(k,DEPOT_AT.get(key));  // a bus depot (js/depots.js)
 
   else if(dist==='green'){k.type='custom';villageGreen(k);}
   else if(pw)parkwayBlock(k,cx,cz,pw);  // part of a parkway (js/parkway.js)
