@@ -139,7 +139,7 @@ function spawnTraffic(c,F,init){
     if(dist<(init?25:80)||dist>R*CH||!roadLand(node,d)||!roadOpen(node,d))continue;  // no roads into the sea or a parkway
     if(traffic.some(o=>o!==c&&Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12))continue;
     if(freeCars.some(o=>Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12)||Math.hypot(player.x-x,player.z-z)<12)continue;  // not on top of a car left in the road, or you
-    if(!c){c=taxiCityAt(x,z)&&R0()<0.12?makeCar(TAXI_COL,'taxi'):makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}  // (some of a city's traffic is taxis: js/taxi.js)
+    if(!c){c=taxiCityAt(x,z)&&R0()<0.12?makeCar(TAXI_COL,'taxi'):estateAt(Math.floor(x/CH),Math.floor(z/CH))?luxCar(R0):makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}  // (some of a city's traffic is taxis: js/taxi.js)
     Object.assign(c,{mode:'road',node,d,s,cruise:8+R0()*4,v:6,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0,link:null});chooseNext(c);tPose(c);return;}
 }
 // a car somewhere on a highway link near F (in either lane where it's wide), if one passes close enough

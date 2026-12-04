@@ -53,6 +53,7 @@ const PALS={
   warm: {house:WARM_COLS,roof:TERRA_COLS,b:WARM_COLS,fac:['classic','classic','deco','classic','ribbon','deco'],tall:['glass','glass','deco','classic']},
   north:{house:NORTH_HOUSE,roof:SLATE_COLS,b:NORTH_COLS,fac:['brick','brick','brick','classic','deco','ribbon'],tall:['deco','deco','classic','glass','brick']},
   garden:{house:GARDEN_HOUSE,roof:GARDEN_ROOF,b:GARDEN_COLS,fac:['classic','ribbon','classic','house','deco','ribbon'],tall:['glass','ribbon','deco','glass']},
+  rich: {house:[0xf6f1e6,0xefe6d2,0xe9dfca,0xf3ede4,0xe2d8c6,0xf7f4ee],roof:[0x3f4650,0x4b4f58,0x5b4b42,0xa65a3e,0x394049],b:[0xf6f1e6,0xefe6d2,0xe9dfca],fac:['classic'],tall:['glass']},
   modern:{house:MODERN_HOUSE,roof:MODERN_ROOF,b:MODERN_COLS,fac:['ribbon','glass','ribbon','classic','glass','deco'],tall:['glass','glass','glass','ribbon']}};
 // the palettes block generators pick from: makeChunk switches them for the block it's building
 let HOUSE_PAL=HOUSE_COLS, ROOF_PAL=ROOF_COLS, B_PAL=BCOLS, FAC_PAL=PALS.std.fac, TALL_PAL=PALS.std.tall;

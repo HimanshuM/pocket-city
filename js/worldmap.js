@@ -5,7 +5,7 @@
 // pinch, or + / -) to zoom, the target button to come back to you. The map itself is drawn into a base canvas only
 // when the view changes; the markers on top (you, your car) are redrawn a few times a second.
 const BM={open:false,x:0,z:0,s:0.15,dirty:true,base:null,dpr:1,last:0};  // view middle (world m), scale (px per m)
-const BM_COL={castle:'#a9c98a',sea:'#3b7fae',land:'#b5d496',city:'#d9d1c1',town:'#e2dac9',downtown:'#c8bba6',residential:'#bcd59f',industrial:'#a7a9ad',park:'#8fc47a',
+const BM_COL={estate:'#cfe2b0',castle:'#a9c98a',sea:'#3b7fae',land:'#b5d496',city:'#d9d1c1',town:'#e2dac9',downtown:'#c8bba6',residential:'#bcd59f',industrial:'#a7a9ad',park:'#8fc47a',
   oldtown:'#e3c29b',airport:'#9cc785',yard:'#b0a99c',road:'#5d616b',street:'#8a8e96',hwy:'#3f434c',rail:'#6b4f8a',text:'#14171f'};
 function showBigMap(on){
   BM.open=on;$('bigmap').classList.toggle('hidden',!on);for(const k in keys)keys[k]=false;

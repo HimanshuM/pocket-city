@@ -169,7 +169,7 @@ let landKey='';
 function updateLandMap(F){
   const c0=Math.floor(F.x/CH)-LM/2,z0=Math.floor(F.z/CH)-LM/2,key=c0+','+z0;if(key===landKey)return;landKey=key;
   for(let j=0;j<LM;j++)for(let i=0;i<LM;i++){const o=(j*LM+i)*4,L=isLand(c0+i,z0+j),c=L?null:coastAt(c0+i,z0+j);
-    landData[o]=(L?128:0)|(RIV_BRIDGE_BITS.get((c0+i)+','+(z0+j))||0);landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=L&&isCountry(c0+i,z0+j)?0:255;}
+    landData[o]=(L?128:0)|(RIV_BRIDGE_BITS.get((c0+i)+','+(z0+j))||0);landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=L&&(isCountry(c0+i,z0+j)||estateAt(c0+i,z0+j))?0:255;}
   landTex.needsUpdate=true;LANDMAP_U.landO.value.set(c0*CH,z0*CH);}
 // cut a material away where landKeep is (land) or isn't (sea); a river (js/river.js) counts as sea, except where a
 // street bridges it: the street's ground stays, and the bridge has its own water underneath (riverUnderMat)

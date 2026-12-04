@@ -8,6 +8,7 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);},
   airport(){return this.goTo(AIR_X+150,AIR_Z);},
   castle(){return this.goTo(-550,CASTLE.gate);},  // outside Rivermeet Castle's gate (js/castle.js)
+  goldcrest(){return this.goTo(55.5*CH,4*CH-2);},  // the causeway onto Goldcrest Island (js/estate.js), facing its arch
   // a regional airport's landside, in front of the terminal: 'PA', 'KF' (Kingsford), 'LD' (Linden), 'BW' (Brightwater)
   regAirport(id){return this.goTo(...REG_BY_ID[id].T(946,4200));},
   kingsford(){return this.goTo(600,-7786);}};

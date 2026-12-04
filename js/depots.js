@@ -29,7 +29,7 @@ const _stopOn=new Set();  // ('node|d' of every street a city bus stops on: fill
 const COMPASS=['East','Southeast','South','Southwest','West','Northwest','North','Northeast'];
 function setupDepots(){
   for(const st of BUS_STOPS)_stopOn.add(st.node+'|'+st.d);
-  for(const C of CITIES){
+  for(const C of CITIES){if(C.estate)continue;  // (none on Goldcrest Island)
     const r=C.rects[0],g=[Math.floor(C.c[0]),Math.floor(C.c[1])],n=C.town?1:DEPOT_N[C.id]||2,R=rng(hash2(C.c[0]*7+3,C.c[1]*11-5));
     const cands=[];for(const rc of C.rects)for(let cx=rc[0];cx<=rc[2];cx++)for(let cz=rc[1];cz<=rc[3];cz++)cands.push([cx,cz]);
     // a town: beside the green, its bay on one of the main streets (the ones round the green)

@@ -47,6 +47,8 @@ function farBlock(cx,cz,add){
   if(dist==='oldtown'){for(const s of [-1,1]){for(const t of [-20,0,20]){add(t,0,s*24.5,20,7+r()*7,11);add(s*24.5,0,t*0.63,11,7+r()*7,12.6);}}return;}  // terraces round a courtyard
   if(parkwayAt(cx,cz)){for(let i=0;i<3;i++)add((r()-0.5)*50,0,(r()-0.5)*50,9+r()*4,4+r()*5,9+r()*4);return;}  // parkways: a few low houses
   if(dist==='residential'){const n=4+(r()*3|0);for(let i=0;i<n;i++)add((r()-0.5)*50,0,(r()-0.5)*50,8+r()*5,4+r()*4,8+r()*5);return;}
+  if(dist==='estate'){if(!isLand(cx-1,cz)&&!isLand(cx+1,cz))return;  // Goldcrest's mansions (the causeway: palms only)
+    const n=r()<0.42?1:r()<0.6?2:4;for(let i=0;i<n;i++){const s=n===1?1:0.62;add(n===4?(i&1?13:-13):0,0,n===1?-5:n===2?(i?13:-13)*0.9:(i&2?8:-8),28*s,(n===1?11:7.5)+r()*3,15*s);}return;}
   if(dist==='industrial'){add((r()-0.5)*20,0,(r()-0.5)*20,30+r()*10,9+r()*5,22+r()*8);if(r()<0.6)add((r()-0.5)*50,0,(r()-0.5)*50,3,22+r()*10,3);return;}
   if(r()<0.13)return;  // a park
   // city and downtown: a 2-3 x 2-3 grid of towers, taller near the centre of the map
