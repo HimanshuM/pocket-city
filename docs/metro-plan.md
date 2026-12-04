@@ -33,11 +33,11 @@ kit can go to the other cities later.
 
 1. **The plan on the big map** (done): the lines as data, a clash check in the console, the big map.
 2. **The viaduct** (done): deck, walls, two tracks, buffer stops, pillars, climbs at crossings, curves clear of buildings.
-3. **Stations**: platforms either side over the street, canopies, name boards in the line's colours, stairs and a lift
+3. **Stations** (done): platforms either side over the street, canopies, name boards in the line's colours, stairs and a lift
    from the pavements, footbridges between interchange stations.
-4. **Trains running**: short trains in each line's colour on a timetable kept by the game clock (like the main lines),
+4. **Trains running** (done, without the next-train displays yet): short trains in each line's colour on a timetable kept by the game clock (like the main lines),
    instanced so all of them cost a few draw calls; next-train displays.
-5. **Riding**: board at a platform (E), a seat by the window, V for the outside view, the next station on the HUD,
+5. **Riding** (done): board at a platform (E), a seat by the window, V for the outside view, the next station on the HUD,
    E at a station to get off; change lines by walking across at an interchange. No tickets for now.
 6. **Later**: people on the platforms and trains, a metro map in the stations, the viaduct in the distant skyline,
    the other cities.

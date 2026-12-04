@@ -76,7 +76,8 @@ function interact(){
   if(nearRailCounter()){showRailTickets(ML_ST.gpt);return;}
   {const st=nearStationTickets();if(st){showRailTickets(st);return;}}
   if(p.train){trainExit();return;}  // on a train (js/trains.js)
-  {const tb=boardableTrain();if(tb){boardTrain(tb);return;}}  // a train standing at your platform  // the terminus's ticket counters and machines (js/terminus.js)
+  {const tb=boardableTrain();if(tb){boardTrain(tb);return;}}
+  {const mb=boardableMetro();if(mb){boardMetro(mb);return;}}  // a metro train standing at your platform (js/metro.js)  // a train standing at your platform  // the terminus's ticket counters and machines (js/terminus.js)
   if(p.ship){shipExit();return;}  // aboard a cruise ship (js/cruise.js)
   {const sb=boardableShip();if(sb){if(validTicket(sb))boardShip(sb);else noTicket(sb);return;}}  // (only with a ticket)
   {const td=nearTicketDesk();if(td){buyTicket(td);return;}}

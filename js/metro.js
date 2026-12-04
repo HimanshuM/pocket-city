@@ -375,22 +375,91 @@ const _mtq=new THREE.Quaternion(),_mte=new THREE.Euler(0,0,0,'YXZ'),_mtp=new THR
 function mtTrackPt(M,s,out){const [x,z,dx,dz]=mtAt(M,s),l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,o=mtLat(M,s,out),A=M.A;
   let i=Math.min(A.length-2,Math.max(0,Math.floor(s/MT_STEP)));while(i>0&&A[i]>s)i--;while(i<A.length-2&&A[i+1]<s)i++;
   const f=clamp((s-A[i])/((A[i+1]-A[i])||1),0,1);return [x+nx*o,z+nz*o,M.Y[i]+(M.Y[i+1]-M.Y[i])*f];}
-// every frame: place each train within MT_SEE of the camera, car by car along its track (each car between its two
-// bogies, so it follows curves, climbs and crossovers), the lamps white at the front and red at the back
+// a car's pose: the train's cars counted from its low-s end (j 0..MT_CARS-1, so a car keeps its place when the train
+// reverses), each between its two bogies on the track: middle [x, y, z], h the heading toward +s, p its pitch
+function mtCarPose(t,j){const M=t.M,lo=t.out?t.s-MT_TL:t.s,sc=lo+j*(MT_CL+MT_CG)+MT_CL/2,a=mtTrackPt(M,sc+MT_CL/2-2.6,t.out),b=mtTrackPt(M,sc-MT_CL/2+2.6,t.out);
+  const dx=a[0]-b[0],dz=a[1]-b[1];return {x:(a[0]+b[0])/2,y:(a[2]+b[2])/2,z:(a[1]+b[1])/2,h:Math.atan2(-dx,-dz),p:Math.atan2(a[2]-b[2],Math.hypot(dx,dz)),sc};}
+// every frame: place each train within MT_SEE of the camera (the cab cars face out of each end, the lamps white at the
+// front and red at the back); the windows of the car you're riding in are left out, so you see out
 const MT_SEE=1100;
-function updateMetro(){if(!METRO.lines.length)return;if(!MTR.mesh)mtTrainsInit();const now=trClock(),cx=camera.position.x,cz=camera.position.z;
+function updateMetro(){if(!METRO.lines.length)return;if(!MTR.mesh)mtTrainsInit();const now=trClock(),cx=camera.position.x,cz=camera.position.z,R=player.train&&player.train.metro?player.train:null;
   const set=(mesh,i,x,y,z,h,p)=>{_mte.set(p,h,0);_mtq.setFromEuler(_mte);_mtp.set(x,y,z);_mtm.compose(_mtp,_mtq,_mts);mesh.setMatrixAt(i,_mtm);};
   let wc=0,wm=0,lw=0,lr=0;
   METRO.lines.forEach((M,li)=>{const B=MTR.body[li];let nc=0,nm=0;
-    for(const t of M.run.trains){mtTrainState(t,now);const dir=t.out?1:-1,mid=t.s-dir*MT_TL/2,[px,pz]=mtTrackPt(M,mid,t.out);t.x=px;t.z=pz;
-      if(Math.hypot(px-cx,pz-cz)>MT_SEE){t.vis=false;continue;}t.vis=true;
-      for(let ci=0;ci<MT_CARS;ci++){const sc=t.s-dir*(ci*(MT_CL+MT_CG)+MT_CL/2),a=mtTrackPt(M,sc+dir*(MT_CL/2-2.6),t.out),b=mtTrackPt(M,sc-dir*(MT_CL/2-2.6),t.out);
-        const dx=a[0]-b[0],dz=a[1]-b[1],h=Math.atan2(-dx,-dz),p=Math.atan2(a[2]-b[2],Math.hypot(dx,dz)),x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,y=(a[2]+b[2])/2;
-        const cab=ci===0||ci===MT_CARS-1,hh=ci===MT_CARS-1?h+Math.PI:h,pp=ci===MT_CARS-1?-p:p;  // (the last car faces back: its cab at the rear)
-        if(cab){set(B.cab,nc++,x,y,z,hh,pp);set(MTR.win.cab,wc++,x,y,z,hh,pp);if(ci===0)set(MTR.lamp.w,lw++,x,y,z,hh,pp);else set(MTR.lamp.r,lr++,x,y,z,hh,pp);}
-        else{set(B.mid,nm++,x,y,z,h,p);set(MTR.win.mid,wm++,x,y,z,h,p);}}}
+    for(const t of M.run.trains){mtTrainState(t,now);const c=mtCarPose(t,1);t.x=c.x;t.z=c.z;
+      if(Math.hypot(c.x-cx,c.z-cz)>MT_SEE&&!(R&&R.t===t)){t.vis=false;continue;}t.vis=true;
+      for(let j=0;j<MT_CARS;j++){const q=j===1?c:mtCarPose(t,j),inside=R&&R.t===t&&R.j===j&&R.view==='in';
+        if(j===0||j===MT_CARS-1){const back=j===0,h=back?q.h+Math.PI:q.h,p=back?-q.p:q.p,lead=back!==t.out;  // (the low-s cab faces -s)
+          set(B.cab,nc++,q.x,q.y,q.z,h,p);if(!inside)set(MTR.win.cab,wc++,q.x,q.y,q.z,h,p);if(lead)set(MTR.lamp.w,lw++,q.x,q.y,q.z,h,p);else set(MTR.lamp.r,lr++,q.x,q.y,q.z,h,p);}
+        else{set(B.mid,nm++,q.x,q.y,q.z,q.h,q.p);if(!inside)set(MTR.win.mid,wm++,q.x,q.y,q.z,q.h,q.p);}}}
     B.cab.count=nc;B.mid.count=nm;B.cab.visible=nc>0;B.mid.visible=nm>0;B.cab.instanceMatrix.needsUpdate=B.mid.instanceMatrix.needsUpdate=true;});
   for(const [m,n] of [[MTR.win.cab,wc],[MTR.win.mid,wm],[MTR.lamp.w,lw],[MTR.lamp.r,lr]]){m.count=n;m.visible=n>0;m.instanceMatrix.needsUpdate=true;}}
+
+/* ---- riding: player.train is the ride, with metro set (js/trains.js hands its ride functions over to these) ---- */
+const mtDest=t=>t.out?t.M.st[t.M.st.length-1]:t.M.st[0];
+function mtNext(t){const L=t.M.st;return t.out?L.find(S=>S.s+MT_PL-2>t.s+0.7)||L[L.length-1]:[...L].reverse().find(S=>S.s-MT_PL+2<t.s-0.7)||L[0];}
+// a car's inside, in its own frame (facing -z, its floor MT_PY above the deck): walls with windows, a floor, a lit
+// ceiling, benches along both sides between the doors (in the line's colour), poles, the doors and the end walls;
+// and its window glass
+function mtInsideGeo(col){const P=new GB(),Gl=new GB(),hl=MT_CL/2,W=1.3,F=MT_PY+0.05,CE=3.55,WIN0=1.95,WIN1=3.0,dz=hl/2+0.4;
+  const U=[0,1,0];  // (walls face in, lit as if facing up: an evenly lit inside, whichever way the sun is)
+  const wx=(X,z0,z1,y0,y1,c,g=P)=>X>0?g.quad([[X,y0,z0],[X,y0,z1],[X,y1,z1],[X,y1,z0]],U,c):g.quad([[X,y0,z1],[X,y0,z0],[X,y1,z0],[X,y1,z1]],U,c);
+  const wz=(Z,x0,x1,y0,y1,c)=>Z>0?P.quad([[x1,y0,Z],[x0,y0,Z],[x0,y1,Z],[x1,y1,Z]],U,c):P.quad([[x0,y0,Z],[x1,y0,Z],[x1,y1,Z],[x0,y1,Z]],U,c);
+  P.quad([[-W,F,hl],[W,F,hl],[W,F,-hl],[-W,F,-hl]],[0,1,0],0x5d636b);
+  P.quad([[-W,CE,-hl],[W,CE,-hl],[W,CE,hl],[-W,CE,hl]],[0,1,0],0xeef0f2);  // (the ceiling: facing down, lit as if up)
+  for(const X of [-W,W]){wx(X,-hl,hl,F,WIN0,0xdfe3e6);wx(X,-hl,hl,WIN1,CE,0xdfe3e6);
+    let z=-hl;for(const [a,b] of [[-dz-0.7,-dz+0.7],[dz-0.7,dz+0.7]]){wx(X,a,b,WIN0,WIN1,col);wx(X,z,a,WIN0,WIN1,0xdfe3e6,Gl);z=b;}wx(X,z,hl,WIN0,WIN1,0xdfe3e6,Gl);
+    for(const z0 of [-dz,dz])wx(X*0.995,z0-0.7,z0+0.7,F,WIN0,col);}
+  for(const Z of [-hl,hl]){wz(Z,-W,W,F,CE,0xd3d7da);P.box(0,F,Z-Math.sign(Z)*0.06,1.0,2.1,0.1,0x9aa0a8);}
+  for(const sd of [-1,1])for(const [a,b] of [[-hl+0.6,-dz-0.8],[-dz+0.8,dz-0.8],[dz+0.8,hl-0.6]]){
+    P.box(sd*1.02,F,(a+b)/2,0.5,0.42,b-a,0x9aa0a8);P.box(sd*1.02,F+0.42,(a+b)/2,0.52,0.08,b-a,shade(col,0.85));P.box(sd*1.22,F+0.5,(a+b)/2,0.1,0.55,b-a,shade(col,0.75));}
+  for(const z of [-dz,0,dz])P.box(0,F,z,0.06,CE-F,0.06,0xc9ccd0);
+  P.box(0,CE-0.04,0,0.06,0.04,MT_CL-1.2,0xc9ccd0);
+  const G=new GB();for(const sd of [-0.55,0.55])G.box(sd,CE-0.05,0,0.22,0.04,MT_CL-1.6,0xffffff);
+  return [P.build(),Gl.build(),G.build()];}
+const MT_IN={};
+// a train standing at your platform with you beside one of its cars: {t, j}
+function boardableMetro(){const p=player;if(p.car||p.inside||p.deck||p.bus||p.ship||p.plane||p.wheel||p.train||p.taxi||p.y<3)return null;
+  for(const M of METRO.lines)for(const t of M.run.trains){if(!t.stand||!t.vis)continue;
+    for(let j=0;j<MT_CARS;j++){const q=mtCarPose(t,j),fx=-Math.sin(q.h),fz=-Math.cos(q.h),dx=p.x-q.x,dz=p.z-q.z;
+      if(Math.abs(dx*fx+dz*fz)<MT_CL/2-0.3&&Math.abs(dx*fz-dz*fx)<3.9&&Math.abs(p.y-q.y-MT_PY)<1.3)return {t,j};}}
+  return null;}
+const mtBoardHint=(b,key)=>key+' to board the '+b.t.M.name+' to '+mtDest(b.t).name;
+function boardMetro(b){const {t,j}=b;
+  fadeSwap(()=>{const M=t.M,IN=MT_IN[M.id]||(MT_IN[M.id]=mtInsideGeo(mtCol(M))),g=new THREE.Group();g.rotation.order='YXZ';
+    const body=new THREE.Mesh(IN[0],propMat),glass=new THREE.Mesh(IN[1],glassMat),glow=new THREE.Mesh(IN[2],glowMat);glass.renderOrder=3;g.add(body,glass,glow);scene.add(g);
+    const q=mtCarPose(t,j),fx=-Math.sin(q.h),fz=-Math.cos(q.h),u=(player.x-q.x)*fx+(player.z-q.z)*fz,v=(player.x-q.x)*-fz+(player.z-q.z)*fx;  // (v: + to the car's right)
+    // your seat: on the bench nearest where you got on, on the platform's side; a few others taken
+    const sx=v>0?1.0:-1.0,seats=[];for(const [a,b] of [[-MT_CL/2+0.6,-MT_CL/4-1.2],[-MT_CL/4+0.4,MT_CL/4-0.4],[MT_CL/4+1.2,MT_CL/2-0.6]])for(let z=a+0.3;z<b;z+=0.62)seats.push(z);
+    let sz=seats[0];for(const z of seats)if(Math.abs(-u-z)<Math.abs(-u-sz))sz=z;  // (the car's z runs backward: -z is +s)
+    const r=rng((Date.now()&0xffff)+7),people=[];
+    for(const z of seats)for(const sd of [-1,1])if(!(sd===Math.sign(sx)&&Math.abs(z-sz)<0.9)&&r()<0.28){const pg=seatedPerson(sd*1.0,z,r);pg.position.y+=MT_PY+0.55-1.52;pg.rotation.y=sd*Math.PI/2;g.add(pg);people.push(pg);}
+    player.train={metro:true,t,j,M,g,seat:[sx,sz],people,view:'in'};
+    player.man.g.visible=false;const h=q.h-Math.sign(sx)*Math.PI/2;cam.yaw=h+Math.PI;cam.pitch=0.05;mtRideStep();carThud(0.05);
+    toast('The '+M.name+' to '+mtDest(t).name+'. V: view from outside · E at a station: get off');});}
+// each frame: you move with your seat (and the inside with your car)
+function mtRideStep(){const R=player.train,t=mtTrainState(R.t,trClock()),q=mtCarPose(t,R.j),g=R.g;
+  g.position.set(q.x,q.y,q.z);g.rotation.set(q.p,q.h,0);g.visible=R.view==='in';g.updateMatrixWorld(true);
+  _rv.set(R.seat[0],MT_PY+1.6,R.seat[1]);g.localToWorld(_rv);player.x=_rv.x;player.z=_rv.z;player.y=_rv.y;player.man.g.position.copy(_rv);}
+// the camera: at your eyes on the bench, looking where the mouse points; or (V) outside, circling the train
+function mtRideCamera(dt){const R=player.train,g=R.g;
+  if(R.view==='in'){_rv.set(R.seat[0]*0.92,MT_PY+1.35,R.seat[1]);g.localToWorld(_rv);camera.position.copy(_rv);
+    const p=clamp(cam.pitch,-1.1,1.1);_rt.set(_rv.x-Math.sin(cam.yaw)*Math.cos(p),_rv.y-Math.sin(p),_rv.z-Math.cos(cam.yaw)*Math.cos(p));camera.lookAt(_rt);}
+  else{const q=mtCarPose(R.t,1),p=Math.max(0.05,cam.pitch),d=34;_rt.set(q.x,q.y+2.5,q.z);
+    _rv.set(_rt.x+Math.sin(cam.yaw)*Math.cos(p)*d,_rt.y+Math.sin(p)*d,_rt.z+Math.cos(cam.yaw)*Math.cos(p)*d);camera.position.lerp(_rv,1-Math.exp(-dt*8));camera.lookAt(_rt);}
+  if(Math.abs(camera.fov-62)>0.05){camera.fov=lerp(camera.fov,62,0.1);camera.updateProjectionMatrix();}}
+const mtMode=()=>{const t=player.train.t;return t.M.name+' to '+mtDest(t).name+' · '+(t.stand?'at '+t.stand.name+' · doors open':'next: '+mtNext(t).name);};
+// E: off at a station, onto the platform beside your car (the one on the train's side); otherwise, wait for the next
+function mtExit(){const R=player.train,t=R.t;if(!t.stand){toast('Wait for the next station: '+mtNext(t).name);return;}
+  fadeSwap(()=>{const S=t.stand,q=mtCarPose(t,R.j),M=t.M,[x,z,dx,dz]=mtAt(M,q.sc),l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,side=Math.sign(mtLat(M,q.sc,t.out))||1;
+    const p=player,v=side*(MT_PLE+1.3);p.x=x+nx*v;p.z=z+nz*v;p.y=S.py;p.vy=0;p.h=Math.atan2(nx*side,nz*side);
+    p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);cam.yaw=p.h;cam.pitch=0.25;
+    scene.remove(R.g);for(const pg of R.people)pg.traverse(o=>{if(o.geometry)o.geometry.dispose();});
+    p.train=null;carThud(0.05);toast(S.name+(S.ix.length?' · change for the '+S.ix.map(T=>T.line.name).join(', '):''));});}
+// the car's ceiling lights at night (night-light slots, js/nightlights.js)
+function mtRideLights(U,n,on){const R=player.train;if(R.view!=='in'||on<=0)return n;
+  for(const z of [-4,4]){_rv.set(0,3.4,z);R.g.localToWorld(_rv);U.nlP.value[n].set(_rv.x,_rv.y,_rv.z,5);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].set(0.55,0.55,0.52).multiplyScalar(on);n++;}
+  return n;}
 
 // the big map (js/worldmap.js): each line in its colour on a white casing, stations as white dots ringed in the line's
 // colour (an interchange: bigger, ringed in black, its name once), names once there's room, and a key of the lines

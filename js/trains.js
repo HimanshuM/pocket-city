@@ -347,7 +347,7 @@ function trRoute(t,to){const from=t.stop;if(!from||from===to)return null;const D
 // a ticket's good on a train that takes you toward its station
 const trTicketOk=t=>{const k=player.railTicket;return !!k&&!!trRoute(t,k.to);};
 // a train standing at a platform you're on, with you beside one of its middle carriages
-function boardableTrain(){const p=player;if(p.car||p.inside||p.deck||p.bus||p.ship||p.plane||p.wheel||ride||p.y<0.7)return null;
+function boardableTrain(){const p=player;if(p.car||p.inside||p.deck||p.bus||p.ship||p.plane||p.wheel||ride||p.train||p.y<0.7)return null;
   for(const t of TRAINS){if(!t.stop||!t.vis)continue;
     for(let pi=1;pi<TR_CARS-1;pi++){const g=t.cars[pi],dx=p.x-g.position.x,dz=p.z-g.position.z,fx=-Math.sin(g.rotation.y),fz=-Math.cos(g.rotation.y);
       if(Math.abs(dx*fx+dz*fz)<TR_CAR/2&&Math.abs(dx*fz-dz*fx)<3.6&&Math.abs(p.y-g.position.y-1)<1.2)return {t,pi};}}
@@ -380,23 +380,24 @@ function leaveTrain(){
     if(p.railTicket&&p.railTicket.to===t.stop){p.railTicket=null;toast('Ticket used: welcome to '+ML_ST[t.stop].name+'!');}
     else if(p.railTicket)toast(ML_ST[t.stop].name+': your ticket\'s still good for '+p.railTicket.name);
     ride=null;p.train=null;carThud(0.06);});}
-function trainExit(){if(ride.t.stop)leaveTrain();else toast('Wait until the train stops at '+ML_ST[ride.t.next].name+' (arrives '+clockStr(ride.t.arr)+')');}
+function trainExit(){if(player.train.metro){mtExit();return;}if(ride.t.stop)leaveTrain();else toast('Wait until the train stops at '+ML_ST[ride.t.next].name+' (arrives '+clockStr(ride.t.arr)+')');}
 // each frame while riding: you move with your seat (so the city streams round you)
-function rideStep(){const {g,seat}=ride;g.updateWorldMatrix(true,false);_rv.set(seat[0],1.6,seat[1]);g.localToWorld(_rv);
+function rideStep(){if(player.train.metro){mtRideStep();return;}const {g,seat}=ride;  // (the metro: js/metro.js)
+ g.updateWorldMatrix(true,false);_rv.set(seat[0],1.6,seat[1]);g.localToWorld(_rv);
   player.x=_rv.x;player.z=_rv.z;player.y=_rv.y;player.man.g.position.copy(_rv);}
 // the camera: at your eyes in the seat, looking where the mouse points; or (V) outside, circling the train
-function rideCamera(dt){const {t,g,seat}=ride;
+function rideCamera(dt){if(player.train.metro){mtRideCamera(dt);return;}const {t,g,seat}=ride;
   if(ride.view==='in'){g.updateWorldMatrix(true,false);_rv.set(seat[0]*0.95,2.4,seat[1]);g.localToWorld(_rv);camera.position.copy(_rv);
     const p=clamp(cam.pitch,-1.1,1.1);_rt.set(_rv.x-Math.sin(cam.yaw)*Math.cos(p),_rv.y-Math.sin(p),_rv.z-Math.cos(cam.yaw)*Math.cos(p));camera.lookAt(_rt);}
   else{const a=t.cars[2].position,b=t.cars[3].position,p=Math.max(0.05,cam.pitch),d=42;_rt.set((a.x+b.x)/2,(a.y+b.y)/2+2.5,(a.z+b.z)/2);
     _rv.set(_rt.x+Math.sin(cam.yaw)*Math.cos(p)*d,_rt.y+Math.sin(p)*d,_rt.z+Math.cos(cam.yaw)*Math.cos(p)*d);
     camera.position.lerp(_rv,1-Math.exp(-dt*8));camera.lookAt(_rt);}
   if(Math.abs(camera.fov-62)>0.05){camera.fov=lerp(camera.fov,62,0.1);camera.updateProjectionMatrix();}}
-function toggleTrainView(){ride.view=ride.view==='in'?'out':'in';cam.pitch=ride.view==='out'?0.3:0.05;}
+function toggleTrainView(){const r=player.train;r.view=r.view==='in'?'out':'in';cam.pitch=r.view==='out'?0.3:0.05;}
 // the HUD: where you're going, and when
-const trainMode=()=>{const t=ride.t;return 'Train · '+(t.stop?'at '+ML_ST[t.stop].name+' · departs '+clockStr(t.dep):'to '+ML_ST[t.next].name+' · arrives '+clockStr(t.arr));};
+const trainMode=()=>{if(player.train.metro)return mtMode();const t=ride.t;return 'Train · '+(t.stop?'at '+ML_ST[t.stop].name+' · departs '+clockStr(t.dep):'to '+ML_ST[t.next].name+' · arrives '+clockStr(t.arr));};
 // the carriage's ceiling lights at night (night-light slots, js/nightlights.js)
-function rideLights(U,n,on){if(!ride||ride.view!=='in'||on<=0)return n;ride.g.updateWorldMatrix(true,false);
+function rideLights(U,n,on){if(player.train&&player.train.metro)return mtRideLights(U,n,on);if(!ride||ride.view!=='in'||on<=0)return n;ride.g.updateWorldMatrix(true,false);
   for(const z of [-5,5]){_rv.set(0,3.6,z);ride.g.localToWorld(_rv);U.nlP.value[n].set(_rv.x,_rv.y,_rv.z,5);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].set(0.5,0.46,0.38).multiplyScalar(on);n++;}
   return n;}
 

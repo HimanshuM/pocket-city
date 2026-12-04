@@ -71,8 +71,9 @@ function updateHud(){
   if(player.plane){near=player.plane.q.ph==='gate';text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(bp){near=true;text=validFlight(bp.q)?(coarse?'Tap Car':'Press E')+' to board flight '+flightName(bp.q)+' to '+cityName(oth(bp.q.rt,bp.q.at)):bp.q?'You need a ticket for flight '+flightName(bp.q)+(bp.at==='PC'?' (check-in is downstairs)':' (the ticket desk is inside)'):'No plane at this gate right now';}
   else if(ci){near=true;text=checkInHint(ci,coarse?'Tap Car':'Press E');}
-  else if(player.train){near=!!player.train.t.stop;text=coarse?'Tap Car to get off':'Press E to get off';}
+  else if(player.train){near=!!(player.train.metro?player.train.t.stand:player.train.t.stop);text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(boardableTrain()){near=true;text=trainBoardHint(boardableTrain(),coarse?'Tap Car':'Press E');}
+  else if(boardableMetro()){near=true;text=mtBoardHint(boardableMetro(),coarse?'Tap Car':'Press E');}  // a metro train at your platform (js/metro.js)
   else if(nearRailCounter()||nearStationTickets()){near=true;text=(coarse?'Tap Car':'Press E')+' to buy a train ticket';}
   else if(nearGptGates()){near=true;text=player.railTicket?'Your ticket to '+player.railTicket.name+' opens the gates':'Ticket holders only beyond here: buy a ticket at the counters';}
   else if(player.ship){near=!!player.ship.S.dock&&nearGangway();text=coarse?'Tap Car to go ashore':'Press E to go ashore';}
