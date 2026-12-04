@@ -1,13 +1,15 @@
-/* ---------- the metro (being planned: step 1, the lines as data on the big map) ---------- */
+/* ---------- the metro (being built: docs/metro-plan.md) ---------- */
 // Elevated lines on viaducts about 10 m above the streets, each running down the middle of a street (so it crosses
 // the other streets over their junctions) and turning at a junction in a curve of radius MT_R over the corner of the
 // block inside the turn. Stations sit over one street between two junctions (platforms MT_PL either side of the
-// middle). For now this is only the plan: setupMetro (boot) lays the lines out, mtCheck reports what they run into
-// (METRO.report in the console), and mtOnMap draws them on the big map.
+// middle). setupMetro (boot) lays the lines out, mtCheck reports what they run into (METRO.report in the console),
+// mtBuild works out the heights (where two lines cross, one climbs over the other), the pillars and each block's
+// share, which makeChunk draws (mtDraw); mtOnMap draws the lines on the big map.
 const MT_R=50,MT_PL=30,MT_STEP=2;  // curve radius (m), half a platform's length, spacing of the laid-out points
 // METRO_LINES: pts are corners in blocks (street junctions, or anywhere for the airport's spur), an optional third
 // value a corner's own radius in metres; st the stations [name, x, z] in blocks, put on the nearest point of the line.
-// air: the line may run inside the airport's landside strip (Pocket City airport: u < LAND_U).
+// air: the line may run inside the airport's landside strip (Pocket City airport: u < LAND_U). high: stretches that
+// must be on the high level ([x, z] in blocks, half its length in metres).
 const METRO_LINES=[
   // Red: along the seafront (row 3), up past the terminus's west side, east along row -1 and up to Pocket East (the
   // main line's south side; the Blue Line ends on its north side)
@@ -24,8 +26,9 @@ const METRO_LINES=[
        ['Rivermeet Castle',-6,-21.5],['Northgate',-6,-26.5]]},
   // Orange: the airport line, from Grand Pocket Terminus north (column 11), over to column 10 (the airport's west
   // street), in above the covered walkway to a station in front of the terminal, then north up the drop-off road
-  // (in line with column 12), over the end of the north runway's approach lights and out of the airport to Pocket North
-  {id:'orange',name:'Orange Line',col:'#ee8a1e',air:true,pts:[[11,2.92],[11,-10,40],[10,-10,40],[10,-17.5],[12,-17.5,30],[12,-28],[10.075,-28]],
+  // (in line with column 12), over the end of the north runway's approach lights and out of the airport to Pocket North;
+  // high through the airport, over the canopy along the kerb
+  {id:'orange',name:'Orange Line',col:'#ee8a1e',air:true,high:[[12,-18.5,110]],pts:[[11,2.92],[11,-10,40],[10,-10,40],[10,-17.5],[12,-17.5,30],[12,-28],[10.075,-28]],
    st:[['Grand Pocket Terminus',11,2.5],['Eastgate',11,-1.5],['Lowfield',11,-5.5],['Airport Road',11,-8.5],['Airport',11.2,-17.5],['Pocket North',10.5,-28]]},
   // Purple: up the west side (column -17) and right along the north (row -27) to the north-east
   {id:'purple',name:'Purple Line',col:'#8a4fc4',pts:[[-17,2.92],[-17,-27],[36.93,-27]],
@@ -39,7 +42,7 @@ const METRO_LINES=[
    st:[['West Depot',-17.5,-4],['Westbrook',-12.5,-4],['Elmwood',-8.5,-4],['The Gardens',-4.5,-4],['Town Square',1.5,-1],['Stadium',5,-2.5],
        ['Northeast Depot',8,-9.5],['Brookside',8,-13.5],['Fleetway',8,-18.5],['Northmoor',8,-23.5],['Pocket North',8,-28.5]]},
 ];
-const METRO={lines:[],stations:[],report:''};
+const METRO={lines:[],stations:[],cross:[],report:''};
 
 // a line laid out: its points every MT_STEP m (C, with A the distance along it and K true on curves), corners
 // rounded with quarter (or any) arcs, and its stations (s along it)
@@ -70,10 +73,10 @@ function mtAt(M,s){const A=M.A;let lo=0,hi=A.length-1;s=clamp(s,0,A[hi]);while(h
 function setupMetro(){METRO.lines=METRO_LINES.map(mtLay);METRO.stations=METRO.lines.flatMap(M=>M.st);
   // interchanges: stations of other lines with the same name (within 250 m)
   for(const S of METRO.stations)for(const T of METRO.stations)if(T.line!==S.line&&T.name===S.name&&Math.hypot(T.x-S.x,T.z-S.z)<250)S.ix.push(T);
-  mtCheck();}
+  mtCheck();mtBuild();}
 
 // what each line runs into, as a report in the console (METRO.report) with warnings for anything to fix
-function mtCheck(){const out=[],W=[];
+function mtCheck(){const out=[],W=[];METRO.cross=[];
   const blockWhy=(M,x,z)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),k=cx+','+cz;
     if(!isLand(cx,cz))return 'the sea';if(castleIn(x,z))return 'the castle';if(gptAt(cx,cz))return 'the terminus';
     if(airportAt(cx,cz)){const u=x-AIR_X;return M.L.air&&airportAt(cx,cz)===AIR&&u<LAND_U?null:'the airport';}
@@ -107,7 +110,7 @@ function mtCheck(){const out=[],W=[];
   for(let a=0;a<L.length;a++)for(let b=a+1;b<L.length;b++){const P=L[a],Q=L[b];
     for(const [i0,bp] of mtBoxes(P))for(const [j0,bq] of mtBoxes(Q)){if(bp[0]>bq[2]||bq[0]>bp[2]||bp[1]>bq[3]||bq[1]>bp[3])continue;
      for(let i=i0;i<Math.min(i0+16,P.C.length);i++)for(let j=j0;j<Math.min(j0+16,Q.C.length);j++){const p=segX(P.C[i-1],P.C[i],Q.C[j-1],Q.C[j]);if(!p)continue;
-      const at=`(${(p[0]/CH).toFixed(1)}, ${(p[1]/CH).toFixed(1)})`;out.push(`${P.name} crosses ${Q.name} at ${at}`);
+      const at=`(${(p[0]/CH).toFixed(1)}, ${(p[1]/CH).toFixed(1)})`;out.push(`${P.name} crosses ${Q.name} at ${at}`);METRO.cross.push({P,Q,i,j,x:p[0],z:p[1]});
       if(P.K[i]||Q.K[j])W.push(`${P.name} and ${Q.name} cross on a curve at ${at}`);
       for(const S of [...P.st,...Q.st])if(Math.hypot(S.x-p[0],S.z-p[1])<MT_PL+6)W.push(`${P.name} and ${Q.name} cross at ${S.name}'s platform`);}}}
   out.push('interchanges: '+[...new Set(METRO.stations.filter(S=>S.ix.length).map(S=>S.name+' ('+[S,...S.ix].map(T=>T.line.name.split(' ')[0]).sort().join('/')+')'))].join(', '));
@@ -120,6 +123,103 @@ function mtBoxes(M){if(M._bx)return M._bx;M._bx=[];for(let i=1;i<M.C.length;i+=1
 function segX(a,b,c,d){const r=[b[0]-a[0],b[1]-a[1]],q=[d[0]-c[0],d[1]-c[1]],den=r[0]*q[1]-r[1]*q[0];if(Math.abs(den)<1e-9)return null;
   const t=((c[0]-a[0])*q[1]-(c[1]-a[1])*q[0])/den,u=((c[0]-a[0])*r[1]-(c[1]-a[1])*r[0])/den;
   return t>0&&t<=1&&u>0&&u<=1?[a[0]+r[0]*t,a[1]+r[1]*t]:null;}
+
+/* ---- the viaduct: heights, pillars, and what each block draws ---- */
+// deck top on the low and high levels, the length of a climb between them (a cosine, steepest 5%), the deck's half
+// width and thickness, each track's offset from the middle, pillar spacing, and how high things may stand under a
+// curve (it crosses the corner of a block: buildings, trees and anything taller go)
+const MT_Y=9,MT_YH=15.5,MT_RAMP=200,MT_HW=4.2,MT_DK=1,MT_TG=1.85,MT_SPAN=24,MT_CLR=2.2,MT_CON=0xc2bdb3,MT_WALL=0xd3cec4;
+const MT_TB=new Map(),MT_PB=new Map(),MT_KEEP=new Map(),MT_ST=new Set();  // block key -> [{M, i0, i1}] / [pillars] / keep-out pieces; streets with pillars down the middle
+// the nearest point of a line to (x, z), as a distance along it
+function mtNear(M,x,z){let bi=0,bd=1e9;M.C.forEach((q,i)=>{const d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;bi=i;}});return M.A[bi];}
+// how high (0 low .. 1 high) a line is s along it, from its high stretches Z
+function mtHigh(Z,s){let f=0;for(const [a,b] of Z){const d=s<a?a-s:s>b?s-b:0;if(d<MT_RAMP)f=Math.max(f,(1+Math.cos(Math.PI*d/MT_RAMP))/2);}return f;}
+// a line's high stretches, grown to take in any station a climb would reach (a station is level) and merged where
+// the climbs would meet
+function mtZones(M,Z){const len=M.A[M.A.length-1];Z=Z.map(z=>[Math.max(0,z[0]),Math.min(len,z[1])]);
+  for(let changed=true;changed;){changed=false;Z.sort((a,b)=>a[0]-b[0]);
+    for(const z of Z)for(const S of M.st){const a=S.s-MT_PL-8,b=S.s+MT_PL+8;
+      if(b>z[0]-MT_RAMP&&a<z[1]+MT_RAMP){const n0=Math.max(0,Math.min(z[0],a)),n1=Math.min(len,Math.max(z[1],b));if(n0<z[0]||n1>z[1]){z[0]=n0;z[1]=n1;changed=true;}}}
+    for(let i=0;i+1<Z.length;i++)if(Z[i+1][0]-Z[i][1]<2*MT_RAMP+40){Z[i][1]=Math.max(Z[i][1],Z[i+1][1]);Z.splice(i+1,1);changed=true;i--;}}
+  return Z;}
+const mtZLen=Z=>Z.reduce((a,z)=>a+z[1]-z[0],0);
+// can a pillar of line M stand at (x, z)? In the middle of a street (not near a junction, its zebras and turning
+// traffic), or out on a lot beyond the pavement; never in a river, on a main line's track, in the sea, under the deck
+// where this line is the one on top at a crossing; in the airport, off its roads, fences and approach lights, and over
+// the covered walkway a portal ('portal': a leg either side, a beam across)
+function mtPierOk(M,x,z){const fx=x/CH,fz=z/CH,ex=Math.abs(fx-Math.round(fx))*CH,ez=Math.abs(fz-Math.round(fz))*CH,cx=Math.floor(fx),cz=Math.floor(fz);
+  if(!isLand(cx,cz))return false;
+  if(airportAt(cx,cz)===AIR){const u=x-AIR_X,v=Math.abs(z-AIR_Z);if(u<150&&v<5)return 'portal';if(u<150&&Math.abs(v-40)<8||Math.abs(v-400)<6||Math.abs(v-LAND_V)<3||v>480)return false;}  // (over the covered walkway: legs either side of it)
+  else if(Math.min(ex,ez)<0.6){if(Math.max(ex,ez)<13)return false;}
+  else if(Math.min(ex,ez)<10)return false;
+  const rv=riverAt(x,z);if(rv&&rv.e<RIVER_BANK+1)return false;
+  if(mlDist(x,z)<5)return false;
+  for(const c of METRO.cross)if(c.up===M&&Math.hypot(x-c.x,z-c.z)<12)return false;
+  return true;}
+function mtBuild(){const W=[],L=METRO.lines;
+  // heights: forced high stretches, then at each crossing the line it costs least to lift (never one that must stay
+  // low at another crossing)
+  const Z=new Map(L.map(M=>[M,mtZones(M,(M.L.high||[]).map(([bx,bz,h])=>{const s=mtNear(M,bx*CH,bz*CH);return [s-h,s+h];}))])),low=new Map(L.map(M=>[M,[]]));
+  for(const c of METRO.cross){const sP=mtNear(c.P,c.x,c.z),sQ=mtNear(c.Q,c.x,c.z);
+    const opts=[[c.P,sP,c.Q,sQ],[c.Q,sQ,c.P,sP]].map(([U,su,D,sd])=>{const nz=mtZones(U,[...Z.get(U).map(z=>z.slice()),[su-16,su+16]]);
+      return {U,D,sd,nz,cost:mtZLen(nz)-mtZLen(Z.get(U)),ok:mtHigh(Z.get(D),sd)===0&&low.get(U).every(s=>mtHigh(nz,s)===0)};}).sort((a,b)=>(b.ok-a.ok)||(a.cost-b.cost));
+    const o=opts[0];Z.set(o.U,o.nz);low.get(o.D).push(o.sd);c.up=o.U;}
+  for(const M of L){M.Z=Z.get(M);M.Y=M.A.map(s=>MT_Y+(MT_YH-MT_Y)*mtHigh(M.Z,s));M.N=lineNormals(M.C);}
+  for(const c of METRO.cross){const yP=c.P.Y[c.i],yQ=c.Q.Y[c.j];if(Math.abs(yP-yQ)<MT_YH-MT_Y-0.5)W.push(`${c.P.name} and ${c.Q.name} cross without room at (${(c.x/CH).toFixed(1)}, ${(c.z/CH).toFixed(1)})`);}
+  const add=(map,key,v)=>{let a=map.get(key);if(!a)map.set(key,a=[]);a.push(v);};
+  for(const M of L){const n=M.C.length;
+    // each block's segments (by their middles), as runs of points
+    let cur=null;
+    for(let i=0;i<n-1;i++){const key=Math.floor((M.C[i][0]+M.C[i+1][0])/2/CH)+','+Math.floor((M.C[i][1]+M.C[i+1][1])/2/CH);
+      if(cur&&cur.key===key&&cur.i1===i)cur.i1=i+1;else{cur={M,key,i0:i,i1:i+1};add(MT_TB,key,cur);}}
+    // keep-out: segments off the streets (curves over a block's corner, the airport's strip), in every block the deck
+    // reaches; in the airport only above the deck's underside (its canopies and walkways stay)
+    for(let i=0;i<n-1;i++){const [ax,az]=M.C[i],[bx,bz]=M.C[i+1],mx=(ax+bx)/2,mz=(az+bz)/2,ex=Math.abs(mx/CH-Math.round(mx/CH))*CH,ez=Math.abs(mz/CH-Math.round(mz/CH))*CH;
+      const air=airportAt(Math.floor(mx/CH),Math.floor(mz/CH))===AIR;if(!air&&Math.min(ex,ez)<1)continue;
+      const e=[ax,az,bx,bz,air?M.Y[i]-MT_DK-0.4:MT_CLR,air],m=MT_HW+1;
+      for(let cx=Math.floor((Math.min(ax,bx)-m)/CH);cx<=Math.floor((Math.max(ax,bx)+m)/CH);cx++)for(let cz=Math.floor((Math.min(az,bz)-m)/CH);cz<=Math.floor((Math.max(az,bz)+m)/CH);cz++)add(MT_KEEP,cx+','+cz,e);}
+    // streets the line runs along: no overtaking there (the pillars are in the middle)
+    for(let i=0;i<n;i++){const [x,z]=M.C[i],fx=x/CH,fz=z/CH,ex=Math.abs(fx-Math.round(fx))*CH,ez=Math.abs(fz-Math.round(fz))*CH;
+      if(ex<0.6&&ez>6)MT_ST.add(roadKey([Math.round(fx),Math.floor(fz)],[0,1]));else if(ez<0.6&&ex>6)MT_ST.add(roadKey([Math.floor(fx),Math.round(fz)],[1,0]));}
+    // pillars: about every MT_SPAN m where one may stand (and one near each end)
+    const P=[];let last=-1e9;const put=(i,ok)=>{const [x,z]=M.C[i],N=M.N[i];P.push({x,z,y:M.Y[i],tx:N[1],tz:-N[0],portal:ok==='portal'});last=M.A[i];};
+    for(let i=0;i<n;i++){if(M.A[i]-last<MT_SPAN)continue;const ok=mtPierOk(M,...M.C[i]);if(ok)put(i,ok);}
+    if(M.A[n-1]-last>10)for(let i=n-1;i>0&&M.A[n-1]-M.A[i]<14;i--){const ok=mtPierOk(M,...M.C[i]);if(ok){put(i,ok);break;}}
+    for(const p of P)add(MT_PB,Math.floor(p.x/CH)+','+Math.floor(p.z/CH),p);
+    const spans=P.map(p=>mtNear(M,p.x,p.z)).sort((a,b)=>a-b).map((s,i,a)=>i?s-a[i-1]:0);M.piers=P.length;M.maxSpan=Math.max(...spans);
+    if(M.maxSpan>80)W.push(`${M.name}: a ${Math.round(M.maxSpan)} m span with no pillar`);}
+  METRO.report+='\nviaduct: '+L.map(M=>`${M.name.split(' ')[0]} ${M.piers} pillars (longest span ${Math.round(M.maxSpan)} m), high ${Math.round(mtZLen(M.Z))} m`).join('; ')+
+    '\ncrossings: '+METRO.cross.map(c=>`${c.up.name.split(' ')[0]} over ${(c.up===c.P?c.Q:c.P).name.split(' ')[0]}`).join(', ');
+  console.log(METRO.report.split('\n').slice(-2).join('\n'));for(const w of W)console.warn('Metro: '+w);METRO.warnings.push(...W);}
+// a block's keep-out test (null if the metro doesn't cross it off the streets): is a box (block coordinates, its top)
+// allowed? any: a building's walls (k.B), gone whatever their height
+function mtKeep(k,key){const L=MT_KEEP.get(key);if(!L)return null;const X=k.ox,Z=k.oz,r=MT_HW+0.6;
+  return (x0,z0,x1,z1,top,any)=>{x0+=X;x1+=X;z0+=Z;z1+=Z;
+    for(const [ax,az,bx,bz,ym,air] of L){if(top<=ym&&!(any&&!air))continue;
+      for(const t of [0,0.5,1]){const px=ax+(bx-ax)*t,pz=az+(bz-az)*t,dx=Math.max(x0-px,0,px-x1),dz=Math.max(z0-pz,0,pz-z1);if(dx*dx+dz*dz<r*r)return false;}}
+    return true;};}
+// this block's share of the viaduct: the deck (and its underside, on k.I), low walls along both edges, two tracks (a plinth,
+// sleepers and rails), buffer stops and an end wall where a line ends, and the pillars (column and crosshead, solid)
+function mtDraw(k,key){const T=MT_TB.get(key),PL=MT_PB.get(key);if(!T&&!PL)return;const {P}=k,X=k.ox,Z=k.oz;
+  for(const {M,i0,i1} of T||[]){const C=[],N=[];for(let i=i0;i<=i1;i++){C.push([M.C[i][0]-X,M.C[i][1]-Z,M.Y[i]]);N.push(M.N[i]);}
+    lineStrip(P,C,N,-MT_HW,MT_HW,y=>y-MT_DK,y=>y,MT_CON);
+    for(let i=0;i<C.length-1;i++){const a=C[i],b=C[i+1],na=N[i],nb=N[i+1],y0=a[2]-MT_DK,y1=b[2]-MT_DK;  // the underside: facing down, lit as if up, never in shadow (k.I), so it isn't black
+      let q=[[a[0]-na[0]*MT_HW,y0,a[1]-na[1]*MT_HW],[a[0]+na[0]*MT_HW,y0,a[1]+na[1]*MT_HW],[b[0]+nb[0]*MT_HW,y1,b[1]+nb[1]*MT_HW],[b[0]-nb[0]*MT_HW,y1,b[1]-nb[1]*MT_HW]];
+      let ar=0;for(let j=0;j<4;j++){const p=q[j],o=q[(j+1)%4];ar+=p[0]*o[2]-o[0]*p[2];}if(ar<0)q=q.reverse();k.I.quad(q,[0,1,0],0x8f8b82);}
+    for(const s of [-1,1])lineStrip(P,C,N,s<0?-MT_HW:MT_HW-0.22,s<0?-MT_HW+0.22:MT_HW,y=>y,y=>y+1.05,MT_WALL);
+    for(const t of [-MT_TG,MT_TG]){lineStrip(P,C,N,t-1.15,t+1.15,y=>y,y=>y+0.1,0x8a857c);
+      for(const g of [-0.72,0.72])lineStrip(P,C,N,t+g-0.04,t+g+0.04,y=>y+0.1,y=>y+0.28,0x9aa1aa);}
+    const f=(1.5-M.A[i0]%1.5)%1.5;
+    alongLine(C,1.5,f,(x,z,y,tx,tz)=>{for(const t of [-MT_TG,MT_TG])oBox(P,x-tz*t,z+tx*t,tx,tz,0.12,1.05,y+0.1,y+0.17,0x6e6a63);});
+    for(const [e,i,d] of [[i0===0,0,-1],[i1===M.C.length-1,C.length-1,1]]){if(!e)continue;
+      const [x,z,y]=C[i],[nx,nz]=N[i],tx=nz*d,tz=-nx*d;  // (out of the end)
+      sideQuad(P,[x+nx*MT_HW,z+nz*MT_HW],[x-nx*MT_HW,z-nz*MT_HW],y-MT_DK,y,y-MT_DK,y,[tx,tz],MT_CON);
+      oBox(P,x-tx*0.11,z-tz*0.11,tx,tz,0.11,MT_HW,y,y+1.05,MT_WALL);
+      for(const t of [-MT_TG,MT_TG]){const bx=x-tx*2.2+nx*t,bz=z-tz*2.2+nz*t;oBox(P,bx,bz,tx,tz,0.35,1.0,y+0.1,y+1.2,0xc23a2e);oBox(P,bx-tx*0.36,bz-tz*0.36,tx,tz,0.02,0.9,y+0.55,y+0.85,0xf2c230);}}}
+  for(const p of PL||[]){const x=p.x-X,z=p.z-Z,yb=p.y-MT_DK;
+    if(p.portal){for(const s of [-5.6,5.6]){const lx=x-p.tz*s,lz=z+p.tx*s;oBox(P,lx,lz,p.tx,p.tz,0.55,0.55,0,yb-0.9,MT_CON);solid(k,lx,lz,0.8,0.8,yb);}
+      oBox(P,x,z,p.tx,p.tz,0.7,6.2,yb-0.9,yb,MT_CON);continue;}
+    oBox(P,x,z,p.tx,p.tz,0.6,0.6,0,yb-0.9,MT_CON);oBox(P,x,z,p.tx,p.tz,0.8,3.3,yb-0.9,yb,MT_CON);solid(k,x,z,0.85,0.85,yb);}}
 
 // the big map (js/worldmap.js): each line in its colour on a white casing, stations as white dots ringed in the line's
 // colour (an interchange: bigger, ringed in black, its name once), names once there's room, and a key of the lines

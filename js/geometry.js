@@ -3,6 +3,7 @@ class GB{
   constructor(){this.p=[];this.n=[];this.uv=[];this.c=[];this.i=[];}
   // wall: falsy = plain box; true or a FACADES name ('glass', 'brick', ...) = textured building walls
   box(x,y,z,sx,sy,sz,col,wall){
+    if(this.keep&&!this.keep(x-sx/2,z-sz/2,x+sx/2,z+sz/2,y+sy))return;  // (kept out from under the metro: js/metro.js)
     const fo=wall?Math.max(0,FACADES.indexOf(wall))*64:0,hx=sx/2,hz=sz/2,y0=y,y1=y+sy,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
     const F=[[1,0,0,[[x+hx,y0,z+hz],[x+hx,y0,z-hz],[x+hx,y1,z-hz],[x+hx,y1,z+hz]],sz],
       [-1,0,0,[[x-hx,y0,z-hz],[x-hx,y0,z+hz],[x-hx,y1,z+hz],[x-hx,y1,z-hz]],sz],
@@ -25,6 +26,7 @@ class GB{
   // gable roof (a triangular prism). Like box, y is the bottom. The ridge runs along x if alongX, else along z.
   // The two triangular ends use gcol (e.g. the wall colour).
   roof(x,y,z,sx,sy,sz,col,alongX,gcol=col){
+    if(this.keep&&!this.keep(x-sx/2,z-sz/2,x+sx/2,z+sz/2,y+sy,true))return;
     const hl=(alongX?sx:sz)/2,hw=(alongX?sz:sx)/2,y1=y+sy,L=Math.hypot(hw,sy),a=hw/L,b=sy/L;
     const P=(u,yy,w)=>alongX?[x+u,yy,z+w]:[x+w,yy,z-u],N=(u,yy,w)=>alongX?[u,yy,w]:[w,yy,-u];
     this.quad([P(-hl,y,hw),P(hl,y,hw),P(hl,y1,0),P(-hl,y1,0)],N(0,a,b),col);

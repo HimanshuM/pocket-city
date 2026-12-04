@@ -42,10 +42,10 @@ function stairsOut(k,ax,c0,c1,b,t,y0,y1,col){const n=Math.max(2,Math.round((y1-y
   k.raised.push(ax==='x'?{x0:k.ox+Math.min(b,t),x1:k.ox+Math.max(b,t),z0:k.oz+Math.min(c0,c1),z1:k.oz+Math.max(c0,c1),ax,b:k.ox+b,t:k.ox+t,y0,y1,n}
     :{x0:k.ox+Math.min(c0,c1),x1:k.ox+Math.max(c0,c1),z0:k.oz+Math.min(b,t),z1:k.oz+Math.max(b,t),ax,b:k.oz+b,t:k.oz+t,y0,y1,n});}
 // something solid that's up off the ground (a railing on a platform): it only blocks things at its height
-function solidUp(k,lx,lz,hx,hz,top,bottom){k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,top,bottom]);}
+function solidUp(k,lx,lz,hx,hz,top,bottom){if(k.keep&&!k.keep(lx-hx,lz-hz,lx+hx,lz+hz,top))return;k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,top,bottom]);}
 // a short post that stops cars but not people (put them about 1.5 m apart)
 function bollard(k,lx,lz){k.P.box(lx,0.2,lz,0.28,0.85,0.28,0x6b6f7a);k.P.box(lx,1.05,lz,0.34,0.08,0.34,0x3e444c);solid(k,lx,lz,0.14,0.14,1.1);}
-function solid(k,lx,lz,hx,hz,h){k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,h]);}
+function solid(k,lx,lz,hx,hz,h){if(k.keep&&!k.keep(lx-hx,lz-hz,lx+hx,lz+hz,h))return;k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,h]);}
 function tree(k,lx,lz,s=1){const g=pick(GREENS,k.r);
   k.P.box(lx,0.2,lz,0.45*s,2.3*s,0.45*s,0x6b4a2f);k.P.box(lx,0.2+2*s,lz,2.6*s,1.9*s,2.6*s,g);k.P.box(lx,0.2+3.7*s,lz,1.7*s,1.3*s,1.7*s,shade(g,1.15));
   solid(k,lx,lz,0.3*s,0.3*s,5*s);}
@@ -53,7 +53,7 @@ function lamp(k,lx,lz){k.lamps.push(k.ox+lx,k.oz+lz);k.P.box(lx,0.2,lz,0.22,6.2,
 // a door into an interior (js/interiors.js): (lx,lz) on the wall, (ox,oz) pointing out; you stand 0.9 m outside it.
 // floors: how many storeys the building has (a two-storey house gets stairs and an upstairs)
 function door(k,lx,lz,ox,oz,kind,floors=1){const x=k.ox+lx,z=k.oz+lz,seed=hash2(Math.round(x*10),Math.round(z*10)),d={x:x+ox*0.9,z:z+oz*0.9,ox,oz,kind,floors,seed};
-  if(kind==='shop')d.shop=shopKind(seed);k.doors.push(d);return d;}
+  if(kind==='shop')d.shop=shopKind(seed);if(!k.keep||k.keep(lx-0.5,lz-0.5,lx+0.5,lz+0.5,9,true))k.doors.push(d);return d;}  // (no door under the metro: its building isn't there)
 // shops: what each one sells is fixed by its door's position, so the shopfront outside always matches the inside;
 // the colour of its awning and sign (and its dot on the minimap) shows the kind
 const SHOP_KINDS=['grocery','cafe','clothes'],SHOP_COLS={grocery:0x3f9e57,cafe:0x9a5f38,clothes:0xd9579a};
@@ -228,6 +228,7 @@ function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city'},P=k.P;
   {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];HOUSE_PAL=pl.house;ROOF_PAL=pl.roof;B_PAL=pl.b;FAC_PAL=pl.fac;TALL_PAL=pl.tall;}  // the city's (or island's) colours
+  {const mk=mtKeep(k,key);if(mk){k.keep=mk;k.B.keep=(x0,z0,x1,z1,t)=>mk(x0,z0,x1,z1,t,true);for(const g of [k.P,k.G,k.I,k.GL,k.T])g.keep=mk;}}  // nothing tall under the metro's curves (js/metro.js)
   const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(airportAt(cx,cz)||gptAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),cty=!custom&&!yd&&dist==='country',rl=!custom&&land&&!yd&&!cty&&mlRail(cx,cz);  // (rl: a main line runs through: js/mltrack.js)
   if(cty){const [x0,x1,z0,z1]=k.cover=pwCover(cx,cz);if(RIV_BLOCKS.has(key))riverCover(k,x0,x1,z0,z1,undefined,mlRail(cx,cz)?1:2);else if(mlRail(cx,cz))mlLot(k,cx,cz,0x7fb35f,false);else if(!terBlock(cx,cz))P.box((x0+x1)/2,0,(z0+z1)/2,x1-x0,0.2,z1-z0,0x7fb35f);}  // countryside: grass right over the missing streets (round a river: js/river.js)
   else if(!coast&&!pw&&!yd&&RIV_BLOCKS.has(key)){const c=castleTouch(cx,cz)?k.cover=pwCover(cx,cz):undefined;riverCover(k,...(c||[-LOT,LOT,-LOT,LOT]),0xb9b2a5,rl?1:2);riverCurbs(k,c);}  // a river through a city block (js/river.js)
@@ -261,6 +262,8 @@ function makeChunk(cx,cz){
   if(cty)drawHighways(k,cx,cz);  // a winding road between the cities (js/highway.js)
   if(!coast&&!pw&&!yd&&!cty)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;lamp(k,sx*(LOT-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}
   if(!coast&&!pw&&!yd&&!cty)drawStreetSigns(k,cx,cz);  // the street name signs at a city's junctions (js/streets.js)
+  if(k.keep){k.keep=null;for(const g of [k.B,k.P,k.G,k.I,k.GL,k.T])g.keep=null;}
+  mtDraw(k,key);  // the metro's viaduct (js/metro.js)
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const gl=meshOf(k.GL,airGlassMat,false),ins=meshOf(k.I,propMat,true);if(gl)gl.renderOrder=3;if(ins)ins.receiveShadow=false;  // (the airport's glass, and its insides: no shadows on them, so they're bright like a skylit hall)
   const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.T,terMat,true),meshOf(k.G,glowMat,false),gl,ins,meshOf(k.W,riverUnderMat,false)].filter(Boolean);  // (k.W: the water under a river's bridges)
