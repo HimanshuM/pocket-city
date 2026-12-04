@@ -1,5 +1,5 @@
 /* ---------- Goldcrest Island: mansions for the rich, on wide boulevards ---------- */
-// The island south-east of Pocket City (ISLANDS 'gc' in js/worldplan.js), joined to the south coast by a causeway.
+// The island off Pocket City's south-east (ISLANDS 'gc' in js/worldplan.js), joined to the city by the Goldcrest Bridge.
 // The whole island is one city with estate: true (CITIES), so every land block on it is districtAt 'estate' and built
 // here. Its streets are wider: a block's raised lot ends at ±ELOT (30) instead of ±LOT (34), so 20 m of the ground
 // plane's asphalt shows; traffic keeps to its lanes 3 m from the middle, and the outer 4 m each side is a parking lane
@@ -126,19 +126,70 @@ function eClub(k,F,gates){const {r}=k;
   F.box(16,0.2,23,12,0.07,6,0x8fd06a);F.box(19,0.27,23,0.06,1.6,0.06,0xdddddd);F.box(19.25,1.5,23,0.5,0.3,0.03,0xd83a3a);
   eCourt(F,-13,-20.5);eCourt(F,13,-20.5);
   for(const s of [-1,1])F.pm(s*6.5,26);}
-// the causeway from Pocket Island: a long garden between the two roads, a paved walk with lamps, palms, benches;
-// at the mainland end a low stone wall with the island's name in lights
-function eCauseway(k,cx,cz){const {P,r}=k;
-  P.box(0,0.2,0,54,0.05,58,ELAWN);P.box(0,0.2,0,5,0.07,60,EGRAVEL);
-  for(const z of [-25,-12.5,0,12.5,25]){palm(k,-14,z);palm(k,14,z);}
-  for(const z of [-20,0,20]){lamp(k,-3.4,z);bench(k,4,z+4,false);}
-  for(const z of [-26,-6,14])for(const s of [-1,1])P.box(s*22,0.2,z,7,0.14,3,pick([0xb84a6a,0xe0a33a,0x9b5fc0,0xd9574a],r));
-  if(!estateAt(cx,cz-1)){  // an arch over the walk: two stone piers and a beam
-    for(const s of [-1,1]){P.box(s*13.6,0.2,-22,1.6,5.8,1.6,ESTONE2);P.box(s*13.6,6,-22,2,0.3,2,ESTONE);P.box(s*13.6,6.3,-22,0.5,0.6,0.5,0xffe7b0,undefined);solid(k,s*13.6,-22,0.8,0.8,6.3);}
-    P.box(0,4,-22,26,1.8,1,ESTONE);P.box(0,5.8,-22,27.4,0.25,1.3,ESTONE2);
-    signText(k.G,'GOLDCREST ISLAND',0,4.2,-22.55,0.28,0xffe4a8,'-z');signText(k.G,'GOLDCREST ISLAND',0,4.2,-21.45,0.28,0xffe4a8,'+z');}}
+// The Goldcrest Bridge: from junction GC_A (34, 3) inside Pocket City south over Seafront Rd (high enough for a bus),
+// across the channel on piers and over the island's coast road, down onto junction GC_B (34, 9) on the island: a
+// straight road down the street line x = GC_X. Its surface height along z is gcY (GC_PROF, every 2 m). The two streets
+// it covers, (34, 3)-(34, 4) and (34, 8)-(34, 9), are closed (GC_CLOSED, in roadOpen) and junction GC_A has no lights
+// (traffic on a link doesn't stop for them). Traffic drives it as a link each way (like the pass road: one lane each
+// way 3 m right of the middle, gcSetup at boot, after the highways); groundY gets its surface from the highways'
+// registry (hwRegister: a deck, no slopes). The blocks along it draw it (gcDraw: block column 34 has the deck), and the
+// blocks either side leave out anything taller than its underside within GC_BAND of its middle (gcKeep).
+const GC_A=[34,3],GC_B=[34,9],GC_X=34*CH,GC_HW=6,GC_DK=0.75,GC_BAND=7.6,GC_Z0=GC_A[1]*CH+12,GC_Z1=GC_B[1]*CH-12;
+const GC_CLOSED=new Set([roadKey(GC_A,[0,1]),roadKey([GC_B[0],GC_B[1]-1],[0,1])]);
+const GC_PIERS=[302,410,440,470,500,530,560,590,620,658],GC_ARCH=578,GC_WALL=4.4;  // (under GC_WALL the sides are walls to the ground)
+const GC_PROF=(()=>{const z0=GC_A[1]*CH,K=[[z0,0],[GC_Z0+2,0],[304,5.3],[340,5.3],[380,6],[590,6],[624,5.1],[656,5.1],[GC_Z1-2,0],[GC_B[1]*CH,0]];
+  const raw=z=>{for(let i=1;i<K.length;i++)if(z<=K[i][0]){const [a,ya]=K[i-1],[b,yb]=K[i];return ya+(yb-ya)*(z-a)/(b-a);}return 0;};
+  let y=[];for(let z=z0;z<=GC_B[1]*CH;z+=2)y.push(raw(z));
+  for(let it=0;it<2;it++)y=y.map((v,i)=>{let a=0,n=0;for(let j=Math.max(0,i-3);j<=Math.min(y.length-1,i+3);j++){a+=y[j];n++;}return a/n;});
+  return y;})();
+const gcY=z=>{const t=clamp((z-GC_A[1]*CH)/2,0,GC_PROF.length-1),i=Math.min(Math.floor(t),GC_PROF.length-2);return GC_PROF[i]+(GC_PROF[i+1]-GC_PROF[i])*(t-i);};
+const gcNear=(x,z,m=9)=>Math.abs(x-GC_X)<m&&z>GC_Z0-4&&z<GC_Z1+4;
+function gcSetup(){const pts=[],lift=[],w=[];
+  for(let z=GC_A[1]*CH;z<=GC_B[1]*CH;z+=2){const S=gcY(z);pts.push([GC_X,z]);lift.push(Math.max(0,S-HW_TOP));w.push([GC_X,z,S-0.07,0,S,true]);}
+  hwRegister(w,GC_HW*2,GC_BAND);
+  const n=pts.length,F=mkLink(pts.slice(),lift.slice(),pts.map(()=>0),pts.map(()=>3),[0,1]),Bk=mkLink(pts.slice().reverse(),lift.slice().reverse(),pts.map(()=>0),pts.map(()=>3),[0,-1]);
+  F.A=GC_A;F.B=GC_B;Bk.A=GC_B;Bk.B=GC_A;F.cv=Bk.cv=1.3;F.name=Bk.name='Goldcrest Bridge';
+  HW_LINKS.set(hwKey(GC_A,[0,1]),F);HW_LINKS.set(hwKey(GC_B,[0,-1]),Bk);}
+// for the blocks either side: nothing taller than the bridge's underside under it (their builders' keep)
+function gcKeep(k,cx,cz){if((cx!==GC_A[0]&&cx!==GC_A[0]-1)||cz<GC_A[1]||cz>=GC_B[1])return null;const X=k.ox,Z=k.oz;
+  return (x0,z0,x1,z1,top)=>{x0+=X;x1+=X;z0+=Z;z1+=Z;
+    if(x1<GC_X-GC_BAND||x0>GC_X+GC_BAND||z1<GC_Z0-2||z0>GC_Z1+2)return true;
+    return top<=Math.min(gcY(clamp(z0,GC_Z0,GC_Z1)),gcY(clamp(z1,GC_Z0,GC_Z1)))-GC_DK-0.2;};}
+// a slab along z between x0 and x1 from z0 to z1: its two sides (bottom b, top t at each end) and its top, or its
+// underside (`under`: facing down, lit as if facing up, on k.I)
+function gcSlab(G,x0,x1,z0,z1,b0,b1,t0,t1,col,tcol=col){
+  G.quad([[x1,b1,z1],[x1,b0,z0],[x1,t0,z0],[x1,t1,z1]],[1,0,0],col);G.quad([[x0,b0,z0],[x0,b1,z1],[x0,t1,z1],[x0,t0,z0]],[-1,0,0],col);
+  G.quad([[x0,t1,z1],[x1,t1,z1],[x1,t0,z0],[x0,t0,z0]],[0,1,0],tcol);}
+function gcDraw(k,cx,cz){
+  if(gcKeep(k,cx,cz)){const L=k.lamps;for(let i=L.length-2;i>=0;i-=2)if(gcNear(L[i],L[i+1],GC_BAND+0.5))L.splice(i,2);}  // (lamps whose post was left out)
+  if(cx!==GC_A[0]||cz<GC_A[1]||cz>=GC_B[1])return;
+  const {P}=k,X=GC_X-k.ox,za=Math.max(cz*CH,GC_Z0-2),zb=Math.min(cz*CH+CH,GC_Z1+2),con=0xb9b4aa,par=0xd8d2c4;
+  for(let z=za;z<zb-0.01;z+=2){const z1=Math.min(z+2,zb),S0=gcY(z),S1=gcY(z1),a=z-k.oz,b=z1-k.oz,wall=Math.min(S0,S1)<GC_WALL;
+    const t0=Math.max(S0,0.03),t1=Math.max(S1,0.03),b0=wall?0:S0-GC_DK,b1=wall?0:S1-GC_DK;
+    gcSlab(P,X-GC_HW,X+GC_HW,a,b,b0,b1,t0,t1,con,0x4a4d52);
+    if(!wall)k.I.quad([[X-GC_HW,b0,a],[X+GC_HW,b0,a],[X+GC_HW,b1,b],[X-GC_HW,b1,b]],[0,1,0],0x9a958b);
+    for(const s of [-1,1]){gcSlab(P,X+(s<0?-GC_HW-0.4:GC_HW-0.45),X+(s<0?-GC_HW+0.45:GC_HW+0.4),a,b,t0-0.05,t1-0.05,t0+1,t1+1,par);
+      gcSlab(P,X+s*(GC_HW-0.9)-0.08,X+s*(GC_HW-0.9)+0.08,a,b,t0,t1,t0+0.015,t1+0.015,0xe8e6df);  // the edge lines
+      k.boxes.push([GC_X+(s<0?-GC_HW-0.4:GC_HW-0.45),z,GC_X+(s<0?-GC_HW+0.45:GC_HW+0.4),z1,Math.max(t0,t1)+1.1,wall?-1:Math.min(t0,t1)-0.6]);}
+    if(Math.floor(z/2)%3===0)gcSlab(P,X-0.08,X+0.08,a,b,t0,t1,t0+0.015,t1+0.015,0xe0b83a);}  // the dashed centre line
+  // piers: two columns on a crosshead (down into the sea bed off the land)
+  for(const z of GC_PIERS){if(z<za||z>=zb)continue;const top=gcY(z)-GC_DK,land=isLand(cx,Math.floor(z/CH)),base=land?0:-3;
+    for(const s of [-1,1]){P.box(X+s*3.6,base,z-k.oz,1.8,top-1-base,1.8,con);k.boxes.push([GC_X+s*3.6-0.9,z-0.9,GC_X+s*3.6+0.9,z+0.9,top,base-1]);}
+    P.box(X,top-1,z-k.oz,GC_HW*2-0.4,1,2.2,con);}
+  // lamps along the deck, either side in turn (their light at the deck's height: k.hlamps)
+  for(let z=GC_Z0+16,i=0;z<GC_Z1;z+=40,i++){if(z<za||z>=zb)continue;const s=i&1?1:-1,S=gcY(z),x=X+s*(GC_HW+0.1),lz=z-k.oz;
+    P.box(x,S,lz,0.24,6.6,0.24,0x3e444c);P.box(x-s*0.9,S+6.5,lz,2,0.14,0.5,0x3e444c);k.G.box(x-s*1.5,S+6.3,lz,0.7,0.2,0.4,0xffffff);
+    k.hlamps.push(GC_X+s*(GC_HW-1.4),S+6.2,z,24,0.5);k.glows.push(GC_X+s*(GC_HW-1.4),S+6.3,z,2.6,1,0.92,0.75);
+    k.boxes.push([GC_X+s*(GC_HW+0.1)-0.2,z-0.2,GC_X+s*(GC_HW+0.1)+0.2,z+0.2,S+6.8,S-0.5]);}
+  // the arch over the deck as you reach the island, its name in lights both ways
+  if(GC_ARCH>=za&&GC_ARCH<zb){const S=gcY(GC_ARCH),lz=GC_ARCH-k.oz;
+    for(const s of [-1,1]){P.box(X+s*7.4,-1,lz,1.4,S+8.2,1.4,ESTONE2);P.box(X+s*7.4,S+7.2,lz,1.8,0.3,1.8,ESTONE);P.box(X+s*7.4,S+7.5,lz,0.5,0.6,0.5,0xffe7b0);
+      k.boxes.push([GC_X+s*7.4-0.7,GC_ARCH-0.7,GC_X+s*7.4+0.7,GC_ARCH+0.7,S+7.5,-2]);}
+    P.box(X,S+5.4,lz,16.2,1.7,1,ESTONE);P.box(X,S+7.1,lz,17,0.22,1.3,ESTONE2);
+    signText(k.G,'GOLDCREST ISLAND',X,S+5.75,lz-0.55,0.2,0xffe4a8,'-z');signText(k.G,'GOLDCREST ISLAND',X,S+5.75,lz+0.55,0.2,0xffe4a8,'+z');}
+  k.lanes.push([[GC_X,za],[GC_X,zb]]);}  // (the minimap)
 // a block of Goldcrest Island (from makeChunk): the lot, kerbs and pavement, lane lines and corner lamps, then one
-// grand estate, two villas back to back, four smaller villas or the club; palms along the pavement and cars parked
+// grand estate, two villas back to back, four smaller villas or the club (blocks beside the bridge face away from it); palms along the pavement and cars parked
 // along the wide streets, clear of the gates
 function estateBlock(k,cx,cz){const {P,r}=k;k.type='estate';k.cover=[-ELOT,ELOT,-ELOT,ELOT];
   P.box(0,0,0,ELOT*2,0.2,ELOT*2,EPAVE);
@@ -146,16 +197,17 @@ function estateBlock(k,cx,cz){const {P,r}=k;k.type='estate';k.cover=[-ELOT,ELOT,
     P.box(0,0.005,s*(LOT+0.1),ELOT*2-4,0.02,0.15,0xe8e6df);P.box(s*(LOT+0.1),0.005,0,0.15,0.02,ELOT*2-4,0xe8e6df);}  // (the parking lanes' lines)
   for(const sx of [-1,1])for(const sz of [-1,1])lamp(k,sx*(ELOT-1.2),sz*(ELOT-1.2));
   const gates=[];
-  if(!isLand(cx-1,cz)&&!isLand(cx+1,cz)){k.type='causeway';eCauseway(k,cx,cz);}
-  else{const f=[[0,1],[0,-1],[1,0],[-1,0]][r()*4|0],F=eFrame(k,0,0,f[0],f[1]),roll=r(),C=cityAt(cx,cz);
+  {const fs=[[0,1],[0,-1],[1,0],[-1,0]];let f=fs[r()*4|0],nb=cx===GC_A[0]-1||cx===GC_A[0];  // (next to the bridge: face the z streets, so no gate opens onto it)
+    if(nb&&f[0]&&gcNear(GC_X,cz*CH+HALF))f=fs[f[0]>0?0:1];
+    const F=eFrame(k,0,0,f[0],f[1]),roll=r(),C=cityAt(cx,cz);
     if(cx===Math.floor(C.c[0])&&cz===Math.floor(C.c[1]))eClub(k,F,gates);
     else if(roll<0.42)eGrand(k,F,gates);
     else if(roll<0.78){for(const s of [1,-1]){const [px,pz]=F.pt(0,s*13.5),G=eFrame(k,px,pz,f[0]*s,f[1]*s);eVilla(k,G,27,13.5,r()<0.5?-1:1,s>0,true,gates);}}
     else{for(const su of [1,-1])for(const sv of [1,-1]){const [px,pz]=F.pt(su*13.5,sv*13.5),G=eFrame(k,px,pz,f[0]*sv,f[1]*sv);eVilla(k,G,13.5,13.5,su*sv,sv>0,su>0,gates);}}}
   // palms along the pavement, and cars in the parking lanes, both kept clear of the gates
   const clear=(x,z,d)=>!gates.some(([gx,gz])=>Math.hypot(gx-x,gz-z)<d);
-  for(const [sx,sz] of [[1,0],[-1,0],[0,1],[0,-1]])for(const t of [-20,-10,0,10,20]){const x=sx?sx*28.6:t,z=sz?sz*28.6:t;if(clear(x,z,5.5)&&k.type!=='causeway')palm(k,x,z);}
+  for(const [sx,sz] of [[1,0],[-1,0],[0,1],[0,-1]])for(const t of [-20,-10,0,10,20]){const x=sx?sx*28.6:t,z=sz?sz*28.6:t;if(clear(x,z,5.5))palm(k,x,z);}
   for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){if(r()>0.45)continue;
     const al=(r()-0.5)*(CH-34),lx=sx*32+(sx?0:al),lz=sz*32+(sz?0:al);
-    if(!clear(sx?sx*28:lx,sz?sz*28:lz,6))continue;
+    if(!clear(sx?sx*28:lx,sz?sz*28:lz,6)||gcNear(k.ox+lx,k.oz+lz))continue;
     const c=luxCar(r);placeCar(c,k.ox+lx,k.oz+lz,Math.atan2(-dx,-dz));k.cars.push(c);}}

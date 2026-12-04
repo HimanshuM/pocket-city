@@ -30,7 +30,7 @@ function roadOpen(node,d){
   const at=(x,z)=>parkwayAt(x,z)||airportAt(x,z)||gptAt(x,z);  // (the airports and the terminus have no streets inside either)
   if(dx){const x=Math.min(nx,nx+dx);a=at(x,nz-1);b=at(x,nz);}
   else{const z=Math.min(nz,nz+dz);a=at(nx-1,z);b=at(nx,z);}
-  return !(a&&a===b)&&countryOpen(node,d)&&!ML_CLOSED.has(roadKey(node,d))&&!castleNode(nx,nz)&&!castleNode(nx+dx,nz+dz);  // (and the streets inside Rivermeet Castle's grounds: js/castle.js)  // (and the countryside's missing streets: js/worldplan.js)
+  return !(a&&a===b)&&countryOpen(node,d)&&!ML_CLOSED.has(roadKey(node,d))&&!GC_CLOSED.has(roadKey(node,d))&&!castleNode(nx,nz)&&!castleNode(nx+dx,nz+dz);  // (and the streets inside Rivermeet Castle's grounds: js/castle.js)  // (and the countryside's missing streets: js/worldplan.js)
 }
 // the raised ground of a parkway block, in block coordinates [minX, maxX, minZ, maxZ]: to the block's edge (over
 // the removed street) on sides inside the parkway, to the kerb (34) on sides facing a real street

@@ -16,11 +16,11 @@ const ISLANDS=[
   {id:'pa',name:'Amber Island',label:[-50,130],pal:'warm',
    land:[[-100,45,99,194],[100,120,106,134],[-30,195,-14,197],[-106,90,-101,102],[60,195,70,196],[100,60,103,66]],
    cut:[[94,80,99,92],[40,188,56,194],[-100,150,-95,162],[-100,180,-92,194]]},
-  // Goldcrest Island: mansions for the rich, south-east of Pocket City, joined to its south coast by a causeway one
-  // block wide (column 55, rows 4-9) with a road along each side (js/estate.js)
-  {id:'gc',name:'Goldcrest Island',label:[55,17],pal:'rich',
-   land:[[47,12,64,21],[50,10,61,11],[51,22,60,24],[65,14,67,18],[44,15,46,17],[55,4,55,9]],
-   cut:[[62,20,64,21]]},
+  // Goldcrest Island: mansions for the rich, off Pocket City's south-east (inside its east edge, x 40), two blocks of
+  // water off the seafront, joined to the city by the Goldcrest Bridge down street 34 (js/estate.js)
+  {id:'gc',name:'Goldcrest Island',label:[33,15],pal:'rich',
+   land:[[29,8,39,16],[31,17,37,18],[27,10,28,14],[40,11,40,13]],
+   cut:[[29,15,30,16]]},
 ];
 const inRect=(r,cx,cz)=>cx>=r[0]&&cx<=r[2]&&cz>=r[1]&&cz<=r[3];
 // the island block (cx, cz) is on, or null for the sea
@@ -57,7 +57,7 @@ const CITIES=[
   {id:'amber',name:'Port Amber',rects:[[-20,45,25,75]],c:[0.5,47.5],down:0,ht:d=>0.9+0.5*Math.exp(-d/300),pal:'warm'},
   // Kingsford: an old northern city of brick and sandstone with slate roofs, round the north-south railway
   // Goldcrest: the whole of Goldcrest Island, all estates (estate: districtAt 'estate', wide streets, no lights: js/estate.js)
-  {id:'goldcrest',name:'Goldcrest',estate:true,rects:[[47,12,64,21],[50,10,61,11],[51,22,60,24],[65,14,67,18],[44,15,46,17],[55,4,55,9]],c:[55.5,17.5],down:0,ht:()=>0.5,pal:'rich'},
+  {id:'goldcrest',name:'Goldcrest',estate:true,rects:[[29,8,39,16],[31,17,37,18],[27,10,28,14],[40,11,40,13]],c:[33.5,12.5],down:0,ht:()=>0.5,pal:'rich'},
   {id:'kings',name:'Kingsford',rects:[[-14,-112,28,-84]],c:[7.5,-97.5],down:2.2,ht:d=>1+2*Math.exp(-d/200),pal:'north'},
   // small towns round stations between the cities (town: no traffic lights; a village green in the middle block;
   // mix: the share of residential and industrial blocks, the rest low city blocks: shops and flats)

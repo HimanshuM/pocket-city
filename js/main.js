@@ -8,7 +8,7 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);},
   airport(){return this.goTo(AIR_X+150,AIR_Z);},
   castle(){return this.goTo(-550,CASTLE.gate);},  // outside Rivermeet Castle's gate (js/castle.js)
-  goldcrest(){return this.goTo(55.5*CH,4*CH-2);},  // the causeway onto Goldcrest Island (js/estate.js), facing its arch
+  goldcrest(){return this.goTo(GC_X+9,GC_A[1]*CH-12);},  // by the Goldcrest Bridge's city end (js/estate.js)
   // a regional airport's landside, in front of the terminal: 'PA', 'KF' (Kingsford), 'LD' (Linden), 'BW' (Brightwater)
   regAirport(id){return this.goTo(...REG_BY_ID[id].T(946,4200));},
   kingsford(){return this.goTo(600,-7786);}};
@@ -20,7 +20,7 @@ function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
 // block is built: the highways and country roads (js/highway.js), the rivers (js/river.js), the main lines
 // (js/mainline.js, js/mltrack.js, js/trains.js), then bus stops.
 const BOOT=[
-  ['Laying out the highways and country roads',16,setupHighways],
+  ['Laying out the highways and country roads',16,()=>{setupHighways();gcSetup();}],  // (and the Goldcrest Bridge: js/estate.js)
   ['Digging the rivers',12,setupRivers],
   ['Surveying the railway',5,mlCheck],
   ['Laying the railway track',3.5,mlTrackSetup],
