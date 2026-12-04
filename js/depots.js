@@ -13,7 +13,7 @@ const depotBay=(bx,bz,s)=>[{node:[bx+1,bz+1],d:[-1,0]},{node:[bx+1,bz],d:[0,1]},
 // the block across that street
 const depotAcross=(bx,bz,s)=>[[bx,bz+1],[bx+1,bz],[bx,bz-1],[bx-1,bz]][s];
 function depotBlockOk(cx,cz,C){const key=cx+','+cz;
-  if(cityAt(cx,cz)!==C||!isLand(cx,cz)||CUSTOM[key]||DEPOT_AT.has(key))return false;
+  if(cityAt(cx,cz)!==C||!isLand(cx,cz)||CUSTOM[key]||DEPOT_AT.has(key)||blvdSide(cx,cz))return false;
   if(['green','shore','quay','coast','castle','downtown','country'].includes(districtAt(cx,cz)))return false;
   if(RIV_BLOCKS.has(key)||mlRail(cx,cz)||ML_STB.has(key)||parkwayAt(cx,cz)||airportAt(cx,cz)||gptAt(cx,cz)||HW_BLOCKS.has(key)||terBlock(cx,cz)||castleTouch(cx,cz))return false;
   if(cx===HOME_B[0]&&cz===HOME_B[1])return false;

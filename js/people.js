@@ -47,14 +47,17 @@ function drawCrowd(C,list){
   for(const o of [torso,head,hair])o.count=n;leg.count=arm.count=l;
   for(const o of [torso,head,hair,leg,arm]){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}
 }
-const pathAt=s=>{const side=Math.floor(s/64)%4,t=s%64-32;return side===0?[t,-32]:side===1?[32,t]:side===2?[-t,32]:[-32,-t];};
+// (R: the loop's rectangle [x0, x1, z0, z1] where it isn't the usual ±32: the boulevard's blocks, js/boulevard.js)
+const pathAt=(s,R)=>{const side=Math.floor(s/64)%4,t=s%64-32;if(!R)return side===0?[t,-32]:side===1?[32,t]:side===2?[-t,32]:[-32,-t];
+  const u=(t+32)/64,[x0,x1,z0,z1]=R;return side===0?[x0+(x1-x0)*u,z0]:side===1?[x1,z0+(z1-z0)*u]:side===2?[x1-(x1-x0)*u,z1]:[x0,z1-(z1-z0)*u];};
 // outward (toward the street) direction of the pavement loop at loop position s
 const pathOut=s=>{const side=Math.floor(s/64)%4;return side===0?[0,-1]:side===1?[1,0]:side===2?[0,1]:[-1,0];};
 // how busy a block's pavements are: downtown is crowded, the suburbs and industry quiet, the seafront busy by day
 function pedWeight(ch){
   if(ch.shoreRow==='pc')return 0.85*(1-0.8*night);
   if(ch.shoreRow==='pa')return 0.6*(1-0.8*night);  // Port Amber's quay
-  if(!ch.peds)return 0;const d=districtAt(ch.cx,ch.cz);return d==='downtown'?1:d==='oldtown'?0.8:d==='city'?0.5:d==='residential'?0.25:0.12;}
+  if(!ch.peds)return 0;if(ch.type==='boulevard')return 0.9*(1-0.4*night);  // (34 East: busy into the evening)
+  const d=districtAt(ch.cx,ch.cz);return d==='downtown'?1:d==='oldtown'?0.8:d==='city'?0.5:d==='residential'?0.25:0.12;}
 // on the shore, people walk straight lines along x (local z), continuing into the next shore block when it has the
 // same kind of path: 'walk' the paved walkway (every shore block), 'prom' the sea side of a promenade, 'sand' the
 // beach near the waterline. The lines dodge the palms, lamps, benches and umbrellas.
@@ -67,12 +70,12 @@ function spawnPed(p,F,init){
     const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;let s,ln=null,lk=null,lx,lz;
     if(ch.shoreRow==='pc'){lk=R0()<0.5?'walk':ch.type==='beach'?'sand':'prom';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
     else if(ch.shoreRow==='pa'){lk=R0()<0.5?'qedge':'qfront';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
-    else{s=R0()*256;[lx,lz]=pathAt(s);}
+    else{s=R0()*256;[lx,lz]=pathAt(s,blvdLoop(cx,cz));}
     if(!init&&Math.hypot(ox+lx-F.x,oz+lz-F.z)<30)continue;
-    Object.assign(p,{key:ch.key,ox,oz,s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0,tw:null});p.man.g.visible=true;return;}
+    Object.assign(p,{key:ch.key,ox,oz,R:ch.shoreRow?null:blvdLoop(cx,cz),s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0,tw:null});p.man.g.visible=true;return;}
   p.ok=false;p.man.g.visible=false;}
 // a point on a person's path s metres along (pavement loop or shore line), and the sideways direction there
-const pPos=(p,s)=>p.ln!==null?[s,p.ln]:pathAt((s%256+256)%256);
+const pPos=(p,s)=>p.ln!==null?[s,p.ln]:pathAt((s%256+256)%256,p.R);
 const pOut=(p,s)=>p.ln!==null?[0,-1]:pathOut((s%256+256)%256);
 // is the spot (x,z) free for pedestrian p? Checks you, your car, cars on or beside the pavement, and other people.
 // On a crossing, a car that's waiting for people gets a smaller margin, so they can walk past its nose.
@@ -91,7 +94,7 @@ const CORNERS=[[-1,-1],[1,-1],[1,1],[-1,1]];  // pavement corner i is at loop po
 const cornerIdx=(sx,sz)=>sz<0?(sx<0?0:1):(sx>0?2:3);
 function startCross(p,ci,x,z){
   const [sx,sz]=CORNERS[ci],cx=Math.round(p.ox/CH-0.5),cz=Math.round(p.oz/CH-0.5),nx=cx+(sx>0?1:0),nz=cz+(sz>0?1:0);
-  if(!hasSignals(nx,nz))return;
+  if(!hasSignals(nx,nz)||blvdNode(nx,nz))return;  // (not across the boulevard: js/boulevard.js)
   const ax=R0()<0.5,ncx=cx+(ax?sx:0),ncz=cz+(ax?0:sz),nch=chunks.get(ncx+','+ncz);if(!nch||!nch.peds)return;
   // the walking line runs 16 m from this corner to the far one; w is the sideways spot on the 3 m wide zebra,
   // kept clear of the lamp post at its outer edge
@@ -121,8 +124,8 @@ function crossStep(p,dt,spd,cars,others){
   // reached the far corner (or back at the start): join that block's pavement loop
   if(c.u>=16||(c.back&&c.u<=0)){const far=c.u>=16;
     if(far&&!chunks.has(c.nkey)){c.back=true;return v;}
-    if(far){p.key=c.nkey;p.ox=c.nox;p.oz=c.noz;p.s=c.ns;}else p.s=c.cs;p.ln=null;
-    const [lx,lz]=pathAt(p.s);p.cx=p.ox+lx;p.cz=p.oz+lz;p.offx+=x-p.cx;p.offz+=z-p.cz;p.lat=p.latT=0;p.cr=null;p.crCool=6;}
+    if(far){p.key=c.nkey;p.ox=c.nox;p.oz=c.noz;p.s=c.ns;p.R=blvdLoop(Math.floor(c.nox/CH),Math.floor(c.noz/CH));}else p.s=c.cs;p.ln=null;
+    const [lx,lz]=pathAt(p.s,p.R);p.cx=p.ox+lx;p.cz=p.oz+lz;p.offx+=x-p.cx;p.offz+=z-p.cz;p.lat=p.latT=0;p.cr=null;p.crCool=6;}
   return v;
 }
 function updatePeds(dt,F){

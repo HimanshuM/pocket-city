@@ -41,7 +41,8 @@ function pwCover(cx,cz){
   if(reg){const op=(n,d,L)=>roadOpen(n,d)?L:Math.sign(L)*HALF;  // (an outer edge reaches over a street that isn't there: an airport out in the countryside)
     c=[cx>reg.x0?-HALF:op([cx,cz],[0,1],-LOT),cx<reg.x0+reg.w-1?HALF:op([cx+1,cz],[0,1],LOT),cz>reg.z0?-HALF:op([cx,cz],[1,0],-LOT),cz<reg.z0+reg.h-1?HALF:op([cx,cz+1],[1,0],LOT)];}
   else if(isCountry(cx,cz)||castleTouch(cx,cz)||[[[cx,cz],[0,1]],[[cx+1,cz],[0,1]],[[cx,cz],[1,0]],[[cx,cz+1],[1,0]]].some(([n,d])=>ML_CLOSED.has(roadKey(n,d))))c=[roadOpen([cx,cz],[0,1])?-LOT:-HALF,roadOpen([cx+1,cz],[0,1])?LOT:HALF,roadOpen([cx,cz],[1,0])?-LOT:-HALF,roadOpen([cx,cz+1],[1,0])?LOT:HALF];  // countryside: grass over the streets that aren't there (a main line's station: paving over the street it closes)
-  else if(estateAt(cx,cz))c=[-ELOT,ELOT,-ELOT,ELOT];  // Goldcrest Island's smaller lots: wider streets (js/estate.js)
+  else if(estateAt(cx,cz))c=[-ELOT,ELOT,-ELOT,ELOT];
+  else if(blvdSide(cx,cz))c=blvdCover(cx,cz);  // the boulevard's kerb further back (js/boulevard.js)  // Goldcrest Island's smaller lots: wider streets (js/estate.js)
   _pwCover.set(key,c);return c;
 }
 // the road: from the middle of a block on one side to the opposite side, wandering in between (world coordinates)

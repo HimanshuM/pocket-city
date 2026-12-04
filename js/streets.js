@@ -61,6 +61,6 @@ function drawStreetSigns(k,cx,cz){
   for(const sx of [-1,1])for(const sz of [-1,1]){const nx=cx+(sx>0?1:0),nz=cz+(sz>0?1:0);
     if(castleNode(nx,nz))continue;const C=junctionCity(nx,nz);if(!C)continue;
     const own=[[nx,nz],[nx-1,nz],[nx,nz-1],[nx-1,nz-1]].find(([a,b])=>cornerLamps(a,b));if(!own||own[0]!==cx||own[1]!==cz)continue;
-    const open=(a,b)=>roadLand([nx,nz],[a,b])&&roadOpen([nx,nz],[a,b]),lx=sx*(LOT-1.2),lz=sz*(LOT-1.2);  // (the lamp; the junction is toward (sx, sz))
+    const open=(a,b)=>roadLand([nx,nz],[a,b])&&roadOpen([nx,nz],[a,b]),lx=sx*(kerbX(cx,cz,sx)-1.2),lz=sz*(LOT-1.2);  // (the lamp; the junction is toward (sx, sz))
     if(open(1,0)||open(-1,0)){const t=lineName(C,'x',nz,true),L=(t.length*4+2)*SIGN_C;signBlade(k,t,lx+sx*(L/2+0.13),4.45,lz,'x');}
     if(open(0,1)||open(0,-1)){const t=lineName(C,'z',nx,true),L=(t.length*4+2)*SIGN_C;signBlade(k,t,lx,4.95,lz+sz*(L/2+0.13),'z');}}}

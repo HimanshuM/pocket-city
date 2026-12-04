@@ -13,7 +13,7 @@ function walkAt(nx,nz,ew){const u=sigU(nx,nz,ew);return u>=13&&u<19.5?'w':u>=19.
 // called by makeChunk for the lamp at the chunk corner (sx,sz): a housing on the pole, facing the road
 function signalHead(k,cx,cz,sx,sz){
   const nx=cx+(sx>0?1:0),nz=cz+(sz>0?1:0);if(!hasSignals(nx,nz))return;
-  const jx=-sx,jz=-sz,fx=jx===jz?0:jx,fz=jx===jz?jz:0,lx=sx*(LOT-1.2),lz=sz*(LOT-1.2);  // corner as seen from the junction
+  const jx=-sx,jz=-sz,fx=jx===jz?0:jx,fz=jx===jz?jz:0,lx=sx*(kerbX(cx,cz,sx)-1.2),lz=sz*(LOT-1.2);  // corner as seen from the junction
   k.P.box(lx+fx*0.25,2.6,lz+fz*0.25,fx?0.35:0.5,1.3,fx?0.5:0.35,0x2b2d33);
   k.signals.push({x:k.ox+lx+fx*0.46,z:k.oz+lz+fz*0.46,fx,fz,nx,nz,ew:fx?1:0});
   // two small walk signals lower down, each facing across a road for the people waiting on the far kerb
