@@ -129,7 +129,7 @@ function segX(a,b,c,d){const r=[b[0]-a[0],b[1]-a[1]],q=[d[0]-c[0],d[1]-c[1]],den
 // width and thickness, each track's offset from the middle, pillar spacing, and how high things may stand under a
 // curve (it crosses the corner of a block: buildings, trees and anything taller go)
 const MT_Y=9,MT_YH=15.5,MT_RAMP=200,MT_HW=4.2,MT_DK=1,MT_TG=1.85,MT_SPAN=24,MT_CLR=2.2,MT_CON=0xc2bdb3,MT_WALL=0xd3cec4;
-const MT_TB=new Map(),MT_PB=new Map(),MT_KEEP=new Map(),MT_ST=new Set();  // block key -> [{M, i0, i1}] / [pillars] / keep-out pieces; streets with pillars down the middle
+const MT_TB=new Map(),MT_PB=new Map(),MT_KEEP=new Map(),MT_ST=new Set(),MT_SB=new Map(),MT_BLK=new Map();  // block key -> [{M, i0, i1}] / [pillars] / keep-out pieces / [{S, side}] station halves / rects people walk round; streets with pillars down the middle
 // the nearest point of a line to (x, z), as a distance along it
 function mtNear(M,x,z){let bi=0,bd=1e9;M.C.forEach((q,i)=>{const d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;bi=i;}});return M.A[bi];}
 // how high (0 low .. 1 high) a line is s along it, from its high stretches Z
@@ -187,7 +187,13 @@ function mtBuild(){const W=[],L=METRO.lines;
     if(M.A[n-1]-last>10)for(let i=n-1;i>0&&M.A[n-1]-M.A[i]<14;i--){const ok=mtPierOk(M,...M.C[i]);if(ok){put(i,ok);break;}}
     for(const p of P)add(MT_PB,Math.floor(p.x/CH)+','+Math.floor(p.z/CH),p);
     const spans=P.map(p=>mtNear(M,p.x,p.z)).sort((a,b)=>a-b).map((s,i,a)=>i?s-a[i-1]:0);M.piers=P.length;M.maxSpan=Math.max(...spans);
-    if(M.maxSpan>80)W.push(`${M.name}: a ${Math.round(M.maxSpan)} m span with no pillar`);}
+    if(M.maxSpan>80)W.push(`${M.name}: a ${Math.round(M.maxSpan)} m span with no pillar`);
+    // stations: each side's platform belongs to the block it's over (the street between them is the blocks' edge);
+    // its stairs keep the pavement clear of trees and shelters, and people walk round them
+    for(const S of M.st){const N=M.N[S.i];S.y=M.Y[S.i];S.py=S.y+MT_PY;S.t=[N[1],-N[0]];S.n=N;S.stair=Math.round((S.py-0.2)/0.19)*0.3;
+      for(const side of [-1,1]){const [x,z]=mtW(S,0,side*5);add(MT_SB,Math.floor(x/CH)+','+Math.floor(z/CH),{S,side});
+        const r=mtRect(S,side*(MT_PL-2-S.stair),side*(MT_PL+0.5),side*(MT_PLB-0.2),side*(MT_PLB+MT_SW+0.4));add(MT_KEEP,Math.floor(x/CH)+','+Math.floor(z/CH),{r,ym:0.3});
+        const t=mtRect(S,side*(MT_PL-1-S.stair),side*(MT_PL-0.5),side*MT_PLB,side*(MT_PLB+MT_SW));add(MT_BLK,Math.floor(x/CH)+','+Math.floor(z/CH),t);}}}
   METRO.report+='\nviaduct: '+L.map(M=>`${M.name.split(' ')[0]} ${M.piers} pillars (longest span ${Math.round(M.maxSpan)} m), high ${Math.round(mtZLen(M.Z))} m`).join('; ')+
     '\ncrossings: '+METRO.cross.map(c=>`${c.up.name.split(' ')[0]} over ${(c.up===c.P?c.Q:c.P).name.split(' ')[0]}`).join(', ');
   console.log(METRO.report.split('\n').slice(-2).join('\n'));for(const w of W)console.warn('Metro: '+w);METRO.warnings.push(...W);}
@@ -195,18 +201,20 @@ function mtBuild(){const W=[],L=METRO.lines;
 // allowed? any: a building's walls (k.B), gone whatever their height
 function mtKeep(k,key){const L=MT_KEEP.get(key);if(!L)return null;const X=k.ox,Z=k.oz,r=MT_HW+0.6;
   return (x0,z0,x1,z1,top,any)=>{x0+=X;x1+=X;z0+=Z;z1+=Z;
-    for(const [ax,az,bx,bz,ym,air] of L){if(top<=ym&&!(any&&!air))continue;
+    for(const e of L){if(e.r){if(top>e.ym&&x0<e.r[2]&&x1>e.r[0]&&z0<e.r[3]&&z1>e.r[1])return false;continue;}  // (a station's stairs)
+      const [ax,az,bx,bz,ym,air]=e;if(top<=ym&&!(any&&!air))continue;
       for(const t of [0,0.5,1]){const px=ax+(bx-ax)*t,pz=az+(bz-az)*t,dx=Math.max(x0-px,0,px-x1),dz=Math.max(z0-pz,0,pz-z1);if(dx*dx+dz*dz<r*r)return false;}}
     return true;};}
 // this block's share of the viaduct: the deck (and its underside, on k.I), low walls along both edges, two tracks (a plinth,
 // sleepers and rails), buffer stops and an end wall where a line ends, and the pillars (column and crosshead, solid)
-function mtDraw(k,key){const T=MT_TB.get(key),PL=MT_PB.get(key);if(!T&&!PL)return;const {P}=k,X=k.ox,Z=k.oz;
+function mtDraw(k,key){const T=MT_TB.get(key),PL=MT_PB.get(key);if(!T&&!PL&&!MT_SB.has(key))return;const {P}=k,X=k.ox,Z=k.oz;
   for(const {M,i0,i1} of T||[]){const C=[],N=[];for(let i=i0;i<=i1;i++){C.push([M.C[i][0]-X,M.C[i][1]-Z,M.Y[i]]);N.push(M.N[i]);}
     lineStrip(P,C,N,-MT_HW,MT_HW,y=>y-MT_DK,y=>y,MT_CON);
     for(let i=0;i<C.length-1;i++){const a=C[i],b=C[i+1],na=N[i],nb=N[i+1],y0=a[2]-MT_DK,y1=b[2]-MT_DK;  // the underside: facing down, lit as if up, never in shadow (k.I), so it isn't black
       let q=[[a[0]-na[0]*MT_HW,y0,a[1]-na[1]*MT_HW],[a[0]+na[0]*MT_HW,y0,a[1]+na[1]*MT_HW],[b[0]+nb[0]*MT_HW,y1,b[1]+nb[1]*MT_HW],[b[0]-nb[0]*MT_HW,y1,b[1]-nb[1]*MT_HW]];
       let ar=0;for(let j=0;j<4;j++){const p=q[j],o=q[(j+1)%4];ar+=p[0]*o[2]-o[0]*p[2];}if(ar<0)q=q.reverse();k.I.quad(q,[0,1,0],0x8f8b82);}
-    for(const s of [-1,1])lineStrip(P,C,N,s<0?-MT_HW:MT_HW-0.22,s<0?-MT_HW+0.22:MT_HW,y=>y,y=>y+1.05,MT_WALL);
+    const wall=j=>!M.st.some(S=>Math.abs(M.A[i0+j]-S.s)<MT_PL+1&&Math.abs(M.A[i0+j+1]-S.s)<MT_PL+1);  // (no low walls along a station's platforms)
+    for(const s of [-1,1])lineStrip(P,C,N,s<0?-MT_HW:MT_HW-0.22,s<0?-MT_HW+0.22:MT_HW,y=>y,y=>y+1.05,MT_WALL,wall);
     for(const t of [-MT_TG,MT_TG]){lineStrip(P,C,N,t-1.15,t+1.15,y=>y,y=>y+0.1,0x8a857c);
       for(const g of [-0.72,0.72])lineStrip(P,C,N,t+g-0.04,t+g+0.04,y=>y+0.1,y=>y+0.28,0x9aa1aa);}
     const f=(1.5-M.A[i0]%1.5)%1.5;
@@ -216,10 +224,77 @@ function mtDraw(k,key){const T=MT_TB.get(key),PL=MT_PB.get(key);if(!T&&!PL)retur
       sideQuad(P,[x+nx*MT_HW,z+nz*MT_HW],[x-nx*MT_HW,z-nz*MT_HW],y-MT_DK,y,y-MT_DK,y,[tx,tz],MT_CON);
       oBox(P,x-tx*0.11,z-tz*0.11,tx,tz,0.11,MT_HW,y,y+1.05,MT_WALL);
       for(const t of [-MT_TG,MT_TG]){const bx=x-tx*2.2+nx*t,bz=z-tz*2.2+nz*t;oBox(P,bx,bz,tx,tz,0.35,1.0,y+0.1,y+1.2,0xc23a2e);oBox(P,bx-tx*0.36,bz-tz*0.36,tx,tz,0.02,0.9,y+0.55,y+0.85,0xf2c230);}}}
+  for(const h of MT_SB.get(key)||[])mtStation(k,h.S,h.side);
   for(const p of PL||[]){const x=p.x-X,z=p.z-Z,yb=p.y-MT_DK;
     if(p.portal){for(const s of [-5.6,5.6]){const lx=x-p.tz*s,lz=z+p.tx*s;oBox(P,lx,lz,p.tx,p.tz,0.55,0.55,0,yb-0.9,MT_CON);solid(k,lx,lz,0.8,0.8,yb);}
       oBox(P,x,z,p.tx,p.tz,0.7,6.2,yb-0.9,yb,MT_CON);continue;}
     oBox(P,x,z,p.tx,p.tz,0.6,0.6,0,yb-0.9,MT_CON);oBox(P,x,z,p.tx,p.tz,0.8,3.3,yb-0.9,yb,MT_CON);solid(k,x,z,0.85,0.85,yb);}}
+
+/* ---- stations ---- */
+// open stairs (like stairsOut, walked the same way): thin treads, a sloped underside (k.I) and a glass balustrade
+// sloping up each side, so from the street they're stairs, not a wall
+function mtStairs(k,ax,c0,c1,b,t,y0,y1,col){const n=Math.max(2,Math.round((y1-y0)/0.19)),{P}=k,c=(c0+c1)/2,w=Math.abs(c1-c0),at=(p,q)=>ax==='x'?[p,q]:[q,p];
+  for(let i=0;i<n;i++){const p0=b+(t-b)*i/n,p1=b+(t-b)*(i+1)/n,m=(p0+p1)/2,l=Math.abs(p1-p0)+0.02,h=y0+(y1-y0)*(i+1)/n;
+    const [x,z]=at(m,c);P.box(x,h-0.24,z,ax==='x'?l:w,0.24,ax==='x'?w:l,i&1?col:shade(col,0.94));}
+  const rb=y0+(y1-y0)/n-0.24,A=at(b,c0),B=at(b,c1),C=at(t,c1),D=at(t,c0),q=[[A[0],rb,A[1]],[B[0],rb,B[1]],[C[0],y1-0.24,C[1]],[D[0],y1-0.24,D[1]]];
+  let ar=0;for(let j=0;j<4;j++){const u=q[j],o=q[(j+1)%4];ar+=u[0]*o[2]-o[0]*u[2];}k.I.quad(ar<0?q.reverse():q,[0,1,0],0x9a958c);
+  for(const cc of [c0,c1]){const a=at(b,cc),e=at(t,cc),d=ax==='x'?[0,Math.sign(cc-c)]:[Math.sign(cc-c),0];
+    for(const f of [1,-1])sideQuad(P,a,e,y0-0.05,y0+1.0,y1-0.3,y1+1.0,[d[0]*f,d[1]*f],0xa9c3d0);}
+  k.raised.push(ax==='x'?{x0:k.ox+Math.min(b,t),x1:k.ox+Math.max(b,t),z0:k.oz+Math.min(c0,c1),z1:k.oz+Math.max(c0,c1),ax,b:k.ox+b,t:k.ox+t,y0,y1,n}
+    :{x0:k.ox+Math.min(c0,c1),x1:k.ox+Math.max(c0,c1),z0:k.oz+Math.min(b,t),z1:k.oz+Math.max(b,t),ax,b:k.oz+b,t:k.oz+t,y0,y1,n});}
+// a station's frame: u along the line from its middle, v across (+ to the line's right); platforms either side of the
+// tracks from MT_PLE to MT_PLB across, MT_PY above the deck; a canopy MT_CAN over them; stairs MT_SW wide beside each
+// platform's back, from the pavement up to its far end (one at each end, on opposite sides)
+const MT_PY=1,MT_PLE=3.35,MT_PLB=6.9,MT_CAN=4,MT_SW=1.8;
+const mtW=(S,u,v)=>[S.x+S.t[0]*u+S.n[0]*v,S.z+S.t[1]*u+S.n[1]*v];
+function mtRect(S,u0,u1,v0,v1){const a=mtW(S,u0,v0),b=mtW(S,u1,v1);return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];}
+const mtCol=M=>parseInt(M.col.slice(1),16);
+// is (x, z) on a station's stairs? (people walk round them: js/people.js)
+function mtBlocked(x,z){const L=MT_BLK.get(Math.floor(x/CH)+','+Math.floor(z/CH));if(!L)return false;for(const r of L)if(x>r[0]&&x<r[2]&&z>r[1]&&z<r[3])return true;return false;}
+// the face (for signText) pointing along (fx, fz)
+const mtFace=(fx,fz)=>Math.abs(fx)>Math.abs(fz)?(fx>0?'+x':'-x'):(fz>0?'+z':'-z');
+// one side of a station, drawn by the block it's over: the platform (paved, a yellow edge line, an invisible barrier
+// at the edge, railings at the ends and along the back with a gap onto the stairs), benches, the canopy (posts, a roof
+// with its underside on k.I, fascias in the line's colour, a strip of light and night lights), name boards facing the
+// tracks and the name along the outside, the stairs down to the pavement and a lit M sign at their foot
+function mtStation(k,S,s){const {P,G}=k,X=k.ox,Z=k.oz,M=S.line,col=mtCol(M),y=S.y,py=S.py,PL=MT_PL,ax=Math.abs(S.t[0])>0.5;
+  const R=(u0,u1,v0,v1)=>{const r=mtRect(S,u0,u1,v0,v1);return [(r[0]+r[2])/2-X,(r[1]+r[3])/2-Z,r[2]-r[0],r[3]-r[1]];};
+  const box=(u0,u1,v0,v1,y0,y1,c,g=P)=>{const [x,z,sx,sz]=R(u0,u1,v0,v1);g.box(x,y0,z,sx,y1-y0,sz,c);};
+  const sol=(u0,u1,v0,v1,top,bot)=>{const [x,z,sx,sz]=R(u0,u1,v0,v1);solidUp(k,x,z,sx/2,sz/2,top,bot);};
+  const under=(u0,u1,v0,v1,yy,c)=>{const [x,z,sx,sz]=R(u0,u1,v0,v1);k.I.quad([[x-sx/2,yy,z-sz/2],[x+sx/2,yy,z-sz/2],[x+sx/2,yy,z+sz/2],[x-sx/2,yy,z+sz/2]],[0,1,0],c);};  // (facing down, lit as if up)
+  const v0=s*MT_PLE,v1=s*MT_PLB,vb=s*(MT_PLB+0.25);
+  // the platform
+  box(-PL,PL,v0,v1,y-MT_DK,py,0xcfcac0);under(-PL,PL,v0,v1,y-MT_DK,0x8f8b82);
+  box(-PL,PL,s*(MT_PLE+0.12),s*(MT_PLE+0.32),py,py+0.012,0xf2c230);
+  {const [x,z,sx,sz]=R(-PL,PL,v0,v1);raised(k,x,z,sx/2,sz/2,py);}
+  sol(-PL,PL,s*(MT_PLE-0.1),v0,py+2.6,py-0.4);  // (the edge: you can't walk onto the track)
+  for(const u of [-PL,PL]){const ve=u*s>0?v1+s*MT_SW:v1;box(u-0.05,u+0.05,v0,ve,py,py+1.1,0x7d8a94);sol(u-0.1,u+0.1,v0,ve,py+1.2,py-0.4);}  // (at the stairs' end, across their top too)
+  const gap=[s*(PL-3.2),s*(PL-0.1)].sort((a,b)=>a-b);  // (onto the stairs)
+  for(const [a,b] of [[-PL,gap[0]],[gap[1],PL]]){if(b-a<0.2)continue;
+    box(a,b,v1-s*0.06,v1+s*0.04,py,py+1.1,0x9fbccc);box(a,b,v1-s*0.08,v1+s*0.06,py+1.05,py+1.15,0x5b6670);sol(a,b,v1-s*0.1,v1+s*0.1,py+1.2,py-0.4);}
+  for(const u of [-10,8])box(u-1.2,u+1.2,s*(MT_PLB-1.1),s*(MT_PLB-0.6),py,py+0.5,0x7a5a3c);
+  // the canopy
+  const yr=py+MT_CAN;
+  for(let u=-PL+3;u<=PL-3;u+=9){box(u-0.1,u+0.1,s*(MT_PLB-0.55),s*(MT_PLB-0.35),py,yr,0x5b6670);}
+  box(-PL+1,PL-1,s*(MT_PLE-0.7),vb,yr,yr+0.22,0xe9e6df);under(-PL+1,PL-1,s*(MT_PLE-0.7),vb,yr,0xd8d4cc);
+  box(-PL+1,PL-1,vb,vb+s*0.12,yr-0.3,yr+0.35,col);box(-PL+1,PL-1,s*(MT_PLE-0.82),s*(MT_PLE-0.7),yr-0.3,yr+0.35,col);
+  box(-PL+4,PL-4,s*(MT_PLE+1.1),s*(MT_PLE+1.35),yr-0.06,yr,0xffffff,G);
+  for(const u of [-18,0,18]){const [x,z]=mtW(S,u,s*(MT_PLE+1.8));k.hlamps.push(x,yr-0.2,z,9,0.32);}
+  // the name: on boards facing the tracks, and along the outside of the canopy
+  const name=S.name.toUpperCase(),fIn=mtFace(-s*S.n[0],-s*S.n[1]),fOut=mtFace(s*S.n[0],s*S.n[1]);
+  {const c=0.075,w=name.length*4*c+0.5;
+    for(const u of [-14,14]){box(u-w/2,u+w/2,s*(MT_PLE+0.3),s*(MT_PLE+0.38),py+2.45,py+3.1,0x1f2a3a);box(u-w/2,u+w/2,s*(MT_PLE+0.28),s*(MT_PLE+0.4),py+3.1,py+3.2,col);
+      for(const t of [-1,1])box(u+t*(w/2-0.3)-0.03,u+t*(w/2-0.3)+0.03,s*(MT_PLE+0.32),s*(MT_PLE+0.36),py+3.2,yr,0x5b6670);
+      const [x,z]=mtW(S,u,s*(MT_PLE+0.27));signText(G,name,x-X,py+2.59,z-Z,c,0xffffff,fIn);}}
+  {const c=0.1,[x,z]=mtW(S,0,vb+s*0.14);signText(G,name,x-X,yr-0.22,z-Z,c,0xffffff,fOut);}
+  // the stairs, from the pavement up to the platform's far end, and the M sign at their foot
+  {const L=S.stair,ut=s*(PL-0.4),ub=s*(PL-0.4-L),[xa,za]=mtW(S,ub,v1),[xb,zb]=mtW(S,ut,v1+s*MT_SW);
+    if(ax)mtStairs(k,'x',za-Z,zb-Z,xa-X,xb-X,0.2,py,0xbdb8ae);else mtStairs(k,'z',xa-X,xb-X,za-Z,zb-Z,0.2,py,0xbdb8ae);
+    sol(ub,ut,v1+s*(MT_SW-0.05),v1+s*(MT_SW+0.12),py+1.2,0);  // (the outer side: you can't step off)
+    const um=ub-s*1.2,vm=s*6.45,[x,z]=mtW(S,um,vm);  // (by the kerb, in front of their foot)
+    P.box(x-X,0.2,z-Z,0.18,3.1,0.18,0x3e444c);solid(k,x-X,z-Z,0.15,0.15,3.3);
+    G.box(x-X,3.0,z-Z,ax?0.16:0.9,0.9,ax?0.9:0.16,col);
+    for(const f of [1,-1]){const fx=S.t[0]*-s*f,fz=S.t[1]*-s*f;signText(G,'M',x-X+fx*0.09,3.18,z-Z+fz*0.09,0.11,0xffffff,mtFace(fx,fz));}}}
 
 // the big map (js/worldmap.js): each line in its colour on a white casing, stations as white dots ringed in the line's
 // colour (an interchange: bigger, ringed in black, its name once), names once there's room, and a key of the lines
