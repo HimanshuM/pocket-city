@@ -74,6 +74,7 @@ function setupMetro(){METRO.lines=METRO_LINES.map(mtLay);METRO.stations=METRO.li
   // interchanges: stations of other lines with the same name (within 250 m)
   for(const S of METRO.stations)for(const T of METRO.stations)if(T.line!==S.line&&T.name===S.name&&Math.hypot(T.x-S.x,T.z-S.z)<250)S.ix.push(T);
   mtCheck();mtBuild();for(const M of METRO.lines)mtTimetable(M);
+  mtBoardsSetup();
   METRO.report+='\ntrains: '+METRO.lines.map(M=>`${M.name.split(' ')[0]} ${M.run.N} (every ${Math.round(M.run.H/60*10)/10} min, ${Math.round(M.run.O.T/60)} min end to end)`).join(', ');console.log(METRO.report.split('\n').pop());}
 
 // what each line runs into, as a report in the console (METRO.report) with warnings for anything to fix
@@ -293,6 +294,9 @@ function mtStation(k,S,s){const {P,G}=k,X=k.ox,Z=k.oz,M=S.line,col=mtCol(M),y=S.
       for(const t of [-1,1])box(u+t*(w/2-0.3)-0.03,u+t*(w/2-0.3)+0.03,s*(MT_PLE+0.32),s*(MT_PLE+0.36),py+3.2,yr,0x5b6670);
       const [x,z]=mtW(S,u,s*(MT_PLE+0.27));signText(G,name,x-X,py+2.59,z-Z,c,0xffffff,fIn);}}
   {const c=0.1,[x,z]=mtW(S,0,vb+s*0.14);signText(G,name,x-X,yr-0.22,z-Z,c,0xffffff,fOut);}
+  // the next-train display's frame and the two rods it hangs from (its picture: MT_BOARDS)
+  box(MT_BU-0.05,MT_BU+0.05,s*(MT_BV-1.38),s*(MT_BV+1.38),py+MT_BY-0.47,py+MT_BY+0.47,0x1d1f22);
+  for(const d of [-1.1,1.1])box(MT_BU-0.025,MT_BU+0.025,s*(MT_BV+d)-0.025,s*(MT_BV+d)+0.025,py+MT_BY+0.47,yr,0x5b6670);
   // the stairs, from the pavement up to the platform's far end, and the M sign at their foot
   {const L=S.stair,ut=s*(PL-0.4),ub=s*(PL-0.4-L),[xa,za]=mtW(S,ub,v1),[xb,zb]=mtW(S,ut,v1+s*MT_SW);
     if(ax)mtStairs(k,'x',za-Z,zb-Z,xa-X,xb-X,0.2,py,0xbdb8ae);else mtStairs(k,'z',xa-X,xb-X,za-Z,zb-Z,0.2,py,0xbdb8ae);
@@ -338,6 +342,13 @@ function mtTimetable(M){const st=M.st,first=st[0],last=st[st.length-1],len=M.A[M
   R.O=mtProfile(o1-o0,d=>vm(o0+d),st.slice(1,-1).map(S=>S.s+MT_PL-2-o0),MT_DWELL);
   R.I=mtProfile(i0-i1,d=>vm(i0-d),st.slice(1,-1).reverse().map(S=>i0-(S.s-MT_PL+2)),MT_DWELL);
   R.P=R.O.T+MT_TURN+R.I.T+MT_TURN;R.N=Math.max(1,Math.round(R.P/MT_HEAD));R.H=R.P/R.N;
+  // when a train stands at each platform in one cycle (from the start of a trip out): {ta, td, dest, via}; the
+  // platforms trains use: the + side going out, the - side coming back, and at each end the one they cross over to
+  for(const S of st)S.ev={'1':[],'-1':[]};const n=st.length,ib=R.O.T+MT_TURN;
+  R.O.at.forEach(([ta,td],k)=>st[k+1].ev['1'].push({ta,td,dest:last,via:st.slice(k+2)}));
+  last.ev['-1'].push({ta:R.O.T,td:ib,dest:first,via:st.slice(0,-1).reverse()});
+  R.I.at.forEach(([ta,td],k)=>st[n-2-k].ev['-1'].push({ta:ib+ta,td:ib+td,dest:first,via:st.slice(0,n-2-k).reverse()}));
+  first.ev['1'].push({ta:ib+R.I.T,td:R.P,dest:last,via:st.slice(1)});
   R.trains=Array.from({length:R.N},(_,k)=>({k,M}));}
 // where train t is now: its front's s, which way (out), and the station it stands at (or null)
 function mtTrainState(t,now){const R=t.M.run,c=((now+t.k*R.H)%R.P+R.P)%R.P;let out,d,stand=null;
@@ -393,7 +404,37 @@ function updateMetro(){if(!METRO.lines.length)return;if(!MTR.mesh)mtTrainsInit()
           set(B.cab,nc++,q.x,q.y,q.z,h,p);if(!inside)set(MTR.win.cab,wc++,q.x,q.y,q.z,h,p);if(lead)set(MTR.lamp.w,lw++,q.x,q.y,q.z,h,p);else set(MTR.lamp.r,lr++,q.x,q.y,q.z,h,p);}
         else{set(B.mid,nm++,q.x,q.y,q.z,q.h,q.p);if(!inside)set(MTR.win.mid,wm++,q.x,q.y,q.z,q.h,q.p);}}}
     B.cab.count=nc;B.mid.count=nm;B.cab.visible=nc>0;B.mid.visible=nm>0;B.cab.instanceMatrix.needsUpdate=B.mid.instanceMatrix.needsUpdate=true;});
-  for(const [m,n] of [[MTR.win.cab,wc],[MTR.win.mid,wm],[MTR.lamp.w,lw],[MTR.lamp.r,lr]]){m.count=n;m.visible=n>0;m.instanceMatrix.needsUpdate=true;}}
+  for(const [m,n] of [[MTR.win.cab,wc],[MTR.win.mid,wm],[MTR.lamp.w,lw],[MTR.lamp.r,lr]]){m.count=n;m.visible=n>0;m.instanceMatrix.needsUpdate=true;}
+  updateMetroBoards(now);}
+
+/* ---- next-train displays: one per platform, hanging from the canopy, read from either end of the platform ---- */
+// Each is two faces back to back on its own canvas (pfBoardGeo, js/trains.js), made the first time you're near and
+// redrawn every second within MT_BSEE. The times come from the platform's events (S.ev, worked out by mtTimetable)
+// and where each train is in its cycle, so they're exact; shown on the game clock like every other board.
+const MT_BU=4,MT_BV=MT_PLE+1.65,MT_BY=2.75,MT_BSEE=130,MT_BOARDS=[];
+function mtBoardsSetup(){const geo=pfBoardGeo(2.6,0.85,0.05);
+  for(const S of METRO.stations)for(const side of [-1,1]){const [x,z]=mtW(S,MT_BU,side*MT_BV),m=new THREE.Mesh(geo,null);
+    m.position.set(x,S.py+MT_BY,z);m.rotation.y=Math.atan2(S.t[0],S.t[1]);m.visible=false;scene.add(m);MT_BOARDS.push({S,side,m,cv:null,tex:null,t:0});}}
+// the next trains at a platform: [{dt (game minutes till it leaves), ta (till it gets in; <= 0: standing there), dest, via}]
+function mtNextAt(S,side,now){const R=S.line.run,ev=S.ev[side>0?'1':'-1'],out=[];
+  for(const t of R.trains){const c=((now+t.k*R.H)%R.P+R.P)%R.P;
+    for(const e of ev){let ta=((e.ta-c)%R.P+R.P)%R.P,td=((e.td-c)%R.P+R.P)%R.P;if(td<ta){ta-=R.P;}out.push({ta,td,dest:e.dest,via:e.via});}}
+  return out.sort((a,b)=>a.td-b.td);}
+function updateMetroBoards(now){const cx=camera.position.x,cz=camera.position.z,T=performance.now()/1000,wall=sailNow();
+  for(const B of MT_BOARDS){const p=B.m.position;B.m.visible=Math.abs(p.x-cx)<MT_BSEE&&Math.abs(p.z-cz)<MT_BSEE;if(!B.m.visible||T<B.t)continue;B.t=T+1;
+    if(!B.cv){B.cv=document.createElement('canvas');B.cv.width=512;B.cv.height=168;B.tex=new THREE.CanvasTexture(B.cv);B.m.material=new THREE.MeshBasicMaterial({map:B.tex});}
+    const c=B.cv.getContext('2d'),M=B.S.line,d=mtNextAt(B.S,B.side,now),n=d[0],at=m=>clockStr(((wall+m)%1440+1440)%1440);
+    const fit=(txt,fs,min,y,col,bold)=>{const f=()=>(bold?'bold ':'')+fs+'px monospace';c.font=f();while(c.measureText(txt).width>488&&fs>min){fs--;c.font=f();}
+      if(c.measureText(txt).width>488)txt=txt.slice(0,Math.floor(488/c.measureText('M').width)-1)+'…';c.fillStyle=col;c.fillText(txt,12,y);};
+    c.fillStyle='#101114';c.fillRect(0,0,512,168);c.fillStyle=M.col;c.fillRect(0,0,512,32);c.textBaseline='top';
+    c.font='bold 19px monospace';c.fillStyle='#ffffff';c.fillText(M.name.toUpperCase(),12,7);c.textAlign='right';c.fillText(at(0),500,7);c.textAlign='left';
+    if(!n){fit('No trains from this platform',26,14,52,'#ffd46b',true);fit('Trains to '+(B.S===M.st[0]?M.st[M.st.length-1]:M.st[0]).name+' leave from the other side',17,11,96,'#e8dcc0');}
+    else{const on=n.ta<=0;
+      fit((on?'NOW  ':at(n.td)+'  ')+n.dest.name,32,20,44,on?'#7dff9a':'#ffd46b',true);
+      fit(on?'Doors open, departs '+at(n.td):'Arrives '+at(n.ta)+', departs '+at(n.td),17,11,86,'#9fd3ff');
+      fit(n.via.length>1?'Calling at '+n.via.map(S=>S.name).join(', '):'Then '+n.dest.name+' only',17,11,112,'#e8dcc0');
+      if(d[1])fit('Then '+at(d[1].td)+' '+d[1].dest.name,15,11,142,'#9a8f78');}
+    B.tex.needsUpdate=true;}}
 
 /* ---- riding: player.train is the ride, with metro set (js/trains.js hands its ride functions over to these) ---- */
 const mtDest=t=>t.out?t.M.st[t.M.st.length-1]:t.M.st[0];

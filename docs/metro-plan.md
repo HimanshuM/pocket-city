@@ -35,7 +35,7 @@ kit can go to the other cities later.
 2. **The viaduct** (done): deck, walls, two tracks, buffer stops, pillars, climbs at crossings, curves clear of buildings.
 3. **Stations** (done): platforms either side over the street, canopies, name boards in the line's colours, stairs and a lift
    from the pavements, footbridges between interchange stations.
-4. **Trains running** (done, without the next-train displays yet): short trains in each line's colour on a timetable kept by the game clock (like the main lines),
+4. **Trains running** (done; next-train displays on every platform): short trains in each line's colour on a timetable kept by the game clock (like the main lines),
    instanced so all of them cost a few draw calls; next-train displays.
 5. **Riding** (done): board at a platform (E), a seat by the window, V for the outside view, the next station on the HUD,
    E at a station to get off; change lines by walking across at an interchange. No tickets for now.
