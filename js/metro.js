@@ -73,7 +73,8 @@ function mtAt(M,s){const A=M.A;let lo=0,hi=A.length-1;s=clamp(s,0,A[hi]);while(h
 function setupMetro(){METRO.lines=METRO_LINES.map(mtLay);METRO.stations=METRO.lines.flatMap(M=>M.st);
   // interchanges: stations of other lines with the same name (within 250 m)
   for(const S of METRO.stations)for(const T of METRO.stations)if(T.line!==S.line&&T.name===S.name&&Math.hypot(T.x-S.x,T.z-S.z)<250)S.ix.push(T);
-  mtCheck();mtBuild();}
+  mtCheck();mtBuild();for(const M of METRO.lines)mtTimetable(M);
+  METRO.report+='\ntrains: '+METRO.lines.map(M=>`${M.name.split(' ')[0]} ${M.run.N} (every ${Math.round(M.run.H/60*10)/10} min, ${Math.round(M.run.O.T/60)} min end to end)`).join(', ');console.log(METRO.report.split('\n').pop());}
 
 // what each line runs into, as a report in the console (METRO.report) with warnings for anything to fix
 function mtCheck(){const out=[],W=[];METRO.cross=[];
@@ -217,6 +218,11 @@ function mtDraw(k,key){const T=MT_TB.get(key),PL=MT_PB.get(key);if(!T&&!PL&&!MT_
     for(const s of [-1,1])lineStrip(P,C,N,s<0?-MT_HW:MT_HW-0.22,s<0?-MT_HW+0.22:MT_HW,y=>y,y=>y+1.05,MT_WALL,wall);
     for(const t of [-MT_TG,MT_TG]){lineStrip(P,C,N,t-1.15,t+1.15,y=>y,y=>y+0.1,0x8a857c);
       for(const g of [-0.72,0.72])lineStrip(P,C,N,t+g-0.04,t+g+0.04,y=>y+0.1,y=>y+0.28,0x9aa1aa);}
+    if(M.run)for(const [a,b,out] of [[M.run.xo0,M.run.xo0+MT_XO,true],[M.run.xi1-MT_XO,M.run.xi1,false]]){  // a crossover's rails, where trains change track before an end station
+      const s0=Math.max(a,M.A[i0]),s1=Math.min(b,M.A[i1]);if(s1-s0<0.5)continue;const C2=[];
+      for(let q=s0;q<=s1+1e-6;q+=Math.min(1,s1-q||1)){const [x,z,y]=mtTrackPt(M,q,out);C2.push([x-X,z-Z,y]);if(q>=s1)break;}
+      if(C2.length<2)continue;const N2=lineNormals(C2);lineStrip(P,C2,N2,-1.1,1.1,y=>y,y=>y+0.095,0x8a857c);
+      for(const g of [-0.72,0.72])lineStrip(P,C2,N2,g-0.04,g+0.04,y=>y+0.1,y=>y+0.28,0x9aa1aa);}
     const f=(1.5-M.A[i0]%1.5)%1.5;
     alongLine(C,1.5,f,(x,z,y,tx,tz)=>{for(const t of [-MT_TG,MT_TG])oBox(P,x-tz*t,z+tx*t,tx,tz,0.12,1.05,y+0.1,y+0.17,0x6e6a63);});
     for(const [e,i,d] of [[i0===0,0,-1],[i1===M.C.length-1,C.length-1,1]]){if(!e)continue;
@@ -295,6 +301,96 @@ function mtStation(k,S,s){const {P,G}=k,X=k.ox,Z=k.oz,M=S.line,col=mtCol(M),y=S.
     P.box(x-X,0.2,z-Z,0.18,3.1,0.18,0x3e444c);solid(k,x-X,z-Z,0.15,0.15,3.3);
     G.box(x-X,3.0,z-Z,ax?0.16:0.9,0.9,ax?0.9:0.16,col);
     for(const f of [1,-1]){const fx=S.t[0]*-s*f,fz=S.t[1]*-s*f;signText(G,'M',x-X+fx*0.09,3.18,z-Z+fz*0.09,0.11,0xffffff,mtFace(fx,fz));}}}
+
+/* ---- trains: a timetable kept by the game clock ---- */
+// Each line has its own two tracks, so its trains only shuttle end to end: out on the right-hand track (+N), calling
+// at every station, over a crossover onto the other track just before the far end's platform, standing MT_TURN s,
+// back the same way, over the crossover at the near end. Where a train is comes only from the clock (trClock, game
+// minutes counted as seconds), so they keep time when you hold T or sleep. The motion of a trip is worked out once
+// (mtProfile: speed limits, accelerating and braking, MT_DWELL s at each stop) as keyframes of [time, distance]; a
+// line's N trains are evenly spaced round its cycle (about every MT_HEAD s).
+const MT_CL=16.6,MT_CG=0.8,MT_CARS=3,MT_TL=MT_CARS*MT_CL+(MT_CARS-1)*MT_CG,MT_V=17,MT_VC=8.5,MT_ACC=1,MT_BRK=0.9,MT_DWELL=20,MT_TURN=40,MT_HEAD=240;
+const MT_XO=46;  // a crossover's length, ending 8 m before the end station's platform
+// a trip's motion: from distance 0 to D along it, with a speed limit vmax(d) and stops (distances, ascending); returns
+// keyframes K [[t, d], ...] (standing at a stop: two with the same d) and the stops' arrival and departure times
+function mtProfile(D,vmax,stops,dwell){const n=Math.ceil(D),ds=D/n,v=new Float32Array(n+1),stop=new Set(stops.map(d=>Math.round(d/ds)));
+  for(let j=0;j<=n;j++)v[j]=vmax(j*ds);v[0]=0;v[n]=0;for(const j of stop)v[j]=0;
+  for(let j=1;j<=n;j++)if(!stop.has(j)&&j<n)v[j]=Math.min(v[j],Math.sqrt(v[j-1]*v[j-1]+2*MT_ACC*ds));
+  for(let j=n-1;j>=0;j--)if(!stop.has(j)&&j>0)v[j]=Math.min(v[j],Math.sqrt(v[j+1]*v[j+1]+2*MT_BRK*ds));
+  const K=[[0,0]],at=[];let t=0;
+  for(let j=1;j<=n;j++){t+=2*ds/Math.max(0.6,v[j-1]+v[j]);K.push([t,j*ds]);if(stop.has(j)&&j<n){at.push([t,t+dwell]);t+=dwell;K.push([t,j*ds]);}}
+  return {K,T:t,D,at};}
+// distance along a trip at time t (binary search of its keyframes)
+function mtProfAt(Pf,t){const K=Pf.K;if(t<=0)return 0;if(t>=Pf.T)return Pf.D;let lo=0,hi=K.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(K[m][0]<=t)lo=m;else hi=m;}
+  const a=K[lo],b=K[hi];return a[1]+(b[1]-a[1])*((t-a[0])/((b[0]-a[0])||1));}
+// sideways offset of a train's track at s: + going out, - coming back; easing across at the crossovers
+const mtSmooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+function mtLat(M,s,out){const R=M.run;
+  if(out)return s>R.xo0?MT_TG-2*MT_TG*mtSmooth((s-R.xo0)/MT_XO):MT_TG;
+  return s<R.xi1?-MT_TG+2*MT_TG*mtSmooth((R.xi1-s)/MT_XO):-MT_TG;}
+function mtTimetable(M){const st=M.st,first=st[0],last=st[st.length-1],len=M.A[M.A.length-1];
+  const R=M.run={xo0:last.s-MT_PL-8-MT_XO,xi1:first.s+MT_PL+8+MT_XO};
+  const curve=s=>M.K[clamp(Math.round(s/MT_STEP),0,M.K.length-1)];
+  const vm=s=>(curve(s)||curve(s-MT_TL)?MT_VC:(s>R.xo0-4&&s<R.xo0+MT_XO+MT_TL)||(s<R.xi1+4&&s>R.xi1-MT_XO-MT_TL)?MT_VC:MT_V);
+  // out: the front from just inside the first platform's far end to the last platform's far end
+  const o0=first.s-MT_PL+2+MT_TL,o1=last.s+MT_PL-2,i0=last.s+MT_PL-2-MT_TL,i1=first.s-MT_PL+2;
+  R.o0=o0;R.i0=i0;
+  R.O=mtProfile(o1-o0,d=>vm(o0+d),st.slice(1,-1).map(S=>S.s+MT_PL-2-o0),MT_DWELL);
+  R.I=mtProfile(i0-i1,d=>vm(i0-d),st.slice(1,-1).reverse().map(S=>i0-(S.s-MT_PL+2)),MT_DWELL);
+  R.P=R.O.T+MT_TURN+R.I.T+MT_TURN;R.N=Math.max(1,Math.round(R.P/MT_HEAD));R.H=R.P/R.N;
+  R.trains=Array.from({length:R.N},(_,k)=>({k,M}));}
+// where train t is now: its front's s, which way (out), and the station it stands at (or null)
+function mtTrainState(t,now){const R=t.M.run,c=((now+t.k*R.H)%R.P+R.P)%R.P;let out,d,stand=null;
+  if(c<R.O.T){out=true;d=mtProfAt(R.O,c);t.s=R.o0+d;}
+  else if(c<R.O.T+MT_TURN){out=true;t.s=R.o0+R.O.D;stand=t.M.st[t.M.st.length-1];}
+  else if(c<R.O.T+MT_TURN+R.I.T){out=false;d=mtProfAt(R.I,c-R.O.T-MT_TURN);t.s=R.i0-d;}
+  else{out=false;t.s=R.i0-R.I.D;stand=t.M.st[0];}
+  t.out=out;
+  if(!stand)for(const S of t.M.st){const f=out?S.s+MT_PL-2:S.s-MT_PL+2;if(Math.abs(t.s-f)<0.7&&t.c%1>=0){stand=S;break;}}
+  t.stand=stand;t.c=c;return t;}
+// the cars: a cab car (cab at -z) and a middle car, in a line's colours (body), and their windows and lamps shared by
+// every line (lit: glowMat); all instanced, so every metro train is a few draw calls
+function mtCarGeo(cab,col){const B=new GB(),hl=MT_CL/2,W=1.4,BODY=0xe9ebec,DARK=0x2b2e33;
+  for(const z of [-hl+2.6,hl-2.6])B.box(0,0.3,z,2.2,0.6,2.4,DARK);
+  B.box(0,0.65,0,2.5,0.3,MT_CL-1,0x3a3d44);
+  B.box(0,0.95,0,2*W,2.8,MT_CL-(cab?1.6:0.2),BODY);B.box(0,3.75,0,2*W-0.3,0.2,MT_CL-1.2,0xc9ccd0);
+  for(const sd of [-1,1]){B.box(sd*(W+0.01),1.15,0,0.03,0.3,MT_CL-(cab?1.8:0.4),col);B.box(sd*(W+0.01),3.35,0,0.03,0.14,MT_CL-(cab?1.8:0.4),col);
+    for(const z of [-hl/2-0.4,hl/2+0.4])B.box(sd*(W+0.02),1.0,z,0.04,2.2,1.4,col);}  // (doors in the line's colour)
+  if(cab){B.box(0,0.95,-hl+0.55,2*W-0.1,1.4,1.1,col);B.box(0,2.35,-hl+0.7,2*W-0.2,1.3,0.8,0x2a3440);B.box(0,3.65,-hl+0.8,2*W-0.3,0.25,1.0,BODY);}
+  else for(const e of [-1,1])B.box(0,1.0,e*(hl-0.05),1.4,2.4,0.2,DARK);
+  return B.build();}
+function mtGlowGeo(cab,lamp){const G=new GB(),hl=MT_CL/2,W=1.4;
+  if(lamp!=null){for(const sd of [-1,1])G.box(sd*0.95,1.45,-hl-0.01,0.38,0.2,0.04,lamp);return G.build();}
+  for(const sd of [-1,1])for(let z=-hl+(cab?2.6:1.2);z<hl-1.1;z+=2.05)if(Math.abs(Math.abs(z)-(hl/2+0.4))>1.1)G.box(sd*(W+0.015),1.95,z,0.03,1.05,1.6,0xa9b8c4);
+  return G.build();}
+const MTR={mesh:null};
+function mtTrainsInit(){const mat=new THREE.MeshLambertMaterial({vertexColors:true});if(typeof addNightLights==='function')addNightLights(mat);
+  const inst=(geo,m,n)=>{const x=new THREE.InstancedMesh(geo,m,n);x.frustumCulled=false;x.castShadow=m===mat;x.receiveShadow=m===mat;x.count=0;scene.add(x);return x;};
+  const tot=METRO.lines.reduce((a,M)=>a+M.run.N,0);
+  MTR.body=METRO.lines.map(M=>{const c=mtCol(M),n=M.run.N;return {cab:inst(mtCarGeo(true,c),mat,n*2),mid:inst(mtCarGeo(false,c),mat,n*(MT_CARS-2))};});
+  MTR.win={cab:inst(mtGlowGeo(true),glowMat,tot*2),mid:inst(mtGlowGeo(false),glowMat,tot*(MT_CARS-2))};
+  MTR.lamp={w:inst(mtGlowGeo(true,0xffffff),glowMat,tot),r:inst(mtGlowGeo(true,0xff2a2a),glowMat,tot)};MTR.mesh=true;}
+const _mtq=new THREE.Quaternion(),_mte=new THREE.Euler(0,0,0,'YXZ'),_mtp=new THREE.Vector3(),_mts=new THREE.Vector3(1,1,1),_mtm=new THREE.Matrix4();
+// a point on the track of a train going out (or back) at s: [x, z, y]
+function mtTrackPt(M,s,out){const [x,z,dx,dz]=mtAt(M,s),l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,o=mtLat(M,s,out),A=M.A;
+  let i=Math.min(A.length-2,Math.max(0,Math.floor(s/MT_STEP)));while(i>0&&A[i]>s)i--;while(i<A.length-2&&A[i+1]<s)i++;
+  const f=clamp((s-A[i])/((A[i+1]-A[i])||1),0,1);return [x+nx*o,z+nz*o,M.Y[i]+(M.Y[i+1]-M.Y[i])*f];}
+// every frame: place each train within MT_SEE of the camera, car by car along its track (each car between its two
+// bogies, so it follows curves, climbs and crossovers), the lamps white at the front and red at the back
+const MT_SEE=1100;
+function updateMetro(){if(!METRO.lines.length)return;if(!MTR.mesh)mtTrainsInit();const now=trClock(),cx=camera.position.x,cz=camera.position.z;
+  const set=(mesh,i,x,y,z,h,p)=>{_mte.set(p,h,0);_mtq.setFromEuler(_mte);_mtp.set(x,y,z);_mtm.compose(_mtp,_mtq,_mts);mesh.setMatrixAt(i,_mtm);};
+  let wc=0,wm=0,lw=0,lr=0;
+  METRO.lines.forEach((M,li)=>{const B=MTR.body[li];let nc=0,nm=0;
+    for(const t of M.run.trains){mtTrainState(t,now);const dir=t.out?1:-1,mid=t.s-dir*MT_TL/2,[px,pz]=mtTrackPt(M,mid,t.out);t.x=px;t.z=pz;
+      if(Math.hypot(px-cx,pz-cz)>MT_SEE){t.vis=false;continue;}t.vis=true;
+      for(let ci=0;ci<MT_CARS;ci++){const sc=t.s-dir*(ci*(MT_CL+MT_CG)+MT_CL/2),a=mtTrackPt(M,sc+dir*(MT_CL/2-2.6),t.out),b=mtTrackPt(M,sc-dir*(MT_CL/2-2.6),t.out);
+        const dx=a[0]-b[0],dz=a[1]-b[1],h=Math.atan2(-dx,-dz),p=Math.atan2(a[2]-b[2],Math.hypot(dx,dz)),x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,y=(a[2]+b[2])/2;
+        const cab=ci===0||ci===MT_CARS-1,hh=ci===MT_CARS-1?h+Math.PI:h,pp=ci===MT_CARS-1?-p:p;  // (the last car faces back: its cab at the rear)
+        if(cab){set(B.cab,nc++,x,y,z,hh,pp);set(MTR.win.cab,wc++,x,y,z,hh,pp);if(ci===0)set(MTR.lamp.w,lw++,x,y,z,hh,pp);else set(MTR.lamp.r,lr++,x,y,z,hh,pp);}
+        else{set(B.mid,nm++,x,y,z,h,p);set(MTR.win.mid,wm++,x,y,z,h,p);}}}
+    B.cab.count=nc;B.mid.count=nm;B.cab.visible=nc>0;B.mid.visible=nm>0;B.cab.instanceMatrix.needsUpdate=B.mid.instanceMatrix.needsUpdate=true;});
+  for(const [m,n] of [[MTR.win.cab,wc],[MTR.win.mid,wm],[MTR.lamp.w,lw],[MTR.lamp.r,lr]]){m.count=n;m.visible=n>0;m.instanceMatrix.needsUpdate=true;}}
 
 // the big map (js/worldmap.js): each line in its colour on a white casing, stations as white dots ringed in the line's
 // colour (an interchange: bigger, ringed in black, its name once), names once there's room, and a key of the lines
