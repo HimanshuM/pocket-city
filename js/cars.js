@@ -58,7 +58,11 @@ function carGlass(B,col,g){const {zf,zr,rf,rr,yr,wr}=g,pc=g.pillar??g.roof??col,
     carBar(B,F(sx),TF(sx),v3.norm(v3.add(sn,nW)),0.1,0.05,pc);
     if(g.rear!==false)carBar(B,R(sx),TR(sx),v3.norm(v3.add(sn,nR)),g.cw||0.17,0.05,pc);
     for(const z of [g.bz,g.dz])if(z!=null){const zt=rf+(rr-rf)*(z-zf)/(zr-zf);carBar(B,P(sx,yb,z,wb),P(sx,yr,z+(zt-z)*0.25,wr),sn,0.1,0.05,pc);}
-    carBar(B,F(sx),R(sx),sn,0.045,0.03,TRIM);}  // (the black rubber along the bottom of the side windows)
+    carBar(B,F(sx),R(sx),sn,0.045,0.03,TRIM);  // (the black rubber along the bottom of the side windows)
+    // a saloon's C pillar: bodywork filling the back of the side glass (g.sail: [z on the belt where it starts, how far
+    // in front of the roof's back edge its top is]), the window's rubber along its front edge
+    if(g.sail){const [cz,ct]=g.sail,on=(y,z,w)=>v3.add(P(sx,y,z,w),sn,0.008),a=on(yb,cz,wb),b=on(yr,rr-ct,wr);
+      facet(B,[a,on(yb,zr,wb),on(yr,rr,wr),b],pc,sn);carBar(B,a,b,sn,0.035,0.03,TRIM);}}
   // wipers resting at the bottom of the windscreen
   const ws=(a,t)=>v3.add(v3.add(v3.add(F(-1),v3.sub(F(1),F(-1)),a),v3.sub(v3.add(TF(-1),v3.sub(TF(1),TF(-1)),a),v3.add(F(-1),v3.sub(F(1),F(-1)),a)),t),nW,0.012);
   for(const a of [0.08,0.52])carBar(B,ws(a,0.05),ws(a+0.38,0.16),nW,0.022,0.02,TRIM);}
@@ -83,7 +87,7 @@ const CAR_TYPES={
     // a three-box saloon: a long level bonnet, the cabin in the middle under a low roof, a proper boot; a squarish nose
     // and tail; bumpers in the body colour with a dark strip along them
     carBody(B,[[-2.28,0.34,0.8,0.86],[-2.22,0.25,0.86,0.96],[-2.02,0.22,0.89,1],[-1.2,0.22,0.93,1],[-0.85,0.22,0.95,1],[0.6,0.22,0.97,1],[1.6,0.22,0.98,1],[2.08,0.24,0.97,0.99],[2.22,0.3,0.94,0.95],[2.28,0.38,0.91,0.87]],col,{nT:5,tumble:0.92});
-    carGlass(B,col,{zf:-0.92,zr:1.5,rf:-0.22,rr:0.92,yr:1.47,wr:0.73,bz:0.36,cw:0.2});
+    carGlass(B,col,{zf:-0.92,zr:1.5,rf:-0.22,rr:0.92,yr:1.47,wr:0.73,bz:0.36,cw:0.2,sail:[1.02,0.12]});
     const bc=shade(col,0.92);carBumper(B,-2.24,0.38,0.99,bc,0.11,0.24);carBumper(B,2.24,0.4,0.99,bc,0.11,0.24);
     for(const z of [-2.355,2.355])B.box(0,0.36,z,1.5,0.045,0.03,TRIM);  // the rubbing strips
     // wide rectangular lamps in dark housings
