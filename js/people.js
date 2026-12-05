@@ -12,7 +12,7 @@ function ppHair(B,c,dy=0,dz=0){B.blob(0,1.73+dy,dz+0.015,0.39,0.32,0.41,c,{seg:9
 // the limbs come in two parts each, so knees and elbows bend: TH the thigh, SH the shin, UA the upper arm, FA the
 // forearm. Each part hangs from its joint at (x, y, z), swung forward by a (radians); a lower part's angle is its own
 // plus the joint above's (the crowd's parts are placed joint by joint: drawCrowd)
-const TH=0.42,SH=0.4,UA=0.3,FA=0.28,ppDir=a=>[-Math.cos(a),-Math.sin(a)];
+const TH=0.42,SH=0.38,UA=0.3,FA=0.28,ppDir=a=>[-Math.cos(a),-Math.sin(a)];
 function ppThigh(B,x,y,z,a,c){const [dy,dz]=ppDir(a);B.tube(x,y+dy*TH,z+dz*TH,x,y,z,0.1,0.12,c,7,{top:false});B.blob(x,y+dy*TH-0.1,z+dz*TH,0.2,0.2,0.2,c,{seg:6,rings:3});}
 function ppShin(B,x,y,z,a,c){const [dy,dz]=ppDir(a);B.tube(x,y+dy*SH,z+dz*SH,x,y,z,0.08,0.095,c,7,{top:false});
   B.blob(x,y+dy*SH-0.06,z+dz*SH-0.06,0.17,0.13,0.3,PP.shoe,{seg:6,rings:3,dark:0.8});}  // (the shoe stays flat)
@@ -29,16 +29,30 @@ function makePerson(shirt,pants,skin,hair){
   const part=(f,parent,x,y)=>{const L=new GB();f(L);const m=new THREE.Mesh(L.build(),propMat);m.castShadow=true;m.position.set(x,y,0);parent.add(m);return m;};
   const leg=x=>{const t=part(L=>ppThigh(L,0,0,0,0,pants),g,x,PP.hip[1]);t.low=part(L=>ppShin(L,0,0,0,0,pants),t,0,-TH);return t;};
   const arm=x=>{const u=part(L=>ppUpper(L,0,0,0,0,shirt),g,x,PP.sh[1]);u.low=part(L=>{ppFore(L,0,0,0,0,shirt);ppHand(L,0,0,0,0,skin);},u,0,-UA);return u;};
-  const m={g,legL:leg(-PP.hip[0]),legR:leg(PP.hip[0]),armL:arm(-PP.sh[0]),armR:arm(PP.sh[0]),phase:0};
+  const m={g,legL:leg(-PP.hip[0]),legR:leg(PP.hip[0]),armL:arm(-PP.sh[0]),armR:arm(PP.sh[0]),phase:0,bob:0,solid:true};  // (solid: a real model, animPerson moves it itself)
   scene.add(g);return m;}
 // walking or running: the legs swing, each knee bending as its leg swings through; the arms swing the other way
-// with a little bend at the elbows (more when running)
-function animPerson(m,speed,dt){m.phase+=dt*speed*2.4;const a=Math.min(1,speed/1.5)*0.65,run=clamp((speed-3)/3,0,1),s=Math.sin(m.phase)*a,c=Math.cos(m.phase),k=a*(1.1+0.8*run);
-  m.legL.rotation.x=s;m.legR.rotation.x=-s;m.legL.low.rotation.x=-k*Math.max(0,c)-0.04;m.legR.low.rotation.x=-k*Math.max(0,-c)-0.04;
+// with a little bend at the elbows (more when running). The steps keep pace with the ground: while a foot is down it
+// moves back exactly as far as the body moves on (the stride: 2 x leg x sin(swing), longer when running, as both feet
+// leave the ground), so it doesn't slide; and the body dips as the legs spread, so that foot stays on the ground
+// (m.bob: drawCrowd adds it, and your own model here, since its position is set just before)
+const LEGL=TH+SH+0.06;
+// The swing isn't a plain sine: the foot's distance ahead of the hip goes back and forth at an even pace (a triangle
+// wave, rounded a little at the turns), so a foot on the ground keeps pace with it.
+const TRI_K=0.985,TRI_N=Math.asin(TRI_K);
+function animPerson(m,speed,dt){const run=clamp((speed-3)/3,0,1),a=Math.min(0.9,0.3+speed*0.12)*Math.min(1,speed/0.6),sa=Math.sin(Math.max(a,0.05)),stride=2*LEGL*sa*(1+0.25*run);
+  m.phase+=dt*speed*Math.PI/stride;const tri=Math.asin(TRI_K*Math.sin(m.phase))/TRI_N,s=Math.asin(tri*Math.sin(a)),c=Math.cos(m.phase),k=a*(1.1+0.8*run);
+  m.bob=-LEGL*(1-Math.cos(s))*(1-0.6*run);if(m.solid)m.g.position.y+=m.bob;
+  // the foot coming through bends its knee just enough to clear the ground by a little arc (the hips are LEGL x cos s
+  // up, from the foot that's down); the foot that's down keeps its leg nearly straight
+  const up=LEGL*Math.cos(s),lift=(0.05+0.08*run)*Math.min(1,speed/0.6),L2=LEGL-TH;
+  const swingKnee=(t,w)=>{const reach=up-lift*w,b=-Math.acos(clamp((reach-TH*Math.cos(t))/L2,-1,1));return Math.min(-0.04,b-t);};
+  m.legL.rotation.x=s;m.legR.rotation.x=-s;
+  m.legL.low.rotation.x=c>0?swingKnee(s,c):-0.04;m.legR.low.rotation.x=c<0?swingKnee(-s,-c):-0.04;
   m.armL.rotation.x=-s*0.9;m.armR.rotation.x=s*0.9;m.armL.low.rotation.x=m.armR.low.rotation.x=0.12+a*0.35+run*0.9;}
 // still poses for anyone made by makePerson or makePed: sitting (thighs on the seat, shins down, hands in the lap),
 // standing, and leaning on something in front (a rail, a counter)
-function setPose(m,leg,knee,arm,elbow){for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;}}
+function setPose(m,leg,knee,arm,elbow){m.bob=0;for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;}}
 const sitPose=m=>setPose(m,1.5,-1.5,0.3,0.85),standPose=m=>setPose(m,0,0,0,0.1),leanPose=m=>setPose(m,0,0,0.95,0.5);
 const peds=[],MAXP=72;
 /* the crowd is drawn with instancing: every pedestrian's torso, head, hair, thighs, shins, upper arms, forearms and
@@ -67,7 +81,7 @@ function drawPeds(){drawCrowd(CROWD,peds);}
 // write everyone in list (things with a .man) who's visible into crowd C's instances
 function drawCrowd(C,list){
   let n=0,l=0;const {torso,head,hair,leg,shin,arm,fore,hand}=C,[hx,hy]=PP.hip,[sx,sy]=PP.sh;
-  for(const p of list){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;
+  for(const p of list){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;if(m.bob)M.elements[13]+=m.bob;  // (dipping as the legs spread: animPerson)
     torso.setMatrixAt(n,M);torso.setColorAt(n,cs);head.setMatrixAt(n,M);head.setColorAt(n,ck);hair.setMatrixAt(n,M);hair.setColorAt(n,ch);n++;
     // limbs swing from the hip and shoulder (person matrix x joint position x rotation), and their lower parts from
     // the knee and elbow at the end of the upper part (upper part's matrix x its length down x the joint's bend)
