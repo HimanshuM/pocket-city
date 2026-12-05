@@ -112,7 +112,7 @@ function taxiSpawn(C,p){
     Object.assign(c,{mode:'road',node,d,s,cruise:TAXI_V,v:6,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0,link:null});c.taxi={city:C};chooseNext(c);tPose(c);return c;}
   return null;}
 // a cab's job is over: it pulls out from the kerb and drives on as traffic
-function taxiDone(c){if(!c.taxi)return;const T=c.taxi,stood=T.ph==='wait'||T.ph==='arrived';
+function taxiDone(c){if(!c.taxi)return;const T=c.taxi,stood=(T.ph==='wait'||T.ph==='arrived')&&!T.lane;
   c.taxi=stood&&c.mode==='road'?{from:{node:c.node,d:c.d,s:c.s}}:null;c.cruise=8+R0()*4;if(!c.taxi)c.busLo=null;}
 // a short whistle when you call one (two quick rising notes)
 function whistle(){if(!actx||muted)return;const t=actx.currentTime;
@@ -127,7 +127,7 @@ function taxiDrive(c,dt,target){
   if(T.from){const f=T.from;if(c.mode==='road'&&!c.link&&c.node[0]===f.node[0]&&c.node[1]===f.node[1]&&c.d[0]===f.d[0]&&c.d[1]===f.d[1]&&c.s-f.s<18&&c.loT<=0)
       c.busLo=TAXI_LO*(1-smooth01((c.s-f.s)/18));else T.from=null;}
   if(!T.job){if(!T.from)c.taxi=null;return target;}
-  if(T.ph==='wait'||T.ph==='arrived'){c.busLo=TAXI_LO;c.loT=0;c.held=0;return 0;}  // (standing at the kerb: not overtaking anything)
+  if(T.ph==='wait'||T.ph==='arrived'){c.busLo=T.lane?c.lo:TAXI_LO;c.loT=0;c.held=0;return 0;}  // (standing at the kerb: not overtaking anything)
   T.t+=dt;const G=T.goal;
   if(c.mode==='road'&&!c.link&&c.node[0]===G.node[0]&&c.node[1]===G.node[1]&&c.d[0]===G.d[0]&&c.d[1]===G.d[1]){
     if(!G.fixed&&chunks.has(Math.floor(c.obj.position.x/CH)+','+Math.floor(c.obj.position.z/CH))){G.fixed=true;G.s=taxiSpot(G.node,G.d,G.s);}  // (its blocks are loaded now: a spot clear of parked cars)
@@ -150,9 +150,18 @@ function updateTaxi(dt){
   else T.wt=0;}
 
 /* ---- riding ---- */
-const boardableTaxi=()=>{const c=TAXI.c,p=player;return c&&c.taxi&&c.taxi.ph==='wait'&&!p.car&&!p.taxi&&p.y<3&&obbDist(p.x,p.z,c)<2.2?c:null;};
+// a cab you can get into: the one you called, waiting at the kerb or standing still on its way (at a light, in a queue),
+// or any free cab standing still in the street beside you
+const taxiStill=c=>c.mode==='road'&&!c.link&&Math.abs(c.v)<0.5;
+const boardableTaxi=()=>{const p=player;if(p.car||p.taxi||p.y>=3)return null;
+  const c=TAXI.c;if(c&&c.taxi&&(c.taxi.ph==='wait'||c.taxi.job==='come'&&taxiStill(c)))return obbDist(p.x,p.z,c)<2.2?c:null;
+  const C=taxiCityAt(p.x,p.z);if(!C)return null;
+  for(const o of traffic)if(taxiFree(o,C)&&taxiStill(o)&&obbDist(p.x,p.z,o)<2.2)return o;return null;};
 function boardTaxi(c){
-  fadeSwap(()=>{const p=player;p.taxi={c};p.man.g.visible=false;c.taxi.job='ride';c.taxi.ph='arrived';c.taxi.goal=null;
+  if(c!==TAXI.c){if(TAXI.c)taxiDone(TAXI.c);TAXI.c=c;c.taxi={city:taxiCityAt(c.obj.position.x,c.obj.position.z)};}
+  // (it stays put from now on, so it doesn't drive off during the fade; got into in its lane, it stays in the lane: T.lane)
+  const T=c.taxi;T.lane=T.ph!=='wait';T.job='ride';T.ph='arrived';T.goal=null;
+  fadeSwap(()=>{const p=player;p.taxi={c};p.man.g.visible=false;
     cam.yaw=c.h;cam.pitch=0.26;cam.lastLook=0;carThud(0.12);taxiStep();
     setTimeout(()=>{if(player.taxi&&player.taxi.c===c)showBigMap(true);},450);});}
 // where you sit: in the cab, moving with it
@@ -203,10 +212,10 @@ function taxiBar(msg){
 function taxiGo(skip){
   if(!player.taxi)return;const c=player.taxi.c,T=c.taxi,U=taxiUnderway();
   const P=TAXI.pick||(U&&{node:T.goal.node,d:T.goal.d,s:T.goal.s,name:T.name,...(p=>({x:p.x,z:p.z}))(roadPt(T.goal.node,T.goal.d,T.goal.s,0,{}))});
-  if(!P)return;TAXI.pick=null;
+  if(!P)return;TAXI.pick=null;const lane=T.lane;T.lane=false;
   if(!U||P.node!==T.goal.node){T.goal={node:P.node,d:P.d,s:P.s};T.name=P.name;T.t=0;}
   T.job='ride';c.cruise=TAXI_V;showBigMap(false);
-  if(!skip){if(U)return;if(T.ph==='arrived'&&c.mode==='road')T.from={node:c.node,d:c.d,s:c.s};T.ph='go';if(c.mode==='road'&&legLen(c)-c.s>18)chooseNext(c);toast('Off to '+P.name);return;}
+  if(!skip){if(U)return;if(T.ph==='arrived'&&c.mode==='road'&&!lane)T.from={node:c.node,d:c.d,s:c.s};T.ph='go';if(c.mode==='road'&&legLen(c)-c.s>18)chooseNext(c);toast('Off to '+P.name);return;}
   const secs=taxiSecs(c,T.goal);
   fadeSwap(()=>{
     // the cab at the kerb there, standing; the blocks round it built now, behind the fade
