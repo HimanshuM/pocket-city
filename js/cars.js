@@ -111,13 +111,15 @@ const CAR_TYPES={
     carDetails(B,col,{mw:0.84,my:0.86,mz:-0.35,sl:[0.92,0.1,1.9]});}},
 };
 const CAR_MIX=['sedan','sedan','sedan','hatch','hatch','city','city','wagon','wagon','suv','suv','van','van','pickup','sports','muscle','roadster'];  // traffic and parked cars
-const pickCarType=r=>CAR_MIX[(r()*CAR_MIX.length)|0];
+// (a share of them two-wheelers: BIKE_MIX, js/bikes.js)
+const pickCarType=r=>{const f=r();return f<BIKE_SHARE?BIKE_MIX[f/BIKE_SHARE*BIKE_MIX.length|0]:CAR_MIX[(f-BIKE_SHARE)/(1-BIKE_SHARE)*CAR_MIX.length|0];};
 // how shiny a part of a car is, from its colour (carMat in js/textures.js): glass, chrome, dark plastic and rubber, paint
 const carGloss=c=>c===GLASS?0.85:c===CHROME?0.6:c===TRIM||c===BUMP||c===0x16181c||c===0x3a3a3a||c===0x2a2422||c===0x15171a?0.06:0.1;
 // every car of the same type and colour shares one model (body and lights), made the first time it's needed
 const CAR_GEO=new Map();
-function carGeo(type,col,lo=false){const key=type+'|'+col+(lo?'|lo':'');let g=CAR_GEO.get(key);
-  if(!g){const B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;CAR_TYPES[type].build(B,L,col);g=[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
+// (rider: a bike with its rider on it, for traffic: bikeRider in js/bikes.js)
+function carGeo(type,col,lo=false,rider=false){const key=type+'|'+col+(lo?'|lo':'')+(rider?'|r':'');let g=CAR_GEO.get(key);
+  if(!g){const B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;CAR_TYPES[type].build(B,L,col);if(rider)bikeRider(B,CAR_TYPES[type],col);g=[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
   return g;}
 // a parked car that's only scenery, baked into a block's builder gb (no draw call of its own): the low-detail model
 // and four simple wheels, at (x, y, z) (y: the ground) facing heading h
@@ -126,12 +128,12 @@ function bakeCar(gb,type,col,x,y,z,h){const T=CAR_TYPES[type],c=Math.cos(h),s=Ma
     gb.tube(ax,y+T.wr,az,bx,y+T.wr,bz,T.wr,T.wr,0x1c1c20,5);}}
 // a type for a scenery car, from a number 0..1 (posRand: so it doesn't use the block's random numbers)
 const sceneryCarType=f=>CAR_MIX[Math.min(CAR_MIX.length-1,f*CAR_MIX.length|0)];
-function makeCar(col,type='sedan'){
-  const T=CAR_TYPES[type],[bg,lg]=carGeo(type,col);
+function makeCar(col,type='sedan',rider=false){
+  const T=CAR_TYPES[type],ridden=rider&&!!T.bike,[bg,lg]=carGeo(type,col,false,ridden);
   const obj=new THREE.Group(),rig=new THREE.Group(),body=new THREE.Mesh(bg,carMat),lights=new THREE.Mesh(lg,carLightMat);
-  body.castShadow=true;body.receiveShadow=true;rig.add(body,lights);obj.add(rig);scene.add(obj);
+  body.castShadow=true;body.receiveShadow=true;rig.add(body,lights);obj.add(rig);scene.add(obj);if(T.bike)obj.rotation.order='YXZ';  // (a bike leans about its own length: rotation.z)
   // spin/wsteer drive the wheels; sy/svy (bounce) and pa/pw (nose up/down) are the body's springs
-  return {T,type,col,obj,rig,h:0,v:0,vl:0,steer:0,src:null,spin:0,wsteer:0,sy:0,svy:0,pa:0,pw:0,marks:[null,null]};
+  return {T,type,col,rider:ridden,obj,rig,h:0,v:0,vl:0,steer:0,src:null,spin:0,wsteer:0,sy:0,svy:0,pa:0,pw:0,marks:[null,null]};
 }
 
 /* wheels: every car's wheels are drawn together as one instanced mesh, so the whole city's wheels cost one
@@ -158,7 +160,7 @@ const MARKS=600,tyreMarks=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).r
 tyreMarks.count=0;tyreMarks.frustumCulled=false;scene.add(tyreMarks);let markNext=0;
 function layTyreMarks(c,sliding){
   const o=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h);
-  for(let i=0;i<2;i++){const lx=i?c.T.wx:-c.T.wx,x=o.x+lx*co+c.T.wz*s,z=o.z-lx*s+c.T.wz*co,last=c.marks[i];  // rear wheel in world space
+  for(let i=0;i<(c.T.bike?1:2);i++){const lx=i?c.T.wx:-c.T.wx,x=o.x+lx*co+c.T.wz*s,z=o.z-lx*s+c.T.wz*co,last=c.marks[i];  // rear wheel in world space
     c.marks[i]=sliding?{x,z}:null;if(!sliding||!last)continue;
     const dx=x-last.x,dz=z-last.z,len=Math.hypot(dx,dz);if(len<0.05||len>3)continue;
     _wp.set((x+last.x)/2,groundY(x,z,o.y,true)+0.14,(z+last.z)/2);  // high enough to sit on lawns, plazas and the stadium pitch
@@ -169,14 +171,15 @@ function layTyreMarks(c,sliding){
 function updateWheels(dt,F){
   let n=0;
   const add=c=>{const o=c.obj;if(n>WMAX-4||Math.abs(o.position.x-F.x)>170||Math.abs(o.position.z-F.z)>170)return;  // far cars are hidden by fog anyway
-    const T=c.T,k=T.wr/WHEEL_R;c.spin=(c.spin-c.v*dt/T.wr)%(Math.PI*2);o.updateMatrix();_ws.set(1,k,k);
-    for(let i=0;i<4;i++){_we.set(c.spin,i<2?c.wsteer:0,0);_wq.setFromEuler(_we);_wp.set(i%2?T.wx:-T.wx,T.wr,i<2?-T.wz:T.wz);  // front pair first (cars face -z)
+    const T=c.T,k=T.wr/WHEEL_R;c.spin=(c.spin-c.v*dt/T.wr)%(Math.PI*2);o.updateMatrix();_ws.set(T.ww||1,k,k);
+    if(T.bike)for(let i=0;i<2;i++){_we.set(c.spin,i?0:c.wsteer,0);_wq.setFromEuler(_we);_wp.set(0,T.wr,i?T.wz:-T.wz);wheels.setMatrixAt(n++,_wm.compose(_wp,_wq,_ws).premultiply(o.matrix));}  // (a bike: two thin ones in the middle)
+    else for(let i=0;i<4;i++){_we.set(c.spin,i<2?c.wsteer:0,0);_wq.setFromEuler(_we);_wp.set(i%2?T.wx:-T.wx,T.wr,i<2?-T.wz:T.wz);  // front pair first (cars face -z)
       wheels.setMatrixAt(n++,_wm.compose(_wp,_wq,_ws).premultiply(o.matrix));}};
   traffic.forEach(add);freeCars.forEach(add);if(player.car)add(player.car);
   for(const ch of chunks.values())ch.parked.forEach(add);
   wheels.count=n;wheels.instanceMatrix.needsUpdate=true;
 }
-function placeCar(c,x,z,h){c.obj.position.set(x,groundY(x,z),z);c.h=h;c.obj.rotation.y=h;}
+function placeCar(c,x,z,h){c.obj.position.set(x,groundY(x,z),z);c.h=h;c.obj.rotation.y=h;if(c.T.bike)c.obj.rotation.z=BIKE_STAND;}  // (a bike leans on its stand)
 function disposeCar(c){scene.remove(c.obj);c.rig.children.forEach(m=>{if(!m.geometry.userData.shared)m.geometry.dispose();});}  // (the shared models stay: carGeo)
 function detach(c){
   if(c.src==='traffic')traffic.splice(traffic.indexOf(c),1);
@@ -238,7 +241,7 @@ function spawnTraffic(c,F,init){
     if(dist<(init?25:80)||dist>R*CH||!roadLand(node,d)||!roadOpen(node,d))continue;  // no roads into the sea or a parkway
     if(traffic.some(o=>o!==c&&Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12))continue;
     if(freeCars.some(o=>Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12)||Math.hypot(player.x-x,player.z-z)<12)continue;  // not on top of a car left in the road, or you
-    if(!c){c=taxiCityAt(x,z)&&R0()<0.12?makeCar(TAXI_COL,'taxi'):estateAt(Math.floor(x/CH),Math.floor(z/CH))?luxCar(R0):makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}  // (some of a city's traffic is taxis: js/taxi.js)
+    if(!c){c=taxiCityAt(x,z)&&R0()<0.12?makeCar(TAXI_COL,'taxi'):estateAt(Math.floor(x/CH),Math.floor(z/CH))?luxCar(R0):makeCar(pick(CAR_COLS,R0),pickCarType(R0),true);c.src='traffic';traffic.push(c);}  // (some of a city's traffic is taxis: js/taxi.js)
     Object.assign(c,{mode:'road',node,d,s,cruise:8+R0()*4,v:6,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0,link:null});chooseNext(c);tPose(c);return;}
 }
 // a car somewhere on a highway link near F (in either lane where it's wide), if one passes close enough
@@ -250,7 +253,7 @@ function spawnOnHighway(c,F,init){
   if(dist<(init?25:80)||dist>R*CH)return false;
   const near=o=>Math.hypot(o.obj.position.x-p.x,o.obj.position.z-p.z)<14;
   if(traffic.some(o=>o!==c&&near(o))||freeCars.some(near)||Math.hypot(player.x-p.x,player.z-p.z)<14)return false;
-  if(!c){c=makeCar(pick(CAR_COLS,R0),pickCarType(R0));c.src='traffic';traffic.push(c);}
+  if(!c){c=makeCar(pick(CAR_COLS,R0),pickCarType(R0),true);c.src='traffic';traffic.push(c);}
   Object.assign(c,{mode:'road',node:L.A||L.B||[0,0],d:L.d,s,cruise:8+R0()*4,v:15,stuck:0,ignore:0,lo,loT:lo,lov:0,held:0,link:L});chooseNext(c);tPose(c);return true;}
 // is the oncoming lane free from just behind this car to len metres ahead of it?
 function oncomingClear(c,len){
@@ -382,6 +385,7 @@ function updateTraffic(dt,F){
     const h0=c.h;tPose(c);
     // front wheels follow the turn: steering angle from how fast the car is turning
     c.wsteer+=(clamp(Math.atan(wrapA(c.h-h0)/Math.max(dt,1e-4)*2.76/Math.max(c.v,1)),-0.6,0.6)-c.wsteer)*(1-Math.exp(-dt*10));
+    if(c.T.bike){const w=wrapA(c.h-h0)/Math.max(dt,1e-4);c.lean=(c.lean||0)+(clamp(Math.atan(w*c.v/9.8),-0.55,0.55)-(c.lean||0))*(1-Math.exp(-dt*6));c.obj.rotation.z=c.lean;}  // a bike leans into the turn
     if(c.bus)c.obj.visible=Math.hypot(q.x-F.x,q.z-F.z)<R*CH+60;  // buses keep to their line wherever you are
     else if(!(c.taxi&&c.taxi.job)&&Math.hypot(q.x-F.x,q.z-F.z)>R*CH+30){c.taxi=null;c.busLo=null;spawnTraffic(c,F,false);}  // (not a taxi on a job)
   }

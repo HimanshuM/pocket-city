@@ -130,7 +130,7 @@ function updateNightLights(){
     for(const c of cars){const q=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),T=c.T;
       // brighter when the light points at you: headlights from the front, tail lights from behind
       const tx=cp.x-q.x,tz=cp.z-q.z,tl=Math.hypot(tx,tz)||1,face=(-s*tx-co*tz)/tl,fr=on*(0.15+0.85*Math.max(face,0)),bk=on*(0.25+0.75*Math.max(-face,0));
-      for(const sx of [-1,1]){const lx=sx*T.hw*0.68;
+      for(const sx of T.bike?[0]:[-1,1]){const lx=sx*T.hw*0.68;  // (a bike: one lamp each end)
         halo(q.x+lx*co-s*T.hl,q.y+(T.hy||0.75),q.z-lx*s-co*T.hl,1.7,fr*0.95,fr*0.9,fr*0.75);
         halo(q.x+lx*co+s*T.hl,q.y+(T.ty||0.85),q.z-lx*s+co*T.hl,0.9,bk*0.7,bk*0.06,bk*0.04);}}
   }

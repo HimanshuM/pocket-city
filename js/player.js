@@ -33,7 +33,7 @@ function drive(dt,inp){
   if(c.obj.position.y<SEA_Y-0.15&&!c.vy)c.v*=Math.exp(-1.6*dt);  // wheels in the water (a river, the shallows): heavy going
   if(th<=0)c.v-=c.v*Math.abs(c.v)*0.006*dt;  // air drag when coasting; on the throttle the fade above sets the top speed
   c.v=clamp(c.v,-9,T.top);
-  c.steer+=(st-c.steer)*(1-Math.exp(-dt*8));c.wsteer=c.steer*0.55;
+  c.steer+=(st-c.steer)*(1-Math.exp(-dt*8));c.wsteer=c.steer*(T.bike?0.25:0.55);
   const sp=Math.abs(c.v),turn=c.steer*1.9*T.steer*Math.min(1,sp/6)*(1-0.5*Math.min(1,sp/34))*Math.sign(c.v)*(hb?1.7:1);
   // drift: the car keeps its momentum when it turns, so it picks up sideways speed (vl, + = to the right),
   // and tyre grip removes it over time. Grip drops at high speed and a lot with the handbrake, so the back slides.
@@ -58,14 +58,15 @@ function drive(dt,inp){
   else{c.sy-=g-pos.y-tdy;pos.y=g;}
   {const T=c.T,fx=-Math.sin(c.h),fz=-Math.cos(c.h),hl=T.hl*0.8,hw=T.hw*0.9;
     const tp=Math.atan2(terH(pos.x+fx*hl,pos.z+fz*hl)-terH(pos.x-fx*hl,pos.z-fz*hl),2*hl),tr=Math.atan2(terH(pos.x-fz*hw,pos.z+fx*hw)-terH(pos.x+fz*hw,pos.z-fx*hw),2*hw),e=1-Math.exp(-dt*10);
-    c.obj.rotation.order='YXZ';c.obj.rotation.x+=(tp-c.obj.rotation.x)*e;c.obj.rotation.z+=(tr-c.obj.rotation.z)*e;
+    const lean=T.bike?clamp(Math.atan(turn*c.v/9.8),-0.8,0.8):0;  // a bike leans into the turn (js/bikes.js)
+    c.obj.rotation.order='YXZ';c.obj.rotation.x+=(tp-c.obj.rotation.x)*e;c.obj.rotation.z+=(tr+lean-c.obj.rotation.z)*e;
     if(pos.y<=g+0.01)c.v-=9.8*Math.sin(tp)*0.6*dt;}
   c.obj.rotation.y=c.h;
   c.svy+=(-160*c.sy-10*c.svy)*dt;c.sy=clamp(c.sy+c.svy*dt,-0.25,0.25);
   const pitch=clamp((c.v-v0)/Math.max(dt,1e-4)*0.004,-0.06,0.045);
   c.pw+=(-90*(c.pa-pitch)-9*c.pw)*dt;c.pa+=c.pw*dt;
   c.rig.position.y=c.sy;c.rig.rotation.x=c.pa;
-  c.rig.rotation.z+=(clamp(turn*c.v*0.01,-0.07,0.07)-c.rig.rotation.z)*(1-Math.exp(-dt*6));
+  c.rig.rotation.z+=((c.T.bike?0:clamp(turn*c.v*0.01,-0.07,0.07))-c.rig.rotation.z)*(1-Math.exp(-dt*6));
   player.x=pos.x;player.z=pos.z;player.y=pos.y;
 }
 function interact(){
@@ -96,9 +97,9 @@ function interact(){
     for(const side of [-1,1]){const t={x:pos.x+side*co*(c.T.hw+1.2),z:pos.z-side*s*(c.T.hw+1.2)};
       const blocked=gatherBoxes(t.x,t.z).some(b=>t.x>b[0]-0.4&&t.x<b[2]+0.4&&t.z>b[1]-0.4&&t.z<b[3]+0.4);
       if(!blocked||side===1){p.x=t.x;p.z=t.z;break;}}
-    c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);c.src='free';freeCars.push(c);
+    c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);if(c.T.bike)rideOff(c);c.src='free';freeCars.push(c);
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z,c.obj.position.y);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
   let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
   if(!best){const st=nearSeat();if(st)sitDown(st);return;}carThud(0.12);if(best.bus)takeBus(best);  // (no car: a bench to sit on? js/seats.js) (a bus leaves its line: js/bus.js)
-  detach(best);p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;
+  detach(best);p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);  // (on a bike you're seen riding it: js/bikes.js)
 }
