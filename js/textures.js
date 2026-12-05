@@ -64,13 +64,16 @@ const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
    the horizon) and a soft highlight from the sun. How shiny each part is travels in its uv.x (GB.glossOf, set by
    carGeo in js/cars.js: glass, chrome, paint, dark plastic). The sky's own uniforms are shared, so it follows the
    time of day and the rain by itself; vNlW/vNlN come from the night-lights patch, which this material gets too. */
+// (a soft sheen of the sky, not a mirror: the windows stay dark tinted glass with a sky-coloured sheen that grows at
+// glancing angles, the paint gets a faint clearcoat; no hard line at the horizon. Real reflections: a later pass)
 const carMat=new THREE.MeshLambertMaterial({vertexColors:true});
 carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow});
   sh.vertexShader='varying float vGloss;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGloss=uv.x;');
   sh.fragmentShader='varying float vGloss;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;\n'+sh.fragmentShader.replace('#include <envmap_fragment>',`{vec3 cn=normalize(vNlN),cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,cn);
-  float fr=pow(1.0-max(dot(cn,cv),0.0),3.0),k=vGloss*(0.2+0.8*fr);
-  vec3 env=rf.y>0.0?mix(carHor,carTop,smoothstep(0.0,0.6,rf.y)):carHor*0.3;
-  outgoingLight=mix(outgoingLight,env,k)+carGlow*pow(max(dot(rf,normalize(carSunDir)),0.0),80.0)*vGloss*1.5;}
+  float fr=pow(1.0-max(dot(cn,cv),0.0),4.0),gl=smoothstep(0.7,0.84,vGloss);
+  vec3 env=mix(carHor*0.5,mix(carHor,carTop,0.55),smoothstep(-0.35,0.55,rf.y));
+  float k=mix(vGloss*(0.25+0.6*fr),0.13+0.45*fr,gl);
+  outgoingLight=mix(outgoingLight,env,k)+carGlow*pow(max(dot(rf,normalize(carSunDir)),0.0),mix(60.0,22.0,gl))*vGloss*mix(1.2,0.3,gl);}
 #include <envmap_fragment>`);};
 const glowMat=new THREE.MeshBasicMaterial({color:0x8a8270,vertexColors:true});  // k.G boxes: white = normal lamp glow, other colours tint it
 const carLightMat=new THREE.MeshBasicMaterial({vertexColors:true});
