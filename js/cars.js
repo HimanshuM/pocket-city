@@ -107,12 +107,17 @@ const CAR_TYPES={
     for(const sx of [-1,1]){B.box(sx*0.61,0.58,-2.262,0.55,0.21,0.06,TRIM);B.box(sx*0.6,0.62,2.262,0.57,0.24,0.06,TRIM);}
     carDetails(B,col,{mw:0.87,my:1.0,mz:-0.72,gz:-2.25,gy:0.58,gw:0.66,gh:0.17,sl:[0.99,0.2,2.4]});
     carParts(B,L,col,this,{doors:[-0.9,0.36,0.93],bonnet:[-2.17,-0.98],boot:[1.56,2.17],pf:[-2.36,0.45],pr:[2.286,0.56],aerial:1});}},
-  hatch:{name:'Hatchback',top:29.2,accel:11,steer:1.15,grip:1,hw:0.93,hl:1.9,wr:0.32,wx:0.86,wz:1.15,pitch:1.12,cam:-0.5,hy:0.66,ty:0.92,build(B,L,col){
-    carBody(B,[[-1.92,0.36,0.68,0.74],[-1.8,0.26,0.8,0.88],[-1.4,0.21,0.88,0.93],[-0.6,0.21,0.95,0.93],[0.6,0.21,0.99,0.93],[1.55,0.22,1.01,0.93],[1.83,0.28,1.0,0.89],[1.93,0.4,0.95,0.78]],col);
-    carGlass(B,col,{zf:-0.95,zr:1.86,rf:-0.25,rr:1.6,yr:1.56,wr:0.68,bz:0.6,cw:0.24});
-    carBumper(B,-1.88,0.36,0.9);carBumper(B,1.89,0.38,0.9);carLamps(L,-1.83,1.88,0.6,0.86,0.58,{hr:0.26,wr:0.22,xr:0.72});
-    carDetails(B,col,{mw:0.8,my:1,mz:-0.62,gz:-1.89,gy:0.5,gw:0.6,sl:[0.92,0.05,1.9],gk:1});
-    carParts(B,L,col,this,{doors:[-0.72,0.72],bonnet:[-1.8,-1.0],gate:true,pf:[-1.985,0.36],pr:[1.936,0.56],aerial:1});}},
+  hatch:{name:'Hatchback',top:29.2,accel:11,steer:1.15,grip:1,hw:0.93,hl:1.9,wr:0.33,wx:0.86,wz:1.15,pitch:1.12,cam:-0.5,hy:0.68,ty:0.76,build(B,L,col){
+    // a crisp hatch: square nose, flat bonnet, the cabin over most of it with a near-upright tailgate, lamps at the
+    // corners below the back window
+    carBody(B,[[-1.92,0.32,0.77,0.79],[-1.86,0.24,0.83,0.89],[-1.6,0.21,0.87,0.93],[-0.95,0.21,0.92,0.93],[0.6,0.21,0.96,0.93],[1.6,0.22,0.97,0.93],[1.82,0.26,0.96,0.91],[1.9,0.34,0.94,0.85]],col,{nT:5,tumble:0.92});
+    carGlass(B,col,{zf:-0.92,zr:1.84,rf:-0.16,rr:1.64,yr:1.47,wr:0.7,bz:0.55,cw:0.26});
+    const bc=shade(col,0.92);carBumper(B,-1.86,0.38,0.92,bc,0.1,0.2);carBumper(B,1.86,0.4,0.92,bc,0.1,0.2);
+    for(const z of [-1.965,1.965])B.box(0,0.3,z,1.2,0.04,0.03,TRIM);  // the rubbing strips
+    lampUnit(L,true,0.56,0.6,-1.92,0.42,0.16,0.07,true);lampUnit(L,false,0.66,0.6,1.915,0.24,0.31,0.07,true);
+    for(const sx of [-1,1]){B.box(sx*0.56,0.58,-1.905,0.46,0.2,0.06,TRIM);B.box(sx*0.66,0.58,1.905,0.28,0.35,0.06,TRIM);}
+    carDetails(B,col,{mw:0.8,my:1,mz:-0.66,gz:-1.9,gy:0.58,gw:0.58,gh:0.15,sl:[0.92,0.05,1.9],gk:1});
+    carParts(B,L,col,this,{doors:[-0.72,0.72],bonnet:[-1.82,-0.96],gate:[0.48,0.58,0.92],pf:[-1.97,0.41],pr:[1.906,0.5],aerial:1});}},
   sports:{name:'Sports',top:41,accel:17,steer:1.1,grip:1.25,hw:0.98,hl:2.2,wr:0.34,wx:0.97,wz:1.42,pitch:1.2,cam:0,hy:0.55,ty:0.68,build(B,L,col){
     carBody(B,[[-2.22,0.3,0.52,0.82],[-2.08,0.22,0.6,0.95],[-1.6,0.2,0.68,0.98],[-0.7,0.2,0.74,0.98],[0.5,0.2,0.82,1],[1.45,0.2,0.86,1],[2.0,0.22,0.86,0.97],[2.2,0.28,0.82,0.9],[2.24,0.36,0.76,0.78]],col,{tumble:0.85});
     carShell(B,[[-2.08,0.3,0.6,0.1],[-1.95,0.25,0.74,0.19],[-1.42,0.22,0.84,0.23],[-0.95,0.22,0.79,0.22],[-0.6,0.24,0.74,0.1]],col,{nT:3,nB:6,tumble:0.8},0.76);  // the front wings
@@ -152,13 +157,17 @@ const CAR_TYPES={
     for(const sx of [-1,1])for(const z of [-0.7,2.1])B.box(sx*0.68,2.03,z,0.06,0.1,0.06,TRIM);
     carDetails(B,col,{mw:0.98,my:1.42,mz:-1.05});
     carParts(B,L,col,this,{doors:[-0.97,0.35,0.97],bonnet:[-2.3,-1.38],gate:[0.8,0.6,1.1],pf:[-2.546,0.45],pr:[2.51,0.43],lip:TRIM,lipH:0.04,sill:0.58,ex:[0.5,0.22]});}},
-  wagon:{name:'Estate',top:33,accel:11,steer:1,grip:1,hw:1,hl:2.4,wr:0.35,wx:0.95,wz:1.5,pitch:0.95,cam:0.3,hy:0.68,ty:0.85,build(B,L,col){
-    carBody(B,[[-2.42,0.36,0.68,0.8],[-2.3,0.27,0.79,0.95],[-1.95,0.22,0.87,1],[-1,0.22,0.93,1],[0.5,0.22,0.97,1],[2.1,0.22,0.99,1],[2.34,0.28,0.97,0.94],[2.43,0.4,0.92,0.8]],col);
-    carGlass(B,col,{zf:-1.25,zr:2.36,rf:-0.55,rr:2.18,yr:1.57,wr:0.71,bz:0.3,dz:1.45});
-    for(const sx of [-1,1])B.tube(sx*0.6,1.66,-0.3,sx*0.6,1.65,1.9,0.03,0.03,CHROME,4);
-    carBumper(B,-2.39,0.36,0.98);carBumper(B,2.41,0.4,0.98);carLamps(L,-2.33,2.38,0.6,0.8,0.62,{hr:0.22,wr:0.26,xr:0.76});
-    carDetails(B,col,{mw:0.86,my:1,mz:-0.9,gz:-2.39,gy:0.5,gw:0.7,sl:[0.99,0.25,2.6]});
-    carParts(B,L,col,this,{doors:[-1.04,0.3,1.04],bonnet:[-2.3,-1.3],gate:true,pf:[-2.495,0.36],pr:[2.436,0.57],aerial:1});}},
+  wagon:{name:'Estate',top:33,accel:11,steer:1,grip:1,hw:1,hl:2.4,wr:0.36,wx:0.95,wz:1.5,pitch:0.95,cam:0.3,hy:0.68,ty:0.76,build(B,L,col){
+    // the saloon's front, a long roof running back to an upright tailgate, lamps up the back corners, roof rails
+    carBody(B,[[-2.42,0.34,0.8,0.86],[-2.36,0.25,0.86,0.96],[-2.16,0.22,0.89,1],[-1.3,0.22,0.93,1],[-1.0,0.22,0.95,1],[0.6,0.22,0.97,1],[2.1,0.22,0.98,1],[2.32,0.27,0.97,0.97],[2.42,0.36,0.95,0.88]],col,{nT:5,tumble:0.92});
+    carGlass(B,col,{zf:-1.07,zr:2.36,rf:-0.37,rr:2.2,yr:1.48,wr:0.72,bz:0.25,dz:1.38,cw:0.22});
+    for(const sx of [-1,1]){B.tube(sx*0.6,1.57,-0.3,sx*0.6,1.57,1.95,0.025,0.025,CHROME,4);for(const z of [-0.3,1.95])B.box(sx*0.6,1.52,z,0.05,0.06,0.07,TRIM);}  // roof rails
+    const bc=shade(col,0.92);carBumper(B,-2.38,0.38,0.99,bc,0.11,0.24);carBumper(B,2.38,0.4,0.99,bc,0.11,0.24);
+    for(const z of [-2.5,2.5])B.box(0,0.3,z,1.5,0.04,0.03,TRIM);  // the rubbing strips
+    lampUnit(L,true,0.61,0.6,-2.425,0.5,0.17,0.07,true);lampUnit(L,false,0.72,0.56,2.435,0.24,0.36,0.07,true);
+    for(const sx of [-1,1]){B.box(sx*0.61,0.58,-2.412,0.55,0.21,0.06,TRIM);B.box(sx*0.72,0.54,2.425,0.28,0.4,0.06,TRIM);}
+    carDetails(B,col,{mw:0.87,my:1,mz:-0.86,gz:-2.4,gy:0.58,gw:0.66,gh:0.17,sl:[0.99,0.25,2.6]});
+    carParts(B,L,col,this,{doors:[-1.04,0.25,1.04],bonnet:[-2.31,-1.12],gate:[0.52,0.58,0.92],pf:[-2.5,0.41],pr:[2.426,0.5],aerial:1});}},
   muscle:{name:'Muscle',top:39,accel:16,steer:0.95,grip:0.95,hw:1.02,hl:2.4,wr:0.37,wx:0.98,wz:1.52,pitch:0.72,cam:0.3,hy:0.64,ty:0.78,build(B,L,col){
     carBody(B,[[-2.42,0.34,0.72,0.9],[-2.32,0.26,0.82,1.0],[-1.8,0.22,0.86,1.02],[-0.6,0.22,0.9,1.02],[0.9,0.22,0.95,1.02],[1.9,0.22,0.97,1.02],[2.3,0.26,0.95,0.98],[2.42,0.34,0.9,0.9]],col,{nT:5});
     carGlass(B,col,{zf:-0.68,zr:1.85,rf:-0.1,rr:0.55,yr:1.42,wr:0.68,cw:0.3});
