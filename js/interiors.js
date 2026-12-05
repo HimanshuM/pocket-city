@@ -334,9 +334,13 @@ function nearDoor(x,z,rad=1.6){
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const ch=chunks.get((cx+i)+','+(cz+j));if(ch)for(const d of ch.doors){const dd=Math.hypot(d.x-x,d.z-z);if(dd<bd){bd=dd;best=d;}}}
   return best;
 }
-const fadeEl=$('fade');let fading=false;
+const fadeEl=$('fade');let fading=false,fadeDark=false;  // (fadeDark: the screen is fully black, so main.js skips drawing)
 // fade to black, do the swap, fade back in
-function fadeSwap(fn){if(fading)return;fading=true;fadeEl.classList.add('on');setTimeout(()=>{fn();fadeEl.classList.remove('on');setTimeout(()=>{fading=false;},350);},380);}
+// fade out, do fn (a jump somewhere, getting on or off something), and fade back in once the blocks round where you
+// are now are built (streamReady in js/world.js: they load quickly while it's dark), or after 3 s at most
+function fadeSwap(fn){if(fading)return;fading=true;fadeEl.classList.add('on');setTimeout(()=>{fn();fadeDark=true;const t0=performance.now();let n=0;
+  const wait=()=>{if(++n>3&&(streamReady(focus())||performance.now()-t0>3000)){fadeDark=false;fadeEl.classList.remove('on');setTimeout(()=>{fading=false;},350);}else requestAnimationFrame(wait);};
+  requestAnimationFrame(wait);},380);}
 function enterInterior(door,byLift){
   fadeSwap(()=>{
     const K=interiorKit(door.seed),info=INTERIORS[door.kind](K,door),g=K.build();g.position.set(IOX,0,IOZ);iScene.add(g);

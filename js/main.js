@@ -79,6 +79,6 @@ function loop(now){
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();updateBigMap();
-  renderFrame();
+  if(!fadeDark)renderFrame();  // (nothing to draw while the screen is black after a jump: the blocks load faster)
 }
 boot();

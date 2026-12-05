@@ -295,11 +295,17 @@ function makeChunk(cx,cz){
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
   chunks.set(key,ch);
 }
+// is every block within the draw distance of F built?
+function streamReady(F){const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH);
+  for(let i=-R;i<=R;i++)for(let j=-R;j<=R;j++)if(!chunks.has((pcx+i)+','+(pcz+j)))return false;return true;}
 function unloadChunk(ch){scene.remove(ch.grp);ch.meshes.forEach(m=>m.geometry.dispose());ch.parked.forEach(disposeCar);chunks.delete(ch.key);}
+// blocks are built nearest first, as many as fit in a few milliseconds a frame (at least one, at most three), so a
+// heavy block doesn't stall a frame on top of another; while the screen is faded out after a jump (fadeSwap in
+// js/interiors.js waits for streamReady) it builds as many as it can
 function updateStreaming(F){
-  const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH);let made=0;
+  const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH),t0=performance.now(),budget=fading?60:5;let made=0;
   outer:for(let rr=0;rr<=R;rr++)for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
     if(Math.max(Math.abs(i),Math.abs(j))!==rr)continue;
-    if(!chunks.has((pcx+i)+','+(pcz+j))){makeChunk(pcx+i,pcz+j);if(++made>=2)break outer;}}
+    if(!chunks.has((pcx+i)+','+(pcz+j))){makeChunk(pcx+i,pcz+j);made++;if(performance.now()-t0>budget||(!fading&&made>=3))break outer;}}
   for(const ch of chunks.values())if(Math.max(Math.abs(ch.cx-pcx),Math.abs(ch.cz-pcz))>R+1)unloadChunk(ch);
 }
