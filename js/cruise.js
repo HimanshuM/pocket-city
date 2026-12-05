@@ -33,10 +33,8 @@ function bakePerson(gb,x,y,z,fx,fz,pose,r,crew,sh=0.45){
   const B=new GB(),sit=pose==='sit',dy=sit?sh-0.82:0,dz=sit?0.05:0,[hx,hy]=PP.hip,[sx,sy]=PP.sh;
   ppTorso(B,shirt,dy,dz);ppHead(B,skin,dy,dz);ppHair(B,hair,dy,dz);
   for(const s of [-1,1]){
-    if(sit){const kx=s*hx,ky=hy+dy,kz=dz-0.5;B.tube(kx,ky-0.02,kz,kx,ky,dz,0.1,0.12,pants,7,{top:false});  // the thigh, forward on the seat
-      B.tube(kx,0.1,kz-0.04,kx,ky,kz,0.085,0.1,pants,7);B.blob(kx,0,kz-0.1,0.17,0.13,0.3,PP.shoe,{seg:6,rings:3,dark:0.8});}  // the shin down, a shoe
-    else ppLeg(B,s*hx,hy,0,0,pants);
-    ppArm(B,s*sx,sy+dy,dz,pose==='lean'?1.35:sit?0.35:0,shirt,skin);}
+    if(sit)ppLeg(B,s*hx,hy+dy,dz,1.5,-1.5,pants);else ppLeg(B,s*hx,hy,0,0,0,pants);  // (sitting: thighs on the seat, shins down)
+    ppArm(B,s*sx,sy+dy,dz,pose==='lean'?0.95:sit?0.3:0,pose==='lean'?0.5:sit?0.85:0.1,shirt,skin);}
   gb.geo({attributes:{position:{array:B.p},normal:{array:B.n},color:{array:B.c}},index:{array:B.i}},x,y,z,Math.atan2(-fx,-fz));}
 
 /* building a terminal */
@@ -575,6 +573,6 @@ function shipLife(dt){
     const c=Math.cos(S.h),s=Math.sin(S.h);
     for(const q of S.pax){const m=q.man,[lx,lz,ly]=q.at,sit=q.mode==='sit'&&q.seat;
       m.g.position.set(S.x+lx*c+lz*s,sit&&q.seat.pose==='sit'?ly+q.seat.top-0.75:ly,S.z-lx*s+lz*c);m.g.rotation.y=q.h+S.h;m.g.visible=true;
-      if(sit){const sp=q.seat.pose;m.legL.rotation.x=m.legR.rotation.x=sp==='sit'?1.45:0;m.armL.rotation.x=m.armR.rotation.x=sp==='sit'?0.35:sp==='lean'?1.35:0;}
+      if(sit){const sp=q.seat.pose;(sp==='sit'?sitPose:sp==='lean'?leanPose:standPose)(m);}
       _paxList.push(q);}}
   if(!SHIP_CROWD)SHIP_CROWD=makeCrowd(64);drawCrowd(SHIP_CROWD,_paxList.length>64?_paxList.slice(0,64):_paxList);}

@@ -292,8 +292,7 @@ function updateAirFolk(dt){
   if(!FOLK_CROWD)FOLK_CROWD=makeCrowd(FOLK_MAX);
   for(const p of FOLK.people){const m=p.man,sit=p.pose==='sit';
     m.g.position.set(p.x,p.y-(sit?0.3:0),p.z);m.g.rotation.y=p.h;m.g.visible=!p.hidden;
-    if(sit){m.legL.rotation.x=m.legR.rotation.x=1.45;m.armL.rotation.x=m.armR.rotation.x=0.35;}
-    else if(p.pose!=='walk'){m.legL.rotation.x=m.legR.rotation.x=m.armL.rotation.x=m.armR.rotation.x=0;}}
+    if(sit)sitPose(m);else if(p.pose!=='walk')standPose(m);}
   drawCrowd(FOLK_CROWD,FOLK.people.length>FOLK_MAX?FOLK.people.slice(0,FOLK_MAX):FOLK.people);}
 // you can't walk through them (js/player.js)
 function airFolkPush(t,y){for(const q of FOLK.people){if(q.hidden||Math.abs(q.y-y)>1.5)continue;const dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);

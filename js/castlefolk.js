@@ -126,7 +126,7 @@ function updateCastleFolk(dt){
     CFOLK.spear=crowdPart(B=>{B.box(0.52,0.1,-0.12,0.08,2.6,0.08,0x6b4a2f);B.box(0.52,2.7,-0.12,0.14,0.36,0.14,0xc8ccd2);},CF_GUARDS);}
   const list=CFOLK.people.length>CF_MAX?CFOLK.people.slice(0,CF_MAX):CFOLK.people;
   for(const p of list){const m=p.man;m.g.position.set(p.x,p.y,p.z);m.g.rotation.y=p.h;m.g.visible=!p.hidden;
-    if(p.pose!=='walk')m.legL.rotation.x=m.legR.rotation.x=m.armL.rotation.x=m.armR.rotation.x=0;}
+    if(p.pose!=='walk')standPose(m);}
   drawCrowd(CFOLK.crowd,list);
   let n=0;const S=CFOLK.spear;
   for(const p of list){if(!p.guard||n>=CF_GUARDS)continue;S.setMatrixAt(n,p.man.g.matrix);S.setColorAt(n,_cfWhite);n++;}
