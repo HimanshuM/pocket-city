@@ -230,7 +230,7 @@ function mlStation(k,F,mine){const {P}=k,{S,W,L}=F,r=rng(hash2(S.at[0]*10|0,S.at
       // the next-train display hanging from the canopy (its picture: js/trains.js, PF_BOARDS), on two rods
       {const m=(e+b)/2;blk('P',-22.04,-21.96,v(m-1.36),v(m+1.36),ML_PH+2.19,ML_PH+3.12,0x1d1f22);for(const o of [-1.1,1.1])blk('P',-22.03,-21.97,v(m+o-0.03),v(m+o+0.03),ML_PH+3.12,ML_PH+3.4,IRON);}
       // benches, name boards (facing the tracks), people waiting
-      for(const u of FB?[-40,-22,28,46]:[-36,-18,18,36]){blk('P',u-1.3,u+1.3,v(b-1.3*d),v(b-0.7*d),ML_PH,ML_PH+0.45,0x7a5a3a);blk('P',u-1.3,u+1.3,v(b-0.75*d),v(b-0.6*d),ML_PH+0.45,ML_PH+1.05,0x7a5a3a);sol(u-1.3,u+1.3,v(b-1.3*d),v(b-0.6*d),ML_PH+1,ML_PH-0.3);}
+      for(const u of FB?[-40,-22,28,46]:[-36,-18,18,36]){at(u,v(b-d),()=>{const [ax,az]=W(u-1.1,v(b-d)),[bx,bz]=W(u+1.1,v(b-d));seat(k,ax,az,bx,bz,ML_PH+0.45,tx,tz);});blk('P',u-1.3,u+1.3,v(b-1.3*d),v(b-0.7*d),ML_PH,ML_PH+0.45,0x7a5a3a);blk('P',u-1.3,u+1.3,v(b-0.75*d),v(b-0.6*d),ML_PH+0.45,ML_PH+1.05,0x7a5a3a);sol(u-1.3,u+1.3,v(b-1.3*d),v(b-0.6*d),ML_PH+1,ML_PH-0.3);}
       for(const u of [-60,-27,27,60]){const bv=b-0.4*d;blk('P',u-0.1,u+0.1,v(bv-0.1),v(bv+0.1),ML_PH,ML_PH+2.4,IRON);blk('P',u-2.6,u+2.6,v(bv-0.1),v(bv+0.1),ML_PH+2.1,ML_PH+2.9,NAVY);sign(name,u,v(bv-0.11*d),ML_PH+2.75,tx,tz,0.09,0.11);}
       for(let i=0;i<6;i++){const u=(r()-0.5)*120,vv=e+(0.9+r()*Math.max(0.3,Math.abs(b-e)-2.6))*d,face=r()<0.5,rr=rng(r()*1e9|0);if(nearStair(u))continue;at(u,v(vv),(x,z)=>bakePerson(P,x,ML_PH,z,face?tx:F.a[0],face?tz:F.a[1],'stand',rr));}}
     /* the station building on the old street: walls, roof, steps up inside to the platform, the name over the door */
@@ -325,7 +325,7 @@ function mlHall(k,F,{R,blk,sol,flat,ceil,at,sign,flight,VD}){const {S,W,L}=F,h=L
   // the departures and arrivals boards over the station door (their pictures: js/trains.js) on dark frames
   blk('I',-9.4,3.4,V(V0+0.4),V(V0+0.6),6.9,10.5,0x1d1f22);blk('I',-23.4,-10.6,V(V0+0.4),V(V0+0.6),6.9,10.5,0x1d1f22);
   /* the waiting area: benches back to back, people sitting and standing */
-  for(const u of [-6,2])for(const v of [65,70,75]){blk('I',u-2.5,u+2.5,V(v-0.55),V(v+0.55),0.2,0.62,WOOD);blk('I',u-2.5,u+2.5,V(v-0.06),V(v+0.06),0.62,1.25,WOOD);for(const e of [-1,1])blk('I',u+e*2.5-0.06,u+e*2.5+0.06,V(v-0.55),V(v+0.55),0.2,0.85,IRON);sol(u-2.5,u+2.5,V(v-0.55),V(v+0.55),0.9);
+  for(const u of [-6,2])for(const v of [65,70,75]){for(const e of [-1,1])at(u,V(v+e*0.3),()=>{const [ax,az]=W(u-2.2,V(v+e*0.3)),[bx,bz]=W(u+2.2,V(v+e*0.3)),[fx,fz]=VD(h*e);seat(k,ax,az,bx,bz,0.62,fx,fz);});blk('I',u-2.5,u+2.5,V(v-0.55),V(v+0.55),0.2,0.62,WOOD);blk('I',u-2.5,u+2.5,V(v-0.06),V(v+0.06),0.62,1.25,WOOD);for(const e of [-1,1])blk('I',u+e*2.5-0.06,u+e*2.5+0.06,V(v-0.55),V(v+0.55),0.2,0.85,IRON);sol(u-2.5,u+2.5,V(v-0.55),V(v+0.55),0.9);
     for(const e of [-1,1])for(const du of [-1.6,0,1.6])if(r()<0.35)man(u+du,v+e*0.75,...VD(-h*e).map(q=>q),'sit');}
   for(const [u,v] of [[-14,60],[-15,61],[6,58],[8,80],[-2,80],[12,66],[-18,77],[0,59],[24,58],[-22,62]]){const f=r()<0.5?VD(h*(r()<0.5?1:-1)):[F.a[0]*(r()<0.5?1:-1),F.a[1]*(r()<0.5?1:-1)];if(r()<0.8)man(u,v,f[0],f[1]);}
   /* the café (by the town side): its counter and a barista, tables with people */
@@ -358,7 +358,7 @@ function mlHall(k,F,{R,blk,sol,flat,ceil,at,sign,flight,VD}){const {S,W,L}=F,h=L
   blk('P',-U,U,V(V1+0.4),V(SQ-0.6),0.2,0.215,0xc8bfae);
   for(const [u,v] of [[-22,94],[-22,104],[22,94],[22,104],[-12,108],[12,108]])at(u,V(v),(x,z)=>tree(k,x,z,1.1));
   for(const [u,v] of [[-26,99],[26,99],[-8,90],[8,90]])at(u,V(v),(x,z)=>lamp(k,x,z));
-  for(const [u,v,a] of [[-15,99,1],[15,99,1]]){blk('P',u-1.4,u+1.4,V(v-0.35),V(v+0.35),0.2,0.65,WOOD);sol(u-1.4,u+1.4,V(v-0.35),V(v+0.35),0.9);}
+  for(const [u,v,a] of [[-15,99,1],[15,99,1]]){at(u,V(v),()=>{const [ax,az]=W(u-1.1,V(v)),[bx,bz]=W(u+1.1,V(v)),[fx,fz]=VD(1);seat(k,ax,az,bx,bz,0.65,fx,fz,true);});blk('P',u-1.4,u+1.4,V(v-0.35),V(v+0.35),0.2,0.65,WOOD);sol(u-1.4,u+1.4,V(v-0.35),V(v+0.35),0.9);}
   {const fv=100;for(const e of [-1,1]){blk('P',-4,4,V(fv+e*3.75-0.25),V(fv+e*3.75+0.25),0.2,0.75,SAND2);blk('P',e*3.75-0.25,e*3.75+0.25,V(fv-3.5),V(fv+3.5),0.2,0.75,SAND2);}
     blk('P',-3.5,3.5,V(fv-3.5),V(fv+3.5),0.2,0.6,0x4f8fb5);blk('P',-0.5,0.5,V(fv-0.5),V(fv+0.5),0.7,2.6,SAND);blk('P',-1.2,1.2,V(fv-1.2),V(fv+1.2),2.0,2.25,SAND);sol(-4,4,V(fv-4),V(fv+4),0.9);}
   for(let u=-U+0.7;u<U;u+=1.4)if(Math.abs(u)>4)at(u,V(SQ-0.6),(x,z)=>bollard(k,x,z));

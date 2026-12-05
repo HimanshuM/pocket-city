@@ -73,7 +73,7 @@ function loop(now){
   frame++;tickFps(raw);
   const inp=readInput();
   updateShips(dt);  // (before you: aboard, you move with your ship)
-  if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.car)drive(dt,inp);else walk(dt,inp);
+  if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.car)drive(dt,inp);else if(player.sit)sitStep(dt,inp);else walk(dt,inp);
   wrapPlayer();const F=focus();
   updateStreaming(F);updateSignals(dt);updateInterSched(dt);updateRideFast(dt);updateTraffic(dt,F);updateTaxi(dt);updateTrains(F);updateMetro();updateGptGates(dt);updatePlanes();updateAirFolk(dt);updateCastleFolk(dt);updateFlightBoards();updateDepotBoards();updateDrivenBus(dt,F);updateBusSigns();updateWheels(dt,F);updatePeds(dt,F);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateSkyline(F);updateFarTerrain(F);updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);updatePlaneSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);shipLife(dt);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);

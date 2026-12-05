@@ -70,6 +70,7 @@ function drive(dt,inp){
 }
 function interact(){
   if(!playing()||fading)return;const p=player;
+  if(p.sit){standUp();return;}  // sitting on a bench (js/seats.js)
   if(p.plane){planeExit();return;}  // on a flight (js/flights.js)
   {const b=boardablePlane();if(b){if(validFlight(b.q))boardPlane(b.q);else noFlight(b);return;}}
   {const at=nearCheckIn();if(at){buyFlight(at);return;}}
@@ -78,7 +79,7 @@ function interact(){
   if(p.train){trainExit();return;}  // on a train (js/trains.js)
   {const tb=boardableTrain();if(tb){boardTrain(tb);return;}}
   {const mb=boardableMetro();if(mb){boardMetro(mb);return;}}  // a metro train standing at your platform (js/metro.js)  // a train standing at your platform  // the terminus's ticket counters and machines (js/terminus.js)
-  if(p.ship){shipExit();return;}  // aboard a cruise ship (js/cruise.js)
+  if(p.ship){if(!nearGangway()){const st=nearSeat();if(st){sitDown(st);return;}}shipExit();return;}  // aboard a cruise ship (js/cruise.js); a seat (js/seats.js)
   {const sb=boardableShip();if(sb){if(validTicket(sb))boardShip(sb);else noTicket(sb);return;}}  // (only with a ticket)
   {const td=nearTicketDesk();if(td){buyTicket(td);return;}}
   if(p.bus){busExit();return;}  // on a bus (js/bus.js)
@@ -98,6 +99,6 @@ function interact(){
     c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);c.src='free';freeCars.push(c);
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z,c.obj.position.y);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
   let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
-  if(!best)return;carThud(0.12);if(best.bus)takeBus(best);  // (a bus leaves its line: js/bus.js)
+  if(!best){const st=nearSeat();if(st)sitDown(st);return;}carThud(0.12);if(best.bus)takeBus(best);  // (no car: a bench to sit on? js/seats.js) (a bus leaves its line: js/bus.js)
   detach(best);p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;
 }

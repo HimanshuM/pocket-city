@@ -122,7 +122,8 @@ function officeRoof(k,dr,px,pz,w,d,y){
 // a bench: three wooden slats on two pairs of slanting metal legs
 function bench(k,x,z,alongX){const P=k.P,at=(u,v)=>alongX?[x+u,z+v]:[x+v,z+u];
   for(const v of [-0.22,0,0.22]){const [a,b]=at(0,v);P.box(a,0.6,b,alongX?2.4:0.18,0.07,alongX?0.18:2.4,0x8a5a3a);}
-  for(const u of [-0.95,0.95])for(const v of [-1,1]){const [a,b]=at(u,v*0.28),[c,d]=at(u,v*0.12);P.tube(a,0.2,b,c,0.6,d,0.035,0.035,0x3e444c,5);}}
+  for(const u of [-0.95,0.95])for(const v of [-1,1]){const [a,b]=at(u,v*0.28),[c,d]=at(u,v*0.12);P.tube(a,0.2,b,c,0.6,d,0.035,0.035,0x3e444c,5);}
+  {const [a,b]=at(-1.05,0),[c,d]=at(1.05,0);seat(k,k.ox+a,k.oz+b,k.ox+c,k.oz+d,0.67,alongX?0:1,alongX?1:0,true);}}  // (you can sit on it either way: js/seats.js)
 // a pond: an oval of water in a sandy rim
 function pond(P,x,z,sx,sz){P.blob(x,0.14,z,sx,0.24,sz,0xb9ad93,{seg:18,rings:3,dark:1});P.blob(x,0.19,z,sx-1.2,0.22,sz-1.2,0x4aa3cf,{seg:18,rings:3,dark:1});}
 function city(k,dt){
@@ -305,6 +306,7 @@ function makeChunk(cx,cz){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*(kerbX(cx,cz,sx)+1)+(sx?0:al),z=oz+sz*35+(sz?0:al);
     if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)||busStopNear(x,z,12)||gcNear(x,z)){disposeCar(c);continue;}  // don't park across a lane's mouth, or at a bus stop
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
+  ch.seats=k.seats||[];  // (benches you can sit on: js/seats.js)
   chunks.set(key,ch);
 }
 // is every block within the draw distance of F built?

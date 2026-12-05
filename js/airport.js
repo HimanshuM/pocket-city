@@ -127,7 +127,8 @@ function airportBlock(k){
   // a row of n seats along u from u0, at v, facing (0, fz), on the floor at y; some taken
   const seatRow=(u0,n,v,y,fz,busy=0.3,col=0x2f5fbf)=>{rect(u0,v-0.3,u0+n,v+0.3,y+0.1,y+0.45,col);rect(u0,v-fz*0.3-0.06,u0+n,v-fz*0.3+0.06,y+0.45,y+1,col);
     rect(u0+0.2,v-0.1,u0+n-0.2,v+0.1,y,y+0.1,MUL);sol(u0,v-0.35,u0+n,v+0.35,y+1,y);
-    for(let i=0;i<n;i++){const t=man(u0+i+0.5,v,y,0,fz,'sit',false,busy),[x,z]=W(u0+i+0.5,v);if(reg)reg.seats.push({x,z,y,fz,tx:u0+i+0.5,tz:v,taken:t});}};
+    for(let i=0;i<n;i++){const t=man(u0+i+0.5,v,y,0,fz,'sit',false,busy),[x,z]=W(u0+i+0.5,v);if(reg)reg.seats.push({x,z,y,fz,tx:u0+i+0.5,tz:v,taken:t});
+      if(!t)at(u0+i+0.5,v,()=>{const [ax,az]=W(u0+i+0.45,v),[bx,bz]=W(u0+i+0.55,v),[dx,dz]=RG?A.D(0,fz):[0,fz];seat(k,ax,az,bx,bz,y+0.45,dx,dz);});}};  // (a free seat you can sit on: js/seats.js)
   // a ceiling light: a glowing panel that lights the floor below at night (k.hlamps)
   const ceilLight=(u,v,y,reach,str=0.35)=>{rect(u-0.6,v-0.6,u+0.6,v+0.6,y-0.08,y,0xffffff,'G');at(u,v,(lx,lz,x,z)=>k.hlamps.push(x,y-0.3,z,reach,str));};
   // a slope you walk along v (the jet bridges), from y0 at vb to y1 at vt

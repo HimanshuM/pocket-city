@@ -104,6 +104,7 @@ function drawBusStops(k,cx,cz){
     bx(0,0,2.5,4.1,1.5,0.12,0x5a6068);bx(0,0,2.45,3.4,1.2,0.04,0xffffff,'G');  // the roof, with a light under it
     bx(0,0,2.62,3.9,0.06,0.56,0x1d2a3a);  // the name board on the roof (its faces: BSB)
     bx(0,-0.25,0.45,3,0.42,0.08,0x8a5a3a);for(const a of [-1.3,1.3])bx(a,-0.25,0.2,0.08,0.3,0.25,0x6b6f7a);  // bench (bx: along, out, y, length, depth, height)
+    {const [a,b]=at(-1.3,-0.25),[c,d]=at(1.3,-0.25);seat(k,k.ox+a,k.oz+b,k.ox+c,k.oz+d,0.53,ox,oz);}  // (to sit on, facing the street: js/seats.js)
     bx(-1.1,-0.49,0.9,0.9,0.05,1.1,0x2b2d33);bx(-1.1,-0.46,0.98,0.76,0.03,0.94,0xfff6ea,'G');  // the timetable, lit at night
     bx(2.6,1.35,0.2,0.12,0.12,2.6,0x3e444c);bx(2.6,1.35,2.5,0.7,0.1,0.7,st.line.col);bx(2.6,1.35,2.6,0.5,0.14,0.5,0xffffff,'G');  // the sign by the kerb
     {const [px,pz]=at(0,-0.55);solid(k,px,pz,alX?1.95:0.1,alX?0.1:1.95,2.6);const [qx,qz]=at(2.6,1.35);solid(k,qx,qz,0.1,0.1,3.2);}

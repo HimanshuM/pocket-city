@@ -68,7 +68,8 @@ function updateHud(){
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
   const bp=boardablePlane(),ci=nearCheckIn();
-  if(player.plane){near=player.plane.q.ph==='gate';text=coarse?'Tap Car to get off':'Press E to get off';}
+  if(player.sit&&!player.ship){near=true;text=coarse?'Tap Car to stand up':'Press E to stand up';}  // (sitting on a bench: js/seats.js)
+  else if(player.plane){near=player.plane.q.ph==='gate';text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(bp){near=true;text=validFlight(bp.q)?(coarse?'Tap Car':'Press E')+' to board flight '+flightName(bp.q)+' to '+cityName(oth(bp.q.rt,bp.q.at)):bp.q?'You need a ticket for flight '+flightName(bp.q)+(bp.at==='PC'?' (check-in is downstairs)':' (the ticket desk is inside)'):'No plane at this gate right now';}
   else if(ci){near=true;text=checkInHint(ci,coarse?'Tap Car':'Press E');}
   else if(player.train){near=!!(player.train.metro?player.train.t.stand:player.train.t.stop);text=coarse?'Tap Car to get off':'Press E to get off';}
@@ -76,7 +77,8 @@ function updateHud(){
   else if(boardableMetro()){near=true;text=mtBoardHint(boardableMetro(),coarse?'Tap Car':'Press E');}  // a metro train at your platform (js/metro.js)
   else if(nearRailCounter()||nearStationTickets()){near=true;text=(coarse?'Tap Car':'Press E')+' to buy a train ticket';}
   else if(nearGptGates()){near=true;text=player.railTicket?'Your ticket to '+player.railTicket.name+' opens the gates':'Ticket holders only beyond here: buy a ticket at the counters';}
-  else if(player.ship){near=!!player.ship.S.dock&&nearGangway();text=coarse?'Tap Car to go ashore':'Press E to go ashore';}
+  else if(player.ship){near=!!player.ship.S.dock&&nearGangway();text=coarse?'Tap Car to go ashore':'Press E to go ashore';
+    if(!near&&player.sit){near=true;text=coarse?'Tap Car to stand up':'Press E to stand up';}else if(!near&&!nearGangway()&&nearSeat()){near=true;text=coarse?'Tap Car to sit down':'Press E to sit down';}}  // (js/seats.js)
   else if(boardableShip()){near=true;const S=boardableShip();text=validTicket(S)?(coarse?'Tap Car':'Press E')+' to board the '+S.name+' to '+S.to.name:'You need a ticket: the ticket desk is inside';}
   else if(nearTicketDesk()){near=true;const T=nearTicketDesk();text=(coarse?'Tap Car':'Press E')+' to buy a ticket to '+T.dest+' ('+clockStr(nextSailing(sailNow()))+' sailing)';}
   else if(player.taxi){const c=player.taxi.c,go=c.taxi.ph==='go',stopped=Math.abs(c.v)<0.5;near=true;  // (on the way: N to skip the rest, js/taxi.js)
@@ -94,7 +96,8 @@ function updateHud(){
   else if(player.deck){near=nearLift();text=coarse?'Tap Car to go down':'Press E to go down';}
   else if(!player.car&&playing()){if(nearDoor(player.x,player.z,1.4)){near=true;text=coarse?'Tap Car to go in':'Press E to go in';}
     else if(nearParkedBus()){near=true;text=nearParkedBus();}  // (a bus parked in a depot's yard: js/intercity.js)
-    else for(const c of nearCars(player.x,player.z,7))if(obbDist(player.x,player.z,c)<1.8){near=true;if(c.T===CAR_TYPES.bus)text=coarse?'Tap Car to drive the bus':'Press E to drive the bus';break;}}
+    else for(const c of nearCars(player.x,player.z,7))if(obbDist(player.x,player.z,c)<1.8){near=true;if(c.T===CAR_TYPES.bus)text=coarse?'Tap Car to drive the bus':'Press E to drive the bus';break;}
+    if(!near&&nearSeat()){near=true;text=coarse?'Tap Car to sit down':'Press E to sit down';}}  // (a bench: js/seats.js)
   const hint=$('hint');hint.style.display=near&&playing()?'block':'none';hint.textContent=text;
   runBtn.textContent=player.car?'Brake':'Run';$('btnTaxi').textContent=onCoach()?'Skip':'Taxi';
 }

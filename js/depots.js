@@ -106,7 +106,7 @@ function depotBlock(k,D){
   for(const x of [-28,-17,-6])for(const z of [16,29.6]){P.box(x,0.2,z,0.3,hh,0.3,0x6b6f7a);solid(K,x,z,0.15,0.15,hh);}
   for(const x of [-24,-16,-8])for(const z of [14,22])G.box(x,hh+0.12,z,3,0.08,1,0xffffff);  // lights under the roof
   for(const [x,z] of [[-20,13],[-20,22],[-11,13],[-11,22]]){const [wx,wz]=W(x,z);k.hlamps.push(wx,hh,wz,9,0.3);}
-  for(const z of [17,20.5,24])for(const x of [-14,-8]){P.box(x,0.2,z,4,0.45,0.6,0x8a5a3a);P.box(x,0.65,z-0.3,4,0.5,0.1,0x8a5a3a);solid(K,x,z,2,0.3,0.6);}
+  for(const z of [17,20.5,24])for(const x of [-14,-8]){P.box(x,0.2,z,4,0.45,0.6,0x8a5a3a);P.box(x,0.65,z-0.3,4,0.5,0.1,0x8a5a3a);solid(K,x,z,2,0.3,0.6);seat(K,K.ox+x-1.7,K.oz+z+0.05,K.ox+x+1.7,K.oz+z+0.05,0.65,0,1);}
   // the arrivals and departures board on the back wall: its frame here, the live board itself is js/intercity.js (DEPOT_BOARD)
   P.box(DEPOT_BOARD.x,DEPOT_BOARD.y-DEPOT_BOARD.h/2-0.12,hz0+0.68,DEPOT_BOARD.w+0.3,DEPOT_BOARD.h+0.24,0.12,0x15171a);
   // over the bay, on the front of the roof: the routes that call here

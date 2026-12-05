@@ -94,7 +94,7 @@ function buildTerminal(T){
   for(let i=0;i<15;i++){if(i===6)continue;const h=0.8+((i*7)%3)*0.12;box(G,-11.2+i*1.6,8.15-h/2,V0-0.5,1,h,0.08,0xfff6ea);}
   // inside: a lighter floor, rows of benches, the ticket desk, a café counter, plants, ceiling lights
   box(P,0,0.2,(V0+V1)/2,U1*2-0.4,0.02,V1-V0-0.4,0xe4ded2);
-  for(const u of [-17,-6,6,17])for(const v of [14,20,26]){box(P,u,0.2,v,7,0.45,0.7,0x2f5bb8);box(P,u,0.65,v+0.3,7,0.55,0.12,0x2f5bb8);solid(u-3.5,v-0.4,u+3.5,v+0.4,1.2);}
+  for(const u of [-17,-6,6,17])for(const v of [14,20,26]){const [ax,az]=W(u-3.2,v-0.05),[bx,bz]=W(u+3.2,v-0.05);seat(T,ax,az,bx,bz,0.65,0,-T.s);box(P,u,0.2,v,7,0.45,0.7,0x2f5bb8);box(P,u,0.65,v+0.3,7,0.55,0.12,0x2f5bb8);solid(u-3.5,v-0.4,u+3.5,v+0.4,1.2);}
   block(P,-29.5,11,-27.5,29,0.2,1.1,WOOD);box(G,-27.45,0.4,20,0.06,0.7,17,0x7ad0ff);box(P,-31.5,0.2,20,0.6,4,18,0x2f5bb8);box(G,-31.15,4.6,20,0.1,0.9,8,0xfff1c4);
   block(P,27.5,12,29.5,24,0.2,1.1,0xd8cdb8);box(G,31.15,4.2,18,0.1,0.9,6,0xe8b27a);
   for(const [u,v] of [[-30,8],[30,8],[-30,32],[30,32]]){box(P,u,0.2,v,1,0.8,1,0x8a6a45);box(P,u,1,v,1.4,1.2,1.4,0x4f8f3f);solid(u-0.5,v-0.5,u+0.5,v+0.5,2);}
@@ -394,9 +394,9 @@ function ticketRules(S){
 function shipStep(dt,inp){
   const P=player.ship,S=P.S,p=player;cam.yaw+=wrapA(S.h-P.lastH);P.lastH=S.h;  // (your view turns with the ship)
   const yaw=cam.yaw;p.x=P.lx;p.z=P.lz;p.y=P.ly;p.h=P.lh;p.inside=S.int;cam.yaw=yaw-S.h;
-  walk(dt,P.view==='in'?inp:{x:0,y:0});
+  if(p.sit)sitStep(dt,P.view==='in'?inp:{x:0,y:0});else walk(dt,P.view==='in'?inp:{x:0,y:0});  // (sitting on one of its seats: js/seats.js)
   P.lx=p.x;P.lz=p.z;P.ly=p.y;P.lh=p.h;p.inside=null;cam.yaw=yaw;
-  const [x,z]=shipToWorld(S,P.lx,P.lz);p.x=x;p.z=z;p.h=P.lh+S.h;p.man.g.position.set(x,p.y,z);p.man.g.rotation.y=p.h;}
+  const [x,z]=shipToWorld(S,P.lx,P.lz),st=p.sit&&p.sit.ship;p.x=x;p.z=z;p.h=P.lh+S.h;p.man.g.position.set(x,p.y+(st?st.top-0.74:0),z);p.man.g.rotation.y=p.h;}
 const toggleShipView=()=>{const P=player.ship;P.view=P.view==='in'?'out':'in';};
 // aboard: the usual camera behind you (kept out of the cabins), or (V) a wide view circling the whole ship
 const _scv=new THREE.Vector3();

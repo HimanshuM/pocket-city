@@ -75,7 +75,8 @@ function terminusBlock(k){
   {const fx=812,fz=304;  // a fountain
     box('P',fx,0.2,fz,9,0.6,9,SAND2);box('P',fx,0.2,fz,8,0.65,8,0x4f86b5);box('P',fx,0.2,fz,1.4,2.2,1.4,SAND);box('P',fx,2.4,fz,3,0.3,3,SAND);box('G',fx,2.7,fz,0.6,1,0.6,0xd6efff);
     wall(fx-4.5,fz-4.5,fx+4.5,fz+4.5,0.8);}
-  for(const x of [736,784])for(const z of [300,308])box('P',x,0.2,z,3,0.5,1.2,0x7a5a3a);  // benches
+  const seatW=(ax,az,bx,bz,y,fx,fz,both)=>{if(mine((ax+bx)/2,(az+bz)/2))seat(k,ax,az,bx,bz,y,fx,fz,both);};  // (benches to sit on: js/seats.js)
+  for(const x of [736,784])for(const z of [300,308]){box('P',x,0.2,z,3,0.5,1.2,0x7a5a3a);seatW(x-1.2,z,x+1.2,z,0.7,0,1,true);}  // benches
   /* ---- the station building ---- */
   const [HX0,HX1,HZ0,HZ1]=GPT_HALL,HH=18;
   for(const [a,b] of [[HX0,GPT_ARCH[0]],[GPT_ARCH[1],HX1]]){const x=(a+b)/2,w=b-a;
@@ -124,7 +125,7 @@ function terminusBlock(k){
     // the information desk, benches, a board over the gates, people, lights
     box('P',GPT_X,y,266,7,1.1,2.4,WOOD);box('P',GPT_X,y+1.1,266,7.2,0.1,2.6,0xd9c7a0);wall(GPT_X-3.5,264.8,GPT_X+3.5,267.2,y+1.2,y);person(GPT_X,264.3,y,0,1,'stand',r);
     sign('INFO',GPT_X,y+3.1,267.25,1,0.14,0.14);box('P',GPT_X,y+2.4,267.15,2.6,1.4,0.1,0x2e6da4);
-    for(const z of [262,268,274]){box('P',b-6,y,z,1.2,0.45,4,WOOD);wall(b-6.6,z-2,b-5.4,z+2,y+0.6,y);if(r()<0.7)person(b-6,z+(r()-0.5)*2,y,-1,0,'sit',r);}
+    for(const z of [262,268,274]){box('P',b-6,y,z,1.2,0.45,4,WOOD);seatW(b-6,z-1.7,b-6,z+1.7,y+0.45,1,0,true);wall(b-6.6,z-2,b-5.4,z+2,y+0.6,y);if(r()<0.7)person(b-6,z+(r()-0.5)*2,y,-1,0,'sit',r);}
     for(const [x,z] of [[a+16,FZ-3],[b-16,FZ-3]]){box('P',x,y,z,2.2,0.8,2.2,SAND2);box('P',x,y+0.8,z,1.8,1.4,1.8,0x4f8a4b);wall(x-1.1,z-1.1,x+1.1,z+1.1,y+1.6,y);}
     box('P',GPT_X,y+4.7,BZ1+1.2,20.6,3.8,0.4,0x22252a);  // (the departures and arrivals boards' frame: their pictures are js/trains.js, TR_BOARDS)
     for(const s2 of [-1,1])box('P',GPT_X+s2*9,y+8.3,BZ1+1.2,0.1,top-y-8.3,0.1,IRON);
@@ -163,7 +164,7 @@ function terminusBlock(k){
     for(const [x,col,name] of [[SX0+12,0x7a4b2c,'CAFE'],[SX1-12,0x2e6da4,'NEWS']]){const z=HZ0-6;
       box('P',x,y,z,12,3.2,7,0xe9e2d2);box('P',x,y+3.2,z,12.6,0.5,7.6,col);box('G',x,y+1.1,z-3.52,10,1.6,0.06,0xfff1d0);box('P',x,y,z-4.2,10,1.1,1.2,col);
       sign(name,x,y+3.9,z-3.86,-1,0.13,0.13);wall(x-6.3,z-4.8,x+6.3,z+3.8,y+3.7,y);person(x,z-1.6,y,0,-1,'stand',r);hl(x,y+3.5,z-5,9,0.35);}
-    for(const x0 of [737,773])for(const z of [226,229.5,233]){box('P',x0+5,y,z,10,0.45,1.2,0x7a5a3a);box('P',x0+5,y+0.45,z+0.5,10,0.6,0.15,0x7a5a3a);wall(x0,z-0.6,x0+10,z+0.7,y+1,y);
+    for(const x0 of [737,773])for(const z of [226,229.5,233]){box('P',x0+5,y,z,10,0.45,1.2,0x7a5a3a);seatW(x0+0.4,z-0.1,x0+9.6,z-0.1,y+0.45,0,-1);box('P',x0+5,y+0.45,z+0.5,10,0.6,0.15,0x7a5a3a);wall(x0,z-0.6,x0+10,z+0.7,y+1,y);
       for(let i=0;i<4;i++)if(r()<0.4)person(x0+1.2+i*2.5,z,y,0,-1,'sit',r);}
     for(let i=0;i<12;i++){const x=GPT_X+(r()-0.5)*20,z=GPT_PS+4+r()*26;if(Math.abs(z-GPT_PS-8)<1.5)continue;person(x,z,y,r()-0.5,r()-0.5,'stand',r);}
     for(let x=SX0+8;x<SX1-4;x+=16)for(const z of [GPT_PS+6,HZ0-8]){box('G',x,y+9,z,1,0.35,1,0xfff1d0);hl(x,y+8.5,z,13,0.4);}}
@@ -176,7 +177,7 @@ function terminusBlock(k){
     for(const e of [a,b])wall(e-0.1,GPT_PN,e+0.1,GPT_PS,y+1.5,y);
     {const z=GPT_PN+0.3;slab('P',a,z-0.05,b,z+0.05,y,y+1.05,0x6b6f7a);wall(a,z-0.2,b,z+0.2,y+1.2,y);}
     // benches, lamps under the roof, and the platform numbers (on a board hung at the concourse end and on a post)
-    for(let z=GPT_PN+18;z<GPT_PS-8;z+=24){box('P',xi,y,z,1.2,0.45,3.6,0x7a5a3a);box('P',xi,y,z+12,0.25,3.2,0.25,IRON);
+    for(let z=GPT_PN+18;z<GPT_PS-8;z+=24){box('P',xi,y,z,1.2,0.45,3.6,0x7a5a3a);seatW(xi,z-1.5,xi,z+1.5,y+0.45,1,0,true);box('P',xi,y,z+12,0.25,3.2,0.25,IRON);
       box('G',xi,y+6.6,z+12,0.8,0.3,0.8,0xfff1d0);hl(xi,y+6,z+12,14,0.4);wall(xi-0.6,z-1.8,xi+0.6,z+1.8,y+0.6,y);}
     const nums=(2*n+1)+'  '+(2*n+2);
     box('P',xi,y+4.4,GPT_PS-0.5,6.4,1.8,0.3,0x22252a);sign(nums,xi,y+5.65,GPT_PS-0.32,1,0.24,0.24);

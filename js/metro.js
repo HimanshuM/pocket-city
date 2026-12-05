@@ -279,7 +279,7 @@ function mtStation(k,S,s){const {P,G}=k,X=k.ox,Z=k.oz,M=S.line,col=mtCol(M),y=S.
   const gap=[s*(PL-3.2),s*(PL-0.1)].sort((a,b)=>a-b);  // (onto the stairs)
   for(const [a,b] of [[-PL,gap[0]],[gap[1],PL]]){if(b-a<0.2)continue;
     box(a,b,v1-s*0.06,v1+s*0.04,py,py+1.1,0x9fbccc);box(a,b,v1-s*0.08,v1+s*0.06,py+1.05,py+1.15,0x5b6670);sol(a,b,v1-s*0.1,v1+s*0.1,py+1.2,py-0.4);}
-  for(const u of [-10,8])box(u-1.2,u+1.2,s*(MT_PLB-1.1),s*(MT_PLB-0.6),py,py+0.5,0x7a5a3c);
+  for(const u of [-10,8]){box(u-1.2,u+1.2,s*(MT_PLB-1.1),s*(MT_PLB-0.6),py,py+0.5,0x7a5a3c);const [ax,az]=mtW(S,u-1,s*(MT_PLB-0.85)),[bx,bz]=mtW(S,u+1,s*(MT_PLB-0.85));seat(k,ax,az,bx,bz,py+0.5,-s*S.n[0],-s*S.n[1]);}  // (to sit on, facing the tracks: js/seats.js)
   // the canopy
   const yr=py+MT_CAN;
   for(let u=-PL+3;u<=PL-3;u+=9){box(u-0.1,u+0.1,s*(MT_PLB-0.55),s*(MT_PLB-0.35),py,yr,0x5b6670);}

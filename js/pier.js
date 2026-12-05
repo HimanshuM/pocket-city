@@ -65,7 +65,7 @@ function buildPier(){
   deck(PIER_NECK[0],338,PIER_NECK[2],PIER_FAIR[1],true);
   railing(PIER_NECK[0]+0.1,334,PIER_NECK[0]+0.1,PIER_FAIR[1]);railing(PIER_NECK[2]-0.1,334,PIER_NECK[2]-0.1,PIER_FAIR[1]);
   for(let z=350,s=1;z<PIER_FAIR[1];z+=16,s=-s)lampPost(PIER_X+s*5.2,z);
-  for(let z=360;z<PIER_FAIR[1]-10;z+=36)for(const s of [-1,1])P.box(PIER_X+s*4.9,Y+0.25,z,0.7,0.45,2.4,0x8a5a3a);  // benches
+  for(let z=360;z<PIER_FAIR[1]-10;z+=36)for(const s of [-1,1]){P.box(PIER_X+s*4.9,Y+0.25,z,0.7,0.45,2.4,0x8a5a3a);seat(PIER,PIER_X+s*4.9,z-1,PIER_X+s*4.9,z+1,Y+0.7,-s,0,true);}  // benches (to sit on: js/seats.js)
 
   /* the funfair platform */
   const [FX0,FZ0,FX1,FZ1]=PIER_FAIR;deck(FX0,FZ0,FX1,FZ1,false);
@@ -100,7 +100,7 @@ function buildPier(){
   for(const [a,b] of [[0,4],[1,4],[2,4],[3,4],[0,1],[2,3]]){const [x0,z0]=masts[a],[x1,z1]=masts[b],n=Math.round(Math.hypot(x1-x0,z1-z0)/1.6);
     for(let i=1;i<n;i++){const t=i/n;G.box(x0+(x1-x0)*t,Y+7.4-Math.sin(t*Math.PI)*2.2,z0+(z1-z0)*t,0.15,0.15,0.15,BULBS[i%BULBS.length]);}}
   for(let i=0;i<8;i++){const x=PIER_X-40+r()*80,z=FZ0+8+r()*60;if(Math.abs(x-CAROUSEL.x)<10&&Math.abs(z-CAROUSEL.z)<10||Math.abs(x-PIER_X)<8)continue;
-    P.box(x,Y+0.25,z,2.4,0.45,0.7,0x8a5a3a);}  // benches
+    P.box(x,Y+0.25,z,2.4,0.45,0.7,0x8a5a3a);seat(PIER,x-1,z,x+1,z,Y+0.7,0,1,true);}  // benches
   for(const [x,z] of [[PIER_X-20,FZ0+40],[PIER_X+20,FZ0+40],[PIER_X,FZ0+55]])light(x,Y+6,z,16,0.5);
 
   /* the moving parts */
