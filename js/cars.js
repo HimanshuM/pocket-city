@@ -13,19 +13,21 @@ const carBody=(B,secs,col,o)=>B.loft(secs,col,{nT:4,nB:10,tumble:0.9,...o,...(B.
 // the cabin: glass through the sections, and a roof in the body colour over its top from z0 to z1 (sections there;
 // o.rd: how far down the glass the roof comes)
 function carCabin(B,secs,col,z0,z1,o={}){
-  const nT=o.nT||3,t0=o.tumble??0.76,seg=B.lo?6:o.seg||14;B.loft(secs,GLASS,{nT,nB:12,tumble:t0,seg,dark:1});
+  // (the glass is square-ish (nT at least 6) and narrows in a straight line with height (lt), so the side windows
+  // are flat and lean in, the top is flat, and the corner between them is crisp: pillars on it run straight)
+  const nT=Math.max(o.nT||0,6),t0=o.tumble??0.76,seg=B.lo?6:o.seg||16;B.loft(secs,GLASS,{nT,nB:12,tumble:t0,seg,dark:1,lt:1});
   if(z0===undefined)return;const roof=[];
   for(const [z,y0,y1,w,t=t0] of secs){if(z<z0-1e-6||z>z1+1e-6)continue;
-    const yc=(y0+y1)/2,h=(y1-y0)/2,y=y1-(o.rd||0.09),sv=Math.pow((y-yc)/h,nT/2),c=Math.sqrt(Math.max(0,1-sv*sv));
-    roof.push([z,y-0.02,y1+0.035,w*Math.pow(c,2/nT)*(1-(1-t)*sv)+0.035]);}
+    const yc=(y0+y1)/2,h=(y1-y0)/2,y=y1-(o.rd||0.09),f=(y-yc)/h,sv=Math.pow(f,nT/2),c=Math.sqrt(Math.max(0,1-sv*sv));
+    roof.push([z,y-0.02,y1+0.035,w*Math.pow(c,2/nT)*(1-(1-t)*f)+0.035]);}
   B.loft(roof,o.roof??col,{nT:o.rn||2.4,nB:12,tumble:0.95,seg});  // (o.roof: a different roof colour, o.rn: how square it is)
   if(B.lo)return;
   // pillars in the body colour, so the glass reads as a windscreen, side windows and a rear window instead of one
-  // bubble: an A pillar along each of the glass's shoulders from its front up into the roof, a C pillar from the roof
+  // bubble: an A pillar along each of the glass's corners from its front up into the roof, a C pillar from the roof
   // down to its back, a B pillar up each side between them (o.bz: where). They run along the loft's own edges
   // (the same superellipse at the same angle), so they sit right on the glass.
-  const pc=o.pillar??o.roof??col,pw=(v,n)=>Math.sign(v)*Math.pow(Math.abs(v),2/n),aC=Math.round(seg*50/360)/seg*Math.PI*2;
-  const at=(S,a,sx)=>{const [z,y0,y1,w,t=t0]=S,yc=(y0+y1)/2,h=(y1-y0)/2,c=Math.cos(a),si=Math.sin(a),n=si>0?nT:12;return [sx*w*pw(c,n)*(si>0?1-(1-t)*si:1),yc+h*pw(si,n),z];};
+  const pc=o.pillar??o.roof??col,pw=(v,n)=>Math.sign(v)*Math.pow(Math.abs(v),2/n),aC=Math.round(seg*45/360)/seg*Math.PI*2;
+  const at=(S,a,sx)=>{const [z,y0,y1,w,t=t0]=S,yc=(y0+y1)/2,h=(y1-y0)/2,c=Math.cos(a),si=Math.sin(a),n=si>0?nT:12;return [sx*w*pw(c,n)*(si>0?1-(1-t)*pw(si,n):1),yc+h*pw(si,n),z];};
   const chain=(pts,r)=>{for(let i=0;i<pts.length-1;i++)B.tube(...pts[i],...pts[i+1],r,r,pc,5);};
   const lerpS=z=>{for(let k=0;k<secs.length-1;k++){const A=secs[k],C=secs[k+1];if(z>=A[0]&&z<=C[0]){const f=(z-A[0])/(C[0]-A[0]);return A.map((v,i)=>v+((C[i]??t0)-v)*f);}}return null;};
   const bz=o.bz??(z0+z1)/2,BS=lerpS(bz);
