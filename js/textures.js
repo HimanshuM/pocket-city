@@ -60,6 +60,18 @@ void main() {`)
     .replace('#include <emissivemap_fragment>',THREE.ShaderChunk.emissivemap_fragment.replace('texture2D( emissiveMap, vUv )','facadeTex( emissiveMap )'));
 };
 const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
+/* car bodies: like propMat, plus a reflection of the sky (strongest at a glancing angle, the ground's darkness below
+   the horizon) and a soft highlight from the sun. How shiny each part is travels in its uv.x (GB.glossOf, set by
+   carGeo in js/cars.js: glass, chrome, paint, dark plastic). The sky's own uniforms are shared, so it follows the
+   time of day and the rain by itself; vNlW/vNlN come from the night-lights patch, which this material gets too. */
+const carMat=new THREE.MeshLambertMaterial({vertexColors:true});
+carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow});
+  sh.vertexShader='varying float vGloss;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGloss=uv.x;');
+  sh.fragmentShader='varying float vGloss;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;\n'+sh.fragmentShader.replace('#include <envmap_fragment>',`{vec3 cn=normalize(vNlN),cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,cn);
+  float fr=pow(1.0-max(dot(cn,cv),0.0),3.0),k=vGloss*(0.2+0.8*fr);
+  vec3 env=rf.y>0.0?mix(carHor,carTop,smoothstep(0.0,0.6,rf.y)):carHor*0.3;
+  outgoingLight=mix(outgoingLight,env,k)+carGlow*pow(max(dot(rf,normalize(carSunDir)),0.0),80.0)*vGloss*1.5;}
+#include <envmap_fragment>`);};
 const glowMat=new THREE.MeshBasicMaterial({color:0x8a8270,vertexColors:true});  // k.G boxes: white = normal lamp glow, other colours tint it
 const carLightMat=new THREE.MeshBasicMaterial({vertexColors:true});
 const groundTex=makeGround(); groundTex.repeat.set(20,20);

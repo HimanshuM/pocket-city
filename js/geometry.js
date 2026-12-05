@@ -1,7 +1,8 @@
 /* ---------- geometry builder: many boxes -> one mesh ---------- */
 class GB{
   constructor(){this.p=[];this.n=[];this.uv=[];this.c=[];this.i=[];}
-  // wall: falsy = plain box; true or a FACADES name ('glass', 'brick', ...) = textured building walls
+  // wall: falsy = plain box; true or a FACADES name ('glass', 'brick', ...) = textured building walls. A builder with
+  // glossOf (a colour -> how shiny, 0..1) puts that in an untextured face's uv.x instead (car bodies: carMat)
   box(x,y,z,sx,sy,sz,col,wall){
     if(this.keep&&!this.keep(x-sx/2,z-sz/2,x+sx/2,z+sz/2,y+sy))return;  // (kept out from under the metro: js/metro.js)
     const fo=wall?Math.max(0,FACADES.indexOf(wall))*64:0,hx=sx/2,hz=sz/2,y0=y,y1=y+sy,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
@@ -13,14 +14,14 @@ class GB{
     for(const [nx,ny,nz,q,w] of F){
       const b=this.p.length/3;
       for(let v=0;v<4;v++){this.p.push(...q[v]);this.n.push(nx,ny,nz);this.c.push(cr,cg,cb);
-        if(wall&&w)this.uv.push(fo+((v===1||v===2)?w/16:0),(v>=2)?sy/14:0);else this.uv.push(fo+0.02,0.48);}
+        if(wall&&w)this.uv.push(fo+((v===1||v===2)?w/16:0),(v>=2)?sy/14:0);else this.uv.push(this.glossOf?this.glossOf(col):fo+0.02,0.48);}
       this.i.push(b,b+1,b+2,b,b+2,b+3);
     }
   }
   // one flat untextured face; v = 4 corners, counter-clockwise when seen from outside
   quad(v,n,col){
     const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
-    for(const q of v){this.p.push(...q);this.n.push(...n);this.c.push(cr,cg,cb);this.uv.push(0.02,0.48);}
+    const u=this.glossOf?this.glossOf(col):0.02;for(const q of v){this.p.push(...q);this.n.push(...n);this.c.push(cr,cg,cb);this.uv.push(u,0.48);}
     this.i.push(b,b+1,b+2,b,b+2,b+3);
   }
   // gable roof (a triangular prism). Like box, y is the bottom. The ridge runs along x if alongX, else along z.
@@ -43,9 +44,9 @@ class GB{
     if(this.keep){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,y1=-1e9;
       for(let i=0;i<V.length;i+=7){x0=Math.min(x0,V[i]);x1=Math.max(x1,V[i]);z0=Math.min(z0,V[i+2]);z1=Math.max(z1,V[i+2]);y1=Math.max(y1,V[i+1]);}
       if(!this.keep(x0,z0,x1,z1,y1))return;}
-    const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
+    const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255,u=this.glossOf?this.glossOf(col):0.02;
     for(let i=0;i<V.length;i+=7){const s=V[i+6];this.p.push(V[i],V[i+1],V[i+2]);this.n.push(V[i+3],V[i+4],V[i+5]);
-      this.c.push(Math.min(1,cr*s),Math.min(1,cg*s),Math.min(1,cb*s));this.uv.push(0.02,0.48);}
+      this.c.push(Math.min(1,cr*s),Math.min(1,cg*s),Math.min(1,cb*s));this.uv.push(u,0.48);}
     for(const j of I)this.i.push(b+j);
   }
   // a tapered tube from point (ax, ay, az) (radius r0) to (bx, by, bz) (radius r1; 0 for a cone), n sides, smooth.

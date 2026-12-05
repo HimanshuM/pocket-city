@@ -111,14 +111,16 @@ const CAR_TYPES={
 };
 const CAR_MIX=['sedan','sedan','sedan','hatch','hatch','city','city','wagon','wagon','suv','suv','van','van','pickup','sports','muscle','roadster'];  // traffic and parked cars
 const pickCarType=r=>CAR_MIX[(r()*CAR_MIX.length)|0];
+// how shiny a part of a car is, from its colour (carMat in js/textures.js): glass, chrome, dark plastic and rubber, paint
+const carGloss=c=>c===GLASS?0.85:c===CHROME?0.6:c===TRIM||c===BUMP||c===0x16181c||c===0x3a3a3a||c===0x2a2422||c===0x15171a?0.06:0.1;
 // every car of the same type and colour shares one model (body and lights), made the first time it's needed
 const CAR_GEO=new Map();
 function carGeo(type,col){const key=type+'|'+col;let g=CAR_GEO.get(key);
-  if(!g){const B=new GB(),L=new GB();CAR_TYPES[type].build(B,L,col);g=[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
+  if(!g){const B=new GB(),L=new GB();B.glossOf=carGloss;CAR_TYPES[type].build(B,L,col);g=[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
   return g;}
 function makeCar(col,type='sedan'){
   const T=CAR_TYPES[type],[bg,lg]=carGeo(type,col);
-  const obj=new THREE.Group(),rig=new THREE.Group(),body=new THREE.Mesh(bg,propMat),lights=new THREE.Mesh(lg,carLightMat);
+  const obj=new THREE.Group(),rig=new THREE.Group(),body=new THREE.Mesh(bg,carMat),lights=new THREE.Mesh(lg,carLightMat);
   body.castShadow=true;body.receiveShadow=true;rig.add(body,lights);obj.add(rig);scene.add(obj);
   // spin/wsteer drive the wheels; sy/svy (bounce) and pa/pw (nose up/down) are the body's springs
   return {T,type,col,obj,rig,h:0,v:0,vl:0,steer:0,src:null,spin:0,wsteer:0,sy:0,svy:0,pa:0,pw:0,marks:[null,null]};

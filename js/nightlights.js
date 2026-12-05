@@ -63,7 +63,7 @@ vec3 nightLights(){
   mat.customProgramCacheKey=()=>'nightlights'+wet+(prev?'+'+prev.toString():'');
   mat.needsUpdate=true;
 }
-addNightLights(facadeMat);addNightLights(crowdMat);addNightLights(propMat,0.55);addNightLights(terMat,0.55);addNightLights(groundMat,1);  // roads and pavements get wet
+addNightLights(facadeMat);addNightLights(crowdMat);addNightLights(propMat,0.55);addNightLights(carMat,0.55);addNightLights(terMat,0.55);addNightLights(groundMat,1);  // roads and pavements get wet
 
 /* halos: a soft glow around every lit lamp, headlight, tail light and traffic signal. They're all points in one
    buffer, drawn in one go with additive blending (light adds up), and sized in metres so they shrink with distance. */
