@@ -73,15 +73,15 @@ class GB{
   }
   // an upright cone (a cylinder if r1 = r0), like box: y is the bottom
   cyl(x,y,z,r0,h,col,n=6,r1=r0,o){this.tube(x,y,z,x,y+h,z,r0,r1,col,n,o);}
-  // a smooth blob (an ellipsoid) sx x sy x sz, y its bottom, like box. o: {seg: sides (8), rings (5), lump: how
+  // a smooth blob (an ellipsoid; o.n > 2: squarer) sx x sy x sz, y its bottom, like box. o: {seg: sides (8), rings (5), lump: how
   // uneven its surface is (0..0.3, made from its position, so it's the same every time), dark: shade at the bottom}
   blob(x,y,z,sx,sy,sz,col,o={}){
-    const n=o.seg||8,m=o.rings||5,lump=o.lump||0,dk=o.dark??0.75,rx=sx/2,ry=sy/2,rz=sz/2,cy=y+ry,V=[],I=[];
-    const h0=Math.sin(x*12.9898+z*78.233+y*3.7)*43758.5453;
+    const n=o.seg||8,m=o.rings||5,lump=o.lump||0,dk=o.dark??0.75,rx=sx/2,ry=sy/2,rz=sz/2,cy=y+ry,V=[],I=[],e=o.n||2;  // (o.n: squarer above 2)
+    const h0=Math.sin(x*12.9898+z*78.233+y*3.7)*43758.5453,pw=v=>Math.sign(v)*Math.pow(Math.abs(v),2/e),gr=v=>Math.sign(v)*Math.pow(Math.abs(v),e-1);
     const bump=(i,j)=>i===0||i===m?1:1+lump*(Math.sin(h0+i*7.1+(j%n)*3.3)*0.5+Math.sin(h0*1.7+i*2.3+(j%n)*5.9)*0.5);
-    for(let i=0;i<=m;i++){const t=i/m*Math.PI,sy_=Math.cos(t),sr=Math.sin(t);
-      for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,c=Math.cos(a),s=Math.sin(a),k=bump(i,j);
-        let nx=sr*c/rx,ny=sy_/ry,nz=sr*s/rz;const nl=Math.hypot(nx,ny,nz);
+    for(let i=0;i<=m;i++){const t=i/m*Math.PI,sy_=pw(Math.cos(t)),sr=pw(Math.sin(t));
+      for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,c=pw(Math.cos(a)),s=pw(Math.sin(a)),k=bump(i,j);
+        let nx=gr(sr*c)/rx,ny=gr(sy_)/ry,nz=gr(sr*s)/rz;const nl=Math.hypot(nx,ny,nz)||1;
         V.push(x+sr*c*rx*k,cy+sy_*ry*k,z+sr*s*rz*k,nx/nl,ny/nl,nz/nl,dk+(1-dk)*(sy_+1)/2*1.15);}}
     for(let i=0;i<m;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;
       if(i>0)I.push(a,a+1,b);if(i<m-1)I.push(a+1,b+1,b);}

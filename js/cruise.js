@@ -28,13 +28,16 @@ const clockStr=t=>{const m=((Math.floor(t)%1440)+1440)%1440;return String(Math.f
    their feet) or leaning on a rail; (x, y, z) is where their feet are, (fx, fz) the way they face (along x or z) */
 function bakePerson(gb,x,y,z,fx,fz,pose,r,crew,sh=0.45){
   const cc=Array.isArray(crew)?crew:null;  // (crew: true for a ship's crew, or [shirt, pants, hair] for a uniform)
-  const rx=-fz,rz=fx,shirt=cc?cc[0]:crew?0xf4f4f0:pick(SHIRTS,r),pants=cc?cc[1]:crew?0x1d2f5a:pick(PANTS,r),skin=pick(SKINS,r),hair=cc&&cc[2]?cc[2]:pick(HAIRS,r);
-  const b=(px,py,pz,w,h,d,col)=>gb.box(x+px*rx+pz*fx,y+py,z+px*rz+pz*fz,fx?d:w,h,fx?w:d,col);
-  const sit=pose==='sit',ty=sit?sh:0.82,lean=pose==='lean';
-  if(sit)for(const s of [-1,1]){b(s*0.16,sh-0.2,0.3,0.24,0.24,0.6,pants);b(s*0.16,0,0.56,0.22,sh-0.12,0.24,pants);}
-  else for(const s of [-1,1])b(s*0.16,0,0,0.24,0.82,0.26,pants);
-  b(0,ty,sit?-0.05:0,0.62,0.72,0.36,shirt);b(0,ty+0.74,sit?-0.05:0,0.42,0.42,0.42,skin);b(0,ty+1.14,sit?-0.02:0.03,0.46,0.12,0.46,hair);b(0,ty+0.8,sit?-0.23:-0.18,0.46,0.36,0.1,hair);
-  for(const s of [-1,1])lean?b(s*0.36,ty+0.5,0.3,0.18,0.18,0.62,shirt):b(s*0.41,ty-0.02,sit?0.05:0,0.18,0.72,0.2,shirt);}
+  const shirt=cc?cc[0]:crew?0xf4f4f0:pick(SHIRTS,r),pants=cc?cc[1]:crew?0x1d2f5a:pick(PANTS,r),skin=pick(SKINS,r),hair=cc&&cc[2]?cc[2]:pick(HAIRS,r);
+  // the shared rounded body (js/people.js), built facing -z and then turned to face (fx, fz) as it's copied in
+  const B=new GB(),sit=pose==='sit',dy=sit?sh-0.82:0,dz=sit?0.05:0,[hx,hy]=PP.hip,[sx,sy]=PP.sh;
+  ppTorso(B,shirt,dy,dz);ppHead(B,skin,dy,dz);ppHair(B,hair,dy,dz);
+  for(const s of [-1,1]){
+    if(sit){const kx=s*hx,ky=hy+dy,kz=dz-0.5;B.tube(kx,ky-0.02,kz,kx,ky,dz,0.1,0.12,pants,7,{top:false});  // the thigh, forward on the seat
+      B.tube(kx,0.1,kz-0.04,kx,ky,kz,0.085,0.1,pants,7);B.blob(kx,0,kz-0.1,0.17,0.13,0.3,PP.shoe,{seg:6,rings:3,dark:0.8});}  // the shin down, a shoe
+    else ppLeg(B,s*hx,hy,0,0,pants);
+    ppArm(B,s*sx,sy+dy,dz,pose==='lean'?1.35:sit?0.35:0,shirt,skin);}
+  gb.geo({attributes:{position:{array:B.p},normal:{array:B.n},color:{array:B.c}},index:{array:B.i}},x,y,z,Math.atan2(-fx,-fz));}
 
 /* building a terminal */
 function buildTerminal(T){

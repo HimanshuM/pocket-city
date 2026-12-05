@@ -1,18 +1,34 @@
 /* ---------- people ---------- */
+/* the body, shared by you (makePerson), the crowds (makeCrowd) and the still people (bakePerson in js/cruise.js):
+   rounded pieces standing on y 0, facing -z. The legs hang from the hips and the arms from the shoulders (PP: x out
+   from the middle, y), so they can swing; dy/dz move the torso and head (sitting). */
+const PP={hip:[0.14,0.84],sh:[0.355,1.47],shoe:0x2b2b2e},LIMB=0.84;
+function ppTorso(B,c,dy=0,dz=0){B.blob(0,0.66+dy,dz,0.42,0.3,0.27,c,{seg:8,rings:4,n:2.4});B.blob(0,0.73+dy,dz,0.6,0.88,0.34,c,{seg:9,rings:6,n:3});}
+function ppHead(B,c,dy=0,dz=0){
+  B.cyl(0,1.5+dy,dz,0.075,0.14,c,6,0.07,{top:false});B.blob(0,1.58+dy,dz,0.36,0.42,0.38,c,{seg:9,rings:5,n:2.3,dark:0.85});
+  B.blob(0,1.69+dy,dz-0.2,0.06,0.09,0.06,c,{seg:5,rings:3});  // nose
+  for(const sx of [-1,1])B.blob(sx*0.075,1.74+dy,dz-0.185,0.06,0.07,0.04,0x1a1a1a,{seg:5,rings:3,dark:1});}  // eyes
+function ppHair(B,c,dy=0,dz=0){B.blob(0,1.73+dy,dz+0.015,0.39,0.32,0.41,c,{seg:9,rings:5,n:2.3});B.blob(0,1.6+dy,dz+0.1,0.35,0.34,0.2,c,{seg:6,rings:4});}
+// a leg from the hip (x, y, z), swung forward by a (radians): the leg and a shoe
+function ppLeg(B,x,y,z,a,c){const dz=-Math.sin(a),dy=-Math.cos(a),L=LIMB-0.06;
+  B.tube(x+0,y+dy*L,z+dz*L,x,y,z,0.085,0.12,c,7,{top:false});B.blob(x,y+dy*LIMB-0.03,z+dz*LIMB-0.06,0.17,0.13,0.3,PP.shoe,{seg:6,rings:3,dark:0.8});}
+// an arm from the shoulder (x, y, z), swung forward by a: the shoulder, the sleeve and (with skin) the hand
+function ppArm(B,x,y,z,a,c,skin){const dz=-Math.sin(a),dy=-Math.cos(a),L=0.58;
+  B.blob(x,y-0.11,z,0.21,0.2,0.21,c,{seg:6,rings:3});B.tube(x,y+dy*L,z+dz*L,x,y,z,0.06,0.075,c,7,{top:false});if(skin!==undefined)ppHand(B,x,y,z,a,skin);}
+function ppHand(B,x,y,z,a,c){const dz=-Math.sin(a),dy=-Math.cos(a);B.blob(x,y+dy*0.66-0.08,z+dz*0.66,0.13,0.16,0.13,c,{seg:5,rings:3});}
 function makePerson(shirt,pants,skin,hair){
-  const g=new THREE.Group(),B=new GB();
-  B.box(0,0.82,0,0.62,0.72,0.36,shirt);B.box(0,1.56,0,0.42,0.42,0.42,skin);
-  B.box(0,1.96,0.03,0.46,0.12,0.46,hair);B.box(0,1.62,0.18,0.46,0.36,0.1,hair);
-  B.box(-0.1,1.74,-0.215,0.07,0.07,0.02,0x1a1a1a);B.box(0.1,1.74,-0.215,0.07,0.07,0.02,0x1a1a1a);
+  const g=new THREE.Group(),B=new GB();ppTorso(B,shirt);ppHead(B,skin);ppHair(B,hair);
   const body=new THREE.Mesh(B.build(),propMat);body.castShadow=true;g.add(body);
-  const limb=(col,w,h,x,y)=>{const L=new GB();L.box(0,-h,0,w,h,w*1.1,col);const m=new THREE.Mesh(L.build(),propMat);m.castShadow=true;m.position.set(x,y,0);g.add(m);return m;};
-  const m={g,legL:limb(pants,0.24,0.82,-0.16,0.82),legR:limb(pants,0.24,0.82,0.16,0.82),armL:limb(shirt,0.17,0.68,-0.41,1.52),armR:limb(shirt,0.17,0.68,0.41,1.52),phase:0};
+  const limb=(f,x,y)=>{const L=new GB();f(L);const m=new THREE.Mesh(L.build(),propMat);m.castShadow=true;m.position.set(x,y,0);g.add(m);return m;};
+  const [hx,hy]=PP.hip,[sx,sy]=PP.sh,leg=()=>limb(L=>ppLeg(L,0,0,0,0,pants),0,0),arm=()=>limb(L=>ppArm(L,0,0,0,0,shirt,skin),0,0);
+  const m={g,legL:leg(),legR:leg(),armL:arm(),armR:arm(),phase:0};
+  m.legL.position.set(-hx,hy,0);m.legR.position.set(hx,hy,0);m.armL.position.set(-sx,sy,0);m.armR.position.set(sx,sy,0);
   scene.add(g);return m;}
 function animPerson(m,speed,dt){m.phase+=dt*speed*2.4;const a=Math.min(1,speed/1.5)*0.65,s=Math.sin(m.phase)*a;
   m.legL.rotation.x=s;m.legR.rotation.x=-s;m.armL.rotation.x=-s*0.9;m.armR.rotation.x=s*0.9;}
 const peds=[],MAXP=72;
-/* the crowd is drawn with instancing: every pedestrian's torso, head, hair, legs and arms share one mesh per part,
-   so the whole crowd costs 5 draw calls instead of 5 per person. A pedestrian (makePed) is just a position,
+/* the crowd is drawn with instancing: every pedestrian's torso, head, hair, legs, arms and hands share one mesh per
+   part, so the whole crowd costs 6 draw calls instead of 6 per person. A pedestrian (makePed) is just a position,
    heading and limb angles; drawPeds() writes them into the instance slots every frame. (You, the player, still
    use the ordinary model from makePerson.) */
 // (its own material: three.js r128 won't switch a material shared with ordinary meshes over to instance colours)
@@ -21,12 +37,10 @@ function crowdPart(boxes,n){
   const B=new GB();boxes(B);const m=new THREE.InstancedMesh(B.build(),crowdMat,n);
   m.setColorAt(0,new THREE.Color());m.count=0;m.castShadow=true;m.frustumCulled=false;scene.add(m);return m;}
 // a crowd of up to n people: white parts are tinted per person by the instance colour; the eyes stay dark
+// (the shoes and eyes keep their own dark colour, tinted a little; the hands are a part of their own, in the skin colour)
 const makeCrowd=n=>({
-  torso:crowdPart(B=>B.box(0,0.82,0,0.62,0.72,0.36,0xffffff),n),
-  head:crowdPart(B=>{B.box(0,1.56,0,0.42,0.42,0.42,0xffffff);B.box(-0.1,1.74,-0.215,0.07,0.07,0.02,0x1a1a1a);B.box(0.1,1.74,-0.215,0.07,0.07,0.02,0x1a1a1a);},n),
-  hair:crowdPart(B=>{B.box(0,1.96,0.03,0.46,0.12,0.46,0xffffff);B.box(0,1.62,0.18,0.46,0.36,0.1,0xffffff);},n),
-  leg:crowdPart(B=>B.box(0,-0.82,0,0.24,0.82,0.264,0xffffff),n*2),
-  arm:crowdPart(B=>B.box(0,-0.68,0,0.17,0.68,0.187,0xffffff),n*2)});
+  torso:crowdPart(B=>ppTorso(B,0xffffff),n),head:crowdPart(B=>ppHead(B,0xffffff),n),hair:crowdPart(B=>ppHair(B,0xffffff),n),
+  leg:crowdPart(B=>ppLeg(B,0,0,0,0,0xffffff),n*2),arm:crowdPart(B=>ppArm(B,0,0,0,0,0xffffff),n*2),hand:crowdPart(B=>ppHand(B,0,0,0,0,0xffffff),n*2)});
 const CROWD=makeCrowd(MAXP);
 function makePed(shirt,pants,skin,hair){
   const limb=()=>({rotation:{x:0}}),C=h=>new THREE.Color(h);
@@ -37,15 +51,15 @@ function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS
 function drawPeds(){drawCrowd(CROWD,peds);}
 // write everyone in list (things with a .man) who's visible into crowd C's instances
 function drawCrowd(C,list){
-  let n=0,l=0;const {torso,head,hair,leg,arm}=C;
+  let n=0,l=0;const {torso,head,hair,leg,arm,hand}=C,[hx,hy]=PP.hip,[sx,sy]=PP.sh;
   for(const p of list){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;
     torso.setMatrixAt(n,M);torso.setColorAt(n,cs);head.setMatrixAt(n,M);head.setColorAt(n,ck);hair.setMatrixAt(n,M);hair.setColorAt(n,ch);n++;
     // limbs swing from the hip and shoulder: person matrix x joint position x rotation
     const limb=(o,x,y,a,col)=>{o.setMatrixAt(l,_pm.makeRotationX(a.rotation.x).setPosition(x,y,0).premultiply(M));o.setColorAt(l,col);};
-    limb(leg,-0.16,0.82,m.legL,cp);limb(arm,-0.41,1.52,m.armL,cs);l++;
-    limb(leg,0.16,0.82,m.legR,cp);limb(arm,0.41,1.52,m.armR,cs);l++;}
-  for(const o of [torso,head,hair])o.count=n;leg.count=arm.count=l;
-  for(const o of [torso,head,hair,leg,arm]){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}
+    limb(leg,-hx,hy,m.legL,cp);limb(arm,-sx,sy,m.armL,cs);limb(hand,-sx,sy,m.armL,ck);l++;
+    limb(leg,hx,hy,m.legR,cp);limb(arm,sx,sy,m.armR,cs);limb(hand,sx,sy,m.armR,ck);l++;}
+  for(const o of [torso,head,hair])o.count=n;leg.count=arm.count=hand.count=l;
+  for(const o of [torso,head,hair,leg,arm,hand]){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}
 }
 // (R: the loop's rectangle [x0, x1, z0, z1] where it isn't the usual ±32: the boulevard's blocks, js/boulevard.js)
 const pathAt=(s,R)=>{const side=Math.floor(s/64)%4,t=s%64-32;if(!R)return side===0?[t,-32]:side===1?[32,t]:side===2?[-t,32]:[-32,-t];
