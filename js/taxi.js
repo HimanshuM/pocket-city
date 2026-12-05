@@ -43,6 +43,7 @@ function taxiHops(C,node,d,goal){let n=[node[0]+d[0],node[1]+d[1]],dd=d,k=0;
 // the cab's turn at the next junction: along its route (false: no route, so it drives on like other traffic)
 function taxiChooseNext(c){
   const T=c.taxi;if(!T||!T.goal||c.link)return false;
+  if(T.job==='come'&&T.ph==='go')taxiPickSide(c);
   const J=[c.node[0]+c.d[0],c.node[1]+c.d[1]],nd=taxiRoute(T.city,J,c.d,T.goal);if(!nd)return false;
   c.nextLink=null;c.nd=nd;c.next=turnGeom(J,c.d,nd);c.next.link=null;return true;}
 // a spot along the street to stop at, near s0: clear of cars parked at the kerb and of bus stops (looked at once its
@@ -51,8 +52,25 @@ function taxiSpot(node,d,s0){
   const pt={x:0,z:0},cx=Math.floor((node[0]*CH+d[0]*40-d[1]*3)/CH),cz=Math.floor((node[1]*CH+d[1]*40+d[0]*3)/CH),parked=[];
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const ch=chunks.get((cx+i)+','+(cz+j));if(ch)parked.push(...ch.parked);}
   const ok=s=>{roadPt(node,d,s,TAXI_LO,pt);return !parked.some(o=>obbDist(pt.x,pt.z,o)<2.6)&&!busStopNear(pt.x,pt.z,16);};
-  for(let k=0;k<=40;k+=2)for(const s of [s0+k,s0-k])if(s>=10&&s<=50&&ok(s))return s;
-  return clamp(s0,10,50);}
+  for(let k=0;k<=40;k+=2)for(const s of [s0+k,s0-k])if(s>=10&&s<=TAXI_SMAX&&ok(s))return s;
+  return clamp(s0,10,TAXI_SMAX);}
+const TAXI_SMAX=54;  // (the furthest along a street a cab stops: clear of the zebra at the end)
+// the same spot on the street's other lane (the far side of the road from goal)
+function taxiOpposite(C,g){const node=[g.node[0]+g.d[0],g.node[1]+g.d[1]],d=[-g.d[0],-g.d[1]];
+  return taxiStreet(C,node,d)?{node,d,s:clamp(CH-12-g.s,10,TAXI_SMAX),far:true}:null;}
+// a cab coming to pick you up stops on whichever side of the street it gets to first: yours (goal), or the far side
+// (alt) if it's coming down that lane, rather than going round the block. Already in one of the lanes, it stops there
+// if it can (up to 12 m past the spot, if it's too close to stop in time).
+function taxiPickSide(c){
+  const T=c.taxi;if(!T.alt||c.link)return;let best=null,bc=Infinity;
+  for(const g of [T.goal,T.alt]){let cost=null;
+    if(c.mode==='road'&&c.node[0]===g.node[0]&&c.node[1]===g.node[1]&&c.d[0]===g.d[0]&&c.d[1]===g.d[1]){
+      const stop=c.s+c.v*c.v/4+2;  // (where it can stop: it brakes at about 2 m/s²)
+      if(stop<=g.s)cost=g.s-c.s;else if(stop<=Math.min(g.s+12,TAXI_SMAX)){g.s=stop;g.fixed=true;cost=g.s-c.s;}}
+    if(cost===null&&c.mode==='road'){const h=taxiHops(T.city,c.node,c.d,g);if(h!==null)cost=legLen(c)-c.s+12+h*CH+g.s;}
+    if(cost===null)continue;if(g.far)cost+=15;  // (you'd have to cross the road: only worth it if it saves a bit)
+    if(cost<bc){bc=cost;best=g;}}
+  if(best&&best!==T.goal){T.alt=T.goal;T.goal=best;}}
 // the nearest street lane of city C to (x, z), the lane on the side nearer the point: {node, d, s, x, z, dist}
 function taxiStreetNear(C,x,z){
   const bx=Math.floor(x/CH),bz=Math.floor(z/CH),pt={x:0,z:0};let best=null;
@@ -81,8 +99,8 @@ function hailTaxi(){
   let c=null,bd=R*CH-30;for(const o of traffic){if(!taxiFree(o,C))continue;const d=Math.hypot(o.obj.position.x-p.x,o.obj.position.z-p.z);if(d<bd&&d>15){bd=d;c=o;}}
   if(!c)c=taxiSpawn(C,p);
   if(!c){toast('No taxi free right now: try again in a moment');return;}
-  c.taxi={job:'come',ph:'go',city:C,goal,t:0};c.cruise=TAXI_V;
-  if(c.mode==='road'&&legLen(c)-c.s>18)chooseNext(c);  // (a new route from the next junction; mid-turn, it gets one in the next street)
+  c.taxi={job:'come',ph:'go',city:C,goal,alt:taxiOpposite(C,goal),t:0};c.cruise=TAXI_V;
+  taxiPickSide(c);if(c.mode==='road'&&legLen(c)-c.s>18)chooseNext(c);  // (a new route from the next junction; mid-turn, it gets one in the next street)
   TAXI.c=c;whistle();toast('Taxi on its way: wait by the street');}
 // a new cab on a city street 90..230 m away, out of sight round you
 function taxiSpawn(C,p){
@@ -118,7 +136,7 @@ function taxiDrive(c,dt,target){
       if(dd<0.5&&c.v<0.6){c.v=0;taxiArrive(c);return 0;}}}
   return target;}
 function taxiArrive(c){const T=c.taxi;T.from=null;
-  if(T.job==='come'){T.ph='wait';T.wt=0;carHorn(c.obj.position,c.T.pitch,false);toast('Your taxi is here: press E beside it to get in');}
+  if(T.job==='come'){T.ph='wait';T.wt=0;carHorn(c.obj.position,c.T.pitch,false);toast(T.goal.far?'Your taxi is here, across the street: press E beside it to get in':'Your taxi is here: press E beside it to get in');}
   else{T.ph='arrived';if(player.taxi&&player.taxi.c===c)toast('Here we are: '+T.name+(coarse?'. Tap Car to get out':'. Press E to get out'));}}
 // every frame: a called cab that waits too long or that you walk away from gives up
 function updateTaxi(dt){
