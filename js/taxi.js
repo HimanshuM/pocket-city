@@ -11,8 +11,8 @@
 // detour round a blocked junction just gets a new route) and stops at goal.s along the street goal.node -> d.
 CAR_TYPES.taxi={name:'Taxi',top:34,accel:12,steer:1,grip:1,hw:1,hl:2.25,wr:0.35,wx:0.95,wz:1.38,pitch:1,cam:0,build(B,L,col){
   CAR_TYPES.sedan.build(B,L,col);
-  for(const sx of [-1,1])for(let i=0;i<8;i++)B.box(sx*1.002,0.78,-1.75+i*0.5,0.01,0.14,0.25,i%2?0x16181c:0xf4f4f0);  // the chequered stripe
-  B.box(0,1.74,0.25,0.5,0.06,0.32,0x16181c);L.box(0,1.8,0.25,0.62,0.2,0.3,0xffe58a);}};  // the TAXI light on the roof (lit at night)
+  for(const sx of [-1,1])for(let i=0;i<8;i++)B.box(sx*1.0,0.56,-1.75+i*0.5,0.02,0.14,0.25,i%2?0x16181c:0xf4f4f0);  // the chequered stripe
+  B.box(0,1.63,0.4,0.5,0.06,0.32,0x16181c);L.box(0,1.69,0.4,0.62,0.2,0.3,0xffe58a);}};  // the TAXI light on the roof (lit at night)
 const TAXI_COL=0xf2c12e,TAXI_V=11,TAXI_LO=-1.5;  // colour, cruising speed on a job (m/s), how far toward the kerb it pulls in
 const TAXI_CITY=c=>c&&!c.town&&!c.estate?c:null;  // (cities only: no taxis in the towns)
 const TAXI={c:null,pick:null};  // the cab you've called or are in; the destination chosen on the map but not confirmed yet

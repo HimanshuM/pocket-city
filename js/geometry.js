@@ -99,6 +99,29 @@ class GB{
       for(const [p,q] of [[0,1],[1,2]]){I.push(a+p,b+q,b+p,a+p,a+q,b+q);I.push(top+a+p,top+b+p,top+b+q,top+a+p,top+b+q,top+a+q);}}
     this._emit(V,I,col);
   }
+  /* a smooth body lofted along z through cross-sections [z, yBottom, yTop, halfWidth, tumble?] (z rising; a car's
+     nose is its first section). Each section is a rounded rectangle (a superellipse: o.nT how square its top half is,
+     o.nB its bottom half; higher = squarer), narrowing toward the top by tumble (o.tumble if the section has none: 1
+     = straight sides, 0.8 = the top 80% as wide). The two ends are closed flat (make the end sections small for a
+     rounded nose). o.seg: points round a section (16), o.x: its middle across, o.dark: shade of its bottom half */
+  loft(secs,col,o={}){
+    const N=o.seg||16,nT=o.nT||4,nB=o.nB||8,X=o.x||0,dk=o.dark??0.85,V=[],I=[],K=secs.length;
+    const pw=(v,n)=>Math.sign(v)*Math.pow(Math.abs(v),2/n);
+    for(const [z,y0,y1,w,t=o.tumble??1] of secs){const yc=(y0+y1)/2,h=(y1-y0)/2;
+      for(let i=0;i<N;i++){const a=i/N*Math.PI*2,c=Math.cos(a),s=Math.sin(a),up=s>0;
+        V.push(X+w*pw(c,up?nT:nB)*(up?1-(1-t)*s:1),yc+h*pw(s,up?nT:nB),z,0,0,0,up?1:dk+(1-dk)*(1+s));}}
+    // round each section; then the ends: a fan from the middle (its own vertices, so the edge stays crisp)
+    for(let k=0;k<K-1;k++)for(let i=0;i<N;i++){const a=k*N+i,b=k*N+(i+1)%N;I.push(a,b,b+N,a,b+N,a+N);}
+    for(const [k,f] of [[0,-1],[K-1,1]]){const b=V.length/7,[z,y0,y1]=secs[k];
+      V.push(X,(y0+y1)/2,z,0,0,0,1);for(let i=0;i<N;i++){const q=(k*N+i)*7;V.push(V[q],V[q+1],V[q+2],0,0,0,V[q+6]);}
+      for(let i=0;i<N;i++){const p=b+1+i,q=b+1+(i+1)%N;f>0?I.push(b,p,q):I.push(b,q,p);}}
+    // smooth normals: each vertex gets the sum of the faces round it (the ends' vertices are separate, so flat)
+    for(let t=0;t<I.length;t+=3){const [a,b,c]=[I[t]*7,I[t+1]*7,I[t+2]*7];
+      const ux=V[b]-V[a],uy=V[b+1]-V[a+1],uz=V[b+2]-V[a+2],vx=V[c]-V[a],vy=V[c+1]-V[a+1],vz=V[c+2]-V[a+2];
+      const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;for(const q of [a,b,c]){V[q+3]+=nx;V[q+4]+=ny;V[q+5]+=nz;}}
+    for(let q=0;q<V.length;q+=7){const l=Math.hypot(V[q+3],V[q+4],V[q+5])||1;V[q+3]/=l;V[q+4]/=l;V[q+5]/=l;}
+    this._emit(V,I,col);
+  }
   build(){const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));

@@ -8,7 +8,7 @@
 // across it, v toward the street it faces.
 const ELOT=30,EWALL=27,EPAVE=0xd9d2c3,ESTONE=0xd8cdb6,ESTONE2=0xc4b79c,ELAWN=0x67a84c,EGRAVEL=0xd7ccb4,EWATER=0x3fb0d8,ECOL=0xf6f3ec;
 const LUX_COLS=[0x15171c,0xf4f4f2,0xa9b0b8,0xb3121b,0x1d3557,0x2b4b3a,0xc9a45c,0x5a5f66];
-const ESTATE_MIX=['sports','sports','sports','sedan','sedan','hatch'];
+const ESTATE_MIX=['sports','sports','sports','roadster','roadster','suv','suv','sedan','sedan','wagon'];
 function estateAt(cx,cz){const C=cityAt(cx,cz);return !!(C&&C.estate)&&isLand(cx,cz);}
 const luxCar=r=>makeCar(pick(LUX_COLS,r),pick(ESTATE_MIX,r));
 // a plot's frame: its middle (px, pz) in block coordinates, facing (fx, fz), one of the four ways
