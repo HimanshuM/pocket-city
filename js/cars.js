@@ -22,7 +22,7 @@ const carShell=(B,secs,col,o,xo)=>{const O={nT:4,nB:10,tumble:0.9,...o};(B._loft
 // for no rear window (the van's box covers it), roofSlab: false for no roof; belt: the glass's bottom edge (else just
 // under the body's top, from the body's own sections: carBody keeps them on B._body), wb: its half width there
 // (else just inside the body at that height)
-const v3={sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add:(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],
+const v3={sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],add:(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],
   cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm:a=>{const l=Math.hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l];}};
 // a flat face through 3 or 4 points, wound to face `out`
 function facet(B,P,col,out){let n=v3.norm(v3.cross(v3.sub(P[1],P[0]),v3.sub(P[2],P[0])));
@@ -53,16 +53,28 @@ function carGlass(B,col,g){const {zf,zr,rf,rr,yr,wr}=g,pc=g.pillar??g.roof??col,
     const b=[[-wr-o,y0,rf-o],[wr+o,y0,rf-o],[wr+o,y0,rr+o],[-wr-o,y0,rr+o]],t=[[-wr+i,y1,rf+i*1.4],[wr-i,y1,rf+i*1.4],[wr-i,y1,rr-i*1.4],[-wr+i,y1,rr-i*1.4]];
     facet(B,t,rc,[0,1,0]);for(let k=0;k<4;k++){const m=(k+1)%4,cx=(b[k][0]+b[m][0])/2,cz=(b[k][2]+b[m][2])/2-zm;facet(B,[b[k],b[m],t[m],t[k]],rc,v3.norm([cx,0.5,cz]));}}
   if(B.lo)return;
-  // the pillars: A along the windscreen's sides, C along the rear window's (wider), B and D up the side windows
+  // the pillars, flat panels lying on the glass so they end exactly at the belt and under the roof: A and C fold round
+  // the corner where two panes meet (a strip on each pane, the fold pushed out a little so it catches the light), B
+  // and D are strips up the side windows with a soft ridge down their middle. Points on a pane by its own measures:
+  // t 0..1 from the belt up to the roof's edge; on a side window by z, on the windscreen or rear window by the distance
+  // in from its side edge
+  const yt=t=>yb+(yr-yb)*t,wt=t=>wb+(wr-wb)*t,za=t=>zf+(rf-zf)*t,zc=t=>zr+(rr-zr)*t;
+  const SD=(sx,z,t,o=0.004)=>v3.add([sx*wt(t),yt(t),z],side(sx),o),END=(z0,z1,n)=>(sx,d,t,o=0.004)=>v3.add([sx*(wt(t)-d),yt(t),z0+(z1-z0)*t],n,o);
+  const WS=END(zf,rf,nW),RS=END(zr,rr,nR);
+  const fold=(sx,pane,pn,ze,dp,ds)=>{const sn=side(sx),bis=v3.norm(v3.add(sn,pn)),ds_=ze===za?ds:-ds,C=t=>v3.add([sx*wt(t),yt(t),ze(t)],bis,0.018);
+    facet(B,[pane(sx,dp,0),C(0),C(1),pane(sx,dp,1)],pc,pn);facet(B,[C(0),SD(sx,ze(0)+ds_,0),SD(sx,ze(1)+ds_,1),C(1)],pc,sn);
+    const down=v3.norm(v3.sub(C(0),C(1)));for(const t of [0,1])facet(B,[pane(sx,dp,t),C(t),SD(sx,ze(t)+ds_,t)],pc,t?v3.mul(down,-1):down);};
   for(const sx of [-1,1]){const sn=side(sx);
-    carBar(B,F(sx),TF(sx),v3.norm(v3.add(sn,nW)),0.1,0.05,pc);
-    if(g.rear!==false)carBar(B,R(sx),TR(sx),v3.norm(v3.add(sn,nR)),g.cw||0.17,0.05,pc);
-    for(const z of [g.bz,g.dz])if(z!=null){const zt=rf+(rr-rf)*(z-zf)/(zr-zf);carBar(B,P(sx,yb,z,wb),P(sx,yr,z+(zt-z)*0.25,wr),sn,0.1,0.05,pc);}
-    carBar(B,F(sx),R(sx),sn,0.045,0.03,TRIM);  // (the black rubber along the bottom of the side windows)
+    fold(sx,WS,nW,za,0.075,0.06);
+    if(g.rear!==false)fold(sx,RS,nR,zc,(g.cw||0.17)*0.55,g.sail?0.03:(g.cw||0.17)*0.45);
+    for(const z of [g.bz,g.dz])if(z!=null){const z1=z+(rf+(rr-rf)*(z-zf)/(zr-zf)-z)*0.25,zm=t=>z+(z1-z)*t,h=0.05;
+      for(const e of [-1,1])facet(B,[SD(sx,zm(0)+e*h,0),SD(sx,zm(0),0,0.016),SD(sx,zm(1),1,0.016),SD(sx,zm(1)+e*h,1)],pc,sn);}
+    // the black rubber along the bottom of the side windows
+    const tr=0.04/(yr-yb);facet(B,[SD(sx,zf,0,0.006),SD(sx,zr,0,0.006),SD(sx,zc(tr),tr,0.006),SD(sx,za(tr),tr,0.006)],TRIM,sn);
     // a saloon's C pillar: bodywork filling the back of the side glass (g.sail: [z on the belt where it starts, how far
     // in front of the roof's back edge its top is]), the window's rubber along its front edge
-    if(g.sail){const [cz,ct]=g.sail,on=(y,z,w)=>v3.add(P(sx,y,z,w),sn,0.008),a=on(yb,cz,wb),b=on(yr,rr-ct,wr);
-      facet(B,[a,on(yb,zr,wb),on(yr,rr,wr),b],pc,sn);carBar(B,a,b,sn,0.035,0.03,TRIM);}}
+    if(g.sail){const [cz,ct]=g.sail;facet(B,[SD(sx,cz,0,0.008),SD(sx,zr,0,0.008),SD(sx,rr,1,0.008),SD(sx,rr-ct,1,0.008)],pc,sn);
+      facet(B,[SD(sx,cz-0.035,0,0.01),SD(sx,cz,0,0.01),SD(sx,rr-ct,1,0.01),SD(sx,rr-ct-0.035,1,0.01)],TRIM,sn);}}
   // wipers resting at the bottom of the windscreen
   const ws=(a,t)=>v3.add(v3.add(v3.add(F(-1),v3.sub(F(1),F(-1)),a),v3.sub(v3.add(TF(-1),v3.sub(TF(1),TF(-1)),a),v3.add(F(-1),v3.sub(F(1),F(-1)),a)),t),nW,0.012);
   for(const a of [0.08,0.52])carBar(B,ws(a,0.05),ws(a+0.38,0.16),nW,0.022,0.02,TRIM);}

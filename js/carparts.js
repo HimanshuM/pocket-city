@@ -123,11 +123,11 @@ function carParts(B,L,col,T,p){if(B.lo)return;if(B.open)carCabin(B,col,T);
   if(p.fuel!==false){const zc=p.fuelZ??(T.wz+0.04),yc=yb-0.13,R=0.06,ring=[];for(let i=0;i<=12;i++){const a=i/12*Math.PI*2;ring.push([zc+R*Math.cos(a),yc+R*Math.sin(a)]);}
     sideSeam(B,1,ring,seamCol,0.012);}
   // the bonnet: a line across at the cowl and the nose, joined along the shoulders
-  if(p.bonnet){const [z0,z1]=p.bonnet,xe=z=>secAt(B,z)[2]*0.82;
+  if(p.bonnet){const [z0,z1]=p.bonnet,xe=z=>secAt(B,z)[2]*0.74;
     topSeam(B,[[-xe(z1),z1],[xe(z1),z1]],seamCol);topSeam(B,[[-xe(z0),z0],[xe(z0),z0]],seamCol);
     for(const sx of [-1,1]){const pts=[];for(let i=0;i<=8;i++){const z=z0+(z1-z0)*i/8;pts.push([sx*xe(z),z]);}topSeam(B,pts,seamCol);}}
   // a boot lid the same way
-  if(p.boot){const [z0,z1]=p.boot,xe=z=>secAt(B,z)[2]*0.8;topSeam(B,[[-xe(z0),z0],[xe(z0),z0]],seamCol);topSeam(B,[[-xe(z1),z1],[xe(z1),z1]],seamCol);
+  if(p.boot){const [z0,z1]=p.boot,xe=z=>secAt(B,z)[2]*0.74;topSeam(B,[[-xe(z0),z0],[xe(z0),z0]],seamCol);topSeam(B,[[-xe(z1),z1],[xe(z1),z1]],seamCol);
     for(const sx of [-1,1]){const pts=[];for(let i=0;i<=6;i++){const z=z0+(z1-z0)*i/6;pts.push([sx*xe(z),z]);}topSeam(B,pts,seamCol);}}
   // a tailgate's outline on the back (p.gate: [half width, bottom y, top y]; true: from the last section)
   if(p.gate){const [y0,y1,w]=secAt(B,tail),g=p.gate===true?[w*0.8,(p.pr?p.pr[1]+0.1:y0+0.15),y1-0.04]:p.gate;
