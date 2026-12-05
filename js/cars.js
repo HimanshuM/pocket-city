@@ -3,39 +3,57 @@ const traffic=[],freeCars=[];  // (how many traffic cars: OPT.traffic, the 'Traf
 /* car types. Models face -z, y is the bottom of each box. hw/hl = half width/length (collisions), wr = wheel
    radius, wx/wz = wheel positions, top = top speed in m/s (x 3.6 = km/h), accel/steer/grip = handling,
    pitch = engine sound, cam = extra camera distance; hy/ty: the head and tail lights' height (halos, js/nightlights.js).
-   Bodies are lofted (GB.loft: rounded cross-sections along the car, nose first), with a glass cabin and a roof in
-   the body colour over it (carCabin). */
+   Bodies are lofted (GB.loft: rounded cross-sections along the car, nose first), with flat glass panels, pillars and a roof in
+   the body colour (carGlass). */
 const GLASS=0x26303c,BUMP=0x34373e,HEAD=0xfff1c8,TAIL=0xff3030,CHROME=0xb8bdc4,TRIM=0x1c1e22;
 function carLights(L,hl,yf,yr,w,hr=0.16){for(const sx of [-1,1]){L.box(sx*w,yf,-hl+0.03,0.42,0.16,0.06,HEAD);L.box(sx*w,yr,hl-0.03,0.42,hr,0.06,TAIL);}}
 // the body: sections [z, yBottom, yTop, halfWidth] from the nose back
 // (B.lo: the low-detail model baked into scenery: fewer sides, no mirrors: bakeCar)
-const carBody=(B,secs,col,o)=>B.loft(secs,col,{nT:4,nB:10,tumble:0.9,...o,...(B.lo?{seg:6}:{})});
-// the cabin: glass through the sections, and a roof in the body colour over its top from z0 to z1 (sections there;
-// o.rd: how far down the glass the roof comes)
-function carCabin(B,secs,col,z0,z1,o={}){
-  // (the glass is square-ish (nT at least 6) and narrows in a straight line with height (lt), so the side windows
-  // are flat and lean in, the top is flat, and the corner between them is crisp: pillars on it run straight)
-  const nT=Math.max(o.nT||0,6),t0=o.tumble??0.76,seg=B.lo?6:o.seg||16;B.loft(secs,GLASS,{nT,nB:12,tumble:t0,seg,dark:1,lt:1});
-  if(z0===undefined)return;const roof=[];
-  for(const [z,y0,y1,w,t=t0] of secs){if(z<z0-1e-6||z>z1+1e-6)continue;
-    const yc=(y0+y1)/2,h=(y1-y0)/2,y=y1-(o.rd||0.09),f=(y-yc)/h,sv=Math.pow(f,nT/2),c=Math.sqrt(Math.max(0,1-sv*sv));
-    roof.push([z,y-0.02,y1+0.035,w*Math.pow(c,2/nT)*(1-(1-t)*f)+0.035]);}
-  B.loft(roof,o.roof??col,{nT:o.rn||2.4,nB:12,tumble:0.95,seg});  // (o.roof: a different roof colour, o.rn: how square it is)
+const carBody=(B,secs,col,o)=>{const O={nT:4,nB:10,tumble:0.9,...o};B._body={secs,nT:O.nT,t:O.tumble};B.loft(secs,col,{...O,...(B.lo?{seg:6}:{})});};  // (B._body: for carGlass)
+// the glasshouse (carGlass): flat glass panels like a real car's, each its own face so each catches the light its
+// own way: the windscreen, a side window each side (split by the B pillar, and a D pillar on an estate), the rear
+// window; a roof slab on top, and pillars as straight bars along the edges where two panels meet. g: zf/zr where the
+// glass leaves the body at the front and back, rf/rr where the roof starts and ends, yr/wr the roof's height and
+// half width, bz/dz the B and D pillars (none: a coupe), cw the C pillars' width, roof/pillar colours, rear: false
+// for no rear window (the van's box covers it), roofSlab: false for no roof; belt: the glass's bottom edge (else just
+// under the body's top, from the body's own sections: carBody keeps them on B._body), wb: its half width there
+// (else just inside the body at that height)
+const v3={sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add:(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm:a=>{const l=Math.hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l];}};
+// a flat face through 3 or 4 points, wound to face `out`
+function facet(B,P,col,out){let n=v3.norm(v3.cross(v3.sub(P[1],P[0]),v3.sub(P[2],P[0])));
+  if(n[0]*out[0]+n[1]*out[1]+n[2]*out[2]<0){P=[...P].reverse();n=[-n[0],-n[1],-n[2]];}
+  const V=[];for(const q of P)V.push(q[0],q[1],q[2],n[0],n[1],n[2],1);B._emit(V,P.length===4?[0,1,2,0,2,3]:[0,1,2],col);}
+// a straight bar from a to b lying on a surface facing n: w wide, d deep (half in, half out of the surface)
+function carBar(B,a,b,n,w,d,col){const u=v3.norm(v3.cross(v3.sub(b,a),n)),c=(p,su,sn)=>v3.add(v3.add(p,u,su*w/2),n,sn*d/2);
+  const q=[[1,1],[-1,1],[-1,-1],[1,-1]],dir=v3.norm(v3.sub(b,a));
+  for(let i=0;i<4;i++){const [u0,n0]=q[i],[u1,n1]=q[(i+1)%4];facet(B,[c(a,u0,n0),c(b,u0,n0),c(b,u1,n1),c(a,u1,n1)],col,v3.add(v3.add([0,0,0],u,(u0+u1)/2),n,(n0+n1)/2));}
+  facet(B,q.map(([su,sn])=>c(a,su,sn)),col,[-dir[0],-dir[1],-dir[2]]);facet(B,q.map(([su,sn])=>c(b,su,sn)),col,dir);}
+// the body's section at z (interpolated), and its half width at height y there (0 above its top)
+function bodySec(B,z){const S=B._body&&B._body.secs;if(!S)return null;
+  for(let k=0;k<S.length-1;k++){const A=S[k],C=S[k+1];if(z>=A[0]&&z<=C[0]){const f=(z-A[0])/(C[0]-A[0]||1);return A.slice(0,4).map((v,i)=>v+(C[i]-v)*f);}}return null;}
+function bodyW(B,z,y){const S=bodySec(B,z);if(!S)return 0;const {nT,t}=B._body,[,y0,y1,w]=S,yc=(y0+y1)/2,h=(y1-y0)/2,f=(y-yc)/h;
+  if(f>=1)return 0;if(f<=0)return w;const s=Math.pow(f,nT/2),c=Math.sqrt(1-s*s);return w*Math.pow(c,2/nT)*(1-(1-t)*s);}
+function carGlass(B,col,g){const {zf,zr,rf,rr,yr,wr}=g,pc=g.pillar??g.roof??col,rc=g.roof??col,N=8,zs=[];
+  for(let i=0;i<=N;i++)zs.push(zf+(zr-zf)*i/N);
+  const yb=g.belt??Math.min(...zs.map(z=>{const S=bodySec(B,z);return S?S[2]:yr;}))-0.05;
+  const wb=g.wb??Math.min(...zs.map(z=>bodyW(B,z,yb)||1e9))-0.02;
+  const P=(sx,y,z,w)=>[sx*w,y,z],F=sx=>P(sx,yb,zf,wb),R=sx=>P(sx,yb,zr,wb),TF=sx=>P(sx,yr,rf,wr),TR=sx=>P(sx,yr,rr,wr);
+  const face=(a,b,c,want)=>{const n=v3.norm(v3.cross(v3.sub(b,a),v3.sub(c,a)));return n[0]*want[0]+n[1]*want[1]+n[2]*want[2]<0?n.map(v=>-v):n;};
+  const nW=face(F(-1),F(1),TF(-1),[0,0,-1]),nR=face(R(-1),R(1),TR(-1),[0,0,1]),side=sx=>face(F(sx),R(sx),TF(sx),[sx,0,0]);
+  // the glass
+  facet(B,[F(-1),F(1),TF(1),TF(-1)],GLASS,nW);if(g.rear!==false)facet(B,[R(-1),R(1),TR(1),TR(-1)],GLASS,nR);
+  for(const sx of [-1,1])facet(B,[F(sx),R(sx),TR(sx),TF(sx)],GLASS,side(sx));
+  // the roof: a slab a little bigger than the glass's top, its top edges bevelled
+  if(g.roofSlab!==false){const o=0.035,i=0.07,y0=yr-0.03,y1=yr+0.055,zm=(rf+rr)/2;
+    const b=[[-wr-o,y0,rf-o],[wr+o,y0,rf-o],[wr+o,y0,rr+o],[-wr-o,y0,rr+o]],t=[[-wr+i,y1,rf+i*1.4],[wr-i,y1,rf+i*1.4],[wr-i,y1,rr-i*1.4],[-wr+i,y1,rr-i*1.4]];
+    facet(B,t,rc,[0,1,0]);for(let k=0;k<4;k++){const m=(k+1)%4,cx=(b[k][0]+b[m][0])/2,cz=(b[k][2]+b[m][2])/2-zm;facet(B,[b[k],b[m],t[m],t[k]],rc,v3.norm([cx,0.5,cz]));}}
   if(B.lo)return;
-  // pillars in the body colour, so the glass reads as a windscreen, side windows and a rear window instead of one
-  // bubble: an A pillar along each of the glass's corners from its front up into the roof, a C pillar from the roof
-  // down to its back, a B pillar up each side between them (o.bz: where). They run along the loft's own edges
-  // (the same superellipse at the same angle), so they sit right on the glass.
-  const pc=o.pillar??o.roof??col,pw=(v,n)=>Math.sign(v)*Math.pow(Math.abs(v),2/n),aC=Math.round(seg*45/360)/seg*Math.PI*2;
-  const at=(S,a,sx)=>{const [z,y0,y1,w,t=t0]=S,yc=(y0+y1)/2,h=(y1-y0)/2,c=Math.cos(a),si=Math.sin(a),n=si>0?nT:12;return [sx*w*pw(c,n)*(si>0?1-(1-t)*pw(si,n):1),yc+h*pw(si,n),z];};
-  const chain=(pts,r)=>{for(let i=0;i<pts.length-1;i++)B.tube(...pts[i],...pts[i+1],r,r,pc,5);};
-  const lerpS=z=>{for(let k=0;k<secs.length-1;k++){const A=secs[k],C=secs[k+1];if(z>=A[0]&&z<=C[0]){const f=(z-A[0])/(C[0]-A[0]);return A.map((v,i)=>v+((C[i]??t0)-v)*f);}}return null;};
-  const bz=o.bz??(z0+z1)/2,BS=lerpS(bz);
-  for(const sx of [-1,1]){
-    chain(secs.filter(S=>S[0]<=z0+1e-6).map(S=>at(S,aC,sx)),0.06);
-    chain(secs.filter(S=>S[0]>=z1-1e-6).map(S=>at(S,aC,sx)),0.09);}
-  // (the B pillar: a flat band round the glass, a little bigger than it; its top is under the roof anyway)
-  if(BS){const [,y0,y1,w,t=t0]=BS;B.loft([[bz-0.07,y0,y1+0.012,w+0.014,t],[bz+0.07,y0,y1+0.012,w+0.014,t]],pc,{nT,nB:12,tumble:t,seg});}}
+  // the pillars: A along the windscreen's sides, C along the rear window's (wider), B and D up the side windows
+  for(const sx of [-1,1]){const sn=side(sx);
+    carBar(B,F(sx),TF(sx),v3.norm(v3.add(sn,nW)),0.1,0.05,pc);
+    if(g.rear!==false)carBar(B,R(sx),TR(sx),v3.norm(v3.add(sn,nR)),g.cw||0.17,0.05,pc);
+    for(const z of [g.bz,g.dz])if(z!=null){const zt=rf+(rr-rf)*(z-zf)/(zr-zf);carBar(B,P(sx,yb,z,wb),P(sx,yr,z+(zt-z)*0.25,wr),sn,0.1,0.05,pc);}}}
 // head and tail lamps: flattened blobs on the glow mesh, a pair each end (x: their middle either side; o.noHead:
 // the type draws its own headlamps)
 function carLamps(L,zf,zr,yf,yr,x,o={}){const hf=o.hf||0.13,hr=o.hr||0.15,wf=o.wf||0.4,wr=o.wr||0.42;
@@ -51,17 +69,17 @@ function carDetails(B,col,o){const {mw,my,mz,gz,gy,gw,gh=0.16,sl}=o;if(B.lo)retu
 const CAR_TYPES={
   sedan:{name:'Sedan',top:34,accel:12,steer:1,grip:1,hw:1,hl:2.25,wr:0.35,wx:0.95,wz:1.38,pitch:1,cam:0,hy:0.68,ty:0.8,build(B,L,col){
     carBody(B,[[-2.27,0.36,0.68,0.8],[-2.16,0.27,0.79,0.95],[-1.8,0.22,0.87,1],[-1,0.22,0.93,1],[0.2,0.22,0.97,1],[1.4,0.22,0.99,1],[1.98,0.24,0.99,0.98],[2.2,0.31,0.95,0.92],[2.28,0.42,0.89,0.78]],col);
-    carCabin(B,[[-1.1,0.85,0.9,0.86],[-0.55,0.85,1.5,0.87],[-0.05,0.85,1.62,0.87],[0.85,0.85,1.62,0.87],[1.35,0.85,1.4,0.86],[1.8,0.85,0.97,0.84]],col,-0.55,1.35);
+    carGlass(B,col,{zf:-1.1,zr:1.8,rf:-0.4,rr:1.15,yr:1.58,wr:0.7,bz:0.42});
     carBumper(B,-2.24,0.36,0.98);carBumper(B,2.25,0.4,0.98);carLamps(L,-2.18,2.21,0.6,0.73,0.62);
     carDetails(B,col,{mw:0.86,my:1,mz:-0.75,gz:-2.24,gy:0.5,gw:0.7,sl:[0.99,0.2,2.4]});}},
   hatch:{name:'Hatchback',top:29.2,accel:11,steer:1.15,grip:1,hw:0.93,hl:1.9,wr:0.32,wx:0.86,wz:1.15,pitch:1.12,cam:-0.5,hy:0.66,ty:0.92,build(B,L,col){
     carBody(B,[[-1.92,0.36,0.68,0.74],[-1.8,0.26,0.8,0.88],[-1.4,0.21,0.88,0.93],[-0.6,0.21,0.95,0.93],[0.6,0.21,0.99,0.93],[1.55,0.22,1.01,0.93],[1.83,0.28,1.0,0.89],[1.93,0.4,0.95,0.78]],col);
-    carCabin(B,[[-0.95,0.86,0.9,0.81],[-0.4,0.86,1.5,0.82],[0.1,0.86,1.6,0.82],[1.2,0.86,1.58,0.82],[1.68,0.86,1.45,0.81],[1.86,0.86,1.02,0.78]],col,-0.4,1.68);
+    carGlass(B,col,{zf:-0.95,zr:1.86,rf:-0.25,rr:1.6,yr:1.56,wr:0.68,bz:0.6,cw:0.24});
     carBumper(B,-1.88,0.36,0.9);carBumper(B,1.89,0.38,0.9);carLamps(L,-1.83,1.88,0.6,0.86,0.58,{hr:0.26,wr:0.22,xr:0.72});
     carDetails(B,col,{mw:0.8,my:1,mz:-0.62,gz:-1.89,gy:0.5,gw:0.6,sl:[0.92,0.05,1.9]});}},
   sports:{name:'Sports',top:41,accel:17,steer:1.1,grip:1.25,hw:0.98,hl:2.2,wr:0.34,wx:0.97,wz:1.42,pitch:1.2,cam:0,hy:0.55,ty:0.68,build(B,L,col){
     carBody(B,[[-2.22,0.3,0.52,0.82],[-2.08,0.22,0.6,0.95],[-1.6,0.2,0.68,0.98],[-0.7,0.2,0.74,0.98],[0.5,0.2,0.82,1],[1.45,0.2,0.86,1],[2.0,0.22,0.86,0.97],[2.2,0.28,0.82,0.9],[2.24,0.36,0.76,0.78]],col,{tumble:0.85});
-    carCabin(B,[[-0.85,0.7,0.74,0.82],[-0.25,0.7,1.1,0.82],[0.3,0.7,1.2,0.81],[0.95,0.7,1.14,0.8],[1.65,0.7,0.87,0.82]],col,-0.25,0.95,{tumble:0.7});
+    carGlass(B,col,{zf:-0.85,zr:1.65,rf:-0.15,rr:0.75,yr:1.16,wr:0.64});
     for(const sx of [-1,1])B.loft([[-2.04,0.58,0.62,0.06],[-1.9,0.6,0.67,0.07],[-0.82,0.66,0.775,0.07]],0xf4f4f0,{x:sx*0.14,seg:8});  // bonnet stripes
     for(const sx of [-1,1])B.box(sx*0.6,0.82,1.95,0.08,0.2,0.1,BUMP);B.box(0,1.0,1.98,1.86,0.06,0.42,col);  // spoiler
     B.box(0,0.24,-2.18,1.4,0.14,0.08,TRIM);carBumper(B,2.21,0.32,0.94,BUMP,0.08);carLamps(L,-2.12,2.2,0.5,0.64,0.66,{hf:0.09,wf:0.48,hr:0.1,wr:0.5});
@@ -69,19 +87,19 @@ const CAR_TYPES={
   van:{name:'Van',top:26.4,accel:7.5,steer:0.85,grip:0.85,hw:1.03,hl:2.5,wr:0.38,wx:0.97,wz:1.75,pitch:0.8,cam:1.5,hy:0.85,ty:1.1,build(B,L,col){
     carBody(B,[[-2.52,0.4,0.88,0.92],[-2.4,0.3,1.06,1.02],[-1.9,0.28,1.15,1.03],[2.35,0.28,1.15,1.03],[2.52,0.34,1.12,0.98]],col,{nT:6});
     B.loft([[-1.55,1.05,1.15,0.98],[-1.15,1.05,2.27,1],[2.38,1.05,2.3,1.0],[2.52,1.05,2.26,0.97]],col,{nT:6,nB:12,tumble:0.95});  // the box
-    carCabin(B,[[-2.38,1.0,1.08,0.98],[-1.95,1.0,1.75,0.98],[-1.5,1.0,2.12,0.98]],col,undefined,undefined,{nT:5,tumble:0.95});
+    carGlass(B,col,{zf:-2.38,zr:-1.5,rf:-1.6,rr:-1.5,yr:2.12,wr:0.92,rear:false,roofSlab:false});
     for(const sx of [-1,1])B.box(sx*1.0,1.4,-1.25,0.04,0.62,0.6,GLASS);B.box(0,1.45,2.535,1.6,0.6,0.03,GLASS);  // cab side windows, back windows
     carBumper(B,-2.5,0.38,1.02);carBumper(B,2.52,0.38,1.02);carLamps(L,-2.42,2.5,0.78,1.0,0.72,{hf:0.16,hr:0.42,wr:0.22,xr:0.88});
     carDetails(B,col,{mw:1.0,my:1.5,mz:-1.6,gz:-2.5,gy:0.62,gw:0.9,gh:0.22,sl:[1.03,0.1,3]});}},
   pickup:{name:'Pickup',top:30.5,accel:9,steer:0.9,grip:0.95,hw:1.03,hl:2.5,wr:0.38,wx:0.98,wz:1.7,pitch:0.85,cam:1,hy:0.85,ty:0.95,build(B,L,col){
     carBody(B,[[-2.52,0.42,0.9,0.92],[-2.4,0.32,1.06,1.02],[-1.9,0.3,1.13,1.03],[-0.15,0.3,1.16,1.03],[0.05,0.3,1.16,1.03]],col,{nT:6});
-    carCabin(B,[[-1.6,1.08,1.12,0.97],[-1.1,1.08,1.88,0.97],[-0.6,1.08,1.98,0.97],[-0.08,1.08,1.96,0.97],[0.05,1.08,1.78,0.96]],col,-1.1,0.05,{nT:5,tumble:0.88});
+    carGlass(B,col,{zf:-1.6,zr:0.04,rf:-1.05,rr:-0.02,yr:1.94,wr:0.86});
     B.box(0,0.3,1.27,2.0,0.86,2.46,col);B.box(0,1.14,1.27,1.8,0.02,2.3,0x3a3a3a);for(const sx of [-1,1])B.box(sx*0.96,1.15,1.27,0.12,0.06,2.46,shade(col,0.85));  // the load bed
     carBumper(B,-2.5,0.4,1.02,CHROME,0.12);carBumper(B,2.52,0.4,1.0,CHROME,0.12);carLamps(L,-2.42,2.51,0.8,0.86,0.72,{hf:0.16,hr:0.3,wr:0.18,xr:0.9});
     carDetails(B,col,{mw:0.98,my:1.4,mz:-1.25,gz:-2.5,gy:0.6,gw:1.0,gh:0.3,sl:[1.03,-0.9,1.6]});}},
   suv:{name:'SUV',top:31,accel:9.5,steer:0.9,grip:0.92,hw:1.05,hl:2.4,wr:0.42,wx:0.99,wz:1.5,pitch:0.85,cam:1,hy:0.98,ty:1.02,build(B,L,col){
     carBody(B,[[-2.44,0.44,1.08,0.98],[-2.4,0.32,1.19,1.04],[-2.2,0.3,1.23,1.05],[2.2,0.3,1.25,1.05],[2.4,0.33,1.23,1.03],[2.44,0.44,1.15,0.98]],col,{nT:10,nB:14,tumble:0.98});
-    carCabin(B,[[-1.32,1.17,1.21,1.0],[-0.88,1.17,2.0,1.0],[2.3,1.17,2.02,1.0],[2.42,1.17,1.94,0.99]],col,-0.88,2.3,{nT:8,tumble:0.93,rn:8});
+    carGlass(B,col,{zf:-1.32,zr:2.42,rf:-0.8,rr:2.32,yr:1.99,wr:0.88,bz:0.35,dz:1.5,cw:0.2});
     // dark plastic: sills, square wheel arches, a skid plate; square bumpers
     for(const sx of [-1,1]){B.box(sx*1.04,0.3,0,0.08,0.24,1.9,TRIM);for(const z of [-1.5,1.5]){B.box(sx*1.06,0.86,z,0.1,0.12,1.08,TRIM);for(const e of [-1,1])B.box(sx*1.06,0.32,z+e*0.5,0.1,0.6,0.1,TRIM);}}
     B.box(0,0.28,-2.43,2.06,0.3,0.16,TRIM);B.box(0,0.28,2.43,2.06,0.3,0.16,TRIM);B.box(0,0.3,-2.52,1.1,0.14,0.04,CHROME);
@@ -93,13 +111,13 @@ const CAR_TYPES={
     carDetails(B,col,{mw:0.98,my:1.42,mz:-1.05});}},
   wagon:{name:'Estate',top:33,accel:11,steer:1,grip:1,hw:1,hl:2.4,wr:0.35,wx:0.95,wz:1.5,pitch:0.95,cam:0.3,hy:0.68,ty:0.85,build(B,L,col){
     carBody(B,[[-2.42,0.36,0.68,0.8],[-2.3,0.27,0.79,0.95],[-1.95,0.22,0.87,1],[-1,0.22,0.93,1],[0.5,0.22,0.97,1],[2.1,0.22,0.99,1],[2.34,0.28,0.97,0.94],[2.43,0.4,0.92,0.8]],col);
-    carCabin(B,[[-1.25,0.85,0.9,0.86],[-0.7,0.85,1.5,0.87],[-0.2,0.85,1.6,0.87],[1.9,0.85,1.58,0.87],[2.22,0.85,1.48,0.85],[2.36,0.85,1.0,0.82]],col,-0.7,2.22);
+    carGlass(B,col,{zf:-1.25,zr:2.36,rf:-0.55,rr:2.18,yr:1.57,wr:0.71,bz:0.3,dz:1.45});
     for(const sx of [-1,1])B.tube(sx*0.6,1.66,-0.3,sx*0.6,1.65,1.9,0.03,0.03,CHROME,4);
     carBumper(B,-2.39,0.36,0.98);carBumper(B,2.41,0.4,0.98);carLamps(L,-2.33,2.38,0.6,0.8,0.62,{hr:0.22,wr:0.26,xr:0.76});
     carDetails(B,col,{mw:0.86,my:1,mz:-0.9,gz:-2.39,gy:0.5,gw:0.7,sl:[0.99,0.25,2.6]});}},
   muscle:{name:'Muscle',top:39,accel:16,steer:0.95,grip:0.95,hw:1.02,hl:2.4,wr:0.37,wx:0.98,wz:1.52,pitch:0.72,cam:0.3,hy:0.64,ty:0.78,build(B,L,col){
     carBody(B,[[-2.42,0.34,0.72,0.9],[-2.32,0.26,0.82,1.0],[-1.8,0.22,0.86,1.02],[-0.6,0.22,0.9,1.02],[0.9,0.22,0.95,1.02],[1.9,0.22,0.97,1.02],[2.3,0.26,0.95,0.98],[2.42,0.34,0.9,0.9]],col,{nT:5});
-    carCabin(B,[[-0.65,0.86,0.9,0.86],[-0.15,0.86,1.4,0.86],[0.45,0.86,1.45,0.85],[1.2,0.86,1.28,0.84],[1.85,0.86,0.96,0.84]],col,-0.15,0.45,{tumble:0.72});
+    carGlass(B,col,{zf:-0.68,zr:1.85,rf:-0.1,rr:0.55,yr:1.42,wr:0.68,cw:0.3});
     B.blob(0,0.8,-1.25,0.7,0.24,1.1,col);B.box(0,0.88,-1.78,0.5,0.1,0.05,TRIM);  // the bonnet scoop
     for(const sx of [-1,1])B.loft([[-2.38,0.68,0.76,0.08],[1.9,0.92,1.0,0.08]],0x16181c,{x:sx*0.17,seg:8});  // racing stripes
     B.box(0,0.96,2.28,1.7,0.05,0.22,col);  // a lip spoiler
@@ -110,7 +128,7 @@ const CAR_TYPES={
   city:{name:'City car',top:24.5,accel:9,steer:1.3,grip:1.05,hw:0.8,hl:1.4,wr:0.28,wx:0.72,wz:0.88,pitch:1.3,cam:-1,hy:0.66,ty:0.72,build(B,L,col){
     const top=col===0xf2f2f2||col===0xf2b33d?0x2b2d33:0xf4f4f0;  // a two-tone roof (dark on a light car)
     carBody(B,[[-1.43,0.32,0.6,0.58],[-1.37,0.25,0.72,0.73],[-1.18,0.2,0.82,0.79],[-0.75,0.2,0.9,0.8],[0.5,0.2,0.95,0.8],[1.18,0.21,0.96,0.79],[1.37,0.27,0.93,0.73],[1.44,0.36,0.86,0.6]],col,{nT:3,tumble:0.92});
-    carCabin(B,[[-0.88,0.85,0.89,0.74],[-0.45,0.85,1.42,0.75],[-0.1,0.85,1.57,0.75],[0.9,0.85,1.57,0.75],[1.22,0.85,1.43,0.74],[1.37,0.85,1.0,0.69]],col,-0.45,1.22,{nT:3.2,tumble:0.82,roof:top,rd:0.2});
+    carGlass(B,col,{zf:-0.9,zr:1.38,rf:-0.35,rr:1.15,yr:1.53,wr:0.62,bz:0.45,roof:top});
     // round headlamps like eyes on the front of the bonnet, chrome rims; a little grille below like a smile
     for(const sx of [-1,1]){B.tube(sx*0.5,0.66,-1.24,sx*0.5,0.68,-1.36,0.17,0.15,CHROME,10);L.blob(sx*0.5,0.53,-1.38,0.26,0.27,0.1,HEAD,{seg:10,rings:4,dark:1});}
     B.box(0,0.4,-1.41,0.56,0.08,0.05,TRIM);B.box(0,0.5,-1.42,0.34,0.05,0.04,CHROME);
