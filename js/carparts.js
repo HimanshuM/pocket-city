@@ -168,3 +168,29 @@ function wheelModel(R){const B=new GB(),TY=0x1a1a1d,SW=0x26272b,RIM=0xc4c8ce,DK=
 // the plain wheel for cars further off: a 10-sided tyre and a 5-sided hubcap each side (so you can see it turn)
 function wheelModelLo(R){const B=new GB();B.tube(-0.15,0,0,0.15,0,0,R,R,0x1c1c20,10,{bot:true});
   for(const s of [-1,1])B.tube(s*0.14,0,0,s*0.17,0,0,R*0.57,R*0.57,0xb8bdc4,5);const g=B.build();g.deleteAttribute('uv');return g;}
+
+/* working lamps: brake lights, reversing lights and indicators. The light mesh's material (carLightMat, js/textures.js)
+   reads each part's role from its uv.y and the car's state from uniforms (lu: brake, reverse, left, right, 0..1); a car
+   gets its own copy of the material the first time one of them comes on (parked cars never need one), sharing the
+   shader. updateCarLamps (from updateWheels) works out the state each frame: your car's from the pedals (c.brk, c.rev:
+   drive() in js/player.js), traffic's from slowing down or standing, and indicators before a turn (blinking). */
+function lampPatch(m){m.userData.lu={lB:{value:0},lR:{value:0},lL:{value:0},lRt:{value:0}};m.customProgramCacheKey=()=>'carLamps';
+  m.onBeforeCompile=function(sh){Object.assign(sh.uniforms,this.userData.lu);
+    sh.vertexShader='varying float vRole;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRole=uv.y;');
+    sh.fragmentShader='varying float vRole;uniform float lB,lR,lL,lRt;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  float lk=1.0;if(vRole>1.0&&vRole<2.0)lk=1.0+1.7*lB;else if(vRole>2.0&&vRole<3.0)lk=mix(0.42,1.8,lR);
+  else if(vRole>3.0&&vRole<4.0)lk=mix(0.5,1.9,lL);else if(vRole>4.0)lk=mix(0.5,1.9,lRt);diffuseColor.rgb*=lk;`);};}
+lampPatch(carLightMat);
+function updateCarLamps(c,dt){if(c.T.bike)return;
+  const a=(c.v-(c.pv??c.v))/Math.max(dt,1e-3);c.pv=c.v;c.acc=(c.acc||0)+(a-(c.acc||0))*(1-Math.exp(-dt*5));
+  let b=0,r=0,il=0,ir=0;
+  if(c===player.car){b=c.brk?1:0;r=c.rev?1:0;}
+  else if(c.src==='traffic'&&!c.sched){b=c.v<0.4||c.acc<-1.3?1:0;
+    // indicators: the last 35 m before a junction where it turns, and through the turn; on a highway before an exit
+    let turn=0;const d=c.d,nd=c.nd;
+    if(c.link){if(c.nextLink&&c.link.next&&c.link.next.length>1&&c.nextLink===c.link.next[1]&&c.link.L-c.s<130)turn=1;}
+    else if(d&&nd&&(c.mode==='turn'?c.t<0.8:legLen(c)-c.s<35)){if(nd[0]===-d[1]&&nd[1]===d[0])turn=1;else if(nd[0]===d[1]&&nd[1]===-d[0])turn=-1;}
+    if(turn&&(performance.now()/1000+(c.blink||(c.blink=R0())))%0.76<0.4){if(turn>0)ir=1;else il=1;}}
+  const m=c.rig.children[1];if(!m)return;
+  if(m.material===carLightMat){if(!(b||r||il||ir))return;m.material=carLightMat.clone();lampPatch(m.material);}
+  const u=m.material.userData.lu;m.material.color.copy(carLightMat.color);u.lB.value=b;u.lR.value=r;u.lL.value=il;u.lRt.value=ir;}

@@ -33,6 +33,7 @@ function drive(dt,inp){
   if(c.obj.position.y<SEA_Y-0.15&&!c.vy)c.v*=Math.exp(-1.6*dt);  // wheels in the water (a river, the shallows): heavy going
   if(th<=0)c.v-=c.v*Math.abs(c.v)*0.006*dt;  // air drag when coasting; on the throttle the fade above sets the top speed
   c.v=clamp(c.v,-9,T.top);
+  c.brk=(th<0&&v0>0.5)||(hb&&Math.abs(v0)>0.5);c.rev=c.v<-0.3||(th<0&&v0<=0.5);  // brake and reversing lights (updateCarLamps in js/carparts.js)
   c.steer+=(st-c.steer)*(1-Math.exp(-dt*8));c.wsteer=c.steer*(T.bike?0.25:0.55);
   const sp=Math.abs(c.v),turn=c.steer*1.9*T.steer*Math.min(1,sp/6)*(1-0.5*Math.min(1,sp/34))*Math.sign(c.v)*(hb?1.7:1);
   // drift: the car keeps its momentum when it turns, so it picks up sideways speed (vl, + = to the right),

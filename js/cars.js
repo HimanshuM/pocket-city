@@ -82,7 +82,7 @@ const CAR_TYPES={
   sedan:{name:'Sedan',top:34,accel:12,steer:1,grip:1,hw:1,hl:2.25,wr:0.35,wx:0.95,wz:1.38,pitch:1,cam:0,hy:0.68,ty:0.8,build(B,L,col){
     carBody(B,[[-2.27,0.36,0.68,0.8],[-2.16,0.27,0.79,0.95],[-1.8,0.22,0.87,1],[-1,0.22,0.93,1],[0.2,0.22,0.97,1],[1.4,0.22,0.99,1],[1.98,0.24,0.99,0.98],[2.2,0.31,0.95,0.92],[2.28,0.42,0.89,0.78]],col);
     carGlass(B,col,{zf:-1.1,zr:1.8,rf:-0.4,rr:1.15,yr:1.58,wr:0.7,bz:0.42});
-    carBumper(B,-2.24,0.36,0.98);carBumper(B,2.25,0.4,0.98);carLamps(L,-2.18,2.21,0.6,0.73,0.62);
+    carBumper(B,-2.24,0.36,0.98);carBumper(B,2.25,0.4,0.98);carLamps(L,-2.18,2.25,0.6,0.71,0.62);
     carDetails(B,col,{mw:0.86,my:1,mz:-0.75,gz:-2.24,gy:0.5,gw:0.7,sl:[0.99,0.2,2.4]});
     carParts(B,L,col,this,{doors:[-0.92,0.42,0.94],bonnet:[-2.15,-1.15],boot:[1.86,2.16],pf:[-2.345,0.36],pr:[2.286,0.58],aerial:1});}},
   hatch:{name:'Hatchback',top:29.2,accel:11,steer:1.15,grip:1,hw:0.93,hl:1.9,wr:0.32,wx:0.86,wz:1.15,pitch:1.12,cam:-0.5,hy:0.66,ty:0.92,build(B,L,col){
@@ -226,7 +226,7 @@ function updateWheels(dt,F){
   let n=0,m=0;const cp=camera.position;
   const add=c=>{const o=c.obj,d2=(o.position.x-cp.x)**2+(o.position.z-cp.z)**2;carLod(c,d2<CAR_NEAR*CAR_NEAR);
     if(n+m>WMAX-4||Math.abs(o.position.x-F.x)>170||Math.abs(o.position.z-F.z)>170)return;  // far cars are hidden by fog anyway
-    const T=c.T,k=T.wr/WHEEL_R,near=d2<WHEEL_NEAR*WHEEL_NEAR,W=near?wheels:wheelsLo;c.spin=(c.spin-c.v*dt/T.wr)%(Math.PI*2);o.updateMatrix();_ws.set(T.ww||1,k,k);
+    updateCarLamps(c,dt);const T=c.T,k=T.wr/WHEEL_R,near=d2<WHEEL_NEAR*WHEEL_NEAR,W=near?wheels:wheelsLo;c.spin=(c.spin-c.v*dt/T.wr)%(Math.PI*2);o.updateMatrix();_ws.set(T.ww||1,k,k);
     const put=()=>W.setMatrixAt(near?n++:m++,_wm.compose(_wp,_wq,_ws).premultiply(o.matrix));
     if(T.bike)for(let i=0;i<2;i++){_we.set(c.spin,i?0:c.wsteer,0);_wq.setFromEuler(_we);_wp.set(0,T.wr,i?T.wz:-T.wz);put();}  // (a bike: two thin ones in the middle)
     else for(let i=0;i<4;i++){_we.set(c.spin,i<2?c.wsteer:0,0);_wq.setFromEuler(_we);_wp.set(i%2?T.wx:-T.wx,T.wr,i<2?-T.wz:T.wz);put();}};  // front pair first (cars face -z)
@@ -239,7 +239,7 @@ function updateWheels(dt,F){
 function carLod(c,near){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],gN=c.gN||(c.gN=carGeo(c.type,c.col)[0]);
   const gF=c.gF||(c.gF=carGeo(c.type,c.col,true)[0]),g=near?gN:gF;if(body.geometry!==g&&(body.geometry===gN||body.geometry===gF))body.geometry=g;}
 function placeCar(c,x,z,h){c.obj.position.set(x,groundY(x,z),z);c.h=h;c.obj.rotation.y=h;if(c.T.bike)c.obj.rotation.z=BIKE_STAND;}  // (a bike leans on its stand)
-function disposeCar(c){scene.remove(c.obj);c.rig.children.forEach(m=>{if(!m.geometry.userData.shared)m.geometry.dispose();});}  // (the shared models stay: carGeo)
+function disposeCar(c){scene.remove(c.obj);c.rig.children.forEach(m=>{if(!m.geometry.userData.shared)m.geometry.dispose();if(m.material!==carLightMat&&m.material.userData.lu)m.material.dispose();});}  // (the shared models stay: carGeo; a car's own lamp material goes: updateCarLamps)
 function detach(c){
   if(c.src==='traffic')traffic.splice(traffic.indexOf(c),1);
   else if(c.src==='free')freeCars.splice(freeCars.indexOf(c),1);
