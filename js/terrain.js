@@ -98,9 +98,7 @@ function hills(k,cx,cz){const {r}=k,P=k.T,Y=(lx,lz)=>0.2+terH(k.ox+lx,k.oz+lz);k
   const wet=MTN_STREAMS.has(cx+','+cz),rl=mlRail(cx,cz),rd=MPR.blk.has(mrKey(cx,cz)),dry=(x,z)=>(!wet||mtnStreamDist(k.ox+x,k.oz+z)>7)&&(!rl||mlDist(k.ox+x,k.oz+z)>MR_W+2)&&(!rd||mprDist(k.ox+x,k.oz+z)>MPR_W+3);  // (off a mountain stream, and a line's cutting)
   for(let i=0;i<nt;i++){const x=(r()-0.5)*74,z=(r()-0.5)*74,y=Y(x,z)-0.15,s=0.9+r()*0.7,g=pick(GREENS,r);
     if(y>270+r()*40||!dry(x,z))continue;
-    if(y>38||r()<0.2){P.box(x,y,z,0.4*s,2*s,0.4*s,0x5e4128);  // a pine
-      for(let t=0;t<3;t++)P.box(x,y+(1.4+t*1.7)*s,z,(3-t*0.8)*s,1.9*s,(3-t*0.8)*s,shade(0x3f6e3a,0.9+t*0.08));}
-    else{P.box(x,y,z,0.45*s,2.3*s,0.45*s,0x6b4a2f);P.box(x,y+2*s,z,2.6*s,1.9*s,2.6*s,g);P.box(x,y+3.7*s,z,1.7*s,1.3*s,1.7*s,shade(g,1.15));}
+    if(y>38||r()<0.2)pineTree(P,x,y,z,s);else leafTree(P,x,y,z,s,g);  // (js/world.js)
     solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
   const rocks=1+(r()*4|0)+(terH(k.ox,k.oz)>30?3:0)+(mtn?6:0);
   for(let i=0;i<rocks;i++){const x=(r()-0.5)*72,z=(r()-0.5)*72,w=1.2+r()*2.6,d=1.2+r()*2.6,y=Math.min(Y(x-w/2,z-d/2),Y(x+w/2,z-d/2),Y(x-w/2,z+d/2),Y(x+w/2,z+d/2))-0.3,h=0.8+r()*1.6+Y(x,z)-y-0.5;  // (sunk to its lowest corner)

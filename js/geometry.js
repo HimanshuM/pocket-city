@@ -34,6 +34,71 @@ class GB{
     this.quad([P(hl,y,hw),P(hl,y,-hw),P(hl,y1,0),P(hl,y1,0)],N(1,0,0),gcol);
     this.quad([P(-hl,y,-hw),P(-hl,y,hw),P(-hl,y1,0),P(-hl,y1,0)],N(-1,0,0),gcol);
   }
+  /* curved shapes. Each makes its vertices as [x, y, z, nx, ny, nz, shade] (shade multiplies the colour, so a shape can
+     be darker underneath), then _emit adds them: turned by xf if a kit has set one (turnKit in js/coast.js: xf turns a
+     point or a direction about the block's middle), and skipped if keep says no (the metro: js/metro.js). */
+  _emit(V,I,col){
+    const xf=this.xf;
+    if(xf)for(let i=0;i<V.length;i+=7){const [a,b]=xf(V[i],V[i+2]),[na,nb]=xf(V[i+3],V[i+5]);V[i]=a;V[i+2]=b;V[i+3]=na;V[i+5]=nb;}
+    if(this.keep){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,y1=-1e9;
+      for(let i=0;i<V.length;i+=7){x0=Math.min(x0,V[i]);x1=Math.max(x1,V[i]);z0=Math.min(z0,V[i+2]);z1=Math.max(z1,V[i+2]);y1=Math.max(y1,V[i+1]);}
+      if(!this.keep(x0,z0,x1,z1,y1))return;}
+    const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
+    for(let i=0;i<V.length;i+=7){const s=V[i+6];this.p.push(V[i],V[i+1],V[i+2]);this.n.push(V[i+3],V[i+4],V[i+5]);
+      this.c.push(Math.min(1,cr*s),Math.min(1,cg*s),Math.min(1,cb*s));this.uv.push(0.02,0.48);}
+    for(const j of I)this.i.push(b+j);
+  }
+  // a tapered tube from point (ax, ay, az) (radius r0) to (bx, by, bz) (radius r1; 0 for a cone), n sides, smooth.
+  // o: {top: false (no cap at b), bot: true (a cap at a, facing out), s0, s1 (shade at each end), twoSided}
+  tube(ax,ay,az,bx,by,bz,r0,r1,col,n=6,o={}){
+    let dx=bx-ax,dy=by-ay,dz=bz-az;const L=Math.hypot(dx,dy,dz)||1;dx/=L;dy/=L;dz/=L;
+    // two directions across the axis: u (horizontal where it can be) and w = d x u
+    let ux=-dz,uz=dx,ul=Math.hypot(ux,uz);if(ul<1e-6){ux=1;uz=0;ul=1;}ux/=ul;uz/=ul;
+    const wx=dy*uz,wy=dz*ux-dx*uz,wz=-dy*ux,sl=(r0-r1)/L,s0=o.s0??1,s1=o.s1??1,V=[],I=[];
+    for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,c=Math.cos(a),s=Math.sin(a),rx=ux*c+wx*s,ry=wy*s,rz=uz*c+wz*s;
+      let nx=rx+dx*sl,ny=ry+dy*sl,nz=rz+dz*sl;const nl=Math.hypot(nx,ny,nz);nx/=nl;ny/=nl;nz/=nl;
+      V.push(ax+rx*r0,ay+ry*r0,az+rz*r0,nx,ny,nz,s0,bx+rx*r1,by+ry*r1,bz+rz*r1,nx,ny,nz,s1);}
+    for(let j=0;j<n;j++){const q=j*2;I.push(q,q+2,q+3);if(r1>0)I.push(q,q+3,q+1);if(o.twoSided){I.push(q,q+3,q+2);if(r1>0)I.push(q,q+1,q+3);}}  // (a cone: one triangle a side)
+    // (a two-sided tube's inside shares the outside's normals: fine for thin things like a willow's curtain)
+    const cap=(cx,cy,cz,r,f,s)=>{const b=V.length/7;V.push(cx,cy,cz,dx*f,dy*f,dz*f,s);
+      for(let j=0;j<n;j++){const a=j/n*Math.PI*2,c=Math.cos(a),si=Math.sin(a);V.push(cx+(ux*c+wx*si)*r,cy+wy*si*r,cz+(uz*c+wz*si)*r,dx*f,dy*f,dz*f,s);}
+      for(let j=0;j<n;j++){const p=b+1+j,q=b+1+(j+1)%n;f>0?I.push(b,p,q):I.push(b,q,p);}};
+    if(r1>0&&o.top!==false)cap(bx,by,bz,r1,1,s1);
+    if(o.bot)cap(ax,ay,az,r0,-1,s0);
+    this._emit(V,I,col);
+  }
+  // an upright cone (a cylinder if r1 = r0), like box: y is the bottom
+  cyl(x,y,z,r0,h,col,n=6,r1=r0,o){this.tube(x,y,z,x,y+h,z,r0,r1,col,n,o);}
+  // a smooth blob (an ellipsoid) sx x sy x sz, y its bottom, like box. o: {seg: sides (8), rings (5), lump: how
+  // uneven its surface is (0..0.3, made from its position, so it's the same every time), dark: shade at the bottom}
+  blob(x,y,z,sx,sy,sz,col,o={}){
+    const n=o.seg||8,m=o.rings||5,lump=o.lump||0,dk=o.dark??0.75,rx=sx/2,ry=sy/2,rz=sz/2,cy=y+ry,V=[],I=[];
+    const h0=Math.sin(x*12.9898+z*78.233+y*3.7)*43758.5453;
+    const bump=(i,j)=>i===0||i===m?1:1+lump*(Math.sin(h0+i*7.1+(j%n)*3.3)*0.5+Math.sin(h0*1.7+i*2.3+(j%n)*5.9)*0.5);
+    for(let i=0;i<=m;i++){const t=i/m*Math.PI,sy_=Math.cos(t),sr=Math.sin(t);
+      for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,c=Math.cos(a),s=Math.sin(a),k=bump(i,j);
+        let nx=sr*c/rx,ny=sy_/ry,nz=sr*s/rz;const nl=Math.hypot(nx,ny,nz);
+        V.push(x+sr*c*rx*k,cy+sy_*ry*k,z+sr*s*rz*k,nx/nl,ny/nl,nz/nl,dk+(1-dk)*(sy_+1)/2*1.15);}}
+    for(let i=0;i<m;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;
+      if(i>0)I.push(a,a+1,b);if(i<m-1)I.push(a+1,b+1,b);}
+    this._emit(V,I,col);
+  }
+  // a leaf-shaped strip, seen from both sides, along a list of points [x, y, z] with a width at each (w), folded up
+  // along its middle by fold x its width (a palm frond: points curving out and down)
+  leaf(pts,w,col,fold=0.15,o={}){
+    const V=[],I=[],n=pts.length,s0=o.s0??1,s1=o.s1??1;
+    for(let i=0;i<n;i++){const p=pts[i],q=pts[Math.min(n-1,i+1)],pp=pts[Math.max(0,i-1)];
+      let tx=q[0]-pp[0],ty=q[1]-pp[1],tz=q[2]-pp[2];const tl=Math.hypot(tx,ty,tz)||1;tx/=tl;ty/=tl;tz/=tl;
+      let sx=-tz,sz=tx;const sl=Math.hypot(sx,sz)||1;sx/=sl;sz/=sl;  // (across: level)
+      const nx=-sz*ty,ny=sz*tx-sx*tz,nz=sx*ty;  // (up from the strip: across x along)
+      const nl=Math.hypot(nx,ny,nz)||1,hw=w[i]/2,f=fold*w[i],sh=s0+(s1-s0)*i/(n-1);
+      V.push(p[0]-sx*hw,p[1],p[2]-sz*hw,nx/nl,ny/nl,nz/nl,sh,p[0],p[1]+f,p[2],nx/nl,ny/nl,nz/nl,sh*1.08,p[0]+sx*hw,p[1],p[2]+sz*hw,nx/nl,ny/nl,nz/nl,sh);}
+    const top=V.length/7;
+    for(let i=0;i<top;i++){const k=i*7;V.push(V[k],V[k+1],V[k+2],-V[k+3],-V[k+4],-V[k+5],V[k+6]*0.8);}
+    for(let i=0;i<n-1;i++){const a=i*3,b=a+3;
+      for(const [p,q] of [[0,1],[1,2]]){I.push(a+p,b+q,b+p,a+p,a+q,b+q);I.push(top+a+p,top+b+p,top+b+q,top+a+p,top+b+q,top+a+q);}}
+    this._emit(V,I,col);
+  }
   build(){const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));

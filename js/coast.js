@@ -40,16 +40,24 @@ function turnKit(k,face){
   if(!face)return k;const T=SHORE_TURN[face],odd=face&1,X=k.ox,Z=k.oz;
   const gb=g=>({box(x,y,z,sx,sy,sz,c,w){const [a,b]=T(x,z);odd?g.box(a,y,b,sz,sy,sx,c,w):g.box(a,y,b,sx,sy,sz,c,w);},
     quad(v,n,c){g.quad(v.map(([x,y,z])=>{const [a,b]=T(x,z);return [a,y,b];}),(([a,b])=>[a,n[1],b])(T(n[0],n[2])),c);},
-    roof(x,y,z,sx,sy,sz,c,al,gc){const [a,b]=T(x,z);odd?g.roof(a,y,b,sz,sy,sx,c,!al,gc):g.roof(a,y,b,sx,sy,sz,c,al,gc);}});
+    roof(x,y,z,sx,sy,sz,c,al,gc){const [a,b]=T(x,z);odd?g.roof(a,y,b,sz,sy,sx,c,!al,gc):g.roof(a,y,b,sx,sy,sz,c,al,gc);},
+    ...Object.fromEntries(['tube','cyl','blob','leaf'].map(m=>[m,(...a)=>{g.xf=T;try{g[m](...a);}finally{g.xf=null;}}]))});  // (the curved shapes turn every vertex: GB._emit)
   return Object.assign(Object.create(k),{P:gb(k.P),B:gb(k.B),G:gb(k.G),pier:false,
     boxes:{push(b){const [a0,b0]=T(b[0]-X,b[1]-Z),[a1,b1]=T(b[2]-X,b[3]-Z);k.boxes.push([X+Math.min(a0,a1),Z+Math.min(b0,b1),X+Math.max(a0,a1),Z+Math.max(b0,b1),...b.slice(4)]);}},
     lamps:{push(x,z){const [a,b]=T(x-X,z-Z);k.lamps.push(X+a,Z+b);}}});}
 function palm(k,x,z){
-  const {P,r}=k,lean=(r()-0.5)*0.5;let y=0.2;
-  for(let i=0;i<5;i++){P.box(x+lean*i,y,z,0.45-i*0.04,1.4,0.45-i*0.04,i%2?0x8a6a45:0x7a5c3b);y+=1.4;}
-  const tx=x+lean*5,g=pick(GREENS,r);
-  P.box(tx,y-0.1,z,3.6,0.18,0.9,g);P.box(tx,y-0.1,z,0.9,0.18,3.6,g);P.box(tx,y+0.05,z,2.4,0.16,2.4,shade(g,1.15));
-  P.box(tx,y-0.5,z,0.5,0.4,0.5,0x6b4a2f);solid(k,x,z,0.25,0.25,y);
+  const {P,r}=k,lean=(r()-0.5)*0.5,g=pick(GREENS,r),top=7.2;
+  // the trunk curves over more toward the top, in five rings
+  const at=i=>[x+lean*5*Math.pow(i/5,1.6),0.2+i*1.4,z];
+  for(let i=0;i<5;i++){const [ax,ay,az]=at(i),[bx,by,bz]=at(i+1);P.tube(ax,ay,az,bx,by,bz,0.24-i*0.02,0.22-i*0.02,i%2?0x8a6a45:0x7a5c3b,6,{top:i===4});}
+  const tx=x+lean*5,a0=posRand(x,z)*Math.PI*2;
+  // fronds: arching out and drooping at the tips, round a knot of coconuts
+  for(let f=0;f<8;f++){const a=a0+f/8*Math.PI*2+(posRand(x,z,f)-0.5)*0.4,c=Math.cos(a),s=Math.sin(a),L=3.2+posRand(x,z,f+9)*0.8,rise=0.5+posRand(x,z,f+20)*0.5;
+    const pts=[0,0.25,0.5,0.75,1].map(t=>[tx+c*L*t,top+rise*t*2-2.4*t*t,z+s*L*t]);
+    P.leaf(pts,[0.15,0.75,0.85,0.55,0.06],f%2?g:shade(g,1.12),0.2,{s0:0.85});}
+  P.blob(tx,top-0.55,z,0.75,0.6,0.75,0x6b4a2f,{seg:6,rings:4,lump:0.2});
+  P.blob(tx,top-0.15,z,0.6,0.45,0.6,shade(g,0.9),{seg:6,rings:3});
+  solid(k,x,z,0.25,0.25,top);
 }
 function walkway(k,depth,lampZ){  // (k.pier: the pier starts here, so keep its middle clear)  // paving from the curb, with palms on the road side and lamps on the sea side
   const {P,r}=k;

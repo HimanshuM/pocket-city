@@ -106,10 +106,16 @@ function riverside(k,x0,x1,z0,z1,cx,cz){const {P,r}=k,at=(x,z)=>riverAt(k.ox+x,k
 }
 // a weeping willow: a short trunk, a broad crown and long hanging fronds all round
 function willow(k,x,z,s=1){const {P,r}=k,g=pick([0x8fb04a,0x7fa23f,0x9cba55],r);
-  P.box(x,0.2,z,0.6*s,3*s,0.6*s,0x6b5a40);P.box(x,0.2+2.6*s,z,5*s,1.6*s,5*s,g);P.box(x,0.2+4*s,z,3.4*s,1*s,3.4*s,shade(g,1.1));
-  for(const [dx,dz,ax] of [[2.6,0,0],[-2.6,0,0],[0,2.6,1],[0,-2.6,1]])P.box(x+dx*s,0.2+0.8*s,z+dz*s,(ax?4.4:0.5)*s,2.2*s,(ax?0.5:4.4)*s,shade(g,0.92));
+  P.cyl(x,0.2,z,0.32*s,3.4*s,0x6b5a40,6,0.2*s,{top:false});
+  P.blob(x,0.2+2.7*s,z,4.2*s,2*s,4.2*s,g,{seg:9,lump:0.1});P.blob(x,0.2+3.8*s,z,2.8*s,1.4*s,2.8*s,shade(g,1.1),{seg:7,rings:4,lump:0.12});
+  // weeping branches: strands arching out from the crown and hanging nearly to the ground
+  const a0=posRand(x,z)*Math.PI*2;
+  for(let f=0;f<12;f++){const a=a0+f/12*Math.PI*2+(posRand(x,z,f)-0.5)*0.3,c=Math.cos(a),sn=Math.sin(a),lo=0.7+posRand(x,z,f+12)*0.6;
+    const pts=[[1.2,4.3],[2.2,4.4],[2.7,3.5],[2.85,2.3],[2.9,lo]].map(([d,h])=>[x+c*d*s,0.2+h*s,z+sn*d*s]);
+    P.leaf(pts,[0.5,1.2,1.1,0.9,0.4].map(w=>w*s),f%2?shade(g,0.92):g,0.1,{s0:1,s1:0.75});}
   solid(k,x,z,0.35*s,0.35*s,5*s);}
-function poplar(k,x,z){const {P,r}=k,g=pick(GREENS,r);P.box(x,0.2,z,0.4,2.2,0.4,0x6b4a2f);P.box(x,2,z,2,7.5,2,shade(g,0.85));P.box(x,9.5,z,1.3,2,1.3,shade(g,0.95));solid(k,x,z,0.3,0.3,11);}
+function poplar(k,x,z){const {P,r}=k,g=pick(GREENS,r);P.cyl(x,0.2,z,0.22,2.4,0x6b4a2f,5,0.15,{top:false});
+  P.blob(x,1.6,z,2.3,8.4,2.3,shade(g,0.85),{seg:7,rings:6,lump:0.08});P.blob(x,7.6,z,1.5,3.6,1.5,shade(g,0.95),{seg:6,rings:4,lump:0.1});solid(k,x,z,0.3,0.3,11);}
 // a small town's village green: grass crossed by paths, an old stone church with a spire on the north side, a pub and
 // shops facing the green, a pond, a memorial, benches, trees and lamps
 function villageGreen(k){

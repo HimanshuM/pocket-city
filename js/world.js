@@ -47,9 +47,22 @@ function solidUp(k,lx,lz,hx,hz,top,bottom){if(k.keep&&!k.keep(lx-hx,lz-hz,lx+hx,
 // a short post that stops cars but not people (put them about 1.5 m apart)
 function bollard(k,lx,lz){k.P.box(lx,0.2,lz,0.28,0.85,0.28,0x6b6f7a);k.P.box(lx,1.05,lz,0.34,0.08,0.34,0x3e444c);solid(k,lx,lz,0.14,0.14,1.1);}
 function solid(k,lx,lz,hx,hz,h){if(k.keep&&!k.keep(lx-hx,lz-hz,lx+hx,lz+hz,h))return;k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,h]);}
-function tree(k,lx,lz,s=1){const g=pick(GREENS,k.r);
-  k.P.box(lx,0.2,lz,0.45*s,2.3*s,0.45*s,0x6b4a2f);k.P.box(lx,0.2+2*s,lz,2.6*s,1.9*s,2.6*s,g);k.P.box(lx,0.2+3.7*s,lz,1.7*s,1.3*s,1.7*s,shade(g,1.15));
-  solid(k,lx,lz,0.3*s,0.3*s,5*s);}
+function tree(k,lx,lz,s=1){const g=pick(GREENS,k.r);leafTree(k.P,lx,0.2,lz,s,g);solid(k,lx,lz,0.3*s,0.3*s,5*s);}
+// a number 0..1 from a position: lets a tree turn its crown its own way without using the block's random numbers
+// (more r() calls would change the city's layout)
+function posRand(x,z,n=0){const h=Math.sin(x*91.7+z*47.3+n*13.1)*43758.5453;return h-Math.floor(h);}
+// a broadleaf tree about 5 m tall at s = 1, its foot at (x, y, z) on builder P: a tapered trunk and a lumpy crown of
+// three blobs, darker underneath
+function leafTree(P,x,y,z,s,g){
+  const a=posRand(x,z)*Math.PI*2,c=Math.cos(a),sn=Math.sin(a);
+  P.cyl(x,y,z,0.24*s,2.6*s,0x6b4a2f,6,0.14*s,{top:false});
+  P.blob(x,y+1.9*s,z,3*s,2.5*s,3*s,g,{lump:0.12});
+  P.blob(x+c*0.7*s,y+3*s,z+sn*0.7*s,2*s,1.9*s,2*s,shade(g,1.12),{seg:7,rings:4,lump:0.12});
+  P.blob(x-c*0.8*s,y+2.4*s,z-sn*0.8*s,1.7*s,1.5*s,1.7*s,shade(g,0.95),{seg:7,rings:4,lump:0.1});}
+// a pine about 6.5 m tall at s = 1: a thin trunk and three cones
+function pineTree(P,x,y,z,s){
+  P.cyl(x,y,z,0.2*s,2.2*s,0x5e4128,5,0.12*s,{top:false});
+  for(let t=0;t<3;t++)P.cyl(x,y+(1.3+t*1.5)*s,z,(1.65-t*0.4)*s,(2.6-t*0.3)*s,shade(0x3f6e3a,0.9+t*0.08),7,0,{bot:true,s0:0.8});}
 function lamp(k,lx,lz){k.lamps.push(k.ox+lx,k.oz+lz);k.P.box(lx,0.2,lz,0.22,6.2,0.22,0x3e444c);k.P.box(lx,6.35,lz,0.9,0.14,0.9,0x3e444c);k.G.box(lx,6.1,lz,0.62,0.25,0.62,0xffffff);solid(k,lx,lz,0.2,0.2,6.5);}
 // a door into an interior (js/interiors.js): (lx,lz) on the wall, (ox,oz) pointing out; you stand 0.9 m outside it.
 // floors: how many storeys the building has (a two-storey house gets stairs and an upstairs)
