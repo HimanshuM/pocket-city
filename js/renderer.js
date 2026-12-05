@@ -74,7 +74,49 @@ function renderBloom(){
   copyMat.uniforms.tex.value=qa.texture;fsPass(copyMat,ea);blur(ea,eb);blur(ea,eb);  // wider: eighth size, blurred twice
   fsQuad.material=blurMat;
 }
+/* reflections: a small 360° snapshot of the world round you (a cube map: six square pictures, up, down and four ways
+   round), which shiny materials reflect (carMat: paint, chrome and glass). A hidden six-way camera (REFL.cam) at your
+   car, or at the camera on foot, sees only what's on layer REFL_LAYER (the sky, ground, sea, the blocks' buildings, lit
+   windows and hills, the distant skyline: no cars, people, props, halos or rain), one of its six pictures at a time. It draws into one snapshot
+   while the materials read the other, and the two swap when all six are done (a material must never read the picture
+   being drawn into). Each picture is ~45 draw calls (only buildings, lit windows and hills within REFL_FAR). The
+   Reflections setting, OPT.refl: 0 off (the sky's colours only), 1 low (64 px, a picture every other frame), 2 high
+   (128 px, a picture a frame: the whole snapshot ~10 times a second). reflAmt stays 0 until the first one is whole. */
+const REFL_LAYER=1,REFL_FAR=180;
+const REFL={rt:[],cam:null,face:0,size:0,tick:0,pos:new THREE.Vector3(),
+  u:{reflCube:{value:null},reflAmt:{value:0},reflPos:{value:new THREE.Vector3()}}};
+[hemi,sun,sky].forEach(o=>o.layers.enable(REFL_LAYER));  // (lights too: a light the camera's layers miss doesn't light anything)
+function reflSetup(size){
+  REFL.rt.forEach(t=>t.dispose());
+  REFL.rt=[0,1].map(()=>new THREE.WebGLCubeRenderTarget(size,{format:THREE.RGBAFormat,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter}));
+  if(!REFL.cam){REFL.cam=new THREE.CubeCamera(0.5,520,REFL.rt[0]);REFL.cam.children.forEach(c=>c.layers.set(REFL_LAYER));}
+  REFL.size=size;REFL.face=0;REFL.u.reflCube.value=REFL.rt[0].texture;REFL.u.reflAmt.value=0;
+}
+reflSetup(16);  // (a tiny placeholder, so the materials always have a picture to read)
+const _rp=new THREE.Vector3();
+function reflUpdate(){
+  const q=OPT.refl|0;
+  if(!q||viewScene!==scene){REFL.u.reflAmt.value=0;REFL.face=0;return;}
+  const size=q>1?128:64;if(REFL.size!==size)reflSetup(size);
+  if(q<2&&(++REFL.tick&1))return;
+  if(REFL.face===0){const c=player.car;
+    if(c)_rp.set(c.obj.position.x,c.obj.position.y+1.2,c.obj.position.z);else _rp.copy(camera.position);
+    REFL.pos.copy(_rp);REFL.cam.position.copy(_rp);REFL.cam.updateMatrixWorld(true);}
+  // only the blocks within REFL_FAR: further off they're small, blurred and mostly fog in a reflection
+  const p=REFL.pos,ff=Math.min(scene.fog.far,REFL_FAR),hid=[];
+  for(const ch of chunks.values()){const x0=ch.cx*CH,z0=ch.cz*CH,dx=Math.max(x0-p.x,0,p.x-x0-CH),dz=Math.max(z0-p.z,0,p.z-z0-CH);
+    if(ch.grp.visible&&dx*dx+dz*dz>ff*ff){ch.grp.visible=false;hid.push(ch.grp);}}
+  // (the shadow map was drawn for the main view; the scene's matrices were brought up to date last frame)
+  const sm=renderer.shadowMap.autoUpdate,au=scene.autoUpdate;renderer.shadowMap.autoUpdate=false;scene.autoUpdate=false;
+  const tgt=REFL.rt[1];
+  const i=REFL.face;tgt.texture.generateMipmaps=i===5;  // (the blurred copies: once, with the last picture)
+  renderer.setRenderTarget(tgt,i);renderer.render(scene,REFL.cam.children[i]);
+  if(++REFL.face===6){REFL.face=0;REFL.rt.reverse();REFL.u.reflCube.value=REFL.rt[0].texture;REFL.u.reflPos.value.copy(p);REFL.u.reflAmt.value=1;}
+  renderer.shadowMap.autoUpdate=sm;scene.autoUpdate=au;renderer.setRenderTarget(null);
+  hid.forEach(g=>g.visible=true);
+}
 function renderFrame(){
+  reflUpdate();
   // builds from 78 km/h (21.8 m/s), with an extra notch above 121 km/h (33.6 m/s); full blur only at the
   // sports car's top speed (148 km/h), so slow cars like the van get very little
   const c=player.car,sp=c?Math.hypot(c.v,c.vl):0,amt=OPT.blur?0.12*clamp((sp-21.8)/19.3,0,1)+0.07*clamp((sp-33.6)/7.5,0,1):0,bloom=OPT.bloom&&bloomAmt>0.01;

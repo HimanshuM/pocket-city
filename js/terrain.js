@@ -129,7 +129,7 @@ void main(){float d=distance(vW.xz,camP.xz);if(d<cut)discard;
   polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
 function terFarUniforms(m,cut){const u=m.uniforms,f=scene.fog.color;u.fogCol.value.copy(f);u.camP.value.copy(camera.position);u.haze.value=0.45+0.5*rain;
   u.light.value=clamp((f.r*0.3+f.g*0.55+f.b*0.15)*1.5,0.04,1);u.cut.value=cut;}
-const terFar=new THREE.Mesh(new THREE.BufferGeometry(),terFarMat);terFar.frustumCulled=false;scene.add(terFar);
+const terFar=new THREE.Mesh(new THREE.BufferGeometry(),terFarMat);terFar.frustumCulled=false;terFar.layers.enable(REFL_LAYER);scene.add(terFar);
 function terFarBlock(cx,cz){const key=cx+','+cz;let B=_terFarCache.get(key);if(B!==undefined)return B;
   B=null;if(terBlock(cx,cz)){const N=4,S=CH/N,p=[],n=[],c=[];
     for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=cx*CH+i*S,z=cz*CH+j*S,h=terH(x,z),nn=terNormal(x,z,8);p.push(x,h-0.4,z);n.push(...nn);c.push(...terColor(x,z,h,nn[1]));}

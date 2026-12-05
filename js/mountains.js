@@ -51,7 +51,7 @@ function mtnH(x,z){if(!MTN_H)return 0;const [X0,Z0]=MTN_BOX,gx=(x-X0)/MTN_STEP,g
 // toward the camera along its line of sight (it stays where it is on the screen) into the last few hundred metres
 // before the far plane; nearer than the hills' own far mesh reaches it isn't drawn at all
 const mtnFarMat=terFarMat.clone();mtnFarMat.polygonOffsetFactor=3;mtnFarMat.polygonOffsetUnits=6;
-const mtnFar=new THREE.Mesh(new THREE.BufferGeometry(),mtnFarMat);mtnFar.frustumCulled=false;scene.add(mtnFar);
+const mtnFar=new THREE.Mesh(new THREE.BufferGeometry(),mtnFarMat);mtnFar.frustumCulled=false;mtnFar.layers.enable(REFL_LAYER);scene.add(mtnFar);
 function buildMtnFar(){const [X0,Z0,X1,Z1]=MTN_BOX,S=80,NX=Math.round((X1-X0)/S)+1,NZ=Math.round((Z1-Z0)/S)+1,pos=[],nor=[],col=[],idx=[];
   for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=X0+i*S,z=Z0+j*S,h=terH(x,z),n=terNormal(x,z,30);pos.push(x,h-1.5,z);nor.push(...n);col.push(...terColor(x,z,h,n[1]));}
   for(let j=0;j+1<NZ;j++)for(let i=0;i+1<NX;i++){const a=j*NX+i,c=a+NX;

@@ -151,7 +151,7 @@ function makeWaterTex(){
 }
 const waterTex=makeWaterTex();waterTex.repeat.set(200,200);
 const water=new THREE.Mesh(new THREE.PlaneGeometry(3200,3200),new THREE.MeshPhongMaterial({color:0x2b7ea8,specular:0x9fc4d6,shininess:70,map:waterTex}));
-water.rotation.x=-Math.PI/2;water.receiveShadow=true;scene.add(water);
+water.rotation.x=-Math.PI/2;water.receiveShadow=true;water.layers.enable(REFL_LAYER);scene.add(water);
 // the land map: one texel per block for the LM x LM blocks round you (red: land (128), plus which of its streets bridge
 // a river (js/river.js); green: which edges of a coast
 // block touch land; blue: which of its corners do). The ground plane draws only on land and on the roads along the

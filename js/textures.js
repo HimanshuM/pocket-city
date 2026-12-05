@@ -67,19 +67,27 @@ const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
 // (a soft sheen of the sky, not a mirror: the windows stay dark tinted glass with a sky-coloured sheen that grows at
 // glancing angles. Paint (gloss ~0.1, pt) has a clearcoat: the sky reflected more and more toward the edges, a sharp sun
 // highlight. Chrome (~0.6, cr) is a mirror of a sort: bright sky above a crisp horizon, dark ground below, a pin-point
-// sun. Real reflections: a later pass)
+// sun. On top, with the Reflections setting, the snapshot of the world round you (REFL in js/renderer.js) replaces the
+// sky's colours on cars within 35-70 m of where it was taken: sharp in chrome and glass, nearly as sharp in paint
+// (a clearcoat is a faint but crisp mirror), blurred in dark plastic (its smaller, blurrier copies: textureCube's third argument). See-through glass (carGlassMat) is clearer looking
+// straight in and more of a mirror at a glancing angle, like real glass.)
 const carMat=new THREE.MeshLambertMaterial({vertexColors:true});
 // (a face with uv.x >= 2 takes its colour from the car atlas, CAR_ATLAS in js/carparts.js: number plates, grilles)
-carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}});
+carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}},REFL.u);
   sh.vertexShader='varying float vGloss;varying vec2 vCarUv;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGloss=uv.x>1.5?0.14:uv.x;vCarUv=uv;');
-  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;\n'+sh.fragmentShader
+  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;uniform samplerCube reflCube;uniform float reflAmt;uniform vec3 reflPos;\n'+sh.fragmentShader
   .replace('#include <color_fragment>','#include <color_fragment>\nif(vCarUv.x>1.5)diffuseColor.rgb*=texture2D(carAtlas,vec2(vCarUv.x-2.0,vCarUv.y)).rgb;').replace('#include <envmap_fragment>',`{vec3 cn=normalize(vNlN),cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,cn);
   float fr=pow(1.0-max(dot(cn,cv),0.0),4.0),gl=smoothstep(0.7,0.84,vGloss),cr=smoothstep(0.4,0.6,vGloss)*(1.0-gl),pt=smoothstep(0.07,0.095,vGloss)*(1.0-smoothstep(0.12,0.2,vGloss));
   vec3 sky=mix(carHor,carTop,smoothstep(0.0,0.6,rf.y));
   vec3 env=mix(carHor*0.5,mix(carHor,carTop,0.55),smoothstep(-0.35,0.55,rf.y));
   env=mix(env,mix(carHor*0.35,sky*0.85,smoothstep(-0.15,0.2,rf.y)),pt);
   env=mix(env,mix(carHor*0.25,sky*1.1,smoothstep(-0.03,0.03,rf.y)),cr);
+  float rw=reflAmt*(1.0-smoothstep(35.0,70.0,distance(vNlW,reflPos)));
+  vec3 rc=textureCube(reflCube,rf,mix(mix(mix(3.5,1.2,pt),0.0,cr),0.3,gl)).rgb;
+  env=mix(env,rc*mix(mix(1.0,0.9,pt),1.15,cr),rw);
+  diffuseColor.a=clamp(diffuseColor.a*mix(0.8,1.55,fr),0.0,1.0);
   float k=mix(vGloss*(0.25+0.6*fr),0.13+0.45*fr,gl);k=mix(k,0.025+0.32*fr,pt);k=mix(k,0.72,cr);
+  k=mix(k,mix(mix(k,0.06+0.5*fr,pt),0.24+0.6*fr,gl),rw);  // (the real street is darker than the sky: a stronger mirror in paint and glass to show it)
   float sp=max(dot(rf,normalize(carSunDir)),0.0);
   outgoingLight=mix(outgoingLight,env,k)+carGlow*(pow(sp,mix(60.0,22.0,gl))*vGloss*mix(1.2,0.3,gl)*(1.0-pt-cr)+pow(sp,140.0)*0.9*pt+pow(sp,260.0)*2.2*cr);}
 #include <envmap_fragment>`);};
@@ -88,4 +96,4 @@ const carLightMat=new THREE.MeshBasicMaterial({vertexColors:true});
 const groundTex=makeGround(); groundTex.repeat.set(20,20);
 const groundMat=new THREE.MeshPhongMaterial({map:groundTex,specular:0x111111,shininess:8,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});  // always behind what's built on it, even far away
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(CH*20,CH*20),groundMat);
-ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; ground.layers.enable(REFL_LAYER); scene.add(ground);

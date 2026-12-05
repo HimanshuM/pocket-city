@@ -22,7 +22,7 @@ void main(){
     float lit=step(hs(cell+vSeed*91.7),0.18+0.3*fract(vSeed*7.3));
     c+=vec3(1.0,0.82,0.55)*win*lit*night*0.75*(1.0-hz*0.55);}
   gl_FragColor=vec4(c,1.0);}`});
-const skyline=new THREE.Mesh(new THREE.BufferGeometry(),skyMatFar);scene.add(skyline);
+const skyline=new THREE.Mesh(new THREE.BufferGeometry(),skyMatFar);skyline.layers.enable(REFL_LAYER);scene.add(skyline);
 camera.far=1300;camera.updateProjectionMatrix();  // far enough to see the outer ring of the skyline
 
 // the boxes standing in for one block (local coordinates from its centre); k = a block's own random numbers

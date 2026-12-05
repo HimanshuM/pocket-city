@@ -12,6 +12,7 @@ const SET_ROWS=[
   ['dist','Draw distance','How far around you the city is built.',[[2,'Near'],[3,'Normal'],[4,'Far']]],
   ['traffic','Traffic','How many cars drive around.',[[14,'Light'],[22,'Normal'],[30,'Busy']]],
   ['crowd','Pedestrians','How many people walk around.',[[30,'Few'],[48,'Some'],[72,'Many']]],
+  ['refl','Reflections','Cars mirror the street, the buildings and the sky around them.',[[0,'Off'],[1,'Low'],[2,'High']]],
   ['skyline','Distant skyline','The far-off city beyond the streets around you.',[[false,'Off'],[true,'On']]],
   ['fps','Show FPS','Frames per second, top left. About 30 or more feels smooth.',[[false,'Off'],[true,'On']]]];
 const PRESET_NAMES={low:'Low',medium:'Medium',high:'High',custom:'Custom'};
