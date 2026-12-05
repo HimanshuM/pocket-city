@@ -168,18 +168,22 @@ const CAR_TYPES={
     for(const sx of [-1,1]){B.box(sx*0.61,0.58,-2.412,0.55,0.21,0.06,TRIM);B.box(sx*0.72,0.54,2.425,0.28,0.4,0.06,TRIM);}
     carDetails(B,col,{mw:0.87,my:1,mz:-0.86,gz:-2.4,gy:0.58,gw:0.66,gh:0.17,sl:[0.99,0.25,2.6]});
     carParts(B,L,col,this,{doors:[-1.04,0.25,1.04],bonnet:[-2.31,-1.12],gate:[0.52,0.58,0.92],pf:[-2.5,0.41],pr:[2.426,0.5],aerial:1});}},
-  muscle:{name:'Muscle',top:39,accel:16,steer:0.95,grip:0.95,hw:1.02,hl:2.4,wr:0.37,wx:0.98,wz:1.52,pitch:0.72,cam:0.3,hy:0.64,ty:0.78,build(B,L,col){
-    carBody(B,[[-2.42,0.34,0.72,0.9],[-2.32,0.26,0.82,1.0],[-1.8,0.22,0.86,1.02],[-0.6,0.22,0.9,1.02],[0.9,0.22,0.95,1.02],[1.9,0.22,0.97,1.02],[2.3,0.26,0.95,0.98],[2.42,0.34,0.9,0.9]],col,{nT:5});
-    carGlass(B,col,{zf:-0.68,zr:1.85,rf:-0.1,rr:0.55,yr:1.42,wr:0.68,cw:0.3});
-    B.blob(0,0.8,-1.25,0.7,0.24,1.1,col);B.box(0,0.88,-1.78,0.5,0.1,0.05,TRIM);  // the bonnet scoop
-    for(const sx of [-1,1])B.loft([[-2.38,0.68,0.76,0.08],[1.9,0.92,1.0,0.08]],0x16181c,{x:sx*0.17,seg:8});  // racing stripes
+  muscle:{name:'Muscle',top:39,accel:16,steer:0.95,grip:0.95,hw:1.02,hl:2.4,wr:0.37,wx:0.98,wz:1.52,pitch:0.72,cam:0.3,hy:0.6,ty:0.74,build(B,L,col){
+    // a fastback: long bonnet with a low scoop, a low roof sloping down to a short deck, a full-width grille with four
+    // round head lamps, a full-width tail panel
+    carBody(B,[[-2.42,0.34,0.76,0.92],[-2.34,0.26,0.84,1.0],[-1.8,0.22,0.87,1.02],[-0.6,0.22,0.9,1.02],[0.9,0.22,0.95,1.02],[1.9,0.22,0.97,1.02],[2.3,0.26,0.95,0.98],[2.42,0.34,0.91,0.9]],col,{nT:5});
+    carGlass(B,col,{zf:-0.56,zr:1.78,rf:0.04,rr:0.86,yr:1.37,wr:0.72,cw:0.3,sail:[0.98,0.05]});
+    B.blob(0,0.84,-1.3,0.62,0.13,0.95,col,{seg:8,rings:4,n:3});B.box(0,0.88,-1.76,0.46,0.07,0.04,TRIM);  // the bonnet scoop
+    for(const sx of [-1,1])B.loft([[-2.38,0.72,0.8,0.08],[1.9,0.93,1.0,0.08]],0x16181c,{x:sx*0.17,seg:8});  // racing stripes
     B.box(0,0.96,2.28,1.7,0.05,0.22,col);  // a lip spoiler
-    carBumper(B,-2.4,0.36,1.0,CHROME,0.09);carBumper(B,2.42,0.38,1.0,CHROME,0.09);
-    for(const sx of [-1,1])L.blob(sx*0.72,0.56,-2.38,0.24,0.24,0.12,HEAD,{seg:8,rings:4,dark:1});carLamps(L,0,2.38,0,0.68,0,{noHead:1,hr:0.12,wr:0.62,xr:0.55});
-    B.box(0,0.46,-2.4,1.3,0.28,0.06,TRIM);carGrille(B,-2.43,0.46,1.3,0.28,0);carDetails(B,col,{mw:0.86,my:1.02,mz:-0.45,sl:[1.02,0.15,2.5]});
-    for(const sx of [-1,1])lampRole(L,sx<0?LR.indL:LR.indR,()=>L.blob(sx*0.52,0.47,-2.45,0.14,0.07,0.06,AMBER,{seg:6,rings:3,dark:1}));  // front indicators
+    carBumper(B,-2.4,0.34,1.0,CHROME,0.08);carBumper(B,2.42,0.36,1.0,CHROME,0.08);
+    B.box(0,0.44,-2.4,1.7,0.32,0.06,TRIM);carGrille(B,-2.43,0.46,1.0,0.28,0);B.box(0,0.44,-2.432,1.74,0.025,0.02,CHROME);B.box(0,0.755,-2.432,1.74,0.025,0.02,CHROME);
+    for(const sx of [-1,1])for(const x of [0.6,0.8]){B.tube(sx*x,0.6,-2.42,sx*x,0.6,-2.445,0.095,0.095,CHROME,10);L.blob(sx*x,0.52,-2.44,0.15,0.15,0.05,HEAD,{seg:10,rings:4,dark:1});}  // four round head lamps
+    carLamps(L,0,2.4,0,0.62,0,{noHead:1,hr:0.13,wr:0.64,xr:0.52});B.box(0,0.58,2.408,1.72,0.22,0.04,TRIM);
+    carDetails(B,col,{mw:0.86,my:1.0,mz:-0.38,sl:[1.02,0.15,2.5]});
+    for(const sx of [-1,1])lampRole(L,sx<0?LR.indL:LR.indR,()=>L.blob(sx*0.7,0.3,-2.47,0.14,0.05,0.05,AMBER,{seg:6,rings:3,dark:1}));  // front indicators, under the bumper
     for(const sx of [-1,1])B.tube(sx*0.45,0.2,2.25,sx*0.45,0.21,2.5,0.06,0.06,CHROME,6);  // twin exhausts
-    carParts(B,L,col,this,{doors:[-0.95,0.62],bonnet:[-2.25,-0.75],boot:[1.9,2.3],pf:[-2.496,0.36],pr:[2.426,0.55],ex:false,hc:CHROME,aerial:1});}},
+    carParts(B,L,col,this,{doors:[-0.95,0.62],bonnet:[-2.26,-0.66],boot:[1.84,2.3],pf:[-2.486,0.34],pr:[2.426,0.47],ex:false,hc:CHROME,aerial:1});}},
   city:{name:'City car',top:24.5,accel:9,steer:1.3,grip:1.05,hw:0.8,hl:1.4,wr:0.28,wx:0.72,wz:0.88,pitch:1.3,cam:-1,hy:0.66,ty:0.72,build(B,L,col){
     const top=col===0xf2f2f2||col===0xf2b33d?0x2b2d33:0xf4f4f0;  // a two-tone roof (dark on a light car)
     carBody(B,[[-1.43,0.32,0.6,0.58],[-1.37,0.25,0.72,0.73],[-1.18,0.2,0.82,0.79],[-0.75,0.2,0.9,0.8],[0.5,0.2,0.95,0.8],[1.18,0.21,0.96,0.79],[1.37,0.27,0.93,0.73],[1.44,0.36,0.86,0.6]],col,{nT:3,tumble:0.92});
@@ -189,7 +193,7 @@ const CAR_TYPES={
     B.box(0,0.4,-1.41,0.56,0.08,0.05,TRIM);B.box(0,0.5,-1.42,0.34,0.05,0.04,CHROME);
     for(const sx of [-1,1])B.box(sx*0.795,0.5,0,0.025,0.05,1.9,CHROME);lampUnit(L,false,0.56,0.58,1.37,0.14,0.3,0.1);  // the side strip, tall round tail lamps
     for(const sx of [-1,1])lampRole(L,sx<0?LR.indL:LR.indR,()=>L.blob(sx*0.48,0.41,-1.41,0.13,0.06,0.06,AMBER,{seg:6,rings:3,dark:1}));  // front indicators
-    carBumper(B,-1.38,0.3,0.76,BUMP,0.08,0.12);carBumper(B,1.4,0.32,0.76,BUMP,0.08,0.12);
+    carBumper(B,-1.38,0.3,0.76,CHROME,0.07,0.12);carBumper(B,1.4,0.32,0.76,CHROME,0.07,0.12);  // chrome, like its trim
     carDetails(B,top,{mw:0.72,my:1.0,mz:-0.62,sl:[0.8,0.05,1.5]});carGrille(B,-1.435,0.4,0.56,0.08,1);
     carParts(B,L,col,this,{doors:[-0.5,0.5],bonnet:[-1.3,-0.95],gate:true,pf:[-1.465,0.3],pr:[1.446,0.5]});}},
   roadster:{name:'Roadster',top:40,accel:16,steer:1.2,grip:1.2,hw:0.92,hl:2,wr:0.33,wx:0.9,wz:1.3,pitch:1.25,cam:-0.3,hy:0.55,ty:0.68,build(B,L,col){
