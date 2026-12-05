@@ -136,7 +136,8 @@ const CAR_TYPES={
     carShell(B,[[-1.55,1.05,1.15,0.98],[-1.15,1.05,2.27,1],[2.38,1.05,2.3,1.0],[2.52,1.05,2.26,0.97]],col,{nT:6,nB:12,tumble:0.95});  // the box
     carGlass(B,col,{zf:-2.38,zr:-1.5,rf:-1.6,rr:-1.5,yr:2.12,wr:0.92,rear:false,roofSlab:false});
     for(const sx of [-1,1])B.box(sx*1.0,1.4,-1.25,0.04,0.62,0.6,GLASS);B.box(0,1.45,2.535,1.6,0.6,0.03,GLASS);  // cab side windows, back windows
-    carBumper(B,-2.5,0.38,1.02);carBumper(B,2.52,0.38,1.02);carLamps(L,-2.42,2.5,0.78,1.0,0.72,{hf:0.16,hr:0.42,wr:0.22,xr:0.88});
+    carBumper(B,-2.5,0.38,1.02);carBumper(B,2.52,0.38,1.02);carLamps(L,-2.42,2.5,0.78,1.0,0.72,{noHead:1,hr:0.42,wr:0.22,xr:0.88});
+    lampUnit(L,true,0.68,0.66,-2.535,0.42,0.18,0.06,true);for(const sx of [-1,1])B.box(sx*0.68,0.64,-2.52,0.46,0.22,0.05,TRIM);  // head lamps in dark housings
     carDetails(B,col,{mw:1.0,my:1.5,mz:-1.6,gz:-2.5,gy:0.62,gw:0.9,gh:0.22,sl:[1.03,0.1,3]});
     // the cab door (cut round the front wheel), the sliding door and its rail, the back doors
     carParts(B,L,col,this,{lines:[[[-1.56,1.95],[-1.56,0.93],[-1.24,0.62],[-1.24,0.42]],[[-0.62,1.95],[-0.62,0.42]],[[0.9,1.95],[0.9,0.42]],[[-1.24,0.42],[0.9,0.42]],[[-1.56,1.95],[0.9,1.95]],[[0.9,1.08],[2.1,1.08]]],
@@ -145,7 +146,8 @@ const CAR_TYPES={
     carBody(B,[[-2.52,0.42,0.9,0.92],[-2.4,0.32,1.06,1.02],[-1.9,0.3,1.13,1.03],[-0.15,0.3,1.16,1.03],[0.05,0.3,1.16,1.03]],col,{nT:6});B._flat=[[0.04,2.5,1.0,0.3,1.16]];  // (the load bed's sides, for the parts)
     carGlass(B,col,{zf:-1.6,zr:0.04,rf:-1.05,rr:-0.02,yr:1.94,wr:0.86});
     B.box(0,0.3,1.27,2.0,0.86,2.46,col);B.box(0,1.14,1.27,1.8,0.02,2.3,0x3a3a3a);for(const sx of [-1,1])B.box(sx*0.96,1.15,1.27,0.12,0.06,2.46,shade(col,0.85));  // the load bed
-    carBumper(B,-2.5,0.4,1.02,CHROME,0.12);carBumper(B,2.52,0.4,1.0,CHROME,0.12);carLamps(L,-2.42,2.51,0.8,0.86,0.72,{hf:0.16,hr:0.3,wr:0.18,xr:0.9});
+    carBumper(B,-2.5,0.4,1.02,CHROME,0.12);carBumper(B,2.52,0.4,1.0,CHROME,0.12);carLamps(L,-2.42,2.51,0.8,0.86,0.72,{noHead:1,hr:0.3,wr:0.18,xr:0.9});
+    lampUnit(L,true,0.74,0.66,-2.54,0.34,0.18,0.06,true);for(const sx of [-1,1])B.box(sx*0.74,0.64,-2.525,0.4,0.23,0.05,CHROME);  // head lamps in chrome surrounds
     carDetails(B,col,{mw:0.98,my:1.4,mz:-1.25,gz:-2.5,gy:0.6,gw:1.0,gh:0.3,sl:[1.03,-0.9,1.6]});
     carParts(B,L,col,this,{doors:[-1.21,0.0],bonnet:[-2.38,-1.65],tail:2.5,gate:[0.85,0.52,1.08],pf:[-2.625,0.4],pr:[2.506,0.66],hc:CHROME,fuelZ:1.05});}},
   suv:{name:'SUV',top:31,accel:9.5,steer:0.9,grip:0.92,hw:1.05,hl:2.4,wr:0.42,wx:0.99,wz:1.5,pitch:0.85,cam:1,hy:0.98,ty:1.02,build(B,L,col){
@@ -155,7 +157,7 @@ const CAR_TYPES={
     for(const sx of [-1,1])B.box(sx*1.04,0.3,0,0.08,0.24,1.9,TRIM);  // (round plastic arches: carParts' lips)
     B.box(0,0.28,-2.43,2.06,0.3,0.16,TRIM);B.box(0,0.28,2.43,2.06,0.3,0.16,TRIM);B.box(0,0.3,-2.52,1.1,0.14,0.04,CHROME);
     B.box(0,0.66,-2.445,1.06,0.34,0.04,TRIM);carGrille(B,-2.465,0.66,1.06,0.34,0);for(const y of [0.74,0.86])B.box(0,y,-2.47,1.0,0.035,0.02,CHROME);  // the grille
-    lampUnit(L,true,0.74,0.92,-2.43,0.4,0.16,0.06,true);lampUnit(L,false,0.9,0.82,2.43,0.16,0.4,0.06,true);
+    lampUnit(L,true,0.73,0.88,-2.455,0.44,0.2,0.06,true);for(const sx of [-1,1])B.box(sx*0.73,0.86,-2.44,0.48,0.24,0.05,TRIM);lampUnit(L,false,0.9,0.82,2.43,0.16,0.4,0.06,true);
     B.tube(0,0.98,2.44,0,0.98,2.72,0.4,0.4,TRIM,10);B.tube(0,0.98,2.72,0,0.98,2.75,0.18,0.18,CHROME,8);  // the spare wheel on the back
     for(const sx of [-1,1])B.tube(sx*0.68,2.12,-0.7,sx*0.68,2.12,2.1,0.035,0.035,CHROME,4);for(const z of [0.1,1.3])B.box(0,2.1,z,1.44,0.04,0.07,TRIM);  // roof rails, crossbars
     for(const sx of [-1,1])for(const z of [-0.7,2.1])B.box(sx*0.68,2.03,z,0.06,0.1,0.06,TRIM);
