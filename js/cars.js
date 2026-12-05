@@ -276,13 +276,13 @@ function updateWheels(dt,F){
   let n=0,m=0;const cp=camera.position;
   const add=c=>{const o=c.obj,d2=(o.position.x-cp.x)**2+(o.position.z-cp.z)**2;carLod(c,d2<CAR_IN*CAR_IN?2:d2<CAR_NEAR*CAR_NEAR?1:0);
     if(n+m>WMAX-4||Math.abs(o.position.x-F.x)>170||Math.abs(o.position.z-F.z)>170)return;  // far cars are hidden by fog anyway
-    updateCarLamps(c,dt);const T=c.T,k=T.wr/WHEEL_R,near=d2<WHEEL_NEAR*WHEEL_NEAR,W=near?wheels:wheelsLo;c.spin=(c.spin-c.v*dt/T.wr)%(Math.PI*2);o.updateMatrix();_ws.set(T.ww||1,k,k);
+    updateCarLamps(c,dt);if(d2<CSHADOW_SEE*CSHADOW_SEE)carShadowAdd(c);const T=c.T,k=T.wr/WHEEL_R,near=d2<WHEEL_NEAR*WHEEL_NEAR,W=near?wheels:wheelsLo;c.spin=(c.spin-c.v*dt/T.wr)%(Math.PI*2);o.updateMatrix();_ws.set(T.ww||1,k,k);
     const put=()=>W.setMatrixAt(near?n++:m++,_wm.compose(_wp,_wq,_ws).premultiply(o.matrix));
     if(T.bike)for(let i=0;i<2;i++){_we.set(c.spin,i?0:c.wsteer,0);_wq.setFromEuler(_we);_wp.set(0,T.wr,i?T.wz:-T.wz);put();}  // (a bike: two thin ones in the middle)
     else for(let i=0;i<4;i++){_we.set(c.spin,i<2?c.wsteer:0,0);_wq.setFromEuler(_we);_wp.set(i%2?T.wx:-T.wx,T.wr,i<2?-T.wz:T.wz);put();}};  // front pair first (cars face -z)
   traffic.forEach(add);freeCars.forEach(add);if(player.car)add(player.car);
   for(const ch of chunks.values())ch.parked.forEach(add);
-  wheels.count=n;wheelsLo.count=m;wheels.instanceMatrix.needsUpdate=true;wheelsLo.instanceMatrix.needsUpdate=true;
+  wheels.count=n;wheelsLo.count=m;carShadowDone();wheels.instanceMatrix.needsUpdate=true;wheelsLo.instanceMatrix.needsUpdate=true;
 }
 // a car's body: tier 2 (within CAR_IN) the open model, its cabin seen through glass of its own (traffic with a driver),
 // 1 the detailed model, 0 the low-detail one; only cars (not bikes or buses) and only while it's wearing one of them

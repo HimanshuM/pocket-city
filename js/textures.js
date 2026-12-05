@@ -65,17 +65,23 @@ const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
    carGeo in js/cars.js: glass, chrome, paint, dark plastic). The sky's own uniforms are shared, so it follows the
    time of day and the rain by itself; vNlW/vNlN come from the night-lights patch, which this material gets too. */
 // (a soft sheen of the sky, not a mirror: the windows stay dark tinted glass with a sky-coloured sheen that grows at
-// glancing angles, the paint gets a faint clearcoat; no hard line at the horizon. Real reflections: a later pass)
+// glancing angles. Paint (gloss ~0.1, pt) has a clearcoat: the sky reflected more and more toward the edges, a sharp sun
+// highlight. Chrome (~0.6, cr) is a mirror of a sort: bright sky above a crisp horizon, dark ground below, a pin-point
+// sun. Real reflections: a later pass)
 const carMat=new THREE.MeshLambertMaterial({vertexColors:true});
 // (a face with uv.x >= 2 takes its colour from the car atlas, CAR_ATLAS in js/carparts.js: number plates, grilles)
 carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}});
   sh.vertexShader='varying float vGloss;varying vec2 vCarUv;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGloss=uv.x>1.5?0.14:uv.x;vCarUv=uv;');
   sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;\n'+sh.fragmentShader
   .replace('#include <color_fragment>','#include <color_fragment>\nif(vCarUv.x>1.5)diffuseColor.rgb*=texture2D(carAtlas,vec2(vCarUv.x-2.0,vCarUv.y)).rgb;').replace('#include <envmap_fragment>',`{vec3 cn=normalize(vNlN),cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,cn);
-  float fr=pow(1.0-max(dot(cn,cv),0.0),4.0),gl=smoothstep(0.7,0.84,vGloss);
+  float fr=pow(1.0-max(dot(cn,cv),0.0),4.0),gl=smoothstep(0.7,0.84,vGloss),cr=smoothstep(0.4,0.6,vGloss)*(1.0-gl),pt=smoothstep(0.07,0.095,vGloss)*(1.0-smoothstep(0.12,0.2,vGloss));
+  vec3 sky=mix(carHor,carTop,smoothstep(0.0,0.6,rf.y));
   vec3 env=mix(carHor*0.5,mix(carHor,carTop,0.55),smoothstep(-0.35,0.55,rf.y));
-  float k=mix(vGloss*(0.25+0.6*fr),0.13+0.45*fr,gl);
-  outgoingLight=mix(outgoingLight,env,k)+carGlow*pow(max(dot(rf,normalize(carSunDir)),0.0),mix(60.0,22.0,gl))*vGloss*mix(1.2,0.3,gl);}
+  env=mix(env,mix(carHor*0.35,sky*0.85,smoothstep(-0.15,0.2,rf.y)),pt);
+  env=mix(env,mix(carHor*0.25,sky*1.1,smoothstep(-0.03,0.03,rf.y)),cr);
+  float k=mix(vGloss*(0.25+0.6*fr),0.13+0.45*fr,gl);k=mix(k,0.025+0.32*fr,pt);k=mix(k,0.72,cr);
+  float sp=max(dot(rf,normalize(carSunDir)),0.0);
+  outgoingLight=mix(outgoingLight,env,k)+carGlow*(pow(sp,mix(60.0,22.0,gl))*vGloss*mix(1.2,0.3,gl)*(1.0-pt-cr)+pow(sp,140.0)*0.9*pt+pow(sp,260.0)*2.2*cr);}
 #include <envmap_fragment>`);};
 const glowMat=new THREE.MeshBasicMaterial({color:0x8a8270,vertexColors:true});  // k.G boxes: white = normal lamp glow, other colours tint it
 const carLightMat=new THREE.MeshBasicMaterial({vertexColors:true});

@@ -232,3 +232,22 @@ function carDriveOff(c){if(!c.drv)return;c.drv=false;const m=player.man;scene.ad
 let _carGlassMat=null;
 function carGlassMat(){if(!_carGlassMat){_carGlassMat=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:0.62,depthWrite:false});
   _carGlassMat.onBeforeCompile=carMat.onBeforeCompile;if(carMat.customProgramCacheKey)_carGlassMat.customProgramCacheKey=carMat.customProgramCacheKey;}return _carGlassMat;}
+
+/* a soft dark shadow on the ground under every car near the camera (as GTA 3 had), so cars sit on the road instead of
+   floating, whatever the shadow setting: one picture (a rounded rectangle fading out at its edges) on one instanced
+   mesh, so all of them are a single draw call. updateWheels puts one under each car (carShadowAdd). */
+const CSHADOW_MAX=400,CSHADOW_SEE=90;
+const carShadows=(()=>{const N=64,cv=document.createElement('canvas');cv.width=cv.height=N;const g=cv.getContext('2d'),im=g.createImageData(N,N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=Math.abs((x+0.5)/N*2-1),v=Math.abs((y+0.5)/N*2-1),d=Math.pow(u**4+v**4,0.25),t=clamp((d-0.62)/0.38,0,1);
+    const q=(y*N+x)*4;im.data[q]=im.data[q+1]=im.data[q+2]=255;im.data[q+3]=Math.round(255*(1-t*t*(3-2*t)));}  // (white, tinted black by the material)
+  g.putImageData(im,0,0);const tex=new THREE.CanvasTexture(cv);
+  const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({color:0x000000,map:tex,transparent:true,opacity:0.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6}),CSHADOW_MAX);
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.renderOrder=1;m.count=0;scene.add(m);return m;})();
+const _csm=new THREE.Matrix4(),_csp=new THREE.Vector3(),_csq=new THREE.Quaternion(),_css=new THREE.Vector3(),_csy=new THREE.Vector3(0,1,0);
+let _csn=0;
+function carShadowAdd(c){if(_csn>=CSHADOW_MAX||!c.obj.visible)return;const o=c.obj.position,T=c.T;
+  const y=c===player.car&&c.vy?groundY(o.x,o.z,o.y,true):o.y;  // (your car in the air: the shadow stays on the ground)
+  _csp.set(o.x,y+0.025,o.z);if(T.bike||c.vy)_csq.setFromAxisAngle(_csy,c.obj.rotation.y);else _csq.copy(c.obj.quaternion);
+  _css.set(T.hw*2+(T.bike?0.7:0.9),1,T.hl*2+1.0);carShadows.setMatrixAt(_csn++,_csm.compose(_csp,_csq,_css));}
+function carShadowDone(){carShadows.count=_csn;carShadows.instanceMatrix.needsUpdate=true;_csn=0;}
