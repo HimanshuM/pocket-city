@@ -18,7 +18,22 @@ function carCabin(B,secs,col,z0,z1,o={}){
   for(const [z,y0,y1,w,t=t0] of secs){if(z<z0-1e-6||z>z1+1e-6)continue;
     const yc=(y0+y1)/2,h=(y1-y0)/2,y=y1-(o.rd||0.09),sv=Math.pow((y-yc)/h,nT/2),c=Math.sqrt(Math.max(0,1-sv*sv));
     roof.push([z,y-0.02,y1+0.035,w*Math.pow(c,2/nT)*(1-(1-t)*sv)+0.035]);}
-  B.loft(roof,o.roof??col,{nT:o.rn||2.4,nB:12,tumble:0.95,seg});}  // (o.roof: a different roof colour, o.rn: how square it is)
+  B.loft(roof,o.roof??col,{nT:o.rn||2.4,nB:12,tumble:0.95,seg});  // (o.roof: a different roof colour, o.rn: how square it is)
+  if(B.lo)return;
+  // pillars in the body colour, so the glass reads as a windscreen, side windows and a rear window instead of one
+  // bubble: an A pillar along each of the glass's shoulders from its front up into the roof, a C pillar from the roof
+  // down to its back, a B pillar up each side between them (o.bz: where). They run along the loft's own edges
+  // (the same superellipse at the same angle), so they sit right on the glass.
+  const pc=o.pillar??o.roof??col,pw=(v,n)=>Math.sign(v)*Math.pow(Math.abs(v),2/n),aC=Math.round(seg*50/360)/seg*Math.PI*2;
+  const at=(S,a,sx)=>{const [z,y0,y1,w,t=t0]=S,yc=(y0+y1)/2,h=(y1-y0)/2,c=Math.cos(a),si=Math.sin(a),n=si>0?nT:12;return [sx*w*pw(c,n)*(si>0?1-(1-t)*si:1),yc+h*pw(si,n),z];};
+  const chain=(pts,r)=>{for(let i=0;i<pts.length-1;i++)B.tube(...pts[i],...pts[i+1],r,r,pc,5);};
+  const lerpS=z=>{for(let k=0;k<secs.length-1;k++){const A=secs[k],C=secs[k+1];if(z>=A[0]&&z<=C[0]){const f=(z-A[0])/(C[0]-A[0]);return A.map((v,i)=>v+((C[i]??t0)-v)*f);}}return null;};
+  const bz=o.bz??(z0+z1)/2,BS=lerpS(bz);
+  for(const sx of [-1,1]){
+    chain(secs.filter(S=>S[0]<=z0+1e-6).map(S=>at(S,aC,sx)),0.06);
+    chain(secs.filter(S=>S[0]>=z1-1e-6).map(S=>at(S,aC,sx)),0.09);}
+  // (the B pillar: a flat band round the glass, a little bigger than it; its top is under the roof anyway)
+  if(BS){const [,y0,y1,w,t=t0]=BS;B.loft([[bz-0.07,y0,y1+0.012,w+0.014,t],[bz+0.07,y0,y1+0.012,w+0.014,t]],pc,{nT,nB:12,tumble:t,seg});}}
 // head and tail lamps: flattened blobs on the glow mesh, a pair each end (x: their middle either side; o.noHead:
 // the type draws its own headlamps)
 function carLamps(L,zf,zr,yf,yr,x,o={}){const hf=o.hf||0.13,hr=o.hr||0.15,wf=o.wf||0.4,wr=o.wr||0.42;
