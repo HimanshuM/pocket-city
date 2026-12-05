@@ -9,14 +9,15 @@ const GLASS=0x26303c,BUMP=0x34373e,HEAD=0xfff1c8,TAIL=0xff3030,CHROME=0xb8bdc4,T
 function carLights(L,hl,yf,yr,w,hr=0.16){for(const sx of [-1,1]){L.box(sx*w,yf,-hl+0.03,0.42,0.16,0.06,HEAD);L.box(sx*w,yr,hl-0.03,0.42,hr,0.06,TAIL);}}
 // the body: sections [z, yBottom, yTop, halfWidth] from the nose back
 const carBody=(B,secs,col,o)=>B.loft(secs,col,{nT:4,nB:10,tumble:0.9,...o});
-// the cabin: glass through the sections, and a roof in the body colour over its top from z0 to z1 (sections there)
+// the cabin: glass through the sections, and a roof in the body colour over its top from z0 to z1 (sections there;
+// o.rd: how far down the glass the roof comes)
 function carCabin(B,secs,col,z0,z1,o={}){
   const nT=o.nT||3,t0=o.tumble??0.76,seg=o.seg||14;B.loft(secs,GLASS,{nT,nB:12,tumble:t0,seg,dark:1});
   if(z0===undefined)return;const roof=[];
   for(const [z,y0,y1,w,t=t0] of secs){if(z<z0-1e-6||z>z1+1e-6)continue;
-    const yc=(y0+y1)/2,h=(y1-y0)/2,y=y1-0.09,sv=Math.pow((y-yc)/h,nT/2),c=Math.sqrt(Math.max(0,1-sv*sv));
+    const yc=(y0+y1)/2,h=(y1-y0)/2,y=y1-(o.rd||0.09),sv=Math.pow((y-yc)/h,nT/2),c=Math.sqrt(Math.max(0,1-sv*sv));
     roof.push([z,y-0.02,y1+0.035,w*Math.pow(c,2/nT)*(1-(1-t)*sv)+0.035]);}
-  B.loft(roof,col,{nT:2.4,nB:12,tumble:0.95,seg});}
+  B.loft(roof,o.roof??col,{nT:o.rn||2.4,nB:12,tumble:0.95,seg});}  // (o.roof: a different roof colour, o.rn: how square it is)
 // head and tail lamps: flattened blobs on the glow mesh, a pair each end (x: their middle either side; o.noHead:
 // the type draws its own headlamps)
 function carLamps(L,zf,zr,yf,yr,x,o={}){const hf=o.hf||0.13,hr=o.hr||0.15,wf=o.wf||0.4,wr=o.wr||0.42;
@@ -60,12 +61,18 @@ const CAR_TYPES={
     B.box(0,0.3,1.27,2.0,0.86,2.46,col);B.box(0,1.14,1.27,1.8,0.02,2.3,0x3a3a3a);for(const sx of [-1,1])B.box(sx*0.96,1.15,1.27,0.12,0.06,2.46,shade(col,0.85));  // the load bed
     carBumper(B,-2.5,0.4,1.02,CHROME,0.12);carBumper(B,2.52,0.4,1.0,CHROME,0.12);carLamps(L,-2.42,2.51,0.8,0.86,0.72,{hf:0.16,hr:0.3,wr:0.18,xr:0.9});
     carDetails(B,col,{mw:0.98,my:1.4,mz:-1.25,gz:-2.5,gy:0.6,gw:1.0,gh:0.3,sl:[1.03,-0.9,1.6]});}},
-  suv:{name:'SUV',top:31,accel:9.5,steer:0.9,grip:0.92,hw:1.05,hl:2.4,wr:0.42,wx:0.99,wz:1.5,pitch:0.85,cam:1,hy:0.9,ty:1.05,build(B,L,col){
-    carBody(B,[[-2.42,0.42,0.92,0.86],[-2.3,0.32,1.06,1.0],[-1.8,0.3,1.14,1.05],[0.5,0.3,1.2,1.05],[2.1,0.3,1.2,1.05],[2.34,0.34,1.16,1.0],[2.42,0.44,1.1,0.9]],col,{nT:5});
-    carCabin(B,[[-1.3,1.12,1.16,0.98],[-0.75,1.12,1.86,0.98],[-0.2,1.12,1.96,0.98],[1.9,1.12,1.95,0.98],[2.25,1.12,1.86,0.97],[2.36,1.12,1.3,0.95]],col,-0.75,2.25,{nT:4,tumble:0.86});
-    for(const sx of [-1,1])B.tube(sx*0.66,2.02,-0.5,sx*0.66,2.02,2.0,0.035,0.035,CHROME,4);  // roof rails
-    carBumper(B,-2.38,0.45,1.04,BUMP,0.13);carBumper(B,2.4,0.45,1.04,BUMP,0.13);carLamps(L,-2.33,2.38,0.84,0.98,0.7,{hf:0.14,wf:0.36,hr:0.24,wr:0.24,xr:0.84});
-    carDetails(B,col,{mw:0.96,my:1.35,mz:-1.05,gz:-2.4,gy:0.62,gw:0.9,gh:0.24,sl:[1.06,0.1,2.7]});}},
+  suv:{name:'SUV',top:31,accel:9.5,steer:0.9,grip:0.92,hw:1.05,hl:2.4,wr:0.42,wx:0.99,wz:1.5,pitch:0.85,cam:1,hy:0.98,ty:1.02,build(B,L,col){
+    carBody(B,[[-2.44,0.44,1.08,0.98],[-2.4,0.32,1.19,1.04],[-2.2,0.3,1.23,1.05],[2.2,0.3,1.25,1.05],[2.4,0.33,1.23,1.03],[2.44,0.44,1.15,0.98]],col,{nT:10,nB:14,tumble:0.98});
+    carCabin(B,[[-1.32,1.17,1.21,1.0],[-0.88,1.17,2.0,1.0],[2.3,1.17,2.02,1.0],[2.42,1.17,1.94,0.99]],col,-0.88,2.3,{nT:8,tumble:0.93,rn:8});
+    // dark plastic: sills, square wheel arches, a skid plate; square bumpers
+    for(const sx of [-1,1]){B.box(sx*1.04,0.3,0,0.08,0.24,1.9,TRIM);for(const z of [-1.5,1.5]){B.box(sx*1.06,0.86,z,0.1,0.12,1.08,TRIM);for(const e of [-1,1])B.box(sx*1.06,0.32,z+e*0.5,0.1,0.6,0.1,TRIM);}}
+    B.box(0,0.28,-2.43,2.06,0.3,0.16,TRIM);B.box(0,0.28,2.43,2.06,0.3,0.16,TRIM);B.box(0,0.3,-2.52,1.1,0.14,0.04,CHROME);
+    B.box(0,0.66,-2.445,1.06,0.34,0.04,TRIM);for(const y of [0.74,0.86])B.box(0,y,-2.47,1.0,0.035,0.02,CHROME);  // the grille
+    for(const sx of [-1,1]){L.box(sx*0.74,0.92,-2.43,0.4,0.16,0.06,HEAD);L.box(sx*0.9,0.82,2.43,0.16,0.4,0.06,TAIL);}
+    B.tube(0,0.98,2.44,0,0.98,2.72,0.4,0.4,TRIM,10);B.tube(0,0.98,2.72,0,0.98,2.75,0.18,0.18,CHROME,8);  // the spare wheel on the back
+    for(const sx of [-1,1])B.tube(sx*0.68,2.12,-0.7,sx*0.68,2.12,2.1,0.035,0.035,CHROME,4);for(const z of [0.1,1.3])B.box(0,2.1,z,1.44,0.04,0.07,TRIM);  // roof rails, crossbars
+    for(const sx of [-1,1])for(const z of [-0.7,2.1])B.box(sx*0.68,2.03,z,0.06,0.1,0.06,TRIM);
+    carDetails(B,col,{mw:0.98,my:1.42,mz:-1.05});}},
   wagon:{name:'Estate',top:33,accel:11,steer:1,grip:1,hw:1,hl:2.4,wr:0.35,wx:0.95,wz:1.5,pitch:0.95,cam:0.3,hy:0.68,ty:0.85,build(B,L,col){
     carBody(B,[[-2.42,0.36,0.68,0.8],[-2.3,0.27,0.79,0.95],[-1.95,0.22,0.87,1],[-1,0.22,0.93,1],[0.5,0.22,0.97,1],[2.1,0.22,0.99,1],[2.34,0.28,0.97,0.94],[2.43,0.4,0.92,0.8]],col);
     carCabin(B,[[-1.25,0.85,0.9,0.86],[-0.7,0.85,1.5,0.87],[-0.2,0.85,1.6,0.87],[1.9,0.85,1.58,0.87],[2.22,0.85,1.48,0.85],[2.36,0.85,1.0,0.82]],col,-0.7,2.22);
@@ -82,12 +89,16 @@ const CAR_TYPES={
     for(const sx of [-1,1])L.blob(sx*0.72,0.56,-2.38,0.24,0.24,0.12,HEAD,{seg:8,rings:4,dark:1});carLamps(L,0,2.38,0,0.68,0,{noHead:1,hr:0.12,wr:0.62,xr:0.55});
     B.box(0,0.46,-2.4,1.3,0.28,0.06,TRIM);carDetails(B,col,{mw:0.86,my:1.02,mz:-0.45,sl:[1.02,0.15,2.5]});
     for(const sx of [-1,1])B.tube(sx*0.45,0.2,2.25,sx*0.45,0.21,2.5,0.06,0.06,CHROME,6);}},  // twin exhausts
-  city:{name:'City car',top:24.5,accel:9,steer:1.3,grip:1.05,hw:0.8,hl:1.4,wr:0.28,wx:0.72,wz:0.88,pitch:1.3,cam:-1,hy:0.62,ty:0.85,build(B,L,col){
-    carBody(B,[[-1.42,0.34,0.66,0.66],[-1.32,0.24,0.8,0.78],[-0.95,0.2,0.9,0.8],[0.6,0.2,0.98,0.8],[1.3,0.22,1.0,0.79],[1.42,0.32,0.96,0.7]],col,{nT:5});
-    carCabin(B,[[-0.95,0.88,0.92,0.75],[-0.45,0.88,1.55,0.76],[0.0,0.88,1.66,0.76],[1.05,0.88,1.64,0.76],[1.3,0.88,1.5,0.75],[1.4,0.88,1.0,0.72]],col,-0.45,1.3,{nT:4,tumble:0.84});
-    carBumper(B,-1.4,0.32,0.78,BUMP,0.09);carBumper(B,1.41,0.34,0.78,BUMP,0.09);
-    for(const sx of [-1,1])L.blob(sx*0.5,0.56,-1.38,0.26,0.22,0.12,HEAD,{seg:8,rings:4,dark:1});carLamps(L,0,1.4,0,0.76,0,{noHead:1,hr:0.26,wr:0.16,xr:0.6});
-    carDetails(B,col,{mw:0.72,my:1.04,mz:-0.62,sl:[0.8,0.05,1.5]});}},
+  city:{name:'City car',top:24.5,accel:9,steer:1.3,grip:1.05,hw:0.8,hl:1.4,wr:0.28,wx:0.72,wz:0.88,pitch:1.3,cam:-1,hy:0.66,ty:0.72,build(B,L,col){
+    const top=col===0xf2f2f2||col===0xf2b33d?0x2b2d33:0xf4f4f0;  // a two-tone roof (dark on a light car)
+    carBody(B,[[-1.43,0.32,0.6,0.58],[-1.37,0.25,0.72,0.73],[-1.18,0.2,0.82,0.79],[-0.75,0.2,0.9,0.8],[0.5,0.2,0.95,0.8],[1.18,0.21,0.96,0.79],[1.37,0.27,0.93,0.73],[1.44,0.36,0.86,0.6]],col,{nT:3,tumble:0.92});
+    carCabin(B,[[-0.88,0.85,0.89,0.74],[-0.45,0.85,1.42,0.75],[-0.1,0.85,1.57,0.75],[0.9,0.85,1.57,0.75],[1.22,0.85,1.43,0.74],[1.37,0.85,1.0,0.69]],col,-0.45,1.22,{nT:3.2,tumble:0.82,roof:top,rd:0.2});
+    // round headlamps like eyes on the front of the bonnet, chrome rims; a little grille below like a smile
+    for(const sx of [-1,1]){B.tube(sx*0.5,0.66,-1.24,sx*0.5,0.68,-1.36,0.17,0.15,CHROME,10);L.blob(sx*0.5,0.53,-1.38,0.26,0.27,0.1,HEAD,{seg:10,rings:4,dark:1});}
+    B.box(0,0.4,-1.41,0.56,0.08,0.05,TRIM);B.box(0,0.5,-1.42,0.34,0.05,0.04,CHROME);
+    for(const sx of [-1,1]){B.box(sx*0.795,0.5,0,0.025,0.05,1.9,CHROME);L.blob(sx*0.56,0.58,1.37,0.14,0.3,0.1,TAIL,{seg:8,rings:4,dark:1});}  // the side strip, tall round tail lamps
+    carBumper(B,-1.38,0.3,0.76,BUMP,0.08,0.12);carBumper(B,1.4,0.32,0.76,BUMP,0.08,0.12);
+    carDetails(B,top,{mw:0.72,my:1.0,mz:-0.62,sl:[0.8,0.05,1.5]});}},
   roadster:{name:'Roadster',top:40,accel:16,steer:1.2,grip:1.2,hw:0.92,hl:2,wr:0.33,wx:0.9,wz:1.3,pitch:1.25,cam:-0.3,hy:0.55,ty:0.68,build(B,L,col){
     carBody(B,[[-2.02,0.3,0.54,0.72],[-1.9,0.22,0.64,0.88],[-1.4,0.2,0.72,0.92],[-0.3,0.2,0.78,0.92],[0.9,0.2,0.82,0.92],[1.75,0.22,0.84,0.9],[2.0,0.3,0.8,0.8]],col,{tumble:0.85});
     B.box(0,0.78,0.15,1.45,0.03,1.4,0x2a2422);  // the open cockpit
