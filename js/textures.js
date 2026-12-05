@@ -67,9 +67,11 @@ const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
 // (a soft sheen of the sky, not a mirror: the windows stay dark tinted glass with a sky-coloured sheen that grows at
 // glancing angles, the paint gets a faint clearcoat; no hard line at the horizon. Real reflections: a later pass)
 const carMat=new THREE.MeshLambertMaterial({vertexColors:true});
-carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow});
-  sh.vertexShader='varying float vGloss;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGloss=uv.x;');
-  sh.fragmentShader='varying float vGloss;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;\n'+sh.fragmentShader.replace('#include <envmap_fragment>',`{vec3 cn=normalize(vNlN),cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,cn);
+// (a face with uv.x >= 2 takes its colour from the car atlas, CAR_ATLAS in js/carparts.js: number plates, grilles)
+carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}});
+  sh.vertexShader='varying float vGloss;varying vec2 vCarUv;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGloss=uv.x>1.5?0.14:uv.x;vCarUv=uv;');
+  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;\n'+sh.fragmentShader
+  .replace('#include <color_fragment>','#include <color_fragment>\nif(vCarUv.x>1.5)diffuseColor.rgb*=texture2D(carAtlas,vec2(vCarUv.x-2.0,vCarUv.y)).rgb;').replace('#include <envmap_fragment>',`{vec3 cn=normalize(vNlN),cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,cn);
   float fr=pow(1.0-max(dot(cn,cv),0.0),4.0),gl=smoothstep(0.7,0.84,vGloss);
   vec3 env=mix(carHor*0.5,mix(carHor,carTop,0.55),smoothstep(-0.35,0.55,rf.y));
   float k=mix(vGloss*(0.25+0.6*fr),0.13+0.45*fr,gl);

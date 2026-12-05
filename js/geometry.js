@@ -15,16 +15,21 @@ class GB{
     for(const [nx,ny,nz,q,w] of F){
       const b=this.p.length/3;
       for(let v=0;v<4;v++){this.p.push(...q[v]);this.n.push(nx,ny,nz);this.c.push(cr,cg,cb);
-        if(wall&&w)this.uv.push(fo+((v===1||v===2)?w/16:0),(v>=2)?sy/14:0);else this.uv.push(this.glossOf?this.glossOf(col):fo+0.02,0.48);}
+        if(wall&&w)this.uv.push(fo+((v===1||v===2)?w/16:0),(v>=2)?sy/14:0);else this.uv.push(this.glossOf?this.glossOf(col):fo+0.02,this.uvy??0.48);}
       this.i.push(b,b+1,b+2,b,b+2,b+3);
     }
   }
   // one flat untextured face; v = 4 corners, counter-clockwise when seen from outside
   quad(v,n,col){
     const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
-    const u=this.glossOf?this.glossOf(col):0.02;for(const q of v){this.p.push(...q);this.n.push(...n);this.c.push(cr,cg,cb);this.uv.push(u,0.48);}
+    const u=this.glossOf?this.glossOf(col):0.02;for(const q of v){this.p.push(...q);this.n.push(...n);this.c.push(cr,cg,cb);this.uv.push(u,this.uvy??0.48);}
     this.i.push(b,b+1,b+2,b,b+2,b+3);
   }
+  // a flat face with a picture from the car atlas (CAR_ATLAS in js/carparts.js): 4 corners P, normal n, tint col, and
+  // the atlas's [u, v] at each corner (carMat reads uv.x >= 2 as atlas u + 2)
+  tquad(P,n,col,T){const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
+    for(let k=0;k<4;k++){this.p.push(...P[k]);this.n.push(...n);this.c.push(cr,cg,cb);this.uv.push(2+T[k][0],T[k][1]);}
+    this.i.push(b,b+1,b+2,b,b+2,b+3);}
   // gable roof (a triangular prism). Like box, y is the bottom. The ridge runs along x if alongX, else along z.
   // The two triangular ends use gcol (e.g. the wall colour).
   roof(x,y,z,sx,sy,sz,col,alongX,gcol=col){
@@ -49,7 +54,7 @@ class GB{
       if(this.minSize&&Math.max(x1-x0,y1-y0,z1-z0)<this.minSize)return;}
     const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255,u=this.glossOf?this.glossOf(col):0.02;
     for(let i=0;i<V.length;i+=7){const s=V[i+6];this.p.push(V[i],V[i+1],V[i+2]);this.n.push(V[i+3],V[i+4],V[i+5]);
-      this.c.push(Math.min(1,cr*s),Math.min(1,cg*s),Math.min(1,cb*s));this.uv.push(u,0.48);}
+      this.c.push(Math.min(1,cr*s),Math.min(1,cg*s),Math.min(1,cb*s));this.uv.push(u,this.uvy??0.48);}
     for(const j of I)this.i.push(b+j);
   }
   // a tapered tube from point (ax, ay, az) (radius r0) to (bx, by, bz) (radius r1; 0 for a cone), n sides, smooth.

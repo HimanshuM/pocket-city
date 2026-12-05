@@ -1,0 +1,170 @@
+/* ---------- car parts ---------- */
+// The detail on a car's body, like the parts of a GTA-style car: wheel arches (a dark well round each wheel and a
+// flared lip), the shut lines of the doors, bonnet, boot and tailgate, door handles, a fuel cap, a crease along the
+// side, side indicator repeaters, number plates, an exhaust and an aerial. Everything lies on the body's own surface:
+// carBody keeps each loft's sections in B._lofts, so a point (z, y) on a side (carSideAt) or (x, z) on top (carTopAt)
+// comes from the same shape the loft drew. Built once per type and colour into the shared model (carGeo), so it costs
+// triangles but no draw calls; the low-detail scenery model (B.lo) leaves it all out.
+
+/* the car atlas: one small picture for every car (number plates, grilles), read by carMat for faces made with GB.tquad.
+   256 x 128: plates in the left half (4 rows: white front and yellow rear, two numbers), grilles in the right
+   (slats on top, a honeycomb mesh below). */
+const CAR_ATLAS=(()=>{const W=256,H=128,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+  const plates=[['#f4f4ee','PC 21 KX'],['#f2c94a','PC 21 KX'],['#f4f4ee','AM 7 RLN'],['#f2c94a','AM 7 RLN']];
+  plates.forEach(([bg,t],i)=>{const y=i*32;g.fillStyle='#202226';g.fillRect(0,y,128,32);g.fillStyle=bg;g.fillRect(2,y+2,124,28);
+    g.fillStyle='#3060b8';g.fillRect(2,y+2,12,28);g.fillStyle='#16181c';g.font='bold 21px monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(t,70,y+17);});
+  // slats: a dark frame, horizontal bars catching the light on top
+  g.fillStyle='#0c0d10';g.fillRect(128,0,128,64);
+  for(let y=6;y<60;y+=9){g.fillStyle='#4a4e56';g.fillRect(132,y,120,4);g.fillStyle='#7c828c';g.fillRect(132,y,120,1);}
+  g.strokeStyle='#8a9099';g.lineWidth=3;g.strokeRect(129.5,1.5,125,61);
+  // honeycomb: rows of dark holes in a grey mesh
+  g.fillStyle='#3a3d44';g.fillRect(128,64,128,64);g.fillStyle='#08090b';
+  for(let r=0;r<9;r++)for(let c=0;c<15;c++){const x=132+c*8.4+(r%2)*4.2,y=68+r*6.6;g.beginPath();g.ellipse(x+3,y+2.5,3,2.4,0,0,Math.PI*2);g.fill();}
+  const t=new THREE.CanvasTexture(cv);t.anisotropy=4;return t;})();
+// an area of the atlas in pixels -> the [u, v] of its corners, in the order tquad takes them (bottom left, bottom right,
+// top right, top left), shrunk by a pixel so the neighbours don't bleed in
+const atlasUv=(x0,y0,x1,y1)=>{const u0=(x0+1)/256,u1=(x1-1)/256,v0=1-(y1-1)/128,v1=1-(y0+1)/128;return [[u0,v0],[u1,v0],[u1,v1],[u0,v1]];};
+
+// the roles of the lamps on a car's light mesh, in its uv.y (set with L.uvy while drawing; js/geometry.js): plain (head
+// lamps, the tail lamps' glow), brake (the tail lamps, brighter when braking), reverse, left and right indicators
+const LR={plain:0.48,brake:1.5,rev:2.5,indL:3.5,indR:4.5},AMBER=0xffa21c,REVW=0xf4f6ff;
+const lampRole=(L,role,f)=>{const o=L.uvy;L.uvy=role;f();L.uvy=o;};
+
+/* the body's surface. A loft (B._lofts: {secs, nT, nB, t, xo}) is a rounded box along z (a pair, xo either side of the
+   middle, if xo is set: a wing over a wheel); its half width at height y (rawW), and how far out from the car's middle
+   it reaches (loftW): */
+const loftW=(Lf,z,y)=>{const w=rawW(Lf,z,y);return w?w+(Lf.xo||0):0;};
+function rawW(Lf,z,y){const S=Lf.secs;if(z<S[0][0]||z>S[S.length-1][0])return 0;
+  let k=0;while(k<S.length-2&&z>S[k+1][0])k++;const A=S[k],C=S[k+1],f0=(z-A[0])/((C[0]-A[0])||1);
+  const y0=A[1]+(C[1]-A[1])*f0,y1=A[2]+(C[2]-A[2])*f0,w=A[3]+(C[3]-A[3])*f0,yc=(y0+y1)/2,h=(y1-y0)/2,f=(y-yc)/h;
+  if(f>=1||f<=-1)return 0;
+  if(f>=0){const s=Math.pow(f,Lf.nT/2),c=Math.sqrt(Math.max(0,1-s*s));return w*Math.pow(c,2/Lf.nT)*(1-(1-Lf.t)*s);}
+  const s=Math.pow(-f,Lf.nB/2);return w*Math.pow(Math.max(0,1-s*s),1/Lf.nB);}
+// the car's half width at (z, y): the widest loft there, or a flat box side (B._flat: [z0, z1, x, y0, y1], e.g. a
+// pickup's load bed)
+function carW(B,z,y){let w=0;for(const Lf of B._lofts||[])w=Math.max(w,loftW(Lf,z,y));
+  for(const [z0,z1,x,y0,y1] of B._flat||[])if(z>=z0&&z<=z1&&y>=y0&&y<=y1)w=Math.max(w,x);return w;}
+// a loft's section top and bottom at z (the main body's: B._lofts[0])
+function secAt(B,z){const S=B._lofts[0].secs;let k=0;while(k<S.length-2&&z>S[k+1][0])k++;const A=S[k],C=S[k+1],f=clamp((z-A[0])/((C[0]-A[0])||1),0,1);
+  return [A[1]+(C[1]-A[1])*f,A[2]+(C[2]-A[2])*f,A[3]+(C[3]-A[3])*f];}
+// a point on the side sx at (z, y), off metres out from the surface, and the surface's normal there; null off the body
+function carSideAt(B,sx,z,y,off=0){const w=carW(B,z,y);if(!w)return null;const e=0.01;
+  const wy=(carW(B,z,y+e)-carW(B,z,y-e))/(2*e),wz=(carW(B,z+e,y)-carW(B,z-e,y))/(2*e),n=v3.norm([sx,-clamp(wy,-6,6),-clamp(wz,-6,6)]);
+  return {p:v3.add([sx*w,y,z],n,off),n};}
+// the top of the body at (x, z): the highest y where the body is at least |x| wide
+function carTopY(B,z,x){x=Math.abs(x);let best=null;
+  for(const Lf of B._lofts||[]){const S=Lf.secs;if(z<S[0][0]||z>S[S.length-1][0])continue;
+    let k=0;while(k<S.length-2&&z>S[k+1][0])k++;const A=S[k],C=S[k+1],f=(z-A[0])/((C[0]-A[0])||1),y0=A[1]+(C[1]-A[1])*f,y1=A[2]+(C[2]-A[2])*f;
+    const xo=Lf.xo||0,ok=y=>{const w=rawW(Lf,z,y);return w>0&&Math.abs(x-xo)<=w;};
+    let lo=(y0+y1)/2,hi=y1;if(!ok(lo))continue;for(let i=0;i<22;i++){const m=(lo+hi)/2;if(ok(m))lo=m;else hi=m;}
+    if(best===null||lo>best)best=lo;}
+  return best;}
+function carTopAt(B,x,z,off=0){const y=carTopY(B,z,x);if(y===null)return null;const e=0.01,g=(a,b)=>{const v=carTopY(B,b,a);return v===null?y:v;};
+  const n=v3.norm([-(g(x+e,z)-g(x-e,z))/(2*e),1,-(g(x,z+e)-g(x,z-e))/(2*e)]);return {p:v3.add([x,y,z],n,off),n};}
+// a line through 2D points [a, b] resampled every `step` metres
+function resample(pts,step=0.06){const out=[pts[0]];for(let i=1;i<pts.length;i++){const [a0,b0]=pts[i-1],[a1,b1]=pts[i],n=Math.max(1,Math.ceil(Math.hypot(a1-a0,b1-b0)/step));
+  for(let j=1;j<=n;j++)out.push([a0+(a1-a0)*j/n,b0+(b1-b0)*j/n]);}return out;}
+
+/* a strip w wide along surface points [{p, n}] (a shut line, a trim), each piece a flat face toward the surface */
+function surfStrip(B,S,w,col){S=S.filter(Boolean);if(S.length<2)return;
+  const side=S.map((q,i)=>{const a=S[Math.max(0,i-1)].p,b=S[Math.min(S.length-1,i+1)].p;return v3.norm(v3.cross(v3.sub(b,a),q.n));});
+  for(let i=0;i<S.length-1;i++){const a=S[i],b=S[i+1],h=w/2;
+    facet(B,[v3.add(a.p,side[i],-h),v3.add(b.p,side[i+1],-h),v3.add(b.p,side[i+1],h),v3.add(a.p,side[i],h)],col,v3.norm(v3.add(a.n,b.n)));}}
+// a ridge: two strips meeting at a crest `h` out from the surface (an arch lip, a crease). in/out: offsets of its
+// two edges as surface points, crest: the middle line's
+function ridge(B,inner,crest,outer,col){const n=Math.min(inner.length,crest.length,outer.length);
+  for(let i=0;i<n-1;i++){for(const [P,Q] of [[inner,crest],[crest,outer]]){const a=P[i],b=P[i+1],c=Q[i+1],d=Q[i];if(!a||!b||!c||!d)continue;
+    facet(B,[a.p,b.p,c.p,d.p],col,v3.norm(v3.add(a.n,c.n)));}}}
+// a shut line on a side, through (z, y) points
+const sideSeam=(B,sx,zy,col,w=0.017)=>surfStrip(B,resample(zy).map(([z,y])=>carSideAt(B,sx,z,y,0.004)),w,col);
+const topSeam=(B,xz,col,w=0.017)=>surfStrip(B,resample(xz).map(([x,z])=>carTopAt(B,x,z,0.004)),w,col);
+// a shut line on a flat end of the car (the tail at z, facing f: 1 back, -1 front), through (x, y) points
+function endSeam(B,z,f,xy,col,w=0.014){const n=[0,0,f];surfStrip(B,resample(xy).map(([x,y])=>({p:[x,y,z+f*0.004],n})),w,col);}
+
+/* a number plate (the atlas's row: front white, rear yellow) on a flat face at z facing f, its middle at height y */
+function carPlate(B,z,y,f,row){const w=0.25,h=0.058,zz=z+f*0.006,P=[[-w*f,y-h,zz],[w*f,y-h,zz],[w*f,y+h,zz],[-w*f,y+h,zz]];
+  B.tquad(P,[0,0,f],0xffffff,atlasUv(0,row*32,128,row*32+32));
+  const zh=z+f*0.003;facet(B,[[-w-0.02,y-h-0.02,zh],[w+0.02,y-h-0.02,zh],[w+0.02,y+h+0.02,zh],[-w-0.02,y+h+0.02,zh]],TRIM,[0,0,f]);}
+// a grille picture (kind 0 slats, 1 honeycomb) on the face of a box at z facing the front, w x h, bottom at y
+function carGrille(B,z,y,w,h,kind=0){const zz=z-0.004,P=[[w/2,y,zz],[-w/2,y,zz],[-w/2,y+h,zz],[w/2,y+h,zz]];
+  B.tquad(P,[0,0,-1],0xffffff,atlasUv(128,kind*64,256,kind*64+64));}
+
+/* the parts. p: {doors: shut lines' z along the side (front edge, [B pillar], back edge), bonnet: [z0, z1] (nose,
+   cowl) or false, boot: [z0, z1] across the top (a saloon's boot lid), gate: true for a tailgate's lines on the back,
+   pf/pr: the front and rear plates' [z, y], ex: false for no exhaust (else [x, y]), aerial, fuel: false, lip: the arch
+   lips' colour (false: none), hc: door handles' colour, crease: false for none; for odd shapes (a van): lines (side
+   shut lines as [z, y] points), handles ([z, y]), endLines (lines on the back as [x, y]); tail: where the back is, if
+   not the main body's end} */
+function carParts(B,L,col,T,p){if(B.lo)return;
+  const seam=shade(col,0.28),G=B._glass,yb=G?G.yb:secAt(B,0)[1]-0.02,S=B._lofts[0].secs,nose=S[0][0],tail=p.tail??S[S.length-1][0];
+  const ra=T.wr+0.075,ybot=z=>secAt(B,z)[0]+0.03,ytop=z=>{let t=secAt(B,z)[1];for(const Lf of B._lofts)if(Lf.xo){const S=Lf.secs;if(z>S[0][0]&&z<S[S.length-1][0])t=Math.max(t,carTopY(B,z,Lf.xo+0.12)??t);}return t-0.07;},seamCol=p.seam??seam;
+  // wheel arches: a dark well round each wheel, and a lip flaring out round its edge (squashed under a low bonnet)
+  for(const zc of [-T.wz,T.wz])for(const sx of [-1,1]){
+    const path=(r,n=14)=>{const pts=[[zc+r,ybot(zc+r)]];for(let i=0;i<=n;i++){const a=i/n*Math.PI,z=zc+r*Math.cos(a);pts.push([z,Math.min(T.wr+r*Math.sin(a),ytop(z))]);}pts.push([zc-r,ybot(zc-r)]);return pts;};
+    const well=path(ra).map(([z,y])=>carSideAt(B,sx,z,y,0.003)),mid=carSideAt(B,sx,zc,(T.wr+ybot(zc))/2,0.003);
+    if(mid)for(let i=0;i<well.length;i++){const a=well[i],b=well[(i+1)%well.length];if(a&&b)facet(B,[mid.p,a.p,b.p],0x0b0b0d,mid.n);}
+    if(p.lip!==false){const lc=p.lip||col,on=(r,off)=>path(r).map(([z,y])=>carSideAt(B,sx,z,y,off));
+      ridge(B,on(ra-0.005,0.004),on(ra+0.03,p.lipH||0.026),on(ra+0.075,0.003),lc);}}
+  // the doors: shut lines down from the belt to the sill and along the bottom, a handle near each door's back edge
+  const D=p.doors||[],ys=z=>Math.max(ybot(z)+0.08,p.sill||0);
+  for(const sx of [-1,1]){
+    for(const z of D)sideSeam(B,sx,[[z,yb-0.02],[z,ys(z)]],seamCol);
+    if(D.length>1)sideSeam(B,sx,[[D[0],ys(D[0])],[D[D.length-1],ys(D[D.length-1])]],seamCol);
+    for(const L of p.lines||[])sideSeam(B,sx,L,seamCol);
+    const hs=(p.handles||[]).slice();for(let i=0;i<D.length-1;i++)hs.push([D[i+1]-0.2,yb-0.1]);
+    for(const [z,y] of hs){const a=carSideAt(B,sx,z-0.09,y,0),b=carSideAt(B,sx,z+0.09,y,0);if(a&&b)carBar(B,a.p,b.p,a.n,0.038,0.04,p.hc??TRIM);}
+    // a crease along the side between the arches: a soft ridge catching the light
+    if(p.crease!==false){const yc=p.creaseY??(yb-0.16),z0=-T.wz+ra+0.1,z1=T.wz-ra-0.1,on=(dy,off)=>resample([[z0,yc+dy],[z1,yc+dy]],0.25).map(([z,y])=>carSideAt(B,sx,z,y,off));
+      ridge(B,on(-0.035,0.002),on(0,0.012),on(0.03,0.002),col);}
+    // a side indicator repeater on the front wing, behind the arch (on the light mesh)
+    const ri=carSideAt(B,sx,-T.wz+ra+0.12,Math.min(T.wr+ra-0.02,ytop(-T.wz+ra+0.12)),0.004);
+    if(ri)lampRole(L,sx<0?LR.indL:LR.indR,()=>L.blob(ri.p[0],ri.p[1]-0.02,ri.p[2],0.03,0.04,0.1,AMBER,{seg:6,rings:3,dark:1}));}
+  // the fuel cap on the right, over the back wheel
+  if(p.fuel!==false){const zc=p.fuelZ??(T.wz+0.04),yc=yb-0.13,R=0.06,ring=[];for(let i=0;i<=12;i++){const a=i/12*Math.PI*2;ring.push([zc+R*Math.cos(a),yc+R*Math.sin(a)]);}
+    sideSeam(B,1,ring,seamCol,0.012);}
+  // the bonnet: a line across at the cowl and the nose, joined along the shoulders
+  if(p.bonnet){const [z0,z1]=p.bonnet,xe=z=>secAt(B,z)[2]*0.82;
+    topSeam(B,[[-xe(z1),z1],[xe(z1),z1]],seamCol);topSeam(B,[[-xe(z0),z0],[xe(z0),z0]],seamCol);
+    for(const sx of [-1,1]){const pts=[];for(let i=0;i<=8;i++){const z=z0+(z1-z0)*i/8;pts.push([sx*xe(z),z]);}topSeam(B,pts,seamCol);}}
+  // a boot lid the same way
+  if(p.boot){const [z0,z1]=p.boot,xe=z=>secAt(B,z)[2]*0.8;topSeam(B,[[-xe(z0),z0],[xe(z0),z0]],seamCol);topSeam(B,[[-xe(z1),z1],[xe(z1),z1]],seamCol);
+    for(const sx of [-1,1]){const pts=[];for(let i=0;i<=6;i++){const z=z0+(z1-z0)*i/6;pts.push([sx*xe(z),z]);}topSeam(B,pts,seamCol);}}
+  // a tailgate's outline on the back (p.gate: [half width, bottom y, top y]; true: from the last section)
+  if(p.gate){const [y0,y1,w]=secAt(B,tail),g=p.gate===true?[w*0.8,(p.pr?p.pr[1]+0.1:y0+0.15),y1-0.04]:p.gate;
+    endSeam(B,tail,1,[[-g[0],g[2]],[-g[0],g[1]],[g[0],g[1]],[g[0],g[2]]],seamCol);}
+  for(const L of p.endLines||[])endSeam(B,tail,1,L,seamCol);
+  // number plates (white at the front, yellow at the back; one of two numbers by the colour)
+  const row=(col>>3&1)*2;if(p.pf)carPlate(B,p.pf[0],p.pf[1],-1,row);if(p.pr)carPlate(B,p.pr[0],p.pr[1],1,row+1);
+  // an exhaust pipe under the back, on the right
+  if(p.ex!==false){const [x,y]=p.ex||[0.5,0.24];B.tube(x,y,tail-0.35,x,y,tail+0.03,0.038,0.038,CHROME,8,{});B.tube(x,y,tail+0.03,x,y,tail+0.02,0.026,0.026,0x101012,8);}
+  // an aerial on the front left wing
+  if(p.aerial){const z=G?G.g.zf-0.2:nose+0.5,x=-secAt(B,z)[2]*0.72,y=carTopY(B,z,x);if(y!==null)B.tube(x,y-0.01,z,x+0.02,y+0.62,z+0.12,0.009,0.004,TRIM,4);}}
+
+/* lamps: a lamp split into its parts, each a flattened blob (or a box) on the light mesh with its role. A head lamp:
+   the lamp and an amber indicator on its outer end. A tail lamp: wide ones a reversing light on the inner end, the
+   red lamp, an amber indicator on the outer end; tall ones (taller than wide) red on top, amber, then white. x: the
+   lamp's middle (the right one; mirrored), w/h its size, z its front and d its depth. */
+function lampUnit(L,head,x,y,z,w,h,d,box){
+  const put=(sx,cx,cy,cw,ch,c,role)=>lampRole(L,role,()=>box?L.box(sx*cx,cy,z,cw,ch,d,c):L.blob(sx*cx,cy,z,cw,ch,d,c,{seg:6,rings:3,dark:1}));
+  for(const sx of [-1,1]){const ind=sx<0?LR.indL:LR.indR;
+    if(head){put(sx,x-w*0.13,y,w*0.74,h,HEAD,LR.plain);put(sx,x+w*0.37,y+h*0.1,w*0.25,h*0.8,AMBER,ind);}
+    else if(h>w*0.9){put(sx,x,y+h*0.48,w,h*0.52,TAIL,LR.brake);put(sx,x,y+h*0.24,w,h*0.23,AMBER,ind);put(sx,x,y,w,h*0.23,REVW,LR.rev);}
+    else{put(sx,x-w*0.39,y+h*0.1,w*0.2,h*0.8,REVW,LR.rev);put(sx,x+0.02,y,w*0.56,h,TAIL,LR.brake);put(sx,x+w*0.39,y+h*0.05,w*0.2,h*0.9,AMBER,ind);}}}
+
+/* wheels: one model for every car's wheels (the instanced `wheels` in js/cars.js), axle along x, both faces alike so
+   it's right either side: a tyre with rounded shoulders and sidewalls, a rim lip, a dark dish and barrel inside, five
+   spokes and a hub. R: its radius (each car scales it to its own) */
+function wheelModel(R){const B=new GB(),TY=0x1a1a1d,SW=0x26272b,RIM=0xc4c8ce,DK=0x2c2e33,n=14;
+  B.tube(-0.13,0,0,0.13,0,0,R,R,TY,n,{top:false});
+  for(const s of [-1,1]){const x=a=>s*a;
+    B.tube(x(0.13),0,0,x(0.15),0,0,R,R*0.92,TY,n,{top:false});
+    B.tube(x(0.15),0,0,x(0.152),0,0,R*0.92,R*0.7,SW,n,{top:false});  // the sidewall
+    B.tube(x(0.152),0,0,x(0.148),0,0,R*0.7,R*0.64,RIM,n,{top:false});  // the rim's lip
+    B.tube(x(0.148),0,0,x(0.1),0,0,R*0.64,R*0.62,DK,n,{top:false,twoSided:true});  // the barrel
+    B.tube(x(0.09),0,0,x(0.1),0,0,R*0.62,R*0.62,DK,n);  // the dish
+    B.tube(x(0.1),0,0,x(0.155),0,0,R*0.2,R*0.16,RIM,8);  // the hub
+    for(let i=0;i<5;i++){const a=i/5*Math.PI*2,c=Math.cos(a),si=Math.sin(a);B.tube(x(0.145),c*R*0.17,si*R*0.17,x(0.125),c*R*0.62,si*R*0.62,R*0.07,R*0.06,RIM,4,{top:false});}}
+  const g=B.build();g.deleteAttribute('uv');return g;}
+// the plain wheel for cars further off: a 10-sided tyre and a 5-sided hubcap each side (so you can see it turn)
+function wheelModelLo(R){const B=new GB();B.tube(-0.15,0,0,0.15,0,0,R,R,0x1c1c20,10,{bot:true});
+  for(const s of [-1,1])B.tube(s*0.14,0,0,s*0.17,0,0,R*0.57,R*0.57,0xb8bdc4,5);const g=B.build();g.deleteAttribute('uv');return g;}
