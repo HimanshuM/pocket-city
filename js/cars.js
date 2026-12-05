@@ -118,15 +118,19 @@ const CAR_TYPES={
     for(const sx of [-1,1]){B.box(sx*0.56,0.58,-1.905,0.46,0.2,0.06,TRIM);B.box(sx*0.66,0.58,1.905,0.28,0.35,0.06,TRIM);}
     carDetails(B,col,{mw:0.8,my:1,mz:-0.66,gz:-1.9,gy:0.58,gw:0.58,gh:0.15,sl:[0.92,0.05,1.9],gk:1});
     carParts(B,L,col,this,{doors:[-0.72,0.72],bonnet:[-1.82,-0.96],gate:[0.48,0.58,0.92],pf:[-1.97,0.41],pr:[1.906,0.5],aerial:1});}},
-  sports:{name:'Sports',top:41,accel:17,steer:1.1,grip:1.25,hw:0.98,hl:2.2,wr:0.34,wx:0.97,wz:1.42,pitch:1.2,cam:0,hy:0.55,ty:0.68,build(B,L,col){
+  sports:{name:'Sports',top:41,accel:17,steer:1.1,grip:1.25,hw:0.98,hl:2.2,wr:0.34,wx:0.97,wz:1.42,pitch:1.2,cam:0,hy:0.48,ty:0.62,build(B,L,col){
     carBody(B,[[-2.22,0.3,0.52,0.82],[-2.08,0.22,0.6,0.95],[-1.6,0.2,0.68,0.98],[-0.7,0.2,0.74,0.98],[0.5,0.2,0.82,1],[1.45,0.2,0.86,1],[2.0,0.22,0.86,0.97],[2.2,0.28,0.82,0.9],[2.24,0.36,0.76,0.78]],col,{tumble:0.85});
     carShell(B,[[-2.08,0.3,0.6,0.1],[-1.95,0.25,0.74,0.19],[-1.42,0.22,0.84,0.23],[-0.95,0.22,0.79,0.22],[-0.6,0.24,0.74,0.1]],col,{nT:3,nB:6,tumble:0.8},0.76);  // the front wings
     carGlass(B,col,{zf:-0.85,zr:1.65,rf:-0.15,rr:0.75,yr:1.16,wr:0.64});
     for(const sx of [-1,1])B.loft([[-2.04,0.58,0.62,0.06],[-1.9,0.6,0.67,0.07],[-0.82,0.66,0.775,0.07]],0xf4f4f0,{x:sx*0.14,seg:8});  // bonnet stripes
     for(const sx of [-1,1])B.box(sx*0.6,0.82,1.95,0.08,0.2,0.1,BUMP);B.box(0,1.0,1.98,1.86,0.06,0.42,col);  // spoiler
-    B.box(0,0.24,-2.18,1.4,0.14,0.08,TRIM);carBumper(B,2.21,0.32,0.94,BUMP,0.08);carLamps(L,-2.12,2.2,0.5,0.64,0.66,{hf:0.09,wf:0.48,hr:0.1,wr:0.5});
+    B.box(0,0.24,-2.18,1.4,0.14,0.08,TRIM);carBumper(B,2.21,0.32,0.94,shade(col,0.92),0.08);
+    // slim wide head lamps in dark housings at the nose's corners; a tail-light bar across a dark panel
+    lampUnit(L,true,0.62,0.44,-2.19,0.42,0.09,0.06,true);for(const sx of [-1,1])B.box(sx*0.62,0.42,-2.18,0.46,0.13,0.06,TRIM);
+    B.box(0,0.56,2.236,1.5,0.16,0.04,TRIM);lampUnit(L,false,0.5,0.58,2.252,0.5,0.1,0.04,true);
+    for(const sx of [-1,1])sideSeam(B,sx,[[0.5,0.5],[0.98,0.6]],TRIM,0.15);  // air intakes in front of the back wheels
     carDetails(B,col,{mw:0.84,my:0.84,mz:-0.55,sl:[0.98,0.2,2.3]});carGrille(B,-2.22,0.24,1.4,0.14,1);
-    carParts(B,L,col,this,{doors:[-0.97,0.97],bonnet:[-2.08,-0.9],boot:[1.7,2.12],pf:[-2.228,0.45],pr:[2.246,0.5],ex:[0.45,0.22]});}},
+    carParts(B,L,col,this,{doors:[-0.97,0.97],bonnet:[-2.08,-0.9],boot:[1.7,2.12],pf:[-2.228,0.45],pr:[2.246,0.45],ex:[0.45,0.22],crease:false});}},
   van:{name:'Van',top:26.4,accel:7.5,steer:0.85,grip:0.85,hw:1.03,hl:2.5,wr:0.38,wx:0.97,wz:1.75,pitch:0.8,cam:1.5,hy:0.85,ty:1.1,build(B,L,col){
     carBody(B,[[-2.52,0.4,0.88,0.92],[-2.4,0.3,1.06,1.02],[-1.9,0.28,1.15,1.03],[2.35,0.28,1.15,1.03],[2.52,0.34,1.12,0.98]],col,{nT:6});
     carShell(B,[[-1.55,1.05,1.15,0.98],[-1.15,1.05,2.27,1],[2.38,1.05,2.3,1.0],[2.52,1.05,2.26,0.97]],col,{nT:6,nB:12,tumble:0.95});  // the box
