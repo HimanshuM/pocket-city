@@ -95,7 +95,7 @@ function carGrille(B,z,y,w,h,kind=0){const zz=z-0.004,P=[[w/2,y,zz],[-w/2,y,zz],
    lips' colour (false: none), hc: door handles' colour, crease: false for none; for odd shapes (a van): lines (side
    shut lines as [z, y] points), handles ([z, y]), endLines (lines on the back as [x, y]); tail: where the back is, if
    not the main body's end} */
-function carParts(B,L,col,T,p){if(B.lo)return;
+function carParts(B,L,col,T,p){if(B.lo)return;if(B.open)carCabin(B,col,T);
   const seam=shade(col,0.28),G=B._glass,yb=G?G.yb:secAt(B,0)[1]-0.02,S=B._lofts[0].secs,nose=S[0][0],tail=p.tail??S[S.length-1][0];
   const ra=T.wr+0.075,ybot=z=>secAt(B,z)[0]+0.03,ytop=z=>{let t=secAt(B,z)[1];for(const Lf of B._lofts)if(Lf.xo){const S=Lf.secs;if(z>S[0][0]&&z<S[S.length-1][0])t=Math.max(t,carTopY(B,z,Lf.xo+0.12)??t);}return t-0.07;},seamCol=p.seam??seam;
   // wheel arches: a dark well round each wheel, and a lip flaring out round its edge (squashed under a low bonnet)
@@ -194,3 +194,41 @@ function updateCarLamps(c,dt){if(c.T.bike)return;
   const m=c.rig.children[1];if(!m)return;
   if(m.material===carLightMat){if(!(b||r||il||ir))return;m.material=carLightMat.clone();lampPatch(m.material);}
   const u=m.material.userData.lu;m.material.color.copy(carLightMat.color);u.lB.value=b;u.lR.value=r;u.lL.value=il;u.lRt.value=ir;}
+
+/* the cabin, seen through the glass of a car near you (carGeo's open model; carLod picks it within CAR_IN): a dark
+   tray along the top of the body, the front seats, a rear bench on cars with rear doors (a B pillar), the dashboard,
+   the steering wheel on the left (traffic drives on the right) and, in traffic, a driver baked in (B.driver). Where
+   the driver sits goes on the type (T._drv), so your own model can sit there too (carDriveOn). */
+const CABIN_DARK=[0x26272c,0x1c1d21],CABIN_TAN=[0x8c7c68,0x5e5346];
+function carCabin(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=G,{zf,rf,rr,yr}=g,[sc,tc]=(col>>2&1)?CABIN_TAN:CABIN_DARK;
+  const top=z=>secAt(B,z)[1]+0.006,N=8;
+  // the tray: strips across following the body's top from the windscreen to the back window
+  for(let i=0;i<N;i++){const z0=zf+(g.zr-zf)*i/N,z1=zf+(g.zr-zf)*(i+1)/N,w=wb-0.01;facet(B,[[-w,top(z0),z0],[w,top(z0),z0],[w,top(z1),z1],[-w,top(z1),z1]],tc,[0,1,0]);}
+  // the seats: a rounded back and a headrest each, as tall as there's room for under the roof
+  const seat=(x,z,w)=>{const y=top(z),hs=Math.min(0.6,yr-y-0.1);if(hs<0.15)return;
+    B.blob(x,y-0.3,z,w,hs*0.78+0.3,0.17,sc,{seg:8,rings:4,n:3});B.blob(x,y+hs*0.74,z+0.02,Math.min(0.26,w*0.6),hs*0.26,0.12,sc,{seg:8,rings:3,n:2.6});};
+  const zs=rf+(rr-rf)*0.42;for(const sx of [-1,1])seat(sx*0.37,zs,0.46);
+  if(g.bz!=null&&rr-rf>0.9){const zb=rf+(rr-rf)*0.92;for(const sx of [-1,1])seat(sx*0.36,zb,0.5);}
+  // the dashboard under the windscreen (no higher than the glass just behind its bottom edge), the steering wheel
+  const zd=zf+0.3,yw=yb+(yr-yb)*0.14/Math.max(0.2,rf-zf),dt=Math.min(top(zf)+0.12,yw-0.02),y0=top(zd)-0.08;
+  if(dt-y0>0.06){B.box(0,y0,zd,2*wb-0.12,dt-y0,0.36,tc);B.box(0,dt-0.02,zd+0.12,2*wb-0.2,0.02,0.1,0x111216);}
+  const wz=zd+0.24,wy=Math.max(dt+0.04,top(wz)+0.05);B.tube(-0.37,wy,wz,-0.37,wy+0.06,wz+0.04,0.16,0.16,0x141518,12,{bot:true});
+  // the driver: hips on the seat, feet on the pedals, hands on the wheel, leaning back a little
+  const lean=-0.28,hy=Math.min(top(zs)-0.42,yr-2.05*DRV_S*Math.cos(lean)+PP.hip[1]*DRV_S-0.06),hz=zs-0.16,ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
+  B._drv={x:-0.37,ride};if(B.driver)carDriver(B,ride,col);}
+// (people are stylised, big heads and all, about 2 m tall: drivers sit at DRV_S of that, so they fit under the roof;
+// drvPose works out the pose for the full-size body and where its feet go at that scale)
+const DRV_S=0.84;
+function drvPose(ride,s=DRV_S){const R={hy:ride.hy/s,hz:ride.hz/s,foot:ride.foot.map(v=>v/s),bar:ride.bar.map(v=>v/s),lean:ride.lean},P=riderPose({ride:R}),[y,z]=riderAt(R,P.lean);return {P,y:y*s,z:z*s};}
+function carDriver(B,ride,col){const {P,y,z}=drvPose(ride),G=new GB(),h=Math.imul(col+7,2654435761)>>>0;
+  const top=RIDER_TOPS[h%RIDER_TOPS.length],skin=SKINS[(h>>>9)%SKINS.length],hair=HAIRS[(h>>>13)%HAIRS.length];
+  ppTorso(G,top);ppHead(G,skin);ppHair(G,hair);for(const sx of [-1,1])ppArm(G,sx*PP.sh[0],PP.sh[1],0,P.arm,P.elbow,top,skin);  // (the legs are hidden in the body)
+  const g=G.build();g.applyMatrix4(new THREE.Matrix4().makeRotationX(-P.lean).premultiply(new THREE.Matrix4().makeScale(DRV_S,DRV_S,DRV_S)).setPosition(-0.37,y,z));B.geo(g,0,0,0,0);g.dispose();}
+// your own model in the driver's seat of the car you get into (and out again)
+function carDriveOn(c){const D=c.T._drv;if(!D||c.T.bike)return;const m=player.man,{P,y,z}=drvPose(D.ride);
+  c.rig.add(m.g);m.g.visible=true;m.g.scale.setScalar(DRV_S);m.g.position.set(D.x,y,z);m.g.rotation.set(-P.lean,0,0);setPose(m,P.leg,P.knee,P.arm,P.elbow);c.drv=true;}
+function carDriveOff(c){if(!c.drv)return;c.drv=false;const m=player.man;scene.add(m.g);m.g.scale.setScalar(1);m.g.rotation.set(0,0,0);standPose(m);}
+// the glass of the open model: see-through, with the car body's sheen (carMat's shader, made once it exists)
+let _carGlassMat=null;
+function carGlassMat(){if(!_carGlassMat){_carGlassMat=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:0.62,depthWrite:false});
+  _carGlassMat.onBeforeCompile=carMat.onBeforeCompile;if(carMat.customProgramCacheKey)_carGlassMat.customProgramCacheKey=carMat.customProgramCacheKey;}return _carGlassMat;}

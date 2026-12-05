@@ -98,9 +98,9 @@ function interact(){
     for(const side of [-1,1]){const t={x:pos.x+side*co*(c.T.hw+1.2),z:pos.z-side*s*(c.T.hw+1.2)};
       const blocked=gatherBoxes(t.x,t.z).some(b=>t.x>b[0]-0.4&&t.x<b[2]+0.4&&t.z>b[1]-0.4&&t.z<b[3]+0.4);
       if(!blocked||side===1){p.x=t.x;p.z=t.z;break;}}
-    c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);if(c.T.bike)rideOff(c);c.src='free';freeCars.push(c);
+    c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);if(c.T.bike)rideOff(c);else carDriveOff(c);c.src='free';freeCars.push(c);
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z,c.obj.position.y);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
   let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
   if(!best){const st=nearSeat();if(st)sitDown(st);return;}carThud(0.12);if(best.bus)takeBus(best);  // (no car: a bench to sit on? js/seats.js) (a bus leaves its line: js/bus.js)
-  detach(best);p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);  // (on a bike you're seen riding it: js/bikes.js)
+  detach(best);p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);else{carGeo(best.type,best.col,false,false,'e');carDriveOn(best);}  // (on a bike you're seen riding it: js/bikes.js; in a car, at the wheel: js/carparts.js)
 }

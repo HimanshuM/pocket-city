@@ -180,9 +180,14 @@ const pickCarType=r=>{const f=r();return f<BIKE_SHARE?BIKE_MIX[f/BIKE_SHARE*BIKE
 const carGloss=c=>c===GLASS?0.85:c===CHROME?0.6:c===TRIM||c===BUMP||c===0x16181c||c===0x3a3a3a||c===0x2a2422||c===0x15171a?0.06:0.1;
 // every car of the same type and colour shares one model (body and lights), made the first time it's needed
 const CAR_GEO=new Map();
-// (rider: a bike with its rider on it, for traffic: bikeRider in js/bikes.js)
-function carGeo(type,col,lo=false,rider=false){const key=type+'|'+col+(lo?'|lo':'')+(rider?'|r':'');let g=CAR_GEO.get(key);
-  if(!g){const B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;CAR_TYPES[type].build(B,L,col);if(rider)bikeRider(B,CAR_TYPES[type],col);g=[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
+// (rider: a bike with its rider on it, for traffic: bikeRider in js/bikes.js. open: the model for a car near you, its
+// glass a third geometry of its own (see-through: carGlassMat) and its cabin inside (carCabin in js/carparts.js), with
+// a driver if open is 'd')
+function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col+(lo?'|lo':'')+(rider?'|r':'')+(open?'|o'+open:'');let g=CAR_GEO.get(key);
+  if(!g){const T=CAR_TYPES[type],B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;
+    if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.driver=open==='d';}
+    T.build(B,L,col);if(rider)bikeRider(B,T,col);if(B._drv)T._drv=B._drv;
+    g=open?[B.build(),L.build(),B.gl.build()]:[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
   return g;}
 // a parked car that's only scenery, baked into a block's builder gb (no draw call of its own): the low-detail model
 // and four simple wheels, at (x, y, z) (y: the ground) facing heading h
@@ -203,7 +208,7 @@ function makeCar(col,type='sedan',rider=false){
    one further off), so the whole city's wheels cost two draw calls. Each frame updateWheels places 4 wheels per
    nearby car, spinning with speed and steering at the front. It also picks each car's body: the detailed model near
    the camera (CAR_NEAR), the low-detail one (carGeo's lo, as baked into scenery) beyond. */
-const WHEEL_R=0.35,WMAX=1024,WHEEL_NEAR=40,CAR_NEAR=70;  // the wheel model's radius; each car type scales it to its own wr
+const WHEEL_R=0.35,WMAX=1024,WHEEL_NEAR=40,CAR_NEAR=70,CAR_IN=28;  // the wheel model's radius; each car type scales it to its own wr
 const wheels=new THREE.InstancedMesh(wheelModel(WHEEL_R),propMat,WMAX),wheelsLo=new THREE.InstancedMesh(wheelModelLo(WHEEL_R),propMat,WMAX);  // (the models: js/carparts.js)
 for(const w of [wheels,wheelsLo]){w.instanceMatrix.setUsage(THREE.DynamicDrawUsage);w.frustumCulled=false;w.castShadow=true;w.receiveShadow=true;w.count=0;scene.add(w);}
 const _wm=new THREE.Matrix4(),_wq=new THREE.Quaternion(),_we=new THREE.Euler(0,0,0,'YXZ'),_wp=new THREE.Vector3(),_ws=new THREE.Vector3(1,1,1),_ms=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
@@ -224,7 +229,7 @@ function layTyreMarks(c,sliding){
 }
 function updateWheels(dt,F){
   let n=0,m=0;const cp=camera.position;
-  const add=c=>{const o=c.obj,d2=(o.position.x-cp.x)**2+(o.position.z-cp.z)**2;carLod(c,d2<CAR_NEAR*CAR_NEAR);
+  const add=c=>{const o=c.obj,d2=(o.position.x-cp.x)**2+(o.position.z-cp.z)**2;carLod(c,d2<CAR_IN*CAR_IN?2:d2<CAR_NEAR*CAR_NEAR?1:0);
     if(n+m>WMAX-4||Math.abs(o.position.x-F.x)>170||Math.abs(o.position.z-F.z)>170)return;  // far cars are hidden by fog anyway
     updateCarLamps(c,dt);const T=c.T,k=T.wr/WHEEL_R,near=d2<WHEEL_NEAR*WHEEL_NEAR,W=near?wheels:wheelsLo;c.spin=(c.spin-c.v*dt/T.wr)%(Math.PI*2);o.updateMatrix();_ws.set(T.ww||1,k,k);
     const put=()=>W.setMatrixAt(near?n++:m++,_wm.compose(_wp,_wq,_ws).premultiply(o.matrix));
@@ -234,10 +239,15 @@ function updateWheels(dt,F){
   for(const ch of chunks.values())ch.parked.forEach(add);
   wheels.count=n;wheelsLo.count=m;wheels.instanceMatrix.needsUpdate=true;wheelsLo.instanceMatrix.needsUpdate=true;
 }
-// a car's body near (the detailed model) or far (the low-detail one); only cars (not bikes or buses) and only while
-// it's wearing one of the two (a bus you ride swaps in its inside: js/bus.js)
-function carLod(c,near){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],gN=c.gN||(c.gN=carGeo(c.type,c.col)[0]);
-  const gF=c.gF||(c.gF=carGeo(c.type,c.col,true)[0]),g=near?gN:gF;if(body.geometry!==g&&(body.geometry===gN||body.geometry===gF))body.geometry=g;}
+// a car's body: tier 2 (within CAR_IN) the open model, its cabin seen through glass of its own (traffic with a driver),
+// 1 the detailed model, 0 the low-detail one; only cars (not bikes or buses) and only while it's wearing one of them
+// (a bus you ride swaps in its inside: js/bus.js)
+function carLod(c,tier){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],drv=c.src==='traffic'?'d':'e',gs=c.gs||(c.gs={});
+  const get=k=>gs[k]||(gs[k]=k==='n'?carGeo(c.type,c.col)[0]:k==='f'?carGeo(c.type,c.col,true)[0]:carGeo(c.type,c.col,false,false,k[1])[0]);
+  get('n');const key=tier===2?'o'+drv:tier?'n':'f',g=get(key);
+  if(body.geometry!==g&&Object.values(gs).includes(body.geometry)){body.geometry=g;
+    if(tier===2){const gl=carGeo(c.type,c.col,false,false,drv)[2];if(!c.gm){c.gm=new THREE.Mesh(gl,carGlassMat());c.gm.renderOrder=2;c.rig.add(c.gm);}else c.gm.geometry=gl;}
+    if(c.gm)c.gm.visible=tier===2;}}
 function placeCar(c,x,z,h){c.obj.position.set(x,groundY(x,z),z);c.h=h;c.obj.rotation.y=h;if(c.T.bike)c.obj.rotation.z=BIKE_STAND;}  // (a bike leans on its stand)
 function disposeCar(c){scene.remove(c.obj);c.rig.children.forEach(m=>{if(!m.geometry.userData.shared)m.geometry.dispose();if(m.material!==carLightMat&&m.material.userData.lu)m.material.dispose();});}  // (the shared models stay: carGeo; a car's own lamp material goes: updateCarLamps)
 function detach(c){

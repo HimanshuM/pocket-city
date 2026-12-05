@@ -3,7 +3,9 @@ class GB{
   constructor(){this.p=[];this.n=[];this.uv=[];this.c=[];this.i=[];}
   // wall: falsy = plain box; true or a FACADES name ('glass', 'brick', ...) = textured building walls. A builder with
   // glossOf (a colour -> how shiny, 0..1) puts that in an untextured face's uv.x instead (car bodies: carMat)
+  // (gl: another builder that takes every part in the colour glCol instead: a car's glass, so it can be see-through)
   box(x,y,z,sx,sy,sz,col,wall){
+    if(this.gl&&col===this.glCol)return this.gl.box(x,y,z,sx,sy,sz,col,wall);
     if(this.keep&&!this.keep(x-sx/2,z-sz/2,x+sx/2,z+sz/2,y+sy))return;  // (kept out from under the metro: js/metro.js)
     if(this.minSize&&Math.max(sx,sy,sz)<this.minSize)return;  // (a low-detail model leaves out the small parts)
     const fo=wall?Math.max(0,FACADES.indexOf(wall))*64:0,hx=sx/2,hz=sz/2,y0=y,y1=y+sy,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
@@ -21,6 +23,7 @@ class GB{
   }
   // one flat untextured face; v = 4 corners, counter-clockwise when seen from outside
   quad(v,n,col){
+    if(this.gl&&col===this.glCol)return this.gl.quad(v,n,col);
     const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
     const u=this.glossOf?this.glossOf(col):0.02;for(const q of v){this.p.push(...q);this.n.push(...n);this.c.push(cr,cg,cb);this.uv.push(u,this.uvy??0.48);}
     this.i.push(b,b+1,b+2,b,b+2,b+3);
@@ -46,6 +49,7 @@ class GB{
      point or a direction about the block's middle), and skipped if keep says no (the metro: js/metro.js) or, with
      minSize set, if it's smaller than that every way (a low-detail car: carGeo). */
   _emit(V,I,col){
+    if(this.gl&&col===this.glCol)return this.gl._emit(V,I,col);
     const xf=this.xf;
     if(xf)for(let i=0;i<V.length;i+=7){const [a,b]=xf(V[i],V[i+2]),[na,nb]=xf(V[i+3],V[i+5]);V[i]=a;V[i+2]=b;V[i+3]=na;V[i+5]=nb;}
     if(this.keep||this.minSize){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,y0=1e9,y1=-1e9;
