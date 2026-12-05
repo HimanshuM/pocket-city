@@ -8,11 +8,12 @@ const traffic=[],freeCars=[];  // (how many traffic cars: OPT.traffic, the 'Traf
 const GLASS=0x26303c,BUMP=0x34373e,HEAD=0xfff1c8,TAIL=0xff3030,CHROME=0xb8bdc4,TRIM=0x1c1e22;
 function carLights(L,hl,yf,yr,w,hr=0.16){for(const sx of [-1,1]){L.box(sx*w,yf,-hl+0.03,0.42,0.16,0.06,HEAD);L.box(sx*w,yr,hl-0.03,0.42,hr,0.06,TAIL);}}
 // the body: sections [z, yBottom, yTop, halfWidth] from the nose back
-const carBody=(B,secs,col,o)=>B.loft(secs,col,{nT:4,nB:10,tumble:0.9,...o});
+// (B.lo: the low-detail model baked into scenery: fewer sides, no mirrors: bakeCar)
+const carBody=(B,secs,col,o)=>B.loft(secs,col,{nT:4,nB:10,tumble:0.9,...o,...(B.lo?{seg:6}:{})});
 // the cabin: glass through the sections, and a roof in the body colour over its top from z0 to z1 (sections there;
 // o.rd: how far down the glass the roof comes)
 function carCabin(B,secs,col,z0,z1,o={}){
-  const nT=o.nT||3,t0=o.tumble??0.76,seg=o.seg||14;B.loft(secs,GLASS,{nT,nB:12,tumble:t0,seg,dark:1});
+  const nT=o.nT||3,t0=o.tumble??0.76,seg=B.lo?6:o.seg||14;B.loft(secs,GLASS,{nT,nB:12,tumble:t0,seg,dark:1});
   if(z0===undefined)return;const roof=[];
   for(const [z,y0,y1,w,t=t0] of secs){if(z<z0-1e-6||z>z1+1e-6)continue;
     const yc=(y0+y1)/2,h=(y1-y0)/2,y=y1-(o.rd||0.09),sv=Math.pow((y-yc)/h,nT/2),c=Math.sqrt(Math.max(0,1-sv*sv));
@@ -23,10 +24,10 @@ function carCabin(B,secs,col,z0,z1,o={}){
 function carLamps(L,zf,zr,yf,yr,x,o={}){const hf=o.hf||0.13,hr=o.hr||0.15,wf=o.wf||0.4,wr=o.wr||0.42;
   for(const sx of [-1,1]){if(!o.noHead)L.blob(sx*x,yf,zf,wf,hf,0.14,HEAD,{seg:6,rings:3,dark:1});L.blob(sx*(o.xr||x),yr,zr,wr,hr,0.14,TAIL,{seg:6,rings:3,dark:1});}}
 // a bumper: a round bar across the car (bent back at its ends: two short pieces angled in)
-function carBumper(B,z,y,w,col=BUMP,r=0.1,back=0.18){const f=Math.sign(z);
+function carBumper(B,z,y,w,col=BUMP,r=0.1,back=0.18){const f=Math.sign(z);if(B.lo){B.box(0,y-r,z,w*2,r*2,r*2,col);return;}
   B.tube(-w+0.15,y,z,w-0.15,y,z,r,r,col,6);for(const sx of [-1,1])B.tube(sx*(w-0.15),y,z,sx*w,y,z-f*back,r,r*0.9,col,6);}
 // door mirrors, a dark grille and the dark sills under the doors
-function carDetails(B,col,o){const {mw,my,mz,gz,gy,gw,gh=0.16,sl}=o;
+function carDetails(B,col,o){const {mw,my,mz,gz,gy,gw,gh=0.16,sl}=o;if(B.lo)return;
   for(const sx of [-1,1]){B.tube(sx*(mw-0.05),my,mz,sx*(mw+0.12),my+0.02,mz+0.06,0.035,0.03,col,4);B.blob(sx*(mw+0.13),my-0.06,mz+0.06,0.08,0.13,0.17,col,{seg:6,rings:3});}
   if(gz!==undefined)B.box(0,gy,gz,gw,gh,0.06,TRIM);
   if(sl)for(const sx of [-1,1])B.box(sx*(sl[0]),0.22,sl[1],0.06,0.1,sl[2],TRIM);}
@@ -115,9 +116,16 @@ const pickCarType=r=>CAR_MIX[(r()*CAR_MIX.length)|0];
 const carGloss=c=>c===GLASS?0.85:c===CHROME?0.6:c===TRIM||c===BUMP||c===0x16181c||c===0x3a3a3a||c===0x2a2422||c===0x15171a?0.06:0.1;
 // every car of the same type and colour shares one model (body and lights), made the first time it's needed
 const CAR_GEO=new Map();
-function carGeo(type,col){const key=type+'|'+col;let g=CAR_GEO.get(key);
-  if(!g){const B=new GB(),L=new GB();B.glossOf=carGloss;CAR_TYPES[type].build(B,L,col);g=[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
+function carGeo(type,col,lo=false){const key=type+'|'+col+(lo?'|lo':'');let g=CAR_GEO.get(key);
+  if(!g){const B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;CAR_TYPES[type].build(B,L,col);g=[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
   return g;}
+// a parked car that's only scenery, baked into a block's builder gb (no draw call of its own): the low-detail model
+// and four simple wheels, at (x, y, z) (y: the ground) facing heading h
+function bakeCar(gb,type,col,x,y,z,h){const T=CAR_TYPES[type],c=Math.cos(h),s=Math.sin(h);gb.geo(carGeo(type,col,true)[0],x,y,z,h);
+  for(const sx of [-1,1])for(const sz of [-1,1]){const at=a=>[x+a*c+sz*T.wz*s,z-a*s+sz*T.wz*c],[ax,az]=at(sx*(T.wx-0.12)),[bx,bz]=at(sx*(T.wx+0.15));
+    gb.tube(ax,y+T.wr,az,bx,y+T.wr,bz,T.wr,T.wr,0x1c1c20,5);}}
+// a type for a scenery car, from a number 0..1 (posRand: so it doesn't use the block's random numbers)
+const sceneryCarType=f=>CAR_MIX[Math.min(CAR_MIX.length-1,f*CAR_MIX.length|0)];
 function makeCar(col,type='sedan'){
   const T=CAR_TYPES[type],[bg,lg]=carGeo(type,col);
   const obj=new THREE.Group(),rig=new THREE.Group(),body=new THREE.Mesh(bg,carMat),lights=new THREE.Mesh(lg,carLightMat);

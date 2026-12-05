@@ -84,7 +84,7 @@ function ringMiddle(k,[x,z,rad],paved){
   const {P,r}=k,ir=rad-LANE_W/2-0.3;
   P.box(x,0.2,z,ir*1.4,0.12,ir*1.4,paved?0xcfc9bf:0x6aab4f);
   if(ir<4){tree(k,x,z,0.75);return;}
-  P.box(x,0.2,z,5,0.5,5,0xb9ad93);P.box(x,0.7,z,4.2,0.05,4.2,0x4aa3cf);P.box(x,0.2,z,0.8,2.2,0.8,0xd8d2c4);solid(k,x,z,2.5,2.5,0.7);  // fountain
+  P.cyl(x,0.2,z,2.5,0.5,0xb9ad93,18);P.cyl(x,0.2,z,2.1,0.55,0x4aa3cf,18);P.cyl(x,0.7,z,0.4,1.7,0xd8d2c4,8,0.25);P.blob(x,2.3,z,0.7,0.35,0.7,0xd8d2c4,{seg:8,rings:4});solid(k,x,z,2.5,2.5,0.7);  // fountain
   for(let i=0;i<6;i++){const a=i/6*Math.PI*2+0.5;tree(k,x+Math.cos(a)*ir*0.72,z+Math.sin(a)*ir*0.72,0.7+r()*0.3);}
 }
 // the middle of each ring is kept for ringMiddle: a footprint for the 'placed' lists below
@@ -128,7 +128,7 @@ function parkDrive(k){
   rings.forEach(g=>ringMiddle(k,g,false));
   const keep=ringKeep(rings),free=(x,z,w,d)=>keep.every(([a,b,c,e])=>Math.abs(x-a)>(w+c)/2+1||Math.abs(z-b)>(d+e)/2+1);
   for(let tries=0;tries<12;tries++){const wx=(r()*2-1)*18,wz=(r()*2-1)*18;
-    if(laneClear(wx,wz,17,12,lines,2)&&free(wx,wz,17,12)){P.box(wx,0.2,wz,17,0.1,12,0xb9ad93);P.box(wx,0.27,wz,16,0.04,11,0x4aa3cf);break;}}
+    if(laneClear(wx,wz,17,12,lines,2)&&free(wx,wz,17,12)){pond(P,wx,wz,17,12);break;}}
   for(let n=0;n<30;n++){const x=(r()*2-1)*28,z=(r()*2-1)*28;if(laneClear(x,z,2.6,2.6,lines,1.5)&&free(x,z,2.6,2.6))tree(k,x,z,0.8+r()*0.5);}
   for(const pts of lines)for(let i=10;i<pts.length-6;i+=14){const a=pts[i-1],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,x=pts[i][0]-dz/l*(LANE_W/2+2.2),z=pts[i][1]+dx/l*(LANE_W/2+2.2);
     if(Math.abs(x)<30&&Math.abs(z)<30&&lanesDist(x,z,lines)>LANE_W/2+1.2)bench(k,x,z,Math.abs(dx)>Math.abs(dz));}

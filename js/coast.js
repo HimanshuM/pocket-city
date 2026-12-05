@@ -41,7 +41,7 @@ function turnKit(k,face){
   const gb=g=>({box(x,y,z,sx,sy,sz,c,w){const [a,b]=T(x,z);odd?g.box(a,y,b,sz,sy,sx,c,w):g.box(a,y,b,sx,sy,sz,c,w);},
     quad(v,n,c){g.quad(v.map(([x,y,z])=>{const [a,b]=T(x,z);return [a,y,b];}),(([a,b])=>[a,n[1],b])(T(n[0],n[2])),c);},
     roof(x,y,z,sx,sy,sz,c,al,gc){const [a,b]=T(x,z);odd?g.roof(a,y,b,sz,sy,sx,c,!al,gc):g.roof(a,y,b,sx,sy,sz,c,al,gc);},
-    ...Object.fromEntries(['tube','cyl','blob','leaf'].map(m=>[m,(...a)=>{g.xf=T;try{g[m](...a);}finally{g.xf=null;}}]))});  // (the curved shapes turn every vertex: GB._emit)
+    ...Object.fromEntries(['tube','cyl','blob','leaf','loft','geo'].map(m=>[m,(...a)=>{g.xf=T;try{g[m](...a);}finally{g.xf=null;}}]))});  // (the curved shapes turn every vertex: GB._emit)
   return Object.assign(Object.create(k),{P:gb(k.P),B:gb(k.B),G:gb(k.G),pier:false,
     boxes:{push(b){const [a0,b0]=T(b[0]-X,b[1]-Z),[a1,b1]=T(b[2]-X,b[3]-Z);k.boxes.push([X+Math.min(a0,a1),Z+Math.min(b0,b1),X+Math.max(a0,a1),Z+Math.max(b0,b1),...b.slice(4)]);}},
     lamps:{push(x,z){const [a,b]=T(x-X,z-Z);k.lamps.push(X+a,Z+b);}}});}

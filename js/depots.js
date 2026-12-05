@@ -136,10 +136,8 @@ function signText(G,str,x,y,z,c,col,face='+z'){const cols=str.length*4-1,nx=face
     a+=4*c;}}
 // a bus as scenery: its model and wheels built into the block, facing -z, its middle at (x, z)
 function bakedBus(K,x,z,col){
-  const off=g=>({box(a,y,b,sx,sy,sz,c){g.box(x+a,y+0.2,z+b,sx,sy,sz,c);}});
-  CAR_TYPES.bus.build(off(K.P),off(K.P),col);
+  bakeCar(K.P,'bus',col,x,0.2,z,0);  // (the low-detail model and its wheels: js/cars.js)
   signText(K.G,'NOT IN SERVICE',x,2.92,z-6.065,0.038,0xffb21e,'-z');signText(K.G,'NOT IN SERVICE',x,2.9,z+6.1,0.028,0xffb21e,'+z');  // (its signs: front and back)
-  for(const sx of [-1,1])for(const wz of [-4.1,4.1])K.P.box(x+sx*1.05,0.2,z+wz,0.32,1,1,0x1c1c20);
   solid(K,x,z,1.25,6,3.4);}
 // for the skyline (js/skyline.js): the shed and the hall as boxes
 function depotFar(D,add){const T=depotT(D),box=(x0,z0,x1,z1,h)=>{const [a,b]=T((x0+x1)/2,(z0+z1)/2),odd=D.side&1;add(a,0,b,odd?z1-z0:x1-x0,h,odd?x1-x0:z1-z0);};

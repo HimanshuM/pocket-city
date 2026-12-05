@@ -45,7 +45,7 @@ function stairsOut(k,ax,c0,c1,b,t,y0,y1,col){const n=Math.max(2,Math.round((y1-y
 // something solid that's up off the ground (a railing on a platform): it only blocks things at its height
 function solidUp(k,lx,lz,hx,hz,top,bottom){if(k.keep&&!k.keep(lx-hx,lz-hz,lx+hx,lz+hz,top))return;k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,top,bottom]);}
 // a short post that stops cars but not people (put them about 1.5 m apart)
-function bollard(k,lx,lz){k.P.box(lx,0.2,lz,0.28,0.85,0.28,0x6b6f7a);k.P.box(lx,1.05,lz,0.34,0.08,0.34,0x3e444c);solid(k,lx,lz,0.14,0.14,1.1);}
+function bollard(k,lx,lz){k.P.cyl(lx,0.2,lz,0.14,0.8,0x6b6f7a,8,0.13,{top:false});k.P.blob(lx,0.88,lz,0.26,0.26,0.26,0x6b6f7a,{seg:8,rings:4});k.P.cyl(lx,0.78,lz,0.155,0.08,0x3e444c,8);solid(k,lx,lz,0.14,0.14,1.1);}
 function solid(k,lx,lz,hx,hz,h){if(k.keep&&!k.keep(lx-hx,lz-hz,lx+hx,lz+hz,h))return;k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,h]);}
 function tree(k,lx,lz,s=1){const g=pick(GREENS,k.r);leafTree(k.P,lx,0.2,lz,s,g);solid(k,lx,lz,0.3*s,0.3*s,5*s);}
 // a number 0..1 from a position: lets a tree turn its crown its own way without using the block's random numbers
@@ -63,7 +63,12 @@ function leafTree(P,x,y,z,s,g){
 function pineTree(P,x,y,z,s){
   P.cyl(x,y,z,0.2*s,2.2*s,0x5e4128,5,0.12*s,{top:false});
   for(let t=0;t<3;t++)P.cyl(x,y+(1.3+t*1.5)*s,z,(1.65-t*0.4)*s,(2.6-t*0.3)*s,shade(0x3f6e3a,0.9+t*0.08),7,0,{bot:true,s0:0.8});}
-function lamp(k,lx,lz){k.lamps.push(k.ox+lx,k.oz+lz);k.P.box(lx,0.2,lz,0.22,6.2,0.22,0x3e444c);k.P.box(lx,6.35,lz,0.9,0.14,0.9,0x3e444c);k.G.box(lx,6.1,lz,0.62,0.25,0.62,0xffffff);solid(k,lx,lz,0.2,0.2,6.5);}
+// a street lamp: a base, a tapering round pole and a flat shade with the lamp glowing under it (its light and halo
+// are at 6.15: js/nightlights.js)
+function lamp(k,lx,lz){k.lamps.push(k.ox+lx,k.oz+lz);const P=k.P,D=0x3e444c;
+  P.cyl(lx,0.2,lz,0.2,0.5,D,8,0.15);P.cyl(lx,0.7,lz,0.12,5.55,D,8,0.08,{top:false});
+  P.cyl(lx,6.2,lz,0.48,0.3,D,10,0.12,{bot:true});k.G.blob(lx,6.02,lz,0.68,0.3,0.68,0xffffff,{seg:10,rings:4,dark:1});
+  solid(k,lx,lz,0.2,0.2,6.5);}
 // a door into an interior (js/interiors.js): (lx,lz) on the wall, (ox,oz) pointing out; you stand 0.9 m outside it.
 // floors: how many storeys the building has (a two-storey house gets stairs and an upstairs)
 function door(k,lx,lz,ox,oz,kind,floors=1){const x=k.ox+lx,z=k.oz+lz,seed=hash2(Math.round(x*10),Math.round(z*10)),d={x:x+ox*0.9,z:z+oz*0.9,ox,oz,kind,floors,seed};
@@ -114,7 +119,12 @@ function officeRoof(k,dr,px,pz,w,d,y){
   dr.roof={x:X+px,z:Z+pz,y,lamps,spawn:[X+lx,Z+lz+2.4],lift:[X+lx,Z+lz+1.9],
     boxes:[b(px,pz+hd-0.15,hw,0.15,1.1),b(px,pz-hd+0.15,hw,0.15,1.1),b(px+hw-0.15,pz,0.15,hd,1.1),b(px-hw+0.15,pz,0.15,hd,1.1),b(lx,lz,1.3,1.3,3.2),b(mx,mz,1.1,1.1,1.45)]};
 }
-function bench(k,x,z,alongX){k.P.box(x,0.25,z,alongX?2.4:0.7,0.5,alongX?0.7:2.4,0x8a5a3a);}
+// a bench: three wooden slats on two pairs of slanting metal legs
+function bench(k,x,z,alongX){const P=k.P,at=(u,v)=>alongX?[x+u,z+v]:[x+v,z+u];
+  for(const v of [-0.22,0,0.22]){const [a,b]=at(0,v);P.box(a,0.6,b,alongX?2.4:0.18,0.07,alongX?0.18:2.4,0x8a5a3a);}
+  for(const u of [-0.95,0.95])for(const v of [-1,1]){const [a,b]=at(u,v*0.28),[c,d]=at(u,v*0.12);P.tube(a,0.2,b,c,0.6,d,0.035,0.035,0x3e444c,5);}}
+// a pond: an oval of water in a sandy rim
+function pond(P,x,z,sx,sz){P.blob(x,0.14,z,sx,0.24,sz,0xb9ad93,{seg:18,rings:3,dark:1});P.blob(x,0.19,z,sx-1.2,0.22,sz-1.2,0x4aa3cf,{seg:18,rings:3,dark:1});}
 function city(k,dt){
   const {B,P,r}=k,nx=r()<0.5?2:3,nz=r()<0.5?2:3,gap=2.5,pw=(BLD*2-(nx-1)*gap)/nx,pd=(BLD*2-(nz-1)*gap)/nz;
   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
@@ -139,7 +149,7 @@ function park(k){
   P.box(0,0.2,0,LOT*2-2,0.08,LOT*2-2,0x74b55c);
   P.box(0,0.28,0,3.2,0.02,LOT*2-2,0xdccfae);P.box(0,0.28,0,LOT*2-2,0.02,3.2,0xdccfae);
   const qx=r()<0.5?-1:1,qz=r()<0.5?-1:1,wx=qx*16,wz=qz*16;
-  P.box(wx,0.2,wz,17,0.1,12,0xb9ad93);P.box(wx,0.27,wz,16,0.04,11,0x4aa3cf);
+  pond(P,wx,wz,17,12);
   for(let n=0;n<18;n++){const x=(r()*2-1)*28,z=(r()*2-1)*28;
     if(Math.abs(x)<4||Math.abs(z)<4||(Math.abs(x-wx)<10&&Math.abs(z-wz)<7.5))continue; tree(k,x,z,0.8+r()*0.5);}
   bench(k,3,10,false);bench(k,-3,-12,false);bench(k,10,3,true);bench(k,-14,-3,true);
@@ -147,8 +157,10 @@ function park(k){
 function townSquare(k){
   const {B,P}=k;
   P.box(0,0.2,0,62,0.05,62,0xd9cdb6);P.box(0,0.22,0,24,0.05,24,0xc9b593);
-  P.box(0,0.25,0,10,0.6,10,0xcfc7b8);P.box(0,0.83,0,8.6,0.06,8.6,0x4fb0d9);
-  P.box(0,0.85,0,1.4,2.8,1.4,0xcfc7b8);P.box(0,3.6,0,3.4,0.35,3.4,0xcfc7b8);P.box(0,3.93,0,2.8,0.05,2.8,0x4fb0d9);
+  // the fountain: a round basin, a column with an upper bowl and a spout
+  P.cyl(0,0.25,0,5,0.6,0xcfc7b8,24);P.cyl(0,0.25,0,4.4,0.64,0x4fb0d9,24);
+  P.cyl(0,0.85,0,0.7,2.75,0xcfc7b8,10,0.45,{top:false});P.tube(0,3.55,0,0,3.95,0,0.5,1.7,0xcfc7b8,14,{bot:true});P.cyl(0,3.6,0,1.55,0.4,0x4fb0d9,14);
+  P.cyl(0,3.95,0,0.16,0.55,0xcfc7b8,8,0.1);P.blob(0,4.42,0,0.36,0.3,0.36,0xcfc7b8,{seg:8,rings:4});
   solid(k,0,0,5,5,4);
   for(let i=0;i<8;i++){const a=i/8*Math.PI*2+Math.PI/8;tree(k,Math.cos(a)*17,Math.sin(a)*17,1.1);}
   bench(k,0,9,true);bench(k,0,-9,true);bench(k,9,0,false);bench(k,-9,0,false);
@@ -187,7 +199,7 @@ function residential(k){
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
     const px=i*pw,pz=j*pw;
     if(!i&&!j){  // shared garden with a pool in the middle of the block
-      P.box(0,0.2,0,pw-0.8,0.06,pw-0.8,0x6aab4f);P.box(0,0.2,0,8,0.1,5,0xb9ad93);P.box(0,0.27,0,7,0.04,4,0x4aa3cf);
+      P.box(0,0.2,0,pw-0.8,0.06,pw-0.8,0x6aab4f);pond(P,0,0,8,5);
       for(const sx of [-1,1])for(const sz of [-1,1])tree(k,sx*6.5,sz*6.5,0.9+r()*0.3);
       continue;}
     // each house faces its nearest street. In plot coordinates a points toward the street and b sideways.

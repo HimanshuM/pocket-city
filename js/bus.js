@@ -7,14 +7,18 @@
 // walking past a stop sometimes stop to wait (p.bus in js/people.js); when a bus stands there they walk to its front
 // door and get on, and a few passengers get off and walk away. You can ride too: E by the door of a bus at a stop.
 CAR_TYPES.bus={name:'Bus',top:16,accel:3,steer:0.6,grip:0.8,hw:1.25,hl:6,wr:0.5,wx:1.05,wz:4.1,pitch:0.6,cam:4,build(B,L,col){
-  B.box(0,0.35,0,2.5,1.15,12,col);B.box(0,1.5,0,2.44,1.1,11.7,GLASS);  // the lower body and the band of windows
-  for(let z=-4.6;z<=5.4;z+=1.65)for(const s of [-1,1])B.box(s*1.235,1.5,z,0.06,1.1,0.14,0xf2efe8);  // window pillars
-  B.box(0,2.6,0,2.5,0.5,12,0xf2efe8);B.box(0,3.1,0,2.3,0.14,11.2,0xd9d9d9);B.box(0,3.24,1.5,1.4,0.3,3,0xbfc3c8);  // roof, and the air conditioning
-  B.box(0,1.2,-5.98,2.3,1.5,0.06,GLASS);B.box(0,1.6,5.98,2,0.8,0.06,GLASS);  // windscreen, back window
-  for(const z of [-4.35,0.9])B.box(1.255,0.35,z,0.04,2.3,1.15,0x3a4048);  // doors on the kerb side (right)
-  B.box(0,0.3,-6.02,2.5,0.4,0.12,BUMP);B.box(0,0.3,6.02,2.5,0.4,0.12,BUMP);
+  // three bands lofted along the bus, each a rounded box with rounded ends: the body, the windows, the white band
+  // under the roof (its sides, front and back are where the signs go: BUS_SIGNS), then the roof and its air conditioning
+  const seg=B.lo?6:16,band=(y0,y1,w,c,n=10)=>B.loft([[-6.02,y0+0.04,y1-0.04,w-0.1],[-5.94,y0+0.01,y1-0.01,w-0.03],[-5.78,y0,y1,w],[5.78,y0,y1,w],[5.94,y0+0.01,y1-0.01,w-0.03],[6.02,y0+0.04,y1-0.04,w-0.1]],c,{nT:n,nB:n,seg});
+  band(0.32,1.52,1.25,col);band(1.46,2.66,1.22,GLASS,14);band(2.6,3.1,1.25,0xf2efe8);
+  B.loft([[-5.7,2.98,3.2,1.05],[-5.5,2.98,3.26,1.15],[5.5,2.98,3.26,1.15],[5.7,2.98,3.2,1.05]],0xd9d9d9,{nT:3,nB:8,seg});
+  B.blob(0,3.12,1.5,1.4,0.42,3,0xbfc3c8,{seg:B.lo?6:10,rings:3});  // the air conditioning
+  for(let z=-4.6;z<=5.4;z+=1.65)for(const s of [-1,1])B.box(s*1.225,1.5,z,0.06,1.1,0.14,0xf2efe8);  // window pillars
+  for(const z of [-4.35,0.9])B.box(1.24,0.35,z,0.04,2.3,1.15,0x3a4048);  // doors on the kerb side (right)
+  for(const sx of [-1,1])for(const z of [-4.1,4.1])B.box(sx*1.235,0.32,z,0.04,0.78,1.3,0x1c1e22);  // the wheel arches
+  carBumper(B,-6.02,0.44,1.25,BUMP,0.17,0.12);carBumper(B,6.02,0.44,1.25,BUMP,0.17,0.12);
   B.box(0,2.64,-6.02,2.34,0.38,0.07,0x15171a);B.box(0,2.62,6.02,1.74,0.3,0.06,0x15171a);  // behind the destination signs (BSB draws them)
-  carLights(L,6,0.75,0.95,0.95,0.3);}};
+  carLights(L,6.05,0.75,0.95,0.95,0.3);}};
 
 const BUS_LINES=[
   {name:'1',col:0xd8362f,corners:[[-2,-2],[3,-2],[3,4],[-2,4]],buses:3},      // the city loop: downtown, the stadium, the seafront by the pier

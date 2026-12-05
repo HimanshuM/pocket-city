@@ -5,6 +5,7 @@ class GB{
   // glossOf (a colour -> how shiny, 0..1) puts that in an untextured face's uv.x instead (car bodies: carMat)
   box(x,y,z,sx,sy,sz,col,wall){
     if(this.keep&&!this.keep(x-sx/2,z-sz/2,x+sx/2,z+sz/2,y+sy))return;  // (kept out from under the metro: js/metro.js)
+    if(this.minSize&&Math.max(sx,sy,sz)<this.minSize)return;  // (a low-detail model leaves out the small parts)
     const fo=wall?Math.max(0,FACADES.indexOf(wall))*64:0,hx=sx/2,hz=sz/2,y0=y,y1=y+sy,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
     const F=[[1,0,0,[[x+hx,y0,z+hz],[x+hx,y0,z-hz],[x+hx,y1,z-hz],[x+hx,y1,z+hz]],sz],
       [-1,0,0,[[x-hx,y0,z-hz],[x-hx,y0,z+hz],[x-hx,y1,z+hz],[x-hx,y1,z-hz]],sz],
@@ -37,13 +38,15 @@ class GB{
   }
   /* curved shapes. Each makes its vertices as [x, y, z, nx, ny, nz, shade] (shade multiplies the colour, so a shape can
      be darker underneath), then _emit adds them: turned by xf if a kit has set one (turnKit in js/coast.js: xf turns a
-     point or a direction about the block's middle), and skipped if keep says no (the metro: js/metro.js). */
+     point or a direction about the block's middle), and skipped if keep says no (the metro: js/metro.js) or, with
+     minSize set, if it's smaller than that every way (a low-detail car: carGeo). */
   _emit(V,I,col){
     const xf=this.xf;
     if(xf)for(let i=0;i<V.length;i+=7){const [a,b]=xf(V[i],V[i+2]),[na,nb]=xf(V[i+3],V[i+5]);V[i]=a;V[i+2]=b;V[i+3]=na;V[i+5]=nb;}
-    if(this.keep){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,y1=-1e9;
-      for(let i=0;i<V.length;i+=7){x0=Math.min(x0,V[i]);x1=Math.max(x1,V[i]);z0=Math.min(z0,V[i+2]);z1=Math.max(z1,V[i+2]);y1=Math.max(y1,V[i+1]);}
-      if(!this.keep(x0,z0,x1,z1,y1))return;}
+    if(this.keep||this.minSize){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,y0=1e9,y1=-1e9;
+      for(let i=0;i<V.length;i+=7){x0=Math.min(x0,V[i]);x1=Math.max(x1,V[i]);z0=Math.min(z0,V[i+2]);z1=Math.max(z1,V[i+2]);y0=Math.min(y0,V[i+1]);y1=Math.max(y1,V[i+1]);}
+      if(this.keep&&!this.keep(x0,z0,x1,z1,y1))return;
+      if(this.minSize&&Math.max(x1-x0,y1-y0,z1-z0)<this.minSize)return;}
     const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255,u=this.glossOf?this.glossOf(col):0.02;
     for(let i=0;i<V.length;i+=7){const s=V[i+6];this.p.push(V[i],V[i+1],V[i+2]);this.n.push(V[i+3],V[i+4],V[i+5]);
       this.c.push(Math.min(1,cr*s),Math.min(1,cg*s),Math.min(1,cb*s));this.uv.push(u,0.48);}
@@ -122,6 +125,19 @@ class GB{
       const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;for(const q of [a,b,c]){V[q+3]+=nx;V[q+4]+=ny;V[q+5]+=nz;}}
     for(let q=0;q<V.length;q+=7){const l=Math.hypot(V[q+3],V[q+4],V[q+5])||1;V[q+3]/=l;V[q+4]/=l;V[q+5]/=l;}
     this._emit(V,I,col);
+  }
+  // copy a whole model (an indexed BufferGeometry with vertex colours, facing -z) into this builder: turned to heading
+  // h (as rotation.y) and moved to (x, y, z), through xf and keep like the other shapes (a car baked into scenery)
+  geo(g,x,y,z,h=0){
+    const P=g.attributes.position.array,N=g.attributes.normal.array,C=g.attributes.color.array,c=Math.cos(h),s=Math.sin(h),xf=this.xf,V=[];
+    for(let i=0;i<P.length;i+=3){let px=x+P[i]*c+P[i+2]*s,pz=z-P[i]*s+P[i+2]*c,nx=N[i]*c+N[i+2]*s,nz=-N[i]*s+N[i+2]*c;
+      if(xf){[px,pz]=xf(px,pz);[nx,nz]=xf(nx,nz);}V.push(px,y+P[i+1],pz,nx,N[i+1],nz);}
+    if(this.keep){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,y1=-1e9;
+      for(let i=0;i<V.length;i+=6){x0=Math.min(x0,V[i]);x1=Math.max(x1,V[i]);z0=Math.min(z0,V[i+2]);z1=Math.max(z1,V[i+2]);y1=Math.max(y1,V[i+1]);}
+      if(!this.keep(x0,z0,x1,z1,y1))return;}
+    const b=this.p.length/3;
+    for(let i=0,j=0;i<V.length;i+=6,j+=3){this.p.push(V[i],V[i+1],V[i+2]);this.n.push(V[i+3],V[i+4],V[i+5]);this.c.push(C[j],C[j+1],C[j+2]);this.uv.push(0.02,0.48);}
+    for(const i of g.index.array)this.i.push(b+i);
   }
   build(){const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));

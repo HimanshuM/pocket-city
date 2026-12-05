@@ -138,9 +138,8 @@ function airportBlock(k){
     glyphs(str,[u+nu*0.42,v+nv*0.42,y],[ru,-nu,0],[0,0,1],cw,chh,cw,(a,b,yy)=>{const e=cw*0.45,t=chh*0.45;
       if(ru)rect(a-e,b-0.06,a+e,b+0.06,yy-t,yy+t,col,'G');else rect(a-0.06,b-e,a+0.06,b+e,yy-t,yy+t,col,'G');});};
   // a car baked into the scenery (car parks): body and cabin, along u or v
-  const bakedCar=(u,v,y,alongU,col)=>{const L=4.3,Wd=1.8;
-    if(alongU){rect(u-L/2,v-Wd/2,u+L/2,v+Wd/2,y+0.3,y+1.0,col);rect(u-1.2,v-0.8,u+1.1,v+0.8,y+1.0,y+1.55,0x2b3440);}
-    else{rect(u-Wd/2,v-L/2,u+Wd/2,v+L/2,y+0.3,y+1.0,col);rect(u-0.8,v-1.2,u+0.8,v+1.1,y+1.0,y+1.55,0x2b3440);}};
+  // a parked car (scenery: bakeCar in js/cars.js), drawn by the block its middle is in; alongU: lengthwise along u
+  const bakedCar=(u,v,y,alongU,col)=>at(u,v,(lx,lz)=>bakeCar(k.P,sceneryCarType(posRand(u,v,5)),col,lx,y+0.2,lz,(alongU?Math.PI/2:0)+(posRand(u,v,6)<0.5?0:Math.PI)+(RG?A.dh:0)));
   // a floodlight mast for the apron (it lights the ground around it at night)
   const mast=(u,v)=>at(u,v,(lx,lz,x,z)=>{k.P.box(lx,AY.pave,lz,0.7,24,0.7,0x8a9098);k.P.box(lx,24,lz,3.4,1.2,1.4,MUL);k.G.box(lx,23.75,lz,3,0.25,1.1,0xffffff);
     k.hlamps.push(x,23.5,z,48,0.45);k.glows.push(x,23.7,z,4,0.7,0.65,0.5);solid(k,lx,lz,0.35,0.35,25);});

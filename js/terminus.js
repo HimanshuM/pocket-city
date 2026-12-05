@@ -240,8 +240,7 @@ function terminusBlock(k){
     const sp=[];for(let x=x0+7.4;x<x1-5;x+=2.8)for(const z of [z0+6,z0+52,z1-6])sp.push([x,z]);
     sp.forEach(([x,z],i)=>{if(r()>0.5)return;const col=pick(CAR_COLS,r);if(!mine(x,z))return;
       if(i%9===4){const c=makeCar(col,pickCarType(r));placeCar(c,x,z,r()<0.5?0:Math.PI);k.cars.push(c);return;}  // (a few you can take; the rest are scenery)
-      box('P',x,0.45,z,1.8,0.7,4.3,col);box('P',x,1.15,z+(r()<0.5?0.3:-0.3),1.6,0.6,2.3,shade(col,0.75));
-      for(const [dx,dz] of [[-0.9,-1.4],[0.9,-1.4],[-0.9,1.4],[0.9,1.4]])box('P',x+dx,0.2,z+dz,0.25,0.5,0.65,0x22252a);wall(x-0.95,z-2.2,x+0.95,z+2.2,1.8);});
+      bakeCar(k.P,sceneryCarType(posRand(x,z,5)),col,x-k.ox,0.2,z-k.oz,r()<0.5?0:Math.PI);wall(x-0.95,z-2.2,x+0.95,z+2.2,1.8);});  // (bakeCar: js/cars.js)
     // its way in from the street on the west side
     slab('P',GPT_SITE.x0*CH+4,168,x0,182,0.2,0.22,0x55585e);}
 }
