@@ -144,8 +144,44 @@ function reflUpdate(){
   u.reflCube.value=c.texture;u.reflPos.value.copy(p);u.reflMin.value.copy(REFL.bmin);u.reflMax.value.copy(REFL.bmax);
   u.reflMix.value=++REFL.n>1?0:1;u.reflAmt.value=1;  // (the very first: nothing older to blend from)
 }
+/* your own reflection in a window close by: the snapshot leaves you out, and its box would put you in the wrong place,
+   so near a wall it's done exactly, as a flat mirror. On foot within MIR_FAR of a building's wall (the nearest face of
+   the blocks' solid boxes, all square to the grid), your model is drawn flipped across that wall (its matrices
+   premultiplied by the mirror, layer MIR_LAYER only) from the camera into MIR.rt (half size, transparent elsewhere);
+   facadeMat blends that picture into window glass on that wall, near you (mirN: the wall's normal toward you and its
+   offset; mirOn fades from MIR_NEAR to MIR_FAR), so frames stay solid and anything in front still hides it. ~9 draw
+   calls, only while you're near a wall; off with Reflections. */
+const MIR_LAYER=2,MIR_NEAR=2,MIR_FAR=3;
+const MIR={rt:new THREE.WebGLRenderTarget(1,1),M:new THREE.Matrix4(),init:false,
+  u:{mirTex:{value:null},mirOn:{value:0},mirN:{value:new THREE.Vector3()},mirC:{value:new THREE.Vector3()},mirRes:{value:new THREE.Vector2(1,1)}}};
+MIR.u.mirTex.value=MIR.rt.texture;[hemi,sun].forEach(o=>o.layers.enable(MIR_LAYER));
+const _mirS=new THREE.Vector2(),_mirC=new THREE.Color();
+// the nearest wall within MIR_FAR: {nx, nz (its normal toward you), k (offset: n.P = k), d}
+function mirWall(){const p=player,y0=p.y+0.3,y1=p.y+1.6;let best=null;
+  const put=(nx,nz,k,d)=>{if(d>=0&&d<MIR_FAR&&(!best||d<best.d))best={nx,nz,k,d};};
+  for(const ch of chunks.values()){if(Math.abs((ch.cx+0.5)*CH-p.x)>CH||Math.abs((ch.cz+0.5)*CH-p.z)>CH)continue;
+    for(const b of ch.boxes){if(b[4]<y1||(b[5]||0)>y0||b[4]-(b[5]||0)<3)continue;
+      if(p.z>b[1]+0.3&&p.z<b[3]-0.3){if(p.x<b[0])put(-1,0,-b[0],b[0]-p.x);else if(p.x>b[2])put(1,0,b[2],p.x-b[2]);}
+      if(p.x>b[0]+0.3&&p.x<b[2]-0.3){if(p.z<b[1])put(0,-1,-b[1],b[1]-p.z);else if(p.z>b[3])put(0,1,b[3],p.z-b[3]);}}}
+  return best;}
+function mirUpdate(){const u=MIR.u,p=player;
+  if(!OPT.refl||viewScene!==scene||p.car||p.inside||p.deck||p.bus||p.train||p.taxi||p.ship||p.plane||p.wheel||p.sit||!p.man.g.visible)return;
+  const w=mirWall();if(!w)return;
+  if(!MIR.init){MIR.init=true;p.man.g.traverse(o=>o.layers.enable(MIR_LAYER));}
+  renderer.getDrawingBufferSize(_mirS);const W=Math.max(1,_mirS.x>>1),H=Math.max(1,_mirS.y>>1);if(MIR.rt.width!==W||MIR.rt.height!==H)MIR.rt.setSize(W,H);
+  // the mirror across the plane n.P = k: P' = P - 2(n.P - k) n
+  const {nx,nz,k}=w;MIR.M.set(1-2*nx*nx,0,-2*nx*nz,2*k*nx, 0,1,0,0, -2*nx*nz,0,1-2*nz*nz,2*k*nz, 0,0,0,1);
+  const g=p.man.g;g.updateMatrixWorld(true);g.traverse(o=>o.matrixWorld.premultiply(MIR.M));
+  const lm=camera.layers.mask,sm=renderer.shadowMap.autoUpdate,au=scene.autoUpdate,ca=renderer.getClearAlpha();renderer.getClearColor(_mirC);
+  camera.layers.set(MIR_LAYER);renderer.shadowMap.autoUpdate=false;scene.autoUpdate=false;renderer.setClearColor(0x000000,0);
+  renderer.setRenderTarget(MIR.rt);renderer.clear();renderer.render(scene,camera);
+  camera.layers.mask=lm;renderer.shadowMap.autoUpdate=sm;scene.autoUpdate=au;renderer.setClearColor(_mirC,ca);renderer.setRenderTarget(null);
+  g.updateMatrixWorld(true);
+  u.mirOn.value=1-smooth(MIR_NEAR,MIR_FAR,w.d);u.mirN.value.set(nx,nz,k);u.mirC.value.set(p.x,p.y,p.z);u.mirRes.value.set(_mirS.x,_mirS.y);
+}
 function renderFrame(){
-  reflUpdate();
+  MIR.u.mirOn.value=0;  // (not while drawing the reflection snapshot)
+  reflUpdate();mirUpdate();
   // builds from 78 km/h (21.8 m/s), with an extra notch above 121 km/h (33.6 m/s); full blur only at the
   // sports car's top speed (148 km/h), so slow cars like the van get very little
   const c=player.car,sp=c?Math.hypot(c.v,c.vl):0,amt=OPT.blur?0.12*clamp((sp-21.8)/19.3,0,1)+0.07*clamp((sp-33.6)/7.5,0,1):0,bloom=OPT.bloom&&bloomAmt>0.01;

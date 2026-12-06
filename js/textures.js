@@ -74,10 +74,13 @@ void main() {`)
   vec3 env=mix(sky,reflAt(vNlW,rf,0.6),rw*0.75)*(0.9+0.2*h2);  // (a little sky sheen stays: shaded streets reflect very dark)
   float lit=clamp(dot(totalEmissiveRadiance,vec3(1.5)),0.0,1.0);
   float k=(0.16+0.6*fr)*gm*(1.0-0.9*lit);
-  outgoingLight=mix(outgoingLight,env,k)+fGlow*pow(max(dot(rf,normalize(fSunDir)),0.0),300.0)*1.6*gm*(1.0-lit);}
+  outgoingLight=mix(outgoingLight,env,k)+fGlow*pow(max(dot(rf,normalize(fSunDir)),0.0),300.0)*1.6*gm*(1.0-lit);
+  // (you, mirrored in glass on the wall you're next to: MIR in js/renderer.js)
+  float mo=mirOn*gm*(1.0-lit)*(1.0-step(0.4,abs(dot(mirN.xy,vNlW.xz)-mirN.z)))*step(0.7,dot(normalize(vNlN).xz,mirN.xy))*(1.0-step(8.0,distance(vNlW.xz,mirC.xz)));
+  vec4 mr=texture2D(mirTex,gl_FragCoord.xy/mirRes);outgoingLight=mix(outgoingLight,mr.rgb,mr.a*mo*(0.5+0.4*fr));}
 #include <envmap_fragment>`);
-  const u=skyMat.uniforms;Object.assign(sh.uniforms,{fTop:u.top,fHor:u.hor,fSunDir:u.sunDir,fGlow:u.glow},REFL.u);
-  sh.fragmentShader='uniform vec3 fTop,fHor,fSunDir,fGlow;\n'+REFL_GLSL+sh.fragmentShader;
+  const u=skyMat.uniforms;Object.assign(sh.uniforms,{fTop:u.top,fHor:u.hor,fSunDir:u.sunDir,fGlow:u.glow},REFL.u,MIR.u);
+  sh.fragmentShader='uniform vec3 fTop,fHor,fSunDir,fGlow,mirN,mirC;uniform sampler2D mirTex;uniform float mirOn;uniform vec2 mirRes;\n'+REFL_GLSL+sh.fragmentShader;
 };
 const FACADE_SNAP=140;  // (m from where the snapshot was taken: windows nearer reflect it, fading out from half this)
 const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
