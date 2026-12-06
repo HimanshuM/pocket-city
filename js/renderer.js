@@ -77,43 +77,64 @@ function renderBloom(){
 /* reflections: a small 360° snapshot of the world round you (a cube map: six square pictures, up, down and four ways
    round), which shiny materials reflect (carMat: paint, chrome and glass). A hidden six-way camera (REFL.cam) at your
    car, or at the camera on foot, sees only what's on layer REFL_LAYER (the sky, ground, sea, the blocks' buildings, lit
-   windows and hills, the distant skyline: no cars, people, props, halos or rain), one of its six pictures at a time. It draws into one snapshot
-   while the materials read the other, and the two swap when all six are done (a material must never read the picture
-   being drawn into). Each picture is ~45 draw calls (only buildings, lit windows and hills within REFL_FAR). The
-   Reflections setting, OPT.refl: 0 off (the sky's colours only), 1 low (64 px, a picture every other frame), 2 high
-   (128 px, a picture a frame: the whole snapshot ~10 times a second). reflAmt stays 0 until the first one is whole. */
+   windows and hills, the distant skyline: no cars, people, props, halos or rain), one of its six pictures at a time.
+   Three snapshots take turns (REFL.rt): the newest, the one before it, and the one being drawn (a material must never
+   read the picture being drawn into); materials blend from the older to the newer (reflMix, 0 -> 1 while the next is
+   drawn), so a new snapshot never pops in. Each picture is ~20-45 draw calls (only buildings, lit windows and hills
+   within REFL_FAR). The Reflections setting, OPT.refl: 0 off (the sky's colours only), 1 low (64 px, a picture every
+   other frame), 2 high (128 px, a picture a frame: a new snapshot ~10 times a second). reflAmt stays 0 until the
+   first one is whole. */
 const REFL_LAYER=1,REFL_FAR=180;
-const REFL={rt:[],cam:null,face:0,size:0,tick:0,pos:new THREE.Vector3(),
-  u:{reflCube:{value:null},reflAmt:{value:0},reflPos:{value:new THREE.Vector3()}}};
+const REFL={rt:[],cam:null,face:0,size:0,tick:0,n:0,pos:new THREE.Vector3(),bmin:new THREE.Vector3(),bmax:new THREE.Vector3(),
+  u:{reflAmt:{value:0},reflMix:{value:1},
+    reflCube:{value:null},reflPos:{value:new THREE.Vector3()},reflMin:{value:new THREE.Vector3()},reflMax:{value:new THREE.Vector3()},
+    reflPrev:{value:null},reflPrevPos:{value:new THREE.Vector3()},reflPrevMin:{value:new THREE.Vector3()},reflPrevMax:{value:new THREE.Vector3()}}};
 [hemi,sun,sky].forEach(o=>o.layers.enable(REFL_LAYER));  // (lights too: a light the camera's layers miss doesn't light anything)
 function reflSetup(size){
   REFL.rt.forEach(t=>t.dispose());
-  REFL.rt=[0,1].map(()=>new THREE.WebGLCubeRenderTarget(size,{format:THREE.RGBAFormat,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter}));
+  REFL.rt=[0,1,2].map(()=>new THREE.WebGLCubeRenderTarget(size,{format:THREE.RGBAFormat,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter}));
   if(!REFL.cam){REFL.cam=new THREE.CubeCamera(0.5,520,REFL.rt[0]);REFL.cam.children.forEach(c=>c.layers.set(REFL_LAYER));}
-  REFL.size=size;REFL.face=0;REFL.u.reflCube.value=REFL.rt[0].texture;REFL.u.reflAmt.value=0;
+  const u=REFL.u;REFL.size=size;REFL.face=0;REFL.n=0;u.reflCube.value=REFL.rt[0].texture;u.reflPrev.value=REFL.rt[1].texture;u.reflAmt.value=0;
 }
-reflSetup(16);  // (a tiny placeholder, so the materials always have a picture to read)
+reflSetup(16);  // (a tiny placeholder, so the materials always have pictures to read)
 const _rp=new THREE.Vector3();
+/* the box the snapshot is projected onto: a flat window looks in nearly one direction, so read as if everything were
+   far away it shows one or two of the snapshot's pixels (a plain tint). Instead materials pretend the world is a box
+   round where the snapshot was taken, its walls the nearest building fronts east, west, north and south (from the
+   blocks' solid boxes, within REFL_BAND either side of the line through it; REFL_OPEN where there's none), its floor
+   the road: each point of a window then reflects the bit of facade it faces, and the picture slides as you move
+   ("box projection"; reflBoxDir in js/textures.js). */
+const REFL_BAND=4,REFL_OPEN=90;
+function reflBox(p,floorY){let e=REFL_OPEN,w=REFL_OPEN,s=REFL_OPEN,n=REFL_OPEN;const B=REFL_BAND,R2=(REFL_OPEN+CH)**2;
+  for(const ch of chunks.values()){const dx=(ch.cx+0.5)*CH-p.x,dz=(ch.cz+0.5)*CH-p.z;if(dx*dx+dz*dz>R2)continue;
+    for(const b of ch.boxes){if(b[4]-(b[5]||0)<4||(b[5]||0)>3)continue;  // (buildings: tall, standing on the ground)
+      if(b[1]<p.z+B&&b[3]>p.z-B){if(b[0]>p.x)e=Math.min(e,b[0]-p.x);else if(b[2]<p.x)w=Math.min(w,p.x-b[2]);}
+      if(b[0]<p.x+B&&b[2]>p.x-B){if(b[1]>p.z)s=Math.min(s,b[1]-p.z);else if(b[3]<p.z)n=Math.min(n,p.z-b[3]);}}}
+  REFL.bmin.set(p.x-Math.max(w,3),Math.min(floorY,p.y-0.5),p.z-Math.max(n,3));REFL.bmax.set(p.x+Math.max(e,3),p.y+250,p.z+Math.max(s,3));}
 function reflUpdate(){
-  const q=OPT.refl|0;
-  if(!q||viewScene!==scene){REFL.u.reflAmt.value=0;REFL.face=0;return;}
+  const q=OPT.refl|0,u=REFL.u;
+  if(!q||viewScene!==scene){u.reflAmt.value=0;REFL.face=0;REFL.n=0;return;}
   const size=q>1?128:64;if(REFL.size!==size)reflSetup(size);
   if(q<2&&(++REFL.tick&1))return;
   if(REFL.face===0){const c=player.car;
     if(c)_rp.set(c.obj.position.x,c.obj.position.y+1.2,c.obj.position.z);else _rp.copy(camera.position);
-    REFL.pos.copy(_rp);REFL.cam.position.copy(_rp);REFL.cam.updateMatrixWorld(true);}
+    reflBox(_rp,c?c.obj.position.y:player.y||0);REFL.pos.copy(_rp);REFL.cam.position.copy(_rp);REFL.cam.updateMatrixWorld(true);}
   // only the blocks within REFL_FAR: further off they're small, blurred and mostly fog in a reflection
   const p=REFL.pos,ff=Math.min(scene.fog.far,REFL_FAR),hid=[];
   for(const ch of chunks.values()){const x0=ch.cx*CH,z0=ch.cz*CH,dx=Math.max(x0-p.x,0,p.x-x0-CH),dz=Math.max(z0-p.z,0,p.z-z0-CH);
     if(ch.grp.visible&&dx*dx+dz*dz>ff*ff){ch.grp.visible=false;hid.push(ch.grp);}}
   // (the shadow map was drawn for the main view; the scene's matrices were brought up to date last frame)
   const sm=renderer.shadowMap.autoUpdate,au=scene.autoUpdate;renderer.shadowMap.autoUpdate=false;scene.autoUpdate=false;
-  const tgt=REFL.rt[1];
-  const i=REFL.face;tgt.texture.generateMipmaps=i===5;  // (the blurred copies: once, with the last picture)
+  const tgt=REFL.rt[2],i=REFL.face;tgt.texture.generateMipmaps=i===5;  // (the blurred copies: once, with the last picture)
   renderer.setRenderTarget(tgt,i);renderer.render(scene,REFL.cam.children[i]);
-  if(++REFL.face===6){REFL.face=0;REFL.rt.reverse();REFL.u.reflCube.value=REFL.rt[0].texture;REFL.u.reflPos.value.copy(p);REFL.u.reflAmt.value=1;}
   renderer.shadowMap.autoUpdate=sm;scene.autoUpdate=au;renderer.setRenderTarget(null);
   hid.forEach(g=>g.visible=true);
+  if(++REFL.face<6){u.reflMix.value=REFL.face/6;return;}
+  // all six done: the newest becomes the one before, the one just drawn the newest, the oldest is drawn into next
+  REFL.face=0;const [a,b,c]=REFL.rt;REFL.rt=[c,a,b];
+  u.reflPrev.value=a.texture;u.reflPrevPos.value.copy(u.reflPos.value);u.reflPrevMin.value.copy(u.reflMin.value);u.reflPrevMax.value.copy(u.reflMax.value);
+  u.reflCube.value=c.texture;u.reflPos.value.copy(p);u.reflMin.value.copy(REFL.bmin);u.reflMax.value.copy(REFL.bmax);
+  u.reflMix.value=++REFL.n>1?0:1;u.reflAmt.value=1;  // (the very first: nothing older to blend from)
 }
 function renderFrame(){
   reflUpdate();

@@ -75,7 +75,9 @@ const carMat=new THREE.MeshLambertMaterial({vertexColors:true});
 // (a face with uv.x >= 2 takes its colour from the car atlas, CAR_ATLAS in js/carparts.js: number plates, grilles)
 carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}},REFL.u);
   sh.vertexShader='varying float vGloss;varying vec2 vCarUv;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGloss=uv.x>1.5?0.14:uv.x;vCarUv=uv;');
-  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;uniform samplerCube reflCube;uniform float reflAmt;uniform vec3 reflPos;\n'+sh.fragmentShader
+  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;uniform samplerCube reflCube,reflPrev;uniform float reflAmt,reflMix;uniform vec3 reflPos,reflMin,reflMax,reflPrevPos,reflPrevMin,reflPrevMax;\n'+
+  // where reflected ray r from P meets the box mn..mx round snapshot point o, as a direction from o (else r itself)
+  'vec3 reflBoxDir(vec3 P,vec3 r,vec3 o,vec3 mn,vec3 mx){if(all(greaterThan(P,mn))&&all(lessThan(P,mx))){vec3 ri=(step(0.0,r)*2.0-1.0)/max(abs(r),vec3(1e-4));vec3 tf=max((mx-P)*ri,(mn-P)*ri);return P+r*min(min(tf.x,tf.y),tf.z)-o;}return r;}\n'+sh.fragmentShader
   .replace('#include <color_fragment>','#include <color_fragment>\nif(vCarUv.x>1.5)diffuseColor.rgb*=texture2D(carAtlas,vec2(vCarUv.x-2.0,vCarUv.y)).rgb;').replace('#include <envmap_fragment>',`{vec3 cn=normalize(vNlN),cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,cn);
   float fr=pow(1.0-max(dot(cn,cv),0.0),4.0),gl=smoothstep(0.7,0.84,vGloss),cr=smoothstep(0.4,0.6,vGloss)*(1.0-gl),pt=smoothstep(0.07,0.095,vGloss)*(1.0-smoothstep(0.12,0.2,vGloss));
   vec3 sky=mix(carHor,carTop,smoothstep(0.0,0.6,rf.y));
@@ -83,7 +85,8 @@ carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{c
   env=mix(env,mix(carHor*0.35,sky*0.85,smoothstep(-0.15,0.2,rf.y)),pt);
   env=mix(env,mix(carHor*0.25,sky*1.1,smoothstep(-0.03,0.03,rf.y)),cr);
   float rw=reflAmt*(1.0-smoothstep(35.0,70.0,distance(vNlW,reflPos)));
-  vec3 rc=textureCube(reflCube,rf,mix(mix(mix(3.5,1.2,pt),0.0,cr),0.3,gl)).rgb;
+  float rb=mix(mix(mix(3.5,1.2,pt),0.0,cr),0.3,gl);  // (box projected, blending from the snapshot before to the newest)
+  vec3 rc=mix(textureCube(reflPrev,reflBoxDir(vNlW,rf,reflPrevPos,reflPrevMin,reflPrevMax),rb).rgb,textureCube(reflCube,reflBoxDir(vNlW,rf,reflPos,reflMin,reflMax),rb).rgb,reflMix);
   env=mix(env,rc*mix(mix(1.0,0.9,pt),1.15,cr),rw);
   diffuseColor.a=clamp(diffuseColor.a*mix(0.8,1.55,fr),0.0,1.0);
   float k=mix(vGloss*(0.25+0.6*fr),0.13+0.45*fr,gl);k=mix(k,0.025+0.32*fr,pt);k=mix(k,0.72,cr);
