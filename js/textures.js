@@ -88,11 +88,19 @@ carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{c
   float rb=mix(mix(mix(3.5,1.2,pt),0.0,cr),0.3,gl);  // (box projected, blending from the snapshot before to the newest)
   vec3 rc=mix(textureCube(reflPrev,reflBoxDir(vNlW,rf,reflPrevPos,reflPrevMin,reflPrevMax),rb).rgb,textureCube(reflCube,reflBoxDir(vNlW,rf,reflPos,reflMin,reflMax),rb).rgb,reflMix);
   env=mix(env,rc*mix(mix(1.0,0.9,pt),1.15,cr),rw);
-  diffuseColor.a=clamp(diffuseColor.a*mix(0.8,1.55,fr),0.0,1.0);
+  float cab=1.0-step(0.004,abs(vGloss-${CABIN_U.toFixed(3)}));  // (the cabin, CABIN_U in js/carparts.js: in the roof's shade, no shine)
   float k=mix(vGloss*(0.25+0.6*fr),0.13+0.45*fr,gl);k=mix(k,0.025+0.32*fr,pt);k=mix(k,0.72,cr);
   k=mix(k,mix(mix(k,0.06+0.5*fr,pt),0.24+0.6*fr,gl),rw);  // (the real street is darker than the sky: a stronger mirror in paint and glass to show it)
-  float sp=max(dot(rf,normalize(carSunDir)),0.0);
-  outgoingLight=mix(outgoingLight,env,k)+carGlow*(pow(sp,mix(60.0,22.0,gl))*vGloss*mix(1.2,0.3,gl)*(1.0-pt-cr)+pow(sp,140.0)*0.9*pt+pow(sp,260.0)*2.2*cr);}
+  k*=1.0-cab;float sp=max(dot(rf,normalize(carSunDir)),0.0)*(1.0-cab);
+  vec3 spc=carGlow*(pow(sp,mix(60.0,22.0,gl))*vGloss*mix(1.2,0.3,gl)*(1.0-pt-cr)+pow(sp,140.0)*0.9*pt+pow(sp,260.0)*2.2*cr);
+#ifdef CAR_SEE
+  // see-through glass (carGlassMat): it hides CAR_TINT of what's behind looking straight in, nearly all of it at a
+  // glancing angle, and its reflection is added on top (divided by how much it hides, since the blend multiplies by it)
+  float ga=clamp(${CAR_TINT.toFixed(3)}+0.6*fr,0.0,1.0);diffuseColor.a=ga;outgoingLight+=(env*k+spc)/ga;
+#else
+  outgoingLight=mix(outgoingLight,env,k)+spc;
+#endif
+  outgoingLight*=mix(1.0,${CABIN_SHADE.toFixed(3)},cab);}
 #include <envmap_fragment>`);};
 const glowMat=new THREE.MeshBasicMaterial({color:0x8a8270,vertexColors:true});  // k.G boxes: white = normal lamp glow, other colours tint it
 const carLightMat=new THREE.MeshBasicMaterial({vertexColors:true});

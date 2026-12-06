@@ -200,7 +200,12 @@ function updateCarLamps(c,dt){if(c.T.bike)return;
    the steering wheel on the left (traffic drives on the right) and, in traffic, a driver baked in (B.driver). Where
    the driver sits goes on the type (T._drv), so your own model can sit there too (carDriveOn). */
 const CABIN_DARK=[0x26272c,0x1c1d21],CABIN_TAN=[0x8c7c68,0x5e5346];
-function carCabin(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=G,{zf,rf,rr,yr}=g,[sc,tc]=(col>>2&1)?CABIN_TAN:CABIN_DARK;
+// every part of the cabin (the driver too) carries CABIN_U as its gloss: carMat shades it as under the roof (no sheen,
+// no sun highlight, CABIN_SHADE of the light), else lit seat backs read as grey panels behind the side windows
+const CABIN_U=0.03,CABIN_SHADE=0.4;
+function carCabin(B,col,T){const og=B.glossOf;B.glossOf=()=>CABIN_U;B.geoU=CABIN_U;
+  try{carCabin0(B,col,T);}finally{B.glossOf=og;B.geoU=undefined;}}
+function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=G,{zf,rf,rr,yr}=g,[sc,tc]=(col>>2&1)?CABIN_TAN:CABIN_DARK;
   const top=z=>secAt(B,z)[1]+0.006,N=8;
   // the tray: strips across following the body's top from the windscreen to the back window
   for(let i=0;i<N;i++){const z0=zf+(g.zr-zf)*i/N,z1=zf+(g.zr-zf)*(i+1)/N,w=wb-0.01;facet(B,[[-w,top(z0),z0],[w,top(z0),z0],[w,top(z1),z1],[-w,top(z1),z1]],tc,[0,1,0]);}
@@ -230,8 +235,12 @@ function carDriveOn(c){const D=c.T._drv;if(!D||c.T.bike)return;const m=player.ma
 function carDriveOff(c){if(!c.drv)return;c.drv=false;const m=player.man;scene.add(m.g);m.g.scale.setScalar(1);m.g.rotation.set(0,0,0);standPose(m);}
 // the glass of the open model: see-through, with the car body's sheen (carMat's shader, made once it exists)
 let _carGlassMat=null;
-function carGlassMat(){if(!_carGlassMat){_carGlassMat=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:0.62,depthWrite:false});
-  _carGlassMat.onBeforeCompile=carMat.onBeforeCompile;if(carMat.customProgramCacheKey)_carGlassMat.customProgramCacheKey=carMat.customProgramCacheKey;}return _carGlassMat;}
+// (carMat's shader with CAR_SEE: the glass hides CAR_TINT of the cabin looking straight in, more at a glancing angle,
+// and adds its reflection on top, like real glass, instead of being a grey sheet over it)
+const CAR_TINT=0.35;
+function carGlassMat(){if(!_carGlassMat){_carGlassMat=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:false});
+  _carGlassMat.onBeforeCompile=(sh,r)=>{sh.defines=Object.assign(sh.defines||{},{CAR_SEE:''});carMat.onBeforeCompile(sh,r);};
+  const key=carMat.customProgramCacheKey?carMat.customProgramCacheKey():'';_carGlassMat.customProgramCacheKey=()=>key+'see';}return _carGlassMat;}
 
 /* a soft dark shadow on the ground under every car near the camera (as GTA 3 had), so cars sit on the road instead of
    floating, whatever the shadow setting: one picture (a rounded rectangle fading out at its edges) on one instanced

@@ -129,7 +129,7 @@ function reflUpdate(){
   renderer.setRenderTarget(tgt,i);renderer.render(scene,REFL.cam.children[i]);
   renderer.shadowMap.autoUpdate=sm;scene.autoUpdate=au;renderer.setRenderTarget(null);
   hid.forEach(g=>g.visible=true);
-  if(++REFL.face<6){u.reflMix.value=REFL.face/6;return;}
+  if(++REFL.face<6){if(REFL.n>1)u.reflMix.value=REFL.face/6;return;}  // (until there are two, the older one was never drawn)
   // all six done: the newest becomes the one before, the one just drawn the newest, the oldest is drawn into next
   REFL.face=0;const [a,b,c]=REFL.rt;REFL.rt=[c,a,b];
   u.reflPrev.value=a.texture;u.reflPrevPos.value.copy(u.reflPos.value);u.reflPrevMin.value.copy(u.reflMin.value);u.reflPrevMax.value.copy(u.reflMax.value);
