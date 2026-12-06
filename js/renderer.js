@@ -105,6 +105,14 @@ const _rp=new THREE.Vector3();
    the road: each point of a window then reflects the bit of facade it faces, and the picture slides as you move
    ("box projection"; reflBoxDir in js/textures.js). */
 const REFL_BAND=4,REFL_OPEN=90;
+// the shaders' side (carMat, facadeMat in js/textures.js): where the reflected ray r from P meets the box mn..mx round
+// snapshot point o, as a direction from o (P within half a metre of the box counts: facades stand on its walls);
+// reflAt blends the snapshot before into the newest at blur level b
+const REFL_GLSL=`uniform samplerCube reflCube,reflPrev;uniform float reflAmt,reflMix;uniform vec3 reflPos,reflMin,reflMax,reflPrevPos,reflPrevMin,reflPrevMax;
+vec3 reflBoxDir(vec3 P,vec3 r,vec3 o,vec3 mn,vec3 mx){if(all(greaterThan(P,mn-0.5))&&all(lessThan(P,mx+0.5))){vec3 ri=(step(0.0,r)*2.0-1.0)/max(abs(r),vec3(1e-4));
+  vec3 tf=max((mx-P)*ri,(mn-P)*ri);return P+r*max(min(min(tf.x,tf.y),tf.z),0.0)-o;}return r;}
+vec3 reflAt(vec3 P,vec3 r,float b){return mix(textureCube(reflPrev,reflBoxDir(P,r,reflPrevPos,reflPrevMin,reflPrevMax),b).rgb,textureCube(reflCube,reflBoxDir(P,r,reflPos,reflMin,reflMax),b).rgb,reflMix);}
+`;
 function reflBox(p,floorY){let e=REFL_OPEN,w=REFL_OPEN,s=REFL_OPEN,n=REFL_OPEN;const B=REFL_BAND,R2=(REFL_OPEN+CH)**2;
   for(const ch of chunks.values()){const dx=(ch.cx+0.5)*CH-p.x,dz=(ch.cz+0.5)*CH-p.z;if(dx*dx+dz*dz>R2)continue;
     for(const b of ch.boxes){if(b[4]-(b[5]||0)<4||(b[5]||0)>3)continue;  // (buildings: tall, standing on the ground)

@@ -2,14 +2,15 @@
 function canvasTex(c){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;}
 /* Facade atlas: one 1024x512 image holding 8 window styles in a 4x2 grid, so every building in a block can
    pick its own style and the block still draws with one material. Each tile is 4 x 4 window bays (64 px each);
-   one bay is 4 m wide and one floor (3.5 m) tall. A second image of the same layout holds the lit windows for night. */
+   one bay is 4 m wide and one floor (3.5 m) tall. A second image of the same layout holds the lit windows for night,
+   and in its alpha which parts are window glass (lit or not: lit() marks every pane), for facadeMat's reflections. */
 const FACADES=['classic','glass','brick','ribbon','deco','house','ashlar','stone'];  // (ashlar and stone: castle walls, plain and with arrow slits)
 function makeFacade(){
   const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
   const c=mk(1024,512),e=mk(1024,512),g=c.getContext('2d'),ge=e.getContext('2d'),r=rng(99);
-  ge.fillStyle='#000';ge.fillRect(0,0,1024,512);
+  ge.clearRect(0,0,1024,512);  // (alpha 0: wall)
   const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h);};
-  const lit=(x,y,w,h,p)=>{if(r()<p){ge.fillStyle=r()<0.75?'#ffcf73':'#bfe0ff';ge.fillRect(x,y,w,h);}};
+  const lit=(x,y,w,h,p)=>{ge.fillStyle='#000';ge.fillRect(x,y,w,h);if(r()<p){ge.fillStyle=r()<0.75?'#ffcf73':'#bfe0ff';ge.fillRect(x,y,w,h);}};  // (a pane: glass, alpha 1; lit at night with chance p)
   const paint={  // each paints one bay at (x, y); walls stay light so the building colour tints them
     classic(x,y){R(x,y+57,64,7,'#ddd6cc');R(x+12,y+12,40,38,'#3d4b5c');R(x+12,y+12,40,9,'#62758b');R(x+31,y+12,2,38,'#e9e4dc');lit(x+12,y+12,40,38,0.42);},
     glass(x,y){R(x,y+50,64,14,'#a3afbb');R(x+4,y+2,56,46,'#5b7690');R(x+4,y+2,56,12,'#7f9ab3');R(x+31,y+2,2,46,'#d5dde5');lit(x+4,y+2,56,46,0.35);},
@@ -57,8 +58,28 @@ facadeMat.onBeforeCompile=sh=>{
 }
 void main() {`)
     .replace('#include <map_fragment>',THREE.ShaderChunk.map_fragment.replace('texture2D( map, vUv )','facadeTex( map )'))
-    .replace('#include <emissivemap_fragment>',THREE.ShaderChunk.emissivemap_fragment.replace('texture2D( emissiveMap, vUv )','facadeTex( emissiveMap )'));
+    .replace('#include <emissivemap_fragment>',THREE.ShaderChunk.emissivemap_fragment.replace('texture2D( emissiveMap, vUv )','facadeTex( emissiveMap )'))
+  /* window glass (the night image's alpha) reflects: the snapshot round you within FACADE_SNAP (REFL in js/renderer.js,
+     box projected, so a pane mirrors the facade opposite), the sky's colours beyond it and with Reflections off, more
+     at a glancing angle (so a street's far facades turn to sheets of sky), a sun glint; each pane tilted and toned a
+     little its own way (a hash of its bay), so the grid doesn't look stamped; lit windows at night stay lit.
+     vNlW/vNlN come from the night-lights patch. */
+    .replace('#include <envmap_fragment>',`{float gm=emissiveColor.a;vec3 n=normalize(vNlN);
+  vec2 fu=vUv;float fi=floor(fu.x/64.0);fu.x-=fi*64.0;vec2 cell=floor(fu*4.0)+vec2(fi*17.0,0.0);
+  float h1=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453),h2=fract(sin(dot(cell,vec2(39.35,11.13)))*24634.63);
+  vec3 tg=normalize(cross(vec3(0.0,1.0,0.0),n)+vec3(1e-4,0.0,0.0));n=normalize(n+tg*(h1-0.5)*0.06+vec3(0.0,(h2-0.5)*0.05,0.0));
+  vec3 cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,n);float fr=pow(1.0-max(dot(n,cv),0.0),4.0);
+  vec3 sky=mix(fHor*0.4,mix(fHor,fTop,smoothstep(0.0,0.6,rf.y)),smoothstep(-0.12,0.04,rf.y));
+  float rw=reflAmt*(1.0-smoothstep(${(FACADE_SNAP*0.5).toFixed(1)},${FACADE_SNAP.toFixed(1)},distance(vNlW,reflPos)));
+  vec3 env=mix(sky,reflAt(vNlW,rf,0.6),rw*0.75)*(0.9+0.2*h2);  // (a little sky sheen stays: shaded streets reflect very dark)
+  float lit=clamp(dot(totalEmissiveRadiance,vec3(1.5)),0.0,1.0);
+  float k=(0.16+0.6*fr)*gm*(1.0-0.9*lit);
+  outgoingLight=mix(outgoingLight,env,k)+fGlow*pow(max(dot(rf,normalize(fSunDir)),0.0),300.0)*1.6*gm*(1.0-lit);}
+#include <envmap_fragment>`);
+  const u=skyMat.uniforms;Object.assign(sh.uniforms,{fTop:u.top,fHor:u.hor,fSunDir:u.sunDir,fGlow:u.glow},REFL.u);
+  sh.fragmentShader='uniform vec3 fTop,fHor,fSunDir,fGlow;\n'+REFL_GLSL+sh.fragmentShader;
 };
+const FACADE_SNAP=140;  // (m from where the snapshot was taken: windows nearer reflect it, fading out from half this)
 const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
 /* car bodies: like propMat, plus a reflection of the sky (strongest at a glancing angle, the ground's darkness below
    the horizon) and a soft highlight from the sun. How shiny each part is travels in its uv.x (GB.glossOf, set by
@@ -81,16 +102,14 @@ vCabS=normalize(vec3(dot(cabW,modelMatrix[0].xyz),dot(cabW,modelMatrix[1].xyz),d
 float cabT=0.0;if(abs(uv.x-${CABIN_U.toFixed(3)})<0.004){int ci=int(uv.y+0.5);vCA=cabA[ci];vCB=cabB[ci];vCC=cabC[ci];
   cabT=vCabS.y>0.02?clamp((vCB.z-transformed.y)/vCabS.y,0.0,4.0)+0.15:0.0;}`)
   .replace('#include <shadowmap_vertex>','#ifdef USE_SHADOWMAP\nworldPosition.xyz+=cabW*cabT;  // (the cabin: read the shadow where the sun gets in)\n#endif\n#include <shadowmap_vertex>');
-  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;uniform samplerCube reflCube,reflPrev;uniform float reflAmt,reflMix;uniform vec3 reflPos,reflMin,reflMax,reflPrevPos,reflPrevMin,reflPrevMax;varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;\n'+
+  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;\n'+REFL_GLSL+
   // how much sun reaches cabin point P (car type's glasshouse A, B, C: see CAB in js/carparts.js), s = toward the sun
   'float cabSun(vec3 P,vec3 s,vec4 A,vec4 B,vec4 C){if(s.y<0.02)return 0.0;float m=1.0,e=0.03;'+
   'if(P.y<A.x){vec3 Q=P+s*((A.x-P.y)/s.y);m*=(1.0-smoothstep(A.y-e,A.y+e,abs(Q.x)))*smoothstep(A.z-e,A.z+e,Q.z)*(1.0-smoothstep(A.w-e,A.w+e,Q.z));}'+
   'vec3 R=P+s*((B.z-P.y)/s.y);m*=1.0-(1.0-smoothstep(B.w-e,B.w+e,abs(R.x)))*smoothstep(B.x-e,B.x+e,R.z)*(1.0-smoothstep(B.y-e,B.y+e,R.z));'+
   'if(abs(s.x)>0.001){float t=(sign(s.x)*0.5*(A.y+B.w)-P.x)/s.x;vec3 E=P+s*t;float f=clamp((E.y-A.x)/(B.z-A.x),0.0,1.0),z0=mix(A.z,B.x,f),z1=mix(A.w,B.y,f);'+
   'if(t>0.0&&E.y>A.x&&E.y<B.z&&E.z>z0-0.1&&E.z<z1+0.1){float p=max(1.0-smoothstep(0.04,0.1,E.z-z0),1.0-smoothstep(0.04,0.1,z1-E.z));'+
-  'p=max(p,max(1.0-smoothstep(0.05,0.08,abs(E.z-C.x)),1.0-smoothstep(0.05,0.08,abs(E.z-C.y))));m*=1.0-p;}}return m;}\n'+
-  // where reflected ray r from P meets the box mn..mx round snapshot point o, as a direction from o (else r itself)
-  'vec3 reflBoxDir(vec3 P,vec3 r,vec3 o,vec3 mn,vec3 mx){if(all(greaterThan(P,mn))&&all(lessThan(P,mx))){vec3 ri=(step(0.0,r)*2.0-1.0)/max(abs(r),vec3(1e-4));vec3 tf=max((mx-P)*ri,(mn-P)*ri);return P+r*min(min(tf.x,tf.y),tf.z)-o;}return r;}\n'+sh.fragmentShader
+  'p=max(p,max(1.0-smoothstep(0.05,0.08,abs(E.z-C.x)),1.0-smoothstep(0.05,0.08,abs(E.z-C.y))));m*=1.0-p;}}return m;}\n'+sh.fragmentShader
   .replace('#include <color_fragment>','#include <color_fragment>\nif(vCarUv.x>1.5)diffuseColor.rgb*=texture2D(carAtlas,vec2(vCarUv.x-2.0,vCarUv.y)).rgb;').replace('#include <envmap_fragment>',`{vec3 cn=normalize(vNlN),cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,cn);
   float fr=pow(1.0-max(dot(cn,cv),0.0),4.0),gl=smoothstep(0.7,0.84,vGloss),cr=smoothstep(0.4,0.6,vGloss)*(1.0-gl),pt=smoothstep(0.07,0.095,vGloss)*(1.0-smoothstep(0.12,0.2,vGloss));
   vec3 sky=mix(carHor,carTop,smoothstep(0.0,0.6,rf.y));
@@ -99,7 +118,7 @@ float cabT=0.0;if(abs(uv.x-${CABIN_U.toFixed(3)})<0.004){int ci=int(uv.y+0.5);vC
   env=mix(env,mix(carHor*0.25,sky*1.1,smoothstep(-0.03,0.03,rf.y)),cr);
   float rw=reflAmt*(1.0-smoothstep(35.0,70.0,distance(vNlW,reflPos)));
   float rb=mix(mix(mix(3.5,1.2,pt),0.0,cr),0.3,gl);  // (box projected, blending from the snapshot before to the newest)
-  vec3 rc=mix(textureCube(reflPrev,reflBoxDir(vNlW,rf,reflPrevPos,reflPrevMin,reflPrevMax),rb).rgb,textureCube(reflCube,reflBoxDir(vNlW,rf,reflPos,reflMin,reflMax),rb).rgb,reflMix);
+  vec3 rc=reflAt(vNlW,rf,rb);
   env=mix(env,rc*mix(mix(1.0,0.9,pt),1.15,cr),rw);
   float cab=1.0-step(0.004,abs(vGloss-${CABIN_U.toFixed(3)}));  // (the cabin, CABIN_U in js/carparts.js: in the roof's shade, no shine)
   float k=mix(vGloss*(0.25+0.6*fr),0.13+0.45*fr,gl);k=mix(k,0.025+0.32*fr,pt);k=mix(k,0.72,cr);
