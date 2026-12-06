@@ -191,7 +191,7 @@ function landClip(mat,onLand){const prev=mat.onBeforeCompile;
     sh.fragmentShader='varying vec2 vLandW;\n'+LAND_GLSL+RIVER_GLSL+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'
       +(onLand?'if(landKeep(vLandW)<0.5||rivIn(vLandW)*(1.0-rivBridge(vLandW))>0.5)discard;':'if(landKeep(vLandW)>0.5&&rivIn(vLandW)<0.5||rivBridge(vLandW)>0.5)discard;'));};}
 landClip(groundMat,true);landClip(water.material,false);
-/* the water reflects (the sea and every river: it's one plane): a few moving ripples (WAVE, rougher at sea, calm on a
+/* the water reflects (the sea and every river: it's one plane): a few moving ripples (the shader's a: rougher at sea, calm on a
    river: rivIn) tilt its surface, and it mirrors the reflection snapshot round you (REFL in js/renderer.js: the sky,
    the seafront, the skyline, at night the lit windows and lamps as long shimmering streaks) in the reflected
    direction, or the sky's colours far off (beyond WATER_SNAP m from where it was taken) or with Reflections off; more
