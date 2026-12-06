@@ -97,7 +97,7 @@ const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
 // straight in and more of a mirror at a glancing angle, like real glass.)
 const carMat=new THREE.MeshLambertMaterial({vertexColors:true});
 // (a face with uv.x >= 2 takes its colour from the car atlas, CAR_ATLAS in js/carparts.js: number plates, grilles)
-carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}},REFL.u,CAB.u);
+carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}},REFL.u,CAB.u,MIR.cu);
   sh.vertexShader='varying float vGloss;varying vec2 vCarUv;uniform vec3 carSunDir;uniform vec4 cabA['+CAB_MAX+'],cabB['+CAB_MAX+'],cabC['+CAB_MAX+'];varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;\n'+sh.vertexShader
   .replace('#include <begin_vertex>',`#include <begin_vertex>
 vGloss=uv.x>1.5?0.14:uv.x;vCarUv=uv;vCA=vec4(0.0,-9.0,0.0,0.0);vCB=vec4(0.0);vCC=vec4(0.0);vCabP=transformed;vec3 cabW=normalize(carSunDir);
@@ -105,7 +105,7 @@ vCabS=normalize(vec3(dot(cabW,modelMatrix[0].xyz),dot(cabW,modelMatrix[1].xyz),d
 float cabT=0.0;if(abs(uv.x-${CABIN_U.toFixed(3)})<0.004){int ci=int(uv.y+0.5);vCA=cabA[ci];vCB=cabB[ci];vCC=cabC[ci];
   cabT=vCabS.y>0.02?clamp((vCB.z-transformed.y)/vCabS.y,0.0,4.0)+0.15:0.0;}`)
   .replace('#include <shadowmap_vertex>','#ifdef USE_SHADOWMAP\nworldPosition.xyz+=cabW*cabT;  // (the cabin: read the shadow where the sun gets in)\n#endif\n#include <shadowmap_vertex>');
-  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;\n'+REFL_GLSL+
+  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;uniform sampler2D mcTex;uniform float mcOn;uniform vec3 mcN;uniform vec4 mcA;uniform vec2 mcB,mcRes;\n'+REFL_GLSL+
   // how much sun reaches cabin point P (car type's glasshouse A, B, C: see CAB in js/carparts.js), s = toward the sun
   'float cabSun(vec3 P,vec3 s,vec4 A,vec4 B,vec4 C){if(s.y<0.02)return 0.0;float m=1.0,e=0.03;'+
   'if(P.y<A.x){vec3 Q=P+s*((A.x-P.y)/s.y);m*=(1.0-smoothstep(A.y-e,A.y+e,abs(Q.x)))*smoothstep(A.z-e,A.z+e,Q.z)*(1.0-smoothstep(A.w-e,A.w+e,Q.z));}'+
@@ -127,6 +127,11 @@ float cabT=0.0;if(abs(uv.x-${CABIN_U.toFixed(3)})<0.004){int ci=int(uv.y+0.5);vC
   float k=mix(vGloss*(0.25+0.6*fr),0.13+0.45*fr,gl);k=mix(k,0.025+0.32*fr,pt);k=mix(k,0.72,cr);
   k=mix(k,mix(mix(k,0.06+0.5*fr,pt),0.24+0.6*fr,gl),rw);  // (the real street is darker than the sky: a stronger mirror in paint and glass to show it)
   k*=1.0-cab;float sp=max(dot(rf,normalize(carSunDir)),0.0)*(1.0-cab);
+  // (you, mirrored in the car beside you: MIR in js/renderer.js; a blurred picture, more on paint, a little on glass)
+  {float on=mcOn*(1.0-cab)*(1.0-step(0.45,abs(dot(mcN.xy,vNlW.xz)-mcN.z)))*(1.0-step(mcB.x+0.25,abs(dot(mcA.zw,vNlW.xz-mcA.xy))))*step(0.35,dot(cn.xz,mcN.xy))*(1.0-step(mcB.y,vNlW.y));
+   float rad=mix(mix(mix(9.0,7.0,pt),0.5,cr),2.0,gl);vec2 uv0=gl_FragCoord.xy/mcRes,px=rad/mcRes;vec4 acc=texture2D(mcTex,uv0)*2.0;
+   for(int i=0;i<8;i++){float a=float(i)*0.7854+0.4;acc+=texture2D(mcTex,uv0+vec2(cos(a),sin(a))*px);}acc/=10.0;
+   float ma=acc.a*on;env=mix(env,acc.rgb/max(acc.a,0.001),ma);k=mix(k,max(k,mix(mix(mix(0.12,0.3+0.3*fr,pt),0.75,cr),0.42+0.3*fr,gl)),ma);}
   vec3 spc=carGlow*(pow(sp,mix(60.0,22.0,gl))*vGloss*mix(1.2,0.3,gl)*(1.0-pt-cr)+pow(sp,140.0)*0.9*pt+pow(sp,260.0)*2.2*cr);
 #ifdef CAR_SEE
   // see-through glass (carGlassMat): it hides CAR_TINT of what's behind looking straight in, nearly all of it at a

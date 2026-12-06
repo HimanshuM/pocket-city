@@ -152,9 +152,13 @@ function reflUpdate(){
    offset; mirOn fades from MIR_NEAR to MIR_FAR), so frames stay solid and anything in front still hides it. ~9 draw
    calls, only while you're near a wall; off with Reflections. */
 const MIR_LAYER=2,MIR_NEAR=2,MIR_FAR=3;
-const MIR={rt:new THREE.WebGLRenderTarget(1,1),M:new THREE.Matrix4(),init:false,
-  u:{mirTex:{value:null},mirOn:{value:0},mirN:{value:new THREE.Vector3()},mirC:{value:new THREE.Vector3()},mirRes:{value:new THREE.Vector2(1,1)}}};
-MIR.u.mirTex.value=MIR.rt.texture;[hemi,sun].forEach(o=>o.layers.enable(MIR_LAYER));
+// (the car beside you too: the side, front or back facing you taken as a flat mirror through the body's widest point,
+// into MIR.rtc; carMat blurs it, a lot on paint, a little on glass, none on chrome, and blends it in only on that car's
+// surfaces facing you: mcN its plane, mcA its middle and the plane's direction along, mcB half its length there, top)
+const MIR={rt:new THREE.WebGLRenderTarget(1,1),rtc:new THREE.WebGLRenderTarget(1,1),M:new THREE.Matrix4(),init:false,
+  u:{mirTex:{value:null},mirOn:{value:0},mirN:{value:new THREE.Vector3()},mirC:{value:new THREE.Vector3()},mirRes:{value:new THREE.Vector2(1,1)}},
+  cu:{mcTex:{value:null},mcOn:{value:0},mcN:{value:new THREE.Vector3()},mcA:{value:new THREE.Vector4()},mcB:{value:new THREE.Vector2()},mcRes:{value:new THREE.Vector2(1,1)}}};
+MIR.u.mirTex.value=MIR.rt.texture;MIR.cu.mcTex.value=MIR.rtc.texture;[hemi,sun].forEach(o=>o.layers.enable(MIR_LAYER));
 const _mirS=new THREE.Vector2(),_mirC=new THREE.Color();
 // the nearest wall within MIR_FAR: {nx, nz (its normal toward you), k (offset: n.P = k), d}
 function mirWall(){const p=player,y0=p.y+0.3,y1=p.y+1.6;let best=null;
@@ -164,23 +168,36 @@ function mirWall(){const p=player,y0=p.y+0.3,y1=p.y+1.6;let best=null;
       if(p.z>b[1]+0.3&&p.z<b[3]-0.3){if(p.x<b[0])put(-1,0,-b[0],b[0]-p.x);else if(p.x>b[2])put(1,0,b[2],p.x-b[2]);}
       if(p.x>b[0]+0.3&&p.x<b[2]-0.3){if(p.z<b[1])put(0,-1,-b[1],b[1]-p.z);else if(p.z>b[3])put(0,1,b[3],p.z-b[3]);}}}
   return best;}
-function mirUpdate(){const u=MIR.u,p=player;
-  if(!OPT.refl||viewScene!==scene||p.car||p.inside||p.deck||p.bus||p.train||p.taxi||p.ship||p.plane||p.wheel||p.sit||!p.man.g.visible)return;
-  const w=mirWall();if(!w)return;
-  if(!MIR.init){MIR.init=true;p.man.g.traverse(o=>o.layers.enable(MIR_LAYER));}
-  renderer.getDrawingBufferSize(_mirS);const W=Math.max(1,_mirS.x>>1),H=Math.max(1,_mirS.y>>1);if(MIR.rt.width!==W||MIR.rt.height!==H)MIR.rt.setSize(W,H);
-  // the mirror across the plane n.P = k: P' = P - 2(n.P - k) n
-  const {nx,nz,k}=w;MIR.M.set(1-2*nx*nx,0,-2*nx*nz,2*k*nx, 0,1,0,0, -2*nx*nz,0,1-2*nz*nz,2*k*nz, 0,0,0,1);
-  const g=p.man.g;g.updateMatrixWorld(true);g.traverse(o=>o.matrixWorld.premultiply(MIR.M));
+// the nearest car face within MIR_FAR: {nx, nz, k (its plane), cx, cz, tx, tz (along it), half, top, d}
+function mirCar(){const p=player;let best=null;
+  const look=c=>{if(!c||!c.obj.visible||c.T.bike)return;const o=c.obj.position,dx=p.x-o.x,dz=p.z-o.z;if(dx*dx+dz*dz>64)return;
+    const h=c.obj.rotation.y,rx=Math.cos(h),rz=-Math.sin(h),fx=-Math.sin(h),fz=-Math.cos(h),lx=dx*rx+dz*rz,lz=dx*fx+dz*fz,T=c.T;
+    const ds=Math.abs(lx)-T.hw,de=Math.abs(lz)-T.hl,d=Math.max(ds,de);if(d<0||d>=MIR_FAR||(best&&d>=best.d))return;
+    const side=ds>de,s=Math.sign(side?lx:lz),nx=s*(side?rx:fx),nz=s*(side?rz:fz);
+    best={nx,nz,k:nx*o.x+nz*o.z+(side?T.hw:T.hl),cx:o.x,cz:o.z,tx:-nz,tz:nx,half:side?T.hl:T.hw,top:o.y+2.6,d};};
+  traffic.forEach(look);freeCars.forEach(look);for(const ch of chunks.values())if(Math.abs((ch.cx+0.5)*CH-p.x)<CH&&Math.abs((ch.cz+0.5)*CH-p.z)<CH)ch.parked.forEach(look);
+  return best;}
+// draw your model mirrored across the plane n.P = k (P' = P - 2(n.P - k) n) from the camera into rt
+function mirDraw(rt,nx,nz,k){const p=player,g=p.man.g;
+  if(!MIR.init){MIR.init=true;g.traverse(o=>o.layers.enable(MIR_LAYER));}
+  const W=Math.max(1,_mirS.x>>1),H=Math.max(1,_mirS.y>>1);if(rt.width!==W||rt.height!==H)rt.setSize(W,H);
+  MIR.M.set(1-2*nx*nx,0,-2*nx*nz,2*k*nx, 0,1,0,0, -2*nx*nz,0,1-2*nz*nz,2*k*nz, 0,0,0,1);
+  g.updateMatrixWorld(true);g.traverse(o=>o.matrixWorld.premultiply(MIR.M));
   const lm=camera.layers.mask,sm=renderer.shadowMap.autoUpdate,au=scene.autoUpdate,ca=renderer.getClearAlpha();renderer.getClearColor(_mirC);
   camera.layers.set(MIR_LAYER);renderer.shadowMap.autoUpdate=false;scene.autoUpdate=false;renderer.setClearColor(0x000000,0);
-  renderer.setRenderTarget(MIR.rt);renderer.clear();renderer.render(scene,camera);
+  renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,camera);
   camera.layers.mask=lm;renderer.shadowMap.autoUpdate=sm;scene.autoUpdate=au;renderer.setClearColor(_mirC,ca);renderer.setRenderTarget(null);
-  g.updateMatrixWorld(true);
-  u.mirOn.value=1-smooth(MIR_NEAR,MIR_FAR,w.d);u.mirN.value.set(nx,nz,k);u.mirC.value.set(p.x,p.y,p.z);u.mirRes.value.set(_mirS.x,_mirS.y);
+  g.updateMatrixWorld(true);}
+function mirUpdate(){const u=MIR.u,cu=MIR.cu,p=player;
+  if(!OPT.refl||viewScene!==scene||p.car||p.inside||p.deck||p.bus||p.train||p.taxi||p.ship||p.plane||p.wheel||p.sit||!p.man.g.visible)return;
+  renderer.getDrawingBufferSize(_mirS);
+  const w=mirWall();if(w){mirDraw(MIR.rt,w.nx,w.nz,w.k);
+    u.mirOn.value=1-smooth(MIR_NEAR,MIR_FAR,w.d);u.mirN.value.set(w.nx,w.nz,w.k);u.mirC.value.set(p.x,p.y,p.z);u.mirRes.value.set(_mirS.x,_mirS.y);}
+  const c=mirCar();if(c){mirDraw(MIR.rtc,c.nx,c.nz,c.k);
+    cu.mcOn.value=1-smooth(MIR_NEAR,MIR_FAR,c.d);cu.mcN.value.set(c.nx,c.nz,c.k);cu.mcA.value.set(c.cx,c.cz,c.tx,c.tz);cu.mcB.value.set(c.half,c.top);cu.mcRes.value.set(_mirS.x,_mirS.y);}
 }
 function renderFrame(){
-  MIR.u.mirOn.value=0;  // (not while drawing the reflection snapshot)
+  MIR.u.mirOn.value=0;MIR.cu.mcOn.value=0;  // (not while drawing the reflection snapshot)
   reflUpdate();mirUpdate();
   // builds from 78 km/h (21.8 m/s), with an extra notch above 121 km/h (33.6 m/s); full blur only at the
   // sports car's top speed (148 km/h), so slow cars like the van get very little
