@@ -73,9 +73,22 @@ const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
 // straight in and more of a mirror at a glancing angle, like real glass.)
 const carMat=new THREE.MeshLambertMaterial({vertexColors:true});
 // (a face with uv.x >= 2 takes its colour from the car atlas, CAR_ATLAS in js/carparts.js: number plates, grilles)
-carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}},REFL.u);
-  sh.vertexShader='varying float vGloss;varying vec2 vCarUv;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGloss=uv.x>1.5?0.14:uv.x;vCarUv=uv;');
-  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;uniform samplerCube reflCube,reflPrev;uniform float reflAmt,reflMix;uniform vec3 reflPos,reflMin,reflMax,reflPrevPos,reflPrevMin,reflPrevMax;\n'+
+carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}},REFL.u,CAB.u);
+  sh.vertexShader='varying float vGloss;varying vec2 vCarUv;uniform vec3 carSunDir;uniform vec4 cabA['+CAB_MAX+'],cabB['+CAB_MAX+'],cabC['+CAB_MAX+'];varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;\n'+sh.vertexShader
+  .replace('#include <begin_vertex>',`#include <begin_vertex>
+vGloss=uv.x>1.5?0.14:uv.x;vCarUv=uv;vCA=vec4(0.0,-9.0,0.0,0.0);vCB=vec4(0.0);vCC=vec4(0.0);vCabP=transformed;vec3 cabW=normalize(carSunDir);
+vCabS=normalize(vec3(dot(cabW,modelMatrix[0].xyz),dot(cabW,modelMatrix[1].xyz),dot(cabW,modelMatrix[2].xyz)));
+float cabT=0.0;if(abs(uv.x-${CABIN_U.toFixed(3)})<0.004){int ci=int(uv.y+0.5);vCA=cabA[ci];vCB=cabB[ci];vCC=cabC[ci];
+  cabT=vCabS.y>0.02?clamp((vCB.z-transformed.y)/vCabS.y,0.0,4.0)+0.15:0.0;}`)
+  .replace('#include <shadowmap_vertex>','#ifdef USE_SHADOWMAP\nworldPosition.xyz+=cabW*cabT;  // (the cabin: read the shadow where the sun gets in)\n#endif\n#include <shadowmap_vertex>');
+  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;uniform samplerCube reflCube,reflPrev;uniform float reflAmt,reflMix;uniform vec3 reflPos,reflMin,reflMax,reflPrevPos,reflPrevMin,reflPrevMax;varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;\n'+
+  // how much sun reaches cabin point P (car type's glasshouse A, B, C: see CAB in js/carparts.js), s = toward the sun
+  'float cabSun(vec3 P,vec3 s,vec4 A,vec4 B,vec4 C){if(s.y<0.02)return 0.0;float m=1.0,e=0.03;'+
+  'if(P.y<A.x){vec3 Q=P+s*((A.x-P.y)/s.y);m*=(1.0-smoothstep(A.y-e,A.y+e,abs(Q.x)))*smoothstep(A.z-e,A.z+e,Q.z)*(1.0-smoothstep(A.w-e,A.w+e,Q.z));}'+
+  'vec3 R=P+s*((B.z-P.y)/s.y);m*=1.0-(1.0-smoothstep(B.w-e,B.w+e,abs(R.x)))*smoothstep(B.x-e,B.x+e,R.z)*(1.0-smoothstep(B.y-e,B.y+e,R.z));'+
+  'if(abs(s.x)>0.001){float t=(sign(s.x)*0.5*(A.y+B.w)-P.x)/s.x;vec3 E=P+s*t;float f=clamp((E.y-A.x)/(B.z-A.x),0.0,1.0),z0=mix(A.z,B.x,f),z1=mix(A.w,B.y,f);'+
+  'if(t>0.0&&E.y>A.x&&E.y<B.z&&E.z>z0-0.1&&E.z<z1+0.1){float p=max(1.0-smoothstep(0.04,0.1,E.z-z0),1.0-smoothstep(0.04,0.1,z1-E.z));'+
+  'p=max(p,max(1.0-smoothstep(0.05,0.08,abs(E.z-C.x)),1.0-smoothstep(0.05,0.08,abs(E.z-C.y))));m*=1.0-p;}}return m;}\n'+
   // where reflected ray r from P meets the box mn..mx round snapshot point o, as a direction from o (else r itself)
   'vec3 reflBoxDir(vec3 P,vec3 r,vec3 o,vec3 mn,vec3 mx){if(all(greaterThan(P,mn))&&all(lessThan(P,mx))){vec3 ri=(step(0.0,r)*2.0-1.0)/max(abs(r),vec3(1e-4));vec3 tf=max((mx-P)*ri,(mn-P)*ri);return P+r*min(min(tf.x,tf.y),tf.z)-o;}return r;}\n'+sh.fragmentShader
   .replace('#include <color_fragment>','#include <color_fragment>\nif(vCarUv.x>1.5)diffuseColor.rgb*=texture2D(carAtlas,vec2(vCarUv.x-2.0,vCarUv.y)).rgb;').replace('#include <envmap_fragment>',`{vec3 cn=normalize(vNlN),cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,cn);
@@ -100,7 +113,9 @@ carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{c
 #else
   outgoingLight=mix(outgoingLight,env,k)+spc;
 #endif
-  outgoingLight*=mix(1.0,${CABIN_SHADE.toFixed(3)},cab);}
+  // (the cabin: CABIN_AMB of the sky's light, the sun only where it gets in: CAB in js/carparts.js)
+  if(cab>0.5)outgoingLight-=reflectedLight.indirectDiffuse*(1.0-${CABIN_AMB.toFixed(3)})+reflectedLight.directDiffuse*(1.0-cabSun(vCabP,vCabS,vCA,vCB,vCC));
+  }
 #include <envmap_fragment>`);};
 const glowMat=new THREE.MeshBasicMaterial({color:0x8a8270,vertexColors:true});  // k.G boxes: white = normal lamp glow, other colours tint it
 const carLightMat=new THREE.MeshBasicMaterial({vertexColors:true});

@@ -200,11 +200,22 @@ function updateCarLamps(c,dt){if(c.T.bike)return;
    the steering wheel on the left (traffic drives on the right) and, in traffic, a driver baked in (B.driver). Where
    the driver sits goes on the type (T._drv), so your own model can sit there too (carDriveOn). */
 const CABIN_DARK=[0x26272c,0x1c1d21],CABIN_TAN=[0x8c7c68,0x5e5346];
-// every part of the cabin (the driver too) carries CABIN_U as its gloss: carMat shades it as under the roof (no sheen,
-// no sun highlight, CABIN_SHADE of the light), else lit seat backs read as grey panels behind the side windows
-const CABIN_U=0.03,CABIN_SHADE=0.4;
-function carCabin(B,col,T){const og=B.glossOf;B.glossOf=()=>CABIN_U;B.geoU=CABIN_U;
-  try{carCabin0(B,col,T);}finally{B.glossOf=og;B.geoU=undefined;}}
+/* light and shade in the cabin. Every part of it (the driver too) carries CABIN_U as its gloss and its car type's
+   number in CAB (uv.y), and carMat lights it as under the roof: no sheen, CABIN_AMB of the sky's light, and the sun
+   only where it gets in. Where that is is worked out exactly from the type's glasshouse (CAB.u: cabA = belt height,
+   half width there, windscreen and rear window bottoms (z); cabB = roof front and back, height, half width; cabC = B
+   and D pillars): a point is in the sun if the line to the sun leaves through glass, not the roof, a pillar, a door
+   (below the belt), the bonnet or the boot. So sunbeams fall through the windows with crisp edges and move as the
+   car turns, whatever the Shadows setting. With shadows on, the shadow map is read where that line leaves the car
+   (the vertex shader moves the point there), so a building shading the car shades the cabin too, without the car's
+   own roof's coarse, jagged shadow. */
+const CABIN_U=0.03,CABIN_AMB=0.45,CAB_MAX=24;
+const CAB={n:0,u:{cabA:{value:[]},cabB:{value:[]},cabC:{value:[]}}};
+for(let i=0;i<CAB_MAX;i++)for(const k of ['cabA','cabB','cabC'])CAB.u[k].value.push(new THREE.Vector4(0,-9,0,0));
+function cabId(B,T){if(T._cab!=null)return T._cab;if(CAB.n>=CAB_MAX)return 0;const {g,yb,wb}=B._glass,i=CAB.n++;
+  CAB.u.cabA.value[i].set(yb,wb,g.zf,g.zr);CAB.u.cabB.value[i].set(g.rf,g.rr,g.yr,g.wr);CAB.u.cabC.value[i].set(g.bz??-99,g.dz??-99,0,0);return T._cab=i;}
+function carCabin(B,col,T){if(!B._glass||B.lo)return;const og=B.glossOf,ov=B.uvy;B.glossOf=()=>CABIN_U;B.geoU=CABIN_U;B.uvy=cabId(B,T);
+  try{carCabin0(B,col,T);}finally{B.glossOf=og;B.geoU=undefined;B.uvy=ov;}}
 function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=G,{zf,rf,rr,yr}=g,[sc,tc]=(col>>2&1)?CABIN_TAN:CABIN_DARK;
   const top=z=>secAt(B,z)[1]+0.006,N=8;
   // the tray: strips across following the body's top from the windscreen to the back window
