@@ -145,15 +145,15 @@ function updateNightLights(){
     n=busLights(U,n,on);n=rideLights(U,n,on);  // riding a bus or a train: its lights
     // traffic headlights (and yours): a beam from the front of the car, angled slightly down
     // your car first: a longer, brighter beam (per pixel like every other light, so it lights big flat walls too)
-    if(player.car){const c=player.car,s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position;
+    if(player.car&&(lampOk(player.car,0)||lampOk(player.car,1))){const c=player.car,s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position,hk=lampOk(c,0)&&lampOk(c,1)?1:0.55;  // (a broken headlight: js/damage.js)
       U.nlP.value[n].set(q.x-s*(c.T.hl+0.2),q.y+0.8,q.z-co*(c.T.hl+0.2),58);
-      U.nlD.value[n].set(-s*0.995,-0.09,-co*0.995,0.8);U.nlC.value[n].copy(HEAD_COL).multiplyScalar(2.5*on);n++;}
+      U.nlD.value[n].set(-s*0.995,-0.09,-co*0.995,0.8);U.nlC.value[n].copy(HEAD_COL).multiplyScalar(2.5*on*hk);n++;}
     _cand.length=0;const cars=player.car?[player.car,...traffic]:traffic;
     for(const c of cars){const q=c.obj.position;_cand.push([Math.hypot(q.x-fx,q.z-fz),c]);}
     _cand.sort((a,b)=>a[0]-b[0]);
     const lastCar=_cand[Math.min(maxCars,_cand.length-1)],carFar=_cand.length>maxCars?lastCar[0]:1e9;
     for(let i=0;i<Math.min(maxCars,_cand.length);i++){const [d,c]=_cand[i];if(c===player.car)continue;  // (yours is above)
-      const k=on*clamp((carFar-d)/15,0,1);if(k<=0)continue;
+      const k=on*clamp((carFar-d)/15,0,1)*((lampOk(c,0)+lampOk(c,1))/2);if(k<=0)continue;
       const s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position;
       U.nlP.value[n].set(q.x-s*(c.T.hl+0.2),q.y+0.75,q.z-co*(c.T.hl+0.2),30);
       U.nlD.value[n].set(-s*0.99,-0.12,-co*0.99,0.74);U.nlC.value[n].copy(HEAD_COL).multiplyScalar(3.6*k);n++;}
@@ -178,8 +178,8 @@ function updateNightLights(){
       // brighter when the light points at you: headlights from the front, tail lights from behind
       const tx=cp.x-q.x,tz=cp.z-q.z,tl=Math.hypot(tx,tz)||1,face=(-s*tx-co*tz)/tl,fr=on*(0.15+0.85*Math.max(face,0)),lu=c.rig.children[1]&&c.rig.children[1].material.userData.lu,bk=on*(0.25+0.75*Math.max(-face,0))*(lu&&lu.lB.value?1.8:1);  // (brighter while braking: updateCarLamps)
       for(const sx of T.bike?[0]:[-1,1]){const lx=sx*T.hw*0.68;  // (a bike: one lamp each end)
-        halo(q.x+lx*co-s*T.hl,q.y+(T.hy||0.75),q.z-lx*s-co*T.hl,1.7,fr*0.95,fr*0.9,fr*0.75);
-        halo(q.x+lx*co+s*T.hl,q.y+(T.ty||0.85),q.z-lx*s+co*T.hl,0.9,bk*0.7,bk*0.06,bk*0.04);}
+        const fi=sx>0?1:0;if(lampOk(c,fi))halo(q.x+lx*co-s*T.hl,q.y+(T.hy||0.75),q.z-lx*s-co*T.hl,1.7,fr*0.95,fr*0.9,fr*0.75);
+        if(lampOk(c,fi+2))halo(q.x+lx*co+s*T.hl,q.y+(T.ty||0.85),q.z-lx*s+co*T.hl,0.9,bk*0.7,bk*0.06,bk*0.04);}
       if(wet>0.01&&tl<60){const hf=on*Math.max(face,0)*1.3,tb=on*Math.max(-face,0)*(lu&&lu.lB.value?2:1);  // (the pair as one point: a streak each would be twice the cost)
         _gl.push([tl,q.x-s*T.hl,q.y+(T.hy||0.75),q.z-co*T.hl,hf,hf*0.93,hf*0.78],[tl+0.5,q.x+s*T.hl,q.y+(T.ty||0.85),q.z+co*T.hl,tb*1.1,tb*0.08,tb*0.05]);}}
   }

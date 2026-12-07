@@ -61,6 +61,16 @@ function carThud(s){
   src.start(t);src.stop(t+0.4);o.start(t);o.stop(t+0.35);
 }
 
+// breaking glass (a lamp smashed in a crash: js/damage.js): a bright crunch of noise and a few high tinkles
+function glassBreak(s){
+  if(!actx||s<=0.02)return;const t=actx.currentTime,src=actx.createBufferSource(),hp=actx.createBiquadFilter(),g=actx.createGain();
+  src.buffer=noiseBuf;hp.type='highpass';hp.frequency.value=2500;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.05+0.25*s,t+0.005);g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
+  src.connect(hp);hp.connect(g);g.connect(master);src.start(t,Math.random()*0.5);src.stop(t+0.2);
+  for(let i=0;i<4;i++){const o=actx.createOscillator(),og=actx.createGain(),t0=t+0.02+Math.random()*0.2;o.type='sine';o.frequency.value=3000+Math.random()*3500;
+    og.gain.setValueAtTime(0.0001,t0);og.gain.exponentialRampToValueAtTime(0.02+0.05*s,t0+0.003);og.gain.exponentialRampToValueAtTime(0.0001,t0+0.08+Math.random()*0.1);
+    o.connect(og);og.connect(master);o.start(t0);o.stop(t0+0.2);}}
+
 /* horns: a twin-tone horn (two soft tones a major third apart, G4 + B4) through a gentle low-pass filter, so it
    stays easy on earphones. pitch scales it per car type (vans lower, hatchbacks and sports cars higher). */
 // thunder from d metres away (js/weather.js): far off a low rumble that swells and rolls for several seconds; close by a

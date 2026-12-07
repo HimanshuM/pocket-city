@@ -27,13 +27,15 @@ function carBoxPush(c){
     const dx=t.x-bx,dz=t.z-bz;pos.x+=dx;pos.z+=dz;tx+=dx;tz+=dz;}
   return [tx,tz];}
 function drive(dt,inp){
-  const c=player.car,T=c.T,th=inp.y,st=-inp.x,v0=c.v,hb=inp.jump;
+  const c=player.car,T=c.T,th=inp.y,v0=c.v,hb=inp.jump;
+  // damage (js/damage.js): less top speed and pull, and a smashed front corner pulls the steering its way
+  const dm=c.dmg||0,top=T.top*(1-0.45*dm),acc=T.accel*(1-0.4*dm),st=-inp.x-(Math.abs(c.v)>2?dmgPull(c):0);
   // each type accelerates at its own rate, fading out as it nears its own top speed
-  if(th>0)c.v+=(c.v<0?24:T.accel*(1-Math.pow(clamp(c.v/T.top,0,1),4)))*th*dt;else if(th<0)c.v-=(c.v>0.5?26:7)*(-th)*dt;else c.v-=c.v*0.5*dt;
+  if(th>0)c.v+=(c.v<0?24:acc*(1-Math.pow(clamp(c.v/top,0,1),4)))*th*dt;else if(th<0)c.v-=(c.v>0.5?26:7)*(-th)*dt;else c.v-=c.v*0.5*dt;
   if(hb)c.v*=Math.exp(-1.2*dt);  // handbrake: slows you, but mostly makes the back slide
   if(c.obj.position.y<SEA_Y-0.15&&!c.vy)c.v*=Math.exp(-1.6*dt);  // wheels in the water (a river, the shallows): heavy going
   if(th<=0)c.v-=c.v*Math.abs(c.v)*0.006*dt;  // air drag when coasting; on the throttle the fade above sets the top speed
-  c.v=clamp(c.v,-9,T.top);
+  c.v=clamp(c.v,-9,top);
   c.brk=(th<0&&v0>0.5)||(hb&&Math.abs(v0)>0.5);c.rev=c.v<-0.3||(th<0&&v0<=0.5);  // brake and reversing lights (updateCarLamps in js/carparts.js)
   c.steer+=(st-c.steer)*(1-Math.exp(-dt*8));c.wsteer=c.steer*(T.bike?0.25:0.55);
   const sp=Math.abs(c.v),turn=c.steer*1.9*T.steer*Math.min(1,sp/6)*(1-0.5*Math.min(1,sp/34))*Math.sign(c.v)*(hb?1.7:1);
@@ -48,7 +50,7 @@ function drive(dt,inp){
   pos.x+=(fx*c.v+rx*c.vl)*dt;pos.z+=(fz*c.v+rz*c.vl)*dt;
   const [hx,hz]=carBoxPush(c);
   if(hx||hz){const n=Math.hypot(hx,hz),nx=hx/n,nz=hz/n;Vx=fx*c.v+rx*c.vl;Vz=fz*c.v+rz*c.vl;const vn=Vx*nx+Vz*nz;
-    if(vn<-2){Vx-=nx*vn*1.25;Vz-=nz*vn*1.25;cam.shake=Math.min(1,-vn/15);carThud(cam.shake);}  // hit: bounce off a little
+    if(vn<-2){Vx-=nx*vn*1.25;Vz-=nz*vn*1.25;cam.shake=Math.min(1,-vn/15);carThud(cam.shake);carDentWall(c,nx,nz,-vn*1.25);}  // hit: bounce off a little
     else{if(vn<0){Vx-=nx*vn;Vz-=nz*vn;}Vx*=0.96;Vz*=0.96;}  // scrape: slide along it
     c.v=Vx*fx+Vz*fz;c.vl=Vx*rx+Vz*rz;}
   crashPlayer(c);  // other cars: both shoved and spun by their masses (js/crash.js)
@@ -106,5 +108,5 @@ function interact(){
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z,c.obj.position.y);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
   let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
   if(!best){const st=nearSeat();if(st)sitDown(st);return;}carThud(0.12);if(best.bus)takeBus(best);  // (no car: a bench to sit on? js/seats.js) (a bus leaves its line: js/bus.js)
-  detach(best);best.knock=null;best.drv=false;p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);else{carGeo(best.type,best.col,false,false,'e');carDriveOn(best);}  // (on a bike you're seen riding it: js/bikes.js; in a car, at the wheel: js/carparts.js)
+  detach(best);best.knock=null;best.wreck=false;p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);else{carGeo(best.type,best.col,false,false,'e');carDriveOn(best);}  // (on a bike you're seen riding it: js/bikes.js; in a car, at the wheel: js/carparts.js)
 }

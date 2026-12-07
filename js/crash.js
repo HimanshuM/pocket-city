@@ -7,7 +7,7 @@
    A car you hit (traffic, parked or free) is knocked: c.knock = {vx, vz, w, t} while it slides, spins and its
    tyres scrub it to a stop (it can knock into other cars too). Then a traffic driver rejoins the lane if the
    car came to rest in one, roughly facing the right way; otherwise it stays where it ended as a car left in
-   the road (a free car, its driver still in it), which traffic goes round. Buses and coaches don't move. */
+   the road (a free car, its driver still in it: c.wreck), which traffic goes round. Buses and coaches don't move. */
 const KNOCKED=new Set(),CRASH_E=0.15,CRASH_MU=0.35;  // bounciness (crumpling soaks up most of it), friction along the contact
 // a car's mass in kg: from its footprint, heavier for the big ones, a bike with its rider
 const CRASH_KG={van:1.25,pickup:1.2,suv:1.2,muscle:1.1,city:0.9};
@@ -53,6 +53,7 @@ function crashPair(a,b){
   let tx=rvx-vn*nx,tz=rvz-vn*nz;const tl=Math.hypot(tx,tz);let jt=0;
   if(tl>0.05){tx/=tl;tz/=tl;const kat=k(rax,raz,tx,tz),kbt=k(rbx,rbz,tx,tz);jt=Math.min(CRASH_MU*j,tl/(ia+ib+kat*kat*Ia+kbt*kbt*Ib));}
   const Jx=j*nx-jt*tx,Jz=j*nz-jt*tz;
+  {const J=Math.hypot(Jx,Jz);if(!fa)carDent(a,px,pz,nx,nz,J*ia);if(!fb)carDent(b,px,pz,-nx,-nz,J*ib);}  // dents where they touched (js/damage.js)
   if(!fa)crashSetVel(a,vax+Jx*ia,vaz+Jz*ia,wa+k(rax,raz,Jx,Jz)*Ia);
   if(!fb)crashSetVel(b,vbx-Jx*ib,vbz-Jz*ib,wb-k(rbx,rbz,Jx,Jz)*Ib);
   return -vn;}
@@ -77,7 +78,7 @@ function updateKnocked(dt){
     K.vx=fx*vf+rx*vs;K.vz=fz*vf+rz*vs;
     pos.x+=K.vx*dt;pos.z+=K.vz*dt;c.h+=K.w*dt;c.obj.rotation.y=c.h;c.v=vf;
     // walls and posts: bounce off a little
-    const [hx,hz]=carBoxPush(c);if(hx||hz){const n=Math.hypot(hx,hz),nx=hx/n,nz=hz/n,vn=K.vx*nx+K.vz*nz;if(vn<0){K.vx-=nx*vn*1.3;K.vz-=nz*vn*1.3;K.w*=0.6;}}
+    const [hx,hz]=carBoxPush(c);if(hx||hz){const n=Math.hypot(hx,hz),nx=hx/n,nz=hz/n,vn=K.vx*nx+K.vz*nz;if(vn<0){K.vx-=nx*vn*1.3;K.vz-=nz*vn*1.3;K.w*=0.6;if(vn<-2)carDentWall(c,nx,nz,-vn*1.3);}}
     // into other cars: a chain reaction
     for(const o of crashNear(c))if(o!==player.car){const h=crashPair(c,o);if(h>2){const d=Math.hypot(pos.x-camera.position.x,pos.z-camera.position.z);if(d<60)carThud(clamp(h/14,0.05,1)*(1-d/60));}}
     pos.y=groundY(pos.x,pos.z,pos.y,true);
@@ -95,4 +96,4 @@ function crashRecover(c){const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c
   const off=wrapA(c.h-Math.atan2(-dx,-dz));
   if(!c.link&&Math.abs(off)<0.6&&lo>-1.5&&lo<4&&s>2&&s<CH-12-20&&roadLand(node,d)&&roadOpen(node,d)){
     Object.assign(c,{mode:'road',node,d,s,lo,loT:lo,lov:0,v:0,stuck:0,ignore:0,held:0,link:null,goJ:null,hOff:off});chooseNext(c);return;}
-  detach(c);c.src='free';c.drv=true;freeCars.push(c);}  // (its driver stays in it: carLod)
+  detach(c);c.src='free';c.wreck=true;freeCars.push(c);}  // (its driver stays in it: carLod)

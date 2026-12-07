@@ -291,18 +291,18 @@ function updateWheels(dt,F){
 // side of CAR_NEAR both, dissolving from one to the other (carFadeMat in js/carparts.js; the low-detail one is the
 // extra mesh c.lm). Only cars (not bikes or buses) and only while it's wearing one of them (a bus you ride swaps in
 // its inside: js/bus.js)
-function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],drv=c.src==='traffic'||c.drv?'d':'e',gs=c.gs||(c.gs={});
-  const get=k=>gs[k]||(gs[k]=k==='n'?carGeo(c.type,c.col)[0]:k==='f'?carGeo(c.type,c.col,true)[0]:carGeo(c.type,c.col,false,false,k[1])[0]);
+function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],drv=c.src==='traffic'||c.wreck?'d':'e',gs=c.gs||(c.gs={});
+  const get=k=>gs[k]||(gs[k]=dmgGeo(c,k==='n'?carGeo(c.type,c.col)[0]:k==='f'?carGeo(c.type,c.col,true)[0]:carGeo(c.type,c.col,false,false,k[1])[0]));  // (a dented car's own copies: js/damage.js)
   get('n');if(!Object.values(gs).includes(body.geometry))return;
   const band=Math.abs(d-CAR_NEAR)<CAR_FADE,tier=d<CAR_IN?2:d<CAR_NEAR||band?1:0,key=tier===2?'o'+drv:tier?'n':'f',g=get(key);
   if(body.geometry!==g){body.geometry=g;
-    if(tier===2){const gl=carGeo(c.type,c.col,false,false,drv)[2];if(!c.gm){c.gm=new THREE.Mesh(gl,carGlassMat());c.gm.renderOrder=2;c.rig.add(c.gm);}else c.gm.geometry=gl;}
+    if(tier===2){const gl=dmgGeo(c,carGeo(c.type,c.col,false,false,drv)[2]);if(!c.gm){c.gm=new THREE.Mesh(gl,carGlassMat());c.gm.renderOrder=2;c.rig.add(c.gm);}else c.gm.geometry=gl;}
     if(c.gm)c.gm.visible=tier===2;}
   const mat=band?carFadeMat(false):carMat;if(body.material!==mat)body.material=mat;
   if(band&&!c.lm){c.lm=new THREE.Mesh(get('f'),carFadeMat(true));c.lm.receiveShadow=true;c.rig.add(c.lm);}
   if(c.lm)c.lm.visible=band;}
 function placeCar(c,x,z,h){c.obj.position.set(x,groundY(x,z),z);c.h=h;c.obj.rotation.y=h;if(c.T.bike)c.obj.rotation.z=BIKE_STAND;}  // (a bike leans on its stand)
-function disposeCar(c){scene.remove(c.obj);c.rig.children.forEach(m=>{if(!m.geometry.userData.shared)m.geometry.dispose();if(m.material!==carLightMat&&m.material.userData.lu)m.material.dispose();});}  // (the shared models stay: carGeo; a car's own lamp material goes: updateCarLamps)
+function disposeCar(c){scene.remove(c.obj);if(c.dg)for(const g of c.dg.values())g.dispose();DAMAGED.delete(c);c.rig.children.forEach(m=>{if(!m.geometry.userData.shared)m.geometry.dispose();if(m.material!==carLightMat&&m.material.userData.lu)m.material.dispose();});}  // (the shared models stay: carGeo; a car's own lamp material goes: updateCarLamps)
 function detach(c){
   if(c.src==='traffic')traffic.splice(traffic.indexOf(c),1);
   else if(c.src==='free')freeCars.splice(freeCars.indexOf(c),1);
@@ -511,7 +511,7 @@ function updateTraffic(dt,F){
     c.wsteer+=(clamp(Math.atan(wrapA(c.h-h0)/Math.max(dt,1e-4)*2.76/Math.max(c.v,1)),-0.6,0.6)-c.wsteer)*(1-Math.exp(-dt*10));
     if(c.T.bike){const w=wrapA(c.h-h0)/Math.max(dt,1e-4);c.lean=(c.lean||0)+(clamp(Math.atan(w*c.v/9.8),-0.55,0.55)-(c.lean||0))*(1-Math.exp(-dt*6));c.obj.rotation.z=c.lean;}  // a bike leans into the turn
     if(c.bus)c.obj.visible=Math.hypot(q.x-F.x,q.z-F.z)<R*CH+60;  // buses keep to their line wherever you are
-    else if(!(c.taxi&&c.taxi.job)&&Math.hypot(q.x-F.x,q.z-F.z)>R*CH+30){c.taxi=null;c.busLo=null;spawnTraffic(c,F,false);}  // (not a taxi on a job)
+    else if(!(c.taxi&&c.taxi.job)&&Math.hypot(q.x-F.x,q.z-F.z)>R*CH+30){c.taxi=null;c.busLo=null;dmgRepair(c);spawnTraffic(c,F,false);}  // (not a taxi on a job)
   }
   for(let i=freeCars.length-1;i>=0;i--){const c=freeCars[i];if(Math.hypot(c.obj.position.x-F.x,c.obj.position.z-F.z)>460){disposeCar(c);freeCars.splice(i,1);}}
 }
