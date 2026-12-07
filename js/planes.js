@@ -20,38 +20,87 @@ const LANE_LOCK=new Map([[-172,null],[0,null],[172,null]]);
 const RW_PC={d:[-1,0],td:[PLN.td,400]};  // landing on 27L: which way, and where the wheels touch
 let RWY_LOCK=null,PLANES=[],planeId=0,nextArrival=8;
 
-/* the model, facing -z, its wheels on y = 0: a fuselage (nose and tail in steps), low swept wings, two engines,
-   the fin and tailplane, cabin windows and lights (on the glow builder), the gear separately */
-function pface(G,p,n,col){const [a,b,c]=p,ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],wx=c[0]-a[0],wy=c[1]-a[1],wz=c[2]-a[2];
-  const cx=uy*wz-uz*wy,cy=uz*wx-ux*wz,cz=ux*wy-uy*wx;G.quad(cx*n[0]+cy*n[1]+cz*n[2]>0?p:p.slice().reverse(),n,col);}
-// a flat slab between two outlines (top and bottom, four corners each), with its edges
-function slab(G,top,bot,col,up=[0,1,0]){pface(G,top,up,col);pface(G,bot,up.map(v=>-v),col);
-  for(let i=0;i<4;i++){const j=(i+1)%4,mx=(top[i][0]+top[j][0])/2,mz=(top[i][2]+top[j][2])/2,cx=(top[0][0]+top[2][0])/2,cz=(top[0][2]+top[2][2])/2;
-    pface(G,[top[i],top[j],bot[j],bot[i]],[mx-cx,0,mz-cz],col);}}
+/* the model, facing -z, its wheels on y = 0: a round fuselage (a pointed nose with the cockpit windows, the tail
+   sweeping up to the APU), low swept wings with an airfoil section and winglets, a belly fairing, two round engines
+   on pylons, the fin and tailplane, cabin windows and lights (on the glow builder), the gear separately */
+// the fuselage's sections [z, bottom, top, half width] from the nose back; fusAt(z) gives them smoothly in between
+const FUS=[[-19.45,3.95,4.25,0.12],[-19.2,3.55,4.6,0.62],[-18.8,3.05,5.0,1.05],[-18.2,2.65,5.42,1.4],[-17.4,2.4,5.8,1.68],[-16.3,2.26,6.05,1.88],
+  [-15,2.21,6.17,1.95],[-13.5,2.2,6.2,1.97],[9,2.2,6.2,1.97],[11,2.45,6.18,1.92],[13,2.95,6.1,1.78],[15,3.6,5.98,1.5],[17,4.35,5.85,1.08],[18.6,4.95,5.72,0.62],[19.6,5.3,5.62,0.25]];
+function fusAt(z){const F=FUS;let i=0;while(i<F.length-2&&F[i+1][0]<z)i++;const t=clamp((z-F[i][0])/(F[i+1][0]-F[i][0]),0,1);
+  const a=F[Math.max(0,i-1)],b=F[i],c=F[i+1],d=F[Math.min(F.length-1,i+2)],cr=(p0,p1,p2,p3)=>p1+0.5*t*(p2-p0+t*(2*p0-5*p1+4*p2-p3+t*(3*(p1-p2)+p3-p0)));
+  return [cr(a[1],b[1],c[1],d[1]),cr(a[2],b[2],c[2],d[2]),cr(a[3],b[3],c[3],d[3])];}
+// a point on the fuselage at z, angle a round it (0: the right side, PI/2: the top), pushed out by o
+function fusPt(z,a,o=0){const [y0,y1,w]=fusAt(z),h=(y1-y0)/2,c=Math.cos(a),s=Math.sin(a),nx=h*c,ny=w*s,nl=Math.hypot(nx,ny)||1;
+  return [w*c+o*nx/nl,(y0+y1)/2+h*s+o*ny/nl,z];}
+// a smooth surface from a grid of points (rows x cols, P(i, j)), normals from the grid itself, one colour (shade s(i, j))
+function gridSurf(B,ni,nj,P,col,s){const V=[],I=[],pts=[];
+  for(let i=0;i<=ni;i++)for(let j=0;j<=nj;j++)pts.push(P(i,j));
+  const at=(i,j)=>pts[clamp(i,0,ni)*(nj+1)+clamp(j,0,nj)];
+  for(let i=0;i<=ni;i++)for(let j=0;j<=nj;j++){const p=at(i,j),a=at(i+1,j),b=at(i-1,j),c=at(i,j+1),d=at(i,j-1);
+    const ux=a[0]-b[0],uy=a[1]-b[1],uz=a[2]-b[2],vx=c[0]-d[0],vy=c[1]-d[1],vz=c[2]-d[2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;V.push(p[0],p[1],p[2],nx/l,ny/l,nz/l,s?s(i,j):1);}
+  for(let i=0;i<ni;i++)for(let j=0;j<nj;j++){const a=i*(nj+1)+j,b=a+nj+1;I.push(a,b,b+1,a,b+1,a+1);}
+  B._emit(V,I,col);}
+// a patch lying on the fuselage (z0..z1 along, angles a0..a1 round), o above it: doors, cockpit windows, the stripe
+function fusPatch(B,z0,z1,a0,a1,col,o=0.02,n=4,m=4){gridSurf(B,n,m,(i,j)=>fusPt(z0+(z1-z0)*i/n,a1+(a0-a1)*j/m,o),col);}
+// an airfoil surface between a root and a tip section: each [x, y, z] of its leading edge and its chord (back along z),
+// thickness t (share of the chord) across `th` (the unit direction it's thick in: up for a wing, sideways for the fin)
+function foil(B,root,rc,tip,tc,t,th,col,n=3){const K=12,us=[];for(let k=0;k<=K;k++){const a=k/K*Math.PI;us.push((1-Math.cos(a))/2);}
+  const yt=u=>5*t*(0.2969*Math.sqrt(u)-0.126*u-0.3516*u*u+0.2843*u*u*u-0.1036*u*u*u*u);
+  const ring=[];for(let k=K;k>=0;k--)ring.push([us[k],yt(us[k])]);for(let k=1;k<=K;k++)ring.push([us[k],-yt(us[k])]);  // (back along the top to the nose, then the bottom)
+  const P=(i,j)=>{const f=i/n,L=root.map((v,q)=>v+(tip[q]-v)*f),c=rc+(tc-rc)*f,[u,y]=ring[j];return [L[0]+th[0]*y*c,L[1]+th[1]*y*c,L[2]+u*c+th[2]*y*c];};
+  // (the normals wind one way for a wing whose tip is to the right, the other to the left: flip the root and tip)
+  const sx=(tip[0]-root[0])*th[1]-(tip[1]-root[1])*th[0];
+  if(sx>=0)gridSurf(B,n,ring.length-1,P,col);else gridSurf(B,n,ring.length-1,(i,j)=>P(n-i,j),col);
+  // the tip closed flat
+  const V=[],I=[],tp=ring.map((_,j)=>P(n,j)),ax=tip.map((v,q)=>v-root[q]),al=Math.hypot(...ax),N=ax.map(v=>v/al);
+  for(const p of tp)V.push(p[0],p[1],p[2],N[0],N[1],N[2],1);
+  for(let j=1;j<tp.length-1;j++)I.push(0,j,j+1);
+  const [a,b,c]=[tp[0],tp[1],tp[2]],cx=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]),cy=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]),cz=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  if(cx*N[0]+cy*N[1]+cz*N[2]<0)for(let q=0;q<I.length;q+=3){const w=I[q+1];I[q+1]=I[q+2];I[q+2]=w;}
+  B._emit(V,I,col);}
+// a turned shape round an axis along z through (x, y): a profile of [z, radius] (outside faces on the left going along)
+function lathe(B,x,y,prof,col,n=16){gridSurf(B,prof.length-1,n,(i,j)=>{const [z,r]=prof[i],a=-j/n*Math.PI*2;return [x+r*Math.cos(a),y+r*Math.sin(a),z];},col);}
 function planeGeo(L){
-  const B=new GB(),G=new GB(),WH=0xf4f4f0,BELLY=0xc8ccd2,WING=0xd8dbe0,DARK=0x1d2530,C=L.col;
-  const part=(x,y,z,sx,sy,sz,col)=>{B.box(x,y,z,sx,sy,sz,col);downQuad(B,x-sx/2,z-sz/2,x+sx/2,z+sz/2,y,col);};  // (with its underside: planes are seen from below)
-  part(0,2.2,-1.75,3.9,4,27.5,WH);B.box(0,2.18,-1.75,3.94,0.62,27.3,BELLY);for(const s of [-1,1])B.box(s*1.965,3.82,-1.75,0.04,0.3,27.4,C);  // fuselage, belly, the stripe along each side (thin, so it doesn't cut across the cabin)
-  for(const [z0,z1,w,h,y] of [[-15.5,-17,3.6,3.6,2.4],[-17,-18.3,3,2.9,2.75],[-18.3,-19,1.9,1.8,3.2],[12,14.5,3.6,3.5,2.6],[14.5,17,2.8,2.6,3.5],[17,19,1.6,1.5,4.5]])
-    part(0,y,(z0+z1)/2,w,h,Math.abs(z1-z0),WH);
-  B.box(0,4.7,-17.75,3.04,0.5,0.9,DARK);B.box(0,4.6,-18.32,2.3,0.55,0.06,DARK);  // cockpit windows
-  if(!L.cargo)for(let z=-12.5;z<=10.6;z+=1.05)if(Math.abs(z+1)>2.2)for(const s of [-1,1])G.box(s*1.965,4.35,z,0.05,0.42,0.46,0xfff1c4);  // cabin windows
-  for(const s of [-1,1]){B.box(s*1.97,3.55,-14,0.04,1.9,0.95,0xb8bec6);B.box(s*1.97,3.55,10.5,0.04,1.9,0.95,0xb8bec6);}  // doors (the front left one meets the jet bridge)
-  if(L.cargo)B.box(-1.97,3.4,-9,0.05,2.4,3.4,0xb8bec6);  // the big cargo door
+  const B=new GB(),G=new GB(),WH=0xf4f4f0,BELLY=0xc4c9d0,WING=0xd3d7dc,DARK=0x1d2530,C=L.col,TAU=Math.PI*2;
+  // the fuselage in three colours round it: the belly, the airline's stripe, white above (rows denser at the nose and tail)
+  const zs=[];for(let z=FUS[0][0];z<FUS[FUS.length-1][0];z+=z<-17?0.4:z<-13||z>9?0.7:2.25)zs.push(z);zs.push(FUS[FUS.length-1][0]);
+  const band=(a0,a1,col,m)=>gridSurf(B,zs.length-1,m,(i,j)=>fusPt(zs[i],a1+(a0-a1)*j/m),col,(i,j)=>{const a=a1+(a0-a1)*j/m;return 0.86+0.14*(Math.sin(a)+1)/2;});
+  const B0=-0.42,B1=-0.18;  // (the stripe, in sin of the angle: just under the windows)
+  for(const s of [1,-1]){const f=a=>s>0?a:Math.PI-a,lo=f(Math.asin(B0)),hi=f(Math.asin(B1));
+    band(Math.min(f(-Math.PI/2),lo),Math.max(f(-Math.PI/2),lo),BELLY,4);band(Math.min(lo,hi),Math.max(lo,hi),C,1);band(Math.min(hi,f(Math.PI/2)),Math.max(hi,f(Math.PI/2)),WH,6);}
+  // the nose and tail closed (the tail's end is the APU exhaust, dark)
+  B.blob(0,FUS[0][1]-0.02,FUS[0][0]+0.02,0.3,0.34,0.3,WH,{seg:8,rings:4,dark:0.9});B.tube(0,5.46,19.55,0,5.46,19.75,0.22,0.12,0x4a4f58,8);
+  // the cockpit: the windscreen across the front, two side windows each side, dark frames between
+  // (the windscreen sits further forward in the middle, so its bottom edge runs level instead of arching)
+  gridSurf(B,3,8,(i,j)=>{const a=Math.PI-0.62-(Math.PI-1.24)*j/8,f=0.55*(Math.sin(a)-0.58);return fusPt(-18.8-f+0.48*i/3,a,0.025);},DARK);
+  for(const s of [1,-1])for(const [z0,z1] of [[-18.3,-17.82],[-17.72,-17.25]])fusPatch(B,z0,z1,s>0?0.36:Math.PI-0.66,s>0?0.66:Math.PI-0.36,DARK,0.025,2,2);
+  // cabin windows (round: a short tube each, on the glow builder), the doors and the cargo door
+  if(!L.cargo)for(let z=-12.5;z<=10.6;z+=1.05)if(Math.abs(z+1)>2.2)for(const s of [-1,1]){const [x,y]=fusPt(z,s>0?0.08:Math.PI-0.08,0);G.tube(x-s*0.03,y+0.04,z,x+s*0.03,y+0.04,z,0.17,0.17,0xfff1c4,8);}
+  const sideA=y=>Math.asin(clamp((y-4.2)/1.99,-1,1));
+  for(const s of [-1,1])for(const z of [-14,10.5])fusPatch(B,z-0.46,z+0.46,s>0?sideA(3.55):Math.PI-sideA(5.45),s>0?sideA(5.45):Math.PI-sideA(3.55),0xb8bec6,0.03,2,8);
+  if(L.cargo)fusPatch(B,-10.7,-7.3,Math.PI-sideA(5.8),Math.PI-sideA(3.4),0xb8bec6,0.03,2,8);
+  // the belly fairing where the wings meet the fuselage
+  B.blob(0,1.92,-0.4,3.7,2.6,12.5,BELLY,{seg:14,rings:7,dark:0.85});
+  // the wings: swept back, rising to the tips, thinner toward them; winglets in the airline's colour
+  for(const s of [-1,1]){foil(B,[s*1.2,2.85,-4.9],8.6,[s*17,3.7,3.2],2.4,0.13,[0,1,0],WING,4);
+    foil(B,[s*16.95,3.7,3.25],2.3,[s*17.35,5.4,4.75],0.9,0.1,[s,0,0].map((v,q)=>q===0?v*0.97:q===1?-0.24:0),C,2);
+    // the engine: a round nacelle (inlet lip, fan, the core and its cone behind), on a pylon under the wing
+    const x=s*5.6,y=2.0;lathe(B,x,y,[[-5.55,0.8],[-6.05,0.86],[-6.28,0.93],[-6.2,1.02],[-5.7,1.06],[-4.2,1.04],[-2.6,0.94],[-1.95,0.82]],L.eng,20);
+    lathe(B,x,y,[[-1.95,0.82],[-1.95,0.6]],0x3a3f48,12);lathe(B,x,y,[[-1.95,0.6],[-1.1,0.56],[-0.4,0.38],[0.05,0.12],[0.12,0.004]],0x8a9098,12);
+    lathe(B,x,y,[[-5.95,0.004],[-5.58,0.25],[-5.55,0.8]],0x2a2f38,12);
+    foil(B,[x,2.85,-5.1],4.2,[x,3.25,-3.4],3.6,0.1,[1,0,0],WING,1);}
   // the fin and the tailplane
-  slab(B,[[0.16,6.2,12],[0.16,6.2,18.6],[0.16,12.4,19.5],[0.16,12.4,17.2]].map(p=>p),[[-0.16,6.2,12],[-0.16,6.2,18.6],[-0.16,12.4,19.5],[-0.16,12.4,17.2]],C,[1,0,0]);
-  for(const s of [-1,1])slab(B,[[s*0.8,5.6,14.2],[s*0.8,5.6,18.4],[s*6.6,5.75,19.3],[s*6.6,5.75,17.5]],[[s*0.8,5.35,14.2],[s*0.8,5.35,18.4],[s*6.6,5.6,19.3],[s*6.6,5.6,17.5]],WH);
-  // the wings (rising a little to the tips, swept back), winglets, the engines on pylons
-  for(const s of [-1,1]){slab(B,[[s*1.9,3.1,-4.5],[s*17,3.78,3.2],[s*17,3.78,5.6],[s*1.9,3.1,3.5]],[[s*1.9,2.6,-4.5],[s*17,3.62,3.2],[s*17,3.62,5.6],[s*1.9,2.6,3.5]],WING);
-    B.box(s*17.05,3.62,4.7,0.16,1.7,1.4,C);
-    const x=s*5.6;part(x,1.05,-3.8,1.9,1.9,4.6,L.eng);B.box(x,1.2,-6.12,1.6,1.6,0.06,DARK);part(x,1.45,-0.9,1.1,1.1,1.6,0x8a9098);B.box(x,2.9,-3,0.35,0.55,3.6,WING);}
+  foil(B,[0,5.4,11.6],7.6,[0,12.4,17.3],2.3,0.11,[1,0,0],C,3);
+  for(const s of [-1,1])foil(B,[s*0.4,5.15,14.1],4.4,[s*6.6,5.6,17.6],1.7,0.11,[0,1,0],WH,2);
   // lights: red on the left wingtip, green on the right, white on the tail, red beacons top and bottom, landing lights
-  G.box(-17.1,3.8,4.2,0.28,0.28,0.28,0xff3030);G.box(17.1,3.8,4.2,0.28,0.28,0.28,0x30ff60);G.box(0,5.1,19.05,0.25,0.25,0.12,0xffffff);
-  G.box(0,6.2,-2,0.3,0.18,0.3,0xff3030);G.box(0,2.02,-2,0.3,0.16,0.3,0xff3030);for(const s of [-1,1])G.box(s*3,2.68,-4.3,0.4,0.2,0.1,0xffffff);
+  G.box(-17.1,3.8,4.2,0.28,0.28,0.28,0xff3030);G.box(17.1,3.8,4.2,0.28,0.28,0.28,0x30ff60);G.box(0,5.4,19.72,0.22,0.22,0.12,0xffffff);
+  G.cyl(0,6.17,-2,0.16,0.18,0xff3030,8);G.cyl(0,1.74,-2,0.16,0.2,0xff3030,8);for(const s of [-1,1])G.box(s*3,2.7,-4.1,0.4,0.2,0.1,0xffffff);
   return [B.build(),G.build()];}
-function gearGeo(){const B=new GB(),M=0xd8dbe0,T=0x1d1f24;
-  B.box(0,0.5,-15,0.22,1.9,0.22,M);B.box(0,0,-15,0.9,0.76,0.76,T);
-  for(const s of [-1,1]){B.box(s*2.6,0.6,1.2,0.32,2,0.32,M);B.box(s*2.6,0,1.2,1.2,1.05,1.9,T);}
+function gearGeo(){const B=new GB(),M=0xd8dbe0,T=0x1d1f24,H=0x9aa0a8,wheel=(x,z,r,w)=>{B.tube(x-w/2,r,z,x+w/2,r,z,r,r,T,10,{bot:true});for(const e of [-1,1])B.tube(x+e*w/2,r,z,x+e*(w/2+0.02),r,z,r*0.55,r*0.55,H,10);};
+  B.tube(0,0.38,-15,0,2.5,-15,0.1,0.1,M,8);B.tube(0,1.4,-15,0,2.3,-14.2,0.06,0.06,M,6);for(const e of [-1,1])wheel(e*0.24,-15,0.38,0.26);
+  for(const s of [-1,1]){const x=s*2.6;B.tube(x,0.55,1.2,x,2.6,1.2,0.16,0.16,M,8);B.tube(x,1.6,1.2,x-s*0.9,2.6,0.4,0.07,0.07,M,6);
+    B.tube(x,0.52,0.3,x,0.52,2.1,0.09,0.09,M,6);for(const z of [0.55,1.85])for(const e of [-1,1])wheel(x+e*0.36,z,0.52,0.36);}
   return B.build();}
 const planeMat=new THREE.MeshLambertMaterial({vertexColors:true});
 const PLANE_MESH=PLANE_LIV.map(L=>{const [b,g]=planeGeo(L),mb=new THREE.InstancedMesh(b,planeMat,PLN.max),mg=new THREE.InstancedMesh(g,glowMat,PLN.max);
@@ -191,10 +240,10 @@ function planeHalos(halo,on){const t=performance.now()/1000;
   for(const q of PLANES){const x=AIR_X+q.pu,z=AIR_Z+q.pv;if(Math.hypot(x-camera.position.x,z-camera.position.z)>2500)continue;
     const s=Math.sin(q.h),c=Math.cos(q.h),sp=Math.sin(q.pitch),P=(lx,ly,lz)=>[x+lx*c+lz*s,q.y+(q.y<0.5?AY.pave:0)+ly-lz*sp,z-lx*s+lz*c];
     const lit=q.ph!=='parked',fly=q.ph==='app'||q.ph==='roll'||q.ph==='climb';
-    halo(...P(-17.1,3.8,4.2),1.2,0.9*on,0.1*on,0.08*on);halo(...P(17.1,3.8,4.2),1.2,0.1*on,0.9*on,0.2*on);halo(...P(0,5.1,19.1),1,0.8*on,0.8*on,0.8*on);
-    if(lit&&(t+q.id*0.37)%1.3<0.15){halo(...P(0,6.4,-2),2,on,0.12*on,0.08*on);halo(...P(0,1.9,-2),2,on,0.12*on,0.08*on);}
+    halo(...P(-17.1,3.8,4.2),1.2,0.9*on,0.1*on,0.08*on);halo(...P(17.1,3.8,4.2),1.2,0.1*on,0.9*on,0.2*on);halo(...P(0,5.5,19.8),1,0.8*on,0.8*on,0.8*on);
+    if(lit&&(t+q.id*0.37)%1.3<0.15){halo(...P(0,6.4,-2),2,on,0.12*on,0.08*on);halo(...P(0,1.75,-2),2,on,0.12*on,0.08*on);}
     if(fly&&(t+q.id*0.21)%1.1<0.08)for(const e of [-1,1])halo(...P(e*17.1,3.8,4.6),3,on,on,on);
-    if(fly||q.ph==='taxi'&&q.v>1)for(const e of [-1,1])halo(...P(e*3,2.75,-4.4),fly?6:3,on,0.95*on,0.85*on);}}
+    if(fly||q.ph==='taxi'&&q.v>1)for(const e of [-1,1])halo(...P(e*3,2.8,-4.2),fly?6:3,on,0.95*on,0.85*on);}}
 // on the minimap: little white planes
 function planesOnMap(F){mg.fillStyle='#ffffff';
   for(const q of PLANES){const x=AIR_X+q.pu,z=AIR_Z+q.pv;if(Math.abs(x-F.x)>240||Math.abs(z-F.z)>240)continue;
