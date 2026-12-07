@@ -21,6 +21,7 @@ function updateSky(dt,F){
   else{dx=mx;dy=my;dz=mz;sun.color.copy(C.moon);sun.intensity=0.22*smooth(0.05,0.3,-el);}
   dy=Math.max(dy,0.1);const L=Math.hypot(dx,dy,dz);
   sun.position.set(F.x+dx/L*160,F.y+dy/L*160,F.z+dz/L*160);sun.target.position.set(F.x,F.y,F.z);  // (F.y: shadows follow you up the tower)
+  nearShadowFollow(F,dx/L,dy/L,dz/L);
   hemi.intensity=0.34+0.08*day;hemi.color.copy(C.hN).lerp(C.hD,day);
   facadeMat.emissiveIntensity=night*1.1;
   glowMat.color.setRGB(lerp(0.55,1,night),lerp(0.53,0.93,night),lerp(0.47,0.7,night));
@@ -29,3 +30,13 @@ function updateSky(dt,F){
   bloomAmt=lerp(0.15,0.5,night);bloomThr=lerp(0.95,0.64,night);
   starMat.opacity=night;
 }
+
+// the sharp shadow's square (sunNear, js/renderer.js): centred a little ahead of you the way the camera looks, and
+// snapped to its own texels across the light's view, so shadow edges stay put as you move instead of crawling
+const _nsD=new THREE.Vector3();
+function nearShadowFollow(F,dx,dy,dz){if(!sunNear.castShadow)return;
+  camera.getWorldDirection(_nsD);const h=Math.hypot(_nsD.x,_nsD.z)||1;let cx=F.x+_nsD.x/h*8,cy=F.y,cz=F.z+_nsD.z/h*8;
+  const xl=Math.hypot(dz,dx)||1,ax=dz/xl,az=-dx/xl,bx=dy*az,by=dz*ax-dx*az,bz=-dy*ax,t=2*SUN_NEAR/sunNear.shadow.mapSize.x;  // (the light's right (ax, 0, az) and up (dir x right))
+  const px=ax*cx+az*cz,py=bx*cx+by*cy+bz*cz,sx=Math.round(px/t)*t-px,sy=Math.round(py/t)*t-py;
+  cx+=ax*sx+bx*sy;cy+=by*sy;cz+=az*sx+bz*sy;
+  sunNear.target.position.set(cx,cy,cz);sunNear.position.set(cx+dx*160,cy+dy*160,cz+dz*160);}

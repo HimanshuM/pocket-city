@@ -12,6 +12,31 @@ const sun = new THREE.DirectionalLight(0xffffff, 1);
 sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:420});
 sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
+/* sharper shadows near you (Shadows: High): the sun's shadow map covers 180 m round you, ~9 cm a texel, so shadows up
+   close were blocky. A second light the same way as the sun (sunNear, no brightness of its own) casts a fine shadow
+   map over SUN_NEAR m either side of a point a little ahead of you (nearShadowFollow, js/daynight.js, snapped to its
+   texels so the edges don't crawl as you move). three.js's shadow code is patched once here (sunShadow): the sun's
+   light uses the fine map inside its square, fading to the wide one toward its edges, so there's no seam, and the
+   second light's own shadow is never applied (it adds no light anyway). With one shadow light it's unchanged. */
+const SUN_NEAR=24;
+const sunNear=new THREE.DirectionalLight(0xffffff,0);sunNear.shadow.mapSize.set(2048,2048);
+Object.assign(sunNear.shadow.camera,{left:-SUN_NEAR,right:SUN_NEAR,top:SUN_NEAR,bottom:-SUN_NEAR,near:1,far:420});
+sunNear.shadow.bias=-0.0002;sunNear.shadow.normalBias=0.015;scene.add(sunNear,sunNear.target);
+{const C=THREE.ShaderChunk;
+  C.shadowmap_pars_fragment+=`
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+float sunShadow(){DirectionalLightShadow f=directionalLightShadows[0];
+  float sf=getShadow(directionalShadowMap[0],f.shadowMapSize,f.shadowBias,f.shadowRadius,vDirectionalShadowCoord[0]);
+  vec3 c=vDirectionalShadowCoord[1].xyz/vDirectionalShadowCoord[1].w;float w=smoothstep(0.02,0.12,min(min(c.x,1.0-c.x),min(c.y,1.0-c.y)))*step(c.z,1.0);
+  if(w<0.001)return sf;DirectionalLightShadow n=directionalLightShadows[1];
+  return mix(sf,getShadow(directionalShadowMap[1],n.shadowMapSize,n.shadowBias,n.shadowRadius,vDirectionalShadowCoord[1]),w);}
+#endif
+`;
+  const m=C.shadowmask_pars_fragment,a=m.indexOf('\tDirectionalLightShadow directionalLight;'),b=m.indexOf('#pragma unroll_loop_end',a)+'#pragma unroll_loop_end'.length;
+  const l=C.lights_fragment_begin,s0=l.indexOf('\t\tdirectLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ]'),s1=l.indexOf('\n',s0);
+  if(a<0||s0<0)console.warn('sharper shadows: three.js shadow code not as expected, left alone');
+  else{C.shadowmask_pars_fragment=m.slice(0,a)+'#if NUM_DIR_LIGHT_SHADOWS > 1\n\tshadow *= receiveShadow ? sunShadow() : 1.0;\n#else\n'+m.slice(a,b)+'\n#endif'+m.slice(b);
+    C.lights_fragment_begin=l.slice(0,s0)+'#if NUM_DIR_LIGHT_SHADOWS > 1\n#if UNROLLED_LOOP_INDEX == 0\n\t\tdirectLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? sunShadow() : 1.0;\n#endif\n#else\n'+l.slice(s0,s1)+'\n#endif'+l.slice(s1);}}
 
 /* sky dome with sun glow */
 const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, fog:false,
@@ -89,7 +114,7 @@ const REFL={rt:[],cam:null,face:0,size:0,tick:0,n:0,pos:new THREE.Vector3(),bmin
   u:{reflAmt:{value:0},reflMix:{value:1},
     reflCube:{value:null},reflPos:{value:new THREE.Vector3()},reflMin:{value:new THREE.Vector3()},reflMax:{value:new THREE.Vector3()},
     reflPrev:{value:null},reflPrevPos:{value:new THREE.Vector3()},reflPrevMin:{value:new THREE.Vector3()},reflPrevMax:{value:new THREE.Vector3()}}};
-[hemi,sun,sky].forEach(o=>o.layers.enable(REFL_LAYER));  // (lights too: a light the camera's layers miss doesn't light anything)
+[hemi,sun,sunNear,sky].forEach(o=>o.layers.enable(REFL_LAYER));  // (lights too: a light the camera's layers miss doesn't light anything)
 function reflSetup(size){
   REFL.rt.forEach(t=>t.dispose());
   REFL.rt=[0,1,2].map(()=>new THREE.WebGLCubeRenderTarget(size,{format:THREE.RGBAFormat,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter}));
@@ -158,7 +183,7 @@ const MIR_LAYER=2,MIR_NEAR=2,MIR_FAR=3;
 const MIR={rt:new THREE.WebGLRenderTarget(1,1),rtc:new THREE.WebGLRenderTarget(1,1),M:new THREE.Matrix4(),init:false,
   u:{mirTex:{value:null},mirOn:{value:0},mirN:{value:new THREE.Vector3()},mirC:{value:new THREE.Vector3()},mirRes:{value:new THREE.Vector2(1,1)}},
   cu:{mcTex:{value:null},mcOn:{value:0},mcN:{value:new THREE.Vector3()},mcA:{value:new THREE.Vector4()},mcB:{value:new THREE.Vector2()},mcRes:{value:new THREE.Vector2(1,1)}}};
-MIR.u.mirTex.value=MIR.rt.texture;MIR.cu.mcTex.value=MIR.rtc.texture;[hemi,sun].forEach(o=>o.layers.enable(MIR_LAYER));
+MIR.u.mirTex.value=MIR.rt.texture;MIR.cu.mcTex.value=MIR.rtc.texture;[hemi,sun,sunNear].forEach(o=>o.layers.enable(MIR_LAYER));
 const _mirS=new THREE.Vector2(),_mirC=new THREE.Color();
 // the nearest wall within MIR_FAR: {nx, nz (its normal toward you), k (offset: n.P = k), d}
 function mirWall(){const p=player,y0=p.y+0.3,y1=p.y+1.6;let best=null;

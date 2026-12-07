@@ -4,7 +4,7 @@
 // values in use) and PRESETS live in js/util.js; everything is saved in localStorage.
 const SET_ROWS=[
   ['scale','Resolution','How sharp the picture is. The biggest speed-up when lowered.',[[0.6,'60%'],[0.75,'75%'],[1,'100%'],[1.5,'Sharp']]],
-  ['shadows','Shadows','Shadows from the sun.',[[0,'Off'],[1,'Low'],[2,'High']]],
+  ['shadows','Shadows','Shadows from the sun. High adds sharp shadows close to you.',[[0,'Off'],[1,'Low'],[2,'High']]],
   ['bloom','Glow','Soft glow around bright lights.',[[false,'Off'],[true,'On']]],
   ['blur','Speed blur','Streaks when driving fast.',[[false,'Off'],[true,'On']]],
   ['lights','Night lights','How many lamps and headlights light up the world at night.',[[8,'Few'],[16,'Some'],[32,'Many']]],
@@ -27,6 +27,7 @@ function applyRender(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,OPT.scale));renderer.setSize(innerWidth,innerHeight);
   const on=OPT.shadows>0,size=OPT.shadows>1?2048:1024;
   if(on&&size!==_shadowSize){sun.shadow.mapSize.set(size,size);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}_shadowSize=size;}
+  sunNear.castShadow=on&&OPT.shadows>1;
   if(renderer.shadowMap.enabled!==on){renderer.shadowMap.enabled=on;sun.castShadow=on;[facadeMat,propMat,groundMat,crowdMat].forEach(m=>m.needsUpdate=true);}
   $('fps').style.display=OPT.fps?'':'none';
 }
