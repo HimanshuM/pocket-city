@@ -63,6 +63,18 @@ function carThud(s){
 
 /* horns: a twin-tone horn (two soft tones a major third apart, G4 + B4) through a gentle low-pass filter, so it
    stays easy on earphones. pitch scales it per car type (vans lower, hatchbacks and sports cars higher). */
+// thunder from d metres away (js/weather.js): far off a low rumble that swells and rolls for several seconds; close by a
+// sharp crack first and a louder, deeper roll; muffled in a car or indoors
+function thunder(d){if(!actx||!noiseBuf)return;const t=actx.currentTime,near=clamp(1-d/800,0,1),vol=0.75*clamp(1.3-d/1600,0.25,1);
+  const muf=player.car||player.inside||player.bus||player.train||player.taxi,dur=3.5+R0()*3;
+  const src=actx.createBufferSource(),lp=actx.createBiquadFilter(),g=actx.createGain();src.buffer=noiseBuf;src.loop=true;src.playbackRate.value=0.45+R0()*0.2;
+  lp.type='lowpass';lp.frequency.value=(110+260*near)*(muf?0.7:1);lp.Q.value=0.6;
+  g.gain.setValueAtTime(0.0001,t);let tt=t+(near>0.3?0.02:0.25);
+  for(let i=0;i<5;i++){g.gain.setTargetAtTime(vol*(i?0.35+R0()*0.65:1)*(1-i*0.12),tt,i?0.25:(near>0.3?0.03:0.3));tt+=dur/6*(0.6+R0()*0.8);}
+  g.gain.setTargetAtTime(0.0001,tt,0.7);src.connect(lp);lp.connect(g);g.connect(master);src.start(t,R0()*0.5);src.stop(tt+4);
+  if(near>0.3){const c=actx.createBufferSource(),hp=actx.createBiquadFilter(),cg=actx.createGain();c.buffer=noiseBuf;
+    hp.type='highpass';hp.frequency.value=muf?500:900;cg.gain.setValueAtTime(0.0001,t);cg.gain.exponentialRampToValueAtTime(0.5*near*(muf?0.4:1),t+0.01);cg.gain.exponentialRampToValueAtTime(0.0001,t+0.45);
+    c.connect(hp);hp.connect(cg);cg.connect(master);c.start(t,R0()*0.5);c.stop(t+0.5);}}
 // the indicator's tick (on) and tock (off): a short high click through a band-pass, like a relay behind the dashboard
 function indTick(on){if(!actx||muted)return;const t=actx.currentTime,src=actx.createBufferSource(),bp=actx.createBiquadFilter(),g=actx.createGain();
   src.buffer=noiseBuf;bp.type='bandpass';bp.frequency.value=on?3200:2400;bp.Q.value=4;

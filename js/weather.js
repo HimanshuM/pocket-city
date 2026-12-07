@@ -3,7 +3,10 @@
 // (dry spells of 4-10 min, showers of 2-5 min), and R switches it by hand. wet (0..1) is how wet the ground is: it
 // soaks up quickly once it rains and dries slowly afterwards.
 let rain=0,rainTarget=0,wet=0,weatherT=240+R0()*360;
-function setRain(on){rainTarget=on?0.75+R0()*0.25:0;weatherT=on?120+R0()*180:240+R0()*360;if(on)mistHold=0;}
+// (st: a thunderstorm: heavier rain, a darker sky, wind, lightning and thunder; showers that come by themselves are
+// storms 30% of the time)
+function setRain(on,st){rainTarget=on?(st?1:0.75+R0()*0.25):0;stormTarget=on&&st?1:0;weatherT=on?(st?180:120)+R0()*180:240+R0()*360;if(on)mistHold=0;}
+let storm=0,stormTarget=0;
 /* mist (0..1): fog. Some mornings (mistNext, rolled each noon for the next morning: 40%) it gathers from about 02:30,
    is thickest round dawn and burns off between 07:30 and 10:00; R can also bring it (mistHold: real seconds it stays).
    It's a low murk: the fog closes in to under 100 m, the sky turns a soft white (pale grey at night), the sun is a
@@ -13,9 +16,53 @@ let mist=0,mistNext=0,mistRolled=false,mistHold=0,murk=0;
 function setFog(on){mistHold=on?360:0;if(on){rainTarget=0;weatherT=Math.max(weatherT,400);}}
 function mistSchedule(){const t=dayT;return mistNext*smooth(0.1,0.19,t)*(1-smooth(0.31,0.42,t));}
 // R: clear -> rain -> fog -> clear (what the weather is now, by what it's heading for)
-function weatherNow(){return mistHold>0?'fog':rainTarget>0?'rain':'clear';}
+function weatherNow(){return mistHold>0?'fog':rainTarget>0?(stormTarget?'storm':'rain'):'clear';}
 function cycleWeather(){const w=weatherNow();if(w==='clear'){setRain(true);toast('Weather: rain');}
-  else if(w==='rain'){setRain(false);setFog(true);toast('Weather: fog');}else{setFog(false);setRain(false);toast('Weather: clear');}}
+  else if(w==='rain'){setRain(true,true);toast('Weather: thunderstorm');}
+  else if(w==='storm'){setRain(false);setFog(true);toast('Weather: fog');}else{setFog(false);setRain(false);toast('Weather: clear');}}
+
+/* lightning (in a thunderstorm): every few seconds a strike somewhere 300 m to 1.5 km away. It lights the whole sky
+   and city for a moment in one to three flickers (flash: hemi light, sky and fog brighter and bluer), and most strikes
+   show a bolt: a jagged ribbon from the clouds to the ground with a few branches, facing the camera, drawn additively
+   so the glow setting blooms it (one draw call while it shows). The thunder follows after the time sound takes to
+   get there (343 m/s): a crack and a long rumble close by, only a low rumble far off (thunder in js/audio.js). */
+const LT={t:9,f:0,age:9,pulses:[],peak:0,bolt:false,q:[]};
+const boltGeo=new THREE.BufferGeometry(),boltMat=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+const boltMesh=new THREE.Mesh(boltGeo,boltMat);boltMesh.frustumCulled=false;boltMesh.visible=false;boltMesh.renderOrder=3;scene.add(boltMesh);
+function makeBolt(x,z){const cp=camera.position,P=[],C=[],I=[],top=[x+(R0()-0.5)*120,420+R0()*160,z+(R0()-0.5)*120];
+  // a ribbon along the points, w wide, facing the camera, in colour c
+  const ribbon=(pts,w,c)=>{for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],m=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
+      const s=v3.norm(v3.cross(v3.sub(b,a),v3.sub([cp.x,cp.y,cp.z],m))),k=P.length/3,wi=w*(1-0.5*i/pts.length);
+      for(const q of [v3.add(a,s,-wi),v3.add(a,s,wi),v3.add(b,s,wi),v3.add(b,s,-wi)]){P.push(...q);C.push(...c);}
+      I.push(k,k+1,k+2,k,k+2,k+3);}};
+  // a jagged path from p down n steps toward the ground point (gx, gz) (or by drift for a branch)
+  const path=(p,n,gx,gz,drop)=>{const pts=[p];let [px,py,pz]=p;
+    for(let i=1;i<=n;i++){const f=1/(n-i+1);px+=(gx-px)*f+(R0()-0.5)*26;pz+=(gz-pz)*f+(R0()-0.5)*26;py-=drop/n*(0.6+R0()*0.8);pts.push([px,Math.max(py,0),pz]);}return pts;};
+  const main=path(top,26,x,z,top[1]);main[main.length-1][1]=0;
+  ribbon(main,9,[0.22,0.25,0.5]);ribbon(main,1.4,[1,1,1]);
+  for(let b=0;b<2+(R0()*3|0);b++){const i0=3+(R0()*14|0),p=main[i0],d=(R0()<0.5?-1:1)*(60+R0()*120),br=path(p,7+(R0()*6|0),p[0]+d,p[2]+d*(R0()-0.5),p[1]*(0.3+R0()*0.3));
+    ribbon(br,4,[0.12,0.13,0.28]);ribbon(br,0.7,[0.75,0.78,0.95]);}
+  boltGeo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));boltGeo.setAttribute('color',new THREE.Float32BufferAttribute(C,3));boltGeo.setIndex(I);
+  boltGeo.computeBoundingSphere();}
+function lightning(dt,k){LT.age+=dt;
+  if(k>0.35){LT.t-=dt;if(LT.t<=0){LT.t=(3+R0()*11)/Math.min(1,k*1.2);
+    const d=300+R0()*1200,a=R0()*Math.PI*2,cp=camera.position,x=cp.x+Math.cos(a)*d,z=cp.z+Math.sin(a)*d;
+    LT.bolt=R0()<0.6;LT.peak=(LT.bolt?1:0.5)*clamp(1.5-d/1500,0.45,1);LT.age=0;LT.pulses=[[0,1]];
+    for(let n=R0()*3|0,t=0;n>0;n--){t+=0.07+R0()*0.16;LT.pulses.push([t,0.5+R0()*0.5]);}
+    if(LT.bolt)makeBolt(x,z);LT.q.push([performance.now()/1000+d/343,d]);}}
+  let f=0;for(const [t0,a] of LT.pulses)if(LT.age>=t0)f+=a*Math.exp(-(LT.age-t0)/0.075);LT.f=f*LT.peak;
+  boltMesh.visible=LT.bolt&&LT.age<LT.pulses[LT.pulses.length-1][0]+0.2&&!curInt;boltMat.opacity=clamp(f*1.3,0,1);
+  const now=performance.now()/1000;while(LT.q.length&&LT.q[0][0]<=now)thunder(LT.q.shift()[1]);}
+const _lc=new THREE.Color(0.55,0.6,0.85);
+// a thunderstorm's look (k: how stormy, while it rains) and the lightning's flash
+function stormFx(dt,k){const u=skyMat.uniforms;
+  u.top.value.multiplyScalar(1-0.5*k);u.hor.value.multiplyScalar(1-0.4*k);scene.fog.color.multiplyScalar(1-0.4*k);
+  scene.fog.far=lerp(scene.fog.far,110,k);sun.intensity*=1-0.5*k;hemi.intensity*=1-0.15*k;
+  rainMat.uniforms.wind.value.set(1.5,0.8).multiplyScalar(1+2*k);rainMat.uniforms.col.value.copy(scene.fog.color).multiplyScalar(1.5).addScalar(0.08);  // (the drops: from the darker haze)
+  lightning(dt,k);const f=LT.f;if(f<0.002)return;
+  hemi.intensity+=1.5*f;hemi.color.lerp(_lc,Math.min(1,f));
+  for(const c of [u.top.value,u.hor.value,scene.fog.color])c.add(_mw.copy(_lc).multiplyScalar(0.75*f));
+  bloomAmt+=0.2*f;}
 
 /* the drops: thin streaks in a 50 x 30 x 50 m box that travels with the camera. Each drop is a line (2 points); all
    the falling and wrapping around the camera happens in the vertex shader, so the computer only sends the time. */
@@ -122,7 +169,7 @@ let rainTime=0;
 function rainIndoor(x,z){return airIndoor(x,z)||mlIndoor(x,z)||gptIndoor(x,z);}
 const _mc=new THREE.Color(),_mw=new THREE.Color(),_mn=new THREE.Color(0.17,0.155,0.14);
 function updateWeather(dt){
-  weatherT-=dt;if(weatherT<=0)setRain(rainTarget===0);
+  weatherT-=dt;if(weatherT<=0)setRain(rainTarget===0,R0()<0.3);
   rain+=clamp(rainTarget-rain,-dt/20,dt/20);
   if(dayT>0.5&&dayT<0.6){if(!mistRolled){mistRolled=true;mistNext=R0()<0.4?0.7+R0()*0.3:0;}}else mistRolled=false;
   mistHold=Math.max(0,mistHold-dt);
@@ -136,6 +183,8 @@ function updateWeather(dt){
   scene.fog.near=70;scene.fog.far=R*CH-12;skyMat.uniforms.mist.value=mist;haloMat.uniforms.mist.value=mist;
   if(rain<=0.001)rainLines.visible=splashes.visible=false;else rainFx(dt);
   if(mist>0.001)mistFx(mist);
+  storm+=clamp(stormTarget-storm,-dt/20,dt/20);rainMat.uniforms.wind.value.set(1.5,0.8);
+  if(storm*rain>0.001)stormFx(dt,storm*rain);else{boltMesh.visible=false;LT.f=0;}
   nlU.nlSky.value.copy(scene.fog.color);
 }
 // the fog's look (k: how thick): see mist above

@@ -2,7 +2,7 @@
 // the point the city streams and simulates around: you, your car, or (indoors) the door you came in by
 const focus=()=>player.wheel?WHEEL_FOCUS:player.car?player.car.obj.position:player.inside?{x:player.inside.door.x,y:0,z:player.inside.door.z}:{x:player.x,y:player.y,z:player.z};
 let saved=null;  // (a saved game, js/save.js: loaded during boot)
-window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,setFog,saveGame,ready:false,
+window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,setFog,setStorm:on=>setRain(on,true),saveGame,ready:false,
   // jump somewhere on foot (for testing): goTo(x, z), portAmber() for the city across the sea, or airport()
   goTo(x,z){if(player.taxi||player.plane||player.ship||player.car||player.inside||player.bus||player.train||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);},
