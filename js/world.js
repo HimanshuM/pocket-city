@@ -254,7 +254,7 @@ function industrial(k){
 function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;return m;}
 function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city'},P=k.P;
+  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city',ao:[]},P=k.P;k.B.ao=k.P.ao=k.ao;  // (k.ao: footprints for the contact darkening, js/contact.js)
   {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];HOUSE_PAL=pl.house;ROOF_PAL=pl.roof;B_PAL=pl.b;FAC_PAL=pl.fac;TALL_PAL=pl.tall;}  // the city's (or island's) colours
   {const gk=gcKeep(k,cx,cz);if(gk){k.keep=gk;for(const g of [k.B,k.P,k.G,k.I,k.GL,k.T])g.keep=gk;}}  // nothing tall under the Goldcrest Bridge (js/estate.js)
   {const mk=mtKeep(k,key);if(mk){k.keep=mk;k.B.keep=(x0,z0,x1,z1,t)=>mk(x0,z0,x1,z1,t,true);for(const g of [k.P,k.G,k.I,k.GL,k.T])g.keep=mk;}}  // nothing tall under the metro's curves (js/metro.js)
@@ -307,12 +307,13 @@ function makeChunk(cx,cz){
     if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)||busStopNear(x,z,12)||gcNear(x,z)){disposeCar(c);continue;}  // don't park across a lane's mouth, or at a bus stop
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
   ch.seats=k.seats||[];  // (benches you can sit on: js/seats.js)
+  ch.ao=new Float32Array(k.ao);AO.v++;
   chunks.set(key,ch);
 }
 // is every block within the draw distance of F built?
 function streamReady(F){const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH);
   for(let i=-R;i<=R;i++)for(let j=-R;j<=R;j++)if(!chunks.has((pcx+i)+','+(pcz+j)))return false;return true;}
-function unloadChunk(ch){scene.remove(ch.grp);ch.meshes.forEach(m=>m.geometry.dispose());ch.parked.forEach(disposeCar);chunks.delete(ch.key);}
+function unloadChunk(ch){scene.remove(ch.grp);ch.meshes.forEach(m=>m.geometry.dispose());ch.parked.forEach(disposeCar);chunks.delete(ch.key);AO.v++;}
 // blocks are built nearest first, as many as fit in a few milliseconds a frame (at least one, at most three), so a
 // heavy block doesn't stall a frame on top of another; while the screen is faded out after a jump (fadeSwap in
 // js/interiors.js waits for streamReady) it builds as many as it can

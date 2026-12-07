@@ -8,6 +8,7 @@ class GB{
     if(this.gl&&col===this.glCol)return this.gl.box(x,y,z,sx,sy,sz,col,wall);
     if(this.keep&&!this.keep(x-sx/2,z-sz/2,x+sx/2,z+sz/2,y+sy))return;  // (kept out from under the metro: js/metro.js)
     if(this.minSize&&Math.max(sx,sy,sz)<this.minSize)return;  // (a low-detail model leaves out the small parts)
+    if(this.ao&&y<=0.45&&y+sy>=0.7)aoRect(this.ao,x-sx/2,z-sz/2,x+sx/2,z+sz/2,y+sy);  // (standing on the ground: its footprint darkens the ground round it, js/contact.js)
     const fo=wall?Math.max(0,FACADES.indexOf(wall))*64:0,hx=sx/2,hz=sz/2,y0=y,y1=y+sy,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255;
     const F=[[1,0,0,[[x+hx,y0,z+hz],[x+hx,y0,z-hz],[x+hx,y1,z-hz],[x+hx,y1,z+hz]],sz],
       [-1,0,0,[[x-hx,y0,z-hz],[x-hx,y0,z+hz],[x-hx,y1,z+hz],[x-hx,y1,z-hz]],sz],
@@ -81,7 +82,9 @@ class GB{
     this._emit(V,I,col);
   }
   // an upright cone (a cylinder if r1 = r0), like box: y is the bottom
-  cyl(x,y,z,r0,h,col,n=6,r1=r0,o){this.tube(x,y,z,x,y+h,z,r0,r1,col,n,o);}
+  cyl(x,y,z,r0,h,col,n=6,r1=r0,o){
+    if(this.ao&&y<=0.45&&y+h>=0.7){const [a,b]=this.xf?this.xf(x,z):[x,z],q=r0*0.9;aoRect(this.ao,a-q,b-q,a+q,b+q,y+h);}  // (a trunk or post on the ground: js/contact.js)
+    this.tube(x,y,z,x,y+h,z,r0,r1,col,n,o);}
   // a smooth blob (an ellipsoid; o.n > 2: squarer) sx x sy x sz, y its bottom, like box. o: {seg: sides (8), rings (5), lump: how
   // uneven its surface is (0..0.3, made from its position, so it's the same every time), dark: shade at the bottom}
   blob(x,y,z,sx,sy,sz,col,o={}){

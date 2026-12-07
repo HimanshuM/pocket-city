@@ -214,7 +214,7 @@ const WATER_SNAP=700,WATER_U={wT:{value:0}};
   outgoingLight=mix(outgoingLight,env,k);}
 #include <envmap_fragment>`);};}
 function updateWater(dt,F){
-  water.position.set(Math.round(F.x/CH)*CH,SEA_Y,Math.round(F.z/CH)*CH);updateLandMap(F);updateRiverMap(F);
+  water.position.set(Math.round(F.x/CH)*CH,SEA_Y,Math.round(F.z/CH)*CH);updateLandMap(F);updateRiverMap(F);updateAoMap(F,performance.now()/1000);
   waterTex.offset.x+=dt*0.004;waterTex.offset.y+=dt*0.0025;WATER_U.wT.value=(WATER_U.wT.value+dt)%(20*Math.PI);  // (every ripple turns a whole number of times in 20π s, so the wrap is seamless)
   // the sea only shines with sunlight: a flat plane would turn the moon's reflection into a glowing blob
   water.material.specular.setHex(0x9fc4d6).multiplyScalar(1-night);
