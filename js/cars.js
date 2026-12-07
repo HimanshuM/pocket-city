@@ -414,7 +414,7 @@ function firstHit(c,near,ppl){
 }
 function updateTraffic(dt,F){
   if(traffic.length-BUSES.length<OPT.traffic)spawnTraffic(null,F,false);  // (buses don't count)
-  updateKnocked(dt);const pc=player.car;
+  updateKnocked(dt);lookScenes();const pc=player.car;
   // people out on a zebra crossing (walking across, or turning back once they've stepped off the kerb)
   _cross.length=0;for(const p of peds)if(p.ok&&p.cr&&(p.cr.go||p.cr.back&&p.cr.u>1.5))_cross.push(p.man.g.position);
   for(const c of traffic){
@@ -462,6 +462,7 @@ function updateTraffic(dt,F){
           target=Math.min(target,Math.max(0,c.link.L-4-c.s)*0.7);c.waitLight=true;}}}
     // a car coming toward us in our lane (one that's overtaking): stop well short so it has room to pull back in
     const o2=typeof blocker==='object'&&blocker;if(o2&&o2.lo>0.5&&Math.cos(o2.h-c.h)<-0.5&&gap<14)target=gap<10?0:c.cruise*0.3;
+    target=Math.min(target,lookSlow(c,cr));  // rubbernecking: slowing down to look at a crash, a wreck or a fire (js/reactions.js)
     // traffic lights: stop at the line on red, and on yellow if there's room to stop (about 6 m/s² of braking)
     if(c.mode==='road'&&!c.link){const nx=c.node[0]+c.d[0],nz=c.node[1]+c.d[1];
       if(hasSignals(nx,nz)){const st=signalAt(nx,nz,c.d[0]?1:0),dd=CH-16.2-c.T.hl-c.s;  // distance to the stop line

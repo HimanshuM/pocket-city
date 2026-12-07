@@ -121,17 +121,55 @@ function fallStep(p,dt){const f=p.fall,m=p.man;f.t+=dt;
   f.vy-=20*dt;f.y=Math.max(0,f.y+f.vy*dt);const air=f.y>0;if(!air)f.vy=0;
   const fr=Math.exp(-(air?0.3:4)*dt);f.vx*=fr;f.vz*=fr;f.x+=f.vx*dt;f.z+=f.vz*dt;
   const up=f.t>0.4+f.lie,a=up?1.5*(1-clamp((f.t-0.4-f.lie)/1.3,0,1)):1.5*clamp(f.t/0.4,0,1);f.ang=a;
-  const k=a/1.5;setPose(m,up?1.4*k:0.2,up?-1.6*k:-0.35,up?0.6*k:0.5+0.3*Math.sin(f.t*2),0.4);  // (getting up: sitting up, then onto the feet)
-  m.g.rotation.set(a,f.h,0);m.g.position.set(f.x,groundY(f.x,f.z)+f.y+0.16*Math.sin(a),f.z);
+  const k=a/1.5;
+  // (a dive: face down, arms out ahead; getting up from it, onto the knees first)
+  if(f.dive)setPose(m,up?1.3*k:0.05,up?-1.7*k:-0.15,up?0.5*k:2.8,up?0.4:0.1);
+  else setPose(m,up?1.4*k:0.2,up?-1.6*k:-0.35,up?0.6*k:0.5+0.3*Math.sin(f.t*2),0.4);  // (getting up: sitting up, then onto the feet)
+  m.g.rotation.set(f.dive?-a:a,f.h,0);m.g.position.set(f.x,groundY(f.x,f.z)+f.y+0.16*Math.sin(a),f.z);
   if(up&&a<=0){m.g.rotation.x=0;p.fall=null;p.panic=4;
     if(f.fw||!p.ok){fwStart(p,f.x,f.z,[]);fwRejoin(p,2.6);}
     else if(!p.cr){const [lx,lz]=pPos(p,p.s),[ox,oz]=pOut(p,p.s);p.offx=f.x-(p.ox+lx+ox*p.lat);p.offz=f.z-(p.oz+lz+oz*p.lat);}}}
+
+/* diving clear: a car coming fast at someone (yours, or one sliding after a crash) gives them a moment to react. If it
+   will pass within reach in DIVE_T seconds (not less than DIVE_MIN: too late) most of them (DIVE_P) leap sideways
+   away from its path, land on their front, get up and hurry off; it can't hit them while they're down there (they're
+   off its line). Each person decides once per close call (p.noDive). */
+const DIVE_V=7,DIVE_T=0.9,DIVE_MIN=0.25,DIVE_P=0.7;
+function pedDive(p,dt){if(p.noDive>0){p.noDive-=dt;return false;}const o=p.man.g.position;
+  const check=(c,vx,vz)=>{const sp=Math.hypot(vx,vz);if(sp<DIVE_V||Math.abs(c.obj.position.y-o.y)>2)return false;
+    const rx=o.x-c.obj.position.x,rz=o.z-c.obj.position.z,t=(rx*vx+rz*vz)/(sp*sp),reach=c.T.hl+0.5;
+    if(t<=0||t>DIVE_T+reach/sp)return false;
+    const lat=(rx*vz-rz*vx)/sp;if(Math.abs(lat)>c.T.hw+0.9)return false;  // (it will miss them anyway)
+    p.noDive=2.5;if(t-reach/sp<DIVE_MIN||R0()>DIVE_P)return false;  // (too late, or they froze)
+    const sg=Math.abs(lat)<0.15?(R0()<0.5?-1:1):Math.sign(lat),dx=vz/sp*sg,dz=-vx/sp*sg;  // (sideways, away from its line)
+    p.fall={t:0,x:o.x,z:o.z,vx:dx*6.5,vz:dz*6.5,vy:3.4,y:0,h:Math.atan2(-dx,-dz),ang:0,lie:0.5+R0()*0.7,fw:!!p.fw,dive:true};
+    p.cr=null;p.react=null;p.stare=null;p.man.g.rotation.order='YXZ';return true;};
+  if(player.car){const c=player.car,s=Math.sin(c.h),co=Math.cos(c.h);if(check(c,-s*c.v+co*c.vl,-co*c.v-s*c.vl))return true;}
+  for(const c of KNOCKED)if(check(c,c.knock.vx,c.knock.vz))return true;
+  return false;}
+
+/* rubbernecking: traffic slows down past a crash (for CRASH_LOOK s after it), a wreck or a car whose driver is out,
+   someone lying in the road, and most of all a fire. lookScenes gathers them once a frame (from updateTraffic),
+   lookSlow caps a car's cruising speed: slowest from just before it to just past it, easing off further ahead. */
+const CRASH_LOOK=25,LOOK=[],CRASHES=[];
+function lookScenes(){LOOK.length=0;const now=performance.now()/1000;
+  while(CRASHES.length&&now-CRASHES[0].t>CRASH_LOOK)CRASHES.shift();
+  for(const e of CRASHES)LOOK.push([e.x,e.z,0.5]);
+  for(const c of FIRES)LOOK.push([c.obj.position.x,c.obj.position.z,0.3]);
+  for(const c of KNOCKED)LOOK.push([c.obj.position.x,c.obj.position.z,0.5]);
+  for(const c of freeCars)if((c.dmg||0)>0.3||c.drvOut)LOOK.push([c.obj.position.x,c.obj.position.z,(c.dmg||0)>0.8?0.45:0.6]);
+  for(const p of peds)if(p.fall)LOOK.push([p.fall.x,p.fall.z,0.4]);}
+function lookSlow(c,cr){if(!LOOK.length)return cr;const q=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h);let f=1;
+  for(const [x,z,k] of LOOK){const dx=x-q.x,dz=z-q.z;if(Math.abs(dx)>40||Math.abs(dz)>40)continue;
+    const along=dx*fx+dz*fz,lat=Math.abs(dx*fz-dz*fx);if(along<-6||along>35||lat>16||along*along+lat*lat<4)continue;  // (behind it, too far, or the car itself)
+    f=Math.min(f,k+(1-k)*clamp((along-8)/27,0,1));}
+  return cr*f;}
 
 /* bystanders */
 let lastCrash={x:1e9,z:1e9,t:0};
 const onLoop=p=>p.ok&&!p.fw&&!p.cr&&!p.bus&&!p.tw&&!p.fall;
 // a crash at (x, z), s how hard (closing speed, m/s)
-function crashEvent(x,z,s){const now=performance.now()/1000;if(s<4||now-lastCrash.t<2&&Math.hypot(x-lastCrash.x,z-lastCrash.z)<15)return;lastCrash={x,z,t:now};
+function crashEvent(x,z,s){const now=performance.now()/1000;if(s<4||now-lastCrash.t<2&&Math.hypot(x-lastCrash.x,z-lastCrash.z)<15)return;lastCrash={x,z,t:now};CRASHES.push(lastCrash);
   let goers=0;const L=[];for(const p of peds)if(onLoop(p)&&!p.react){const d=Math.hypot(p.man.g.position.x-x,p.man.g.position.z-z);if(d<40)L.push([d,p]);}
   L.sort((a,b)=>a[0]-b[0]);
   for(const [d,p] of L){if(goers<3&&d>9&&d<35&&R0()<0.5){goers++;p.react={mode:'near',x,z,t:14,best:d,stuck:0};continue;}

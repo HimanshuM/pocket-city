@@ -117,7 +117,7 @@ function spawnPed(p,F,init){
     else if(ch.shoreRow==='pa'){lk=R0()<0.5?'qedge':'qfront';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
     else{s=R0()*256;[lx,lz]=pathAt(s,blvdLoop(cx,cz));}
     if(!init&&Math.hypot(ox+lx-F.x,oz+lz-F.z)<30)continue;
-    Object.assign(p,{key:ch.key,ox,oz,R:ch.shoreRow?null:blvdLoop(cx,cz),s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0,tw:null,fw:null,fall:null,stare:null,react:null});p.man.g.visible=true;p.man.g.rotation.x=0;return;}  // (fw, fall, stare, react: reacting to crashes, js/reactions.js)
+    Object.assign(p,{key:ch.key,ox,oz,R:ch.shoreRow?null:blvdLoop(cx,cz),s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0,tw:null,fw:null,fall:null,stare:null,react:null,noDive:0});p.man.g.visible=true;p.man.g.rotation.x=0;return;}  // (fw, fall, stare, react: reacting to crashes, js/reactions.js)
   p.ok=false;p.man.g.visible=false;}
 // a point on a person's path s metres along (pavement loop or shore line), and the sideways direction there
 const pPos=(p,s)=>p.ln!==null?[s,p.ln]:pathAt((s%256+256)%256,p.R);
@@ -180,7 +180,7 @@ function updatePeds(dt,F){
     const cur=p.man.g.position;
     // knocked over by a car, or lying there, or getting up (js/reactions.js)
     if(p.fall){fallStep(p,dt);continue;}
-    if(!p.tw&&!p.bus){const hit=pedHitter(p,dt);if(hit){knockDown(p,...hit);fallStep(p,dt);continue;}}
+    if(!p.tw&&!p.bus){if(pedDive(p,dt)){fallStep(p,dt);continue;}const hit=pedHitter(p,dt);if(hit){knockDown(p,...hit);fallStep(p,dt);continue;}}  // (diving clear first, if they can)
     if(pc){const q=pc.obj.position,dx=cur.x-q.x,dz=cur.z-q.z,d=Math.hypot(dx,dz),sp=Math.abs(pc.v);
       if(sp>4&&d<11)p.panic=2.5;
       if(d<2.7&&sp>0.8){const k=(2.7-d)/(d||1);p.offx+=dx*k;p.offz+=dz*k;if(p.hy===0)p.vy=5;p.panic=3;}
