@@ -361,17 +361,20 @@ function mtTrainState(t,now){const R=t.M.run,c=((now+t.k*R.H)%R.P+R.P)%R.P;let o
   t.stand=stand;t.c=c;return t;}
 // the cars: a cab car (cab at -z) and a middle car, in a line's colours (body), and their windows and lamps shared by
 // every line (lit: glowMat); all instanced, so every metro train is a few draw calls
-function mtCarGeo(cab,col){const B=new GB(),hl=MT_CL/2,W=1.4,BODY=0xe9ebec,DARK=0x2b2e33;
+const MT_NOSE={len:1.4,sy:0.82,p:4};  // (a cab's front: js/railkit.js railShell)
+function mtCarGeo(cab,col){const B=new GB(),hl=MT_CL/2,W=1.4,BODY=0xe9ebec,ROOF=0xc9ccd0,DARK=0x2b2e33;
   for(const z of [-hl+2.6,hl-2.6])B.box(0,0.3,z,2.2,0.6,2.4,DARK);
   B.box(0,0.65,0,2.5,0.3,MT_CL-1,0x3a3d44);
-  B.box(0,0.95,0,2*W,2.8,MT_CL-(cab?1.6:0.2),BODY);B.box(0,3.75,0,2*W-0.3,0.2,MT_CL-1.2,0xc9ccd0);
-  for(const sd of [-1,1]){B.box(sd*(W+0.01),1.15,0,0.03,0.3,MT_CL-(cab?1.8:0.4),col);B.box(sd*(W+0.01),3.35,0,0.03,0.14,MT_CL-(cab?1.8:0.4),col);
-    for(const z of [-hl/2-0.4,hl/2+0.4])B.box(sd*(W+0.02),1.0,z,0.04,2.2,1.4,col);}  // (doors in the line's colour)
-  if(cab){B.box(0,0.95,-hl+0.55,2*W-0.1,1.4,1.1,col);B.box(0,2.35,-hl+0.7,2*W-0.2,1.3,0.8,0x2a3440);B.box(0,3.65,-hl+0.8,2*W-0.3,0.25,1.0,BODY);}
-  else for(const e of [-1,1])B.box(0,1.0,e*(hl-0.05),1.4,2.4,0.2,DARK);
+  // the body: rounded under the sides and over the roof, stripes in the line's colour; a cab's front rounded and
+  // a little sloped, its lower half in the line's colour under a dark windscreen
+  const prof=[[1.24,0.95],[1.34,1.0],[1.39,1.08],[1.4,1.15],[1.4,1.45],[1.4,3.3],[1.4,3.45],[1.37,3.62],[1.29,3.77],[1.15,3.87],[0.9,3.93],[0.45,3.96],[0,3.97]];
+  railShell(B,prof,cab?-hl:-hl+0.1,hl-0.1,(x,y,t)=>t<0.75&&y>2.2&&y<3.5?0x2a3440:t<0.75&&y<2.2?col:(y>1.15&&y<1.45)||(y>3.3&&y<3.45)?col:y<3.62?BODY:ROOF,
+    {nose:cab?MT_NOSE:null,end:()=>BODY});
+  for(const sd of [-1,1])for(const z of [-hl/2-0.4,hl/2+0.4])B.box(sd*(W+0.02),1.15,z,0.04,2.1,1.4,col);  // (doors in the line's colour)
+  for(const e of cab?[1]:[-1,1])B.box(0,1.0,e*(hl-0.05),1.4,2.4,0.2,DARK);
   return B.build();}
 function mtGlowGeo(cab,lamp){const G=new GB(),hl=MT_CL/2,W=1.4;
-  if(lamp!=null){for(const sd of [-1,1])G.box(sd*0.95,1.45,-hl-0.01,0.38,0.2,0.04,lamp);return G.build();}
+  if(lamp!=null){const t=0.1,[sx,sy]=railNose(MT_NOSE,t),z=-hl+MT_NOSE.len*t;for(const sd of [-1,1])G.box(sd*0.85,0.95+0.5*sy-0.1,z-0.06,0.32,0.2,0.2,lamp);return G.build();}
   for(const sd of [-1,1])for(let z=-hl+(cab?2.6:1.2);z<hl-1.1;z+=2.05)if(Math.abs(Math.abs(z)-(hl/2+0.4))>1.1)G.box(sd*(W+0.015),1.95,z,0.03,1.05,1.6,0xa9b8c4);
   return G.build();}
 const MTR={mesh:null};

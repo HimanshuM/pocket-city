@@ -39,3 +39,36 @@ const glassMat=new THREE.MeshBasicMaterial({color:0xbfe3ff,transparent:true,opac
 // a person sitting in a seat (car coordinates), legs forward, facing -z
 function seatedPerson(x,z,r){const p=makePerson(pick(SHIRTS,r),pick(PANTS,r),pick(SKINS,r),pick(HAIRS,r));scene.remove(p.g);
   p.g.position.set(x,1.52-0.82,z+0.02);sitPose(p);return p.g;}
+// A rounded rail carriage body (the trains' and metro cars'): the cross-section `prof` (its right half, [x, y] from the
+// bottom edge up the side and over the roof to the middle) swept along z from z0 to z1, its corners rounded off at
+// each end. o.nose {len, sy, p}: a cab at the z0 end instead, narrowing to nothing in plan (a superellipse: p 2 round,
+// higher blunter) and dropping (to sy of the height above the bottom, a sloping front) over len metres. col(x, y, t): the colour of the
+// part of the section round (x, y) (t: 0 at the nose's tip to 1 where it's full size; 1 along the body), or
+// [builder, colour] to put it on another builder (glass on the lit one); o.end(e): each end's flat cap (e -1 at z0).
+// Returns pt(x, y, t) placing a point of the section (or round it) on the body: lamps on a nose.
+// railNose(N, t): the share of the width and height a nose has at t (0 its tip, 1 full size)
+const railNose=(N,t)=>[Math.pow(1-Math.pow(1-t,N.p||2),1/(N.p||2)),N.sy+(1-N.sy)*(1-(1-t)*(1-t))];
+function railShell(B,prof,z0,z1,col,o={}){
+  const yb=prof[0][1],R=[...prof.map(([x,y])=>[-x,y]),...prof.slice(0,-1).reverse()],nR=R.length,N=o.nose;
+  const S=[],add=(z,sx,sy,t)=>S.push({z,sx,sy,t});
+  if(N){const n=16;for(let k=0;k<=n;k++){const u=k/n,t=u*u,[sx,sy]=railNose(N,t);add(z0+N.len*t,Math.max(sx,0.002),sy,t);}}
+  else for(const [d,s] of [[0,0.965],[0.15,0.99],[0.35,1]])add(z0+d,s,1-(1-s)*0.5,1);
+  for(const [d,s] of [[0.35,1],[0.15,0.99],[0,0.965]])add(z1-d,s,1-(1-s)*0.5,1);
+  const P=S.map(s=>R.map(([x,y])=>[x*s.sx,yb+(y-yb)*s.sy,s.z])),ni=S.length,nj=nR;
+  const at=(i,j)=>P[clamp(i,0,ni-1)][clamp(j,0,nj-1)],Nm=[];
+  for(let i=0;i<ni;i++){Nm.push([]);for(let j=0;j<nj;j++){const a=at(i+1,j),b=at(i-1,j),c=at(i,j+1),d=at(i,j-1);
+    const ux=a[0]-b[0],uy=a[1]-b[1],uz=a[2]-b[2],vx=c[0]-d[0],vy=c[1]-d[1],vz=c[2]-d[2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;Nm[i].push([nx/l,ny/l,nz/l]);}}
+  // (the ring runs up the left side and down the right, so this cross product points outward: checked on the right side)
+  const fl=Nm[1][nj-2][0]<0?-1:1,G=new Map();
+  for(let i=0;i<ni-1;i++)for(let j=0;j<nj-1;j++){const [x0,y0]=R[j],[x1,y1]=R[j+1],c=col(Math.abs(x0+x1)/2,(y0+y1)/2,(S[i].t+S[i+1].t)/2);
+    const [b,cl]=Array.isArray(c)?c:[B,c],key=(b===B?'B':'L')+cl;let g=G.get(key);if(!g)G.set(key,g={b,cl,V:[],I:[]});
+    const v0=g.V.length/7;for(const [ii,jj] of [[i,j],[i+1,j],[i+1,j+1],[i,j+1]]){const p=P[ii][jj],n=Nm[ii][jj];g.V.push(p[0],p[1],p[2],n[0]*fl,n[1]*fl,n[2]*fl,1);}
+    fl>0?g.I.push(v0,v0+1,v0+2,v0,v0+2,v0+3):g.I.push(v0,v0+2,v0+1,v0,v0+3,v0+2);}
+  for(const g of G.values())g.b._emit(g.V,g.I,g.cl);
+  // the ends: a fan from the middle, facing out along z
+  for(const [i,e] of [[0,-1],[ni-1,1]]){const p=P[i],V=[0,(p[0][1]+p[nj>>1][1])/2,S[i].z,0,0,e,1],I=[];
+    for(const q of p)V.push(q[0],q[1],q[2],0,0,e,1);
+    for(let j=1;j<nj;j++)e>0?I.push(0,j+1,j):I.push(0,j,j+1);
+    B._emit(V,I,o.end?o.end(e):col(0,yb,i?1:S[0].t));}
+  return (x,y,t)=>{const [sx,sy]=railNose(N,t);return [x*sx,yb+(y-yb)*sy,z0+N.len*t];};}

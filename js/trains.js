@@ -49,18 +49,21 @@ const TRAINS=[];
 
 /* ---- the model: one car, facing -z round its middle, its floor level with the rails' top ---- */
 function trainCarGeo(kind,lv=TR_LV.reg){  // kind: 'front' or 'rear' cab (lights white or red), or 'mid'; lv: its colours
-  const B=new GB(),L=new GB(),W=1.47,hl=TR_CAR/2,CREAM=lv.hi,RED=lv.lo,DARK=0x24262b,cab=kind!=='mid';
+  const B=new GB(),L=new GB(),W=1.47,hl=TR_CAR/2,CREAM=lv.hi,RED=lv.lo,ROOF=0xb7b2a8,DARK=0x24262b,cab=kind!=='mid';
   for(const z of [-hl+3,hl-3]){B.box(0,0.05,z,2.3,0.7,2.6,DARK);for(const s of [-1,1])B.box(s*1.0,0.05,z,0.25,0.75,2.9,0x3a3d44);}  // bogies
   B.box(0,0.75,0,2.7,0.35,TR_CAR-0.8,0x33302d);  // underframe
-  B.box(0,1.1,0,2.94,1.0,TR_CAR-(cab?2.2:0.3),RED);B.box(0,2.1,0,2.94,1.7,TR_CAR-(cab?2.2:0.3),CREAM);B.box(0,3.8,0,2.6,0.35,TR_CAR-1.2,0xb7b2a8);  // body: red below, cream above, the roof
-  for(const s of [-1,1]){B.box(s*W,2.0,0,0.04,0.12,TR_CAR-(cab?2.4:0.5),RED);
-    for(let z=-hl+3.2;z<hl-2.4;z+=2.3)if(Math.abs(Math.abs(z)-hl+1.6)>1.6)L.box(s*(W+0.01),2.3,z,0.03,1.0,1.7,0xa9b8c4);  // windows
-    for(const d of [-hl+1.6,hl-1.6])if(!(cab&&d<0))B.box(s*(W+0.015),1.15,d,0.03,2.5,1.2,0xd8d2c6);}  // doors near each end
-  if(cab){  // the nose: a sloping front with a big windscreen, the lights
-    B.box(0,1.1,-hl+1.4,2.94,1.5,0.8,RED);B.box(0,2.6,-hl+1.55,2.8,1.0,0.5,CREAM);B.box(0,0.85,-hl+0.7,2.6,1.0,0.7,lv.nose);
-    L.box(0,2.75,-hl+1.28,2.4,0.85,0.05,0x9fb4c4);B.box(0,3.55,-hl+1.4,2.7,0.25,0.6,0xb7b2a8);
-    for(const s of [-1,1])L.box(s*0.95,1.35,-hl+0.33,0.42,0.22,0.05,kind==='front'?0xffffff:0xff2a2a);}
+  // the body: rounded under the sides and over the roof, red below, cream above, a grey roof; a cab's nose slopes down
+  // and narrows to a rounded front, its windscreen wrapping round the sides
+  const prof=[[1.28,1.1],[1.4,1.16],[1.46,1.28],[1.47,1.45],[1.47,2.1],[1.47,2.8],[1.47,3.35],[1.45,3.55],[1.39,3.72],[1.28,3.88],[1.1,4.0],[0.82,4.09],[0.42,4.14],[0,4.16]];
+  const pt=railShell(B,prof,cab?-hl+0.25:-hl+0.15,hl-0.15,(x,y,t)=>t<0.72&&y>2.25&&y<3.72?[L,0x9fb4c4]:t<0.45&&y<2.25?lv.nose:y<2.1?RED:y<3.72?CREAM:ROOF,
+    {nose:cab?{len:3.8,sy:0.36,p:2.2}:null,end:()=>CREAM});
+  for(const s of [-1,1]){
+    for(let z=-hl+3.2;z<hl-2.4;z+=2.3)if(Math.abs(Math.abs(z)-hl+1.6)>1.6&&!(cab&&z<-hl+4.2))L.box(s*(W+0.01),2.3,z,0.03,1.0,1.7,0xa9b8c4);  // windows
+    for(const d of [-hl+1.6,hl-1.6])if(!(cab&&d<0))B.box(s*(W+0.015),1.3,d,0.03,2.15,1.2,0xd8d2c6);}  // doors near each end
+  if(cab){B.box(0,0.5,-hl+1.0,2.3,0.6,1.4,DARK);  // (a skirt under the nose)
+    for(const s of [-1,1]){const [x,y,z]=pt(s*1.2,1.75,0.12);L.box(x-s*0.05,y-0.1,z-0.05,0.34,0.2,0.3,kind==='front'?0xffffff:0xff2a2a);}}  // the lights
   else for(const e of [-1,1])B.box(0,1.2,e*(hl-0.1),1.5,2.5,0.35,DARK);  // gangways between cars
+  if(cab)B.box(0,1.2,hl-0.1,1.5,2.5,0.35,DARK);
   return [B.build(),L.build()];}
 // the colours: regular trains red and cream, expresses deep blue and silver with a yellow nose
 const TR_LV={reg:{lo:0x7a2f3b,hi:0xece6da,nose:0x7a2f3b},exp:{lo:0x1f3f7a,hi:0xdfe4ea,nose:0xf2c230}};
