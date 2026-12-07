@@ -18,9 +18,9 @@ const FAR_CZ = 44, FAR_Z = FAR_CZ*CH + HALF - 26;
 // PRESETS are the Low / Medium / High starting points; OPT is what's in use (saved in localStorage)
 const SETTINGS_KEY='pocketCity.settings';
 const PRESETS={
-  low:   {scale:0.75,shadows:0,bloom:false,blur:false,lights:8, weather:0,dist:2,traffic:14,crowd:30,skyline:true,refl:0},
-  medium:{scale:1,   shadows:1,bloom:false,blur:true, lights:16,weather:0,dist:3,traffic:22,crowd:48,skyline:true,refl:1},
-  high:  {scale:1.5, shadows:2,bloom:true, blur:true, lights:32,weather:1,dist:3,traffic:30,crowd:72,skyline:true,refl:2}};
+  low:   {scale:0.75,shadows:0,bloom:false,blur:false,lights:8, weather:0,dist:2,traffic:14,crowd:30,skyline:true,refl:0,film:false},
+  medium:{scale:1,   shadows:1,bloom:false,blur:true, lights:16,weather:0,dist:3,traffic:22,crowd:48,skyline:true,refl:1,film:true},
+  high:  {scale:1.5, shadows:2,bloom:true, blur:true, lights:32,weather:1,dist:3,traffic:30,crowd:72,skyline:true,refl:2,film:true}};
 const OPT=Object.assign({preset:coarse?'low':'high',fps:false},PRESETS[coarse?'low':'high'],
   (()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{};}catch(e){return {};}})());
 let R = OPT.dist;                  // stream radius in chunks (3 = 7x7 around you); the 'Draw distance' setting

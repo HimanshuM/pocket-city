@@ -51,7 +51,10 @@ const starMat = new THREE.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuatio
 /* speed blur: above ~78 km/h the frame is drawn into an off-screen image first, then onto the screen with a
    20-sample zoom blur: pixels smear toward the horizon point ahead, everywhere except a small zone around
    your own car. Below that speed the frame goes straight to the screen, so the effect costs nothing then. */
-const blurRT=renderer.capabilities.isWebGL2?new THREE.WebGLMultisampleRenderTarget(1,1):new THREE.WebGLRenderTarget(1,1);
+// (half floats where the graphics card can draw into them, so things brighter than white aren't cut off before the
+// film look's soft highlights, below, squeeze them in)
+const FILM_HDR=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
+const blurRT=renderer.capabilities.isWebGL2?new THREE.WebGLMultisampleRenderTarget(1,1,{type:FILM_HDR?THREE.HalfFloatType:THREE.UnsignedByteType}):new THREE.WebGLRenderTarget(1,1);
 /* bloom (high quality only): the brightest parts of the frame are picked out at quarter size, blurred, blurred again at
    eighth size for a wide soft glow, and added back on top, so lit windows, lamps and headlights bleed light. */
 const bloomRT=[4,4,8,8].map(()=>new THREE.WebGLRenderTarget(1,1,{depthBuffer:false}));  // quarter A/B, eighth A/B
@@ -59,7 +62,7 @@ const fsVert='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0
 // bright pass: 4 taps spread over the 4x4 pixels each quarter-size pixel covers (no flicker), kept above a soft threshold
 const brightMat=new THREE.ShaderMaterial({uniforms:{tex:{value:null},px:{value:new THREE.Vector2()},thr:{value:0.8}},depthTest:false,depthWrite:false,vertexShader:fsVert,
   fragmentShader:`uniform sampler2D tex;uniform vec2 px;uniform float thr;varying vec2 vUv;
-void main(){vec3 c=(texture2D(tex,vUv+px*vec2(-1.0,-1.0)).rgb+texture2D(tex,vUv+px*vec2(1.0,-1.0)).rgb+texture2D(tex,vUv+px*vec2(-1.0,1.0)).rgb+texture2D(tex,vUv+px).rgb)*0.25;
+void main(){vec3 c=min((texture2D(tex,vUv+px*vec2(-1.0,-1.0)).rgb+texture2D(tex,vUv+px*vec2(1.0,-1.0)).rgb+texture2D(tex,vUv+px*vec2(-1.0,1.0)).rgb+texture2D(tex,vUv+px).rgb)*0.25,1.0);  // (as bright as white at most: the glow is the same with or without the half-float picture)
   float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(thr,thr+0.25,l),1.0);}`});
 // a 9-tap gaussian blur in one direction (5 texture reads, using the hardware's in-between filtering)
 const gaussMat=new THREE.ShaderMaterial({uniforms:{tex:{value:null},dir:{value:new THREE.Vector2()}},depthTest:false,depthWrite:false,vertexShader:fsVert,
@@ -70,13 +73,26 @@ void main(){vec3 c=texture2D(tex,vUv).rgb*0.227;
 const copyMat=new THREE.ShaderMaterial({uniforms:{tex:{value:null}},depthTest:false,depthWrite:false,vertexShader:fsVert,
   fragmentShader:'uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,vUv);}'});
 const blurMat=new THREE.ShaderMaterial({uniforms:{tex:{value:blurRT.texture},amt:{value:0},carUv:{value:new THREE.Vector2(0.5,0.4)},carRad:{value:0},aspect:{value:1},
-    b1:{value:bloomRT[0].texture},b2:{value:bloomRT[2].texture},bAmt:{value:0}},depthTest:false,depthWrite:false,
+    b1:{value:bloomRT[0].texture},b2:{value:bloomRT[2].texture},bAmt:{value:0},film:{value:0}},depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
   // Streaks radiate from the horizon point ahead (a little above the middle) and have a minimum length, so the
   // road ahead and cross traffic blur too. The sharp zone is a circle around the car's spot on screen (carUv,
   // carRad, measured in screen heights). A per-pixel jitter on the sample positions hides banding.
-  // (this final pass also adds the bloom on top: b1 tight glow, b2 wide glow)
-  fragmentShader:`uniform sampler2D tex,b1,b2;uniform float amt,carRad,aspect,bAmt;uniform vec2 carUv;varying vec2 vUv;
+  // (this final pass also adds the bloom on top: b1 tight glow, b2 wide glow, and with the Film look setting grades the
+  // picture like a camera would: filmLook)
+  fragmentShader:`uniform sampler2D tex,b1,b2;uniform float amt,carRad,aspect,bAmt,film;uniform vec2 carUv;varying vec2 vUv;
+// the film look: brightness is let up a touch, then highlights from FILM_K up are squeezed in smoothly toward FILM_L
+// instead of being cut off flat at white (each colour on its own, so very bright colours pale a little, as on film);
+// a gentle S-curve (pivoting low, so night stays readable), a little more colour, warm highlights and cool shadows, and
+// the corners a little darker
+vec3 filmLook(vec3 c){
+  c*=1.05;const float K=0.78,L=1.08;
+  vec3 hi=K+(L-K)*(1.0-exp(-(c-K)/(L-K)));c=mix(c,hi,step(K,c));
+  c=clamp(c,0.0,1.0);c+=0.2*(c-0.3)*c*(1.0-c)*4.0;
+  float l=dot(c,vec3(0.2126,0.7152,0.0722));c=mix(vec3(l),c,1.12);
+  c+=vec3(0.022,0.008,-0.02)*smoothstep(0.45,1.0,l)+vec3(-0.01,0.0,0.014)*(1.0-smoothstep(0.0,0.35,l));
+  vec2 d=(vUv-0.5)*1.4;c*=1.0-0.13*pow(dot(d,d),1.5);
+  return c;}
 void main(){vec4 c=vec4(0.0);
   if(amt>0.0005){vec2 d=vUv-vec2(0.5,0.56);float r=max(length(d),1e-4);
   float k=amt*smoothstep(carRad,carRad*1.7,length((vUv-carUv)*vec2(aspect,1.0)));
@@ -84,7 +100,7 @@ void main(){vec4 c=vec4(0.0);
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
   for(int i=0;i<20;i++)c+=texture2D(tex,vUv-off*(float(i)+j)/20.0);c/=20.0;}
   else c=texture2D(tex,vUv);
-  c.rgb+=(texture2D(b1,vUv).rgb*0.7+texture2D(b2,vUv).rgb*0.9)*bAmt;gl_FragColor=vec4(c.rgb,1.0);}`});
+  c.rgb+=(texture2D(b1,vUv).rgb*0.7+texture2D(b2,vUv).rgb*0.9)*bAmt;if(film>0.5)c.rgb=filmLook(c.rgb);gl_FragColor=vec4(c.rgb,1.0);}`});
 const blurScene=new THREE.Scene(),blurCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),_bs=new THREE.Vector2(),_cv=new THREE.Vector3();
 const fsQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),blurMat);fsQuad.frustumCulled=false;blurScene.add(fsQuad);
 // draw one full-screen pass with material m into target rt (null = the screen)
@@ -227,11 +243,11 @@ function renderFrame(){
   // builds from 78 km/h (21.8 m/s), with an extra notch above 121 km/h (33.6 m/s); full blur only at the
   // sports car's top speed (148 km/h), so slow cars like the van get very little
   const c=player.car,sp=c?Math.hypot(c.v,c.vl):0,amt=OPT.blur?0.12*clamp((sp-21.8)/19.3,0,1)+0.07*clamp((sp-33.6)/7.5,0,1):0,bloom=OPT.bloom&&bloomAmt>0.01;
-  if(amt<0.002&&!bloom){renderer.render(viewScene,camera);return;}
+  if(amt<0.002&&!bloom&&!OPT.film){renderer.render(viewScene,camera);return;}  // (nothing to do afterwards: straight to the screen)
   renderer.getDrawingBufferSize(_bs);if(blurRT.width!==_bs.x||blurRT.height!==_bs.y)blurRT.setSize(_bs.x,_bs.y);
   renderer.setRenderTarget(blurRT);renderer.render(viewScene,camera);
   if(bloom)renderBloom();
-  const u=blurMat.uniforms;u.bAmt.value=bloom?bloomAmt:0;u.amt.value=amt;
+  const u=blurMat.uniforms;u.bAmt.value=bloom?bloomAmt:0;u.amt.value=amt;u.film.value=OPT.film?1:0;
   if(amt<0.002){fsPass(blurMat,null);return;}
   // where the car is on screen and how big it looks: a 2.2 m radius at its distance from the camera
   _cv.copy(c.obj.position);_cv.y+=0.8;const dist=_cv.distanceTo(camera.position);_cv.project(camera);
