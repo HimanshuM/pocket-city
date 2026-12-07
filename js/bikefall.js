@@ -21,7 +21,7 @@ function riderFall(x,z,vx,vz){const sp=Math.hypot(vx,vz);
 // off your bike (from the end of drive())
 function bikeThrowPlayer(c){const q=c.throwQ;c.throwQ=null;const pos=c.obj.position,[bvx,bvz]=crashVel(c);
   c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);rideOff(c);c.src='free';freeCars.push(c);
-  c.v=c.vl=c.wy=0;player.car=null;crashSetVel(c,bvx,bvz,(R0()-0.5)*3);if(!c.down)c.down=(R0()<0.5?-1:1)*1.35;
+  c.helm=false;c.v=c.vl=c.wy=0;player.car=null;crashSetVel(c,bvx,bvz,(R0()-0.5)*3);if(!c.down)c.down=(R0()<0.5?-1:1)*1.35;
   const f=riderFall(pos.x,pos.z,q.vx,q.vz);f.lie=1.4;f.you=true;player.fall=f;player.y=pos.y;
   const m=player.man;m.g.visible=true;m.g.rotation.order='YXZ';cam.shake=Math.max(cam.shake||0,0.8);crashEvent(pos.x,pos.z,9);}
 // you, while you're down
@@ -32,7 +32,7 @@ function playerFallStep(dt,inp){const f=player.fall,m=player.man;
   if(done){player.fall=null;m.g.rotation.x=0;standPose(m);player.h=f.h;}}
 // an NPC rider thrown off (from updateKnocked, once the bike has been knocked)
 function riderThrown(c){const q=c.throwQ;c.throwQ=null;if(!(c.rider||c.src==='traffic')||c.drvOut)return;const p=pedBorrow();if(!p){c.down=0;return;}  // (nobody to stand in for them: they stay on)
-  const pos=c.obj.position;c.rider=false;c.rig.children[0].geometry=carGeo(c.type,c.col)[0];c.drvOut=true;
+  const pos=c.obj.position;c.rider=false;c.helm=false;c.rig.children[0].geometry=carGeo(c.type,c.col)[0];c.drvOut=true;
   fwStart(p,pos.x,pos.z,[]);p.fw=null;p.man.g.rotation.order='YXZ';
   const f=riderFall(pos.x,pos.z,q.vx,q.vz);p.fall=f;
   // up again: to the bike once it has stopped, a moment holding their head, then stand it up and ride on (or leave it)

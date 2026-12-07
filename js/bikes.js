@@ -81,6 +81,19 @@ function bikeRider(B,T,col){const P=riderPose(T),R=T.ride,G=new GB(),h=Math.imul
 let _helmet=null;
 function rideOn(c){const m=player.man,P=riderPose(c.T),[y,z]=riderAt(c.T.ride,P.lean);
   if(c.rider){c.rider=false;c.rig.children[0].geometry=carGeo(c.type,c.col)[0];}
-  if(!_helmet){const B=new GB();ppHelmet(B,0xeef0f2);_helmet=new THREE.Mesh(B.build(),propMat);_helmet.castShadow=true;}
-  _helmet.position.set(0,0,0);m.g.add(_helmet);c.rig.add(m.g);m.g.visible=true;m.g.position.set(0,y,z);m.g.rotation.set(-P.lean,0,0);setPose(m,P.leg,P.knee,P.arm,P.elbow);}
+  if(!_helmet){_helmet=new THREE.Mesh(helmGeo(),propMat);_helmet.castShadow=true;}
+  _helmet.position.set(0,0,0);_helmet.rotation.set(0,0,0);m.g.add(_helmet);c.rig.add(m.g);m.g.visible=true;m.g.position.set(0,y,z);m.g.rotation.set(-P.lean,0,0);setPose(m,P.leg,P.knee,P.arm,P.elbow);}
 function rideOff(c){const m=player.man;m.g.remove(_helmet);m.legL.rotation.z=m.legR.rotation.z=0;scene.add(m.g);m.g.rotation.set(0,0,0);standPose(m);c.obj.rotation.z=BIKE_STAND;}
+// a white helmet resting on the seat of every bike nobody is riding (unless c.helm is false: someone took it): one
+// instanced mesh for all of them (HELM, 1 draw call), placed by updateWheels (js/cars.js). You pick it up as you get
+// on and put it back as you get off (the 'helmet' phase, js/carboard.js). The model is your own helmet's (helmGeo),
+// built round a head at full height, so helmMid is its middle and helmSeat where that goes on a type's seat.
+let _helmGeo=null,HELM=null;const HELM_MAX=64,_hm=new THREE.Matrix4();
+function helmGeo(){if(!_helmGeo){const B=new GB();ppHelmet(B,0xeef0f2);_helmGeo=B.build();_helmGeo.computeBoundingBox();}return _helmGeo;}
+const helmMid=()=>{const b=helmGeo().boundingBox;return [(b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2];};
+const helmSeat=T=>{const b=helmGeo().boundingBox;return [0,T.ride.hy-0.06+(b.max.y-b.min.y)/2,T.ride.hz+0.04];};
+const helmOn=c=>c.T.bike&&c.helm!==false&&!c.rider&&!c.down&&!c.knock&&c!==player.car;
+function helmPut(c){if(!HELM){HELM=new THREE.InstancedMesh(helmGeo(),propMat,HELM_MAX);HELM.castShadow=true;HELM.frustumCulled=false;HELM.count=0;HELM.n=0;scene.add(HELM);}
+  if(HELM.n>=HELM_MAX)return;const [sx,sy,sz]=helmSeat(c.T),[mx,my,mz]=helmMid();c.rig.updateMatrix();
+  HELM.setMatrixAt(HELM.n++,_hm.makeTranslation(sx-mx,sy-my,sz-mz).premultiply(c.rig.matrix).premultiply(c.obj.matrix));}
+function helmDone(){if(!HELM)return;HELM.count=HELM.n;HELM.n=0;HELM.instanceMatrix.needsUpdate=true;}
