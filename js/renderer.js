@@ -40,9 +40,9 @@ float sunShadow(){DirectionalLightShadow f=directionalLightShadows[0];
 
 /* sky dome with sun glow */
 const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, fog:false,
-  uniforms:{top:{value:new THREE.Color()},hor:{value:new THREE.Color()},glow:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},moonDir:{value:new THREE.Vector3(0,1,0)},moonAmt:{value:0},mist:{value:0}},
+  uniforms:{top:{value:new THREE.Color()},hor:{value:new THREE.Color()},glow:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},moonDir:{value:new THREE.Vector3(0,1,0)},moonAmt:{value:0},mist:{value:0},gold:{value:0}},
   vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:'uniform vec3 top,hor,glow,sunDir,moonDir;uniform float moonAmt,mist;varying vec3 vP;void main(){float h=clamp(vP.y,0.0,1.0);vec3 c=mix(hor,top,pow(h,0.55));float s=max(dot(normalize(vP),normalize(sunDir)),0.0);c+=glow*(pow(s,8.0)*0.55+pow(s,700.0)*1.6);float m=max(dot(normalize(vP),moonDir),0.0);c+=vec3(0.86,0.9,1.0)*moonAmt*(smoothstep(0.99955,0.9997,m)*1.1+pow(m,400.0)*0.18+pow(m,30.0)*0.05);gl_FragColor=vec4(c,1.0);}'});
+  fragmentShader:'uniform vec3 top,hor,glow,sunDir,moonDir;uniform float moonAmt,mist,gold;varying vec3 vP;void main(){float h=clamp(vP.y,0.0,1.0);vec3 c=mix(hor,top,pow(h,0.55));float s=max(dot(normalize(vP),normalize(sunDir)),0.0);c+=glow*(pow(s,8.0)*0.55+pow(s,700.0)*1.6);vec3 gdv=normalize(vP);float az=dot(normalize(gdv.xz+vec2(1e-5)),normalize(sunDir.xz+vec2(1e-5))),hb=pow(1.0-h,3.0);c=mix(c,glow*vec3(1.0,0.74,0.52)+hor*0.25,gold*hb*pow(0.5+0.5*az,2.5)*0.55);c+=vec3(0.2,0.09,0.17)*gold*hb*pow(0.5-0.5*az,2.0)*(0.3+dot(hor,vec3(0.4)));c+=glow*pow(s,3.0)*0.3*gold;float m=max(dot(normalize(vP),moonDir),0.0);c+=vec3(0.86,0.9,1.0)*moonAmt*(smoothstep(0.99955,0.9997,m)*1.1+pow(m,400.0)*0.18+pow(m,30.0)*0.05);gl_FragColor=vec4(c,1.0);}'});
 const sky = new THREE.Mesh(new THREE.SphereGeometry(500,24,12), skyMat); sky.renderOrder=-2; scene.add(sky);
 const starMat = new THREE.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false});
 {const sr=rng(5),sp=[];for(let i=0;i<700;i++){const y=0.08+sr()*0.92,a=sr()*Math.PI*2,q=Math.sqrt(1-y*y);sp.push(Math.cos(a)*q*450,y*450,Math.sin(a)*q*450);}
@@ -72,15 +72,30 @@ void main(){vec3 c=texture2D(tex,vUv).rgb*0.227;
   c+=(texture2D(tex,vUv+dir*3.231).rgb+texture2D(tex,vUv-dir*3.231).rgb)*0.0703;gl_FragColor=vec4(c,1.0);}`});
 const copyMat=new THREE.ShaderMaterial({uniforms:{tex:{value:null}},depthTest:false,depthWrite:false,vertexShader:fsVert,
   fragmentShader:'uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,vUv);}'});
+/* sun rays (golden hour, with the Glow setting): the bright sky round the sun (shaftMask, quarter size: what's brighter
+   than shThr, fading with distance from the sun on screen) is smeared toward the sun (shaftMat: 24 steps along the
+   line to sunUv), so light streams out between buildings and trees; the final pass adds it (shAmt). Two quarter-size
+   passes, only while shAmt > 0. */
+const shaftRT=[0,1].map(()=>new THREE.WebGLRenderTarget(1,1,{depthBuffer:false}));
+const shaftMask=new THREE.ShaderMaterial({uniforms:{tex:{value:null},px:{value:new THREE.Vector2()},sunUv:{value:new THREE.Vector2()},aspect:{value:1},thr:{value:0.7}},depthTest:false,depthWrite:false,vertexShader:fsVert,
+  fragmentShader:`uniform sampler2D tex;uniform vec2 px,sunUv;uniform float aspect,thr;varying vec2 vUv;
+void main(){vec3 c=min((texture2D(tex,vUv+px*vec2(-1.0,-1.0)).rgb+texture2D(tex,vUv+px*vec2(1.0,-1.0)).rgb+texture2D(tex,vUv+px*vec2(-1.0,1.0)).rgb+texture2D(tex,vUv+px).rgb)*0.25,1.0);
+  float l=dot(c,vec3(0.3,0.55,0.15)),d=length((vUv-sunUv)*vec2(aspect,1.0));
+  gl_FragColor=vec4(c*smoothstep(thr,thr+0.2,l)*exp(-d*2.2),1.0);}`});
+const shaftMat=new THREE.ShaderMaterial({uniforms:{tex:{value:null},sunUv:{value:new THREE.Vector2()}},depthTest:false,depthWrite:false,vertexShader:fsVert,
+  fragmentShader:`uniform sampler2D tex;uniform vec2 sunUv;varying vec2 vUv;
+void main(){vec2 d=(sunUv-vUv)*0.9/24.0;float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
+  vec2 p=vUv+d*j;vec3 c=vec3(0.0);float w=1.0,ws=0.0;
+  for(int i=0;i<24;i++){c+=texture2D(tex,p).rgb*w;ws+=w;w*=0.93;p+=d;}gl_FragColor=vec4(c/ws,1.0);}`});
 const blurMat=new THREE.ShaderMaterial({uniforms:{tex:{value:blurRT.texture},amt:{value:0},carUv:{value:new THREE.Vector2(0.5,0.4)},carRad:{value:0},aspect:{value:1},
-    b1:{value:bloomRT[0].texture},b2:{value:bloomRT[2].texture},bAmt:{value:0},film:{value:0}},depthTest:false,depthWrite:false,
+    b1:{value:bloomRT[0].texture},b2:{value:bloomRT[2].texture},bAmt:{value:0},film:{value:0},sh:{value:shaftRT[1].texture},shAmt:{value:0}},depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
   // Streaks radiate from the horizon point ahead (a little above the middle) and have a minimum length, so the
   // road ahead and cross traffic blur too. The sharp zone is a circle around the car's spot on screen (carUv,
   // carRad, measured in screen heights). A per-pixel jitter on the sample positions hides banding.
   // (this final pass also adds the bloom on top: b1 tight glow, b2 wide glow, and with the Film look setting grades the
   // picture like a camera would: filmLook)
-  fragmentShader:`uniform sampler2D tex,b1,b2;uniform float amt,carRad,aspect,bAmt,film;uniform vec2 carUv;varying vec2 vUv;
+  fragmentShader:`uniform sampler2D tex,b1,b2,sh;uniform float amt,carRad,aspect,bAmt,film,shAmt;uniform vec2 carUv;varying vec2 vUv;
 // the film look: brightness is let up a touch, then highlights from FILM_K up are squeezed in smoothly toward FILM_L
 // instead of being cut off flat at white (each colour on its own, so very bright colours pale a little, as on film);
 // a gentle S-curve (pivoting low, so night stays readable), a little more colour, warm highlights and cool shadows, and
@@ -100,7 +115,7 @@ void main(){vec4 c=vec4(0.0);
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
   for(int i=0;i<20;i++)c+=texture2D(tex,vUv-off*(float(i)+j)/20.0);c/=20.0;}
   else c=texture2D(tex,vUv);
-  c.rgb+=(texture2D(b1,vUv).rgb*0.7+texture2D(b2,vUv).rgb*0.9)*bAmt;if(film>0.5)c.rgb=filmLook(c.rgb);gl_FragColor=vec4(c.rgb,1.0);}`});
+  c.rgb+=(texture2D(b1,vUv).rgb*0.7+texture2D(b2,vUv).rgb*0.9)*bAmt;if(shAmt>0.0)c.rgb+=texture2D(sh,vUv).rgb*shAmt;if(film>0.5)c.rgb=filmLook(c.rgb);gl_FragColor=vec4(c.rgb,1.0);}`});
 const blurScene=new THREE.Scene(),blurCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),_bs=new THREE.Vector2(),_cv=new THREE.Vector3();
 const fsQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),blurMat);fsQuad.frustumCulled=false;blurScene.add(fsQuad);
 // draw one full-screen pass with material m into target rt (null = the screen)
@@ -113,8 +128,18 @@ function renderBloom(){
   const blur=(a,b)=>{const g=gaussMat.uniforms;g.tex.value=a.texture;g.dir.value.set(1/a.width,0);fsPass(gaussMat,b);g.tex.value=b.texture;g.dir.value.set(0,1/a.height);fsPass(gaussMat,a);};
   blur(qa,qb);
   copyMat.uniforms.tex.value=qa.texture;fsPass(copyMat,ea);blur(ea,eb);blur(ea,eb);  // wider: eighth size, blurred twice
-  fsQuad.material=blurMat;
+  renderShafts(w,h);fsQuad.material=blurMat;
 }
+const _sd=new THREE.Vector3(),_cd=new THREE.Vector3();
+function renderShafts(w,h){const B=blurMat.uniforms;B.shAmt.value=0;
+  _sd.copy(skyMat.uniforms.sunDir.value).normalize();camera.getWorldDirection(_cd);
+  const face=smooth(0.25,0.7,_cd.dot(_sd)),k=goldH*face*(1-0.85*murk);if(k<0.01||player.inside)return;
+  _cv.copy(camera.position).addScaledVector(_sd,400).project(camera);
+  const W=Math.max(1,Math.floor(w/4)),H=Math.max(1,Math.floor(h/4));for(const rt of shaftRT)if(rt.width!==W||rt.height!==H)rt.setSize(W,H);
+  const M=shaftMask.uniforms,u=skyMat.uniforms,hl=u.hor.value.r*0.3+u.hor.value.g*0.55+u.hor.value.b*0.15;
+  M.tex.value=blurRT.texture;M.px.value.set(1/w,1/h);M.sunUv.value.set(_cv.x*0.5+0.5,_cv.y*0.5+0.5);M.aspect.value=w/h;M.thr.value=Math.min(0.9,hl*0.85);fsPass(shaftMask,shaftRT[0]);
+  shaftMat.uniforms.tex.value=shaftRT[0].texture;shaftMat.uniforms.sunUv.value.copy(M.sunUv.value);fsPass(shaftMat,shaftRT[1]);
+  B.shAmt.value=0.7*k;}
 /* reflections: a small 360° snapshot of the world round you (a cube map: six square pictures, up, down and four ways
    round), which shiny materials reflect (carMat: paint, chrome and glass). A hidden six-way camera (REFL.cam) at your
    car, or at the camera on foot, sees only what's on layer REFL_LAYER (the sky, ground, sea, the blocks' buildings, lit
@@ -247,7 +272,7 @@ function renderFrame(){
   renderer.getDrawingBufferSize(_bs);if(blurRT.width!==_bs.x||blurRT.height!==_bs.y)blurRT.setSize(_bs.x,_bs.y);
   renderer.setRenderTarget(blurRT);renderer.render(viewScene,camera);
   if(bloom)renderBloom();
-  const u=blurMat.uniforms;u.bAmt.value=bloom?bloomAmt:0;u.amt.value=amt;u.film.value=OPT.film?1:0;
+  const u=blurMat.uniforms;u.bAmt.value=bloom?bloomAmt:0;if(!bloom)u.shAmt.value=0;u.amt.value=amt;u.film.value=OPT.film?1:0;
   if(amt<0.002){fsPass(blurMat,null);return;}
   // where the car is on screen and how big it looks: a 2.2 m radius at its distance from the camera
   _cv.copy(c.obj.position);_cv.y+=0.8;const dist=_cv.distanceTo(camera.position);_cv.project(camera);

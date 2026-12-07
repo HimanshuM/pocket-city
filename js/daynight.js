@@ -2,12 +2,16 @@
 let dayT=10/24;  // time of day as 0..1 (0.5 = noon); start at 10:00
 const C={nTop:new THREE.Color(0x050a1f),dTop:new THREE.Color(0x4f9be8),duTop:new THREE.Color(0x6a5a9a),nHor:new THREE.Color(0x18203f),dHor:new THREE.Color(0xbfe3ff),duHor:new THREE.Color(0xff9a62),
   sunD:new THREE.Color(0xfff4e0),sunDu:new THREE.Color(0xff8a4a),moon:new THREE.Color(0x8fa8ff),hN:new THREE.Color(0x4a5a8a),hD:new THREE.Color(0xd6ecff)};
-let night=0,dayLit=0;  // (dayLit: how much daylight, 0..1)
+let night=0,dayLit=0,goldH=0;  // (dayLit: how much daylight, 0..1; goldH: golden hour, 0..1)
+const C_GOLD=new THREE.Color(1,0.66,0.36),C_SHADE=new THREE.Color(0.56,0.64,0.88);
 function updateSky(dt,F){
   dayT=(dayT+dt*(keys.KeyT&&playing()?40:1)/DAY_LEN)%1;
   const ang=(dayT-0.25)*Math.PI*2,el=Math.sin(ang),day=smooth(-0.1,0.35,el),dusk=1-smooth(0,0.3,Math.abs(el+0.03));
   night=1-smooth(-0.22,0.02,el);dayLit=day;
-  const u=skyMat.uniforms;
+  // golden hour: the low sun just after sunrise and before sunset (strongest a few degrees up): warm strong light, long
+  // shadows tinted blue by the sky, a warm band along the horizon toward the sun and a pink one opposite, sun rays
+  goldH=smooth(-0.07,0.0,el)*(1-smooth(0.1,0.3,el));
+  const u=skyMat.uniforms;u.gold.value=goldH;
   u.top.value.copy(C.nTop).lerp(C.dTop,day).lerp(C.duTop,dusk*0.5);
   u.hor.value.copy(C.nHor).lerp(C.dHor,day).lerp(C.duHor,dusk*0.65);
   scene.fog.color.copy(u.hor.value);
@@ -17,12 +21,12 @@ function updateSky(dt,F){
   // reflection on the sea stretches toward the horizon like a moonlit path instead of a blob below you
   const hl=Math.hypot(Math.cos(ang),0.4),me=0.12+0.32*smooth(0,0.8,-el),mx=-Math.cos(ang)/hl*Math.cos(me),mz=0.4/hl*Math.cos(me),my=Math.sin(me);
   u.moonDir.value.set(mx,my,mz);u.moonAmt.value=night;
-  if(el>-0.05){sun.color.copy(C.sunD).lerp(C.sunDu,dusk);sun.intensity=0.62*smooth(-0.05,0.15,el);}
+  if(el>-0.05){sun.color.copy(C.sunD).lerp(C.sunDu,dusk).lerp(C_GOLD,goldH*0.45);sun.intensity=0.62*Math.max(smooth(-0.05,0.15,el),smooth(-0.04,0.05,el)*goldH*1.15);}
   else{dx=mx;dy=my;dz=mz;sun.color.copy(C.moon);sun.intensity=0.22*smooth(0.05,0.3,-el);}
   dy=Math.max(dy,0.1);const L=Math.hypot(dx,dy,dz);
   sun.position.set(F.x+dx/L*160,F.y+dy/L*160,F.z+dz/L*160);sun.target.position.set(F.x,F.y,F.z);  // (F.y: shadows follow you up the tower)
   nearShadowFollow(F,dx/L,dy/L,dz/L);
-  hemi.intensity=0.34+0.08*day;hemi.color.copy(C.hN).lerp(C.hD,day);
+  hemi.intensity=(0.34+0.08*day)*(1-0.18*goldH);hemi.color.copy(C.hN).lerp(C.hD,day).lerp(C_SHADE,goldH*0.4);
   facadeMat.emissiveIntensity=night*1.1;
   glowMat.color.setRGB(lerp(0.55,1,night),lerp(0.53,0.93,night),lerp(0.47,0.7,night));
   carLightMat.color.setScalar(lerp(0.5,1,night));
