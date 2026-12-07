@@ -35,15 +35,18 @@ function updateAudio(dt,inp){
   if(!actx)return;const c=player.car,t=actx.currentTime;
   updateHorn(!!(c&&playing()&&inp.horn));
   const muf=c||player.inside||player.bus||player.train||player.taxi;rainSnd.g.gain.setTargetAtTime(playing()?rain*(muf?(c?0.07:0.05):0.1):0,t,0.5);rainSnd.lp.frequency.setTargetAtTime(muf?(c?1800:1100):4500,t,0.2);  // muffled in a car or indoors
-  if(!c||!playing()){eng.g.gain.setTargetAtTime(0,t,0.15);screech.g.gain.setTargetAtTime(0,t,0.05);return;}
+  if(!c||!playing()){eng.g.gain.setTargetAtTime(0,t,0.25);eng.o1.frequency.setTargetAtTime(28,t,0.18);eng.o2.frequency.setTargetAtTime(14,t,0.18);eng.rpm=0;  // (switched off: it winds down)
+   screech.g.gain.setTargetAtTime(0,t,0.05);return;}
   // a stalled or dead engine (js/damage.js) is silent; cranking it: the starter's low chug, a few beats a second
-  if(c.eng){const k=c.eng==='crank';eng.rpm=k?260:0;eng.o1.frequency.setTargetAtTime(k?52*c.T.pitch:30,t,0.03);eng.o2.frequency.setTargetAtTime(26,t,0.03);eng.lp.frequency.setTargetAtTime(500,t,0.05);
+  if(c.eng||c.ign>0){const k=c.eng==='crank'||c.ign>0;  // (c.ign: the starter as you get in, js/carboard.js)
+   eng.rpm=k?260:0;eng.o1.frequency.setTargetAtTime(k?52*c.T.pitch:30,t,0.03);eng.o2.frequency.setTargetAtTime(26,t,0.03);eng.lp.frequency.setTargetAtTime(500,t,0.05);
     eng.g.gain.setTargetAtTime(k?0.05*(0.5+0.5*Math.sin(t*2*Math.PI*6.5)):0,t,0.02);
     const sl=clamp((Math.abs(c.vl)-2)/7,0,1);screech.g.gain.setTargetAtTime(sl*0.22,t,0.05);return;}
   // gears are spread over each car's own top speed; pitch makes vans deeper and sports cars higher
   const sp=Math.abs(c.v)*34/c.T.top,thr=Math.abs(inp.y);let gi=0;while(gi<4&&sp>GEARS[gi+1])gi++;
   const tg=(sp-GEARS[gi])/(GEARS[gi+1]-GEARS[gi]);
   // revs climb through each gear and drop at the change; standing still, the throttle just revs the engine
+  if(c.blip){c.blip=false;eng.rpm=2700;}  // (it caught: a rev, settling to idle)
   const target=sp<0.5?850+thr*1800:gi?2200+tg*2800:850+tg*4150;
   eng.rpm+=(target-eng.rpm)*(1-Math.exp(-dt*8));
   const f=eng.rpm/15*c.T.pitch;  // 850 rpm ~ 57 Hz up to 5000 rpm ~ 333 Hz: low enough to hum, high enough for earphones to play

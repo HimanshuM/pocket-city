@@ -102,7 +102,7 @@ function interact(){
   if(p.inside){if(nearExit())exitInterior();else if(nearLift())liftUp();else if(nearBed())sleep();return;}  // indoors, E leaves (at the door you came in by) or takes the lift
   if(p.deck){if(nearLift())liftDown();return;}
   if(!p.car){const d=nearDoor(p.x,p.z,1.4);if(d){enterInterior(d);return;}}
-  if(p.car&&canBoard(p.car)){boardOut();return;}  // (climbing out: js/carboard.js)
+  if(p.car&&canBoard(p.car)){if(Math.abs(p.car.v)>BAIL_V)bailOut();else boardOut();return;}  // (climbing out, or at speed diving out: js/carboard.js)
   if(p.car){const c=p.car,pos=c.obj.position,co=Math.cos(c.h),s=Math.sin(c.h);
     for(const side of [-1,1]){const t={x:pos.x+side*co*(c.T.hw+1.2),z:pos.z-side*s*(c.T.hw+1.2)};
       const blocked=gatherBoxes(t.x,t.z).some(b=>t.x>b[0]-0.4&&t.x<b[2]+0.4&&t.z>b[1]-0.4&&t.z<b[3]+0.4);

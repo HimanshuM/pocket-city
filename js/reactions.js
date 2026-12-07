@@ -19,7 +19,7 @@
 const PED_FALL=4.5,FLEE_R=16,LOOK_R=45;
 // a pedestrian to play a part: someone far from you (at least 60 m), so they vanish from there unseen
 function pedBorrow(){let best=null,bd=60;
-  for(const q of peds){if(q.tw||q.bus||q.cr||q.fw||q.fall)continue;if(!q.ok)return q;
+  for(const q of peds){if(q.tw||q.bus||q.cr||q.fw||q.fall||q.held)continue;if(!q.ok)return q;
     const d=Math.hypot(q.man.g.position.x-camera.position.x,q.man.g.position.z-camera.position.z);if(d>bd){bd=d;best=q;}}
   return best;}
 function fwStart(p,x,z,steps){

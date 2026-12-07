@@ -129,6 +129,7 @@ function engineStall(c){if(c.eng)return;c.eng='stall';c.crank=0;engineSay(c,'The
 function engineDie(c){c.eng='dead';engineSay(c,'The engine is wrecked. This car won\'t start again');}
 // from drive(): your car's engine; returns the throttle the engine can give (braking always works)
 function engineStep(c,dt,th){
+  if(c.ign>0){c.ign-=dt;if(c.ign<=0){c.ign=0;c.blip=true;}return 0;}  // (starting up after you get in: js/carboard.js)
   if(!c.eng&&(c.dmg||0)>=DMG_STALL_RANDOM&&Math.abs(c.v)>1&&R0()<(c.dmg-DMG_STALL_RANDOM)*0.15*dt)engineStall(c);  // (about once a minute at 90%)
   if(c.eng==='stall'||c.eng==='crank'){
     if(th){c.eng='crank';c.crank+=dt;
@@ -136,7 +137,7 @@ function engineStep(c,dt,th){
     else{c.eng='stall';c.crank=0;}}
   if(!c.eng)return th;
   return th<0&&c.v>0.5?th:0;}  // (stalled: you still have brakes, but no power, forward or back)
-function engineText(c){return c.burnt?' · burnt out':c.fire?' · ON FIRE, get out (E)':c.eng==='dead'?' · engine dead':c.eng==='crank'?' · starting…':c.eng==='stall'?' · stalled (hold W)':'';}
+function engineText(c){return c.burnt?' · burnt out':c.fire?' · ON FIRE, get out (E)':c.eng==='dead'?' · engine dead':c.eng==='crank'||c.ign>0?' · starting…':c.eng==='stall'?' · stalled (hold W)':'';}
 
 /* fire: hard to start. Only a car whose engine is already dead (100% damage) can catch fire, and only from another
    hard hit (a change of speed of FIRE_DV, ~25 km/h, or more), and then only FIRE_P of the time. It burns from the

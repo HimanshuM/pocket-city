@@ -75,7 +75,7 @@ function updateKnocked(dt){
     const pos=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),fx=-s,fz=-co,rx=-fz,rz=fx;
     // tyres: rolling forward they barely slow it (the driver brakes: 5 m/s²), sideways they scrub hard (8 m/s²)
     let vf=K.vx*fx+K.vz*fz,vs=K.vx*rx+K.vz*rz;const dec=(a,v)=>Math.sign(a)*Math.max(0,Math.abs(a)-v*dt);
-    vf=dec(vf,c.down?6:c.T.bike?3:5);vs=dec(vs,8);K.w=dec(K.w,2.5)*Math.exp(-1.2*dt);  // (c.down: a bike on its side scrapes along, js/bikefall.js)
+    vf=dec(vf,c.down?6:c.T.bike?3:K.coast?1+0.02*Math.abs(vf):5);vs=dec(vs,8);K.w=dec(K.w,2.5)*Math.exp(-1.2*dt);  // (c.down: a bike on its side scrapes along, js/bikefall.js; K.coast: nobody at the wheel, it rolls on: js/carboard.js)
     K.vx=fx*vf+rx*vs;K.vz=fz*vf+rz*vs;
     pos.x+=K.vx*dt;pos.z+=K.vz*dt;c.h+=K.w*dt;c.obj.rotation.y=c.h;c.v=vf;
     // walls and posts: bounce off a little
@@ -85,7 +85,7 @@ function updateKnocked(dt){
     pos.y=groundY(pos.x,pos.z,pos.y,true);if(c.T.bike)bikeSlide(c,dt);
     K.t+=dt;const moving=Math.hypot(K.vx,K.vz)>0.9||Math.abs(K.w)>0.25;  // (a gentle nudge, say from your car still rolling against it, doesn't count)
    K.rest=moving?0:K.rest+dt;
-    if(K.rest>1.2||K.t>20){KNOCKED.delete(c);c.knock=null;c.v=0;if(c.src==='traffic'||c.wreck)driverAtRest(c);}}  // (the driver may get out: js/reactions.js)
+    if(K.rest>1.2||K.t>(K.coast?60:20)){KNOCKED.delete(c);c.knock=null;c.v=0;if(c.src==='traffic'||c.wreck)driverAtRest(c);}}  // (the driver may get out: js/reactions.js)
   for(const c of traffic)if(c.honkLater!=null&&(c.honkLater-=dt)<=0){c.honkLater=null;carHorn(c.obj.position,c.T.pitch,true);}}
 // a traffic car at rest after a crash (true if it got going again): back into its lane if it's in one (on a grid street, between the junctions,
 // within a few metres of the lane and facing within ~35° of its way), easing back straight; otherwise left in the road

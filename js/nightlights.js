@@ -145,10 +145,11 @@ function updateNightLights(){
     n=busLights(U,n,on);n=rideLights(U,n,on);  // riding a bus or a train: its lights
     // traffic headlights (and yours): a beam from the front of the car, angled slightly down
     // your car first: a longer, brighter beam (per pixel like every other light, so it lights big flat walls too)
-    if(player.car&&(lampOk(player.car,0)||lampOk(player.car,1))){const c=player.car,s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position,hk=lampOk(c,0)&&lampOk(c,1)?1:0.55;  // (a broken headlight: js/damage.js)
+    if(player.car&&!player.car.ign&&(lampOk(player.car,0)||lampOk(player.car,1))){  // (not until the engine has started: js/carboard.js)
+const c=player.car,s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position,hk=lampOk(c,0)&&lampOk(c,1)?1:0.55;  // (a broken headlight: js/damage.js)
       U.nlP.value[n].set(q.x-s*(c.T.hl+0.2),q.y+0.8,q.z-co*(c.T.hl+0.2),58);
       U.nlD.value[n].set(-s*0.995,-0.09,-co*0.995,0.8);U.nlC.value[n].copy(HEAD_COL).multiplyScalar(2.5*on*hk);n++;}
-    _cand.length=0;const cars=player.car?[player.car,...traffic]:traffic;
+    _cand.length=0;const cars=player.car&&!player.car.ign?[player.car,...traffic]:traffic;
     for(const c of cars){const q=c.obj.position;_cand.push([Math.hypot(q.x-fx,q.z-fz),c]);}
     _cand.sort((a,b)=>a[0]-b[0]);
     const lastCar=_cand[Math.min(maxCars,_cand.length-1)],carFar=_cand.length>maxCars?lastCar[0]:1e9;

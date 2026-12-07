@@ -176,6 +176,7 @@ function crossStep(p,dt,spd,cars,others){
 function updatePeds(dt,F){
   const pc=player.car;
   for(const p of peds){
+    if(p.held)continue;  // (being pulled out of a car you're taking: moved by js/carboard.js)
     if(!p.ok||!chunks.has(p.key)){spawnPed(p,F,false);if(!p.ok)continue;}
     const cur=p.man.g.position;
     // knocked over by a car, or lying there, or getting up (js/reactions.js)
