@@ -29,6 +29,41 @@ function addClouds(mat){
   mat.needsUpdate=true;}
 for(const m of [groundMat,propMat,facadeMat,crowdMat,carMat,terMat])addClouds(m);
 
+/* the wind (the clouds' direction, CLD.wx/wz): trees sway and grass ripples. Trees are marked as they're built
+   (swayed in js/geometry.js: uv.x below -9.5 is how far a point may move); propMat's vertex shader bends them downwind
+   in slow swings and gusts that travel with the wind (so neighbouring trees move a moment apart), with a quick flutter
+   of the leaves. Grass (low, flat, green ground on propMat and the hills' terMat) gets lighter and darker bands
+   rolling downwind, like wind passing over a meadow. WIND_U.wK is how hard it blows: a breeze that comes and goes,
+   stronger in rain, a gale in a thunderstorm, still in fog. No draw calls. (The trees' shadows stay still.) */
+const WIND_U={wT:{value:0},wK:{value:1},wD:{value:new THREE.Vector2(CLD.wx,CLD.wz)}};
+const WIND_GLSL='uniform float wT,wK;uniform vec2 wD;\n';
+const WIND_SWAY=`#include <begin_vertex>
+  if(uv.x<-9.5){float a=-10.0-uv.x;vec3 wp=(modelMatrix*vec4(transformed,1.0)).xyz;float ph=dot(wp.xz,wD)*0.06;
+    float g=0.55+0.45*sin(wT*0.55-ph*1.2)*sin(wT*0.21-ph*0.5+1.7);
+    float s=wK*g*(0.65+0.35*sin(wT*1.7-ph*2.0+wp.x*0.13+wp.z*0.11));
+    transformed.xz+=wD*a*s;transformed.y-=a*a*s*s*0.15;
+    transformed+=normal*sin(wT*8.0+dot(wp,vec3(1.7,2.3,1.3)))*0.025*wK*min(a*10.0,1.0);}`;
+for(const m of [propMat,terMat]){const prev=m.onBeforeCompile;  // (props, and the hills' mesh: their trees)
+ m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);Object.assign(sh.uniforms,WIND_U);
+   sh.vertexShader=WIND_GLSL+sh.vertexShader.replace('#include <begin_vertex>',WIND_SWAY);};
+ const key=m.customProgramCacheKey;m.customProgramCacheKey=()=>key.call(m)+'+wind';m.needsUpdate=true;}
+// the blocks' props (and hills) cast their shadows with this (meshOf in js/world.js), so a swaying tree's shadow sways with it
+const propDepthMat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+propDepthMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,WIND_U);sh.vertexShader=WIND_GLSL+sh.vertexShader.replace('#include <begin_vertex>',WIND_SWAY);};
+const GRASS_GLSL=`
+  if(vNlN.y>0.82&&vNlW.y<GRASS_Y&&diffuseColor.g>diffuseColor.r*1.08&&diffuseColor.g>diffuseColor.b*1.15){
+    vec2 q=vec2(dot(vNlW.xz,wD),dot(vNlW.xz,vec2(-wD.y,wD.x)));
+    float n=cldN(vec2(q.x*0.09-wT*1.1,q.y*0.025))*0.65+cldN(vec2(q.x*0.3-wT*2.6,q.y*0.09+3.1))*0.35;
+    diffuseColor.rgb*=1.0+(n-0.5)*0.32*min(wK,2.0);}`;
+for(const [m,y] of [[propMat,'0.45'],[terMat,'1e5']]){const prev=m.onBeforeCompile;
+  m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);Object.assign(sh.uniforms,WIND_U);
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {',WIND_GLSL+'#define GRASS_Y '+y+'\nvoid main() {').replace('#include <color_fragment>','#include <color_fragment>'+GRASS_GLSL);};
+  const key=m.customProgramCacheKey;m.customProgramCacheKey=()=>key.call(m)+'+grass';m.needsUpdate=true;}
+let windT=0;
+function updateWind(dt){windT=(windT+dt)%(Math.PI*2000);const u=WIND_U;u.wT.value=windT;
+  u.wK.value=(0.75+0.35*Math.sin(windT/47)*Math.sin(windT/113+2))*(1+0.8*rain+2.6*storm*rain)*(1-0.7*mist);
+  u.wD.value.set(CLD.wx,CLD.wz);}
+
 // the far hills and mountains (js/terrain.js: their own simple light)
 for(const m of [terFarMat,mtnFarMat]){Object.assign(m.uniforms,CLD_U);
   m.fragmentShader=CLD_GLSL+m.fragmentShader.replace('*light;','*light*mix(1.0,cloudShade(vW),0.8);');m.needsUpdate=true;}
@@ -44,7 +79,7 @@ for(const m of [terFarMat,mtnFarMat]){Object.assign(m.uniforms,CLD_U);
   gl_FragColor=vec4(c,1.0);`);skyMat.needsUpdate=true;}
 
 // every frame: the wind (faster while T is held, like the clock), how cloudy, which way the light comes
-function updateClouds(dt){
+function updateClouds(dt){updateWind(dt);
   const k=keys.KeyT&&playing()?40:1,W=CLD_P*CLD_SC;CLD.t+=dt*k;
   CLD.x=(CLD.x+CLD.wx*CLD.v*dt*k)%W;CLD.z=(CLD.z+CLD.wz*CLD.v*dt*k)%W;
   const cover=0.3+0.22*(0.5+0.5*Math.sin(CLD.t/700))*(0.5+0.5*Math.sin(CLD.t/1900+1));  // (sometimes nearly clear, sometimes broken cloud)

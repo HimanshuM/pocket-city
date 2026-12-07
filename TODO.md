@@ -63,7 +63,9 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 
 ## Smaller polish
 - [ ] Petrol stations, multi-storey car parks, road tunnels.
-- [ ] More weather: fog, thunderstorms, maybe snow.
+- [x] More weather: morning fog, thunderstorms with lightning and thunder (R steps through the weather).
+- [x] Golden hour at sunrise and sunset (warm light, sun rays), trees and grass moving in the wind.
+- [ ] Snow (white roofs and ground, slippery driving).
 
 ## Railway (the intercity main lines: plan in `docs/railway-plan.md`)
 - [x] Grand Pocket Terminus: booking hall, ticket gates, passengers' lobby, train shed, 8 platforms.

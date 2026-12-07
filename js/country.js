@@ -105,7 +105,8 @@ function riverside(k,x0,x1,z0,z1,cx,cz){const {P,r}=k,at=(x,z)=>riverAt(k.ox+x,k
     raised(k,mx,mz,Math.abs(nx)*len/2+Math.abs(nz)*0.9,Math.abs(nz)*len/2+Math.abs(nx)*0.9,0.25);break;}
 }
 // a weeping willow: a short trunk, a broad crown and long hanging fronds all round
-function willow(k,x,z,s=1){const {P,r}=k,g=pick([0x8fb04a,0x7fa23f,0x9cba55],r);
+function willow(k,x,z,s=1){swayed(0.2,4.6*s,0.13*s,()=>willow0(k,x,z,s));}
+function willow0(k,x,z,s){const {P,r}=k,g=pick([0x8fb04a,0x7fa23f,0x9cba55],r);
   P.cyl(x,0.2,z,0.32*s,3.4*s,0x6b5a40,6,0.2*s,{top:false});
   P.blob(x,0.2+2.7*s,z,4.2*s,2*s,4.2*s,g,{seg:9,lump:0.1});P.blob(x,0.2+3.8*s,z,2.8*s,1.4*s,2.8*s,shade(g,1.1),{seg:7,rings:4,lump:0.12});
   // weeping branches: strands arching out from the crown and hanging nearly to the ground
@@ -114,7 +115,8 @@ function willow(k,x,z,s=1){const {P,r}=k,g=pick([0x8fb04a,0x7fa23f,0x9cba55],r);
     const pts=[[1.2,4.3],[2.2,4.4],[2.7,3.5],[2.85,2.3],[2.9,lo]].map(([d,h])=>[x+c*d*s,0.2+h*s,z+sn*d*s]);
     P.leaf(pts,[0.5,1.2,1.1,0.9,0.4].map(w=>w*s),f%2?shade(g,0.92):g,0.1,{s0:1,s1:0.75});}
   solid(k,x,z,0.35*s,0.35*s,5*s);}
-function poplar(k,x,z){const {P,r}=k,g=pick(GREENS,r);P.cyl(x,0.2,z,0.22,2.4,0x6b4a2f,5,0.15,{top:false});
+function poplar(k,x,z){swayed(0.2,11.2,0.22,()=>poplar0(k,x,z));}
+function poplar0(k,x,z){const {P,r}=k,g=pick(GREENS,r);P.cyl(x,0.2,z,0.22,2.4,0x6b4a2f,5,0.15,{top:false});
   P.blob(x,1.6,z,2.3,8.4,2.3,shade(g,0.85),{seg:7,rings:6,lump:0.08});P.blob(x,7.6,z,1.5,3.6,1.5,shade(g,0.95),{seg:6,rings:4,lump:0.1});solid(k,x,z,0.3,0.3,11);}
 // a small town's village green: grass crossed by paths, an old stone church with a spire on the north side, a pub and
 // shops facing the green, a pond, a memorial, benches, trees and lamps

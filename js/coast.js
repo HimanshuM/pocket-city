@@ -46,7 +46,8 @@ function turnKit(k,face){
     boxes:{push(b){const [a0,b0]=T(b[0]-X,b[1]-Z),[a1,b1]=T(b[2]-X,b[3]-Z);k.boxes.push([X+Math.min(a0,a1),Z+Math.min(b0,b1),X+Math.max(a0,a1),Z+Math.max(b0,b1),...b.slice(4)]);}},
     lamps:{push(x,z){const [a,b]=T(x-X,z-Z);k.lamps.push(X+a,Z+b);}},
     seats:{push(s){const t=(x,z)=>{const [a,b]=T(x-X,z-Z);return [X+a,Z+b];},[ax,az]=t(s.ax,s.az),[bx,bz]=t(s.bx,s.bz),[fx,fz]=T(s.fx,s.fz);(k.seats||(k.seats=[])).push({...s,ax,az,bx,bz,fx,fz});}}});}
-function palm(k,x,z){
+function palm(k,x,z){swayed(0.2,8,0.2,()=>palm0(k,x,z));}
+function palm0(k,x,z){
   const {P,r}=k,lean=(r()-0.5)*0.5,g=pick(GREENS,r),top=7.2;
   // the trunk curves over more toward the top, in five rings
   const at=i=>[x+lean*5*Math.pow(i/5,1.6),0.2+i*1.4,z];

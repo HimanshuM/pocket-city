@@ -1,4 +1,9 @@
 /* ---------- geometry builder: many boxes -> one mesh ---------- */
+// trees sway in the wind (js/clouds.js, propMat): the curved shapes made while swayed(y0, h, amt, f) runs carry how far
+// each point may move in uv.x (-10 - amt at the top, growing as height^1.5 from nothing at y0 to h above it), which the
+// props' shader reads. amt: metres at the top in a breeze
+let GB_SWAY=null;
+function swayed(y0,h,amt,f){GB_SWAY=[y0,h,amt];try{f();}finally{GB_SWAY=null;}}
 class GB{
   constructor(){this.p=[];this.n=[];this.uv=[];this.c=[];this.i=[];}
   // wall: falsy = plain box; true or a FACADES name ('glass', 'brick', ...) = textured building walls. A builder with
@@ -57,9 +62,9 @@ class GB{
       for(let i=0;i<V.length;i+=7){x0=Math.min(x0,V[i]);x1=Math.max(x1,V[i]);z0=Math.min(z0,V[i+2]);z1=Math.max(z1,V[i+2]);y0=Math.min(y0,V[i+1]);y1=Math.max(y1,V[i+1]);}
       if(this.keep&&!this.keep(x0,z0,x1,z1,y1))return;
       if(this.minSize&&Math.max(x1-x0,y1-y0,z1-z0)<this.minSize)return;}
-    const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255,u=this.glossOf?this.glossOf(col):0.02;
+    const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255,u=this.glossOf?this.glossOf(col):0.02,sw=GB_SWAY;
     for(let i=0;i<V.length;i+=7){const s=V[i+6];this.p.push(V[i],V[i+1],V[i+2]);this.n.push(V[i+3],V[i+4],V[i+5]);
-      this.c.push(Math.min(1,cr*s),Math.min(1,cg*s),Math.min(1,cb*s));this.uv.push(u,this.uvy??0.48);}
+      this.c.push(Math.min(1,cr*s),Math.min(1,cg*s),Math.min(1,cb*s));this.uv.push(sw?-10-sw[2]*Math.pow(clamp((V[i+1]-sw[0])/sw[1],0,1),1.5):u,this.uvy??0.48);}
     for(const j of I)this.i.push(b+j);
   }
   // a tapered tube from point (ax, ay, az) (radius r0) to (bx, by, bz) (radius r1; 0 for a cone), n sides, smooth.

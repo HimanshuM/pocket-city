@@ -53,14 +53,16 @@ function tree(k,lx,lz,s=1){const g=pick(GREENS,k.r);leafTree(k.P,lx,0.2,lz,s,g);
 function posRand(x,z,n=0){const h=Math.sin(x*91.7+z*47.3+n*13.1)*43758.5453;return h-Math.floor(h);}
 // a broadleaf tree about 5 m tall at s = 1, its foot at (x, y, z) on builder P: a tapered trunk and a lumpy crown of
 // three blobs, darker underneath
-function leafTree(P,x,y,z,s,g){
+function leafTree(P,x,y,z,s,g){swayed(y,5.2*s,0.1*s,()=>leafTree0(P,x,y,z,s,g));}
+function leafTree0(P,x,y,z,s,g){
   const a=posRand(x,z)*Math.PI*2,c=Math.cos(a),sn=Math.sin(a);
   P.cyl(x,y,z,0.24*s,2.6*s,0x6b4a2f,6,0.14*s,{top:false});
   P.blob(x,y+1.9*s,z,3*s,2.5*s,3*s,g,{lump:0.12});
   P.blob(x+c*0.7*s,y+3*s,z+sn*0.7*s,2*s,1.9*s,2*s,shade(g,1.12),{seg:7,rings:4,lump:0.12});
   P.blob(x-c*0.8*s,y+2.4*s,z-sn*0.8*s,1.7*s,1.5*s,1.7*s,shade(g,0.95),{seg:7,rings:4,lump:0.1});}
 // a pine about 6.5 m tall at s = 1: a thin trunk and three cones
-function pineTree(P,x,y,z,s){
+function pineTree(P,x,y,z,s){swayed(y,6.5*s,0.07*s,()=>pineTree0(P,x,y,z,s));}
+function pineTree0(P,x,y,z,s){
   P.cyl(x,y,z,0.2*s,2.2*s,0x5e4128,5,0.12*s,{top:false});
   for(let t=0;t<3;t++)P.cyl(x,y+(1.3+t*1.5)*s,z,(1.65-t*0.4)*s,(2.6-t*0.3)*s,shade(0x3f6e3a,0.9+t*0.08),7,0,{bot:true,s0:0.8});}
 // a street lamp: a base, a tapering round pole and a flat shade with the lamp glowing under it (its light and halo
@@ -251,7 +253,7 @@ function industrial(k){
     for(const z of [zs*21,zs*15.5]){const x=-sx*11;
       P.box(x,0.2,z,4.5,10,4.5,0xd5d8dc);for(const y of [3,6.5])P.box(x,0.2+y,z,4.6,0.35,4.6,0xaab0b7);P.box(x,10.2,z,3,0.6,3,0xaab0b7);solid(k,x,z,2.25,2.25,10.8);}}
 }
-function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;return m;}
+function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;if((mat===propMat||mat===terMat)&&cast)m.customDepthMaterial=propDepthMat;return m;}  // (props: trees sway, their shadows too: js/clouds.js)
 function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city',ao:[]},P=k.P;k.B.ao=k.P.ao=k.ao;  // (k.ao: footprints for the contact darkening, js/contact.js)
