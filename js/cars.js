@@ -291,7 +291,7 @@ function updateWheels(dt,F){
 // side of CAR_NEAR both, dissolving from one to the other (carFadeMat in js/carparts.js; the low-detail one is the
 // extra mesh c.lm). Only cars (not bikes or buses) and only while it's wearing one of them (a bus you ride swaps in
 // its inside: js/bus.js)
-function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],drv=c.src==='traffic'?'d':'e',gs=c.gs||(c.gs={});
+function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],drv=c.src==='traffic'||c.drv?'d':'e',gs=c.gs||(c.gs={});
   const get=k=>gs[k]||(gs[k]=k==='n'?carGeo(c.type,c.col)[0]:k==='f'?carGeo(c.type,c.col,true)[0]:carGeo(c.type,c.col,false,false,k[1])[0]);
   get('n');if(!Object.values(gs).includes(body.geometry))return;
   const band=Math.abs(d-CAR_NEAR)<CAR_FADE,tier=d<CAR_IN?2:d<CAR_NEAR||band?1:0,key=tier===2?'o'+drv:tier?'n':'f',g=get(key);
@@ -414,11 +414,11 @@ function firstHit(c,near,ppl){
 }
 function updateTraffic(dt,F){
   if(traffic.length-BUSES.length<OPT.traffic)spawnTraffic(null,F,false);  // (buses don't count)
-  const pc=player.car;
+  updateKnocked(dt);const pc=player.car;
   // people out on a zebra crossing (walking across, or turning back once they've stepped off the kerb)
   _cross.length=0;for(const p of peds)if(p.ok&&p.cr&&(p.cr.go||p.cr.back&&p.cr.u>1.5))_cross.push(p.man.g.position);
   for(const c of traffic){
-    if(c.sched)continue;  // (an intercity coach away from you keeps to its timetable instead: js/intercity.js)
+    if(c.sched||c.knock)continue;  // (a car knocked by a crash slides to a stop first: js/crash.js)  // (an intercity coach away from you keeps to its timetable instead: js/intercity.js)
     const q=c.obj.position;
     // look along the path we're about to drive (including the curve through the next junction) for the first thing
     // in the way: 'you' (you or your car), 'parked' (a car left in the road) or a traffic car. gap = free road ahead
@@ -505,6 +505,8 @@ function updateTraffic(dt,F){
       else if(c.s>=ln){const over=c.s-ln;tStartTurn(c);c.t=over/c.len;}}
     else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;c.link=c.nlink||null;if(c.link)c.d=c.link.d;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}
     const h0=c.h;tPose(c);
+    // back in its lane after a crash (js/crash.js): it eases out of the angle it came to rest at, and once it's moving, back across into the lane
+    if(c.hOff){c.hOff*=Math.exp(-1.5*dt*Math.min(1,c.v/3));if(Math.abs(c.hOff)<0.01)c.hOff=0;c.h+=c.hOff;c.obj.rotation.y=c.h;if(c.v>5)c.loT=0;}
     // front wheels follow the turn: steering angle from how fast the car is turning
     c.wsteer+=(clamp(Math.atan(wrapA(c.h-h0)/Math.max(dt,1e-4)*2.76/Math.max(c.v,1)),-0.6,0.6)-c.wsteer)*(1-Math.exp(-dt*10));
     if(c.T.bike){const w=wrapA(c.h-h0)/Math.max(dt,1e-4);c.lean=(c.lean||0)+(clamp(Math.atan(w*c.v/9.8),-0.55,0.55)-(c.lean||0))*(1-Math.exp(-dt*6));c.obj.rotation.z=c.lean;}  // a bike leans into the turn

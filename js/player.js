@@ -18,11 +18,12 @@ function walk(dt,inp){
   p.vy-=20*dt;p.y+=p.vy*dt;if(p.y<=gy||(p.vy<=0&&p.y-gy<0.45)){p.y=gy;p.vy=0;}  // (you walk down stairs and kerbs instead of hopping)
   p.man.g.position.set(p.x,p.y,p.z);p.man.g.rotation.y=p.h;animPerson(p.man,p.y>gy+0.05?0:moved,dt);
 }
-function carCollide(c){
-  const pos=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),boxes=gatherBoxes(pos.x,pos.z),cars=nearCars(pos.x,pos.z,8).filter(o=>Math.abs(o.obj.position.y-pos.y)<3);let tx=0,tz=0;
+// a car pushed out of walls and posts (other cars are crashes: js/crash.js); returns how far it was pushed
+function carBoxPush(c){
+  const pos=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),boxes=gatherBoxes(pos.x,pos.z);let tx=0,tz=0;
   const e=c.T.hl-0.8,rad=c.T.hw+0.05;  // three circles along the car's length
   for(const o of [-e,0,e]){const t={x:pos.x+s*o,z:pos.z+co*o},bx=t.x,bz=t.z;
-    pushBoxes(t,rad,boxes,pos.y);for(const oc of cars)pushCarOBB(t,rad,oc);
+    pushBoxes(t,rad,boxes,pos.y);
     const dx=t.x-bx,dz=t.z-bz;pos.x+=dx;pos.z+=dz;tx+=dx;tz+=dz;}
   return [tx,tz];}
 function drive(dt,inp){
@@ -39,16 +40,19 @@ function drive(dt,inp){
   // drift: the car keeps its momentum when it turns, so it picks up sideways speed (vl, + = to the right),
   // and tyre grip removes it over time. Grip drops at high speed and a lot with the handbrake, so the back slides.
   let Vx=-Math.sin(c.h)*c.v+Math.cos(c.h)*c.vl,Vz=-Math.cos(c.h)*c.v-Math.sin(c.h)*c.vl;
-  c.h+=turn*dt;const fx=-Math.sin(c.h),fz=-Math.cos(c.h),rx=-fz,rz=fx,pos=c.obj.position;
+  // spin from a crash (c.wy, js/crash.js): the tyres slow it, much less with the handbrake
+  c.wy=(c.wy||0)*Math.exp(-(hb?0.8:2.2)*T.grip*dt);if(Math.abs(c.wy)<0.01)c.wy=0;
+  c.h+=turn*dt+c.wy*dt;const fx=-Math.sin(c.h),fz=-Math.cos(c.h),rx=-fz,rz=fx,pos=c.obj.position;
   c.v=Vx*fx+Vz*fz;c.vl=Vx*rx+Vz*rz;
   c.vl*=Math.exp(-(hb?1.1:lerp(9,3.5,clamp((sp-14)/20,0,1)))*T.grip*dt);
   pos.x+=(fx*c.v+rx*c.vl)*dt;pos.z+=(fz*c.v+rz*c.vl)*dt;
-  const [hx,hz]=carCollide(c);
+  const [hx,hz]=carBoxPush(c);
   if(hx||hz){const n=Math.hypot(hx,hz),nx=hx/n,nz=hz/n;Vx=fx*c.v+rx*c.vl;Vz=fz*c.v+rz*c.vl;const vn=Vx*nx+Vz*nz;
     if(vn<-2){Vx-=nx*vn*1.25;Vz-=nz*vn*1.25;cam.shake=Math.min(1,-vn/15);carThud(cam.shake);}  // hit: bounce off a little
     else{if(vn<0){Vx-=nx*vn;Vz-=nz*vn;}Vx*=0.96;Vz*=0.96;}  // scrape: slide along it
     c.v=Vx*fx+Vz*fz;c.vl=Vx*rx+Vz*rz;}
-  layTyreMarks(c,Math.abs(c.vl)>2.5||(hb&&sp>6));
+  crashPlayer(c);  // other cars: both shoved and spun by their masses (js/crash.js)
+  layTyreMarks(c,Math.abs(c.vl)>2.5||(hb&&sp>6)||Math.abs(c.wy)>1);
   // suspension: the wheels follow the ground at once and the body lags on springs, so kerbs make it bob;
   // the nose lifts when you accelerate and dips when you brake, and the body leans in turns
   // (where the ground drops away, off the end of a bank, say, the car flies and falls: c.vy; it lands with a thud and a bounce)
@@ -98,9 +102,9 @@ function interact(){
     for(const side of [-1,1]){const t={x:pos.x+side*co*(c.T.hw+1.2),z:pos.z-side*s*(c.T.hw+1.2)};
       const blocked=gatherBoxes(t.x,t.z).some(b=>t.x>b[0]-0.4&&t.x<b[2]+0.4&&t.z>b[1]-0.4&&t.z<b[3]+0.4);
       if(!blocked||side===1){p.x=t.x;p.z=t.z;break;}}
-    c.v=c.vl=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);if(c.T.bike)rideOff(c);else carDriveOff(c);c.src='free';freeCars.push(c);
+    c.v=c.vl=c.wy=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);if(c.T.bike)rideOff(c);else carDriveOff(c);c.src='free';freeCars.push(c);
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z,c.obj.position.y);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
   let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
   if(!best){const st=nearSeat();if(st)sitDown(st);return;}carThud(0.12);if(best.bus)takeBus(best);  // (no car: a bench to sit on? js/seats.js) (a bus leaves its line: js/bus.js)
-  detach(best);p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);else{carGeo(best.type,best.col,false,false,'e');carDriveOn(best);}  // (on a bike you're seen riding it: js/bikes.js; in a car, at the wheel: js/carparts.js)
+  detach(best);best.knock=null;best.drv=false;p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);else{carGeo(best.type,best.col,false,false,'e');carDriveOn(best);}  // (on a bike you're seen riding it: js/bikes.js; in a car, at the wheel: js/carparts.js)
 }
