@@ -36,6 +36,10 @@ function updateAudio(dt,inp){
   updateHorn(!!(c&&playing()&&inp.horn));
   const muf=c||player.inside||player.bus||player.train||player.taxi;rainSnd.g.gain.setTargetAtTime(playing()?rain*(muf?(c?0.07:0.05):0.1):0,t,0.5);rainSnd.lp.frequency.setTargetAtTime(muf?(c?1800:1100):4500,t,0.2);  // muffled in a car or indoors
   if(!c||!playing()){eng.g.gain.setTargetAtTime(0,t,0.15);screech.g.gain.setTargetAtTime(0,t,0.05);return;}
+  // a stalled or dead engine (js/damage.js) is silent; cranking it: the starter's low chug, a few beats a second
+  if(c.eng){const k=c.eng==='crank';eng.rpm=k?260:0;eng.o1.frequency.setTargetAtTime(k?52*c.T.pitch:30,t,0.03);eng.o2.frequency.setTargetAtTime(26,t,0.03);eng.lp.frequency.setTargetAtTime(500,t,0.05);
+    eng.g.gain.setTargetAtTime(k?0.05*(0.5+0.5*Math.sin(t*2*Math.PI*6.5)):0,t,0.02);
+    const sl=clamp((Math.abs(c.vl)-2)/7,0,1);screech.g.gain.setTargetAtTime(sl*0.22,t,0.05);return;}
   // gears are spread over each car's own top speed; pitch makes vans deeper and sports cars higher
   const sp=Math.abs(c.v)*34/c.T.top,thr=Math.abs(inp.y);let gi=0;while(gi<4&&sp>GEARS[gi+1])gi++;
   const tg=(sp-GEARS[gi])/(GEARS[gi+1]-GEARS[gi]);
@@ -61,6 +65,15 @@ function carThud(s){
   src.start(t);src.stop(t+0.4);o.start(t);o.stop(t+0.35);
 }
 
+// a fire's crackle (js/damage.js): a hiss of noise, and pops now and then; v = 0..1 how near and big the nearest fire is
+let fireSnd=null;
+function fireSound(v){if(!actx)return;const t=actx.currentTime;
+  if(!fireSnd){if(v<=0)return;const src=actx.createBufferSource(),bp=actx.createBiquadFilter(),g=actx.createGain();
+    src.buffer=noiseBuf;src.loop=true;bp.type='bandpass';bp.frequency.value=900;bp.Q.value=0.7;g.gain.value=0;src.connect(bp);bp.connect(g);g.connect(master);src.start();fireSnd={g};}
+  const m=player.car||player.inside?0.5:1;fireSnd.g.gain.setTargetAtTime(v*0.09*m,t,0.2);
+  if(v>0.05&&Math.random()<v*0.5){const s=actx.createBufferSource(),hp=actx.createBiquadFilter(),g=actx.createGain();s.buffer=noiseBuf;hp.type='highpass';hp.frequency.value=1500+Math.random()*2500;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.03+0.12*v*m*Math.random(),t+0.003);g.gain.exponentialRampToValueAtTime(0.0001,t+0.03+Math.random()*0.04);
+    s.connect(hp);hp.connect(g);g.connect(master);s.start(t,Math.random()*0.9);s.stop(t+0.08);}}
 // breaking glass (a lamp smashed in a crash: js/damage.js): a bright crunch of noise and a few high tinkles
 function glassBreak(s){
   if(!actx||s<=0.02)return;const t=actx.currentTime,src=actx.createBufferSource(),hp=actx.createBiquadFilter(),g=actx.createGain();

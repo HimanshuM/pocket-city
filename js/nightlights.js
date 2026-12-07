@@ -4,7 +4,7 @@
 // the slots are filled with the street lamps and traffic headlights nearest to where you're looking. Lamps shine
 // down in a wide cone; headlights are narrower beams pointing ahead. Lights at the edge of the list fade out with
 // distance, so nothing pops on or off. In daytime the list is empty and the extra shader work stops.
-const NL=32,NL_CARS=10,NG=16,NL_SNAP=140;
+const FIRE_COL=new THREE.Vector3(1,0.45,0.12),NL=32,NL_CARS=10,NG=16,NL_SNAP=140;
 const nlU={nlP:{value:[]},nlD:{value:[]},nlC:{value:[]},nlN:{value:0},nlWet:{value:0},nlSky:{value:new THREE.Color()},nlCam:{value:new THREE.Vector3()}};
 // three.js r128 gives a shader the camera's position (cameraPosition) only for Phong, Standard and shader materials,
 // never for Lambert ones (the facades, props, people, cars, hills): it stayed (0, 0, 0), so anything worked out from
@@ -162,16 +162,18 @@ function updateNightLights(){
     for(const ch of chunks.values()){for(let i=0;i<ch.lamps.length;i+=2){const x=ch.lamps[i],z=ch.lamps[i+1];_cand.push([Math.hypot(x-fx,z-fz),x,z,6,15,1]);}
       for(let i=0;i<ch.hlamps.length;i+=5){const x=ch.hlamps[i],z=ch.hlamps[i+2];_cand.push([Math.hypot(x-fx,z-fz),x,z,ch.hlamps[i+1],ch.hlamps[i+3],ch.hlamps[i+4]]);}}
     for(const S of STRUCTS)if(S.built)for(let i=0;i<S.lamps.length;i+=5){const L=S.lamps,x=L[i],z=L[i+2];_cand.push([Math.hypot(x-fx,z-fz),x,z,L[i+1],L[i+3],L[i+4]]);}  // (the pier's)  // (lights up on stations etc.: x, y, z, reach, strength)
+    for(const c of FIRES){const q=c.obj.position,I=fireI(c)*(c.fire.fl||1);if(I>0.02)_cand.push([Math.hypot(q.x-fx,q.z-fz),q.x,q.z,q.y+1.8,16,I*1.3,FIRE_COL]);}  // a burning car (js/damage.js)
     _cand.sort((a,b)=>a[0]-b[0]);
     const slots=maxN-n,lampFar=_cand.length>slots?_cand[slots][0]:1e9;
-    for(let i=0;i<Math.min(slots,_cand.length);i++){const [d,x,z,y,reach,str]=_cand[i],k=on*str*clamp((lampFar-d)/18,0,1);if(k<=0)continue;
-      U.nlP.value[n].set(x,y,z,reach);U.nlD.value[n].set(0,-1,0,0.05);U.nlC.value[n].copy(LAMP_COL).multiplyScalar(1.7*k);n++;}
+    for(let i=0;i<Math.min(slots,_cand.length);i++){const [d,x,z,y,reach,str,col]=_cand[i],k=on*str*clamp((lampFar-d)/18,0,1);if(k<=0)continue;
+      U.nlP.value[n].set(x,y,z,reach);U.nlD.value[n].set(0,-1,0,0.05);U.nlC.value[n].copy(col||LAMP_COL).multiplyScalar(1.7*k);n++;}
     // halos: every lamp head, the traffic signals, and the head and tail lights of moving traffic (and yours)
     for(const ch of chunks.values()){
       for(let i=0;i<ch.lamps.length;i+=2)halo(ch.lamps[i],6.15,ch.lamps[i+1],5,0.72*on,0.58*on,0.36*on);
       const g=ch.glows;for(let i=0;i<g.length;i+=7)halo(g[i],g[i+1],g[i+2],g[i+3],g[i+4]*on,g[i+5]*on,g[i+6]*on);  // the airport's runway and taxiway lights
       for(const s of ch.signals){const st=sigLampState(s);if(st==='off')continue;const c=SIG_COL[st];
         halo(s.x+s.fx*0.1,s.walk?1.97:SIG_Y[st],s.z+s.fz*0.1,s.walk?0.9:1.5,c.r*0.45*on,c.g*0.45*on,c.b*0.45*on);}}
+    for(const c of FIRES){const q=c.obj.position,I=fireI(c)*(c.fire.fl||1)*on;if(I>0.02)halo(q.x,q.y+1.4,q.z,5,I*0.9,I*0.42,I*0.1);}  // (a burning car's glow)
     planeHalos(halo,on);
     _gl.length=0;
     for(const c of cars){const q=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),T=c.T;

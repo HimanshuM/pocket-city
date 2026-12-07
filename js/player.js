@@ -27,7 +27,7 @@ function carBoxPush(c){
     const dx=t.x-bx,dz=t.z-bz;pos.x+=dx;pos.z+=dz;tx+=dx;tz+=dz;}
   return [tx,tz];}
 function drive(dt,inp){
-  const c=player.car,T=c.T,th=inp.y,v0=c.v,hb=inp.jump;
+  const c=player.car,T=c.T,v0=c.v,hb=inp.jump,th=engineStep(c,dt,inp.y);  // (a stalled or dead engine gives no power: js/damage.js)
   // damage (js/damage.js): less top speed and pull, and a smashed front corner pulls the steering its way
   const dm=c.dmg||0,top=T.top*(1-0.45*dm),acc=T.accel*(1-0.4*dm),st=-inp.x-(Math.abs(c.v)>2?dmgPull(c):0);
   // each type accelerates at its own rate, fading out as it nears its own top speed
