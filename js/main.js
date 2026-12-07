@@ -4,7 +4,7 @@ const focus=()=>player.wheel?WHEEL_FOCUS:player.car?player.car.obj.position:play
 let saved=null;  // (a saved game, js/save.js: loaded during boot)
 window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,setFog,setStorm:on=>setRain(on,true),saveGame,ready:false,
   // jump somewhere on foot (for testing): goTo(x, z), portAmber() for the city across the sea, or airport()
-  goTo(x,z){if(player.taxi||player.plane||player.ship||player.car||player.inside||player.bus||player.train||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
+  goTo(x,z){if(player.board||player.taxi||player.plane||player.ship||player.car||player.inside||player.bus||player.train||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);},
   airport(){return this.goTo(AIR_X+150,AIR_Z);},
   castle(){return this.goTo(-550,CASTLE.gate);},  // outside Rivermeet Castle's gate (js/castle.js)
@@ -73,7 +73,7 @@ function loop(now){
   frame++;tickFps(raw);
   const inp=readInput();
   updateShips(dt);  // (before you: aboard, you move with your ship)
-  if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.car)drive(dt,inp);else if(player.fall)playerFallStep(dt,inp);else if(player.sit)sitStep(dt,inp);else walk(dt,inp);
+  if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.board)boardStep(dt);else if(player.car)drive(dt,inp);else if(player.fall)playerFallStep(dt,inp);else if(player.sit)sitStep(dt,inp);else walk(dt,inp);
   wrapPlayer();const F=focus();
   updateStreaming(F);updateSignals(dt);updateInterSched(dt);updateRideFast(dt);updateTraffic(dt,F);updateDamage(dt);updateTaxi(dt);updateTrains(F);updateMetro();updateGptGates(dt);updatePlanes();updateAirFolk(dt);updateCastleFolk(dt);updateFlightBoards();updateDepotBoards();updateDrivenBus(dt,F);updateBusSigns();updateWheels(dt,F);updatePeds(dt,F);updateReactions(dt);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateClouds(dt);updateSkyline(F);updateFarTerrain(F);updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);updatePlaneSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);shipLife(dt);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);

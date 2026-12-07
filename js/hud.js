@@ -68,7 +68,8 @@ function updateHud(){
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
   const bp=boardablePlane(),ci=nearCheckIn();
-  if(player.sit&&!player.ship){near=true;text=coarse?'Tap Car to stand up':'Press E to stand up';}  // (sitting on a bench: js/seats.js)
+  if(player.board){}  // (getting in or out: no hint meanwhile, js/carboard.js)
+  else if(player.sit&&!player.ship){near=true;text=coarse?'Tap Car to stand up':'Press E to stand up';}  // (sitting on a bench: js/seats.js)
   else if(player.plane){near=player.plane.q.ph==='gate';text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(bp){near=true;text=validFlight(bp.q)?(coarse?'Tap Car':'Press E')+' to board flight '+flightName(bp.q)+' to '+cityName(oth(bp.q.rt,bp.q.at)):bp.q?'You need a ticket for flight '+flightName(bp.q)+(bp.at==='PC'?' (check-in is downstairs)':' (the ticket desk is inside)'):'No plane at this gate right now';}
   else if(ci){near=true;text=checkInHint(ci,coarse?'Tap Car':'Press E');}

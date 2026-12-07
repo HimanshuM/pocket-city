@@ -79,7 +79,7 @@ function drive(dt,inp){
 }
 function interact(){
   if(!playing()||fading)return;const p=player;
-  if(p.fall)return;  // (down on the ground after falling off a bike: js/bikefall.js)
+  if(p.fall||p.board)return;  // (down on the ground after falling off a bike: js/bikefall.js; getting in or out: js/carboard.js)
   if(p.sit){standUp();return;}  // sitting on a bench (js/seats.js)
   if(p.plane){planeExit();return;}  // on a flight (js/flights.js)
   {const b=boardablePlane();if(b){if(validFlight(b.q))boardPlane(b.q);else noFlight(b);return;}}
@@ -102,6 +102,7 @@ function interact(){
   if(p.inside){if(nearExit())exitInterior();else if(nearLift())liftUp();else if(nearBed())sleep();return;}  // indoors, E leaves (at the door you came in by) or takes the lift
   if(p.deck){if(nearLift())liftDown();return;}
   if(!p.car){const d=nearDoor(p.x,p.z,1.4);if(d){enterInterior(d);return;}}
+  if(p.car&&canBoard(p.car)){boardOut();return;}  // (climbing out: js/carboard.js)
   if(p.car){const c=p.car,pos=c.obj.position,co=Math.cos(c.h),s=Math.sin(c.h);
     for(const side of [-1,1]){const t={x:pos.x+side*co*(c.T.hw+1.2),z:pos.z-side*s*(c.T.hw+1.2)};
       const blocked=gatherBoxes(t.x,t.z).some(b=>t.x>b[0]-0.4&&t.x<b[2]+0.4&&t.z>b[1]-0.4&&t.z<b[3]+0.4);
@@ -109,6 +110,7 @@ function interact(){
     c.v=c.vl=c.wy=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);if(c.T.bike)rideOff(c);else carDriveOff(c);c.src='free';freeCars.push(c);
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z,c.obj.position.y);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
   let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
-  if(!best){const st=nearSeat();if(st)sitDown(st);return;}carThud(0.12);if(best.bus)takeBus(best);  // (no car: a bench to sit on? js/seats.js) (a bus leaves its line: js/bus.js)
+  if(!best){const st=nearSeat();if(st)sitDown(st);return;}if(canBoard(best)){boardIn(best);return;}  // (no car: a bench to sit on? js/seats.js) (walking to the door and climbing in: js/carboard.js)
+  carThud(0.12);if(best.bus)takeBus(best);  // (a bus: instant; it leaves its line: js/bus.js)
   detach(best);best.knock=null;best.wreck=false;best.down=0;p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);else{carGeo(best.type,best.col,false,false,'e');carDriveOn(best);}  // (on a bike you're seen riding it: js/bikes.js; in a car, at the wheel: js/carparts.js)
 }
