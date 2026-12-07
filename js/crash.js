@@ -56,6 +56,7 @@ function crashPair(a,b){
   {const J=Math.hypot(Jx,Jz);if(!fa)carDent(a,px,pz,nx,nz,J*ia);if(!fb)carDent(b,px,pz,-nx,-nz,J*ib);}  // dents where they touched (js/damage.js)
   if(!fa)crashSetVel(a,vax+Jx*ia,vaz+Jz*ia,wa+k(rax,raz,Jx,Jz)*Ia);
   if(!fb)crashSetVel(b,vbx-Jx*ib,vbz-Jz*ib,wb-k(rbx,rbz,Jx,Jz)*Ib);
+  crashEvent(px,pz,-vn);  // (people nearby notice: js/reactions.js)
   return -vn;}
 // cars within reach of c at its own height (other levels: a bridge above, the road below)
 function crashNear(c){const o=c.obj.position,L=nearCars(o.x,o.z,10).filter(x=>x!==c&&Math.abs(x.obj.position.y-o.y)<2.5);
@@ -84,9 +85,9 @@ function updateKnocked(dt){
     pos.y=groundY(pos.x,pos.z,pos.y,true);
     K.t+=dt;const moving=Math.hypot(K.vx,K.vz)>0.9||Math.abs(K.w)>0.25;  // (a gentle nudge, say from your car still rolling against it, doesn't count)
    K.rest=moving?0:K.rest+dt;
-    if(K.rest>1.2||K.t>20){KNOCKED.delete(c);c.knock=null;c.v=0;if(c.src==='traffic')crashRecover(c);}}
+    if(K.rest>1.2||K.t>20){KNOCKED.delete(c);c.knock=null;c.v=0;if(c.src==='traffic'||c.wreck)driverAtRest(c);}}  // (the driver may get out: js/reactions.js)
   for(const c of traffic)if(c.honkLater!=null&&(c.honkLater-=dt)<=0){c.honkLater=null;carHorn(c.obj.position,c.T.pitch,true);}}
-// a traffic car at rest after a crash: back into its lane if it's in one (on a grid street, between the junctions,
+// a traffic car at rest after a crash (true if it got going again): back into its lane if it's in one (on a grid street, between the junctions,
 // within a few metres of the lane and facing within ~35° of its way), easing back straight; otherwise left in the road
 function crashRecover(c){const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h);
   const d=Math.abs(fx)>Math.abs(fz)?[Math.sign(fx),0]:[0,Math.sign(fz)],[dx,dz]=d;
@@ -94,7 +95,7 @@ function crashRecover(c){const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c
   if(dx){const nz=Math.round(p.z/CH),nx=dx>0?Math.floor(p.x/CH):Math.ceil(p.x/CH);node=[nx,nz];s=(p.x-nx*CH)*dx-6;lo=(nz*CH+dx*3-p.z)/dx;}
   else{const nx=Math.round(p.x/CH),nz=dz>0?Math.floor(p.z/CH):Math.ceil(p.z/CH);node=[nx,nz];s=(p.z-nz*CH)*dz-6;lo=(p.x-nx*CH+dz*3)/dz;}
   const off=wrapA(c.h-Math.atan2(-dx,-dz));
-  if(c.eng==='dead'){detach(c);c.src='free';c.wreck=true;freeCars.push(c);return;}c.eng=null;  // (a wrecked engine: left where it is)
+  if(c.eng==='dead'){detach(c);c.src='free';c.wreck=true;freeCars.push(c);return false;}c.eng=null;  // (a wrecked engine: left where it is)
   if(!c.link&&Math.abs(off)<0.6&&lo>-1.5&&lo<4&&s>2&&s<CH-12-20&&roadLand(node,d)&&roadOpen(node,d)){
-    Object.assign(c,{mode:'road',node,d,s,lo,loT:lo,lov:0,v:0,stuck:0,ignore:0,held:0,link:null,goJ:null,hOff:off});chooseNext(c);return;}
-  detach(c);c.src='free';c.wreck=true;freeCars.push(c);}  // (its driver stays in it: carLod)
+    Object.assign(c,{mode:'road',node,d,s,lo,loT:lo,lov:0,v:0,stuck:0,ignore:0,held:0,link:null,goJ:null,hOff:off,shook:0});chooseNext(c);return true;}
+  detach(c);c.src='free';c.wreck=true;freeCars.push(c);return false;}  // (its driver stays in it: carLod)

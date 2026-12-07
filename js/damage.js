@@ -43,7 +43,7 @@ function dmgRefresh(c){
   if(c.gs)for(const k in c.gs)c.gs[k]=dmgGeo(c,c.gs[k]);
   for(const g of c.dg.values())dmgApply(c,g);}
 // a dent where the car was hit: (px, pz) in the world, pushed in along (nx, nz) (into the car), dv its change of speed in m/s
-function carDent(c,px,pz,nx,nz,dv){if(c.T.bike||dv<1.5)return;
+function carDent(c,px,pz,nx,nz,dv){c.shook=Math.max(c.shook||0,dv);if(c.T.bike||dv<1.5)return;  // (shook: how hard the driver was jolted, js/reactions.js)
   const s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position,T=c.T,wx=px-q.x,wz=pz-q.z;
   const lx=clamp(wx*co-wz*s,-T.hw,T.hw),lz=clamp(wx*s+wz*co,-T.hl,T.hl),dx=nx*co-nz*s,dz=nx*s+nz*co,dl=Math.hypot(dx,dz)||1;
   const d=clamp(dv*0.028,0.03,0.32),r=clamp(0.45+dv*0.04,0.5,1.15),y=Math.min(0.62,(T.hy||0.75)*0.9);
@@ -66,7 +66,7 @@ function carDentWall(c,nx,nz,dv){const s=Math.sin(c.h),co=Math.cos(c.h),T=c.T,lx
   const t=Math.min(T.hw/Math.max(Math.abs(lx),1e-3),T.hl/Math.max(Math.abs(lz),1e-3)),ax=lx*t,az=lz*t,q=c.obj.position;
   carDent(c,q.x+ax*co+az*s,q.z-ax*s+az*co,nx,nz,dv);}
 // as new: back to the shared models (a traffic car recycled out of sight)
-function dmgRepair(c){c.eng=null;c.fire=null;c.burnt=false;c.burn=0;FIRES.delete(c);if(!c.dg)return;
+function dmgRepair(c){c.eng=null;c.drvOut=false;c.shook=0;c.fire=null;c.burnt=false;c.burn=0;FIRES.delete(c);if(!c.dg)return;
   for(const m of c.rig.children)if(m.geometry&&m.geometry.userData.dent)m.geometry=m.geometry.userData.src;
   if(c.gs)for(const k in c.gs)if(c.gs[k].userData.dent)c.gs[k]=c.gs[k].userData.src;
   for(const g of c.dg.values())g.dispose();c.dg=null;c.dents=null;c.dmg=0;c.lampOut=null;DAMAGED.delete(c);}
@@ -143,7 +143,7 @@ function engineText(c){return c.burnt?' · burnt out':c.fire?' · ON FIRE, get o
    bonnet, spreading over the car, for FIRE_T seconds (flames, thick black smoke, a flickering orange light at night,
    crackling), charring the car black (c.burn), then goes out: c.burnt, a smoking shell. */
 const FIRE_DV=7,FIRE_P=0.35,FIRE_T=32,FIRES=new Set();
-function igniteCar(c){if(c.T.bike)return;c.fire={t:0};c.eng='dead';FIRES.add(c);DAMAGED.add(c);
+function igniteCar(c){if(c.T.bike)return;c.fire={t:0};c.eng='dead';FIRES.add(c);DAMAGED.add(c);driverFlee(c);
   if(c===player.car)toast('Your car is on fire! Get out (E)');}
 // how strongly a car burns, 0..1: catching over 5 s, full until 22 s, dying down by FIRE_T
 const fireI=c=>{const t=c.fire?c.fire.t:0;return t<5?t/5:t<22?1:clamp((FIRE_T-t)/(FIRE_T-22),0,1);};

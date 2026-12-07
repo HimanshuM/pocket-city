@@ -291,7 +291,7 @@ function updateWheels(dt,F){
 // side of CAR_NEAR both, dissolving from one to the other (carFadeMat in js/carparts.js; the low-detail one is the
 // extra mesh c.lm). Only cars (not bikes or buses) and only while it's wearing one of them (a bus you ride swaps in
 // its inside: js/bus.js)
-function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],drv=c.src==='traffic'||c.wreck?'d':'e',gs=c.gs||(c.gs={});
+function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],drv=(c.src==='traffic'||c.wreck)&&!c.drvOut?'d':'e',gs=c.gs||(c.gs={});
   const get=k=>gs[k]||(gs[k]=dmgGeo(c,k==='n'?carGeo(c.type,c.col)[0]:k==='f'?carGeo(c.type,c.col,true)[0]:carGeo(c.type,c.col,false,false,k[1])[0]));  // (a dented car's own copies: js/damage.js)
   get('n');if(!Object.values(gs).includes(body.geometry))return;
   const band=Math.abs(d-CAR_NEAR)<CAR_FADE,tier=d<CAR_IN?2:d<CAR_NEAR||band?1:0,key=tier===2?'o'+drv:tier?'n':'f',g=get(key);

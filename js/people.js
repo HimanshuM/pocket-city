@@ -117,7 +117,7 @@ function spawnPed(p,F,init){
     else if(ch.shoreRow==='pa'){lk=R0()<0.5?'qedge':'qfront';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
     else{s=R0()*256;[lx,lz]=pathAt(s,blvdLoop(cx,cz));}
     if(!init&&Math.hypot(ox+lx-F.x,oz+lz-F.z)<30)continue;
-    Object.assign(p,{key:ch.key,ox,oz,R:ch.shoreRow?null:blvdLoop(cx,cz),s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0,tw:null});p.man.g.visible=true;return;}
+    Object.assign(p,{key:ch.key,ox,oz,R:ch.shoreRow?null:blvdLoop(cx,cz),s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0,tw:null,fw:null,fall:null,stare:null,react:null});p.man.g.visible=true;p.man.g.rotation.x=0;return;}  // (fw, fall, stare, react: reacting to crashes, js/reactions.js)
   p.ok=false;p.man.g.visible=false;}
 // a point on a person's path s metres along (pavement loop or shore line), and the sideways direction there
 const pPos=(p,s)=>p.ln!==null?[s,p.ln]:pathAt((s%256+256)%256,p.R);
@@ -178,6 +178,9 @@ function updatePeds(dt,F){
   for(const p of peds){
     if(!p.ok||!chunks.has(p.key)){spawnPed(p,F,false);if(!p.ok)continue;}
     const cur=p.man.g.position;
+    // knocked over by a car, or lying there, or getting up (js/reactions.js)
+    if(p.fall){fallStep(p,dt);continue;}
+    if(!p.tw&&!p.bus){const hit=pedHitter(p,dt);if(hit){knockDown(p,...hit);fallStep(p,dt);continue;}}
     if(pc){const q=pc.obj.position,dx=cur.x-q.x,dz=cur.z-q.z,d=Math.hypot(dx,dz),sp=Math.abs(pc.v);
       if(sp>4&&d<11)p.panic=2.5;
       if(d<2.7&&sp>0.8){const k=(2.7-d)/(d||1);p.offx+=dx*k;p.offz+=dz*k;if(p.hy===0)p.vy=5;p.panic=3;}
@@ -192,7 +195,13 @@ function updatePeds(dt,F){
     let x,z,h;p.busCool=(p.busCool||0)-dt;
     if(p.tw){const r=termPedStep(p,dt);if(!r)continue;[x,z,h,spd]=r;}  // walking through a cruise terminal (js/cruise.js)
     else if(p.bus){const r=busPedStep(p,dt);if(!r)continue;[x,z,h,spd]=r;}  // waiting for a bus, or getting on (js/bus.js)
+    else if(p.fw){const r=fwStep(p,dt);if(!r)continue;[x,z,h,spd]=r;}  // a scripted walk: a driver out of a crashed car (js/reactions.js)
     else if(p.cr){spd=crossStep(p,dt,spd,cars,others);x=p.cx;z=p.cz;h=p.ch;}
+    else{
+    // reacting to a crash or a fire (js/reactions.js): standing and staring, or walking along the loop toward it (or away)
+    if(p.stare){p.stare.t-=dt;if(p.stare.fire&&!p.stare.fire.fire)p.stare.t=Math.min(p.stare.t,0.5);if(p.stare.t<=0)p.stare=null;}
+    if(p.react&&!p.stare){const v=reactDir(p,dt);if(v!==null)spd=v;}
+    if(p.stare){const [lx,lz]=pPos(p,p.s),[ox,oz]=pOut(p,p.s);x=p.ox+lx+ox*p.lat;z=p.oz+lz+oz*p.lat;h=Math.atan2(-(p.stare.x-x),-(p.stare.z-z));spd=0;}
     else{
     const [l0x,l0z]=pPos(p,p.s),[l1x,l1z]=pPos(p,p.s+p.dir*0.6),tx=l1x-l0x,tz=l1z-l0z,[nx,nz]=pOut(p,p.s);
     const right=Math.sign(-tz*nx+tx*nz)||1;  // which way along the outward normal is "to my right"
@@ -214,13 +223,13 @@ function updatePeds(dt,F){
     x=p.ox+lx+ox*p.lat;z=p.oz+lz+oz*p.lat;h=Math.atan2(-(ax-lx),-(az-lz));
     // passing a corner of the pavement loop: sometimes cross the road there
     const k0=Math.floor(s0/64),k1=Math.floor(p.s/64);p.crCool-=dt;
-    if(p.ln===null&&k0!==k1&&p.crCool<=0&&R0()<0.4){startCross(p,p.dir>0?k1:k0,x,z);if(p.cr){x=p.cr.x0+p.cr.px*p.cr.w;z=p.cr.z0+p.cr.pz*p.cr.w;}}
-    if(!p.cr)maybeWaitForBus(p,x,z);  // passing a bus stop: sometimes wait there
-    }
+    if(p.ln===null&&k0!==k1&&p.crCool<=0&&!p.react&&R0()<0.4){startCross(p,p.dir>0?k1:k0,x,z);if(p.cr){x=p.cr.x0+p.cr.px*p.cr.w;z=p.cr.z0+p.cr.pz*p.cr.w;}}
+    if(!p.cr&&!p.react)maybeWaitForBus(p,x,z);  // passing a bus stop: sometimes wait there
+    }}
     const dec=Math.exp(-dt*1.5);p.offx*=dec;p.offz*=dec;p.vy-=20*dt;p.hy=Math.max(0,p.hy+p.vy*dt);if(p.hy===0)p.vy=0;
     x+=p.offx;z+=p.offz;
     p.man.g.position.set(x,(p.tw?p.tw.y:groundY(x,z))+p.hy,z);p.man.g.rotation.y=h;
-    animPerson(p.man,spd,dt);
+    animPerson(p.man,spd,dt);fwPose(p);  // (holding their head, arms up, pointing: js/reactions.js)
     if(Math.hypot(x-F.x,z-F.z)>190)p.ok=false;
   }
   drawPeds();
