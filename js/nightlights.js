@@ -5,7 +5,13 @@
 // down in a wide cone; headlights are narrower beams pointing ahead. Lights at the edge of the list fade out with
 // distance, so nothing pops on or off. In daytime the list is empty and the extra shader work stops.
 const NL=32,NL_CARS=10,NG=16,NL_SNAP=140;
-const nlU={nlP:{value:[]},nlD:{value:[]},nlC:{value:[]},nlN:{value:0},nlWet:{value:0},nlSky:{value:new THREE.Color()}};
+const nlU={nlP:{value:[]},nlD:{value:[]},nlC:{value:[]},nlN:{value:0},nlWet:{value:0},nlSky:{value:new THREE.Color()},nlCam:{value:new THREE.Vector3()}};
+// three.js r128 gives a shader the camera's position (cameraPosition) only for Phong, Standard and shader materials,
+// never for Lambert ones (the facades, props, people, cars, hills): it stayed (0, 0, 0), so anything worked out from
+// it (wet reflections, car-light glints, a car's sheen, window glass) looked from the middle of the world: a red
+// streak ran along the kerb beside your car toward it. So every patched material reads nlCam instead (the
+// fragment shader's #define), set from the camera before everything drawn (the reflection snapshot's six too)
+{const rr=renderer.render.bind(renderer);renderer.render=(s,c)=>{if(!c.parent)c.updateMatrixWorld();nlU.nlCam.value.setFromMatrixPosition(c.matrixWorld);return rr(s,c);};}
 for(let i=0;i<NL;i++){nlU.nlP.value.push(new THREE.Vector4());nlU.nlD.value.push(new THREE.Vector4());nlU.nlC.value.push(new THREE.Vector3());}
 // car lights seen in a wet road (glints): the head lights of cars facing you and the tail lights of cars going away,
 // as points whose reflection streaks toward you; only for the ground and pavements (o.glint), filled while it's wet
@@ -27,7 +33,9 @@ function addNightLights(mat,wet=0,o={}){
   vNlW=(modelMatrix*nlw).xyz;vNlN=normalize(mat3(modelMatrix)*nln);`);
     // nlP: position + range; nlD: direction + cone edge (cosine); nlC: colour x brightness
     // when wet, a shiny reflection of each light is added too (spec), so lamps and headlights streak on the road
-    sh.fragmentShader=`${wet?'#define NL_WET '+wet.toFixed(2):''}
+    sh.fragmentShader=`uniform vec3 nlCam;
+#define cameraPosition nlCam
+${wet?'#define NL_WET '+wet.toFixed(2):''}
 ${o.glint?'#define NL_GLINT\nuniform vec3 glP['+NG+'];uniform vec3 glC['+NG+'];uniform int glN;':''}
 ${o.refl?'#define NL_REFL\n'+REFL_GLSL:''}
 varying vec3 vNlW;varying vec3 vNlN;
@@ -59,16 +67,18 @@ vec3 nightLights(){
     // a wet road mirrors a light as a long streak running toward you: tight from side to side (compass direction
     // of the reflection vs. the view), loose up and down. Only flat, upward-facing ground reflects like this.
     vec3 R=reflect(-L,n);float az=pow(max(dot(normalize(R.xz+1e-4),normalize(V.xz+1e-4)),0.0),160.0);
-    nlSpec+=nlC[i]*sqrt(att)*cone*az*pow(max(dot(R,V),0.0),3.0)*smoothstep(0.7,0.95,n.y)
+    nlSpec+=nlC[i]*sqrt(att)*cone*az*pow(max(dot(R,V),0.0),3.0)*smoothstep(0.965,0.995,n.y)
       *(nlD[i].w>0.5?0.2:1.0);  // headlights (narrow cones) reflect softer than lamps (the lamps themselves streak too: glints)
     #endif
   }
   #if defined(NL_WET) && defined(NL_GLINT)
   // car lamps: low points, no beam to fall in; seen in the road as a streak (as tight across, as loose along)
+  // (only on truly flat ground: a tilted surface, a kerb's rounded edge, bends the reflection off sideways, and your
+  // own tail lights streaked along the kerb beside you)
   for(int i=0;i<${NG};i++){if(i>=glN)break;
     vec3 L=glP[i]-vNlW;float d=length(L);if(d>45.0)continue;L/=d;
     vec3 R=reflect(-L,n);float az=pow(max(dot(normalize(R.xz+1e-4),normalize(V.xz+1e-4)),0.0),1200.0);
-    nlSpec+=glC[i]*0.5*(1.0-d/45.0)*az*pow(max(dot(R,V),0.0),5.0)*smoothstep(0.7,0.95,n.y);}
+    nlSpec+=glC[i]*0.5*(1.0-d/45.0)*az*pow(max(dot(R,V),0.0),5.0)*smoothstep(0.965,0.995,n.y);}
   #endif
   return s;}
 #ifdef NL_REFL

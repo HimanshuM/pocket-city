@@ -175,7 +175,7 @@ function reflUpdate(){
   // (the shadow map was drawn for the main view; the scene's matrices were brought up to date last frame)
   const sm=renderer.shadowMap.autoUpdate,au=scene.autoUpdate;renderer.shadowMap.autoUpdate=false;scene.autoUpdate=false;
   const tgt=REFL.rt[2],i=REFL.face;tgt.texture.generateMipmaps=i===5;  // (the blurred copies: once, with the last picture)
-  renderer.setRenderTarget(tgt,i);renderer.render(scene,REFL.cam.children[i]);
+  const gn=glU.glN.value;glU.glN.value=0;renderer.setRenderTarget(tgt,i);renderer.render(scene,REFL.cam.children[i]);glU.glN.value=gn;  // (no car-light glints in the snapshot: seen from the hidden camera at your car, your own tail lights streaked forward, and the mirror carried that streak along with you)
   renderer.shadowMap.autoUpdate=sm;scene.autoUpdate=au;renderer.setRenderTarget(null);
   hid.forEach(g=>g.visible=true);
   if(++REFL.face<6){if(REFL.n>1)u.reflMix.value=REFL.face/6;return;}  // (until there are two, the older one was never drawn)
