@@ -21,7 +21,7 @@ function riderFall(x,z,vx,vz){const sp=Math.hypot(vx,vz);
 // off your bike (from the end of drive())
 function bikeThrowPlayer(c){const q=c.throwQ;c.throwQ=null;const pos=c.obj.position,[bvx,bvz]=crashVel(c);
   c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);rideOff(c);c.src='free';freeCars.push(c);
-  c.helm=false;c.v=c.vl=c.wy=0;player.car=null;crashSetVel(c,bvx,bvz,(R0()-0.5)*3);if(!c.down)c.down=(R0()<0.5?-1:1)*1.35;
+  c.helm=false;c.v=c.vl=c.wy=0;player.car=null;player.helmBike=c;const hm=player.man;_helmet.position.set(0,0,0);_helmet.rotation.set(0,0,0);hm.g.add(_helmet);crashSetVel(c,bvx,bvz,(R0()-0.5)*3);if(!c.down)c.down=(R0()<0.5?-1:1)*1.35;  // (you keep your helmet on as you tumble: js/carboard.js helmWorn)
   const f=riderFall(pos.x,pos.z,q.vx,q.vz);f.lie=1.4;f.you=true;player.fall=f;player.y=pos.y;
   const m=player.man;m.g.visible=true;m.g.rotation.order='YXZ';cam.shake=Math.max(cam.shake||0,0.8);crashEvent(pos.x,pos.z,9);}
 // you, while you're down
@@ -40,7 +40,7 @@ function riderThrown(c){const q=c.throwQ;c.throwQ=null;if(!(c.rider||c.src==='tr
     {wait:1.4,look:()=>[c.obj.position.x,c.obj.position.z],pose:'head'},{call:p=>{
       const there=c.src==='free'&&c.obj.parent&&c!==player.car&&!c.knock&&Math.hypot(c.obj.position.x-p.fw.x,c.obj.position.z-p.fw.z)<3;
       if(!there||c.npcB){fwRejoin(p);return;}
-      bikeToLane(c);c.down=0;c.obj.rotation.z=0;c.obj.position.y=groundY(c.obj.position.x,c.obj.position.z);
+      bikeToLane(c);c.down=0;  // (they pick it up: the 'lift' phase, js/carboard.js)
       npcBoard(p,c,false,()=>{freeCars.splice(freeCars.indexOf(c),1);c.src='traffic';traffic.push(c);c.drvOut=false;  // (getting back on: js/carboard.js)
         if(crashRecover(c)){c.rider=true;c.rig.children[0].geometry=carGeo(c.type,c.col,false,true)[0];c.obj.rotation.z=0;p.fw=null;p.ok=false;p.man.g.visible=false;}
         else{c.wreck=false;c.drvOut=true;c.obj.rotation.z=BIKE_STAND;fwRejoin(p);}});}}]);};}  // (it couldn't get back into its lane: left on its stand)

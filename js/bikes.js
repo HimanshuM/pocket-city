@@ -92,7 +92,7 @@ let _helmGeo=null,HELM=null;const HELM_MAX=64,_hm=new THREE.Matrix4();
 function helmGeo(){if(!_helmGeo){const B=new GB();ppHelmet(B,0xeef0f2);_helmGeo=B.build();_helmGeo.computeBoundingBox();}return _helmGeo;}
 const helmMid=()=>{const b=helmGeo().boundingBox;return [(b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2];};
 const helmSeat=T=>{const b=helmGeo().boundingBox;return [0,T.ride.hy-0.06+(b.max.y-b.min.y)/2,T.ride.hz+0.04];};
-const helmOn=c=>c.T.bike&&c.helm!==false&&!c.rider&&!c.down&&!c.knock&&c!==player.car;
+const helmOn=c=>c.T.bike&&c.helm!==false&&!c.rider&&!c.down&&!c.knock&&c!==player.car&&Math.abs(c.obj.rotation.z)<0.5;
 function helmPut(c){if(!HELM){HELM=new THREE.InstancedMesh(helmGeo(),propMat,HELM_MAX);HELM.castShadow=true;HELM.frustumCulled=false;HELM.count=0;HELM.n=0;scene.add(HELM);}
   if(HELM.n>=HELM_MAX)return;const [sx,sy,sz]=helmSeat(c.T),[mx,my,mz]=helmMid();c.rig.updateMatrix();
   HELM.setMatrixAt(HELM.n++,_hm.makeTranslation(sx-mx,sy-my,sz-mz).premultiply(c.rig.matrix).premultiply(c.obj.matrix));}
