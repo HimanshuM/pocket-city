@@ -116,19 +116,45 @@ function knockDown(p,c,vx,vz){const o=p.man.g.position,sp=Math.hypot(vx,vz),dx=o
   p.fall={t:0,x:o.x,z:o.z,vx:vx*0.55+dx/dl*2,vz:vz*0.55+dz/dl*2,vy:Math.min(4,1.5+sp*0.15),y:0,h:Math.atan2(dx,dz),ang:0,lie:2.2+R0()*2.3,fw:!!p.fw};
   p.cr=null;p.react=null;p.stare=null;p.man.g.rotation.order='YXZ';
   const d=Math.hypot(o.x-camera.position.x,o.z-camera.position.z);if(d<40)carThud(0.25*(1-d/40));}
-// falling, lying and getting up; at the end they glide back onto their path (or, mid-script, walk to the nearest one)
-function fallStep(p,dt){const f=p.fall,m=p.man;f.t+=dt;
+// a fall, moved and posed on person model m (a pedestrian's or yours); true once they're back on their feet.
+// f.x, f.z: where their feet are, f.y their height off the ground, f.gy the ground; f.dive: face down. f.roll: thrown
+// (off a bike, js/bikefall.js): f.x, f.z and f.hy are their hips instead, tumbling head over heels at f.rw (f.ra the
+// angle) until they land, bounce, settle on their back or front (f.tgt) and slide to a stop; f.lie later (from landing:
+// f.landed) they get up like anyone else. They don't go through walls.
+function fallMove(f,m,dt){f.t+=dt;if(f.gy===undefined)f.gy=groundY(f.x,f.z);
+  if(f.roll){f.vy-=20*dt;f.hy+=f.vy*dt;const air=f.hy>0.2;
+    if(!air){f.hy=0.2;if(f.vy<-4){f.vy*=-0.25;const d=Math.hypot(f.x-camera.position.x,f.z-camera.position.z);if(d<40)carThud(0.3*(1-d/40));if(f.you)cam.shake=Math.max(cam.shake||0,0.5);}else f.vy=0;
+      if(f.landed===undefined){f.landed=f.t;f.ra=wrapA(f.ra);f.tgt=Math.sin(f.ra)>=0?1.5:-1.5;}}
+    fallSlide(f,dt,air?0.3:2.2);
+    if(f.landed===undefined)f.ra+=f.rw*dt;else f.ra+=clamp(f.tgt-f.ra,-9*dt,9*dt);
+    if(f.landed===undefined)setPose(m,1.3,-1.8,1.5,1.4);  // (tucked, tumbling)
+    else setPose(m,0.2,-0.35,f.tgt>0?0.5:2.8,0.4);
+    const sr=Math.sin(f.ra),ox=-0.9*sr*Math.sin(f.h),oz=-0.9*sr*Math.cos(f.h);
+    m.g.rotation.set(f.ra,f.h,0);m.g.position.set(f.x+ox,f.gy+f.hy-0.9*Math.cos(f.ra),f.z+oz);
+    // still, and lain there long enough: on with getting up (from their feet's place, the usual way)
+    if(f.landed!==undefined&&!air&&f.t>f.landed+f.lie&&Math.hypot(f.vx,f.vz)<0.4&&Math.abs(f.tgt-f.ra)<0.05){
+      Object.assign(f,{roll:false,x:f.x+ox,z:f.z+oz,y:0,vy:0,vx:0,vz:0,dive:f.tgt<0,lie:f.t-0.4-1e-3});}
+    return false;}
   f.vy-=20*dt;f.y=Math.max(0,f.y+f.vy*dt);const air=f.y>0;if(!air)f.vy=0;
-  const fr=Math.exp(-(air?0.3:4)*dt);f.vx*=fr;f.vz*=fr;f.x+=f.vx*dt;f.z+=f.vz*dt;
+  fallSlide(f,dt,air?0.3:4);
   const up=f.t>0.4+f.lie,a=up?1.5*(1-clamp((f.t-0.4-f.lie)/1.3,0,1)):1.5*clamp(f.t/0.4,0,1);f.ang=a;
   const k=a/1.5;
   // (a dive: face down, arms out ahead; getting up from it, onto the knees first)
   if(f.dive)setPose(m,up?1.3*k:0.05,up?-1.7*k:-0.15,up?0.5*k:2.8,up?0.4:0.1);
   else setPose(m,up?1.4*k:0.2,up?-1.6*k:-0.35,up?0.6*k:0.5+0.3*Math.sin(f.t*2),0.4);  // (getting up: sitting up, then onto the feet)
-  m.g.rotation.set(f.dive?-a:a,f.h,0);m.g.position.set(f.x,groundY(f.x,f.z)+f.y+0.16*Math.sin(a),f.z);
-  if(up&&a<=0){m.g.rotation.x=0;p.fall=null;p.panic=4;
-    if(f.fw||!p.ok){fwStart(p,f.x,f.z,[]);fwRejoin(p,2.6);}
-    else if(!p.cr){const [lx,lz]=pPos(p,p.s),[ox,oz]=pOut(p,p.s);p.offx=f.x-(p.ox+lx+ox*p.lat);p.offz=f.z-(p.oz+lz+oz*p.lat);}}}
+  m.g.rotation.set(f.dive?-a:a,f.h,0);m.g.position.set(f.x,f.gy+f.y+0.16*Math.sin(a),f.z);
+  if(up&&a<=0){m.g.rotation.x=0;return true;}
+  return false;}
+// sliding along the ground (friction fr), the ground followed, bouncing off walls
+function fallSlide(f,dt,fr){const e=Math.exp(-fr*dt);f.vx*=e;f.vz*=e;const bx=f.x+f.vx*dt,bz=f.z+f.vz*dt,t={x:bx,z:bz};
+  pushBoxes(t,0.35,gatherBoxes(bx,bz),f.gy);
+  if(t.x!==bx||t.z!==bz){const nx=t.x-bx,nz=t.z-bz,n=Math.hypot(nx,nz),vn=(f.vx*nx+f.vz*nz)/n;if(vn<0){f.vx-=1.4*vn*nx/n;f.vz-=1.4*vn*nz/n;}}
+  f.x=t.x;f.z=t.z;f.gy=groundY(f.x,f.z,f.gy+0.4);}
+// a pedestrian's fall; at the end they glide back onto their path (or, mid-script, walk to the nearest one; or what f.after says)
+function fallStep(p,dt){const f=p.fall;if(!fallMove(f,p.man,dt))return;p.fall=null;p.panic=4;
+  if(f.after){f.after(p,f);return;}
+  if(f.fw||!p.ok){fwStart(p,f.x,f.z,[]);fwRejoin(p,2.6);}
+  else if(!p.cr){const [lx,lz]=pPos(p,p.s),[ox,oz]=pOut(p,p.s);p.offx=f.x-(p.ox+lx+ox*p.lat);p.offz=f.z-(p.oz+lz+oz*p.lat);}}
 
 /* diving clear: a car coming fast at someone (yours, or one sliding after a crash) gives them a moment to react. If it
    will pass within reach in DIVE_T seconds (not less than DIVE_MIN: too late) most of them (DIVE_P) leap sideways
@@ -158,7 +184,8 @@ function lookScenes(){LOOK.length=0;const now=performance.now()/1000;
   for(const c of FIRES)LOOK.push([c.obj.position.x,c.obj.position.z,0.3]);
   for(const c of KNOCKED)LOOK.push([c.obj.position.x,c.obj.position.z,0.5]);
   for(const c of freeCars)if((c.dmg||0)>0.3||c.drvOut)LOOK.push([c.obj.position.x,c.obj.position.z,(c.dmg||0)>0.8?0.45:0.6]);
-  for(const p of peds)if(p.fall)LOOK.push([p.fall.x,p.fall.z,0.4]);}
+  for(const p of peds)if(p.fall)LOOK.push([p.fall.x,p.fall.z,0.4]);
+  if(player.fall)LOOK.push([player.fall.x,player.fall.z,0.4]);}
 function lookSlow(c,cr){if(!LOOK.length)return cr;const q=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h);let f=1;
   for(const [x,z,k] of LOOK){const dx=x-q.x,dz=z-q.z;if(Math.abs(dx)>40||Math.abs(dz)>40)continue;
     const along=dx*fx+dz*fz,lat=Math.abs(dx*fz-dz*fx);if(along<-6||along>35||lat>16||along*along+lat*lat<4)continue;  // (behind it, too far, or the car itself)

@@ -61,7 +61,7 @@ function drive(dt,inp){
   // (on a hill, js/terrain.js: the drop of the slope itself doesn't count, so the car follows it without hopping or
   // bobbing, and the car tilts with the ground and runs faster downhill)
   const g=groundY(pos.x,pos.z,pos.y,true),hh=terH(pos.x,pos.z),tdy=c.th===undefined?0:hh-c.th;c.th=hh;c.vy=c.vy||0;
-  if(pos.y>g+0.08-Math.min(0,tdy)||c.vy<0){c.vy-=20*dt;pos.y+=c.vy*dt;if(pos.y<=g){if(c.vy<-4){carThud(Math.min(1,-c.vy/14));c.svy+=c.vy*0.3;}pos.y=g;c.vy=0;}}
+  if(pos.y>g+0.08-Math.min(0,tdy)||c.vy<0){c.vy-=20*dt;pos.y+=c.vy*dt;if(pos.y<=g){if(c.vy<-4){carThud(Math.min(1,-c.vy/14));c.svy+=c.vy*0.3;}if(T.bike&&c.vy<-9&&!c.throwQ)c.throwQ={vx:-Math.sin(c.h)*c.v,vz:-Math.cos(c.h)*c.v};pos.y=g;c.vy=0;}}
   else{c.sy-=g-pos.y-tdy;pos.y=g;}
   {const T=c.T,fx=-Math.sin(c.h),fz=-Math.cos(c.h),hl=T.hl*0.8,hw=T.hw*0.9;
     const tp=Math.atan2(terH(pos.x+fx*hl,pos.z+fz*hl)-terH(pos.x-fx*hl,pos.z-fz*hl),2*hl),tr=Math.atan2(terH(pos.x-fz*hw,pos.z+fx*hw)-terH(pos.x+fz*hw,pos.z-fx*hw),2*hw),e=1-Math.exp(-dt*10);
@@ -75,9 +75,11 @@ function drive(dt,inp){
   c.rig.position.y=c.sy;c.rig.rotation.x=c.pa;
   c.rig.rotation.z+=((c.T.bike?0:clamp(turn*c.v*0.01,-0.07,0.07))-c.rig.rotation.z)*(1-Math.exp(-dt*6));
   player.x=pos.x;player.z=pos.z;player.y=pos.y;
+  if(c.throwQ)bikeThrowPlayer(c);  // thrown off your bike (js/bikefall.js)
 }
 function interact(){
   if(!playing()||fading)return;const p=player;
+  if(p.fall)return;  // (down on the ground after falling off a bike: js/bikefall.js)
   if(p.sit){standUp();return;}  // sitting on a bench (js/seats.js)
   if(p.plane){planeExit();return;}  // on a flight (js/flights.js)
   {const b=boardablePlane();if(b){if(validFlight(b.q))boardPlane(b.q);else noFlight(b);return;}}
@@ -108,5 +110,5 @@ function interact(){
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z,c.obj.position.y);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
   let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
   if(!best){const st=nearSeat();if(st)sitDown(st);return;}carThud(0.12);if(best.bus)takeBus(best);  // (no car: a bench to sit on? js/seats.js) (a bus leaves its line: js/bus.js)
-  detach(best);best.knock=null;best.wreck=false;p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);else{carGeo(best.type,best.col,false,false,'e');carDriveOn(best);}  // (on a bike you're seen riding it: js/bikes.js; in a car, at the wheel: js/carparts.js)
+  detach(best);best.knock=null;best.wreck=false;best.down=0;p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);else{carGeo(best.type,best.col,false,false,'e');carDriveOn(best);}  // (on a bike you're seen riding it: js/bikes.js; in a car, at the wheel: js/carparts.js)
 }

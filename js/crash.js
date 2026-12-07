@@ -75,14 +75,14 @@ function updateKnocked(dt){
     const pos=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h),fx=-s,fz=-co,rx=-fz,rz=fx;
     // tyres: rolling forward they barely slow it (the driver brakes: 5 m/s²), sideways they scrub hard (8 m/s²)
     let vf=K.vx*fx+K.vz*fz,vs=K.vx*rx+K.vz*rz;const dec=(a,v)=>Math.sign(a)*Math.max(0,Math.abs(a)-v*dt);
-    vf=dec(vf,c.T.bike?3:5);vs=dec(vs,8);K.w=dec(K.w,2.5)*Math.exp(-1.2*dt);
+    vf=dec(vf,c.down?6:c.T.bike?3:5);vs=dec(vs,8);K.w=dec(K.w,2.5)*Math.exp(-1.2*dt);  // (c.down: a bike on its side scrapes along, js/bikefall.js)
     K.vx=fx*vf+rx*vs;K.vz=fz*vf+rz*vs;
     pos.x+=K.vx*dt;pos.z+=K.vz*dt;c.h+=K.w*dt;c.obj.rotation.y=c.h;c.v=vf;
     // walls and posts: bounce off a little
     const [hx,hz]=carBoxPush(c);if(hx||hz){const n=Math.hypot(hx,hz),nx=hx/n,nz=hz/n,vn=K.vx*nx+K.vz*nz;if(vn<0){K.vx-=nx*vn*1.3;K.vz-=nz*vn*1.3;K.w*=0.6;if(vn<-2)carDentWall(c,nx,nz,-vn*1.3);}}
     // into other cars: a chain reaction
     for(const o of crashNear(c))if(o!==player.car){const h=crashPair(c,o);if(h>2){const d=Math.hypot(pos.x-camera.position.x,pos.z-camera.position.z);if(d<60)carThud(clamp(h/14,0.05,1)*(1-d/60));}}
-    pos.y=groundY(pos.x,pos.z,pos.y,true);
+    pos.y=groundY(pos.x,pos.z,pos.y,true);if(c.T.bike)bikeSlide(c,dt);
     K.t+=dt;const moving=Math.hypot(K.vx,K.vz)>0.9||Math.abs(K.w)>0.25;  // (a gentle nudge, say from your car still rolling against it, doesn't count)
    K.rest=moving?0:K.rest+dt;
     if(K.rest>1.2||K.t>20){KNOCKED.delete(c);c.knock=null;c.v=0;if(c.src==='traffic'||c.wreck)driverAtRest(c);}}  // (the driver may get out: js/reactions.js)

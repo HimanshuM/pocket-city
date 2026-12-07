@@ -43,7 +43,7 @@ function dmgRefresh(c){
   if(c.gs)for(const k in c.gs)c.gs[k]=dmgGeo(c,c.gs[k]);
   for(const g of c.dg.values())dmgApply(c,g);}
 // a dent where the car was hit: (px, pz) in the world, pushed in along (nx, nz) (into the car), dv its change of speed in m/s
-function carDent(c,px,pz,nx,nz,dv){c.shook=Math.max(c.shook||0,dv);if(c.T.bike||dv<1.5)return;  // (shook: how hard the driver was jolted, js/reactions.js)
+function carDent(c,px,pz,nx,nz,dv){c.shook=Math.max(c.shook||0,dv);if(c.T.bike){bikeHit(c,dv,nx,nz);return;}if(dv<1.5)return;  // (a bike throws its rider: js/bikefall.js) (shook: how hard the driver was jolted, js/reactions.js)
   const s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position,T=c.T,wx=px-q.x,wz=pz-q.z;
   const lx=clamp(wx*co-wz*s,-T.hw,T.hw),lz=clamp(wx*s+wz*co,-T.hl,T.hl),dx=nx*co-nz*s,dz=nx*s+nz*co,dl=Math.hypot(dx,dz)||1;
   const d=clamp(dv*0.028,0.03,0.32),r=clamp(0.45+dv*0.04,0.5,1.15),y=Math.min(0.62,(T.hy||0.75)*0.9);
