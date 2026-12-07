@@ -51,7 +51,8 @@ function carGlass(B,col,g){const {zf,zr,rf,rr,yr,wr}=g,pc=g.pillar??g.roof??col,
   // the roof: a slab a little bigger than the glass's top, its top edges bevelled
   if(g.roofSlab!==false){const o=0.035,i=0.07,y0=yr-0.03,y1=yr+0.055,zm=(rf+rr)/2;
     const b=[[-wr-o,y0,rf-o],[wr+o,y0,rf-o],[wr+o,y0,rr+o],[-wr-o,y0,rr+o]],t=[[-wr+i,y1,rf+i*1.4],[wr-i,y1,rf+i*1.4],[wr-i,y1,rr-i*1.4],[-wr+i,y1,rr-i*1.4]];
-    facet(B,t,rc,[0,1,0]);for(let k=0;k<4;k++){const m=(k+1)%4,cx=(b[k][0]+b[m][0])/2,cz=(b[k][2]+b[m][2])/2-zm;facet(B,[b[k],b[m],t[m],t[k]],rc,v3.norm([cx,0.5,cz]));}}
+    facet(B,t,rc,[0,1,0]);for(let k=0;k<4;k++){const m=(k+1)%4,cx=(b[k][0]+b[m][0])/2,cz=(b[k][2]+b[m][2])/2-zm;facet(B,[b[k],b[m],t[m],t[k]],rc,v3.norm([cx,0.5,cz]));}
+    facet(B,b,rc,[0,-1,0]);}  // its underside too: shadows are drawn from the faces turned away from the sun, so without it only the pillars cast one
   if(B.lo)return;
   // the pillars, flat panels lying on the glass so they end exactly at the belt and under the roof: A and C fold round
   // the corner where two panes meet (a strip on each pane, the fold pushed out a little so it catches the light), B
