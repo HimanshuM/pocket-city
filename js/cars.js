@@ -53,7 +53,7 @@ function carGlass(B,col,g){const {zf,zr,rf,rr,yr,wr}=g,pc=g.pillar??g.roof??col,
     const b=[[-wr-o,y0,rf-o],[wr+o,y0,rf-o],[wr+o,y0,rr+o],[-wr-o,y0,rr+o]],t=[[-wr+i,y1,rf+i*1.4],[wr-i,y1,rf+i*1.4],[wr-i,y1,rr-i*1.4],[-wr+i,y1,rr-i*1.4]];
     facet(B,t,rc,[0,1,0]);for(let k=0;k<4;k++){const m=(k+1)%4,cx=(b[k][0]+b[m][0])/2,cz=(b[k][2]+b[m][2])/2-zm;facet(B,[b[k],b[m],t[m],t[k]],rc,v3.norm([cx,0.5,cz]));}
     facet(B,b,rc,[0,-1,0]);}  // its underside too: shadows are drawn from the faces turned away from the sun, so without it only the pillars cast one
-  if(B.lo)return;
+  // (the low-detail model keeps the pillars, so the glass doesn't turn into one dark band when a car swaps to it: carLod)
   // the pillars, flat panels lying on the glass so they end exactly at the belt and under the roof: A and C fold round
   // the corner where two panes meet (a strip on each pane, the fold pushed out a little so it catches the light), B
   // and D are strips up the side windows with a soft ridge down their middle. Points on a pane by its own measures:
@@ -71,11 +71,12 @@ function carGlass(B,col,g){const {zf,zr,rf,rr,yr,wr}=g,pc=g.pillar??g.roof??col,
     for(const z of [g.bz,g.dz])if(z!=null){const z1=z+(rf+(rr-rf)*(z-zf)/(zr-zf)-z)*0.25,zm=t=>z+(z1-z)*t,h=0.05;
       for(const e of [-1,1])facet(B,[SD(sx,zm(0)+e*h,0),SD(sx,zm(0),0,0.016),SD(sx,zm(1),1,0.016),SD(sx,zm(1)+e*h,1)],pc,sn);}
     // the black rubber along the bottom of the side windows
-    const tr=0.04/(yr-yb);facet(B,[SD(sx,zf,0,0.006),SD(sx,zr,0,0.006),SD(sx,zc(tr),tr,0.006),SD(sx,za(tr),tr,0.006)],TRIM,sn);
+    const tr=0.04/(yr-yb);if(!B.lo)facet(B,[SD(sx,zf,0,0.006),SD(sx,zr,0,0.006),SD(sx,zc(tr),tr,0.006),SD(sx,za(tr),tr,0.006)],TRIM,sn);
     // a saloon's C pillar: bodywork filling the back of the side glass (g.sail: [z on the belt where it starts, how far
     // in front of the roof's back edge its top is]), the window's rubber along its front edge
     if(g.sail){const [cz,ct]=g.sail;facet(B,[SD(sx,cz,0,0.008),SD(sx,zr,0,0.008),SD(sx,rr,1,0.008),SD(sx,rr-ct,1,0.008)],pc,sn);
       facet(B,[SD(sx,cz-0.035,0,0.01),SD(sx,cz,0,0.01),SD(sx,rr-ct,1,0.01),SD(sx,rr-ct-0.035,1,0.01)],TRIM,sn);}}
+  if(B.lo)return;
   // wipers resting at the bottom of the windscreen
   const ws=(a,t)=>v3.add(v3.add(v3.add(F(-1),v3.sub(F(1),F(-1)),a),v3.sub(v3.add(TF(-1),v3.sub(TF(1),TF(-1)),a),v3.add(F(-1),v3.sub(F(1),F(-1)),a)),t),nW,0.012);
   for(const a of [0.08,0.52])carBar(B,ws(a,0.05),ws(a+0.38,0.16),nW,0.022,0.02,TRIM);}
@@ -275,7 +276,7 @@ function layTyreMarks(c,sliding){
 }
 function updateWheels(dt,F){
   let n=0,m=0;const cp=camera.position;
-  const add=c=>{const o=c.obj,d2=(o.position.x-cp.x)**2+(o.position.z-cp.z)**2;carLod(c,d2<CAR_IN*CAR_IN?2:d2<CAR_NEAR*CAR_NEAR?1:0);
+  const add=c=>{const o=c.obj,d2=(o.position.x-cp.x)**2+(o.position.z-cp.z)**2;carLod(c,Math.sqrt(d2));
     if(n+m>WMAX-4||Math.abs(o.position.x-F.x)>170||Math.abs(o.position.z-F.z)>170)return;  // far cars are hidden by fog anyway
     updateCarLamps(c,dt);if(d2<CSHADOW_SEE*CSHADOW_SEE)carShadowAdd(c);const T=c.T,k=T.wr/WHEEL_R,near=d2<WHEEL_NEAR*WHEEL_NEAR,W=near?wheels:wheelsLo;c.spin=(c.spin-c.v*dt/T.wr)%(Math.PI*2);o.updateMatrix();_ws.set(T.ww||1,k,k);
     const put=()=>W.setMatrixAt(near?n++:m++,_wm.compose(_wp,_wq,_ws).premultiply(o.matrix));
@@ -285,15 +286,21 @@ function updateWheels(dt,F){
   for(const ch of chunks.values())ch.parked.forEach(add);
   wheels.count=n;wheelsLo.count=m;carShadowDone();wheels.instanceMatrix.needsUpdate=true;wheelsLo.instanceMatrix.needsUpdate=true;
 }
-// a car's body: tier 2 (within CAR_IN) the open model, its cabin seen through glass of its own (traffic with a driver),
-// 1 the detailed model, 0 the low-detail one; only cars (not bikes or buses) and only while it's wearing one of them
-// (a bus you ride swaps in its inside: js/bus.js)
-function carLod(c,tier){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],drv=c.src==='traffic'?'d':'e',gs=c.gs||(c.gs={});
+// a car's body by its distance d from the camera: within CAR_IN the open model, its cabin seen through glass of its
+// own (traffic with a driver), then the detailed model, beyond CAR_NEAR the low-detail one; within CAR_FADE either
+// side of CAR_NEAR both, dissolving from one to the other (carFadeMat in js/carparts.js; the low-detail one is the
+// extra mesh c.lm). Only cars (not bikes or buses) and only while it's wearing one of them (a bus you ride swaps in
+// its inside: js/bus.js)
+function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],drv=c.src==='traffic'?'d':'e',gs=c.gs||(c.gs={});
   const get=k=>gs[k]||(gs[k]=k==='n'?carGeo(c.type,c.col)[0]:k==='f'?carGeo(c.type,c.col,true)[0]:carGeo(c.type,c.col,false,false,k[1])[0]);
-  get('n');const key=tier===2?'o'+drv:tier?'n':'f',g=get(key);
-  if(body.geometry!==g&&Object.values(gs).includes(body.geometry)){body.geometry=g;
+  get('n');if(!Object.values(gs).includes(body.geometry))return;
+  const band=Math.abs(d-CAR_NEAR)<CAR_FADE,tier=d<CAR_IN?2:d<CAR_NEAR||band?1:0,key=tier===2?'o'+drv:tier?'n':'f',g=get(key);
+  if(body.geometry!==g){body.geometry=g;
     if(tier===2){const gl=carGeo(c.type,c.col,false,false,drv)[2];if(!c.gm){c.gm=new THREE.Mesh(gl,carGlassMat());c.gm.renderOrder=2;c.rig.add(c.gm);}else c.gm.geometry=gl;}
-    if(c.gm)c.gm.visible=tier===2;}}
+    if(c.gm)c.gm.visible=tier===2;}
+  const mat=band?carFadeMat(false):carMat;if(body.material!==mat)body.material=mat;
+  if(band&&!c.lm){c.lm=new THREE.Mesh(get('f'),carFadeMat(true));c.lm.receiveShadow=true;c.rig.add(c.lm);}
+  if(c.lm)c.lm.visible=band;}
 function placeCar(c,x,z,h){c.obj.position.set(x,groundY(x,z),z);c.h=h;c.obj.rotation.y=h;if(c.T.bike)c.obj.rotation.z=BIKE_STAND;}  // (a bike leans on its stand)
 function disposeCar(c){scene.remove(c.obj);c.rig.children.forEach(m=>{if(!m.geometry.userData.shared)m.geometry.dispose();if(m.material!==carLightMat&&m.material.userData.lu)m.material.dispose();});}  // (the shared models stay: carGeo; a car's own lamp material goes: updateCarLamps)
 function detach(c){

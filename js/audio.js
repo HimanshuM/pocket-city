@@ -63,6 +63,11 @@ function carThud(s){
 
 /* horns: a twin-tone horn (two soft tones a major third apart, G4 + B4) through a gentle low-pass filter, so it
    stays easy on earphones. pitch scales it per car type (vans lower, hatchbacks and sports cars higher). */
+// the indicator's tick (on) and tock (off): a short high click through a band-pass, like a relay behind the dashboard
+function indTick(on){if(!actx||muted)return;const t=actx.currentTime,src=actx.createBufferSource(),bp=actx.createBiquadFilter(),g=actx.createGain();
+  src.buffer=noiseBuf;bp.type='bandpass';bp.frequency.value=on?3200:2400;bp.Q.value=4;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.22,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+0.03);
+  src.connect(bp);bp.connect(g);g.connect(master);src.start(t,Math.random()*0.5);src.stop(t+0.04);}
 let hornWave=null,myHorn=null,hornOn=false;  // hornOn: you're honking (people react to it)
 function hornVoice(pitch){
   if(!hornWave){const h=new Float32Array([0,1,0.5,0.32,0.22,0.14,0.09,0.05]);hornWave=actx.createPeriodicWave(h,new Float32Array(h.length));}

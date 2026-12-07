@@ -6,6 +6,7 @@ addEventListener('keydown',e=>{if(PREVENT.has(e.code))e.preventDefault();keys[e.
   if(ticketKey(e)){keys[e.code]=false;return;}  // (the flight ticket menu is open: js/flights.js)
   if(taxiKey(e)){keys[e.code]=false;return;}  // (picking a taxi ride on the big map: js/taxi.js)
   if(e.code==='KeyC')hailTaxi();
+  if(player.car&&playing()&&!e.repeat&&(e.code==='KeyZ'||e.code==='KeyX'||e.code==='KeyB'))setIndicator(player.car,e.code==='KeyZ'?-1:e.code==='KeyX'?1:2);  // indicators (js/carparts.js)
   if(e.code==='KeyF')interSkip();  // (on an intercity coach: skip to the next stop, js/intercity.js)
   if(e.code==='KeyE')interact();if(e.code==='KeyG'&&playing())cyclePreset();if(e.code==='KeyO'&&started)showSettings($('settings').classList.contains('hidden'));if(e.code==='KeyH'&&started)showIntro(!playing());if(e.code==='KeyM')setMuted(!muted);if(e.code==='KeyN'&&started&&$('intro').classList.contains('hidden'))showBigMap(!BM.open);if(e.code==='Escape'&&BM.open)showBigMap(false);if(e.code==='KeyV'&&playing()){if(player.train)toggleTrainView();else if(player.ship)toggleShipView();else if(player.plane)togglePlaneView();else if(player.bus)toggleBusView();else if(player.wheel)toggleWheelView();}if(e.code==='KeyR'&&playing())setRain(rainTarget===0);initAudio();});
 addEventListener('keyup',e=>{keys[e.code]=false;});

@@ -184,7 +184,12 @@ lampPatch(carLightMat);
 function updateCarLamps(c,dt){if(c.T.bike)return;
   const a=(c.v-(c.pv??c.v))/Math.max(dt,1e-3);c.pv=c.v;c.acc=(c.acc||0)+(a-(c.acc||0))*(1-Math.exp(-dt*5));
   let b=0,r=0,il=0,ir=0;
-  if(c===player.car){b=c.brk?1:0;r=c.rev?1:0;}
+  if(c===player.car){b=c.brk?1:0;r=c.rev?1:0;
+    if(c.ind){const on=(performance.now()/1000-c.indT)%0.76<0.4;if(on!==!!c.indOn){c.indOn=on;indTick(on);}
+      if(on){if(c.ind!==1)il=1;if(c.ind!==-1)ir=1;}
+      // a turn signal cancels itself like a real one: once the car has turned that way and the wheel comes back straight
+      if(c.ind!==2){c.indA+=Math.atan2(Math.sin(c.h-c.indH),Math.cos(c.h-c.indH));c.indH=c.h;
+        if(-c.ind*c.indA>0.8)c.indDone=true;if(c.indDone&&Math.abs(c.wsteer)<0.06)setIndicator(c,0);}}}
   else if(c.src==='traffic'&&!c.sched){b=c.v<0.4||c.acc<-1.3?1:0;
     // indicators: the last 35 m before a junction where it turns, and through the turn; on a highway before an exit
     let turn=0;const d=c.d,nd=c.nd;
@@ -194,6 +199,10 @@ function updateCarLamps(c,dt){if(c.T.bike)return;
   const m=c.rig.children[1];if(!m)return;
   if(m.material===carLightMat){if(!(b||r||il||ir))return;m.material=carLightMat.clone();lampPatch(m.material);}
   const u=m.material.userData.lu;m.material.color.copy(carLightMat.color);u.lB.value=b;u.lR.value=r;u.lL.value=il;u.lRt.value=ir;}
+
+// your car's indicators (Z left, X right, B hazard lights: js/input.js): ind -1 left, 1 right, 2 both, 0 off; the
+// same key again turns them off
+function setIndicator(c,k){if(!c||c.T.bike)return;c.ind=c.ind===k?0:k;c.indT=performance.now()/1000;c.indOn=false;c.indA=0;c.indH=c.h;c.indDone=false;}
 
 /* the cabin, seen through the glass of a car near you (carGeo's open model; carLod picks it within CAR_IN): a dark
    tray along the top of the body, the front seats, a rear bench on cars with rear doors (a B pillar), the dashboard,
@@ -252,6 +261,20 @@ const CAR_TINT=0.35;
 function carGlassMat(){if(!_carGlassMat){_carGlassMat=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:false});
   _carGlassMat.onBeforeCompile=(sh,r)=>{sh.defines=Object.assign(sh.defines||{},{CAR_SEE:''});carMat.onBeforeCompile(sh,r);};
   const key=carMat.customProgramCacheKey?carMat.customProgramCacheKey():'';_carGlassMat.customProgramCacheKey=()=>key+'see';}return _carGlassMat;}
+// the swap between a car's detailed and low-detail model (carLod) is a dissolve, not a pop: within CAR_FADE of
+// CAR_NEAR a car wears both, the detailed one on carFadeMat(false), which leaves out more and more of its pixels
+// the further the car is, and the low-detail one on carFadeMat(true), which draws exactly the pixels the other leaves
+// out (the same fixed screen pattern, the other side of the same threshold), so together they always cover the car
+// once. The distance is the car's own (its middle), so the whole car dissolves evenly.
+const CAR_FADE=9,_carFade=[null,null];
+function carFadeMat(far){const i=far?1:0;if(!_carFade[i]){const m=_carFade[i]=new THREE.MeshLambertMaterial({vertexColors:true});
+  m.onBeforeCompile=(sh,r)=>{carMat.onBeforeCompile(sh,r);
+    sh.vertexShader=sh.vertexShader.replace('void main() {','varying vec3 vCarO;\nvoid main() {\n  vCarO=(modelMatrix*vec4(0.0,0.0,0.0,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {',`varying vec3 vCarO;
+void main() {
+  float cfD=smoothstep(${(CAR_NEAR-CAR_FADE).toFixed(1)},${(CAR_NEAR+CAR_FADE).toFixed(1)},distance(vCarO.xz,nlCam.xz)),cfN=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
+  if(${far?'cfD<=cfN':'cfD>cfN'})discard;`);};
+  const key=carMat.customProgramCacheKey?carMat.customProgramCacheKey():'';m.customProgramCacheKey=()=>key+(far?'fadeF':'fadeN');}return _carFade[i];}
 
 /* a soft dark shadow on the ground under every car near the camera (as GTA 3 had), so cars sit on the road instead of
    floating, whatever the shadow setting: one picture (a rounded rectangle fading out at its edges) on one instanced

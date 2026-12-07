@@ -54,6 +54,13 @@ The big plan for the world (four islands, many cities, the world wrapping round)
 - [ ] **Helicopter:** fly over the city and land on the office roofs.
 - [ ] **Car radio:** a few made-up stations with music generated in the browser.
 
+## Driving and cars
+- [ ] **Real crash physics between cars:** today a car you hit is like an immovable wall, and you stop dead whatever
+      the angle. Instead: both cars get pushed (by their weight and speed), a glancing hit scrapes along and keeps
+      going, a hit off the car's middle spins it, and traffic you hit stops, shunts or swerves. Do this before damage.
+- [ ] **Damage to your car** (after the crash physics): dents where you hit, a bumper hanging loose and falling off,
+      the bonnet popping up, broken lamps, engine smoke, slower when badly hurt; repaired when you sleep or at a garage.
+
 ## Smaller polish
 - [ ] Petrol stations, multi-storey car parks, road tunnels.
 - [ ] More weather: fog, thunderstorms, maybe snow.
