@@ -40,7 +40,7 @@ for(const m of [terFarMat,mtnFarMat]){Object.assign(m.uniforms,CLD_U);
   vec3 dv=normalize(vP);if(dv.y>0.01){float t=(${CLD_H}.0-cameraPosition.y)/dv.y;
     float fade=1.0-smoothstep(4000.0,16000.0,t),d=cldDens(cameraPosition.xz+dv.xz*t,smoothstep(2500.0,7000.0,t))*fade;
     float l=dot(hor,vec3(0.3,0.55,0.15));vec3 cc=mix(hor,vec3(l*1.25+0.04),0.65)*(1.0-0.22*d)+glow*pow(s,3.0)*0.45;
-    c=mix(c,cc,d*0.92);}
+    c=mix(c,cc,d*0.92*(1.0-mist));}
   gl_FragColor=vec4(c,1.0);`);skyMat.needsUpdate=true;}
 
 // every frame: the wind (faster while T is held, like the clock), how cloudy, which way the light comes

@@ -3,7 +3,19 @@
 // (dry spells of 4-10 min, showers of 2-5 min), and R switches it by hand. wet (0..1) is how wet the ground is: it
 // soaks up quickly once it rains and dries slowly afterwards.
 let rain=0,rainTarget=0,wet=0,weatherT=240+R0()*360;
-function setRain(on){rainTarget=on?0.75+R0()*0.25:0;weatherT=on?120+R0()*180:240+R0()*360;}
+function setRain(on){rainTarget=on?0.75+R0()*0.25:0;weatherT=on?120+R0()*180:240+R0()*360;if(on)mistHold=0;}
+/* mist (0..1): fog. Some mornings (mistNext, rolled each noon for the next morning: 40%) it gathers from about 02:30,
+   is thickest round dawn and burns off between 07:30 and 10:00; R can also bring it (mistHold: real seconds it stays).
+   It's a low murk: the fog closes in to under 100 m, the sky turns a soft white (pale grey at night), the sun is a
+   pale disc, lamps and headlights glow in it, and the streets are damp with it. murk: rain or mist, whichever is
+   more (the skyline and far hills fade into it). */
+let mist=0,mistNext=0,mistRolled=false,mistHold=0,murk=0;
+function setFog(on){mistHold=on?360:0;if(on){rainTarget=0;weatherT=Math.max(weatherT,400);}}
+function mistSchedule(){const t=dayT;return mistNext*smooth(0.1,0.19,t)*(1-smooth(0.31,0.42,t));}
+// R: clear -> rain -> fog -> clear (what the weather is now, by what it's heading for)
+function weatherNow(){return mistHold>0?'fog':rainTarget>0?'rain':'clear';}
+function cycleWeather(){const w=weatherNow();if(w==='clear'){setRain(true);toast('Weather: rain');}
+  else if(w==='rain'){setRain(false);setFog(true);toast('Weather: fog');}else{setFog(false);setRain(false);toast('Weather: clear');}}
 
 /* the drops: thin streaks in a 50 x 30 x 50 m box that travels with the camera. Each drop is a line (2 points); all
    the falling and wrapping around the camera happens in the vertex shader, so the computer only sends the time. */
@@ -108,16 +120,37 @@ let rainTime=0;
 // runs after updateSky every frame, and adjusts what it set
 // under a roof you can walk under: the airports' terminals, the stations' halls and buildings, the terminus
 function rainIndoor(x,z){return airIndoor(x,z)||mlIndoor(x,z)||gptIndoor(x,z);}
+const _mc=new THREE.Color(),_mw=new THREE.Color(),_mn=new THREE.Color(0.17,0.155,0.14);
 function updateWeather(dt){
   weatherT-=dt;if(weatherT<=0)setRain(rainTarget===0);
   rain+=clamp(rainTarget-rain,-dt/20,dt/20);
-  wet=rain>wet?Math.min(rain,wet+dt/15):Math.max(0,wet-dt/150);
+  if(dayT>0.5&&dayT<0.6){if(!mistRolled){mistRolled=true;mistNext=R0()<0.4?0.7+R0()*0.3:0;}}else mistRolled=false;
+  mistHold=Math.max(0,mistHold-dt);
+  const mt=Math.max(mistHold>0?1:0,mistSchedule())*(1-rain);mist+=clamp(mt-mist,-dt/25,dt/25);murk=Math.max(rain,mist);
+  const damp=0.3*mist;  // (fog leaves the streets damp)
+  wet=Math.max(rain,damp)>wet?Math.min(Math.max(rain,damp),wet+dt/15):Math.max(0,wet-dt/150);
   nlU.nlWet.value=wet;nlU.nlSky.value.copy(scene.fog.color);  // puddles mirror the sky (greyed below while it rains)
   // wet roads are shinier in daylight too
   groundMat.specular.setScalar(lerp(0.067,0.3,wet));groundMat.shininess=lerp(8,50,wet);
   updateSpray(dt);
-  if(rain<=0.001){rainLines.visible=splashes.visible=false;scene.fog.near=70;scene.fog.far=R*CH-12;return;}
-  const u=skyMat.uniforms,k=rain;
+  scene.fog.near=70;scene.fog.far=R*CH-12;skyMat.uniforms.mist.value=mist;haloMat.uniforms.mist.value=mist;
+  if(rain<=0.001)rainLines.visible=splashes.visible=false;else rainFx(dt);
+  if(mist>0.001)mistFx(mist);
+  nlU.nlSky.value.copy(scene.fog.color);
+}
+// the fog's look (k: how thick): see mist above
+function mistFx(k){const u=skyMat.uniforms;
+  // its colour: the sky's light greyed, lifted toward a soft white by day and a dim grey lit by the city at night, warm
+  // where the low sun shines into it
+  _mc.copy(u.hor.value);greyOut(_mc,0.9);_mc.lerp(_mw.setRGB(0.8,0.82,0.84),0.6*dayLit).lerp(_mn,night*0.85);
+  _mc.add(_mw.copy(u.glow.value).multiplyScalar(0.14));
+  scene.fog.color.lerp(_mc,k);u.hor.value.lerp(_mc,k*0.95);u.top.value.lerp(_mc,k*0.85);
+  scene.fog.near=lerp(scene.fog.near,3,k);scene.fog.far=lerp(scene.fog.far,70,k);
+  u.glow.value.multiplyScalar(1-0.55*k);u.moonAmt.value*=1-0.85*k;starMat.opacity*=1-k;
+  sun.intensity*=1-0.65*k;hemi.intensity*=1+0.15*k;
+  bloomAmt+=0.25*k*night;bloomThr-=0.12*k*night;}  // (lights bleed into the fog at night)
+// the rain's look (k: how hard)
+function rainFx(dt){const u=skyMat.uniforms,k=rain;
   greyOut(u.top.value,0.85*k);greyOut(u.hor.value,0.85*k);u.top.value.multiplyScalar(1-0.25*k);u.hor.value.multiplyScalar(1-0.12*k);
   scene.fog.color.copy(u.hor.value);scene.fog.near=lerp(70,16,k);scene.fog.far=lerp(R*CH-12,150,k);
   u.glow.value.multiplyScalar(1-k);u.moonAmt.value*=1-k;starMat.opacity*=1-k;
@@ -130,5 +163,4 @@ function updateWeather(dt){
   rainGeo.setDrawRange(0,Math.round((OPT.weather?RAIN_N:RAIN_N*0.45)*(0.35+0.65*k))*2);
   splashes.visible=!roof;  // (nor splashes on its floor)
   splMat.uniforms.amt.value=k;splGeo.instanceCount=OPT.weather?SPL_N:220;
-  nlU.nlSky.value.copy(scene.fog.color);
 }

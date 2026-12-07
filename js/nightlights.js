@@ -117,15 +117,16 @@ const haloGeo=new THREE.BufferGeometry();
 haloGeo.setAttribute('position',new THREE.BufferAttribute(hPos,3).setUsage(THREE.DynamicDrawUsage));
 haloGeo.setAttribute('hcol',new THREE.BufferAttribute(hCol,3).setUsage(THREE.DynamicDrawUsage));
 haloGeo.setAttribute('hsize',new THREE.BufferAttribute(hSize,1).setUsage(THREE.DynamicDrawUsage));
-const haloMat=new THREE.ShaderMaterial({uniforms:{scale:{value:500},fogNear:{value:70},fogFar:{value:220}},
+const haloMat=new THREE.ShaderMaterial({uniforms:{scale:{value:500},fogNear:{value:70},fogFar:{value:220},mist:{value:0}},
   transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
   // each halo is pulled 0.7 m toward the camera so the lamp's own box doesn't cut it in half; fog fades far ones
-  vertexShader:`attribute vec3 hcol;attribute float hsize;uniform float scale,fogNear,fogFar;varying vec3 vC;
+  // (in fog (mist) a light's glow spreads wider and softer, and shows a little further than the fog lets things be seen)
+  vertexShader:`attribute vec3 hcol;attribute float hsize;uniform float scale,fogNear,fogFar,mist;varying vec3 vC;
 void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);float d=length(mv.xyz);mv.xyz-=mv.xyz/d*min(0.7,d*0.5);
-  gl_Position=projectionMatrix*mv;gl_PointSize=min(hsize*scale/max(-mv.z,0.1),512.0);
-  vC=hcol*(1.0-smoothstep(fogNear,fogFar,d));}`,
-  fragmentShader:`varying vec3 vC;void main(){vec2 p=gl_PointCoord*2.0-1.0;float r=length(p);if(r>1.0)discard;
-  float a=pow(1.0-r,2.2)*0.75+pow(1.0-r,10.0)*0.6;gl_FragColor=vec4(vC*a,1.0);}`});
+  gl_Position=projectionMatrix*mv;gl_PointSize=min(hsize*(1.0+1.8*mist)*scale/max(-mv.z,0.1),512.0);
+  vC=hcol*(1.0-smoothstep(fogNear,fogFar*(1.0+1.2*mist),d));}`,
+  fragmentShader:`uniform float mist;varying vec3 vC;void main(){vec2 p=gl_PointCoord*2.0-1.0;float r=length(p);if(r>1.0)discard;
+  float a=pow(1.0-r,2.2)*0.75+pow(1.0-r,10.0)*0.6;a=mix(a,pow(1.0-r,1.6)*0.42+pow(1.0-r,12.0)*0.5,mist);gl_FragColor=vec4(vC*a,1.0);}`});
 const halos=new THREE.Points(haloGeo,haloMat);halos.frustumCulled=false;halos.renderOrder=2;scene.add(halos);
 
 const LAMP_COL=new THREE.Vector3(1,0.8,0.52),HEAD_COL=new THREE.Vector3(1,0.95,0.82);

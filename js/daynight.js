@@ -2,11 +2,11 @@
 let dayT=10/24;  // time of day as 0..1 (0.5 = noon); start at 10:00
 const C={nTop:new THREE.Color(0x050a1f),dTop:new THREE.Color(0x4f9be8),duTop:new THREE.Color(0x6a5a9a),nHor:new THREE.Color(0x18203f),dHor:new THREE.Color(0xbfe3ff),duHor:new THREE.Color(0xff9a62),
   sunD:new THREE.Color(0xfff4e0),sunDu:new THREE.Color(0xff8a4a),moon:new THREE.Color(0x8fa8ff),hN:new THREE.Color(0x4a5a8a),hD:new THREE.Color(0xd6ecff)};
-let night=0;
+let night=0,dayLit=0;  // (dayLit: how much daylight, 0..1)
 function updateSky(dt,F){
   dayT=(dayT+dt*(keys.KeyT&&playing()?40:1)/DAY_LEN)%1;
   const ang=(dayT-0.25)*Math.PI*2,el=Math.sin(ang),day=smooth(-0.1,0.35,el),dusk=1-smooth(0,0.3,Math.abs(el+0.03));
-  night=1-smooth(-0.22,0.02,el);
+  night=1-smooth(-0.22,0.02,el);dayLit=day;
   const u=skyMat.uniforms;
   u.top.value.copy(C.nTop).lerp(C.dTop,day).lerp(C.duTop,dusk*0.5);
   u.hor.value.copy(C.nHor).lerp(C.dHor,day).lerp(C.duHor,dusk*0.65);

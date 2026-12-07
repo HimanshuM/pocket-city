@@ -127,7 +127,7 @@ void main(){float d=distance(vW.xz,camP.xz);if(d<cut)discard;
   vec3 lit=vC*(0.62+0.38*max(0.0,dot(vN,normalize(vec3(-0.4,0.8,0.45)))))*light;
   float hz=clamp(haze*0.8+0.5*(1.0-exp(-vD/4000.0)),0.0,0.95);gl_FragColor=vec4(mix(lit,fogCol,hz),1.0);}`,
   polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
-function terFarUniforms(m,cut){const u=m.uniforms,f=scene.fog.color;u.fogCol.value.copy(f);u.camP.value.copy(camera.position);u.haze.value=0.45+0.5*rain;
+function terFarUniforms(m,cut){const u=m.uniforms,f=scene.fog.color;u.fogCol.value.copy(f);u.camP.value.copy(camera.position);u.haze.value=0.45+0.5*murk;
   u.light.value=clamp((f.r*0.3+f.g*0.55+f.b*0.15)*1.5,0.04,1);u.cut.value=cut;}
 const terFar=new THREE.Mesh(new THREE.BufferGeometry(),terFarMat);terFar.frustumCulled=false;terFar.layers.enable(REFL_LAYER);scene.add(terFar);
 function terFarBlock(cx,cz){const key=cx+','+cz;let B=_terFarCache.get(key);if(B!==undefined)return B;

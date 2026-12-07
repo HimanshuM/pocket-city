@@ -83,5 +83,5 @@ function updateSkyline(F){
   const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH),key=pcx+','+pcz+(player.deck?'d':'');
   if(key!==skyKey){skyKey=key;buildSkyline(pcx,pcz);}
   const u=skyMatFar.uniforms;u.fogCol.value.copy(scene.fog.color);u.night.value=night;u.camP.value.copy(camera.position);
-  u.haze.value=0.45+0.5*rain;  // rain hides it in the murk
+  u.haze.value=0.45+0.5*murk;  // rain hides it in the murk
 }
