@@ -82,5 +82,5 @@ let _helmet=null;
 function rideOn(c){const m=player.man,P=riderPose(c.T),[y,z]=riderAt(c.T.ride,P.lean);
   if(c.rider){c.rider=false;c.rig.children[0].geometry=carGeo(c.type,c.col)[0];}
   if(!_helmet){const B=new GB();ppHelmet(B,0xeef0f2);_helmet=new THREE.Mesh(B.build(),propMat);_helmet.castShadow=true;}
-  m.g.add(_helmet);c.rig.add(m.g);m.g.visible=true;m.g.position.set(0,y,z);m.g.rotation.set(-P.lean,0,0);setPose(m,P.leg,P.knee,P.arm,P.elbow);}
-function rideOff(c){const m=player.man;m.g.remove(_helmet);scene.add(m.g);m.g.rotation.set(0,0,0);standPose(m);c.obj.rotation.z=BIKE_STAND;}
+  _helmet.position.set(0,0,0);m.g.add(_helmet);c.rig.add(m.g);m.g.visible=true;m.g.position.set(0,y,z);m.g.rotation.set(-P.lean,0,0);setPose(m,P.leg,P.knee,P.arm,P.elbow);}
+function rideOff(c){const m=player.man;m.g.remove(_helmet);m.legL.rotation.z=m.legR.rotation.z=0;scene.add(m.g);m.g.rotation.set(0,0,0);standPose(m);c.obj.rotation.z=BIKE_STAND;}

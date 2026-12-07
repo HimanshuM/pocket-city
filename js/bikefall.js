@@ -39,10 +39,11 @@ function riderThrown(c){const q=c.throwQ;c.throwQ=null;if(!(c.rider||c.src==='tr
   f.after=p=>{fwStart(p,f.x,f.z,[{until:()=>!c.knock,max:8},{call:p=>p.fw.q.splice(p.fw.i,0,{to:carPt(c,-0.9,0),v:1.3})},
     {wait:1.4,look:()=>[c.obj.position.x,c.obj.position.z],pose:'head'},{call:p=>{
       const there=c.src==='free'&&c.obj.parent&&c!==player.car&&!c.knock&&Math.hypot(c.obj.position.x-p.fw.x,c.obj.position.z-p.fw.z)<3;
-      if(!there){fwRejoin(p);return;}
-      bikeToLane(c);c.down=0;c.obj.rotation.z=0;c.obj.position.y=groundY(c.obj.position.x,c.obj.position.z);freeCars.splice(freeCars.indexOf(c),1);c.src='traffic';traffic.push(c);c.drvOut=false;
-      if(crashRecover(c)){c.rider=true;c.rig.children[0].geometry=carGeo(c.type,c.col,false,true)[0];p.fw=null;p.ok=false;p.man.g.visible=false;}
-      else{c.wreck=false;c.drvOut=true;c.obj.rotation.z=BIKE_STAND;fwRejoin(p);}}}]);};}  // (it couldn't get back into its lane: left on its stand)
+      if(!there||c.npcB){fwRejoin(p);return;}
+      bikeToLane(c);c.down=0;c.obj.rotation.z=0;c.obj.position.y=groundY(c.obj.position.x,c.obj.position.z);
+      npcBoard(p,c,false,()=>{freeCars.splice(freeCars.indexOf(c),1);c.src='traffic';traffic.push(c);c.drvOut=false;  // (getting back on: js/carboard.js)
+        if(crashRecover(c)){c.rider=true;c.rig.children[0].geometry=carGeo(c.type,c.col,false,true)[0];c.obj.rotation.z=0;p.fw=null;p.ok=false;p.man.g.visible=false;}
+        else{c.wreck=false;c.drvOut=true;c.obj.rotation.z=BIKE_STAND;fwRejoin(p);}});}}]);};}  // (it couldn't get back into its lane: left on its stand)
 // a knocked bike (from updateKnocked): tipping over onto its side and lying there, sparking while it slides
 function bikeSlide(c,dt){if(c.throwQ)riderThrown(c);if(!c.down)return;
   const z=c.obj.rotation.z;c.obj.rotation.z=z+clamp(c.down-z,-4*dt,4*dt);c.obj.position.y+=0.22*Math.abs(Math.sin(c.obj.rotation.z));

@@ -161,13 +161,16 @@ function boardTaxi(c){
   if(c!==TAXI.c){if(TAXI.c)taxiDone(TAXI.c);TAXI.c=c;c.taxi={city:taxiCityAt(c.obj.position.x,c.obj.position.z)};}
   // (it stays put from now on, so it doesn't drive off during the fade; got into in its lane, it stays in the lane: T.lane)
   const T=c.taxi;T.lane=T.ph!=='wait';T.job='ride';T.ph='arrived';T.goal=null;
-  fadeSwap(()=>{const p=player;p.taxi={c};p.man.g.visible=false;
-    cam.yaw=c.h;cam.pitch=0.26;cam.lastLook=0;carThud(0.12);taxiStep();
-    setTimeout(()=>{if(player.taxi&&player.taxi.c===c)showBigMap(true);},450);});}
+  // (you walk round to the back door on the kerb side and climb in: js/carboard.js)
+  if(!canBoard(c))return;boardIn(c,{pass:true,done:()=>{const p=player;p.taxi={c};p.man.g.visible=false;cam.lastLook=0;taxiStep();
+    setTimeout(()=>{if(player.taxi&&player.taxi.c===c)showBigMap(true);},450);}});}
 // where you sit: in the cab, moving with it
 function taxiStep(){const c=player.taxi.c,q=c.obj.position;player.x=q.x;player.z=q.z;player.y=q.y;player.h=c.h;player.man.g.position.set(q.x,q.y,q.z);}
 function taxiExit(){const c=player.taxi.c;if(Math.abs(c.v)>0.5){toast('Wait until the taxi stops');return;}leaveTaxi();}
-function leaveTaxi(){
+// out of the back door on the kerb side (js/carboard.js); the cab waits till you're out
+function leaveTaxi(){const c=player.taxi.c,T=c.taxi;
+  if(canBoard(c)){if(T){if(T.ph==='go')T.lane=true;T.ph='arrived';}player.taxi=null;
+    boardOut(c,{pass:true,done:()=>{TAXI.c=null;TAXI.pick=null;taxiDone(c);}});return;}
   fadeSwap(()=>{const c=player.taxi.c,q=c.obj.position,p=player,rx=Math.cos(c.h),rz=-Math.sin(c.h);  // out on the kerb side (the right)
     const free=o=>!gatherBoxes(q.x+rx*o,q.z+rz*o).some(b=>q.x+rx*o>b[0]-0.4&&q.x+rx*o<b[2]+0.4&&q.z+rz*o>b[1]-0.4&&q.z+rz*o<b[3]+0.4);
     // (onto the pavement if there's room: stopped in the lane at a light, the kerb is a bit further)

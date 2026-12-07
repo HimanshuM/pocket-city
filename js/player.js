@@ -65,7 +65,7 @@ function drive(dt,inp){
   else{c.sy-=g-pos.y-tdy;pos.y=g;}
   {const T=c.T,fx=-Math.sin(c.h),fz=-Math.cos(c.h),hl=T.hl*0.8,hw=T.hw*0.9;
     const tp=Math.atan2(terH(pos.x+fx*hl,pos.z+fz*hl)-terH(pos.x-fx*hl,pos.z-fz*hl),2*hl),tr=Math.atan2(terH(pos.x-fz*hw,pos.z+fx*hw)-terH(pos.x+fz*hw,pos.z-fx*hw),2*hw),e=1-Math.exp(-dt*10);
-    const lean=T.bike?bikeLean(turn,c.v):0;  // a bike leans into the turn (js/bikes.js)
+    const lean=T.bike?bikeLean(turn,c.v)+(c.foot||0)*0.09:0;  // a bike leans into the turn (js/bikes.js), and onto your foot when stopped (js/carboard.js)
     c.obj.rotation.order='YXZ';c.obj.rotation.x+=(tp-c.obj.rotation.x)*e;c.obj.rotation.z+=(tr+lean-c.obj.rotation.z)*e;
     if(pos.y<=g+0.01)c.v-=9.8*Math.sin(tp)*0.6*dt;}
   c.obj.rotation.y=c.h;
@@ -75,6 +75,7 @@ function drive(dt,inp){
   c.rig.position.y=c.sy;c.rig.rotation.x=c.pa;
   c.rig.rotation.z+=((c.T.bike?0:clamp(turn*c.v*0.01,-0.07,0.07))-c.rig.rotation.z)*(1-Math.exp(-dt*6));
   player.x=pos.x;player.z=pos.z;player.y=pos.y;
+  if(T.bike)bikeFoot(c,dt,th);
   if(c.throwQ)bikeThrowPlayer(c);  // thrown off your bike (js/bikefall.js)
 }
 function interact(){
@@ -109,7 +110,7 @@ function interact(){
       if(!blocked||side===1){p.x=t.x;p.z=t.z;break;}}
     c.v=c.vl=c.wy=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);if(c.T.bike)rideOff(c);else carDriveOff(c);c.src='free';freeCars.push(c);
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z,c.obj.position.y);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}
-  let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}
+  let best=null,bd=1.8;for(const c of nearCars(p.x,p.z,7)){if(npcBusy(c))continue;const d=obbDist(p.x,p.z,c);if(d<bd){bd=d;best=c;}}  // (not one somebody else is getting into or out of: js/carboard.js)
   if(!best){const st=nearSeat();if(st)sitDown(st);return;}if(canBoard(best)){boardIn(best);return;}  // (no car: a bench to sit on? js/seats.js) (walking to the door and climbing in: js/carboard.js)
   carThud(0.12);if(best.bus)takeBus(best);  // (a bus: instant; it leaves its line: js/bus.js)
   detach(best);best.knock=null;best.wreck=false;best.down=0;p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);else{carGeo(best.type,best.col,false,false,'e');carDriveOn(best);}  // (on a bike you're seen riding it: js/bikes.js; in a car, at the wheel: js/carparts.js)

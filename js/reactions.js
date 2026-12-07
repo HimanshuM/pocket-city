@@ -73,9 +73,10 @@ function aroundCar(c,ex,ez){const A=c.T.hw+0.9,B=c.T.hl+0.9,P=2*(2*A+2*B);
   for(const cs of corners)for(const w of [cs,cs+P,cs-P]){const r=(w-s0)/d;if(d&&r>0&&r<1)pts.push([r,at(w)]);}
   pts.sort((a,b)=>a[0]-b[0]);return [...pts.map(a=>a[1]),at(s1)].map(([x,z])=>carPt(c,x,z));}
 // the driver steps out at the door (null if no one can be borrowed)
-function driverOut(c){const p=pedBorrow();if(!p)return null;const [x,z]=carPt(c,-(c.T.hw+0.55),-0.2);
+function driverOut(c){const p=pedBorrow();if(!p)return null;const seat=!c.T.bike&&!c.npcB&&canBoard(c),[x,z]=carPt(c,-(c.T.hw+(seat?0.5:0.55)),seat?c.T._drv.ride.hz:-0.2);
   if(c.src==='traffic'){detach(c);c.src='free';freeCars.push(c);}  // (while they're out, the car is one left in the road: traffic goes round it)
-  c.drvOut=true;c.wreck=false;fwStart(p,x,z,[]);p.man.g.rotation.y=c.h+Math.PI/2;return p;}
+  c.drvOut=true;c.wreck=false;fwStart(p,x,z,[]);p.man.g.rotation.y=c.h+Math.PI/2;
+  if(seat)npcBoard(p,c,true);return p;}  // (climbing out of the driver's seat: js/carboard.js)
 const worstDent=c=>(c.dents||[]).reduce((a,e)=>!a||e.d>a.d?e:a,null)||{x:0,z:-c.T.hl};
 const youNear=(p,r)=>{const o=player.car?player.car.obj.position:player;return Math.hypot(o.x-p.fw.x,o.z-p.fw.z)<r?[o.x,o.z]:null;};
 // look at the damage, then (dead engine or nowhere to drive) walk away, or get back in and drive on
@@ -86,10 +87,11 @@ function driverInspect(c,p,leave){const e=worstDent(c),dent=()=>carPt(c,e.x,e.z)
   p.fw.q.push({to:[dx,dz],v:1.4},{call:p=>{
     // back in: the car joins the traffic again, if it's still there and nobody has taken it
     const there=c.src==='free'&&c.obj.parent&&c!==player.car&&!c.knock&&Math.hypot(c.obj.position.x-dx,c.obj.position.z-dz)<4;
-    if(!there){fwRejoin(p);return;}
-    freeCars.splice(freeCars.indexOf(c),1);c.src='traffic';traffic.push(c);c.drvOut=false;
-    if(crashRecover(c)){p.fw=null;p.ok=false;p.man.g.visible=false;}
-    else{c.wreck=false;c.drvOut=true;fwRejoin(p);}}});}  // (it couldn't get back into its lane after all: they walk off)
+    if(!there||c.npcB){fwRejoin(p);return;}
+    const back=()=>{freeCars.splice(freeCars.indexOf(c),1);c.src='traffic';traffic.push(c);c.drvOut=false;
+      if(crashRecover(c)){p.fw=null;p.ok=false;p.man.g.visible=false;}
+      else{c.wreck=false;c.drvOut=true;fwRejoin(p);}};  // (it couldn't get back into its lane after all: they walk off)
+    if(!c.T.bike&&canBoard(c))npcBoard(p,c,false,back);else back();}});}  // (climbing back in: js/carboard.js)
 // a car (traffic, or one left with its driver in it) came to rest after a crash
 function driverAtRest(c){
   if(c.drvOut){if(c.src==='traffic'){detach(c);c.src='free';freeCars.push(c);}return;}  // (they're already out: the car stays)

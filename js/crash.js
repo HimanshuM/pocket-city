@@ -89,13 +89,15 @@ function updateKnocked(dt){
   for(const c of traffic)if(c.honkLater!=null&&(c.honkLater-=dt)<=0){c.honkLater=null;carHorn(c.obj.position,c.T.pitch,true);}}
 // a traffic car at rest after a crash (true if it got going again): back into its lane if it's in one (on a grid street, between the junctions,
 // within a few metres of the lane and facing within ~35° of its way), easing back straight; otherwise left in the road
-function crashRecover(c){const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h);
+function crashRecover(c,loMin=-1.5){if(c.eng==='dead'){detach(c);c.src='free';c.wreck=true;freeCars.push(c);return false;}c.eng=null;  // (a wrecked engine: left where it is)
+  const L=laneFit(c,loMin);if(L){const {node,d,s,lo,off}=L;Object.assign(c,{mode:'road',node,d,s,lo,loT:lo,lov:0,v:0,stuck:0,ignore:0,held:0,link:null,goJ:null,hOff:off,shook:0});chooseNext(c);return true;}
+  detach(c);c.src='free';c.wreck=true;freeCars.push(c);return false;}  // (its driver stays in it: carLod)
+// where car c would join its lane, or null: on a grid street, mid-block, within a few metres of the lane (loMin: how far
+// toward the kerb it may be; a car parked at the kerb is about 2 m in) and facing within ~35° of its way
+function laneFit(c,loMin=-1.5){const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h);
   const d=Math.abs(fx)>Math.abs(fz)?[Math.sign(fx),0]:[0,Math.sign(fz)],[dx,dz]=d;
   let node,s,lo;
   if(dx){const nz=Math.round(p.z/CH),nx=dx>0?Math.floor(p.x/CH):Math.ceil(p.x/CH);node=[nx,nz];s=(p.x-nx*CH)*dx-6;lo=(nz*CH+dx*3-p.z)/dx;}
   else{const nx=Math.round(p.x/CH),nz=dz>0?Math.floor(p.z/CH):Math.ceil(p.z/CH);node=[nx,nz];s=(p.z-nz*CH)*dz-6;lo=(p.x-nx*CH+dz*3)/dz;}
   const off=wrapA(c.h-Math.atan2(-dx,-dz));
-  if(c.eng==='dead'){detach(c);c.src='free';c.wreck=true;freeCars.push(c);return false;}c.eng=null;  // (a wrecked engine: left where it is)
-  if(!c.link&&Math.abs(off)<0.6&&lo>-1.5&&lo<4&&s>2&&s<CH-12-20&&roadLand(node,d)&&roadOpen(node,d)){
-    Object.assign(c,{mode:'road',node,d,s,lo,loT:lo,lov:0,v:0,stuck:0,ignore:0,held:0,link:null,goJ:null,hOff:off,shook:0});chooseNext(c);return true;}
-  detach(c);c.src='free';c.wreck=true;freeCars.push(c);return false;}  // (its driver stays in it: carLod)
+  return !c.link&&Math.abs(off)<0.6&&lo>loMin&&lo<4&&s>2&&s<CH-12-20&&roadLand(node,d)&&roadOpen(node,d)?{node,d,s,lo,off}:null;}
