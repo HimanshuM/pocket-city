@@ -8,6 +8,13 @@
    z) and the handlebar grips (bar: y, z), and how far forward they lean (lean, radians); riderPose works the knees and
    elbows out from those. */
 const BIKE_MIX=['scooter','scooter','scooter','motorbike','motorbike','cruiser'],BIKE_SHARE=0.12,BIKE_STAND=0.1;
+// how far a bike leans (radians) turning at w rad/s at v m/s. The true lean, atan(w·v/g), is far too much here: the
+// game's bikes turn much tighter than real ones (a 4 m circle at 30 km/h would mean 60°). So it's eased in (rising
+// gently, levelling off toward BIKE_LEAN, ~36°) and smaller at low speed: ~12° round a corner at 20 km/h, ~18° at
+// 30, ~25-30° sweeping fast
+const BIKE_LEAN=0.62;
+function bikeLean(w,v){const L=Math.atan(Math.abs(w*v)/9.8),k=0.4+0.6*clamp((Math.abs(v)-3)/12,0,1);
+  return Math.sign(w*v)*BIKE_LEAN*Math.tanh(0.55*L/BIKE_LEAN)*k;}
 const RIDER_TOPS=[0x24262b,0x3b2a20,0x2d3a55,0x6b1f1f,0x2f4a2f,0x4a4f57],RIDER_LEGS=[0x23262e,0x2d3a55,0x3a3a3a];
 Object.assign(CAR_TYPES,{
   scooter:{name:'Scooter',bike:1,top:16.5,accel:7.5,steer:1.45,grip:1.1,hw:0.36,hl:0.95,wr:0.25,wx:0,wz:0.64,ww:0.45,pitch:1.7,cam:-3.4,hy:0.98,ty:0.68,

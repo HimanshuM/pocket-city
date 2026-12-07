@@ -65,7 +65,7 @@ function drive(dt,inp){
   else{c.sy-=g-pos.y-tdy;pos.y=g;}
   {const T=c.T,fx=-Math.sin(c.h),fz=-Math.cos(c.h),hl=T.hl*0.8,hw=T.hw*0.9;
     const tp=Math.atan2(terH(pos.x+fx*hl,pos.z+fz*hl)-terH(pos.x-fx*hl,pos.z-fz*hl),2*hl),tr=Math.atan2(terH(pos.x-fz*hw,pos.z+fx*hw)-terH(pos.x+fz*hw,pos.z-fx*hw),2*hw),e=1-Math.exp(-dt*10);
-    const lean=T.bike?clamp(Math.atan(turn*c.v/9.8),-0.8,0.8):0;  // a bike leans into the turn (js/bikes.js)
+    const lean=T.bike?bikeLean(turn,c.v):0;  // a bike leans into the turn (js/bikes.js)
     c.obj.rotation.order='YXZ';c.obj.rotation.x+=(tp-c.obj.rotation.x)*e;c.obj.rotation.z+=(tr+lean-c.obj.rotation.z)*e;
     if(pos.y<=g+0.01)c.v-=9.8*Math.sin(tp)*0.6*dt;}
   c.obj.rotation.y=c.h;

@@ -510,7 +510,7 @@ function updateTraffic(dt,F){
     if(c.hOff){c.hOff*=Math.exp(-1.5*dt*Math.min(1,c.v/3));if(Math.abs(c.hOff)<0.01)c.hOff=0;c.h+=c.hOff;c.obj.rotation.y=c.h;if(c.v>5)c.loT=0;}
     // front wheels follow the turn: steering angle from how fast the car is turning
     c.wsteer+=(clamp(Math.atan(wrapA(c.h-h0)/Math.max(dt,1e-4)*2.76/Math.max(c.v,1)),-0.6,0.6)-c.wsteer)*(1-Math.exp(-dt*10));
-    if(c.T.bike){const w=wrapA(c.h-h0)/Math.max(dt,1e-4);c.lean=(c.lean||0)+(clamp(Math.atan(w*c.v/9.8),-0.55,0.55)-(c.lean||0))*(1-Math.exp(-dt*6));c.obj.rotation.z=c.lean;}  // a bike leans into the turn
+    if(c.T.bike){const w=wrapA(c.h-h0)/Math.max(dt,1e-4);c.lean=(c.lean||0)+(bikeLean(w,c.v)-(c.lean||0))*(1-Math.exp(-dt*6));c.obj.rotation.z=c.lean;}  // a bike leans into the turn
     if(c.bus)c.obj.visible=Math.hypot(q.x-F.x,q.z-F.z)<R*CH+60;  // buses keep to their line wherever you are
     else if(!(c.taxi&&c.taxi.job)&&Math.hypot(q.x-F.x,q.z-F.z)>R*CH+30){c.taxi=null;c.busLo=null;dmgRepair(c);spawnTraffic(c,F,false);}  // (not a taxi on a job)
   }
