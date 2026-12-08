@@ -81,7 +81,9 @@ function drive(dt,inp){
 }
 function interact(){
   if(!playing()||fading)return;const p=player;
-  if(p.fall||p.board)return;  // (down on the ground after falling off a bike: js/bikefall.js; getting in or out: js/carboard.js)
+  if(p.fall||p.board)return;
+  if(p.heli){heliExit();return;}  // flying a helicopter (js/helicopter.js)
+  {const H=nearHeli();if(H){heliEnter(H);return;}}  // (down on the ground after falling off a bike: js/bikefall.js; getting in or out: js/carboard.js)
   if(p.sit){standUp();return;}  // sitting on a bench (js/seats.js)
   if(p.plane){planeExit();return;}  // on a flight (js/flights.js)
   {const b=boardablePlane();if(b){if(validFlight(b.q))boardPlane(b.q);else noFlight(b);return;}}
