@@ -95,7 +95,8 @@ function updateHud(){
     if(!near&&nearLift()){near=true;const up=curInt.door.kind==='keep'?'climb to the battlements':'ride the lift up';text=coarse?'Tap Car to '+up:'Press E to '+up;}
     if(!near&&nearBed()){near=true;text=coarse?'Tap Car to sleep and save':'Press E to sleep and save';}}
   else if(player.deck){near=nearLift();text=coarse?'Tap Car to go down':'Press E to go down';}
-  else if(!player.car&&playing()){if(nearDoor(player.x,player.z,1.4)){near=true;text=coarse?'Tap Car to go in':'Press E to go in';}
+  else if(!player.car&&playing()){if(nearPitchGate()){near=true;text=coarse?'Tap Car to open the gate':'Press E to open the gate';}  // (js/parklife.js)
+    else if(nearDoor(player.x,player.z,1.4)){near=true;text=coarse?'Tap Car to go in':'Press E to go in';}
     else if(nearParkedBus()){near=true;text=nearParkedBus();}  // (a bus parked in a depot's yard: js/intercity.js)
     else for(const c of nearCars(player.x,player.z,7))if(!npcBusy(c)&&obbDist(player.x,player.z,c)<1.8){near=true;if(c.T===CAR_TYPES.bus)text=coarse?'Tap Car to drive the bus':'Press E to drive the bus';else if(c.T.bike)text=coarse?'Tap Car to ride':'Press E to ride';break;}
     if(!near&&nearSeat()){near=true;text=coarse?'Tap Car to sit down':'Press E to sit down';}}  // (a bench: js/seats.js)

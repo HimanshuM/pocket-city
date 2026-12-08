@@ -103,6 +103,7 @@ function interact(){
   if(nearWheelGate()){boardWheel();return;}
   if(p.inside){if(nearExit())exitInterior();else if(nearLift())liftUp();else if(nearBed())sleep();return;}  // indoors, E leaves (at the door you came in by) or takes the lift
   if(p.deck){if(nearLift())liftDown();return;}
+  {const G=nearPitchGate();if(G){openPitchGate(G);return;}}  // a park pitch's gate (js/parklife.js)
   if(!p.car){const d=nearDoor(p.x,p.z,1.4);if(d){enterInterior(d);return;}}
   if(p.car&&canBoard(p.car)){if(Math.abs(p.car.v)>BAIL_V)bailOut();else boardOut();return;}  // (climbing out, or at speed diving out: js/carboard.js)
   if(p.car){const c=p.car,pos=c.obj.position,co=Math.cos(c.h),s=Math.sin(c.h);

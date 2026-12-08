@@ -317,6 +317,7 @@ function makeChunk(cx,cz){
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
   ch.clutter=k.clutter||null;ch.chimneys=k.chimneys||null;ch.stacks=k.stacks||null;ch.ads=k.ads||null;ch.pitch=k.pitch||null;  // (street clutter, chimney smoke: js/details.js)
   ch.seats=k.seats||[];  // (benches you can sit on: js/seats.js)
+  pitchGateMake(k,ch);  // a park pitch's gate (js/parklife.js)
   ch.ao=new Float32Array(k.ao);AO.v++;
   brkEnd(ch,mP,mG);  // (js/breakables.js)
   chunks.set(key,ch);
