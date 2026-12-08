@@ -109,7 +109,7 @@ function laneHouses(k){
     const x=pts[i][0]+nx*off,z=pts[i][1]+nz*off;
     if(!laneClear(x,z,sx,sz,lines,2.5)||!free(x,z,sx,sz))continue;placed.push([x,z,sx,sz]);
     const h=(r()<0.55?2:1)*3.5,col=pick(HOUSE_PAL,r);
-    B.box(x,0.2,z,sx,h,sz,col,'house');P.roof(x,0.2+h,z,sx+0.8,2+r()*1.2,sz+0.8,pick(ROOF_PAL,r),!fx,col);solid(k,x,z,sx/2,sz/2,0.2+h+3.2);
+    const rh=2+r()*1.2;B.box(x,0.2,z,sx,h,sz,col,'house');P.roof(x,0.2+h,z,sx+0.8,rh,sz+0.8,pick(ROOF_PAL,r),!fx,col);solid(k,x,z,sx/2,sz/2,0.2+h+3.2);chimney(k,x,z,sx,sz,h,rh,!fx);
     // the front faces the lane (toward -n): a door, and a path to the lane edge; sometimes a car on it
     const fdx=fx?-Math.sign(nx):0,fdz=fx?0:-Math.sign(nz),fx0=x+fdx*sx/2,fz0=z+fdz*sz/2,gap=Math.max(0.5,lanesDist(fx0,fz0,lines)-LANE_W/2);
     P.box(fx0+fdx*0.05,0.2,fz0+fdz*0.05,fx?0.12:1.2,2.3,fx?1.2:0.12,0x6b4a2f);door(k,fx0,fz0,fdx,fdz,'house',h>4?2:1);
@@ -148,7 +148,7 @@ function lanePlaza(k,ht){
     const floors=Math.max(2,Math.round((2+r()*5)*ht*(0.55+r()*0.9))),h=floors*3.5;
     const fs=pick(floors>12?TALL_PAL:FAC_PAL,r);  // (the city's own mix)
     const col=fs==='glass'?pick(GLASS_COLS,r):fs==='brick'?pick(BRICK_COLS,r):pick(B_PAL,r);
-    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);const dr=towerDoor(k,px,pz,w,d,floors);if(dr.kind==='office')officeRoof(k,dr,px,pz,w,d,h+0.65);break;}
+    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);const dr=towerDoor(k,px,pz,w,d,floors);if(dr.kind==='office')officeRoof(k,dr,px,pz,w,d,h+0.65);else roofKit(k,px,pz,w,d,h+0.65,floors,fs);break;}
   // planters with trees, and benches, along the lane
   for(const pts of lines)for(let i=5,s=1;i<pts.length-3;i+=9,s=-s){
     const a=pts[i-1],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,x=pts[i][0]-dz/l*s*(LANE_W/2+2.4),z=pts[i][1]+dx/l*s*(LANE_W/2+2.4);

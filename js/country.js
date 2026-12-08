@@ -60,7 +60,7 @@ function farm(k,x0,x1,z0,z1,open){
   const box=(gb,f,s,y,df,h,ds,c,w)=>{const [x,z]=at(f,s),[a,b]=dim(df,ds);gb.box(x,y,z,a,h,b,c,w);return [x,z,a,b];};
   box(P,14,0,0.2,22,0.05,22,0xa89a82);box(P,29.5,0,0.2,9,0.05,4,0xa89a82);  // the yard, and the track out to the road
   // the farmhouse on one side of the yard, its door facing the yard
-  {const col=pick(HOUSE_PAL,r),[x,z,a,b]=box(B,14,hs*16,0.2,8,7,9,col,'house');P.roof(x,7.2,z,a+0.8,2.8,b+0.8,pick(ROOF_PAL,r),!!fz,col);solid(k,x,z,a/2,b/2,10);
+  {const col=pick(HOUSE_PAL,r),[x,z,a,b]=box(B,14,hs*16,0.2,8,7,9,col,'house');P.roof(x,7.2,z,a+0.8,2.8,b+0.8,pick(ROOF_PAL,r),!!fz,col);solid(k,x,z,a/2,b/2,10);chimney(k,x,z,a,b,7,2.8,!!fz);
     const [dx,dz]=[-sx*hs,-sz*hs];box(P,14,hs*11.45,0.2,1.2,2.3,0.12,0x6b4a2f);const [ex,ez]=at(14,hs*11.5);door(k,ex,ez,dx,dz,'house',2);}
   // the barn behind the yard (big doors toward it), and a silo beside it
   {const bc=pick([0xa8432f,0x9c3b2a,0x8a6a45],r),[x,z,a,b]=box(P,-2,0,0.2,10,7,12,bc);P.roof(x,7.2,z,a+0.8,4,b+0.8,0x5a5f66,!!fz,bc);solid(k,x,z,a/2,b/2,11);
@@ -131,7 +131,7 @@ function villageGreen(k){
   for(let i=0;i<8;i++){const x=-22+i*2.2+(r()-0.5),z=-31.5+(r()-0.5)*1.2;P.box(x,0.2,z,0.7,0.9,0.18,0x9a958a);}  // gravestones
   // the pub and two shops along the south side, facing the green
   for(const [x,kind] of [[-20,'pub'],[0,'shop'],[20,'shop']]){const col=kind==='pub'?0xf1e3c6:pick(HOUSE_PAL,r),w=16,h=7;
-    B.box(x,0.2,26,w,h,10,col,'house');P.roof(x,0.2+h,26,w+0.6,3,10.6,pick(ROOF_PAL,r),true,col);solid(k,x,26,w/2,5,h+3.2);
+    B.box(x,0.2,26,w,h,10,col,'house');P.roof(x,0.2+h,26,w+0.6,3,10.6,pick(ROOF_PAL,r),true,col);solid(k,x,26,w/2,5,h+3.2);chimney(k,x,26,w,10,h,3,true);
     P.box(x,0.2,20.95,1.4,2.4,0.12,0x2b3340);const dr=kind==='shop'?door(k,x,21,0,-1,'shop'):null;
     if(kind==='pub'){P.box(x,2.9,20.6,10,0.7,0.12,0x2f4f3a);G.box(x,3,20.5,8,0.5,0.06,0xffe0a0);for(const s of [-1,1])G.box(x+s*4,1.4,20.88,2.6,1.4,0.06,0xffd9a0);
       for(const s of [-1,1]){P.box(x+s*5.5,0.2,17.5,1.8,0.75,1,0x8a6a45);P.box(x+s*5.5,0.2,16.6,1.8,0.45,0.4,0x8a6a45);P.box(x+s*5.5,0.2,18.4,1.8,0.45,0.4,0x8a6a45);}}  // pub tables

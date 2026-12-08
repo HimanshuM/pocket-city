@@ -144,6 +144,7 @@ function city(k,dt){
       B.box(px,top,pz,w2,f2*3.5,d2,shade(col,1.06),fs);top+=f2*3.5;P.box(px,top,pz,w2+0.3,0.4,d2+0.3,shade(col,0.82));top+=0.4;k.boxes[k.boxes.length-1][4]=top;rw=w2;rd=d2;}
     if(r()<0.55){const ax=px+(r()-0.5)*w*0.3,az=pz+(r()-0.5)*d*0.3,a=1.5+r()*2,c=1.5+r()*2;if(dr.kind!=='office')P.box(ax,top,az,a,1.1,c,0x9aa1aa);}
     if(dr.kind==='office')officeRoof(k,dr,px,pz,rw,rd,top);  // offices: a roof you can go up to
+    else roofKit(k,px,pz,rw,rd,top,floors,fs);  // air-con, tanks, dishes, masts (js/details.js)
   }
   for(const t of [-21,-7,7,21]){ if(r()<0.5)tree(k,33,t,0.8); if(r()<0.5)tree(k,-33,t,0.8); if(r()<0.5)tree(k,t,33,0.8); if(r()<0.5)tree(k,t,-33,0.8); }
 }
@@ -210,7 +211,7 @@ function residential(k){
     const pbox=(a,y,b,la,h,ld,col)=>{const [x,z]=at(a,b),[sx,sz]=dims(la,ld);P.box(x,y,z,sx,h,sz,col);return [x,z,sx,sz];};
     P.box(px,0.2,pz,pw-0.8,0.06,pw-0.8,pick(GREENS,r));
     const w=8+r()*3,d=7+r()*2,h=(r()<0.55?2:1)*3.5,rh=2+r()*1.2,col=pick(HOUSE_PAL,r),[hx,hz]=at(-2,0),[sx,sz]=dims(w,d);
-    B.box(hx,0.2,hz,sx,h,sz,col,'house');P.roof(hx,0.2+h,hz,sx+0.8,rh,sz+0.8,pick(ROOF_PAL,r),ax,col);solid(k,hx,hz,sx/2,sz/2,0.2+h+rh);
+    B.box(hx,0.2,hz,sx,h,sz,col,'house');P.roof(hx,0.2+h,hz,sx+0.8,rh,sz+0.8,pick(ROOF_PAL,r),ax,col);solid(k,hx,hz,sx/2,sz/2,0.2+h+rh);chimney(k,hx,hz,sx,sz,h,rh,ax);
     pbox(d/2-1.95,0.2,0,1.2,2.3,0.12,0x6b4a2f);door(k,...at(d/2-2,0),fx,fz,'house',h>4?2:1);  // front door
     const db=(r()<0.5?-1:1)*(w/2+1.8),front=d/2-2;
     pbox(3.8,0.2,db,3,0.08,11.6,0x8e8a84);  // driveway

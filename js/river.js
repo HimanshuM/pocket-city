@@ -260,11 +260,11 @@ function cityStrips(k,cx,cz,ok){const {B,P,r}=k,ht=cityHt(k.ox,k.oz),homes=distr
     for(const [a,b] of [[-18,-0.5],[0.5,18]])pieces.push([s*25.5,(a+b)/2,6.5,(b-a)/2]);}
   for(const [px,pz,hx,hz] of pieces){const roll=r(),w=hx*2-0.6-r()*1.5,d=hz*2-0.6-r()*1.5;if(!ok(px,pz,w/2,d/2))continue;taken.push([px,pz,w/2+1,d/2+1]);
     if(homes){const floors=2+(r()*2|0),h=floors*3.5,col=pick(HOUSE_PAL,r),along=hx>hz;
-      B.box(px,0.2,pz,w,h,d,col,'house');P.roof(px,0.2+h,pz,w+0.6,2.4,d+0.6,pick(ROOF_PAL,r),along,col);solid(k,px,pz,w/2,d/2,h+2.6);towerDoor(k,px,pz,w,d,floors);continue;}
+      B.box(px,0.2,pz,w,h,d,col,'house');P.roof(px,0.2+h,pz,w+0.6,2.4,d+0.6,pick(ROOF_PAL,r),along,col);solid(k,px,pz,w/2,d/2,h+2.6);chimney(k,px,pz,w,d,h,2.4,along);towerDoor(k,px,pz,w,d,floors);continue;}
     const floors=Math.max(2,Math.round((2+roll*4)*ht*(0.55+r()*0.7))),h=floors*3.5,fs=pick(floors>12?TALL_PAL:FAC_PAL,r);
     const col=fs==='glass'?pick(GLASS_COLS,r):fs==='brick'?pick(BRICK_COLS,r):pick(B_PAL,r);
     B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);
-    const dr=towerDoor(k,px,pz,w,d,floors);if(dr.kind==='office')officeRoof(k,dr,px,pz,w,d,h+0.65);}
+    const dr=towerDoor(k,px,pz,w,d,floors);if(dr.kind==='office')officeRoof(k,dr,px,pz,w,d,h+0.65);else roofKit(k,px,pz,w,d,h+0.65,floors,fs);}
   return taken;
 }
 // the kerbs round a river block's lot, broken where the river passes under the street
