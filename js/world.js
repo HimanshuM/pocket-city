@@ -295,6 +295,8 @@ function makeChunk(cx,cz){
   mtnRailDraw(k,cx,cz);  // a line's tunnels through the mountains (js/mountains.js)
   mprDraw(k,cx,cz);  // the pass road over the mountains (js/mountains.js)
   if(cty)drawHighways(k,cx,cz);
+  if(cty)powerLines(k,cx,cz);
+  drawPylons(k,key);  // the pylons across the hills (js/details.js)  // poles and wires along the country roads (js/details.js)
   if(cty&&HW_BLOCKS.has(key)&&!RIV_BLOCKS.has(key)&&!mlRail(cx,cz)&&!terBlock(cx,cz))hwBillboard(k,cx,cz);  // (js/details.js)  // a winding road between the cities (js/highway.js)
   if(!coast&&!pw&&!yd&&!cty&&!es)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;lamp(k,sx*(kerbX(cx,cz,sx)-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}  // (the boulevard's kerb is further back: js/boulevard.js)
   if(!coast&&!pw&&!yd&&!cty&&!es)drawStreetSigns(k,cx,cz);

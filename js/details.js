@@ -196,3 +196,105 @@ function hwBillboard(k,cx,cz){const key=cx+','+cz,X=k.ox,Z=k.oz,q=n=>posRand(X,Z
     const ends=ax?[[x-W/2,z],[x+W/2,z]]:[[x,z-W/2],[x,z+W/2]],eg=Math.min(...ends.map(([u,v])=>hwEdge(X+u,Z+v)),hwEdge(X+x,Z+z));
     if(eg<4||eg>16||hit(x,z))continue;
     billboard(k,x,0.2,6,z,W,H,ax?'+z':'+x',adPick(q(1)),adPick(q(2)));return;}}
+
+/* ---------- small details: power lines ---------- */
+// Wooden poles carrying three wires along the country roads (ROADS: the streets with countryside on both sides), on
+// the road's shoulder (PL_OFF from the middle, so clear of the hedges and poplars), one every 40 m (20 m and 60 m
+// along each street); the wires sag between them and run on along the next street when the road goes straight on.
+// Each block draws the poles of its south and west streets, and the wires from them to the next pole along.
+// A pole is left out (and the wires end there) near a river, a main line or a highway (plOk), and no wire runs
+// under a highway's bridge. Poles are solid; now and then one carries a transformer.
+const PL_OFF=5.8,PL_H=7.4;
+function plStreet(node,d){return !!ROADS&&ROADS.has(roadKey(node,d))&&countryRoad(node,d)&&roadOpen(node,d);}
+function plOk(x,z){const rv=riverAt(x,z);if(rv&&rv.e<3)return false;if(ML_TB.size&&mlDist(x,z)<9)return false;
+  if(HW_BLOCKS.has(Math.floor(x/CH)+','+Math.floor(z/CH))&&hwEdge(x,z)<4)return false;return true;}
+function plSpanOk(a,b){if(!HW_BLOCKS.size)return true;for(let i=1;i<8;i++){const t=i/8,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+  if((HW_BLOCKS.has(Math.floor(x/CH)+','+Math.floor(z/CH)))&&hwEdge(x,z)<2)return false;}return true;}
+function powerLines(k,cx,cz){
+  // [the street's node, its direction, where along (world) its poles stand: pole(t) for t = 20, 60]
+  for(const [node,d] of [[[cx,cz+1],[1,0]],[[cx,cz],[0,1]]]){if(!plStreet(node,d))continue;
+    const [nx,nz]=node,ew=!!d[0],pole=t=>ew?[nx*CH+t,nz*CH-PL_OFF]:[nx*CH+PL_OFF,nz*CH+t];
+    const ok=t=>plOk(...pole(t)),next=plStreet([nx+d[0],nz+d[1]],d);
+    for(const t of [20,60]){if(!ok(t))continue;const [x,z]=pole(t);plPole(k,x-k.ox,z-k.oz,ew);
+      const t2=t+40;if(t2>80&&!next)continue;if(!ok(t2))continue;const b=pole(t2);if(!plSpanOk([x,z],b))continue;
+      plWires(k,x-k.ox,z-k.oz,b[0]-k.ox,b[1]-k.oz,ew);}}}
+// a pole at (lx, lz) on a street along x (ew) or z: a tapering wooden pole, a crossarm across the road with three
+// insulators, sometimes a transformer can
+function plPole(k,lx,lz,ew){const {P}=k,q=posRand(k.ox+lx,k.oz+lz,3),W=0x6b4a2f;
+  P.cyl(lx,0,lz,0.15,PL_H+0.6,W,6,0.11);P.box(lx,PL_H-0.1,lz,ew?0.14:2.1,0.14,ew?2.1:0.14,0x5a3f28);
+  for(const o of [-0.85,0.85])P.cyl(lx+(ew?0:o),PL_H+0.04,lz+(ew?o:0),0.05,0.22,0x9fb6c4,5);
+  P.cyl(lx,PL_H+0.6,lz,0.05,0.22,0x9fb6c4,5);
+  if(q<0.18){const x=lx+(ew?0:0.4),z=lz+(ew?0.4:0);P.cyl(x,PL_H-2.2,z,0.32,1.0,0x8a9098,8);P.cyl(x,PL_H-1.2,z,0.34,0.06,0x6b6f7a,8);}
+  solid(k,lx,lz,0.18,0.18,PL_H+0.6);}
+// three sagging wires from the pole at (ax, az) to the one at (bx, bz)
+function plWires(k,ax,az,bx,bz,ew){const {P}=k,N=6,sag=1.1;
+  for(const [o,y0] of [[-0.85,PL_H+0.26],[0.85,PL_H+0.26],[0,PL_H+0.82]]){const pts=[];
+    for(let i=0;i<=N;i++){const t=i/N;pts.push([ax+(bx-ax)*t+(ew?0:o),y0-sag*4*t*(1-t),az+(bz-az)*t+(ew?o:0)]);}
+    for(let i=0;i<N;i++)P.tube(...pts[i],...pts[i+1],0.025,0.025,0x2b2b2e,3,{top:false});}}
+
+/* ---------- small details: pylons across the hills ---------- */
+// Two high-voltage lines of steel lattice pylons striding over the hills from Pocket City's northern edge: one
+// north-east past Dunmore toward Brightwater, one north-west past Cobham toward Linden (PYL_ROUTES, world metres).
+// setupPylons (at boot, after the hills and mountains) walks each route every PYL_STEP m and stands a pylon at the
+// nearest spot along it (up to ±100 m) in a hill block (terBlock: open country with nothing built; clear of a river),
+// on the ground there (terH). Between two pylons the wires (PYL_ARMS) sag by PYL_SAG of the span; a span whose
+// lowest wire would come within PYL_CLR of the ground gets a pylon on the high point between (twice over at most), else
+// no wires.
+// PYL_BLK maps a block to its pylons; drawPylons (from makeChunk) builds them and the spans leaving them into k.P.
+// Their legs are solid. A pylon is ~45 m tall, under the flight paths (TER_CAP keeps the ground 80 m below planes).
+const PYL_ROUTES=[[[2700,-2600],[3300,-3900],[4700,-4400]],[[-1200,-2600],[-2600,-4000],[-4450,-4700]]];
+const PYL_STEP=230,PYL_SAG=0.022,PYL_CLR=7,PYL_ARMS=[[22,7],[28,6],[34,5]],PYL_TOP=40,PYL_BLK=new Map(),PYLONS=[];
+function pylSpot(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-(cx+0.5)*CH,lz=z-(cz+0.5)*CH,key=cx+','+cz;
+  if(Math.abs(lx)>30||Math.abs(lz)>30||RIV_BLOCKS.has(key))return false;if(terBlock(cx,cz))return true;
+  // flat open country too (fields, woods, meadows), kept back from the roads, hedges and poplar rows; not a farm (its
+  // buildings): countryBlock's first r() picks the kind, 0.68..0.86 a farm
+  if(Math.abs(lx)>25||Math.abs(lz)>25||!isCountry(cx,cz)||CUSTOM[key]||HW_BLOCKS.has(key)||mlRail(cx,cz)||MPR.blk.has(mrKey(cx,cz))||airportAt(cx,cz)||parkwayAt(cx,cz))return false;
+  const roll=rng(hash2(cx,cz))();return roll<0.68||roll>=0.86;}
+function pylGround(x,z){return 0.2+terH(x,z);}
+function setupPylons(){
+  for(const route of PYL_ROUTES){const line=[];
+    for(let i=0;i+1<route.length;i++){const [ax,az]=route[i],[bx,bz]=route[i+1],L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,n=Math.max(1,Math.round(L/PYL_STEP));
+      for(let j=i?1:0;j<=n;j++){const s=j*L/n;let at=null;
+        for(const o of [0,20,-20,40,-40,60,-60,80,-80,100,-100]){const x=ax+ux*(s+o),z=az+uz*(s+o);if(pylSpot(x,z)){at=[x,z];break;}}
+        if(at)line.push({x:at[0],z:at[1],ux,uz});}}
+    // check each span clears the ground; else try a pylon on the high point between, else leave the span out
+    const out=[];for(let i=0;i<line.length;i++){const a=line[i];out.push(a);const b=line[i+1];if(!b)break;
+      const span=(p,q)=>{const L=Math.hypot(q.x-p.x,q.z-p.z),ya=pylGround(p.x,p.z)+PYL_ARMS[0][0]-2,yb=pylGround(q.x,q.z)+PYL_ARMS[0][0]-2;let worst=1e9,wt=0;
+        for(let k=1;k<20;k++){const t=k/20,y=ya+(yb-ya)*t-PYL_SAG*L*4*t*(1-t),g=pylGround(p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t),c=y-g;if(c<worst){worst=c;wt=t;}}
+        return {ok:L<520&&worst>=PYL_CLR,t:wt};};
+      // (a span that dips too close gets a pylon on its high point, and each half again if need be)
+      const fit=(p,q,d)=>{const s=span(p,q);if(s.ok)return [];if(!d)return null;
+        for(const o of [0,0.08,-0.08,0.16,-0.16,0.24,-0.24]){const t=s.t+o;if(t<0.15||t>0.85)continue;const m={x:p.x+(q.x-p.x)*t,z:p.z+(q.z-p.z)*t,ux:p.ux,uz:p.uz};  // (slid along to where a pylon may stand)
+          if(!pylSpot(m.x,m.z))continue;const A=fit(p,m,d-1),B=A&&fit(m,q,d-1);if(B)return [...A,m,...B];}
+        return null;};
+      const ms=fit(a,b,2);if(ms){a.wire=true;for(const m of ms){m.wire=true;out.push(m);}}}
+    for(let i=0;i<out.length;i++){const p=out[i];p.y=pylGround(p.x,p.z);p.next=p.wire?out[i+1]:null;PYLONS.push(p);
+      const key=Math.floor(p.x/CH)+','+Math.floor(p.z/CH);if(!PYL_BLK.has(key))PYL_BLK.set(key,[]);PYL_BLK.get(key).push(p);}}
+  console.log('pylons: '+PYLONS.length+', spans '+PYLONS.filter(p=>p.next).length);}
+// a pylon's arm tips (where the insulators hang) on side s (±1) at arm i, world coordinates
+function pylTip(p,i,s){const [h,w]=PYL_ARMS[i],rx=-p.uz,rz=p.ux;return [p.x+rx*w*s,p.y+h-2.2,p.z+rz*w*s];}
+function drawPylons(k,key){const L=PYL_BLK.get(key);if(!L)return;const {P}=k,C=0x8a9098,Cd=0x6b6f7a;
+  for(const p of L){const X=p.x-k.ox,Z=p.z-k.oz,ux=p.ux,uz=p.uz,rx=-uz,rz=ux,y=p.y;
+    // a point on the tower: a along the line, b across it, at height h (local)
+    const pt=(a,b,h)=>[X+ux*a+rx*b,h,Z+uz*a+rz*b],bar=(A,B,r=0.09)=>P.tube(...A,...B,r,r,C,4,{top:false});
+    const half=h=>h<16?4-2.6*h/16:h<PYL_TOP-4?1.4-0.5*(h-16)/(PYL_TOP-20):0.9;  // (the tower's half width at height h above its base)
+    const lv=[0,8,16,24,30,36];
+    for(const [sa,sb] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const g=pylGround(p.x+ux*4*sa+rx*4*sb,p.z+uz*4*sa+rz*4*sb);  // (each leg stands on its own ground)
+      bar(pt(sa*4,sb*4,g-0.6),pt(sa*half(8),sb*half(8),y+8),0.14);P.box(...pt(sa*4,sb*4,g-0.6),1.1,0.9,1.1,0xb8b2a8);  // (and a concrete footing)
+      for(let i=1;i+1<lv.length;i++)bar(pt(sa*half(lv[i]),sb*half(lv[i]),y+lv[i]),pt(sa*half(lv[i+1]),sb*half(lv[i+1]),y+lv[i+1]),0.12);
+      const top=pt(sa*half(lv[lv.length-1]),sb*half(lv[lv.length-1]),y+lv[lv.length-1]);bar(top,pt(0,0,y+PYL_TOP+3),0.08);
+      solidUp(k,X+ux*4*sa+rx*4*sb,Z+uz*4*sa+rz*4*sb,0.4,0.4,y+12,g-2);}
+    // cross-bracing on the four faces: an X between each pair of levels
+    for(let i=0;i+1<lv.length;i++){const h0=lv[i]?lv[i]:4,h1=lv[i+1],w0=half(h0),w1=half(h1);
+      for(const [a0,b0,a1,b1] of [[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1]]){
+        bar(pt(a0*w0,b0*w0,y+h0),pt(a1*w1,b1*w1,y+h1),0.06);bar(pt(a1*w0,b1*w0,y+h0),pt(a0*w1,b0*w1,y+h1),0.06);}}
+    // the arms across the line (a tapering truss each side) and the insulator strings hanging from their tips
+    PYL_ARMS.forEach(([h,w],i)=>{for(const s of [-1,1]){const r=half(h);
+      bar(pt(0.9,s*r,y+h),pt(0,s*w,y+h),0.08);bar(pt(-0.9,s*r,y+h),pt(0,s*w,y+h),0.08);bar(pt(0,s*r,y+h+1.6),pt(0,s*w,y+h),0.07);
+      const tp=pylTip(p,i,s);P.cyl(tp[0]-k.ox,tp[1],tp[2]-k.oz,0.14,2.2,0xd8d4c8,6);}});
+    // the wires to the next pylon: one per arm tip, and the earth wire between the peaks
+    if(p.next){const q=p.next,Ls=Math.hypot(q.x-p.x,q.z-p.z),N=Math.max(8,Math.round(Ls/30)),sag=PYL_SAG*Ls;
+      const wire=(A,B,dk)=>{let prev=null;for(let j=0;j<=N;j++){const t=j/N,v=[A[0]+(B[0]-A[0])*t-k.ox,A[1]+(B[1]-A[1])*t-sag*4*t*(1-t)*dk,A[2]+(B[2]-A[2])*t-k.oz];
+        if(prev)P.tube(...prev,...v,0.06,0.06,0x3a3d42,3,{top:false});prev=v;}};
+      for(let i=0;i<PYL_ARMS.length;i++)for(const s of [-1,1])wire(pylTip(p,i,s),pylTip(q,i,s),1);
+      wire([p.x,p.y+PYL_TOP+3,p.z],[q.x,q.y+PYL_TOP+3,q.z],0.7);}}}

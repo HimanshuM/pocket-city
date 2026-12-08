@@ -26,6 +26,7 @@ const BOOT=[
   ['Laying the railway track',3.5,mlTrackSetup],
   ['Raising the hills',2,setupTerrain],
   ['Raising the mountains',3,()=>{setupMountains();setupSprings();buildMtnFar();}],
+  ['Stringing the power lines',0.2,setupPylons],  // (js/details.js)
   ['Writing the train timetables',6,setupTrains],
   ['Planning the bus routes',0.3,setupBusLines],
   ['Opening the bus depots',0.3,setupDepots],
