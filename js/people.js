@@ -40,7 +40,7 @@ const LEGL=TH+SH+0.06;
 // The swing isn't a plain sine: the foot's distance ahead of the hip goes back and forth at an even pace (a triangle
 // wave, rounded a little at the turns), so a foot on the ground keeps pace with it.
 const TRI_K=0.985,TRI_N=Math.asin(TRI_K);
-function animPerson(m,speed,dt){const run=clamp((speed-3)/3,0,1),a=Math.min(0.9,0.3+speed*0.12)*Math.min(1,speed/0.6),sa=Math.sin(Math.max(a,0.05)),stride=2*LEGL*sa*(1+0.25*run);
+function animPerson(m,speed,dt){const run=Math.max(clamp((speed-3)/3,0,1),m.jog&&speed>1.5?0.8:0),a=Math.min(0.9,0.3+speed*0.12)*Math.min(1,speed/0.6),sa=Math.sin(Math.max(a,0.05)),stride=2*LEGL*sa*(1+0.25*run);
   m.phase+=dt*speed*Math.PI/stride;const tri=Math.asin(TRI_K*Math.sin(m.phase))/TRI_N,s=Math.asin(tri*Math.sin(a)),c=Math.cos(m.phase),k=a*(1.1+0.8*run);
   m.bob=-LEGL*(1-Math.cos(s))*(1-0.6*run);if(m.solid)m.g.position.y+=m.bob;
   // the foot coming through bends its knee just enough to clear the ground by a little arc (the hips are LEGL x cos s
@@ -54,7 +54,7 @@ function animPerson(m,speed,dt){const run=clamp((speed-3)/3,0,1),a=Math.min(0.9,
 // standing, and leaning on something in front (a rail, a counter)
 function setPose(m,leg,knee,arm,elbow){m.bob=0;for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;}}
 const sitPose=m=>setPose(m,1.5,-1.5,0.3,0.85),standPose=m=>setPose(m,0,0,0,0.1),leanPose=m=>setPose(m,0,0,0.95,0.5);
-const peds=[],MAXP=72;
+const peds=[],MAXP=72,MAXKIDS=24;  // (the children walking with a parent are drawn in the crowd too: js/pedkinds.js)
 /* the crowd is drawn with instancing: every pedestrian's torso, head, hair, thighs, shins, upper arms, forearms and
    hands share one mesh per part, so the whole crowd costs 8 draw calls instead of 8 per person. A pedestrian (makePed) is just a position,
    heading and limb angles; drawPeds() writes them into the instance slots every frame. (You, the player, still
@@ -70,25 +70,26 @@ const makeCrowd=n=>({
   torso:crowdPart(B=>ppTorso(B,0xffffff),n),head:crowdPart(B=>ppHead(B,0xffffff),n),hair:crowdPart(B=>ppHair(B,0xffffff),n),
   leg:crowdPart(B=>ppThigh(B,0,0,0,0,0xffffff),n*2),shin:crowdPart(B=>ppShin(B,0,0,0,0,0xffffff),n*2),
   arm:crowdPart(B=>ppUpper(B,0,0,0,0,0xffffff),n*2),fore:crowdPart(B=>ppFore(B,0,0,0,0,0xffffff),n*2),hand:crowdPart(B=>ppHand(B,0,0,0,0,0xffffff),n*2)});
-const CROWD=makeCrowd(MAXP);
+const CROWD=makeCrowd(MAXP+MAXKIDS);
 function makePed(shirt,pants,skin,hair){
   const limb=()=>({rotation:{x:0},low:{rotation:{x:0}}}),C=h=>new THREE.Color(h);
   return {g:new THREE.Object3D(),legL:limb(),legR:limb(),armL:limb(),armR:limb(),phase:0,col:[C(shirt),C(pants),C(skin),C(hair)]};}
-const _pm=new THREE.Matrix4(),_pl=new THREE.Matrix4();
+const _pm=new THREE.Matrix4(),_pl=new THREE.Matrix4(),_crowdList=[];
 // one more person in the crowd (up to MAXP, the 'Pedestrians' setting picks how many)
-function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};spawnPed(p,focus(),true);peds.push(p);}
-function drawPeds(){drawCrowd(CROWD,peds);}
+function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};pedKind(p);spawnPed(p,focus(),true);peds.push(p);}  // (a jogger, an older person, a parent with a child...: js/pedkinds.js)
+function drawPeds(){_crowdList.length=0;for(const p of peds)_crowdList.push(p);drawCrowd(CROWD,kidList(_crowdList));drawSticks();}  // (with the children and the walking sticks: js/pedkinds.js)
 // write everyone in list (things with a .man) who's visible into crowd C's instances
 function drawCrowd(C,list){
   let n=0,l=0;const {torso,head,hair,leg,shin,arm,fore,hand}=C,[hx,hy]=PP.hip,[sx,sy]=PP.sh;
-  for(const p of list){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;if(m.bob)M.elements[13]+=m.bob;  // (dipping as the legs spread: animPerson)
+  for(const p of list){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;if(m.bob)M.elements[13]+=m.bob*m.g.scale.y;  // (dipping as the legs spread: animPerson)
     torso.setMatrixAt(n,M);torso.setColorAt(n,cs);head.setMatrixAt(n,M);head.setColorAt(n,ck);hair.setMatrixAt(n,M);hair.setColorAt(n,ch);n++;
     // limbs swing from the hip and shoulder (person matrix x joint position x rotation), and their lower parts from
     // the knee and elbow at the end of the upper part (upper part's matrix x its length down x the joint's bend)
     const limb=(o,lo,x,y,len,a,col,h)=>{_pm.makeRotationX(a.rotation.x).setPosition(x,y,0).premultiply(M);o.setMatrixAt(l,_pm);o.setColorAt(l,col);
       _pl.makeRotationX(a.low.rotation.x).setPosition(0,-len,0).premultiply(_pm);lo.setMatrixAt(l,_pl);lo.setColorAt(l,col);if(h){h.setMatrixAt(l,_pl);h.setColorAt(l,ck);}};
     limb(leg,shin,-hx,hy,TH,m.legL,cp);limb(arm,fore,-sx,sy,UA,m.armL,cs,hand);l++;
-    limb(leg,shin,hx,hy,TH,m.legR,cp);limb(arm,fore,sx,sy,UA,m.armR,cs,hand);l++;}
+    limb(leg,shin,hx,hy,TH,m.legR,cp);limb(arm,fore,sx,sy,UA,m.armR,cs,hand);l++;
+    if(m.stick)(m.handR||(m.handR=new THREE.Matrix4())).copy(_pl);}  // (where the right hand is, for a walking stick: js/pedkinds.js)
   for(const o of [torso,head,hair])o.count=n;for(const o of [leg,shin,arm,fore,hand])o.count=l;
   for(const o of [torso,head,hair,leg,shin,arm,fore,hand]){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}
 }
@@ -117,7 +118,7 @@ function spawnPed(p,F,init){
     else if(ch.shoreRow==='pa'){lk=R0()<0.5?'qedge':'qfront';ln=SHORE_LINES[lk];s=(R0()-0.5)*70;lx=s;lz=ln;}
     else{s=R0()*256;[lx,lz]=pathAt(s,blvdLoop(cx,cz));}
     if(!init&&Math.hypot(ox+lx-F.x,oz+lz-F.z)<30)continue;
-    Object.assign(p,{key:ch.key,ox,oz,R:ch.shoreRow?null:blvdLoop(cx,cz),s,ln,lk,dir:R0()<0.5?-1:1,base:1.1+R0()*0.6,offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0,tw:null,fw:null,fall:null,stare:null,react:null,noDive:0});p.man.g.visible=true;p.man.g.rotation.x=0;return;}  // (fw, fall, stare, react: reacting to crashes, js/reactions.js)
+    Object.assign(p,{key:ch.key,ox,oz,R:ch.shoreRow?null:blvdLoop(cx,cz),s,ln,lk,dir:R0()<0.5?-1:1,base:kindBase(p),offx:0,offz:0,panic:0,hy:0,vy:0,lat:0,latT:0,blockT:0,cr:null,crCool:0,ok:true,bus:null,busCool:0,tw:null,fw:null,fall:null,stare:null,react:null,noDive:0});p.man.g.visible=true;p.man.g.rotation.x=0;return;}  // (fw, fall, stare, react: reacting to crashes, js/reactions.js)
   p.ok=false;p.man.g.visible=false;}
 // a point on a person's path s metres along (pavement loop or shore line), and the sideways direction there
 const pPos=(p,s)=>p.ln!==null?[s,p.ln]:pathAt((s%256+256)%256,p.R);
@@ -231,7 +232,7 @@ function updatePeds(dt,F){
     const dec=Math.exp(-dt*1.5);p.offx*=dec;p.offz*=dec;p.vy-=20*dt;p.hy=Math.max(0,p.hy+p.vy*dt);if(p.hy===0)p.vy=0;
     x+=p.offx;z+=p.offz;
     p.man.g.position.set(x,(p.tw?p.tw.y:groundY(x,z))+p.hy,z);p.man.g.rotation.y=h;
-    animPerson(p.man,spd,dt);fwPose(p);  // (holding their head, arms up, pointing: js/reactions.js)
+    animPerson(p.man,spd,dt);fwPose(p);if(!p.fw&&!p.stare)kindStep(p,spd,dt);  // (holding their head, arms up, pointing: js/reactions.js)
     if(Math.hypot(x-F.x,z-F.z)>190)p.ok=false;
   }
   drawPeds();

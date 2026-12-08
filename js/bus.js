@@ -173,7 +173,7 @@ function busPedStep(p,dt){
 const busStandsAt=(c,st)=>c.bus?c.bus.at===st:c===player.car&&c.atStop===st&&Math.abs(c.v)<0.5;
 function busDoor(c){const q=c.obj.position,s=Math.sin(c.h),co=Math.cos(c.h);return [q.x+co*1.3-s*4.35,q.z-s*1.3-co*4.35];}
 // walking past a stop on the pavement: sometimes stop and wait for a bus
-function maybeWaitForBus(p,x,z){
+function maybeWaitForBus(p,x,z){if(p.kind==='jog')return;  // (joggers run on: js/pedkinds.js)
   if(p.ln!==null||p.cr||(p.busCool=(p.busCool||0))>0)return;const list=BUS_STOPS_BY_KEY.get(p.key);if(!list)return;
   for(const st of list){let ds=Math.abs(p.s-st.ls);ds=Math.min(ds,256-ds);if(ds>0.7)continue;
     p.busCool=20;if(R0()>0.4||peds.filter(o=>o.bus&&o.bus.st===st).length>=5)return;
