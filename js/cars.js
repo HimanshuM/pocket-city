@@ -208,7 +208,7 @@ const CAR_TYPES={
     carBumper(B,-1.38,0.3,0.76,CHROME,0.07,0.12);carBumper(B,1.4,0.32,0.76,CHROME,0.07,0.12);  // chrome, like its trim
     carDetails(B,top,{mw:0.72,my:1.0,mz:-0.62,sl:[0.8,0.05,1.5]});carGrille(B,-1.435,0.4,0.56,0.08,1);
     carParts(B,L,col,this,{doors:[-0.5,0.5],bonnet:[-1.3,-0.95],gate:true,pf:[-1.465,0.3],pr:[1.446,0.5]});}},
-  roadster:{name:'Roadster',top:40,accel:16,steer:1.2,grip:1.2,hw:0.92,hl:2,wr:0.33,wx:0.9,wz:1.3,pitch:1.25,cam:-0.3,hy:0.55,ty:0.68,build(B,L,col){
+  roadster:{name:'Roadster',top:40,accel:16,steer:1.2,grip:1.2,hw:0.92,hl:2,wr:0.33,wx:0.9,wz:1.3,pitch:1.25,cam:-0.3,hy:0.55,ty:0.68,cockpit:{seat:[0.94,0.42],wheel:[0.98,-0.2]},build(B,L,col){
     carBody(B,[[-2.02,0.3,0.54,0.72],[-1.9,0.22,0.64,0.88],[-1.4,0.2,0.72,0.92],[-0.3,0.2,0.78,0.92],[0.9,0.2,0.82,0.92],[1.75,0.22,0.84,0.9],[2.0,0.3,0.8,0.8]],col,{tumble:0.85});
     carShell(B,[[-1.95,0.3,0.6,0.1],[-1.82,0.25,0.72,0.18],[-1.3,0.2,0.83,0.21],[-0.8,0.2,0.8,0.19],[-0.45,0.22,0.76,0.08]],col,{nT:3,nB:6,tumble:0.8},0.7);  // the front wings
     B.box(0,0.78,0.15,1.45,0.03,1.4,0x2a2422);  // the open cockpit

@@ -224,7 +224,7 @@ const CAB={n:0,u:{cabA:{value:[]},cabB:{value:[]},cabC:{value:[]}}};
 for(let i=0;i<CAB_MAX;i++)for(const k of ['cabA','cabB','cabC'])CAB.u[k].value.push(new THREE.Vector4(0,-9,0,0));
 function cabId(B,T){if(T._cab!=null)return T._cab;if(CAB.n>=CAB_MAX)return 0;const {g,yb,wb}=B._glass,i=CAB.n++;
   CAB.u.cabA.value[i].set(yb,wb,g.zf,g.zr);CAB.u.cabB.value[i].set(g.rf,g.rr,g.yr,g.wr);CAB.u.cabC.value[i].set(g.bz??-99,g.dz??-99,0,0);return T._cab=i;}
-function carCabin(B,col,T){if(!B._glass||B.lo)return;const og=B.glossOf,ov=B.uvy;B.glossOf=()=>CABIN_U;B.geoU=CABIN_U;B.uvy=cabId(B,T);
+function carCabin(B,col,T){if(B.lo)return;if(!B._glass){if(T.cockpit)carCockpit(B,col,T);return;}const og=B.glossOf,ov=B.uvy;B.glossOf=()=>CABIN_U;B.geoU=CABIN_U;B.uvy=cabId(B,T);
   try{carCabin0(B,col,T);}finally{B.glossOf=og;B.geoU=undefined;B.uvy=ov;}}
 function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=G,{zf,rf,rr,yr}=g,[sc,tc]=(col>>2&1)?CABIN_TAN:CABIN_DARK;
   const top=z=>secAt(B,z)[1]+0.006,N=8;
@@ -242,6 +242,11 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
   // the driver: hips on the seat, feet on the pedals, hands on the wheel, leaning back a little
   const lean=-0.28,hy=Math.min(top(zs)-0.42,yr-2.05*DRV_S*Math.cos(lean)+PP.hip[1]*DRV_S-0.06),hz=zs-0.16,ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
   B._drv={x:-0.37,ride};if(B.driver)carDriver(B,ride,col);}
+// an open car (no glass: the roadster) builds its own seats and wheel; T.cockpit says where: seat [y, z] (the top of its
+// cushion, the middle of it along the car), wheel [y, z] (the bottom of its rim). Only where the driver sits is worked
+// out here (the same pose as under a roof: hands on the wheel, feet under the dashboard), so you and traffic drivers sit in it
+function carCockpit(B,col,T){const [sy,sz]=T.cockpit.seat,[wy,wz]=T.cockpit.wheel,lean=-0.28,hy=sy-0.12,hz=sz+0.06;
+  const ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};B._drv={x:-0.37,ride};if(B.driver)carDriver(B,ride,col);}
 // (people are stylised, big heads and all, about 2 m tall: drivers sit at DRV_S of that, so they fit under the roof;
 // drvPose works out the pose for the full-size body and where its feet go at that scale)
 const DRV_S=0.84;
