@@ -245,7 +245,7 @@ function industrial(k){
   for(let n=0;n<doors;n++)P.box(wx-sx*(ww/2+0.06),0.2,wz-wd/2+(n+0.5)*wd/doors,0.12,4.4,4.2,0x50565e);
   B.box(wx,0.2,az,aw,7,8,0xd9d4c7,'ribbon');P.box(wx,7.2,az,aw+0.3,0.4,8.3,0x9a958a);solid(k,wx,az,aw/2,4,7.6);
   if(r()<0.5){const x=wx+sx*(ww/2-3),z=wz+wd/2-3,H=16+r()*8;  // chimney with red bands
-    P.box(x,0.2,z,1.8,H,1.8,0xb8b2a8);P.box(x,H-2.8,z,1.9,1.2,1.9,0xc0392b);P.box(x,H-6,z,1.9,1.2,1.9,0xc0392b);solid(k,x,z,0.9,0.9,H+0.2);}
+    P.box(x,0.2,z,1.8,H,1.8,0xb8b2a8);P.box(x,H-2.8,z,1.9,1.2,1.9,0xc0392b);P.box(x,H-6,z,1.9,1.2,1.9,0xc0392b);solid(k,x,z,0.9,0.9,H+0.2);(k.stacks=k.stacks||[]).push(k.ox+x,H+0.4,k.oz+z);}  // (it smokes: js/details.js)
   // shipping containers stacked 1-3 high on the other side
   for(let c=0;c<4;c++)for(let row=0;row<7;row++){if(r()<0.2)continue;
     const x=-sx*(26.5-c*3.1),z=-21+row*7,n=1+(r()*3|0);
@@ -310,7 +310,7 @@ function makeChunk(cx,cz){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*(kerbX(cx,cz,sx)+1)+(sx?0:al),z=oz+sz*35+(sz?0:al);
     if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)||busStopNear(x,z,12)||gcNear(x,z)){disposeCar(c);continue;}  // don't park across a lane's mouth, or at a bus stop
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
-  ch.clutter=k.clutter||null;
+  ch.clutter=k.clutter||null;ch.chimneys=k.chimneys||null;ch.stacks=k.stacks||null;  // (street clutter, chimney smoke: js/details.js)
   ch.seats=k.seats||[];  // (benches you can sit on: js/seats.js)
   ch.ao=new Float32Array(k.ao);AO.v++;
   chunks.set(key,ch);

@@ -112,3 +112,34 @@ function chimney(k,x,z,sx,sz,h,rh,alongX){const {P}=k,X=k.ox+x,Z=k.oz+z,q=n=>pos
   (k.chimneys||(k.chimneys=[])).push(k.ox+cx,top+0.5,k.oz+cz);
   if(q(4)<0.35){const ax=x-(alongX?e*0.5:0),az=z-(alongX?0:e*0.5),y=0.2+h+rh;  // a TV aerial on the ridge
     P.cyl(ax,y,az,0.03,1.6,0x6b6f7a,4);for(const t of [0,0.3,0.6]){const l=0.9-t*0.6;P.box(ax,y+1.0+t,az,alongX?0.03:l,0.03,alongX?l:0.03,0x6b6f7a);}}}
+
+/* ---------- small details: chimney smoke ---------- */
+// Soft grey puffs rising from chimneys near the camera and drifting downwind (the clouds' wind, CLD.wx/wz, as hard as
+// WIND_U.wK blows). House chimneys (ch.chimneys: x, y, z each, from chimney()) smoke only some of the time: a few by
+// day, most in the evening, at night and first thing in the morning (and more on a cold, wet day); a factory
+// chimney (ch.stacks) puffs thick smoke all working day. Each chimney decides by its own posRand and the hour, so it
+// doesn't flicker on and off. One pool of points (dmgPoints from js/damage.js, drawn like the cars' smoke): one draw
+// call, only while any show; nothing at all indoors. With the Simple weather setting there are fewer, shorter puffs.
+const CSMK_R=230,CSMK_N=900;
+let CSMK=null;
+function chimneyOn(x,z,hour,factory){const q=posRand(x,z,77);
+  if(factory)return hour>=6&&hour<20?q<0.9:q<0.35;
+  const cold=hour<9||hour>=17,share=(cold?0.55:0.18)+rain*0.2;return q<share;}
+function updateChimneySmoke(dt){
+  if(!CSMK){CSMK=dmgPoints(CSMK_N,false);CSMK.mat.uniforms.c1.value.setRGB(0.32,0.32,0.34);}
+  const S=CSMK,cp=camera.position,hour=dayT*24,wk=WIND_U.wK.value,vx=CLD.wx*(0.5+1.4*wk),vz=CLD.wz*(0.5+1.4*wk),lite=OPT.weather===0;
+  if(!player.inside&&dt>0){const pcx=Math.floor(cp.x/CH),pcz=Math.floor(cp.z/CH),rr=Math.ceil(CSMK_R/CH);
+    for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const ch=chunks.get((pcx+a)+','+(pcz+b));if(!ch)continue;
+      for(const [L,f] of [[ch.chimneys,false],[ch.stacks,true]]){if(!L)continue;
+        for(let i=0;i<L.length;i+=3){const x=L[i],y=L[i+1],z=L[i+2];if(Math.abs(x-cp.x)>CSMK_R||Math.abs(z-cp.z)>CSMK_R||!chimneyOn(x,z,hour,f))continue;
+          const rate=(f?5:1.6)*(lite?0.5:1),key=i/3+(f?1000:0);ch.smk=ch.smk||{};ch.smk[key]=(ch.smk[key]||posRand(x,z,5))+dt*rate;
+          while(ch.smk[key]>=1){ch.smk[key]--;const s=f?2.2:0.6;
+            dmgEmit(S,x+(R0()-0.5)*s*0.5,y,z+(R0()-0.5)*s*0.5,vx*0.3+(R0()-0.5)*0.3,(f?1.6:0.9)+R0()*0.4,vz*0.3+(R0()-0.5)*0.3,(f?9:6)*(lite?0.6:1)*(0.8+R0()*0.4),f?0.35:0);
+            S.k0[(S.next+S.N-1)%S.N]=s;}}}}}
+  let live=0;const {P,V,age,life,size,a,k,k0}=S;
+  for(let i=0;i<S.N;i++){if(life[i]<=0){a[i]=0;continue;}age[i]+=dt;const t=age[i]/life[i];if(t>=1){life[i]=0;a[i]=0;continue;}live++;
+    const e=Math.min(1,dt*0.6);V[i*3]+=(vx-V[i*3])*e;V[i*3+2]+=(vz-V[i*3+2])*e;V[i*3+1]*=Math.exp(-dt*0.25);  // (carried off by the wind, slowing as it rises)
+    P[i*3]+=V[i*3]*dt;P[i*3+1]+=V[i*3+1]*dt;P[i*3+2]+=V[i*3+2]*dt;
+    size[i]=k0[i]*(1+t*6);a[i]=(k[i]>0?0.62:0.5)*Math.min(1,t*6)*(1-t)*(1-t*0.5);}
+  S.pts.visible=live>0;if(live)for(const n of ['position','psize','palpha','pk'])S.G.attributes[n].needsUpdate=true;
+  S.mat.uniforms.c0.value.copy(scene.fog.color).multiplyScalar(0.75).addScalar(0.22);}  // (lit like the haze round it: a darker grey at night)
