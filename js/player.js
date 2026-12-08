@@ -48,6 +48,7 @@ function drive(dt,inp){
   c.v=Vx*fx+Vz*fz;c.vl=Vx*rx+Vz*rz;
   c.vl*=Math.exp(-(hb?1.1:lerp(9,3.5,clamp((sp-14)/20,0,1)))*T.grip*dt);
   pos.x+=(fx*c.v+rx*c.vl)*dt;pos.z+=(fz*c.v+rz*c.vl)*dt;
+  {const hv=propHits(c,fx*c.v+rx*c.vl,fz*c.v+rz*c.vl);if(hv){c.v=hv[0]*fx+hv[1]*fz;c.vl=hv[0]*rx+hv[1]*rz;}}  // knocking down lamp posts, bins... (js/breakables.js)
   const [hx,hz]=carBoxPush(c);
   if(hx||hz){const n=Math.hypot(hx,hz),nx=hx/n,nz=hz/n;Vx=fx*c.v+rx*c.vl;Vz=fz*c.v+rz*c.vl;const vn=Vx*nx+Vz*nz;
     if(vn<-2){Vx-=nx*vn*1.25;Vz-=nz*vn*1.25;cam.shake=Math.min(1,-vn/15);carThud(cam.shake);carDentWall(c,nx,nz,-vn*1.25);}  // hit: bounce off a little

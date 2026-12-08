@@ -78,6 +78,7 @@ function updateKnocked(dt){
     vf=dec(vf,c.down?6:c.T.bike?3:K.coast?1+0.02*Math.abs(vf):5);vs=dec(vs,8);K.w=dec(K.w,2.5)*Math.exp(-1.2*dt);  // (c.down: a bike on its side scrapes along, js/bikefall.js; K.coast: nobody at the wheel, it rolls on: js/carboard.js)
     K.vx=fx*vf+rx*vs;K.vz=fz*vf+rz*vs;
     pos.x+=K.vx*dt;pos.z+=K.vz*dt;c.h+=K.w*dt;c.obj.rotation.y=c.h;c.v=vf;
+    {const hv=propHits(c,K.vx,K.vz);if(hv){K.vx=hv[0];K.vz=hv[1];}}  // (it knocks down posts too: js/breakables.js)
     // walls and posts: bounce off a little
     const [hx,hz]=carBoxPush(c);if(hx||hz){const n=Math.hypot(hx,hz),nx=hx/n,nz=hz/n,vn=K.vx*nx+K.vz*nz;if(vn<0){K.vx-=nx*vn*1.3;K.vz-=nz*vn*1.3;K.w*=0.6;if(vn<-2)carDentWall(c,nx,nz,-vn*1.3);}}
     // into other cars: a chain reaction

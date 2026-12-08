@@ -45,7 +45,7 @@ function stairsOut(k,ax,c0,c1,b,t,y0,y1,col){const n=Math.max(2,Math.round((y1-y
 // something solid that's up off the ground (a railing on a platform): it only blocks things at its height
 function solidUp(k,lx,lz,hx,hz,top,bottom){if(k.keep&&!k.keep(lx-hx,lz-hz,lx+hx,lz+hz,top))return;k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,top,bottom]);}
 // a short post that stops cars but not people (put them about 1.5 m apart)
-function bollard(k,lx,lz){k.P.cyl(lx,0.2,lz,0.14,0.8,0x6b6f7a,8,0.13,{top:false});k.P.blob(lx,0.88,lz,0.26,0.26,0.26,0x6b6f7a,{seg:8,rings:4});k.P.cyl(lx,0.78,lz,0.155,0.08,0x3e444c,8);solid(k,lx,lz,0.14,0.14,1.1);}
+function bollard(k,lx,lz){brkOpen();k.P.cyl(lx,0.2,lz,0.14,0.8,0x6b6f7a,8,0.13,{top:false});k.P.blob(lx,0.88,lz,0.26,0.26,0.26,0x6b6f7a,{seg:8,rings:4});k.P.cyl(lx,0.78,lz,0.155,0.08,0x3e444c,8);solid(k,lx,lz,0.14,0.14,1.1);brkClose('bollard');}
 function solid(k,lx,lz,hx,hz,h){if(k.keep&&!k.keep(lx-hx,lz-hz,lx+hx,lz+hz,h))return;k.boxes.push([k.ox+lx-hx,k.oz+lz-hz,k.ox+lx+hx,k.oz+lz+hz,h]);}
 function tree(k,lx,lz,s=1){const g=pick(GREENS,k.r);leafTree(k.P,lx,0.2,lz,s,g);solid(k,lx,lz,0.3*s,0.3*s,5*s);}
 // a number 0..1 from a position: lets a tree turn its crown its own way without using the block's random numbers
@@ -67,10 +67,10 @@ function pineTree0(P,x,y,z,s){
   for(let t=0;t<3;t++)P.cyl(x,y+(1.3+t*1.5)*s,z,(1.65-t*0.4)*s,(2.6-t*0.3)*s,shade(0x3f6e3a,0.9+t*0.08),7,0,{bot:true,s0:0.8});}
 // a street lamp: a base, a tapering round pole and a flat shade with the lamp glowing under it (its light and halo
 // are at 6.15: js/nightlights.js)
-function lamp(k,lx,lz){k.lamps.push(k.ox+lx,k.oz+lz);const P=k.P,D=0x3e444c;
+function lamp(k,lx,lz){brkOpen();k.lamps.push(k.ox+lx,k.oz+lz);const P=k.P,D=0x3e444c;
   P.cyl(lx,0.2,lz,0.2,0.5,D,8,0.15);P.cyl(lx,0.7,lz,0.12,5.55,D,8,0.08,{top:false});
   P.cyl(lx,6.2,lz,0.48,0.3,D,10,0.12,{bot:true});k.G.blob(lx,6.02,lz,0.68,0.3,0.68,0xffffff,{seg:10,rings:4,dark:1});
-  solid(k,lx,lz,0.2,0.2,6.5);}
+  solid(k,lx,lz,0.2,0.2,6.5);brkClose('lamp');}  // (it can be knocked down: js/breakables.js)
 // a door into an interior (js/interiors.js): (lx,lz) on the wall, (ox,oz) pointing out; you stand 0.9 m outside it.
 // floors: how many storeys the building has (a two-storey house gets stairs and an upstairs)
 function door(k,lx,lz,ox,oz,kind,floors=1){const x=k.ox+lx,z=k.oz+lz,seed=hash2(Math.round(x*10),Math.round(z*10)),d={x:x+ox*0.9,z:z+oz*0.9,ox,oz,kind,floors,seed};
@@ -258,7 +258,7 @@ function industrial(k){
 function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;if((mat===propMat||mat===terMat)&&cast)m.customDepthMaterial=propDepthMat;return m;}  // (props: trees sway, their shadows too: js/clouds.js)
 function makeChunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city',ao:[]},P=k.P;k.B.ao=k.P.ao=k.ao;  // (k.ao: footprints for the contact darkening, js/contact.js)
+  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city',ao:[]},P=k.P;k.B.ao=k.P.ao=k.ao;brkStart(k);  // (recording what can be knocked down: js/breakables.js)  // (k.ao: footprints for the contact darkening, js/contact.js)
   {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];HOUSE_PAL=pl.house;ROOF_PAL=pl.roof;B_PAL=pl.b;FAC_PAL=pl.fac;TALL_PAL=pl.tall;}  // the city's (or island's) colours
   {const gk=gcKeep(k,cx,cz);if(gk){k.keep=gk;for(const g of [k.B,k.P,k.G,k.I,k.GL,k.T])g.keep=gk;}}  // nothing tall under the Goldcrest Bridge (js/estate.js)
   {const mk=mtKeep(k,key);if(mk){k.keep=mk;k.B.keep=(x0,z0,x1,z1,t)=>mk(x0,z0,x1,z1,t,true);for(const g of [k.P,k.G,k.I,k.GL,k.T])g.keep=mk;}}  // nothing tall under the metro's curves (js/metro.js)
@@ -298,15 +298,15 @@ function makeChunk(cx,cz){
   if(cty)powerLines(k,cx,cz);
   drawPylons(k,key);  // the pylons across the hills (js/details.js)  // poles and wires along the country roads (js/details.js)
   if(cty&&HW_BLOCKS.has(key)&&!RIV_BLOCKS.has(key)&&!mlRail(cx,cz)&&!terBlock(cx,cz))hwBillboard(k,cx,cz);  // (js/details.js)  // a winding road between the cities (js/highway.js)
-  if(!coast&&!pw&&!yd&&!cty&&!es)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;lamp(k,sx*(kerbX(cx,cz,sx)-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}  // (the boulevard's kerb is further back: js/boulevard.js)
-  if(!coast&&!pw&&!yd&&!cty&&!es)drawStreetSigns(k,cx,cz);
+  if(!coast&&!pw&&!yd&&!cty&&!es)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;brkOpen();lamp(k,sx*(kerbX(cx,cz,sx)-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);brkClose('post');}  // (the boulevard's kerb is further back: js/boulevard.js)
+  if(!coast&&!pw&&!yd&&!cty&&!es){brkOpen();drawStreetSigns(k,cx,cz);const sg=brkClose(null);if(BRK_REC)BRK_REC.signs=sg;}
   if(!custom&&!coast&&!pw&&!yd&&!cty&&!es&&!bv&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz)&&!castleInner(cx,cz)&&!DEPOT_AT.has(key)&&dist!=='green')streetClutter(k,cx,cz,dist);  // hydrants, bins, post boxes... (js/details.js)  // the street name signs at a city's junctions (js/streets.js)
   if(k.keep){k.keep=null;for(const g of [k.B,k.P,k.G,k.I,k.GL,k.T])g.keep=null;}
   mtDraw(k,key);  // the metro's viaduct (js/metro.js)
   gcDraw(k,cx,cz);  // the Goldcrest Bridge (js/estate.js)
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const gl=meshOf(k.GL,airGlassMat,false),ins=meshOf(k.I,propMat,true);if(gl)gl.renderOrder=3;if(ins)ins.receiveShadow=false;  // (the airport's glass, and its insides: no shadows on them, so they're bright like a skylit hall)
-  const meshes=[meshOf(k.B,facadeMat,true),meshOf(P,propMat,true),meshOf(k.T,terMat,true),meshOf(k.G,glowMat,false),gl,ins,meshOf(k.W,riverUnderMat,false)].filter(Boolean);  // (k.W: the water under a river's bridges)
+  const mP=meshOf(P,propMat,true),mG=meshOf(k.G,glowMat,false),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(k.T,terMat,true),mG,gl,ins,meshOf(k.W,riverUnderMat,false)].filter(Boolean);  // (k.W: the water under a river's bridges)
   meshes.forEach(m=>{if(m.material===facadeMat||m.material===glowMat||m.material===terMat)m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);  // (buildings, lights and hills are seen by the reflection snapshot, js/renderer.js; props are too small to be worth drawing again)
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd&&!cty&&!es&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz),cover:k.cover,coast:k.coast,hwy:k.hwy,river:k.river,shoreRow:dist==='shore'&&!RIV_MOUTHS.has(key)?'pc':dist==='quay'?'pa':null};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}
@@ -317,12 +317,13 @@ function makeChunk(cx,cz){
   ch.clutter=k.clutter||null;ch.chimneys=k.chimneys||null;ch.stacks=k.stacks||null;ch.ads=k.ads||null;  // (street clutter, chimney smoke: js/details.js)
   ch.seats=k.seats||[];  // (benches you can sit on: js/seats.js)
   ch.ao=new Float32Array(k.ao);AO.v++;
+  brkEnd(ch,mP,mG);  // (js/breakables.js)
   chunks.set(key,ch);
 }
 // is every block within the draw distance of F built?
 function streamReady(F){const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH);
   for(let i=-R;i<=R;i++)for(let j=-R;j<=R;j++)if(!chunks.has((pcx+i)+','+(pcz+j)))return false;return true;}
-function unloadChunk(ch){scene.remove(ch.grp);ch.meshes.forEach(m=>m.geometry.dispose());ch.parked.forEach(disposeCar);chunks.delete(ch.key);AO.v++;}
+function unloadChunk(ch){brkUnload(ch);scene.remove(ch.grp);ch.meshes.forEach(m=>m.geometry.dispose());ch.parked.forEach(disposeCar);chunks.delete(ch.key);AO.v++;}
 // blocks are built nearest first, as many as fit in a few milliseconds a frame (at least one, at most three), so a
 // heavy block doesn't stall a frame on top of another; while the screen is faded out after a jump (fadeSwap in
 // js/interiors.js waits for streamReady) it builds as many as it can

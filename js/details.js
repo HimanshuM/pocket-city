@@ -26,8 +26,7 @@ function streetClutter(k,cx,cz,dist){
     const [hx,hz]=sx?[0.45,hl]:[hl,0.45];
     if(hit(wx-hx-0.4,wz-hz-0.4,wx+hx+0.4,wz+hz+0.4))return;  // a tree, a shelter, a fence already there
     if(k.lanes.some(l=>laneDist(wx,wz,l)<LANE_W/2+1.5)||mtBlocked(wx,wz))return;  // a lane's mouth, a metro station's stairs
-    clutterItem(k,kind,lx,lz,sx,sz,along,posRand(wx,wz,9));
-    out.push([wx-hx,wz-hz,wx+hx,wz+hz,kind]);});
+    brkOpen();clutterItem(k,kind,lx,lz,sx,sz,along,posRand(wx,wz,9));out.push([wx-hx,wz-hz,wx+hx,wz+hz,kind]);brkClose(kind==='post'?'post_box':kind);});  // (it can be knocked over: js/breakables.js)
 }
 // one thing at (lx, lz) on the side (sx, sz) of the block (pointing out to the street), along = the kerb's direction
 function clutterItem(k,kind,lx,lz,sx,sz,along,q){const {P,G}=k,ox=sx||0,oz=sz||0,[ax,az]=along,D=0x3e444c;
