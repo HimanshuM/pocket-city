@@ -77,7 +77,7 @@ function makePed(shirt,pants,skin,hair){
 const _pm=new THREE.Matrix4(),_pl=new THREE.Matrix4(),_crowdList=[];
 // one more person in the crowd (up to MAXP, the 'Pedestrians' setting picks how many)
 function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};pedKind(p);spawnPed(p,focus(),true);peds.push(p);}  // (a jogger, an older person, a parent with a child...: js/pedkinds.js)
-function drawPeds(){_crowdList.length=0;for(const p of peds)_crowdList.push(p);drawCrowd(CROWD,kidList(_crowdList));drawSticks();}  // (with the children and the walking sticks: js/pedkinds.js)
+function drawPeds(){_crowdList.length=0;for(const p of peds)_crowdList.push(p);drawCrowd(CROWD,kidList(_crowdList));drawSticks();drawDogs();}  // (with the children and the walking sticks: js/pedkinds.js)
 // write everyone in list (things with a .man) who's visible into crowd C's instances
 function drawCrowd(C,list){
   let n=0,l=0;const {torso,head,hair,leg,shin,arm,fore,hand}=C,[hx,hy]=PP.hip,[sx,sy]=PP.sh;
@@ -89,7 +89,7 @@ function drawCrowd(C,list){
       _pl.makeRotationX(a.low.rotation.x).setPosition(0,-len,0).premultiply(_pm);lo.setMatrixAt(l,_pl);lo.setColorAt(l,col);if(h){h.setMatrixAt(l,_pl);h.setColorAt(l,ck);}};
     limb(leg,shin,-hx,hy,TH,m.legL,cp);limb(arm,fore,-sx,sy,UA,m.armL,cs,hand);l++;
     limb(leg,shin,hx,hy,TH,m.legR,cp);limb(arm,fore,sx,sy,UA,m.armR,cs,hand);l++;
-    if(m.stick)(m.handR||(m.handR=new THREE.Matrix4())).copy(_pl);}  // (where the right hand is, for a walking stick: js/pedkinds.js)
+    if(m.stick||m.leash)(m.handR||(m.handR=new THREE.Matrix4())).copy(_pl);}  // (where the right hand is, for a walking stick: js/pedkinds.js)
   for(const o of [torso,head,hair])o.count=n;for(const o of [leg,shin,arm,fore,hand])o.count=l;
   for(const o of [torso,head,hair,leg,shin,arm,fore,hand]){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}
 }
