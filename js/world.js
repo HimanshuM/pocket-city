@@ -154,7 +154,7 @@ function park(k){
   P.box(0,0.2,0,LOT*2-2,0.08,LOT*2-2,0x74b55c);
   P.box(0,0.28,0,3.2,0.02,LOT*2-2,0xdccfae);P.box(0,0.28,0,LOT*2-2,0.02,3.2,0xdccfae);
   const qx=r()<0.5?-1:1,qz=r()<0.5?-1:1,wx=qx*16,wz=qz*16;
-  pond(P,wx,wz,17,12);
+  pond(P,wx,wz,17,12);k.ponds=[[wx,wz,17,12]];  // (picnics and games keep off it: js/parklife.js)
   for(let n=0;n<18;n++){const x=(r()*2-1)*28,z=(r()*2-1)*28;
     if(Math.abs(x)<4||Math.abs(z)<4||(Math.abs(x-wx)<10&&Math.abs(z-wz)<7.5))continue; tree(k,x,z,0.8+r()*0.5);}
   bench(k,3,10,false);bench(k,-3,-12,false);bench(k,10,3,true);bench(k,-14,-3,true);
@@ -289,6 +289,7 @@ function makeChunk(cx,cz){
   else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=cityHt(ox,oz);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
+  if(k.type==='park')parkLife(k);  // picnics and a kickabout (js/parklife.js)
   drawBusStops(k,cx,cz);  // (js/bus.js)
   mtnStreamDraw(k,key);  // a mountain stream down to a river's source (js/mountains.js)
   if(ML_TB.has(key))mlDraw(k,cx,cz);  // a main line's track, crossings and stations (js/mltrack.js)
@@ -314,7 +315,7 @@ function makeChunk(cx,cz){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*(kerbX(cx,cz,sx)+1)+(sx?0:al),z=oz+sz*35+(sz?0:al);
     if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)||busStopNear(x,z,12)||gcNear(x,z)){disposeCar(c);continue;}  // don't park across a lane's mouth, or at a bus stop
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
-  ch.clutter=k.clutter||null;ch.chimneys=k.chimneys||null;ch.stacks=k.stacks||null;ch.ads=k.ads||null;  // (street clutter, chimney smoke: js/details.js)
+  ch.clutter=k.clutter||null;ch.chimneys=k.chimneys||null;ch.stacks=k.stacks||null;ch.ads=k.ads||null;ch.pitch=k.pitch||null;  // (street clutter, chimney smoke: js/details.js)
   ch.seats=k.seats||[];  // (benches you can sit on: js/seats.js)
   ch.ao=new Float32Array(k.ao);AO.v++;
   brkEnd(ch,mP,mG);  // (js/breakables.js)

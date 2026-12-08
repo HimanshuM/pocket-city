@@ -54,7 +54,7 @@ function animPerson(m,speed,dt){const run=Math.max(clamp((speed-3)/3,0,1),m.jog&
 // standing, and leaning on something in front (a rail, a counter)
 function setPose(m,leg,knee,arm,elbow){m.bob=0;for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;}}
 const sitPose=m=>setPose(m,1.5,-1.5,0.3,0.85),standPose=m=>setPose(m,0,0,0,0.1),leanPose=m=>setPose(m,0,0,0.95,0.5);
-const peds=[],MAXP=72,MAXKIDS=24;  // (the children walking with a parent are drawn in the crowd too: js/pedkinds.js)
+const peds=[],MAXP=72,MAXKIDS=24,MAXPLAY=15;  // (and the children playing in the parks: js/parklife.js)  // (the children walking with a parent are drawn in the crowd too: js/pedkinds.js)
 /* the crowd is drawn with instancing: every pedestrian's torso, head, hair, thighs, shins, upper arms, forearms and
    hands share one mesh per part, so the whole crowd costs 8 draw calls instead of 8 per person. A pedestrian (makePed) is just a position,
    heading and limb angles; drawPeds() writes them into the instance slots every frame. (You, the player, still
@@ -70,14 +70,14 @@ const makeCrowd=n=>({
   torso:crowdPart(B=>ppTorso(B,0xffffff),n),head:crowdPart(B=>ppHead(B,0xffffff),n),hair:crowdPart(B=>ppHair(B,0xffffff),n),
   leg:crowdPart(B=>ppThigh(B,0,0,0,0,0xffffff),n*2),shin:crowdPart(B=>ppShin(B,0,0,0,0,0xffffff),n*2),
   arm:crowdPart(B=>ppUpper(B,0,0,0,0,0xffffff),n*2),fore:crowdPart(B=>ppFore(B,0,0,0,0,0xffffff),n*2),hand:crowdPart(B=>ppHand(B,0,0,0,0,0xffffff),n*2)});
-const CROWD=makeCrowd(MAXP+MAXKIDS);
+const CROWD=makeCrowd(MAXP+MAXKIDS+MAXPLAY);
 function makePed(shirt,pants,skin,hair){
   const limb=()=>({rotation:{x:0},low:{rotation:{x:0}}}),C=h=>new THREE.Color(h);
   return {g:new THREE.Object3D(),legL:limb(),legR:limb(),armL:limb(),armR:limb(),phase:0,col:[C(shirt),C(pants),C(skin),C(hair)]};}
 const _pm=new THREE.Matrix4(),_pl=new THREE.Matrix4(),_crowdList=[];
 // one more person in the crowd (up to MAXP, the 'Pedestrians' setting picks how many)
 function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};pedKind(p);spawnPed(p,focus(),true);peds.push(p);}  // (a jogger, an older person, a parent with a child...: js/pedkinds.js)
-function drawPeds(){_crowdList.length=0;for(const p of peds)_crowdList.push(p);drawCrowd(CROWD,kidList(_crowdList));drawSticks();drawDogs();}  // (with the children and the walking sticks: js/pedkinds.js)
+function drawPeds(){_crowdList.length=0;for(const p of peds)_crowdList.push(p);drawCrowd(CROWD,parkKidList(kidList(_crowdList)));drawSticks();drawDogs();}  // (with the children and the walking sticks: js/pedkinds.js)
 // write everyone in list (things with a .man) who's visible into crowd C's instances
 function drawCrowd(C,list){
   let n=0,l=0;const {torso,head,hair,leg,shin,arm,fore,hand}=C,[hx,hy]=PP.hip,[sx,sy]=PP.sh;

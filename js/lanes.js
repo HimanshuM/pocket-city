@@ -128,7 +128,7 @@ function parkDrive(k){
   rings.forEach(g=>ringMiddle(k,g,false));
   const keep=ringKeep(rings),free=(x,z,w,d)=>keep.every(([a,b,c,e])=>Math.abs(x-a)>(w+c)/2+1||Math.abs(z-b)>(d+e)/2+1);
   for(let tries=0;tries<12;tries++){const wx=(r()*2-1)*18,wz=(r()*2-1)*18;
-    if(laneClear(wx,wz,17,12,lines,2)&&free(wx,wz,17,12)){pond(P,wx,wz,17,12);break;}}
+    if(laneClear(wx,wz,17,12,lines,2)&&free(wx,wz,17,12)){pond(P,wx,wz,17,12);k.ponds=[[wx,wz,17,12]];break;}}
   for(let n=0;n<30;n++){const x=(r()*2-1)*28,z=(r()*2-1)*28;if(laneClear(x,z,2.6,2.6,lines,1.5)&&free(x,z,2.6,2.6))tree(k,x,z,0.8+r()*0.5);}
   for(const pts of lines)for(let i=10;i<pts.length-6;i+=14){const a=pts[i-1],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,x=pts[i][0]-dz/l*(LANE_W/2+2.2),z=pts[i][1]+dx/l*(LANE_W/2+2.2);
     if(Math.abs(x)<30&&Math.abs(z)<30&&lanesDist(x,z,lines)>LANE_W/2+1.2)bench(k,x,z,Math.abs(dx)>Math.abs(dz));}
