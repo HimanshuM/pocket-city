@@ -113,14 +113,16 @@ function pitchRailing(k,x,z,ax){const {P}=k,hw=ax?PG_FL:PG_FS,hd=ax?PG_FS:PG_FL,
   else{run(x-gs*hw,z-hd,x-gs*hw,z+hd);run(x+gs*hw,z-hd,x+gs*hw,z-g);run(x+gs*hw,z+g,x+gs*hw,z+hd);run(x-hw,z-hd,x+hw,z-hd);run(x-hw,z+hd,x+hw,z+hd);}
   // the gate: hinged at one side of the gap, swinging in (k.pgGate: finished by pitchGateMake once the block's group exists)
   const ox=ax?0:gs,oz=ax?gs:0,cx=x+ox*(ax?0:hw),cz=z+oz*(ax?hd:0);  // (ox, oz: out of the pitch through the gate)
-  k.pgGate={x:k.ox+cx,z:k.oz+cz,ox,oz,ax:!ax};}  // (ax: the gate's width runs along x)
+  // two sturdier gateposts with caps either side of the gap
+  for(const e of [-1,1]){const px=cx+(ax?e*(g+0.02):0),pz=cz+(ax?0:e*(g+0.02));P.box(px,0.2,pz,0.13,1.3,0.13,PG_RAIL);P.blob(px,1.48,pz,0.17,0.15,0.17,PG_RAIL,{seg:6,rings:3});}
+  k.pgGate={x:k.ox+cx,z:k.oz+cz,ox,oz,ax};}  // (ax: the gap, and the shut gate, run along x: in a long side, which runs along x if the pitch's does)
 // the gate's leaf (a mesh of its own, so it can swing) and its solid box while it's shut
-function pitchGateMake(k,ch){const G=k.pgGate;if(!G)return;const B=new GB(),w=PG_GW-0.06;
+function pitchGateMake(k,ch){const G=k.pgGate;if(!G)return;const B=new GB(),w=PG_GW-0.2;  // (between the gateposts' inner faces, less a little play)
   // built along +u from its hinge (u across the gap, local x), bars up the middle
   for(const [y,h] of [[0.28,0.05],[0.7,0.04],[1.18,0.06]])B.box(w/2,y,0,w,h,0.05,PG_RAIL);
   for(let i=0;i<=6;i++)B.box(0.03+i*(w-0.06)/6,0.25,0,0.03,0.98,0.03,PG_RAIL);B.box(w-0.1,0.9,-0.06,0.08,0.08,0.06,0xb8bcc2);  // (and a latch)
   const m=new THREE.Mesh(B.build(),propMat);m.castShadow=true;
-  const hx=G.x-(G.ax?PG_GW/2:0),hz=G.z-(G.ax?0:PG_GW/2);m.position.set(hx-ch.grp.position.x,0,hz-ch.grp.position.z);
+  const hx=G.x-(G.ax?w/2:0),hz=G.z-(G.ax?0:w/2);m.position.set(hx-ch.grp.position.x,0,hz-ch.grp.position.z);  // (the hinge: the inner face of one gatepost)
   G.h0=G.ax?0:-Math.PI/2;m.rotation.y=G.h0;ch.grp.add(m);  // (shut: its u along the gap)
   G.box=[G.x-(G.ax?PG_GW/2:0.08),G.z-(G.ax?0.08:PG_GW/2),G.x+(G.ax?PG_GW/2:0.08),G.z+(G.ax?0.08:PG_GW/2),1.4];ch.boxes.push(G.box);
   Object.assign(G,{m,ch,open:false,a:0,away:0});PG_GATES.push(G);}
@@ -135,7 +137,7 @@ function updatePitchGates(dt){const p=player;
       if(G.away>1.2||(p.car&&d<4)){const bx=G.box,inGap=!p.car&&p.x>bx[0]-0.45&&p.x<bx[2]+0.45&&p.z>bx[1]-0.45&&p.z<bx[3]+0.45;
         if(!inGap){G.open=false;G.ch.boxes.push(G.box);}}}
     const t=G.open?1:0,was=G.a;G.a+=clamp(t-G.a,-dt*2.2,dt*2.2);if(was>0&&G.a===0)carThud(0.06);  // (the clang as it shuts)
-    // swinging in (away from where it's opened from): about its hinge, by up to 100 degrees
-    const sw=1.75*G.a*(G.ax?(G.oz>0?1:-1):(G.ox>0?-1:1));G.m.rotation.y=G.h0+sw;}}
+    // swinging in (away from where it's opened from): about its hinge, to a right angle
+    const sw=Math.PI/2*G.a*(G.ax?(G.oz>0?1:-1):(G.ox>0?-1:1));G.m.rotation.y=G.h0+sw;}}
 // is (x, z) inside a pitch's railing? (pg: the game, for its pitch)
 const pgInside=(g,x,z,m=0)=>Math.abs(x-g.x)<(g.ax?PG_FL:PG_FS)-m&&Math.abs(z-g.z)<(g.ax?PG_FS:PG_FL)-m;
