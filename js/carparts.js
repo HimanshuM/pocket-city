@@ -107,6 +107,7 @@ function carParts(B,L,col,T,p){if(B.lo)return;if(B.open)carCabin(B,col,T);
       ridge(B,on(ra-0.005,0.004),on(ra+0.03,p.lipH||0.026),on(ra+0.075,0.003),lc);}}
   // the doors: shut lines down from the belt to the sill and along the bottom, a handle near each door's back edge
   const D=p.doors||[],ys=z=>Math.max(ybot(z)+0.08,p.sill||0);
+  if(B.wantDoors){B._doors=carDoorParts(B,col,D,ys,yb);return;}  // (only the doors, as parts that open: js/cardoors.js)
   for(const sx of [-1,1]){
     for(const z of D)sideSeam(B,sx,[[z,yb-0.02],[z,ys(z)]],seamCol);
     if(D.length>1)sideSeam(B,sx,[[D[0],ys(D[0])],[D[D.length-1],ys(D[D.length-1])]],seamCol);

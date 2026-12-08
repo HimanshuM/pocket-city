@@ -298,7 +298,7 @@ function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.childre
   if(body.geometry!==g){body.geometry=g;
     if(tier===2){const gl=dmgGeo(c,carGeo(c.type,c.col,false,false,drv)[2]);if(!c.gm){c.gm=new THREE.Mesh(gl,carGlassMat());c.gm.renderOrder=2;c.rig.add(c.gm);}else c.gm.geometry=gl;}
     if(c.gm)c.gm.visible=tier===2;}
-  const mat=band?carFadeMat(false):carMat;if(body.material!==mat)body.material=mat;
+  const mat=band?carFadeMat(false):c.dcOn?c.dcM:carMat;  // (a door open: js/cardoors.js)if(body.material!==mat)body.material=mat;
   if(band&&!c.lm){c.lm=new THREE.Mesh(get('f'),carFadeMat(true));c.lm.receiveShadow=true;c.rig.add(c.lm);}
   if(c.lm)c.lm.visible=band;}
 function placeCar(c,x,z,h){c.obj.position.set(x,groundY(x,z),z);c.h=h;c.obj.rotation.y=h;if(c.T.bike)c.obj.rotation.z=BIKE_STAND;}  // (a bike leans on its stand)

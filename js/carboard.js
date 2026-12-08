@@ -18,7 +18,7 @@
    tumble, the car rolls on with nobody at the wheel (bailOut; a knocked car with K.coast, js/crash.js). On your bike,
    standing still, you put a foot down and the bike leans onto it (bikeFoot, from drive()). */
 const BOARD_WALK=3.2,BOARD_RUN=4.6,BAIL_V=4.5,FOOT_V=0.8;
-const BOARD_T={lift:1.4,sit:0.85,mount:0.75,slide:0.45,helmet:1.1,kick:0.35,open:0.35,pull:0.9,shove:0.5};
+const BOARD_T={dopen:0.6,dclose:0.55,lift:1.4,sit:0.85,mount:0.75,slide:0.45,helmet:1.1,kick:0.35,open:0.35,pull:0.9,shove:0.5};
 const _bdV=new THREE.Vector3(),bdS=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
 const STAND_L=()=>[[0,0],[0,0],[0,0.1],[0,0.1]];
 // (where the driver sits is known once the open model has been built: carGeo with a cabin, js/cars.js; a car someone
@@ -39,7 +39,9 @@ const bikeDown=c=>c.T.bike&&Math.abs(c.obj.rotation.z)>0.5?-Math.sign(c.obj.rota
 function boardMake(c,m,o){const T=c.T,you=!o.npc,lift=!o.out&&bikeDown(c),side=lift||o.side,S=boardSeat(c,o.rear);
   const b={c,m,S,side,dx:side*(T.hw+(T.bike?0.35:0.5)),out:!!o.out,t:0,k:0,jack:o.jack||null,npc:!!o.npc,pass:!!o.pass,done:o.done||null,z0:c.obj.rotation.z};
   // (on your bike: the helmet, unless you're still wearing it after a fall; a bike that's down: picked up first)
-  const mid=[...(o.jack?T.bike?['shove']:['open','pull']:[]),...(T.bike&&you&&!player.helmBike?['helmet']:[]),'sit',...(!T.bike&&!o.pass&&side>0?['slide']:[]),...(T.bike&&you?['kick']:[])];
+  // (a car's door: opened from outside, pulled shut from the seat: js/cardoors.js)
+  b.D=T.bike?null:doorFor(c,side,o.rear);if(b.D)S.door=b.D.zB+0.18;  // (you stand just behind its back edge, clear of it as it swings)
+  const mid=[...(o.jack?T.bike?['shove']:['open','pull']:b.D?['dopen']:[]),...(T.bike&&you&&!player.helmBike?['helmet']:[]),'sit',...(b.D?['dclose']:[]),...(!T.bike&&!o.pass&&side>0?['slide']:[]),...(T.bike&&you?['kick']:[])];
   b.seq=b.out?mid.filter(x=>x!=='open'&&x!=='pull'&&x!=='shove').reverse():['walk',...(lift?['lift']:[]),...mid];
   // (while it's down, you move in an upright frame where it lies, b.F, not on its tilted rig)
   if(lift){b.F=new THREE.Object3D();b.F.position.set(c.obj.position.x,groundY(c.obj.position.x,c.obj.position.z),c.obj.position.z);b.F.rotation.y=c.h;scene.add(b.F);b.F.updateMatrixWorld(true);
@@ -73,7 +75,7 @@ function boardOut(c=player.car,o={}){const p=player,T=c.T,pos=c.obj.position,co=
   if(!o.pass){c.v=c.vl=c.wy=0;c.steer=c.wsteer=0;c.sy=c.svy=c.pa=c.pw=0;c.brk=c.rev=false;c.ign=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);
     c.src='free';freeCars.push(c);p.car=null;}
   const m=p.man;m.g.visible=true;const b=boardMake(c,m,{out:true,side,pass:o.pass,rear:o.pass,done:o.done});p.board=b;bStep(b,0);
-  if(!T.bike)carThud(0.05);}
+  if(!T.bike&&!b.D)carThud(0.05);}
 function boardStep(dt){const p=player,b=p.board;bStep(b,dt);if(p.board!==b)return;
   b.g.getWorldPosition(_bdV);p.x=_bdV.x;p.z=_bdV.z;p.y=b.c.obj.position.y;}
 
@@ -89,7 +91,7 @@ function boardPose(b,u){const c=b.c,S=b.S,P=S.P,m=b.m,g=b.g,bike=c.T.bike,PI=Mat
   if(bike){const L=b.side<0?m.legR:m.legL,j=b.side<0?1:0;  // the leg nearer the bike swings up and over the seat
     L.rotation.x=lerp(b.L0[j][0],P.leg,s)+0.9*arc;L.low.rotation.x=lerp(b.L0[j][1],P.knee,s)-1.3*arc;L.rotation.z=-b.side*1.1*arc;
     c.obj.rotation.z=lerp(b.z0??BIKE_STAND,0,bdS((u-0.4)/0.6));}}  // (and the bike comes up off its stand)
-const seated=b=>{const P=b.S.P;b.g.position.set(b.c.T.bike?0:b.S.x,b.S.y,b.S.z);b.g.scale.setScalar(b.S.s);b.g.rotation.set(-P.lean,0,0);setPose(b.m,P.leg,P.knee,P.arm,P.elbow);};
+const seated=b=>{const P=b.S.P;b.m.armL.rotation.z=b.m.armR.rotation.z=0;b.g.position.set(b.c.T.bike?0:b.S.x,b.S.y,b.S.z);b.g.scale.setScalar(b.S.s);b.g.rotation.set(-P.lean,0,0);setPose(b.m,P.leg,P.knee,P.arm,P.elbow);};
 // one phase's pose; u runs 0 -> 1 getting in (backwards getting out), f is how far through the phase it is
 function boardPhase(b,u,f){const c=b.c,m=b.m,g=b.g,S=b.S,P=S.P,PI=Math.PI;
   if(b.ph==='sit')return boardPose(b,u);
@@ -99,6 +101,17 @@ function boardPhase(b,u,f){const c=b.c,m=b.m,g=b.g,S=b.S,P=S.P,PI=Math.PI;
     g.position.set(lerp(b.lx,b.dx,rise),-0.32*bend,S.door);g.scale.setScalar(1);g.rotation.set(-0.5*bend,b.h0+wrapA(b.side*PI/2-b.h0)*k,0);
     [m.legL,m.legR].forEach((L,i)=>{L.rotation.x=lerp(b.L0[i][0],0,k)+1.0*bend;L.low.rotation.x=lerp(b.L0[i][1],0,k)-1.8*bend;L.rotation.z=0;});
     [m.armL,m.armR].forEach((A,i)=>{A.rotation.x=lerp(b.L0[i+2][0],1.0,k)+0.5*bend;A.low.rotation.x=lerp(b.L0[i+2][1],0.4,k);});return;}
+  if(b.ph==='dopen'){  // at the door: turn to the handle, pull it open stepping back a little (getting out: push it shut, turn away)
+    const a=DOOR_A*bdS(u),px=b.dx+b.side*0.18*Math.sin(PI*u),[hx,hz]=doorHandle(b.D,a),hh=Math.atan2(-(hx-px),-(hz-S.door));
+    const w=b.out?bdS(f/0.3)*(1-bdS((f-0.75)/0.25)):bdS(u/0.3),k=b.out?1:bdS(u/0.3);
+    g.position.set(px,0,S.door);g.scale.setScalar(1);g.rotation.set(0,b.h0+wrapA(hh-b.h0)*w,0);
+    const A=b.side<0?m.armR:m.armL,O=b.side<0?m.armL:m.armR,ia=b.side<0?3:2,io=b.side<0?2:3;
+    [m.legL,m.legR].forEach((L,i)=>{L.rotation.x=lerp(b.L0[i][0],0,k);L.low.rotation.x=lerp(b.L0[i][1],0,k);L.rotation.z=0;});
+    A.rotation.x=lerp(b.L0[ia][0],1.3,w);A.low.rotation.x=lerp(b.L0[ia][1],0.25,w);O.rotation.x=lerp(b.L0[io][0],0,k);O.low.rotation.x=lerp(b.L0[io][1],0.1,k);
+    m.armL.rotation.z=m.armR.rotation.z=0;return;}
+  if(b.ph==='dclose'){  // in the seat: reach out to the door and pull it shut (getting out: push it open)
+    seated(b);g.position.x=b.side*Math.abs(S.x);const w=bdS(u/0.35)*(1-bdS((u-0.75)/0.25)),A=b.side<0?m.armL:m.armR;
+    A.rotation.x=lerp(P.arm,0.9,w);A.low.rotation.x=lerp(P.elbow,0.2,w);A.rotation.z=b.side*0.6*w;return;}
   if(b.ph==='slide'){const x=Math.abs(S.x);seated(b);g.position.x=lerp(x,-x,bdS(u));g.position.y+=0.06*Math.sin(PI*u);return;}
   if(b.ph==='kick'){seated(b);m.legL.rotation.x=P.leg-0.8*Math.sin(PI*u);m.legL.low.rotation.x=P.knee+0.7*Math.sin(PI*u);  // the left foot flicks the stand
     if(!b.kicked&&f>0.5){b.kicked=true;carThud(0.03);}return;}
@@ -122,15 +135,20 @@ function boardPhase(b,u,f){const c=b.c,m=b.m,g=b.g,S=b.S,P=S.P,PI=Math.PI;
   if(b.ph==='pull')jackPuppet(b,f);
   if(b.ph==='shove'&&f>0.3&&!b.thrown){b.thrown=true;const r=c.rig.localToWorld(_bdV.set(0,0,S.door));
     if(c.rider){c.rider=false;c.rig.children[0].geometry=carGeo(c.type,c.col)[0];}c.drvOut=false;jackThrow(b,-b.side,r.x,r.z);}}  // (shoved off the far side)
+// how far the door is open in this phase (u as boardPhase's)
+function doorAt(b,u,f){const A=DOOR_A;switch(b.ph){case 'dopen':return A*bdS(u);case 'open':return A*bdS((f-0.35)/0.45);case 'pull':case 'sit':return A;
+  case 'dclose':{const t=clamp((u-0.35)/0.45,0,1);return A*(1-t*t);}default:return 0;}}  // (pulled shut: faster and faster)
+const doorSnd=(b,s)=>{const q=b.c.obj.position,d=Math.hypot(q.x-camera.position.x,q.z-camera.position.z);if(d<40)carThud(s*(b.npc?1-d/40:1));};
 // entering phase b.ph
 function phaseIn(b){const c=b.c;b.t=0;b.kicked=false;
+  if(b.D&&(b.ph==='dopen'&&!b.out||b.ph==='dclose'&&b.out))doorSnd(b,0.045);  // (the latch clicks open)
   if(b.out&&b.ph==='sit'){b.h0=Math.atan2(-b.side,0);b.L0=STAND_L();}else{b.h0=wrapA(b.g.rotation.y);b.L0=limbs(b.m);}
   if(b.ph==='helmet'&&!b.npc){rideOn(c);b.g=b.m.g;  // (your helmet: rideOn puts it on your model; it's posed by 'helmet')
     b.hs=b.out||c.helm!==false&&!b.jack;if(b.hs)c.helm=false;}  // (it's on the seat, or goes back there: from your hands on the seat)
   if(b.npc&&c.T.bike&&b.ph==='sit'&&!b.out)c.helm=false;  // (they ride off with their own)
   if(b.ph==='open')carThud(0.08);  // (the door is yanked open)
   if(b.ph==='pull')c.jackD=false;  // (the baked-in driver goes: the stand-in takes over)
-  if(b.ph==='sit'&&!b.out&&!c.T.bike&&b.seq[b.k-1]!=='pull'&&!b.npc)carThud(0.05);}  // (the door opens)
+  if(b.ph==='sit'&&!b.out&&!c.T.bike&&!b.D&&b.seq[b.k-1]!=='pull'&&!b.npc)carThud(0.05);}  // (the door opens: a car without opening doors)
 // one step of a boarding; it ends by calling boardDone
 function bStep(b,dt){const c=b.c,m=b.m,g=b.g;b.t+=dt;
   if(b.ph==='walk'){const [tx,tz]=b.pts[b.i],dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz),v=b.jack?BOARD_RUN:BOARD_WALK,st=v*dt;  // (to take it from someone: running)
@@ -140,7 +158,9 @@ function bStep(b,dt){const c=b.c,m=b.m,g=b.g;b.t+=dt;
     if(b.i>=b.pts.length){b.ph=b.seq[++b.k];phaseIn(b);}return;}
   const D=BOARD_T[b.ph==='sit'&&c.T.bike?'mount':b.ph],f=Math.min(1,b.t/D),rev=b.out&&b.ph!=='open'&&b.ph!=='pull'&&b.ph!=='shove';
   boardPhase(b,rev?1-f:f,f);
+  if(b.D)setDoor(c,b.D,doorAt(b,rev?1-f:f,f));
   if(f<1)return;
+  if(b.D&&(b.ph==='dclose'&&!b.out||b.ph==='dopen'&&b.out))doorSnd(b,0.13);  // (it shuts)
   if(b.ph==='pull'){const q=b.jack.p.man.g.position;jackThrow(b,b.side,q.x,q.z);}
   if(b.ph==='lift'){c.obj.rotation.z=0;c.obj.position.y=b.gy;b.z0=0;c.rig.add(g);scene.remove(b.F);b.F=null;}
   if(b.k+1>=b.seq.length)return boardDone(b);
@@ -156,21 +176,21 @@ function jackThrow(b,dir,x,z){const c=b.c,q=b.jack.p,g=q.man.g,s=Math.sin(c.h),c
   q.fall={t:0,x,z,vx:ox*2.3+s*0.5,vz:oz*2.3+co*0.5,vy:2,y:0,h:c.h+dir*Math.PI/2,ang:0,lie:0.9+R0()*1.2,fw:false,
     after:(q,f)=>{fwStart(q,f.x,f.z,[{wait:0.3+R0()*0.4,look:you},{wait:2+R0()*1.5,look:you,pose:'angry'}]);fwRejoin(q,R0()<0.5?2.8:1.4);}};
   crashEvent(x,z,5);}  // (people nearby stop and stare)
-function boardDone(b){const c=b.c,m=b.m;m.legL.rotation.z=m.legR.rotation.z=0;
+function boardDone(b){const c=b.c,m=b.m;m.legL.rotation.z=m.legR.rotation.z=m.armL.rotation.z=m.armR.rotation.z=0;if(b.D)setDoor(c,null,0);
   if(b.npc){NPCB.splice(NPCB.indexOf(b),1);c.npcB=null;npcSync(b);c.rig.remove(b.g);
     const p=b.p;p.held=false;m.g.scale.setScalar(1);m.g.rotation.set(0,m.g.rotation.y,0);
     if(b.out){if(p.fw){p.fw.x=m.g.position.x;p.fw.z=m.g.position.z;p.fw.h=m.g.rotation.y;}standPose(m);}else m.g.visible=false;
-    if(!c.T.bike&&Math.hypot(c.obj.position.x-camera.position.x,c.obj.position.z-camera.position.z)<40)carThud(0.06);  // (the door shuts)
+    if(!c.T.bike&&!b.D&&Math.hypot(c.obj.position.x-camera.position.x,c.obj.position.z-camera.position.z)<40)carThud(0.06);  // (the door shuts)
     if(b.done)b.done();return;}
   const p=player;p.board=null;
-  if(b.pass&&!b.out){scene.add(m.g);m.g.visible=false;m.g.scale.setScalar(1);m.g.rotation.set(0,0,0);standPose(m);carThud(0.12);if(b.done)b.done();return;}
+  if(b.pass&&!b.out){scene.add(m.g);m.g.visible=false;m.g.scale.setScalar(1);m.g.rotation.set(0,0,0);standPose(m);if(!b.D)carThud(0.12);if(b.done)b.done();return;}
   if(!b.out){detach(c);p.car=c;p.myCar=c;cam.lastLook=0;
     if(c.T.bike){rideOn(c);c.obj.rotation.z=0;c.svy=(c.svy||0)-0.4;}
-    else{carGeo(c.type,c.col,false,false,'e');carDriveOn(c);c.svy=(c.svy||0)-1.1;carThud(0.12);}  // (the door shuts and the car dips under you)
+    else{carGeo(c.type,c.col,false,false,'e');carDriveOn(c);c.svy=(c.svy||0)-1.1;if(!b.D)carThud(0.12);}  // (the door shuts and the car dips under you)
     c.jackD=false;c.wreck=false;c.drvOut=false;if(!c.eng)c.ign=c.T.bike?0.4:0.6+R0()*0.4;  // (then the engine starts: js/damage.js)
     p.x=c.obj.position.x;p.z=c.obj.position.z;p.y=c.obj.position.y;return;}
   m.g.getWorldPosition(_bdV);p.h=c.h+b.h0;
-  if(c.T.bike){rideOff(c);c.helm=true;}else{if(c.drv)carDriveOff(c);else{scene.add(m.g);m.g.scale.setScalar(1);m.g.rotation.set(0,0,0);standPose(m);}carThud(0.12);}
+  if(c.T.bike){rideOff(c);c.helm=true;}else{if(c.drv)carDriveOff(c);else{scene.add(m.g);m.g.scale.setScalar(1);m.g.rotation.set(0,0,0);standPose(m);}if(!b.D)carThud(0.12);}
   p.x=_bdV.x;p.z=_bdV.z;p.y=groundY(p.x,p.z,c.obj.position.y);p.vy=0;m.g.visible=true;m.g.position.set(p.x,p.y,p.z);m.g.rotation.set(0,p.h,0);
   if(b.done)b.done();}
 
@@ -189,7 +209,7 @@ function helmWorn(){const c=player.helmBike;if(!c||player.board||player.fall)ret
   if(player.car&&player.car.T.bike){if(player.car!==c)c.helm=true;player.helmBike=null;return;}  // (riding again: it's your riding helmet)
   if(away){player.man.g.remove(_helmet);c.helm=true;player.helmBike=null;}}
 function updateNpcBoards(dt){helmWorn();
-  for(const b of [...NPCB]){if(!b.c.obj.parent||!peds.includes(b.p)){NPCB.splice(NPCB.indexOf(b),1);b.c.npcB=null;b.p.held=false;b.g.parent&&b.g.parent.remove(b.g);if(b.F)scene.remove(b.F);continue;}  // (its block went)
+  for(const b of [...NPCB]){if(!b.c.obj.parent||!peds.includes(b.p)){NPCB.splice(NPCB.indexOf(b),1);b.c.npcB=null;b.p.held=false;b.g.parent&&b.g.parent.remove(b.g);if(b.D)setDoor(b.c,null,0);if(b.F)scene.remove(b.F);continue;}  // (its block went)
     bStep(b,dt);if(NPCB.includes(b))npcSync(b);}}
 // now and then someone walks up to a car parked nearby (one you can see), gets in and pulls out into the traffic
 let departT=10;
