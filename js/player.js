@@ -38,7 +38,7 @@ function drive(dt,inp){
   c.v=clamp(c.v,-9,top);
   c.brk=(th<0&&v0>0.5)||(hb&&Math.abs(v0)>0.5);c.rev=c.v<-0.3||(th<0&&v0<=0.5);  // brake and reversing lights (updateCarLamps in js/carparts.js)
   c.steer+=(st-c.steer)*(1-Math.exp(-dt*8));c.wsteer=c.steer*(T.bike?0.25:0.55);
-  const sp=Math.abs(c.v),turn=c.steer*1.9*T.steer*Math.min(1,sp/6)*(1-0.5*Math.min(1,sp/34))*Math.sign(c.v)*(hb?1.7:1);
+  const sp=Math.abs(c.v),turn=(1-0.75*Math.min(1,(c.wh||0)/0.3))*c.steer*1.9*T.steer*Math.min(1,sp/6)*(1-0.5*Math.min(1,sp/34))*Math.sign(c.v)*(hb?1.7:1);
   // drift: the car keeps its momentum when it turns, so it picks up sideways speed (vl, + = to the right),
   // and tyre grip removes it over time. Grip drops at high speed and a lot with the handbrake, so the back slides.
   let Vx=-Math.sin(c.h)*c.v+Math.cos(c.h)*c.vl,Vz=-Math.cos(c.h)*c.v-Math.sin(c.h)*c.vl;
@@ -74,6 +74,7 @@ function drive(dt,inp){
   const pitch=clamp((c.v-v0)/Math.max(dt,1e-4)*0.004,-0.06,0.045);
   c.pw+=(-90*(c.pa-pitch)-9*c.pw)*dt;c.pa+=c.pw*dt;
   c.rig.position.y=c.sy;c.rig.rotation.x=c.pa;
+  if(T.wheelie){bikeWheelie(c,dt,inp,th,!c.vy);bikeWheelieRig(c);}  // a wheelie on Shift (js/bikes.js)
   c.rig.rotation.z+=((c.T.bike?0:clamp(turn*c.v*0.01,-0.07,0.07))-c.rig.rotation.z)*(1-Math.exp(-dt*6));
   player.x=pos.x;player.z=pos.z;player.y=pos.y;
   if(T.bike)bikeFoot(c,dt,th);

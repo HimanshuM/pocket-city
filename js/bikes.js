@@ -29,7 +29,7 @@ Object.assign(CAR_TYPES,{
     B.tube(0,0.25,-0.64,0,0.9,-0.68,0.035,0.035,TRIM,5);B.blob(0,0.5,-0.66,0.15,0.08,0.44,col,{seg:8,rings:3});  // the fork, the front mudguard
     B.blob(0.08,0.16,0.48,0.16,0.22,0.42,0x44464c,{seg:6,rings:3});B.tube(-0.12,0.24,0.3,-0.14,0.28,0.88,0.04,0.045,CHROME,6);  // the engine, the exhaust
     L.blob(0,0.92,-0.71,0.17,0.12,0.05,HEAD,{seg:8,rings:3,dark:1});L.blob(0,0.66,0.97,0.15,0.07,0.04,TAIL,{seg:6,rings:3,dark:1});}},
-  motorbike:{name:'Motorbike',bike:1,top:45,accel:20,steer:1.35,grip:1.2,hw:0.4,hl:1.06,wr:0.31,wx:0,wz:0.7,ww:0.6,pitch:1.5,cam:-3,hy:0.83,ty:0.88,
+  motorbike:{name:'Motorbike',bike:1,wheelie:1,top:45,accel:20,steer:1.35,grip:1.2,hw:0.4,hl:1.06,wr:0.31,wx:0,wz:0.7,ww:0.6,pitch:1.5,cam:-3,hy:0.83,ty:0.88,
     ride:{hy:0.98,hz:0.3,foot:[0.4,0.22],bar:[1.0,-0.38],lean:0.6},build(B,L,col){
     B.blob(0,0.7,-0.26,0.42,0.33,0.62,col,{seg:10,rings:5});  // the tank
     B.loft([[-1.03,0.62,0.86,0.06],[-0.96,0.5,1.0,0.17],[-0.76,0.44,1.05,0.24],[-0.52,0.5,1.0,0.24],[-0.4,0.6,0.92,0.2]],col,{nT:3,nB:3,tumble:0.75,seg:10});  // the fairing
@@ -83,7 +83,7 @@ function rideOn(c){const m=player.man,P=riderPose(c.T),[y,z]=riderAt(c.T.ride,P.
   if(c.rider){c.rider=false;c.rig.children[0].geometry=carGeo(c.type,c.col)[0];}
   if(!_helmet){_helmet=new THREE.Mesh(helmGeo(),propMat);_helmet.castShadow=true;}
   _helmet.position.set(0,0,0);_helmet.rotation.set(0,0,0);m.g.add(_helmet);c.rig.add(m.g);m.g.visible=true;m.g.position.set(0,y,z);m.g.rotation.set(-P.lean,0,0);setPose(m,P.leg,P.knee,P.arm,P.elbow);}
-function rideOff(c){const m=player.man;m.g.remove(_helmet);m.legL.rotation.z=m.legR.rotation.z=0;scene.add(m.g);m.g.rotation.set(0,0,0);standPose(m);c.obj.rotation.z=BIKE_STAND;}
+function rideOff(c){c.wh=c.whv=0;c.rig.position.z=0;const m=player.man;m.g.remove(_helmet);m.legL.rotation.z=m.legR.rotation.z=0;scene.add(m.g);m.g.rotation.set(0,0,0);standPose(m);c.obj.rotation.z=BIKE_STAND;}
 // a white helmet resting on the seat of every bike nobody is riding (unless c.helm is false: someone took it): one
 // instanced mesh for all of them (HELM, 1 draw call), placed by updateWheels (js/cars.js). You pick it up as you get
 // on and put it back as you get off (the 'helmet' phase, js/carboard.js). The model is your own helmet's (helmGeo),
@@ -97,3 +97,24 @@ function helmPut(c){if(!HELM){HELM=new THREE.InstancedMesh(helmGeo(),propMat,HEL
   if(HELM.n>=HELM_MAX)return;const [sx,sy,sz]=helmSeat(c.T),[mx,my,mz]=helmMid();c.rig.updateMatrix();
   HELM.setMatrixAt(HELM.n++,_hm.makeTranslation(sx-mx,sy-my,sz-mz).premultiply(c.rig.matrix).premultiply(c.obj.matrix));}
 function helmDone(){if(!HELM)return;HELM.count=HELM.n;HELM.n=0;HELM.instanceMatrix.needsUpdate=true;}
+// wheelies (the motorbike: T.wheelie): hold Shift on the throttle above WH_V and the front wheel lifts, the bike
+// pivoting on its rear tyre. c.wh is the angle (radians), c.whv how fast it changes: a soft spring toward a balance
+// point (higher on full throttle, lower coasting), so it bobs a little; let go of Shift, brake or slow down and it
+// drops back onto the front wheel with a thump. While up, steering is much weaker. drive() pivots the rig
+// (bikeWheelieRig) and updateWheels lifts the front wheel (wheelieFront). The HUD counts how long it's up.
+const WH_V=4,WH_BAL=0.42,WH_MAX=0.62;let WH_BEST=0;
+function bikeWheelie(c,dt,inp,th,onGround){
+  const up=inp.run&&th>0&&c.v>WH_V&&onGround&&!c.eng;let a=c.wh||0,w=c.whv||0;
+  if(up&&a<0.02&&w<=0)w=0.9;  // the pop as the front comes up
+  if(up){const tgt=lerp(WH_BAL*0.7,WH_BAL*1.25,th)+0.05*Math.sin(performance.now()*0.0021);w+=(26*(tgt-a)-4.5*w)*dt;}
+  else if(a>0)w-=(th<0?14:7)*dt;  // let go: it falls, faster when you brake
+  a+=w*dt;if(a>WH_MAX){a=WH_MAX;w=Math.min(w,0);}
+  if(a<=0){if(c.wh>0.05&&w<-1){carThud(Math.min(0.35,-w*0.08));c.svy-=w*0.4;c.pw-=w*1.2;
+      const t=c.whT||0;if(t>2){WH_BEST=Math.max(WH_BEST,t);toast('Wheelie: '+t.toFixed(1)+' s'+(t>=WH_BEST?' (best!)':' (best '+WH_BEST.toFixed(1)+' s)'));}}
+    a=0;w=0;c.whT=0;}
+  else if(a>0.15)c.whT=(c.whT||0)+dt;
+  c.wh=a;c.whv=w;}
+// the rig turned about the rear tyre's contact point (z = wz, y = 0) by the wheelie's angle, on top of the springs
+function bikeWheelieRig(c){const a=c.wh||0,wz=c.T.wz;c.rig.rotation.x+=a;c.rig.position.y+=wz*Math.sin(a);c.rig.position.z=wz*(1-Math.cos(a));}
+// where the front wheel's hub is in a wheelie (y, z in the bike's frame)
+function wheelieFront(T,a){return [T.wr*Math.cos(a)+2*T.wz*Math.sin(a),T.wz+T.wr*Math.sin(a)-2*T.wz*Math.cos(a)];}
