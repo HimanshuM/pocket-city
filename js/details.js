@@ -84,7 +84,7 @@ function clutterBlocked(x,z){const ch=chunks.get(Math.floor(x/CH)+','+Math.floor
 // and size; top: its height.) Chosen by posRand, so the block's r() is untouched. Nothing up there is solid.
 function roofKit(k,px,pz,w,d,top,floors,fs){if(w<5||d<5)return;const {P,G}=k,X=k.ox+px,Z=k.oz+pz,q=n=>posRand(X,Z,20+n),D=0x3e444c;
   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]],s0=Math.floor(q(0)*4),cs=[0,1,2,3].map(i=>corners[(i+s0)%4]);
-  const tank=fs!=='glass'&&floors>=4&&floors<=14&&w>=9&&d>=9&&q(1)<0.55;
+  const bb=roofBillboard(k,px,pz,w,d,top,floors,fs),tank=!bb&&fs!=='glass'&&floors>=4&&floors<=14&&w>=9&&d>=9&&q(1)<0.55;  // (a billboard or a water tank)
   const nAc=1+Math.floor(q(2)*3);
   cs.forEach(([a,b],i)=>{const x=px+a*(w/2-(tank&&i===0?2.4:1.6)),z=pz+b*(d/2-(tank&&i===0?2.4:1.6));
     if(tank&&i===0){  // the water tank: a wooden barrel with iron hoops and a pointed lid, on a steel frame
@@ -143,3 +143,56 @@ function updateChimneySmoke(dt){
     size[i]=k0[i]*(1+t*6);a[i]=(k[i]>0?0.62:0.5)*Math.min(1,t*6)*(1-t)*(1-t*0.5);}
   S.pts.visible=live>0;if(live)for(const n of ['position','psize','palpha','pk'])S.G.attributes[n].needsUpdate=true;
   S.mat.uniforms.c0.value.copy(scene.fog.color).multiplyScalar(0.75).addScalar(0.22);}  // (lit like the haze round it: a darker grey at night)
+
+/* ---------- small details: billboards and adverts ---------- */
+// Made-up brands (AD_LIST: words, background, lettering, a stripe) on three kinds of advert, all vertex colours and
+// lit AGLYPH letters on k.G (so they glow at night), no textures or draw calls: painted ads on the side walls of
+// brick and plaster towers (wallAd; downtown they're lit screens: the whole panel on k.G), billboards on the roofs of
+// mid-rise buildings facing the street (from roofKit) and big double-sided billboards on legs beside the highways,
+// facing the traffic (hwBillboard). Billboards have lamps on arms over the panel that light it at night (k.hlamps).
+// Chosen by posRand, so the blocks' r() and layouts are untouched.
+const AD_LIST=[['POCKET COLA',0xc8322b,0xffffff,0xffffff],['ZOOM TYRES',0xf2c230,0x1d2026,0x1d2026],['SUNNY JUICE',0xf28a1e,0xffffff,0x3f9e57],
+  ['AMBER BANK',0x1f3a6b,0xf2c94c,0xf2c94c],['MEGA BURGER',0xd9372b,0xffd23a,0xffd23a],['RADIO 98',0x6b3fa0,0xffffff,0xf2a6e0],
+  ['FRESH MART',0x2f8a46,0xffffff,0xf2c230],['FLY POCKET AIR',0x1a8c8c,0xffffff,0xffffff],['GLOW PHONES',0x1d2026,0x4fd2ff,0x4fd2ff],
+  ['KINGSFORD ALE',0x6b3a22,0xf2d27a,0xf2d27a],['SAIL TO PORT AMBER',0x2d6fb8,0xffffff,0xf28a1e],['BRIGHT SMILE',0xf4f1ea,0x2d6fb8,0x2d6fb8]];
+const adPick=q=>AD_LIST[Math.floor(q*AD_LIST.length)%AD_LIST.length];
+// one advert's face: centre (x, z) of the panel's front, bottom yb, W x H, facing face ('+x', '-x', '+z', '-z');
+// lit: the background glows too (a screen)
+function adFace(k,ad,x,yb,z,W,H,face,lit){const [txt,bg,fg,acc]=ad,fx=face[1]==='x'?(face[0]==='+'?1:-1):0,fz=fx?0:face[0]==='+'?1:-1,g=lit?k.G:k.P;
+  const pan=(y,h,o,col,G=g)=>G.box(x+fx*o,y,z+fz*o,fx?0.04:W,h,fx?W:0.04,col);
+  pan(yb,H,0.06,lit?shade(bg,0.8):bg);pan(yb+H*0.1,H*0.06,0.09,acc,k.G);
+  (k.ads||(k.ads=[])).push([k.ox+x,yb+H/2,k.oz+z,fx,fz,W,lit?'screen':'ad']);  // (where the adverts are: ch.ads)
+  const n=txt.length*4-1,c=Math.min(H*0.13,W*0.88/n);signText(k.G,txt,x+fx*0.12,yb+H*0.22+(H*0.72-5*c)/2,z+fz*0.08,c,fg,face);}
+// a billboard: a panel W x H on two legs, its bottom at yb, middle (x, z) (y0 the ground or roof under it), the
+// front facing face; a second advert on the back if back is given; a walkway and lamps on arms over each face
+function billboard(k,x,y0,yb,z,W,H,face,ad,back){const {P,G}=k,ax=face[1]==='z',fx=ax?0:face[0]==='+'?1:-1,fz=ax?(face[0]==='+'?1:-1):0,D=0x3e444c;
+  P.box(x,yb-0.1,z,ax?W+0.4:0.5,H+0.3,ax?0.5:W+0.4,0x55585f);  // the frame
+  for(const s of [-0.3,0.3]){const lx=x+(ax?s*W:0),lz=z+(ax?0:s*W);P.box(lx,y0,lz,0.5,yb-y0,0.5,D);P.box(lx,y0,lz,0.9,0.3,0.9,0x8a8f99);}
+  solid(k,x,z,ax?W/2+0.2:0.3,ax?0.3:W/2+0.2,yb+H+0.3);
+  const faces=[[face,ad,1]];if(back)faces.push([(face[0]==='+'?'-':'+')+face[1],back,-1]);
+  for(const [f,a,s] of faces){const ox=fx*s,oz=fz*s,cx=x+ox*0.25,cz=z+oz*0.25;adFace(k,a,cx,yb,cz,W,H,f,false);
+    P.box(cx+ox*0.5,yb-0.25,cz+oz*0.5,ax?W:1.0,0.08,ax?1.0:W,0x6b6f7a);  // the walkway
+    for(const t of [-0.33,0,0.33]){const lx=cx+(ax?t*W:0),lz=cz+(ax?0:t*W);
+      P.tube(lx,yb+H+0.15,lz,lx+ox*1.3,yb+H+0.5,lz+oz*1.3,0.04,0.04,D,4);G.box(lx+ox*1.3,yb+H+0.3,lz+oz*1.3,0.5,0.18,0.3,0xffffff);
+      k.hlamps.push(k.ox+lx+ox*1.6,yb+H*0.6,k.oz+lz+oz*1.6,H+2,0.35);}}}
+// a painted (or, downtown, lit) advert on the side wall of a tower that faces the street it doesn't open onto
+function wallAd(k,px,pz,w,d,h,fs,downtown){const X=k.ox+px,Z=k.oz+pz,q=n=>posRand(X,Z,60+n);
+  if(fs==='glass'||h<12||q(0)>(downtown?0.4:0.22))return;
+  const doorX=Math.abs(px)>=Math.abs(pz),ax=!doorX;if((ax?Math.abs(px):Math.abs(pz))<5)return;  // (the wall facing the other street)
+  const s=Math.sign(ax?px:pz),W=Math.min((ax?d:w)*0.75,13),H=Math.min(W*0.55,h*0.4,7);if(W<5)return;
+  const face=(s>0?'+':'-')+(ax?'x':'z'),x=ax?px+s*w/2:px,z=ax?pz:pz+s*d/2,yb=Math.min(h-H-1.5,5+q(1)*(h-H-7));
+  adFace(k,adPick(q(2)),x,yb,z,W,H,face,downtown);}
+// a rooftop billboard on a mid-rise building, facing its nearer street (returns true if it put one up)
+function roofBillboard(k,px,pz,w,d,top,floors,fs){const X=k.ox+px,Z=k.oz+pz,q=n=>posRand(X,Z,80+n);
+  if(floors<3||floors>9||q(0)>0.3)return false;
+  const ax=Math.abs(pz)>=Math.abs(px),s=Math.sign(ax?pz:px)||1,W=Math.min((ax?w:d)-1,11),H=Math.min(W*0.42,4.2);if(W<6)return false;
+  const x=ax?px:px+s*(w/2-2.2),z=ax?pz+s*(d/2-2.2):pz;billboard(k,x,top,top+1.6,z,W,H,(s>0?'+':'-')+(ax?'z':'x'),adPick(q(1)));return true;}
+// a big billboard beside a highway in the country, facing the traffic both ways (an advert on each side)
+function hwBillboard(k,cx,cz){const key=cx+','+cz,X=k.ox,Z=k.oz,q=n=>posRand(X,Z,90+n);if(q(0)>0.35)return;
+  const L=HW_BLOCKS.get(key);if(!L)return;const e=L.find(e=>!e.w.ramp)||L[0],a=e.w[e.i0],b=e.w[e.i1];if(!a||!b||e.i1-e.i0<2)return;
+  const ax=Math.abs(b[1]-a[1])>Math.abs(b[0]-a[0]),W=12,H=5;  // (the road runs along z: the board faces along z)
+  const hit=(x,z)=>k.boxes.some(o=>o[0]<X+x+(ax?W/2+1:1.5)&&o[2]>X+x-(ax?W/2+1:1.5)&&o[1]<Z+z+(ax?1.5:W/2+1)&&o[3]>Z+z-(ax?1.5:W/2+1));
+  for(let i=0;i<24;i++){const x=(posRand(X,Z,100+i)-0.5)*56,z=(posRand(X,Z,130+i)-0.5)*56;
+    const ends=ax?[[x-W/2,z],[x+W/2,z]]:[[x,z-W/2],[x,z+W/2]],eg=Math.min(...ends.map(([u,v])=>hwEdge(X+u,Z+v)),hwEdge(X+x,Z+z));
+    if(eg<4||eg>16||hit(x,z))continue;
+    billboard(k,x,0.2,6,z,W,H,ax?'+z':'+x',adPick(q(1)),adPick(q(2)));return;}}

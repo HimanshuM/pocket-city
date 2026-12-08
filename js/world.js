@@ -145,6 +145,7 @@ function city(k,dt){
     if(r()<0.55){const ax=px+(r()-0.5)*w*0.3,az=pz+(r()-0.5)*d*0.3,a=1.5+r()*2,c=1.5+r()*2;if(dr.kind!=='office')P.box(ax,top,az,a,1.1,c,0x9aa1aa);}
     if(dr.kind==='office')officeRoof(k,dr,px,pz,rw,rd,top);  // offices: a roof you can go up to
     else roofKit(k,px,pz,rw,rd,top,floors,fs);  // air-con, tanks, dishes, masts (js/details.js)
+    wallAd(k,px,pz,w,d,h,fs,districtAt(Math.floor(k.ox/CH),Math.floor(k.oz/CH))==='downtown');  // an advert on a side wall (js/details.js)
   }
   for(const t of [-21,-7,7,21]){ if(r()<0.5)tree(k,33,t,0.8); if(r()<0.5)tree(k,-33,t,0.8); if(r()<0.5)tree(k,t,33,0.8); if(r()<0.5)tree(k,t,-33,0.8); }
 }
@@ -293,7 +294,8 @@ function makeChunk(cx,cz){
   if(ML_TB.has(key))mlDraw(k,cx,cz);  // a main line's track, crossings and stations (js/mltrack.js)
   mtnRailDraw(k,cx,cz);  // a line's tunnels through the mountains (js/mountains.js)
   mprDraw(k,cx,cz);  // the pass road over the mountains (js/mountains.js)
-  if(cty)drawHighways(k,cx,cz);  // a winding road between the cities (js/highway.js)
+  if(cty)drawHighways(k,cx,cz);
+  if(cty&&HW_BLOCKS.has(key)&&!RIV_BLOCKS.has(key)&&!mlRail(cx,cz)&&!terBlock(cx,cz))hwBillboard(k,cx,cz);  // (js/details.js)  // a winding road between the cities (js/highway.js)
   if(!coast&&!pw&&!yd&&!cty&&!es)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;lamp(k,sx*(kerbX(cx,cz,sx)-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}  // (the boulevard's kerb is further back: js/boulevard.js)
   if(!coast&&!pw&&!yd&&!cty&&!es)drawStreetSigns(k,cx,cz);
   if(!custom&&!coast&&!pw&&!yd&&!cty&&!es&&!bv&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz)&&!castleInner(cx,cz)&&!DEPOT_AT.has(key)&&dist!=='green')streetClutter(k,cx,cz,dist);  // hydrants, bins, post boxes... (js/details.js)  // the street name signs at a city's junctions (js/streets.js)
@@ -310,7 +312,7 @@ function makeChunk(cx,cz){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*(kerbX(cx,cz,sx)+1)+(sx?0:al),z=oz+sz*35+(sz?0:al);
     if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)||busStopNear(x,z,12)||gcNear(x,z)){disposeCar(c);continue;}  // don't park across a lane's mouth, or at a bus stop
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
-  ch.clutter=k.clutter||null;ch.chimneys=k.chimneys||null;ch.stacks=k.stacks||null;  // (street clutter, chimney smoke: js/details.js)
+  ch.clutter=k.clutter||null;ch.chimneys=k.chimneys||null;ch.stacks=k.stacks||null;ch.ads=k.ads||null;  // (street clutter, chimney smoke: js/details.js)
   ch.seats=k.seats||[];  // (benches you can sit on: js/seats.js)
   ch.ao=new Float32Array(k.ao);AO.v++;
   chunks.set(key,ch);
