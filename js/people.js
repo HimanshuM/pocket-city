@@ -127,6 +127,7 @@ const pOut=(p,s)=>p.ln!==null?[0,-1]:pathOut((s%256+256)%256);
 const _pc=[];
 function pedSpotFree(p,x,z,cars,others){
   if(mtBlocked(x,z))return false;  // (a metro station's stairs: js/metro.js)
+  if(clutterBlocked(x,z))return false;  // (hydrants, bins and the like: js/details.js)
   if(!player.car&&!player.bus&&!player.train&&!player.taxi&&player.y<3&&Math.hypot(x-player.x,z-player.z)<0.85)return false;
   for(const c of cars)if(obbDist(x,z,c)<(p.cr&&c.bk==='ped'?0.3:0.5))return false;
   for(const o of others)if(Math.hypot(x-o.man.g.position.x,z-o.man.g.position.z)<0.6)return false;

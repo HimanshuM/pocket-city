@@ -294,7 +294,8 @@ function makeChunk(cx,cz){
   mprDraw(k,cx,cz);  // the pass road over the mountains (js/mountains.js)
   if(cty)drawHighways(k,cx,cz);  // a winding road between the cities (js/highway.js)
   if(!coast&&!pw&&!yd&&!cty&&!es)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;lamp(k,sx*(kerbX(cx,cz,sx)-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);}  // (the boulevard's kerb is further back: js/boulevard.js)
-  if(!coast&&!pw&&!yd&&!cty&&!es)drawStreetSigns(k,cx,cz);  // the street name signs at a city's junctions (js/streets.js)
+  if(!coast&&!pw&&!yd&&!cty&&!es)drawStreetSigns(k,cx,cz);
+  if(!custom&&!coast&&!pw&&!yd&&!cty&&!es&&!bv&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz)&&!castleInner(cx,cz)&&!DEPOT_AT.has(key)&&dist!=='green')streetClutter(k,cx,cz,dist);  // hydrants, bins, post boxes... (js/details.js)  // the street name signs at a city's junctions (js/streets.js)
   if(k.keep){k.keep=null;for(const g of [k.B,k.P,k.G,k.I,k.GL,k.T])g.keep=null;}
   mtDraw(k,key);  // the metro's viaduct (js/metro.js)
   gcDraw(k,cx,cz);  // the Goldcrest Bridge (js/estate.js)
@@ -308,6 +309,7 @@ function makeChunk(cx,cz){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*(kerbX(cx,cz,sx)+1)+(sx?0:al),z=oz+sz*35+(sz?0:al);
     if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)||busStopNear(x,z,12)||gcNear(x,z)){disposeCar(c);continue;}  // don't park across a lane's mouth, or at a bus stop
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
+  ch.clutter=k.clutter||null;
   ch.seats=k.seats||[];  // (benches you can sit on: js/seats.js)
   ch.ao=new Float32Array(k.ao);AO.v++;
   chunks.set(key,ch);
