@@ -164,6 +164,7 @@ const c=player.car,s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position,hk=lampOk(c
       for(let i=0;i<ch.hlamps.length;i+=5){const x=ch.hlamps[i],z=ch.hlamps[i+2];_cand.push([Math.hypot(x-fx,z-fz),x,z,ch.hlamps[i+1],ch.hlamps[i+3],ch.hlamps[i+4]]);}}
     for(const S of STRUCTS)if(S.built)for(let i=0;i<S.lamps.length;i+=5){const L=S.lamps,x=L[i],z=L[i+2];_cand.push([Math.hypot(x-fx,z-fz),x,z,L[i+1],L[i+3],L[i+4]]);}  // (the pier's)  // (lights up on stations etc.: x, y, z, reach, strength)
     for(const c of FIRES){const q=c.obj.position,I=fireI(c)*(c.fire.fl||1);if(I>0.02)_cand.push([Math.hypot(q.x-fx,q.z-fz),q.x,q.z,q.y+1.8,16,I*1.3,FIRE_COL]);}  // a burning car (js/damage.js)
+    for(const [x,y,z] of HELI_SPOTS)_cand.push([Math.hypot(x-fx,z-fz),x,z,y,20,1.8]);  // a police helicopter's searchlight on the ground (js/helitraffic.js)
     _cand.sort((a,b)=>a[0]-b[0]);
     const slots=maxN-n,lampFar=_cand.length>slots?_cand[slots][0]:1e9;
     for(let i=0;i<Math.min(slots,_cand.length);i++){const [d,x,z,y,reach,str,col]=_cand[i],k=on*str*clamp((lampFar-d)/18,0,1);if(k<=0)continue;
