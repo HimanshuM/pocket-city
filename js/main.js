@@ -9,6 +9,7 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);},
   airport(){return this.goTo(AIR_X+150,AIR_Z);},
   castle(){return this.goTo(-550,CASTLE.gate);},  // outside Rivermeet Castle's gate (js/castle.js)
+  v2(){return this.goTo(14900,-2050);},  // the new island (js/v2.js)
   goldcrest(){return this.goTo(GC_X+9,GC_A[1]*CH-12);},  // by the Goldcrest Bridge's city end (js/estate.js)
   // a regional airport's landside, in front of the terminal: 'PA', 'KF' (Kingsford), 'LD' (Linden), 'BW' (Brightwater)
   regAirport(id){return this.goTo(...REG_BY_ID[id].T(946,4200));},

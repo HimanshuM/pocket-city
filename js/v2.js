@@ -1,0 +1,89 @@
+/* ---------- world v2: the test island ---------- */
+// A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
+// isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
+// points hand it to this file instead:
+//   makeChunk -> v2Chunk (its tiles), groundY -> v2Ground (its ground), drawBigBase -> v2OnMap (the big map).
+// Its tiles are the usual 80 m streaming squares, but nothing follows their edges: the coast is an outline at any
+// angle (V2_CP, smoothed), and the ground is a terrain mesh that slopes under the sea along it, so the sea plane
+// (SEA_Y) shows the shoreline wherever the ground dips below it.
+// For now: just the island's ground, beaches and trees, to see how little of the old world needs to know about it.
+// pocketCity.v2() jumps there.
+const V2_CP=[  // the coast's control points, world metres, clockwise seen from above (a closed Catmull-Rom loop)
+  [14000,-2900],[14500,-3050],[15100,-2950],[15650,-2700],[15900,-2250],[15850,-1700],[15550,-1250],
+  [15250,-1300],[15050,-1500],[14800,-1350],[14650,-1000],[14250,-900],[13850,-1150],[13650,-1650],[13700,-2350]];
+const V2_SEG=(()=>{const n=V2_CP.length,out=[];
+  for(let i=0;i<n;i++){const p0=V2_CP[(i+n-1)%n],p1=V2_CP[i],p2=V2_CP[(i+1)%n],p3=V2_CP[(i+2)%n];
+    const L=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),m=Math.max(4,Math.ceil(L/12));
+    for(let j=0;j<m;j++){const t=j/m,t2=t*t,t3=t2*t;
+      const f=(a,b,c,d)=>0.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);
+      out.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])]);}}
+  return out;})();
+const V2_BOX=(()=>{let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const [x,z] of V2_SEG){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
+  const M=2;return [Math.floor(x0/CH)-M,Math.floor(z0/CH)-M,Math.floor(x1/CH)+M,Math.floor(z1/CH)+M];})();  // its tiles, in blocks (2 of sea round the coast)
+// is block (cx, cz) one of the new island's tiles (land or the sea round it)?
+const v2Tile=(cx,cz)=>{cx=wrapCX(cx);cz=wrapCZ(cz);return cx>=V2_BOX[0]&&cx<=V2_BOX[2]&&cz>=V2_BOX[1]&&cz<=V2_BOX[3];};
+const v2Wrap=(x,z)=>[x+(wrapCX(Math.floor(x/CH))-Math.floor(x/CH))*CH,z+(wrapCZ(Math.floor(z/CH))-Math.floor(z/CH))*CH];
+function v2Inside(x,z){let c=false;const n=V2_SEG.length;  // (a ray to the east crosses the outline an odd number of times)
+  for(let i=0,j=n-1;i<n;j=i++){const [xi,zi]=V2_SEG[i],[xj,zj]=V2_SEG[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;}
+// the pieces of outline within V2_NEAR of a tile (cached), so the distance to the coast is cheap
+const V2_NEAR=320,_v2Near=new Map();
+function v2Segs(cx,cz){const key=cx+','+cz;let s=_v2Near.get(key);if(s)return s;s=[];
+  const x0=cx*CH-V2_NEAR,x1=(cx+1)*CH+V2_NEAR,z0=cz*CH-V2_NEAR,z1=(cz+1)*CH+V2_NEAR,n=V2_SEG.length;
+  for(let i=0;i<n;i++){const a=V2_SEG[i],b=V2_SEG[(i+1)%n];if(Math.max(a[0],b[0])>x0&&Math.min(a[0],b[0])<x1&&Math.max(a[1],b[1])>z0&&Math.min(a[1],b[1])<z1)s.push(i);}
+  s.inside=v2Inside((cx+0.5)*CH,(cz+0.5)*CH);_v2Near.set(key,s);return s;}
+// signed distance to the coast: + inland, - out at sea (capped at V2_NEAR)
+function v2Dist(x,z){[x,z]=v2Wrap(x,z);const S=v2Segs(Math.floor(x/CH),Math.floor(z/CH)),n=V2_SEG.length;
+  if(!S.length)return S.inside?V2_NEAR:-V2_NEAR;
+  let best=1e9,side=0;
+  for(const i of S){const [ax,az]=V2_SEG[i],[bx,bz]=V2_SEG[(i+1)%n],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1),
+    px=ax+dx*t-x,pz=az+dz*t-z,d=px*px+pz*pz;if(d<best){best=d;side=dx*(z-az)-dz*(x-ax);}}
+  const d=Math.min(Math.sqrt(best),V2_NEAR);return side>0?d:-d;}  // (clockwise outline: inland is to the right of each piece)
+// the ground's height: the sea floor shelving up to the waterline on the outline, a beach, then gentle downs inland
+function v2H(x,z){const d=v2Dist(x,z);
+  if(d<0)return Math.max(SEA_Y+d*0.05,-9);
+  if(d<40)return SEA_Y+(0.6-SEA_Y)*(d/40)**0.8;
+  const t=clamp((d-40)/220,0,1),hill=terVN(x/260+31.7,z/260+5.3);
+  return 0.6+t*t*(3-2*t)*(hill*hill*22+terVN(x/70,z/70)*2);}
+function v2Color(h,d,ny){
+  if(d<0||h<SEA_Y+0.15)return [0.62,0.58,0.45];  // wet sand under the water
+  const sand=[0.86,0.79,0.6],grass=[0.5,0.7,0.37],t=clamp((d-30)/18,0,1),dry=clamp((1-ny)*5,0,0.35);
+  return [0,1,2].map(i=>(sand[i]*(1-t)+grass[i]*t)*(1-dry)+[0.55,0.5,0.4][i]*dry);}
+const V2_N=16;  // ground cells across a tile (5 m)
+// a tile of the new island: its own little builder, then the same chunk record makeChunk keeps
+function v2Chunk(cx,cz){
+  const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
+  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
+  const N=V2_N,S=CH/N,T=k.T,hs=new Float32Array((N+1)*(N+1));let top=-1e9;
+  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const lx=-HALF+i*S,lz=-HALF+j*S,x=ox+lx,z=oz+lz,h=v2H(x,z);hs[j*(N+1)+i]=h;top=Math.max(top,h);}
+  if(top>-6){const b=T.p.length/3,H=(i,j)=>hs[clamp(j,0,N)*(N+1)+clamp(i,0,N)];
+    for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const h=H(i,j),gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz),n=[-gx/l,1/l,-gz/l];
+      T.p.push(-HALF+i*S,h,-HALF+j*S);T.n.push(...n);T.c.push(...v2Color(h,v2Dist(ox-HALF+i*S,oz-HALF+j*S),n[1]));T.uv.push(0.02,0.48);}
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=b+j*(N+1)+i,c=a+N+1;T.i.push(a,c,c+1,a,c+1,a+1);}}
+  const Y=(lx,lz)=>v2Grid(hs,lx,lz);
+  const wood=terVN(ox/400+3.1,oz/400+9.4),nt=Math.round(2+30*clamp((wood-0.45)/0.3,0,1));  // trees: woods in some parts, a few lone ones elsewhere
+  for(let i=0;i<nt;i++){const x=(r()-0.5)*76,z=(r()-0.5)*76,s=0.9+r()*0.6,g=pick(GREENS,r),y=Y(x,z)-0.15;
+    if(v2Dist(ox+x,oz+z)<55)continue;
+    if(r()<0.25)pineTree(T,x,y,z,s);else leafTree(T,x,y,z,s,g);solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
+  const grp=new THREE.Group();grp.position.set(ox,0,oz);
+  const mP=meshOf(k.P,propMat,true),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(T,terMat,true),meshOf(k.G,glowMat,false)].filter(Boolean);
+  meshes.forEach(m=>{if(m.material!==propMat)m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
+  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:[],lamps:k.lamps,hlamps:k.hlamps,lanes:[],doors:[],raised:k.raised,rails:[],paved:[],glows:[],
+    type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs};
+  ch.ao=new Float32Array(k.ao);AO.v++;
+  chunks.set(key,ch);}
+// the height of a tile's ground mesh at (lx, lz) round its middle, on the same triangles it's drawn with
+function v2Grid(hs,lx,lz){const N=V2_N,S=CH/N,u=clamp((lx+HALF)/S,0,N-1e-6),v=clamp((lz+HALF)/S,0,N-1e-6),i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j,
+    h=(a,b)=>hs[(j+b)*(N+1)+i+a];
+  return fz>fx?h(0,0)+fz*(h(0,1)-h(0,0))+fx*(h(1,1)-h(0,1)):h(0,0)+fx*(h(1,0)-h(0,0))+fz*(h(1,1)-h(1,0));}
+// groundY on the new island: the ground mesh (worked out if its tile isn't built), and anything raised on it
+function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
+  let g=ch&&ch.v2h?v2Grid(ch.v2h,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);
+  if(ch){const lim=y===undefined?1.5:y+0.5;for(const s of ch.raised){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
+  return g;}
+// the big map: the island's outline, filled as land
+function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;g.beginPath();V2_SEG.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();}
+// the minimap: the island's land over its tiles' sea
+function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}
+// the HUD badge's name for the new island (islandAt doesn't know it)
+const V2_ISLAND={id:'v2',name:'New Island'};
+const v2Island=(cx,cz)=>v2Tile(cx,cz)&&v2Dist((cx+0.5)*CH,(cz+0.5)*CH)>-CH?V2_ISLAND:null;

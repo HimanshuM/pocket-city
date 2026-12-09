@@ -18,6 +18,7 @@ function raisedAt(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),a=chunks.ge
 // only low ones (up to 1.5 m, like steps) count. car: a car's height (y), which counts for highways (it drives up onto
 // their bridges) but not for raised areas (it mustn't climb stairs).
 const groundY=(x,z,y,car)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,quay=cz===FAR_CZ&&lz>-27&&isQuayCell(cx);
+  if(v2Tile(cx,cz))return v2Ground(x,z,y,cx,cz);  // the new island (js/v2.js)
   if(!quay&&!isLand(cx,cz)){let g=coastY(x,z);const lim=y===undefined?1.5:y+0.5;for(const s of structRaised(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}
     if(HW_BLOCKS.has(cx+','+cz)){const h=hwGround(x,z,lim);if(h!==null&&h>g)g=h;}return g;}  // the coast and the sea (and the Goldcrest Bridge: js/estate.js) (and the pier: js/pier.js)
   const c=quay?QUAY_COVER:pwCover(cx,cz);  // (Port Amber's quay: paved right across)
@@ -257,6 +258,7 @@ function industrial(k){
 }
 function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;if((mat===propMat||mat===terMat)&&cast)m.customDepthMaterial=propDepthMat;return m;}  // (props: trees sway, their shadows too: js/clouds.js)
 function makeChunk(cx,cz){
+  if(v2Tile(cx,cz))return v2Chunk(cx,cz);  // the new island's tiles (js/v2.js)
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city',ao:[]},P=k.P;k.B.ao=k.P.ao=k.ao;brkStart(k);  // (recording what can be knocked down: js/breakables.js)  // (k.ao: footprints for the contact darkening, js/contact.js)
   {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];HOUSE_PAL=pl.house;ROOF_PAL=pl.roof;B_PAL=pl.b;FAC_PAL=pl.fac;TALL_PAL=pl.tall;}  // the city's (or island's) colours

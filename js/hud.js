@@ -5,7 +5,9 @@ function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(ma
 function drawMap(F){
   sizeMap();const W=map.width,sc=W/240;mg.setTransform(1,0,0,1,0,0);mg.fillStyle='#2f3238';mg.fillRect(0,0,W,W);
   mg.translate(W/2,W/2);mg.rotate(cam.yaw);mg.scale(sc,sc);mg.translate(-F.x,-F.z);
+  let v2m=false;
   for(const ch of chunks.values()){const x0=ch.cx*CH+ROADW,z0=ch.cz*CH+ROADW;if(Math.abs(x0+LOT-F.x)>220||Math.abs(z0+LOT-F.z)>220)continue;
+    if(ch.type==='v2'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,CH);v2m=true;continue;}  // the new island's tiles: sea, its land drawn below (js/v2.js)
     if(ch.type==='sea'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,CH);continue;}
     if(ch.coast){const X=ch.cx*CH,Z=ch.cz*CH,{sides:s,corners:q,wl,col}=ch.coast;  // a coast block: sea, the shore along each land edge, and the road
       mg.fillStyle=SEA_COL;mg.fillRect(X,Z,CH,CH);
@@ -26,6 +28,7 @@ function drawMap(F){
       for(const l of ch.hwy){mg.lineWidth=l.w;mg.beginPath();l.p.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}  // highways and slip roads
     if(ch.rails.length){mg.strokeStyle='#6b6f78';mg.lineWidth=1.6;mg.lineCap='butt';for(const l of ch.rails){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}  // yard tracks
     mg.fillStyle='#867a6b';for(const b of ch.boxes)if(b[4]>6)mg.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);}
+  if(v2m)v2OnMini(mg);  // (js/v2.js)
   // rivers, and the streets that bridge them (js/river.js)
   mg.strokeStyle=SEA_COL;mg.lineCap='round';mg.lineJoin='round';
   for(const ch of chunks.values())for(const l of ch.river){if(!l.p)continue;mg.lineWidth=l.w;mg.beginPath();l.p.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}
@@ -63,7 +66,7 @@ function drawMap(F){
 function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
-  {const F=focus(),bx=Math.floor(F.x/CH),bz=Math.floor(F.z/CH),C=cityAt(bx,bz),I=islandAt(bx,bz),Ap=!C&&airportAt(bx,bz),nm=Ap?Ap.name:C?C.name:I&&I.name;if(nm&&$('brand').textContent!==nm)$('brand').textContent=nm;}  // the city you're in (or an airport out of town), or the island (at sea: the last one)
+  {const F=focus(),bx=Math.floor(F.x/CH),bz=Math.floor(F.z/CH),C=cityAt(bx,bz),I=islandAt(bx,bz)||v2Island(bx,bz),Ap=!C&&airportAt(bx,bz),nm=Ap?Ap.name:C?C.name:I&&I.name;if(nm&&$('brand').textContent!==nm)$('brand').textContent=nm;}  // the city you're in (or an airport out of town), or the island (at sea: the last one)
   $('mode').textContent=player.heli?heliMode():player.train?trainMode():player.plane?flightMode():player.ship?(S=>S.name+' · '+(S.dock?'at '+S.dock.name+' · sails '+clockStr(S.depart):'to '+S.to.name+' · arrives '+clockStr(S.arrive)))(player.ship.S):player.taxi?taxiMode():player.bus?(player.bus.c.bus.line.inter?'Coach ':'Bus ')+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.ind?(player.car.ind===-1?' ◀':player.car.ind===1?' ▶':' ◀▶'):'')+(player.car.dmg>0.02?' · damage '+Math.round(player.car.dmg*100)+'%':'')+engineText(player.car)+(player.car.whT>0.3?' · wheelie '+player.car.whT.toFixed(1)+' s':'')+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(keys.ShiftLeft||keys.ShiftRight?'Running':'On foot')+(player.ticket?' · ticket: '+player.ticket.to+' '+clockStr(player.ticket.sail):'')+flightTicket()+railTicketText()+busTicketText()+taxiWaitText();
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length} people`;
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';

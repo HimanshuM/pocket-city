@@ -35,6 +35,7 @@ function drawBigBase(g,W,H){
   const rect=(r,ox,oz,col)=>{g.fillStyle=col;g.fillRect(bmX(r[0]*CH+ox),bmZ(r[1]*CH+oz),(r[2]-r[0]+1)*CH*s,(r[3]-r[1]+1)*CH*s);};
   for(const [ox,oz] of copies){
     for(const I of ISLANDS){for(const r of I.land)rect(r,ox,oz,BM_COL.land);for(const r of I.cut)rect(r,ox,oz,BM_COL.sea);}
+    v2OnMap(g,ox,oz);  // the new island's outline (js/v2.js)
     {const T=terMapImage();if(T){g.imageSmoothingEnabled=true;g.drawImage(T,bmX(WRAP_X0*CH+ox),bmZ(WRAP_Z0*CH+oz),TER_W*CH*s,TER_HT*CH*s);}}  // the hills, shaded (js/terrain.js)
     // cities and towns: one colour from afar; nearer, each block in its district's colour
     const fine=s*CH>=5;
