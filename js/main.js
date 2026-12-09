@@ -57,6 +57,7 @@ import {loadGame,saveGame} from './save.js';
 import {sitStep} from './seats.js';
 import {tickFps} from './settings.js';
 import {V2_START} from './v2.js';
+import {TUN} from './v2tunnel.js';
 import {updateCayTraffic} from './v2traffic.js';
 import {updateTownFolk} from './v2folk.js';
 import {D2,htW,updateHotel} from './v2hotel.js';
@@ -74,6 +75,7 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{setD
   v2(){return this.goTo(14900,-2050);},  // Sunset Cay, the World v2 island (js/v2.js)
   sunsetCay(){return this.v2();},
   hotel(){return this.goTo(...htW(-7,D2+7));},  // in front of the Sunset Cay Hotel (js/v2hotel.js)
+  tunnel(){return this.goTo(TUN.P0-30,TUN.zc+5);},  // by the Ridge Tunnel's west mouth (js/v2tunnel.js)
   goldcrest(){return this.goTo(GC_X+9,GC_A[1]*CH-12);},  // by the Goldcrest Bridge's city end (js/estate.js)
   // a regional airport's landside, in front of the terminal: 'PA', 'KF' (Kingsford), 'LD' (Linden), 'BW' (Brightwater)
   regAirport(id){return this.goTo(...REG_BY_ID[id].T(946,4200));},

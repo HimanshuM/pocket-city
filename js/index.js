@@ -75,6 +75,7 @@ export * from './seats.js';
 export * from './settings.js';
 export * from './v2.js';
 export * from './v2roads.js';
+export * from './v2tunnel.js';
 export * from './v2town.js';
 export * from './v2shops.js';
 export * from './v2traffic.js';

@@ -9,6 +9,7 @@ import {keys} from './input.js';
 import {setTK_AT} from './flights.js';
 import {toast} from './save.js';
 import {seat} from './seats.js';
+import {tunCeil,tunIn} from './v2tunnel.js';
 import {TW_BLD} from './v2town.js';
 import {hotelCeil,hotelIndoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Every shop in the harbour town (js/v2town.js, B.shop) has a real ground floor you walk into: no door to press E
@@ -62,9 +63,9 @@ function shopAt(x,z,m=0){for(const B of TW_BLD){if(!B.shop)continue;const dx=x-B
   const [u,v]=shopL(B,x,z);if(Math.abs(u)<B.w/2-SH_WALL+m&&Math.abs(v)<B.d/2-SH_WALL+m)return B;}return null;}
 // the floor's height in a shop (v2Ground), and is (x, z) indoors (no rain: js/weather.js)
 function twFloor(x,z){const B=shopAt(x,z,0.15);return B?B.y0+SH_FLOOR:null;}
-const v2Indoor=(x,z)=>!!shopAt(x,z,0.1)||hotelIndoor(x,z);  // (and the hotel: js/v2hotel.js)
+const v2Indoor=(x,z)=>!!shopAt(x,z,0.1)||hotelIndoor(x,z)||tunIn(x,z,player.y);  // (and the hotel: js/v2hotel.js; the tunnel: js/v2tunnel.js)
 // the ceiling over (x, z) for someone on the floor at y (the camera stays under it: js/camera.js), or null
-function v2Ceil(x,z,y){const B=shopAt(x,z,0.3);if(B&&y<B.y0+1)return B.y0+SH_CEIL;return hotelCeil(x,z,y);}
+function v2Ceil(x,z,y){{const t=tunCeil(x,z,y);if(t!==null)return t;}const B=shopAt(x,z,0.3);if(B&&y<B.y0+1)return B.y0+SH_CEIL;return hotelCeil(x,z,y);}
 // the ground cut down round each shop's floor (it's a 5 m grid, so a margin of a cell, then sloping back up)
 const _cutCells=new Map();  // (40 m cells -> the shops near enough to cut the ground there)
 function twCut(x,z,h){const key=Math.floor(x/40)+','+Math.floor(z/40);let L=_cutCells.get(key);

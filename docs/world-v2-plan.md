@@ -102,7 +102,7 @@ the cay's network, and traffic drives across. Ferries and planes can call there 
    The first of the "things to use".
 6. **Floors and lifts** (first pass done, 2026-12-09: the Sunset Cay Hotel, `js/v2hotel.js`: six floors and a roof, stairs, a glass lift you ride, only the floors near you drawn; not yet: the general space system for every building, lifts down to the underground): the space system, stairs, multi-storey buildings, walk-in lifts that ride between floors
    (the arrival floor is built during the ride), glass lifts.
-7. **Underground:** holes in the terrain, underground spaces (no rain or sun, their own light), a road tunnel
+7. **Underground** (first pass done, 2026-12-09: Sunset Ridge and the Ridge Tunnel, `js/v2tunnel.js`: holes in the ground at its mouths, a lit tube with its own baked light, no rain or sun inside, the camera kept under its roof; not yet: underground spaces you walk into from a building, lifts down to them, sound inside): holes in the terrain, underground spaces (no rain or sun, their own light), a road tunnel
    through the cay's hill. The underground metro (stations with lifts and stairs, tunnels, trains) comes with
    Pocket City in step 10.
 8. **Underwater:** diving, underwater light and fog, the cay's reef and the sea floor, things to find there.

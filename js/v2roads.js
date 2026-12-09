@@ -5,8 +5,8 @@ import {leafTree,solidUp} from './world.js';
 import {makeCar,pickCarType,placeCar} from './cars.js';
 import {signText} from './depots.js';
 import {BM,bmX,bmZ} from './worldmap.js';
-import {v2Dist,v2Hn,v2Wrap} from './v2.js';
-import {F_CORAL,TW_ZEB} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {v2Dist,v2Hn,v2Hn0,v2Wrap} from './v2.js';
+import {F_CORAL,TW_ZEB,tunFlat,tunStrip} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The cay's roads are a network, not a grid: nodes (a roundabout, junctions, road ends) joined by curved roads
 // (RD_EDGES, each a list of points every RD_STEP m along its middle, with a height at each). So far:
 //   - the coast road, all the way round about RD_LOOP m inland (the island's outline offset inward, smoothed),
@@ -54,7 +54,7 @@ const RD_EDGES=[];
   road('jt','w',[[13750,-1702]],false,'Jetty Road');
   for(const E of RD_EDGES)E.ring=E.name==='Coast Road';
   road('w','a',[],false,'Hill Road');road('a','j',[[14150,-1820],[14480,-2050]],false,'Hill Road');
-  road('a','b',[[13955,-1855],[13880,-1945]],true,'Market Street');road('c','a',[[13940,-1490],[14010,-1580],[14025,-1665]],true,'Harbour Lane');road('j','e',[[15150,-1980],[15450,-2080]],false,'Hill Road');
+  road('a','b',[[13955,-1855],[13880,-1945]],true,'Market Street');road('c','a',[[13940,-1490],[14010,-1580],[14025,-1665]],true,'Harbour Lane');road('j','e',[[14950,-2070],[15100,-2070],[15250,-2070],[15400,-2070],[15550,-2070]],false,'Hill Road');RD_EDGES[RD_EDGES.length-1].tun=true;  // (straight through Sunset Ridge in the Ridge Tunnel: js/v2tunnel.js)
   road('j','n',[[14760,-2450]],true,'North Lane');road('j','s',[[14880,-1880]],true,'Cove Lane');}
 // the roads meeting at each node, and who gives way there: at a junction, a minor road, or (where the coast road
 // runs through) any road that isn't the coast road (class 0 gives way to class 1); at a roundabout or turning circle,
@@ -63,7 +63,7 @@ for(const N of Object.values(RD_NODES))N.edges=RD_EDGES.filter(E=>E.a===N||E.b==
 const rdClass=(E,N)=>N.kind!=='x'||E.minor?0:N.edges.some(e=>e.ring)?(E.ring?1:0):1;
 // heights: the natural ground along it, smoothed, held to the steepest grade, and level with its nodes from where it
 // meets them (the edge of a junction or the roundabout's ring: t0, t1) to their middles
-for(const E of RD_EDGES){const P=E.pts,n=P.length;let y=P.map(([x,z])=>Math.max(0.5,v2Hn(x,z)));
+for(const E of RD_EDGES){const P=E.pts,n=P.length;let y=P.map(([x,z])=>Math.max(0.5,(E.tun?v2Hn0:v2Hn)(x,z)));  // (a road through a tunnel: the ground without the hill over it)
   E.len=(n-1)*RD_STEP;
   const trim=N=>N.kind==='rb'?Math.sqrt(RB_RO*RB_RO-RD_HW*RD_HW):N.kind==='turn'?Math.sqrt(RD_RT*RD_RT-RD_HW*RD_HW):N.kind==='x'?RD_JT:0;E.t0=trim(E.a);E.t1=E.len-trim(E.b);
   for(let pass=0;pass<3;pass++){const w=12,o=y.slice();for(let i=0;i<n;i++){let s=0,c=0;for(let j=Math.max(0,i-w);j<=Math.min(n-1,i+w);j++){s+=o[j];c++;}y[i]=s/c;}}
@@ -101,7 +101,8 @@ function rdEdgeY(x,z,name){let bd=1e9,y=0.6;const L=RD_GRID.get(Math.floor(x/RD_
 const padY=(D,x,z)=>rdEdgeY(clamp(x,D.x0,D.x1),clamp(z,D.z0,D.z1),D.road);
 const rdNear=(x,z)=>{[x,z]=v2Wrap(x,z);return rdNearRaw(x,z);};
 // the ground levelled to the roads: flat RD_FLAT beyond the road's edge, then a bank back to the natural ground h
-function v2Flatten(x,z,h){const r=rdNear(x,z);if(!r)return h;const f=RD_HW+RD_FLAT;if(r.d<=f)return r.y;const w=Math.max(4,Math.abs(h-r.y)*2.2);
+// (over the tunnel: the hill, js/v2tunnel.js)
+function v2Flatten(x,z,h){const r=rdNear(x,z);if(!r)return h;if(r.E&&r.E.tun){const t=tunFlat(r,h);if(t!==null)return t;}const f=RD_HW+RD_FLAT;if(r.d<=f)return r.y;const w=Math.max(4,Math.abs(h-r.y)*2.2);
   return r.d>=f+w?h:r.y+(h-r.y)*(r.d-f)/w;}
 // the asphalt's height at (x, z) if it's on a road, a junction, the roundabout's ring or a pad, else null
 function rdSurf(x,z){const r=rdNear(x,z);if(!r)return null;
@@ -121,6 +122,7 @@ function rdDraw(k,cx,cz){
     fq([v(ax+na*o0,ya,az+ma*o0),v(ax+na*o1,ya,az+ma*o1),v(bx+nb*o1,yb,bz+mb*o1),v(bx+nb*o0,yb,bz+mb*o0)],col);};
   for(const S of RD_TILES.get(key)||[]){const E=S.E;
     for(let i=S.i0;i<=S.i1;i++){const s=i*RD_STEP;if(s+RD_STEP<=E.t0||s>=E.t1)continue;
+      if(E.tun&&tunStrip(E,i))continue;  // (in the tunnel its own floor is drawn: js/v2tunnel.js)
       strip(E,i,RD_HW,-RD_HW,RD_Y,RD_ASPH);
       // (no lines across a zebra crossing: js/v2town.js)
       if(s>E.t0+3&&s<E.t1-3&&!TW_ZEB.some(Z=>Z.E===E&&Math.abs(Z.s-s-RD_STEP/2)<2.6)){strip(E,i,RD_HW-0.25,RD_HW-0.4,RD_Y+0.012,RD_LINE);strip(E,i,-RD_HW+0.4,-RD_HW+0.25,RD_Y+0.012,RD_LINE);
