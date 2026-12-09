@@ -1,4 +1,7 @@
 /* ---------- curvy lanes: winding roads inside some blocks ---------- */
+import {BRICK_COLS,B_PAL,CAR_COLS,FAC_PAL,GLASS_COLS,GREENS,HOUSE_PAL,LOT,ROOF_PAL,TALL_PAL,clamp,pick,shade} from './util.js';
+import {bench,door,lamp,officeRoof,pond,solid,towerDoor,tree} from './world.js';
+import {chimney,makeCar,pickCarType,placeCar,roofKit} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The main streets stay a grid (traffic, lights and pedestrians depend on it), but some blocks get a winding lane
 // through them that joins their street edges: crescents, cul-de-sacs and loop drives in the suburbs, drives through
 // parks, and lanes through paved plazas downtown. You can drive them; traffic doesn't use them. A lane is made of
@@ -156,3 +159,5 @@ function lanePlaza(k,ht){
     if(r()<0.6){P.box(x,0.2,z,2,0.6,2,0x9a948a);tree(k,x,z,0.7);}else bench(k,x,z,Math.abs(dx)>Math.abs(dz));}
   laneStreetTrees(k,lines,0.5);
 }
+export {LANE_W,LANE_Y,LANE_SHAPES,laneCurve,laneRing,laneDist,lanesDist,upQuad,slopeQuad,drawLane,buildLane,laneClear,
+  ringMiddle,ringKeep,laneStreetTrees,laneHouses,parkDrive,lanePlaza};

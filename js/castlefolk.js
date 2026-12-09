@@ -1,4 +1,12 @@
 /* ---------- people at Rivermeet Castle ---------- */
+import * as THREE from 'three';
+import {HAIRS,PANTS,R0,SHIRTS,SKINS,pick} from './util.js';
+import {RIVERS,riverAtEx} from './river.js';
+import {CASTLE,CASTLE_TUNICS,castleIn} from './castle.js';
+import {crowdPart,drawCrowd,makeCrowd,makePed,standPose} from './people.js';
+import {night} from './daynight.js';
+import {folkGraph,folkPath,folkStep,spotOf} from './airfolk.js';
+import {focus} from './index.js';  // (files loaded later: index.js runs every module in order)
 // While you're at the castle (CFOLK.on: within 200 m of its grounds) it's alive: visitors come in through the gate,
 // walk a hand-made map of the grounds (castleMap: points joined where you can walk straight, the same kind of map
 // as the airports', folkPath finds the way) to the sights (spots: the market stalls, the well, the smithy, the
@@ -136,3 +144,5 @@ const _cfWhite=new THREE.Color(0xffffff);
 // you can't walk through them (js/player.js)
 function castleFolkPush(t,y){if(!CFOLK.on)return;for(const q of CFOLK.people){if(q.hidden||Math.abs(q.y-y)>1.5)continue;const dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);
   if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}}
+export {CF_MAX,CF_GUARDS,CF_VISIT,CFOLK,CF_GATE,CF_GUARD,castleMap,mazePath,wallRuns,cfNew,cfFree,cfGuard,k0,cfVisitor,
+  cfNear,cfClear,cfVisitors,cfPopulate,cfTunic,cfTick,updateCastleFolk,_cfWhite,castleFolkPush};

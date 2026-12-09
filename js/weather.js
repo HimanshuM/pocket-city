@@ -1,4 +1,19 @@
 /* ---------- weather: rain showers ---------- */
+import * as THREE from 'three';
+import {CH,LOT,OPT,R,R0,clamp,lerp,rng,smooth} from './util.js';
+import {bloomAmt,bloomThr,camera,hemi,scene,setBloomAmt,setBloomThr,skyMat,starMat,sun} from './renderer.js';
+import {groundMat} from './textures.js';
+import {LANDMAP_U,LAND_GLSL,SEA_Y} from './coast.js';
+import {RIVER_GLSL,RIVER_U} from './river.js';
+import {gptIndoor} from './terminus.js';
+import {mlIndoor} from './mltrack.js';
+import {traffic,v3} from './cars.js';
+import {airIndoor} from './airport.js';
+import {player} from './player.js';
+import {dayLit,dayT,night} from './daynight.js';
+import {thunder} from './audio.js';
+import {haloMat,nlU} from './nightlights.js';
+import {curInt,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // rain (0..1) is how hard it's raining now; it eases toward rainTarget over ~20 s. Showers come and go by themselves
 // (dry spells of 4-10 min, showers of 2-5 min), and R switches it by hand. wet (0..1) is how wet the ground is: it
 // soaks up quickly once it rains and dries slowly afterwards.
@@ -62,7 +77,7 @@ function stormFx(dt,k){const u=skyMat.uniforms;
   lightning(dt,k);const f=LT.f;if(f<0.002)return;
   hemi.intensity+=1.5*f;hemi.color.lerp(_lc,Math.min(1,f));
   for(const c of [u.top.value,u.hor.value,scene.fog.color])c.add(_mw.copy(_lc).multiplyScalar(0.75*f));
-  bloomAmt+=0.2*f;}
+  setBloomAmt(bloomAmt+(0.2*f));}
 
 /* the drops: thin streaks in a 50 x 30 x 50 m box that travels with the camera. Each drop is a line (2 points); all
    the falling and wrapping around the camera happens in the vertex shader, so the computer only sends the time. */
@@ -197,7 +212,7 @@ function mistFx(k){const u=skyMat.uniforms;
   scene.fog.near=lerp(scene.fog.near,3,k);scene.fog.far=lerp(scene.fog.far,70,k);
   u.glow.value.multiplyScalar(1-0.55*k);u.moonAmt.value*=1-0.85*k;starMat.opacity*=1-k;
   sun.intensity*=1-0.65*k;hemi.intensity*=1+0.15*k;
-  bloomAmt+=0.25*k*night;bloomThr-=0.12*k*night;}  // (lights bleed into the fog at night)
+  setBloomAmt(bloomAmt+(0.25*k*night));setBloomThr(bloomThr-(0.12*k*night));}  // (lights bleed into the fog at night)
 // the rain's look (k: how hard)
 function rainFx(dt){const u=skyMat.uniforms,k=rain;
   greyOut(u.top.value,0.85*k);greyOut(u.hor.value,0.85*k);u.top.value.multiplyScalar(1-0.25*k);u.hor.value.multiplyScalar(1-0.12*k);
@@ -213,3 +228,7 @@ function rainFx(dt){const u=skyMat.uniforms,k=rain;
   splashes.visible=!roof;  // (nor splashes on its floor)
   splMat.uniforms.amt.value=k;splGeo.instanceCount=OPT.weather?SPL_N:220;
 }
+export {rain,rainTarget,wet,weatherT,setRain,storm,stormTarget,mist,mistNext,mistRolled,mistHold,murk,setFog,
+  mistSchedule,weatherNow,cycleWeather,LT,boltGeo,boltMat,boltMesh,makeBolt,lightning,_lc,stormFx,RAIN_N,rainGeo,
+  rainMat,rainLines,SPL_N,splGeo,splMat,splashes,SPRAY_N,spP,spV,spAge,spLife,spSize,spA,spNext,sprayGeo,sprayMat,
+  spray,updateSpray,_wg,greyOut,rainTime,rainIndoor,_mc,_mw,_mn,updateWeather,mistFx,rainFx};

@@ -1,4 +1,11 @@
 /* ---------- breakable street furniture ---------- */
+import * as THREE from 'three';
+import {CH,HALF,R0,clamp} from './util.js';
+import {camera} from './renderer.js';
+import {glowMat,propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {chunks,groundY} from './world.js';
+import {cam,carDentWall,carMass,carThud,dmgEmit,dmgPoints,glassBreak,player,propDepthMat,sparks} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Lamp posts (the corner ones carry the traffic lights and street-name signs), bollards and the street clutter
 // (js/details.js) are baked into their block's meshes like everything else, but each is recorded as it's built:
 // which shapes (primitives: every GB box, quad or curved shape) in the block's prop (k.P) and glow (k.G) builders are
@@ -163,3 +170,6 @@ function brkWaterStep(dt){const S=BRK_WATER.S;if(!S)return;let live=0;const {P,V
     V[i*3+1]-=9.8*dt;P[i*3]+=V[i*3]*dt;P[i*3+1]+=V[i*3+1]*dt;P[i*3+2]+=V[i*3+2]*dt;if(P[i*3+1]<0.25){P[i*3+1]=0.25;V[i*3+1]*=-0.2;V[i*3]*=1.15;V[i*3+2]*=1.15;}
     size[i]=k0[i]*(1+t*2.5);a[i]=0.55*(1-t);}
   S.pts.visible=live>0;if(live)for(const n of ['position','psize','palpha','pk'])S.G.attributes[n].needsUpdate=true;}
+export {BRK_KINDS,BROKEN,BRK_ACTIVE,BRK_MAX,BRK_REC,BRK_PRIMS,brkStart,brkOpen,brkClose,brkEnd,brkDetach,brkPieces,
+  _brQ,_brV,_brA,brkTiltQ,brkBend,brkBreak,brkLightsOut,propHits,BRK_WATER,updateBreakables,brkRebuild,brkUnload,
+  brkSave,brkRestore,brkWater,brkWaterStep};

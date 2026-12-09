@@ -15,16 +15,19 @@ The long-term aim is a game that *feels* like a GTA-style open world: good-looki
 
 ## How to run it
 
-- Simplest: open `index.html` directly in Chrome or Firefox.
-- Better (needed once there are multiple files): from this folder, run `python3 -m http.server 8000` and open http://localhost:8000.
-- Debug handle in the browser console: `window.pocketCity`, which exposes `player`, `chunks`, `traffic`, `peds`, `freeCars`, `interact()` and `setTime(0..1)`, `setRain(true/false)`, `saveGame()`, `goTo(x, z)`, `portAmber()`, `airport()`, `heliport()`, `castle()`, `goldcrest()` and `regAirport(id)` ('PA', 'KF', 'LD', 'BW': a regional airport's landside) (jump there on foot). For example, `pocketCity.setTime(0.9)` jumps to night.
+- Once: install Node.js, then run `npm install` in this folder (it fetches Vite and Three.js into `node_modules/`).
+- While working: `npm run dev` and open http://localhost:8000. Saving a file reloads the page.
+- `npm run build` makes `dist/`: one plain script, so `dist/index.html` also opens straight from file:// (to play without a server, or to share).
+- `npm run check`: checks every module's imports (see Current tech). Run it after editing.
+- Opening the source `index.html` directly, or serving it with `python3 -m http.server`, no longer works: the browser can't find `three` without Vite.
+- Debug handle in the browser console: `window.pocketCity`, which exposes `player`, `chunks`, `traffic`, `peds`, `freeCars`, `interact()` and `setTime(0..1)`, `setRain(true/false)`, `saveGame()`, `goTo(x, z)`, `portAmber()`, `airport()`, `heliport()`, `castle()`, `goldcrest()` and `regAirport(id)` ('PA', 'KF', 'LD', 'BW': a regional airport's landside) (jump there on foot), `v2()` (the World v2 test island). For example, `pocketCity.setTime(0.9)` jumps to night. Every module's names are also on `window` (`js/globals.js`, read-only, live), so `renderer.info`, `groundY(x, z)`, `dayT` or `cam` work in the console and in Playwright's `page.evaluate`.
 - Controls: N (or a click on the round minimap) opens the big map of the whole world. WASD/arrows to move or drive, mouse to look (click to lock the pointer), Shift to run, Space to jump or handbrake, E to enter/exit a car or go into/out of a building (or sit on a bench, and stand up again), hold T to fast-forward time, O for settings, G to switch graphics preset, H for help, M to mute, hold 2 for the horn, Z / X / B for the left and right indicators and hazard lights, C to call a taxi (in a city), F on an intercity coach to skip to the next stop, R to change the weather (clear, rain, thunderstorm, fog), V to switch between the inside and outside view on a bus, a train or metro, a plane or the big wheel (on a cruise ship: a wide view of the whole ship). On touch screens there's a left joystick, right-side drag to look, and Car/Run buttons.
 
 ### Checking your work
 
 When you change something visual or behavioural, verify it actually works. Don't stop at "the code looks right":
 
-- Run the game with headless Chrome via Playwright. Use the flags `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`, so WebGL works without a GPU. Then take screenshots and look at them. Save screenshots in `screenshots/`, which is gitignored, never anywhere else in the project.
+- Run the game with headless Chrome via Playwright, against `npm run dev` (http://localhost:8000; wait until it answers) or a built `dist/index.html` (file://). Use the flags `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`, so WebGL works without a GPU. Then take screenshots and look at them. Save screenshots in `screenshots/`, which is gitignored, never anywhere else in the project.
 - Use `window.pocketCity` to teleport the player, enter a car, or set the time before taking a screenshot.
 - The world is laid out in steps after the page loads (`boot` in `js/main.js`, behind the loading screen `#loader`), so wait for `pocketCity.ready` before using it. `pocketCity.bootTimes` lists how long each step took: keep the total a few seconds. A step that does something for every pair of things (every piece of line against every piece of highway) is usually the culprit: look them up by grid cell instead.
 - Check the console for errors. A single exception in the frame loop freezes the game.
@@ -33,11 +36,15 @@ When you change something visual or behavioural, verify it actually works. Don't
 
 ## Current tech
 
-- One file, `index.html`, about 585 lines, with HTML, CSS and JS together.
-- **Three.js r128**, loaded as a global `THREE` from `https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js`. No build step and no npm.
-- Newer Three.js versions changed APIs (e.g. color management, `outputEncoding` → `outputColorSpace`, removal of the UMD build). Don't upgrade casually. If we upgrade, do it as part of moving to Vite + npm + ES modules (see roadmap), and recheck colors and lighting afterwards.
+- `index.html` (markup), `css/style.css`, and the code as **ES modules** in `js/`, run by **Vite** (`package.json`, `vite.config.js`). `npm run build` bundles everything into one IIFE script in `dist/` (opens from file://).
+- **Three.js r128** from npm (`three` 0.128.0, pinned): each file that uses it has `import * as THREE from 'three'`. Newer versions changed APIs the game's shader patches rely on (e.g. color management, `outputEncoding` → `outputColorSpace`, Lambert lighting per pixel, shader chunk names). Don't upgrade casually; if we do, recheck colours and lighting everywhere.
+- **Load order:** `js/index.js` re-exports every module (`export * from`) in a fixed order, and that is the order they run in: at load, a file may use only files listed above it; inside functions, anything. A new file goes into `js/index.js` at its place (after everything it needs at load).
+- **Imports:** each file imports every name it uses from another file and ends with one `export {...}` list of its top-level names. Names from a file listed *above* it come straight from that file (`import {CH, clamp} from './util.js'`); names from a file listed *below* it come from `'./index.js'` (marked "files loaded later"). Importing a later file directly would make it run first and break the load order, so never do that. Using a name from another file means adding it to that file's import line (and its `export` list if it isn't there yet).
+- **Imports can't be assigned.** A shared `let` that other files change has a setter in its own file, which they call instead: `setDayT(t)` (`dayT`), `setR`, `setFading`, `setHOUSE_PAL` and the other palettes, `setTK_AT`, `setFLAST`, `setFCLK`, `setRWY_LOCK`, `setBloomAmt`, `setBloomThr`, `setSkyKey`. Reading the import always gives the current value. Properties of shared objects (`player.x`, `OPT.dist`, `cam.yaw`) can be changed anywhere as before.
+- Modules are strict mode: no undeclared variables.
+- `npm run check` (`tools/check-imports.js`) finds names used without an import and imports that don't exist. A missed import otherwise shows only as a ReferenceError when that code first runs, which may be deep in a rarely used feature.
 
-## Code map (sections of index.html, marked with `/* ---------- name ---------- */`)
+## Code map (each file in `js/` starts with a `/* ---------- name ---------- */` header)
 
 | Section | What it does |
 |---|---|
@@ -57,6 +64,8 @@ When you change something visual or behavioural, verify it actually works. Don't
 | boot | `BOOT`: the setup steps (highways, rivers, railway, timetables, buses, the first blocks, cars and people), run one by one behind the loading screen with a progress bar, then the main loop |
 
 ## World layout and conventions (important, easy to break)
+
+**World v2 (`docs/world-v2-plan.md`, branch `world-v2`):** new foundations without the grid (a road network, coastlines at any angle, insides built in place, underground), built on a test island east of Pocket Island (`js/v2.js`, `pocketCity.v2()`) beside the old world. The island isn't in `ISLANDS`, so the old systems see only sea there; switch points hand its tiles to `js/v2.js` (`v2Tile`): `makeChunk` → `v2Chunk`, `groundY` → `v2Ground`, the big map (`v2OnMap`), the minimap (`v2OnMini`), the HUD badge (`v2Island`). Its coast is an outline (`V2_CP`, smoothed into `V2_SEG`; `v2Dist` the signed distance, + inland) and its ground a terrain mesh per tile sloping under the sea (`v2H`). New code there must not lay things out on the 80 m grid: tiles are only for streaming. Add each new switch point to the plan's table.
 
 **Units and axes:** 1 unit = 1 metre. Y is up. The ground is at y = 0 and sidewalks/lots are raised to y = 0.2.
 
@@ -230,7 +239,7 @@ The game targets a modest PC and phones.
 
 ## Roadmap (suggested order, confirm with the owner before starting each)
 
-1. **Project structure (done, first pass):** `index.html` holds only the markup. Styles are in `css/style.css`, and the code is split into plain `<script>` files in `js/` (`util`, `worldplan`, `streets`, `renderer`, `textures`, `geometry`, `world`, `landmarks`, `coast`, `port`, `pier`, `cruise`, `lanes`, `parkway`, `country`, `details`, `breakables`, `estate`, `highway`, `hwsigns`, `river`, `castle`, `mainline`, `terminus`, `mltrack`, `trains`, `metro`, `collision`, `cars`, `signals`, `people`, `bus`, `taxi`, `depots`, `intercity`, `railkit`, `airport`, `terrain`, `mountains`, `player`, `carboard`, `cardoors`, `crash`, `damage`, `reactions`, `bikefall`, (`carparts` just before `cars`), `daynight`, `camera`, `input`, `hud`, `audio`, `nightlights`, `contact`, `clouds`, `weather`, `skyline`, `interiors`, `planes`, `flights`, `airfolk`, `castlefolk`, `helicopter`, `helitraffic`, `save`, `seats`, `main`; `bikes` right after `people`). They share one global scope, so the order of the script tags in `index.html` matters, and the game still opens straight from `file://`. *Later, if the code gets hard to manage:* move to ES modules with Vite and Three.js from npm, keep behaviour identical, then verify with screenshots.
+1. **Project structure (done):** markup in `index.html`, styles in `css/style.css`, the code as ES modules in `js/` (load order in `js/index.js`), Vite and Three.js r128 from npm (2026-12-09, on the `world-v2` branch; converted by a script, behaviour unchanged, checked with screenshots).
 2. **World variety:** districts with their own look (downtown towers, low-rise residential with houses and yards, an industrial area, a beach/waterfront edge), hand-built landmark blocks, a few more facade textures. *Done so far:* districts, residential blocks (houses with roofs, lawns, fences, driveways, a shared garden with a pool) and industrial blocks (fenced yard, warehouse with office, containers, silos, chimney). Landmarks: Pocket Tower, City Hall, Stadium. Coastline: beaches and a lit promenade along the seaside road, 4 blocks south of the spawn. Facade styles: glass, brick, ribbon windows, art deco and house siding (city towers are mostly glass/deco; shorter buildings mix brick, classic, ribbon and deco).
 3. **Driving feel:** better car physics (drift, suspension bounce, proper wheels that spin and steer), engine and tyre sounds, a camera that feels good at speed, different car types.
 4. **A living city:** traffic lights at junctions, pedestrians who cross at crosswalks and react to the player, and denser crowds downtown. *Done so far:* traffic lights, traffic that overtakes and routes around blockages, horns, pedestrians who avoid you, cars and each other, cross at the zebras with walk signals while traffic gives way, busier crowds downtown (72 people, drawn with instancing) and people on the promenade and beaches.

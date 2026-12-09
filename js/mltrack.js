@@ -1,4 +1,15 @@
 /* ---------- the main lines in the world: track, level crossings, stations (docs/railway-plan.md) ---------- */
+import {CH,HALF,LOT,ROADW,clamp,hash2,pick,rng,smooth} from './util.js';
+import {roadKey,roadLand} from './worldplan.js';
+import {bollard,districtAt,lamp,solid,stairsOut,tree} from './world.js';
+import {beam} from './pier.js';
+import {bakePerson} from './cruise.js';
+import {pwCover,roadOpen} from './parkway.js';
+import {hwEdge} from './highway.js';
+import {cityStrips,riverAt} from './river.js';
+import {ML,ML_BUILT,ML_PLAT,ML_STATIONS,ML_THROAT,mlHallBlocks,mlLinkBuilt,mlMid} from './mainline.js';
+import {GPT_BED,gptAt} from './terminus.js';
+import {TR_TURNS,alongLine,downQuad,glyphs,lineNormals,lineStrip,mtnInTunnel,oBox,offsetLine,player,seat} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Builds what's in ML_BUILT (js/mainline.js): those stations and every stretch between two of them. Everything is on
 // the ground. Each line is a pair of tracks ML_G either side of its middle (the terminus's three lines leave side by
 // side: a link's `o`); a station has four, the two through tracks in line with the stretches and the two platform
@@ -378,3 +389,6 @@ function nearStationTickets(){const p=player;if(p.car||p.inside||p.train||p.y>1.
     if(u>ML_TC&&u<ML_TC+1.3&&v>F.L.TC[0]&&v<F.L.TC[1])return F.S;
     if(u>4.1&&u<5.3&&F.L.TM.some(c=>Math.abs(v-c)<0.7))return F.S;}
   return null;}
+export {ML_G,ML_PO,ML_PE,ML_PB,ML_PH,ML_PL,ML_P2,ML_P1,ML_BY,ML_HALL,ML_CW,ML_EW,ML_FW,ML_RT,ML_RX,ML_TRK,ML_TB,
+  ML_XING,ML_BUF,ML_STB,mlRail,mlFrame,mlPOff,mlAddTrack,mlTrackSetup,mlDist,mlRoadD,mlRailTop,mlInStation,mlGround,
+  mlCut,mlClear,mlLot,railCity,railMeadow,mlDraw,mlXing,ML_TC,mlStation,mlHall,mlIndoor,nearStationTickets};

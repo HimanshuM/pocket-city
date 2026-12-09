@@ -1,4 +1,19 @@
 /* ---------- people ---------- */
+import * as THREE from 'three';
+import {CH,FAR_Z,HAIRS,PANTS,R0,SHIRTS,SKINS,clamp,pick} from './util.js';
+import {scene} from './renderer.js';
+import {propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {chunks,districtAt,groundY} from './world.js';
+import {PIER_CX} from './pier.js';
+import {termPedStep} from './cruise.js';
+import {clutterBlocked} from './details.js';
+import {blvdLoop,blvdNode} from './boulevard.js';
+import {mtBlocked} from './metro.js';
+import {nearCars,obbDist} from './collision.js';
+import {hasSignals,walkAt} from './signals.js';
+import {busPedStep,drawDogs,drawSticks,fallStep,focus,fwPose,fwStep,hornOn,kidList,kindBase,kindStep,knockDown,
+  maybeWaitForBus,night,parkKidList,pedDive,pedHitter,pedKind,player,reactDir} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* the body, shared by you (makePerson), the crowds (makeCrowd) and the still people (bakePerson in js/cruise.js):
    rounded pieces standing on y 0, facing -z. The legs hang from the hips and the arms from the shoulders (PP: x out
    from the middle, y), so they can swing; dy/dz move the torso and head (sitting). */
@@ -237,3 +252,7 @@ function updatePeds(dt,F){
   }
   drawPeds();
 }
+export {PP,LIMB,ppTorso,ppHead,ppHair,TH,SH,UA,FA,ppDir,ppThigh,ppShin,ppUpper,ppFore,ppHand,ppLeg,ppArm,makePerson,
+  LEGL,TRI_K,TRI_N,animPerson,setPose,sitPose,standPose,leanPose,peds,MAXP,MAXKIDS,MAXPLAY,crowdMat,crowdPart,
+  makeCrowd,CROWD,makePed,_pm,_pl,_crowdList,addPed,drawPeds,drawCrowd,pathAt,pathOut,pedWeight,SHORE_LINES,lineOk,
+  spawnPed,pPos,pOut,_pc,pedSpotFree,CORNERS,cornerIdx,startCross,crossStep,updatePeds};

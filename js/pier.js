@@ -1,4 +1,10 @@
 /* ---------- the pier and funfair ---------- */
+import * as THREE from 'three';
+import {CH,clamp,lerp,rng,wrapA} from './util.js';
+import {camera,scene} from './renderer.js';
+import {glowMat,propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {cam,carThud,downQuad,fadeSwap,fading,player,seat,slopeQuad,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Straight south of the town square, a pier runs out to sea from the promenade (or beach) of shore block PIER_CX:
 // an entrance arch, a long deck with railings, lamps and strings of bulbs, and at the end a wide platform with a
 // funfair: a big wheel that slowly turns (its gondolas stay level), a carousel with horses that bob up and down, a
@@ -194,3 +200,6 @@ function wheelCamera(dt){
   if(Math.abs(camera.fov-62)>0.05){camera.fov=lerp(camera.fov,62,0.1);camera.updateProjectionMatrix();}
 }
 function toggleWheelView(){const w=player.wheel;w.view=w.view==='in'?'out':'in';if(w.view==='out'){cam.yaw=Math.PI;cam.pitch=0.25;}else{cam.yaw=0;cam.pitch=-0.05;}}
+export {PIER_CX,PIER_X,PIER_Y,PIER_NECK,PIER_FAIR,WHEEL,CAROUSEL,PIER,STRUCTS,WHEEL_FOCUS,nearPier,oQuad,beam,
+  buildPier,_pirM,_pirQ,_pirS,_pirP,_pirE,updatePier,_sR,structRaised,nearWheelGate,gondolaAngle,atBottom,boardWheel,
+  leaveWheel,wheelExit,gondolaSeat,_pirW,_pirT,wheelStep,wheelCamera,toggleWheelView};

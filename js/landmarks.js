@@ -1,4 +1,7 @@
 /* ---------- landmarks: hand-built blocks at fixed places ---------- */
+import {AWN,CAR_COLS,CH,GREENS,NORTH_HOUSE,SLATE_COLS,pick,shade} from './util.js';
+import {CUSTOM,bench,bollard,door,lamp,raised,solid,towerDoor,tree} from './world.js';
+import {makeCar,pickCarType,placeCar} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Each one replaces the generator for its block. Spawn is in block 0,0 (the town square).
 
 // Pocket Tower: a stepped skyscraper on a plaza, north-east of the square. Its tiers [width, floors, colour, facade]
@@ -146,3 +149,4 @@ CUSTOM['7,-98']=k=>{
   for(const [x,z,ax] of [[0,9,true],[0,-9,true],[9,0,false],[-9,0,false]])bench(k,x,z,ax);
   for(const [x,z] of [[-12,-12],[12,-12],[-12,12],[12,12]])lamp(k,x,z);
 };
+export {TOWER_TIERS,DECK_Y,DECK_RAIL,DECK,HOME_B,HOME};

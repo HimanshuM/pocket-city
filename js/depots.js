@@ -1,4 +1,20 @@
 /* ---------- bus depots ---------- */
+import {CH,hash2,pick,rng} from './util.js';
+import {CITIES,cityAt,isLand,roadLand} from './worldplan.js';
+import {CUSTOM,districtAt,lamp,solid,tree} from './world.js';
+import {HOME_B} from './landmarks.js';
+import {SHORE_TURN,turnKit} from './coast.js';
+import {bakePerson} from './cruise.js';
+import {parkwayAt,roadOpen} from './parkway.js';
+import {blvdSide} from './boulevard.js';
+import {HW_BLOCKS,linkAt} from './highway.js';
+import {RIV_BLOCKS} from './river.js';
+import {castleTouch} from './castle.js';
+import {gptAt} from './terminus.js';
+import {ML_STB,mlRail} from './mltrack.js';
+import {bakeCar} from './cars.js';
+import {BUS_LINES,BUS_STOPS} from './bus.js';
+import {AGLYPH,DEPOT_BOARD,airportAt,interStopsAt,seat,terBlock} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Every town has a bus depot, the cities two or three in different parts (DEPOT_N), each one block: a garage shed
 // with buses inside and parked in rows in the yard, an office, a bus wash, and at the front a waiting hall with a
 // ticket office, benches and a departures board, open onto the bay on the street where the intercity buses stop
@@ -142,3 +158,5 @@ function bakedBus(K,x,z,col){
 // for the skyline (js/skyline.js): the shed and the hall as boxes
 function depotFar(D,add){const T=depotT(D),box=(x0,z0,x1,z1,h)=>{const [a,b]=T((x0+x1)/2,(z0+z1)/2),odd=D.side&1;add(a,0,b,odd?z1-z0:x1-x0,h,odd?x1-x0:z1-z0);};
   box(-2,-30,30,2,9.5);box(-30,8,-4,30,4);box(-29,-29,-11,-15,7.2);}
+export {DEPOTS,DEPOT_AT,DEPOT_N,depotBay,depotAcross,depotBlockOk,depotBayOk,_stopOn,COMPASS,setupDepots,depotT,
+  DEPOT_COLS,depotBlock,INTER_COL,signText,bakedBus,depotFar};

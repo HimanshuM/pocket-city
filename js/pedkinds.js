@@ -1,4 +1,11 @@
 /* ---------- kinds of people ---------- */
+import * as THREE from 'three';
+import {HAIRS,PANTS,R0,pick} from './util.js';
+import {scene} from './renderer.js';
+import {GB} from './geometry.js';
+import {groundY} from './world.js';
+import {FA,MAXKIDS,MAXP,animPerson,crowdMat,makePed,peds} from './people.js';
+import {night} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The pavement crowd (js/people.js) isn't all the same any more. When a person is made (addPed), pedKind picks:
 //  - a jogger (PK_MIX.jog): sportswear, running pace (m.jog makes animPerson run even at jogging speed); never waits
 //    for a bus;
@@ -90,3 +97,6 @@ function drawDogs(){let n=0,l=0,e=0;
       _dq.setFromUnitVectors(_dY,d.normalize());_dl.compose(_dc,_dq,_ds.set(1,L,1));DOG_LEASH.setMatrixAt(e++,_dl);}}
   DOG_B.count=n;DOG_L.count=l;DOG_LEASH.count=e;
   for(const m of [DOG_B,DOG_L,DOG_LEASH]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}}
+export {PK_MIX,PK_KIDS,SPORT_TOPS,SPORT_PANTS,OLD_TOPS,OLD_HAIR,KID_TOPS,pedKind,kindBase,pedBusy,kindStep,kidList,
+  STICKS,_sk,_sk2,_skq,_skm,_skU,_skS,drawSticks,DOG_MAX,DOG_COLS,DOG_LEG,DOG_HIP,DOG_B,DOG_L,DOG_LEASH,dogMake,
+  dogStep,_dm,_dl,_dq,_dp,_ds,_dY,_dc,_dh,drawDogs};

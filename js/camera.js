@@ -1,4 +1,16 @@
 /* ---------- camera ---------- */
+import * as THREE from 'three';
+import {R0,clamp,lerp,wrapA} from './util.js';
+import {camera} from './renderer.js';
+import {wheelCamera} from './pier.js';
+import {shipCamera} from './cruise.js';
+import {rideCamera} from './trains.js';
+import {gatherBoxes} from './collision.js';
+import {busCamera} from './bus.js';
+import {terH} from './terrain.js';
+import {MR_TH,mtnInTunnel} from './mountains.js';
+import {cam,player} from './player.js';
+import {heliCamera,intCeil,planeCamera} from './index.js';  // (files loaded later: index.js runs every module in order)
 const camDir=new THREE.Vector3(),_camTgt=new THREE.Vector3();
 function look(mx,my){cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4,1.25);cam.lastLook=performance.now();}
 function updateCamera(dt,F,now){
@@ -40,3 +52,4 @@ function updateCamera(dt,F,now){
   else camera.lookAt(F.x,ty,F.z);
   const fov=62+(c?clamp(Math.abs(c.v)/34,0,1)*10:0);if(Math.abs(camera.fov-fov)>0.05){camera.fov=lerp(camera.fov,fov,0.1);camera.updateProjectionMatrix();}
 }
+export {camDir,_camTgt,look,updateCamera};

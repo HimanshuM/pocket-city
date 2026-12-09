@@ -1,4 +1,12 @@
 /* ---------- car parts ---------- */
+import * as THREE from 'three';
+import {HAIRS,R0,SKINS,clamp,shade} from './util.js';
+import {scene} from './renderer.js';
+import {carLightMat,carMat} from './textures.js';
+import {GB} from './geometry.js';
+import {groundY} from './world.js';
+import {CAR_NEAR,CHROME,HEAD,PP,RIDER_TOPS,TAIL,TRIM,carBar,carDoorParts,facet,indTick,legLen,player,ppArm,ppHair,
+  ppHead,ppTorso,riderAt,riderPose,setPose,standPose,v3} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The detail on a car's body, like the parts of a GTA-style car: wheel arches (a dark well round each wheel and a
 // flared lip), the shut lines of the doors, bonnet, boot and tailgate, door handles, a fuel cap, a crease along the
 // side, side indicator repeaters, number plates, an exhaust and an aerial. Everything lies on the body's own surface:
@@ -300,3 +308,8 @@ function carShadowAdd(c){if(_csn>=CSHADOW_MAX||!c.obj.visible)return;const o=c.o
   _csp.set(o.x,y+0.025,o.z);if(T.bike||c.vy)_csq.setFromAxisAngle(_csy,c.obj.rotation.y);else _csq.copy(c.obj.quaternion);
   _css.set(T.hw*2+(T.bike?0.7:0.9),1,T.hl*2+1.0);carShadows.setMatrixAt(_csn++,_csm.compose(_csp,_csq,_css));}
 function carShadowDone(){carShadows.count=_csn;carShadows.instanceMatrix.needsUpdate=true;_csn=0;}
+export {CAR_ATLAS,atlasUv,LR,AMBER,REVW,lampRole,loftW,rawW,carW,secAt,carSideAt,carTopY,carTopAt,resample,surfStrip,
+  ridge,sideSeam,topSeam,endSeam,carPlate,carGrille,carParts,lampUnit,wheelModel,wheelModelLo,lampPatch,updateCarLamps,
+  setIndicator,CABIN_DARK,CABIN_TAN,CABIN_U,CABIN_AMB,CAB_MAX,CAB,cabId,carCabin,carCabin0,carCockpit,DRV_S,drvPose,
+  carDriver,carDriveOn,carDriveOff,_carGlassMat,CAR_TINT,carGlassMat,CAR_FADE,_carFade,carFadeMat,CSHADOW_MAX,
+  CSHADOW_SEE,carShadows,_csm,_csp,_csq,_css,_csy,_csn,carShadowAdd,carShadowDone};

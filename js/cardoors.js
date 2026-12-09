@@ -1,3 +1,8 @@
+import * as THREE from 'three';
+import {carMat} from './textures.js';
+import {GB} from './geometry.js';
+import {carGlassMat,carSideAt,secAt} from './carparts.js';
+import {GLASS,TRIM,carBar,carGloss,facet,v3} from './cars.js';
 /* ---------- doors that open (the car you or someone else is getting into or out of) ----------
    A car's doors are only shut lines painted on its body, so a door that opens is made the first time a car of that type
    and colour needs one (carDoors: the type built again with B.wantDoors, so carParts hands its doors' measures to
@@ -74,3 +79,4 @@ function setDoor(c,D,a){const on=!!D&&a>0.001&&c.gm&&c.gm.visible,body=c.rig.chi
   c.dr.p.rotation.y=D.sx*a;c.dcOn=true;body.material=c.dcM;c.gm.material=c.dcG;}
 // where door D's handle is (car frame x, z) at angle a
 function doorHandle(D,a){const [x,z]=D.hand,f=D.sx*a,cs=Math.cos(f),sn=Math.sin(f);return [D.hx+x*cs+z*sn,D.hz-x*sn+z*cs];}
+export {DOOR_A,DOOR_IN,DOOR_GEO,doorGloss,carDoorParts,carDoors,doorFor,doorCutMat,setDoor,doorHandle};

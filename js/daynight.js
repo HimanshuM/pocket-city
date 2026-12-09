@@ -1,4 +1,9 @@
 /* ---------- day and night ---------- */
+import * as THREE from 'three';
+import {DAY_LEN,lerp,smooth} from './util.js';
+import {SUN_NEAR,bloomAmt,bloomThr,camera,hemi,scene,setBloomAmt,setBloomThr,skyMat,starMat,sun,sunNear} from './renderer.js';
+import {carLightMat,facadeMat,glowMat} from './textures.js';
+import {keys,playing} from './index.js';  // (files loaded later: index.js runs every module in order)
 let dayT=10/24;  // time of day as 0..1 (0.5 = noon); start at 10:00
 const C={nTop:new THREE.Color(0x050a1f),dTop:new THREE.Color(0x4f9be8),duTop:new THREE.Color(0x6a5a9a),nHor:new THREE.Color(0x18203f),dHor:new THREE.Color(0xbfe3ff),duHor:new THREE.Color(0xff9a62),
   sunD:new THREE.Color(0xfff4e0),sunDu:new THREE.Color(0xff8a4a),moon:new THREE.Color(0x8fa8ff),hN:new THREE.Color(0x4a5a8a),hD:new THREE.Color(0xd6ecff)};
@@ -31,7 +36,7 @@ function updateSky(dt,F){
   glowMat.color.setRGB(lerp(0.55,1,night),lerp(0.53,0.93,night),lerp(0.47,0.7,night));
   carLightMat.color.setScalar(lerp(0.5,1,night));
   // bloom: by day only the brightest things glow (the sun, white walls in full light); at night lights bleed more
-  bloomAmt=lerp(0.15,0.5,night);bloomThr=lerp(0.95,0.64,night);
+  setBloomAmt(lerp(0.15,0.5,night));setBloomThr(lerp(0.95,0.64,night));
   starMat.opacity=night;
 }
 
@@ -44,3 +49,5 @@ function nearShadowFollow(F,dx,dy,dz){if(!sunNear.castShadow)return;
   const px=ax*cx+az*cz,py=bx*cx+by*cy+bz*cz,sx=Math.round(px/t)*t-px,sy=Math.round(py/t)*t-py;
   cx+=ax*sx+bx*sy;cy+=by*sy;cz+=az*sx+bz*sy;
   sunNear.target.position.set(cx,cy,cz);sunNear.position.set(cx+dx*160,cy+dy*160,cz+dz*160);}
+function setDayT(v){return dayT=v;}  // (other files can't assign an import: they call this)
+export {dayT,C,night,dayLit,goldH,C_GOLD,C_SHADE,updateSky,_nsD,nearShadowFollow,setDayT};

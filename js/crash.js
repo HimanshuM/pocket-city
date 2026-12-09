@@ -1,3 +1,13 @@
+import {CH,R0,clamp,wrapA} from './util.js';
+import {roadLand} from './worldplan.js';
+import {camera} from './renderer.js';
+import {groundY} from './world.js';
+import {roadOpen} from './parkway.js';
+import {propHits} from './breakables.js';
+import {nearCars,obbDist,obbLocal} from './collision.js';
+import {chooseNext,detach,freeCars,traffic} from './cars.js';
+import {cam,carBoxPush,player} from './player.js';
+import {bikeSlide,carDent,carDentWall,carHorn,carThud,crashEvent,driverAtRest,roadAxis} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* ---------- crashes between cars ----------
    Cars are rigid bodies with a mass and a spin when they hit each other. A hit is an impulse (a sudden shove)
    at the point where they touch, along the line between them: both cars change speed by the same push divided
@@ -142,3 +152,5 @@ function updateRejoin(dt){
     pos.x=x;pos.z=z;pos.y=groundY(x,z,pos.y,true);c.h=h;c.obj.rotation.y=h;c.v=J.v;
     c.wsteer+=(clamp(Math.atan(wrapA(h-h0)/Math.max(dt,1e-4)*2.76/Math.max(J.v,1)),-0.6,0.6)-c.wsteer)*(1-Math.exp(-dt*10));
     if(J.s>=L){c.brk=false;rjJoin(c);}}}
+export {KNOCKED,CRASH_E,CRASH_MU,CRASH_KG,carMass,carInertia,crashFixed,crashVel,crashSetVel,crashContact,crashPair,
+  crashNear,crashPlayer,updateKnocked,crashRecover,laneFit,rjPlan,rjJoin,rjRest,rjBlocked,updateRejoin};

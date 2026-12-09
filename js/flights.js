@@ -1,4 +1,17 @@
 /* ---------- flights: Pocket City and the regional airports ---------- */
+import * as THREE from 'three';
+import {$,clamp,lerp,rng,wrapA} from './util.js';
+import {camera,scene,sun} from './renderer.js';
+import {GB} from './geometry.js';
+import {bakePerson,clockStr,sailNow} from './cruise.js';
+import {AIR_X,AIR_Z,AY,REG_AIR,REG_BY_ID} from './airport.js';
+import {cam,player} from './player.js';
+import {keys} from './input.js';
+import {carThud} from './audio.js';
+import {fadeSwap} from './interiors.js';
+import {AIR_GATES,LANE_LOCK,PLANES,PLN,RWY_LOCK,RW_PC,newPlane,planePath,planePathAt,planePathNear,pushPath,
+  setRWY_LOCK} from './planes.js';
+import {toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Shuttles fly back and forth on routes (ROUTES) between every two of Pocket City International, the hub, and the
 // regional airports (REG_AIR in js/airport.js: Port Amber, Kingsford, Linden, Brightwater). At Pocket City a route has two gates
 // (jet bridges) and its shuttles use the big airport's taxiways, runways and locks like every other plane
@@ -195,7 +208,7 @@ function flyStep(q,dt){const R=q.R,L=R.len,tv=q.d>L-1800?PLN.app:86;
   const [u,v,h]=planePathAt(R,q.d),om=wrapA(h-q.h)/Math.max(dt,1e-3);q.pu=u;q.pv=v;q.h=h;
   q.roll+=(clamp(Math.atan(q.v*om/9.8),-0.45,0.45)-q.roll)*(1-Math.exp(-dt*1.5));  // (banking into turns)
   q.y=flyAlt(q,q.d);q.pitch+=(Math.atan((flyAlt(q,q.d+8)-q.y)/8)+0.04-q.pitch)*(1-Math.exp(-dt*1.5));
-  if(q.y>40&&q.d<L-3000)q.gear=false;if(q.d>L-3000)q.gear=true;if(RWY_LOCK===q&&q.y>20)RWY_LOCK=null;
+  if(q.y>40&&q.d<L-3000)q.gear=false;if(q.d>L-3000)q.gear=true;if(RWY_LOCK===q&&q.y>20)setRWY_LOCK(null);
   if(q.d>=L){q.ph='app';q.rw=rwOf(q.dest);q.ax=R.axEnd;q.gear=true;}}
 
 /* riding: the cabin (window seats, rows of passengers, overhead bins), built once, drawn on the plane you're in */
@@ -342,3 +355,14 @@ function updateFlightBoards(){const now=FCLK;
     rows.slice(0,6).forEach((r,i)=>{const y=H*(0.24+i*0.125);c.fillStyle=r[4]==='BOARDING'?'#7dff9a':'#fff1d0';
       c.fillText(clockStr(r[0])+' '+r[1].padEnd(6)+' '+r[2].padEnd(13)+' '+String(r[3]).padEnd(3)+' '+r[4],W*0.03,y);});
     B.tex.needsUpdate=true;}}
+function setFCLK(v){return FCLK=v;}  // (other files can't assign an import: they call this)
+function setFLAST(v){return FLAST=v;}  // (other files can't assign an import: they call this)
+function setTK_AT(v){return TK_AT=v;}  // (other files can't assign an import: they call this)
+export {PLANE_SILL,RP,TST,STAND_PREF,PA_ST,rwOf,cityName,ROUTES,oth,routeOf,destsFrom,TURN,TURN_MIN,TAXI_OUT,TAXI_IN,
+  FCLK,FLAST,offAt,slotAfter,slotK,flightNo,gateOf,gateTxt,flightName,gateName,nextSlot,routeCycle,shuttleEta,
+  shuttleTd,shuttleGo,freeStand,shuttleGateFor,initShuttles,regArrivalPath,regPushPath,regDeparturePath,shuttleGate,
+  shuttlePushed,shuttleRoll,shuttleParked,routePA,routePC,autoRoute,flightRoute,legTime,startFlight,flyAlt,flyStep,
+  CAB_FL,SEAT_EYE,LOOK0,cabinMat,cabin,cabinGeo,cabinMesh,_fm,_fv,_fdir,_fe,planeMatrix,planeRideStep,planeCamera,
+  togglePlaneView,boardablePlane,validFlight,noFlight,boardPlane,planeExit,leavePlane,nearCheckIn,nextDeps,nextFlight,
+  buyFlight,TK_AT,ticketsOpen,showTickets,ticketKey,checkInHint,flightMode,flightTicket,BOARDS,flightBoard,MORE,
+  updateFlightBoards,setTK_AT,setFLAST,setFCLK};

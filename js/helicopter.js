@@ -1,4 +1,19 @@
 /* ---------- helicopters ---------- */
+import * as THREE from 'three';
+import {CH,clamp,lerp,rng,shade,wrapA} from './util.js';
+import {isLand} from './worldplan.js';
+import {camera,scene} from './renderer.js';
+import {glowMat,propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {CUSTOM,bench,groundY,lamp,solid,tree} from './world.js';
+import {SEA_Y} from './coast.js';
+import {bakePerson} from './cruise.js';
+import {gatherBoxes,pushBoxes} from './collision.js';
+import {signText} from './depots.js';
+import {cam,player} from './player.js';
+import {playing} from './input.js';
+import {actx,carThud,master,noiseBuf} from './audio.js';
+import {toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A helicopter you can fly, parked at Pocket City Heliport (block HELIPORT, next to the town square), and the same
 // model for the ones that fly round the city by themselves (js/helitraffic.js).
 // The model (heliModel, facing -z, skids at y 0, ~12 m long, rotor 11 m across): a rounded cabin with a glass nose,
@@ -150,3 +165,6 @@ function heliportBlock(k){const {P,G,B}=k;k.type='custom';
   for(const x of [-24,0,24])lamp(k,x,26.5);
   if(!PHELI){const [x,z]=HELI_PADS[0];PHELI=makeHeli('tour',k.ox+x,k.oz+z,0,0.27);}}  // (on its pad: the block isn't in `chunks` yet to measure)
 CUSTOM[HELIPORT.join(',')]=heliportBlock;
+export {HELI_LIV,HELI_MAXV,HELI_R,HELI_CEIL,HELIS,HELI_GLASS,HELI_DARK,heliModel,HELI_GEO,HELI_DISC,heliDiscMat,
+  makeHeli,heliGround,heliPose,heliSpin,heliBoxes,nearHeli,heliEnter,heliExit,heliStep,_hcd,heliCamera,heliMode,
+  heliSnd,updateHeliSound,updateHelis,HELIPORT,HELI_PADS,PHELI,heliportBlock};

@@ -1,4 +1,17 @@
 /* ---------- the mountains: the Northern Range ---------- */
+import * as THREE from 'three';
+import {CH,OPT,clamp,pick} from './util.js';
+import {REFL_LAYER,scene} from './renderer.js';
+import {tree} from './world.js';
+import {laneCurve,upQuad} from './lanes.js';
+import {HW_LINKS,HW_TOP,hwKey,mkLink} from './highway.js';
+import {RIVERS} from './river.js';
+import {ML,mlLinkBuilt} from './mainline.js';
+import {ML_TB,ML_TRK} from './mltrack.js';
+import {lineNormals,oBox} from './railkit.js';
+import {AIR_X,AIR_Z,REG_BY_ID,RWY} from './airport.js';
+import {TER_FAR,terColor,terDist,terFarMat,terFarUniforms,terH,terNormal,terVN} from './terrain.js';
+import {PLN,ROUTES,RP,flightRoute,flyAlt,planePathAt,player,rwOf} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A high range across the north of Pocket Island, between Kingsford and Hartley: from the River Wend (west) to the
 // Ashwater (east), past Hollins and Northwick. MTN_SPINE is its crest: points in blocks with the peaks' height there
 // (m) and the range's half width (blocks); the height falls away from the crest (mtnProfile) and ridged noise breaks it
@@ -249,3 +262,8 @@ function mprIn(cx,cz){const X0=cx*CH-12,Z0=cz*CH-12,X1=X0+CH+24,Z1=Z0+CH+24;retu
 function mprMeadow(k,x0,x1,z0,z1){const {P,r}=k;k.type='country';const ok=(x,z,m)=>mprDist(k.ox+x,k.oz+z)>MPR_HW+m;
   for(let i=0;i<12;i++){const x=x0+4+r()*(x1-x0-8),z=z0+4+r()*(z1-z0-8);if(ok(x,z,8))tree(k,x,z,0.9+r()*0.6);}
   for(let i=0;i<40;i++){const x=x0+2+r()*(x1-x0-4),z=z0+2+r()*(z1-z0-4);if(ok(x,z,3))P.box(x,0.2,z,0.3,0.1,0.3,pick([0xf4f1ea,0xe8b830,0xd96aa0,0xb07ad9],r));}}
+export {MTN_SPINE,MTN_BOX,MTN_STEP,MTN_H,MTN_NX,MTN_NZ,mtnProfile,_ridge,mtnNoise,mtnNoRoad,mtnFlights,setupMountains,
+  mtnH,mtnFarMat,mtnFar,buildMtnFar,updateMtnFar,MTN_STREAMS,MTN_STREAM_LINES,setupSprings,mtnStreamDist,mtnStreamDraw,
+  MTN_RAIL,MTN_RAIL_BLK,MR_W,MR_K,MR_REACH,MR_IN,MR_TUN,MR_TW,MR_TH,MR_OFF,mrKey,mtnRailSetup,mtnRailOnly,mtnRailNear,
+  mrTun,mtnRailCut,mtnInTunnel,mtnTube,mtnTunnels,mtnRailDraw,MPR,MPR_A,MPR_B,MPR_W,MPR_K,MPR_HW,MPR_G,MPR_RUN,MPR_OFF,
+  mprClimb,mprPlan,mprNear,mprCut,mprDist,mprDraw,mprIn,mprMeadow};

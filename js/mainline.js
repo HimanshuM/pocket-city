@@ -1,4 +1,12 @@
 /* ---------- the intercity railway: routes (docs/railway-plan.md) ---------- */
+import {$,CH,ROADW} from './util.js';
+import {ROADS,cityAt,isLand,roadKey,roadLand} from './worldplan.js';
+import {CUSTOM,districtAt} from './world.js';
+import {parkwayAt,roadOpen} from './parkway.js';
+import {HW_DRAW} from './highway.js';
+import {riverAt} from './river.js';
+import {castleTouch} from './castle.js';
+import {TK_AT,airportAt,bmLabel,bmX,bmZ,keys,mlTrackSetup,player,setTK_AT,setupTrains,showTickets,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The main lines out of Grand Pocket Terminus to the towns and cities, all on the ground. So far only the plan:
 // where every station is and the way each stretch of line between two stations goes. Drawn on the big map and
 // checked at boot (see the console); nothing is built in the world yet.
@@ -264,7 +272,7 @@ function mlDests(from){const seen=new Map([[from,null]]),q=[from],out=[];
     const line=seen.get(S)||(from.id==='gpt'?LINE[T.id]:'Via '+T.name);seen.set(T,line);out.push([T,line]);q.push(T);}}
   return out.sort((a,b)=>a[1].localeCompare(b[1]));}
 // the ticket card (the flights' "Where to?" card, js/flights.js): one row per station; a click or keys 1-9 buy
-function showRailTickets(from){TK_AT='rail';$('tickets').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
+function showRailTickets(from){setTK_AT('rail');$('tickets').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
   const gpt=from.id==='gpt';
   $('tkNote').textContent='Train tickets from '+from.name+'. Pick where you want to go: '+(gpt?'the ticket opens the gates to the platforms.':'the guard checks it as you board.')+' It\'s good on any train that takes you there, changing on the way.';
   const rows=$('tkRows');rows.innerHTML='';
@@ -273,4 +281,6 @@ function showRailTickets(from){TK_AT='rail';$('tickets').classList.remove('hidde
     b.addEventListener('click',()=>{showTickets(null);player.railTicket={to:S.id,name:S.name};
       toast('Ticket to '+S.name+'. '+(gpt?'Go through the gates at the back of the hall to the platforms.':'Up the steps to the platforms.'));});rows.appendChild(b);});}
 const railTicketText=()=>player.railTicket?' · train ticket: '+player.railTicket.name:'';
-
+export {ML_PLAT,ML_THROAT,ML_EXT,arc,sbend,ML_STATIONS,ML_LINKS,ML_ST,ML,ML_BUILT,ML_CLOSED,mlLinkBuilt,ML_DIR,mlCurve,
+  mlMid,mlEnd,ML_BLOCKS,mlBlock,setupMainLines,mlStStreets,mlHallBlocks,mlBuild,mlCheck,mlOnMap,mlDests,
+  showRailTickets,railTicketText};

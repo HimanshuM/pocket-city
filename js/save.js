@@ -1,4 +1,9 @@
 /* ---------- saving: sleep in your bed at home ---------- */
+import {$} from './util.js';
+import {CAR_TYPES} from './cars.js';
+import {player} from './player.js';
+import {dayT,setDayT} from './daynight.js';
+import {curInt,fadeEl,fading,setFading} from './interiors.js';
 // The game is saved in the browser (localStorage) when you sleep: the time of day and your car (the last one you
 // drove: its type and colour). Next time you start, you're outside your home (HOME, js/landmarks.js) at that time,
 // with your car waiting in your parking bay.
@@ -16,10 +21,11 @@ let toastT=0;
 function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),3200);}
 // sleep: fade out, sleep until 7:00 if it's evening or night (otherwise a 3-hour nap), save, wake up
 function sleep(){
-  if(fading)return;fading=true;fadeEl.classList.add('on');
+  if(fading)return;setFading(true);fadeEl.classList.add('on');
   setTimeout(()=>{
-    const h=dayT*24;dayT=h>=19||h<6?7/24:(dayT+3/24)%1;
+    const h=dayT*24;setDayT(h>=19||h<6?7/24:(dayT+3/24)%1);
     const ok=saveGame(),hh=Math.floor(dayT*24),mm=Math.floor((dayT*24-hh)*60);
-    setTimeout(()=>{fadeEl.classList.remove('on');setTimeout(()=>{fading=false;},350);
+    setTimeout(()=>{fadeEl.classList.remove('on');setTimeout(()=>{setFading(false);},350);
       toast(ok?`Slept until ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · Game saved`:'Could not save (browser storage is blocked)');},900);},400);
 }
+export {SAVE_KEY,nearBed,saveGame,loadGame,toastT,toast,sleep};

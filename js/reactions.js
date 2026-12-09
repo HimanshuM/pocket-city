@@ -1,3 +1,16 @@
+import {CH,R0,clamp,wrapA} from './util.js';
+import {camera} from './renderer.js';
+import {chunks,groundY} from './world.js';
+import {blvdLoop} from './boulevard.js';
+import {gatherBoxes,obbDist,pushBoxes} from './collision.js';
+import {detach,freeCars} from './cars.js';
+import {pOut,pPos,peds,setPose} from './people.js';
+import {pedBusy} from './pedkinds.js';
+import {cam,player} from './player.js';
+import {canBoard,npcBoard} from './carboard.js';
+import {KNOCKED,crashRecover,rjRest} from './crash.js';
+import {FIRES,fireI} from './damage.js';
+import {carThud} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* ---------- people reacting to crashes ----------
    Drivers: a traffic driver whose car came to rest after a hard hit (c.shook, its change of speed, js/damage.js)
    may get out (driverAtRest): a crowd member far out of your sight is borrowed (pedBorrow) and appears at the
@@ -218,3 +231,7 @@ function updateReactions(dt){if((reactT-=dt)>0)return;reactT=0.5;
     for(const p of peds){if(!onLoop(p))continue;const o=p.man.g.position,d=Math.hypot(o.x-q.x,o.z-q.z);
       if(d<FLEE_R){if(!p.react||p.react.mode!=='flee'){p.react={mode:'flee',x:q.x,z:q.z,t:12,c};p.stare=null;}}
       else if(d<LOOK_R&&!p.react&&(p.base*1000|0)%10<6)p.stare={x:q.x,z:q.z,t:1.2,pt:(p.base*1000|0)%10<2,fire:c};}}}  // (the same people each time: some keep walking)
+export {PED_FALL,FLEE_R,LOOK_R,pedBorrow,fwStart,fwLook,fwStep,fwPose,nearestLoop,fwRejoin,roadAxis,carPt,aroundCar,
+  driverOut,worstDent,youNear,driverInspect,driverAtRest,driverFlee,pedHitter,knockDown,fallMove,fallSlide,fallStep,
+  DIVE_V,DIVE_T,DIVE_MIN,DIVE_P,pedDive,CRASH_LOOK,LOOK,CRASHES,lookScenes,lookSlow,lastCrash,onLoop,crashEvent,
+  reactDir,reactT,updateReactions};

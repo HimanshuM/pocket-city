@@ -1,4 +1,12 @@
 /* ---------- traffic lights ---------- */
+import * as THREE from 'three';
+import {LOT,hash2} from './util.js';
+import {cityAt,isCountry,isLand} from './worldplan.js';
+import {scene} from './renderer.js';
+import {chunks} from './world.js';
+import {GC_A} from './estate.js';
+import {kerbX} from './boulevard.js';
+import {castleNode} from './castle.js';
 // Junctions away from the coast have a signal head on the street-lamp pole at each corner. Each head faces the
 // traffic that drives up to it on its right-hand side. A junction alternates north-south and east-west green, with
 // yellow and a short all-red gap between, and each junction is offset in time so neighbours don't change together.
@@ -37,3 +45,5 @@ function updateSignals(dt){
     sigLamps.setMatrixAt(n,_sm.compose(_sp,_sq,_s1));sigLamps.setColorAt(n,SIG_COL[st]);n++;}
   sigLamps.count=n;sigLamps.instanceMatrix.needsUpdate=true;sigLamps.instanceColor.needsUpdate=true;
 }
+export {SIG_CYCLE,signalT,hasSignals,sigU,signalAt,walkAt,signalHead,sigLamps,SIG_COL,SIG_Y,_sm,_sq,_sp,_s1,_sy,
+  sigLampState,updateSignals};

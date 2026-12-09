@@ -1,4 +1,13 @@
 /* ---------- coast: the shores of the islands ---------- */
+import * as THREE from 'three';
+import {AWN,CH,COAST_CZ,FAR_CZ,GREENS,HALF,SHIRTS,hash2,pick,rng,shade} from './util.js';
+import {cityAt,coastAt,isCountry,isLand} from './worldplan.js';
+import {REFL,REFL_GLSL,REFL_LAYER,scene,skyMat} from './renderer.js';
+import {canvasTex,groundMat} from './textures.js';
+import {swayed} from './geometry.js';
+import {bench,lamp,posRand,solid} from './world.js';
+import {PIER_CX,RIVER_GLSL,RIVER_U,RIV_BRIDGE_BITS,RIV_MOUTHS,blvdZebra,downQuad,drawRiver,estateAt,night,riverGap,
+  termCol,terminalShore,updateAoMap,updateRiverMap} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Block row COAST_CZ is Pocket City's own seafront: its north edge is the seaside road (z = COAST_CZ*80), and the
 // sea starts there. These shore blocks span the full 80 m width so they also cover the road stubs between them.
 // Local z inside a shore block: -40 road centre, -34..-28 walkway, then sand (beach) or a sea wall at -22
@@ -220,3 +229,6 @@ function updateWater(dt,F){
   // the sea only shines with sunlight: a flat plane would turn the moon's reflection into a glowing blob
   water.material.specular.setHex(0x9fc4d6).multiplyScalar(1-night);
 }
+export {SEA_Y,SHORE_OZ,PAVE,shoreType,sandY,coastD,SIDE_FACE,coastKind,coastY,SHORE_TURN,turnKit,palm,palm0,walkway,
+  promenade,beach,shore,ROCKS,coastBlock,rockEdge,boulder,railing,makeWaterTex,waterTex,water,LM,landData,landTex,
+  LANDMAP_U,LAND_GLSL,landKey,updateLandMap,landClip,WATER_SNAP,WATER_U,updateWater};

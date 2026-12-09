@@ -1,4 +1,19 @@
 /* ---------- terrain: hills in the open countryside ---------- */
+import * as THREE from 'three';
+import {CH,GREENS,HALF,OPT,R,clamp,pick,shade} from './util.js';
+import {ISLANDS,WORLD_CH,WORLD_CW,WRAP_X0,WRAP_Z0,isCountry,isLand,wrapCX,wrapCZ} from './worldplan.js';
+import {REFL_LAYER,camera,scene} from './renderer.js';
+import {CUSTOM,leafTree,pineTree,solidUp} from './world.js';
+import {parkwayAt,pwCover} from './parkway.js';
+import {HW_BLOCKS} from './highway.js';
+import {HW_SIGNS} from './hwsigns.js';
+import {RIV_BLOCKS} from './river.js';
+import {castleTouch} from './castle.js';
+import {gptAt} from './terminus.js';
+import {ML_STB,ML_TB,mlDist,mlRail} from './mltrack.js';
+import {airportAt} from './airport.js';
+import {MPR,MPR_W,MR_W,MTN_BOX,MTN_RAIL,MTN_STREAMS,mprCut,mprDist,mrKey,mtnFlights,mtnH,mtnRailCut,mtnRailOnly,
+  mtnRailSetup,mtnStreamDist,mtnTube,murk,player,rain} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Everything built in the world sits on flat ground at y = 0 (0.2 on lots and grass), so the hills rise only in the
 // countryside where nothing is: no road on any side, no river, highway, main line, airport, castle, coast or town
 // (terFreeBlock). Each grid corner (a "node") knows how far it is from the nearest block that isn't free (TER_D, in
@@ -158,3 +173,7 @@ function terMapImage(){if(TER_IMG||!TER_D)return TER_IMG;const s=2,W=TER_W*s,H=T
 // things laid on top of the ground (the pass road) use it so the grid never shows through them
 function terGridH(x,z){const S=5,i=Math.floor(x/S),j=Math.floor(z/S),u=x/S-i,v=z/S-j,X=i*S,Z=j*S,h00=terH(X,Z),h11=terH(X+S,Z+S);
   return v>=u?h00+(h11-terH(X,Z+S))*u+(terH(X,Z+S)-h00)*v:h00+(terH(X+S,Z)-h00)*u+(h11-terH(X+S,Z))*v;}
+export {TER_W,TER_HT,TER_MAX,TER_D,TER_FREE,TER_CAP,TER_IMG,TER_GREEN,TER_HAZE,TER_HZ_GLSL,terMat,_terHash,terVN,
+  _terCR,terDist,terH,terCap,setupTerCap,terFreeBlock,setupTerrain,terBlock,terNormal,_sstep,terColor,terGround,hills,
+  TER_FAR,_terFarCache,TER_FAR_GLSL,terFarMat,terFarUniforms,terFar,terFarBlock,terFarKey,updateFarTerrain,terMapImage,
+  terGridH};

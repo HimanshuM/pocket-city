@@ -1,3 +1,12 @@
+import {CH,R0,clamp} from './util.js';
+import {carGeo,freeCars} from './cars.js';
+import {standPose} from './people.js';
+import {_helmet,rideOff} from './bikes.js';
+import {cam,player} from './player.js';
+import {npcBoard} from './carboard.js';
+import {crashSetVel,crashVel} from './crash.js';
+import {sparks} from './damage.js';
+import {carPt,crashEvent,fallMove,fwRejoin,fwStart,pedBorrow,roadAxis} from './reactions.js';
 /* ---------- falling off a bike ----------
    A bike that takes a hard enough jolt (a crash with a car, a wall, a heavy landing: BIKE_OFF, its change of speed)
    throws its rider: they fly on the way they were going, tumbling head over heels, land, slide, lie a moment and get
@@ -54,3 +63,4 @@ function bikeToLane(c){const q=c.obj.position,[ax,az]=roadAxis(q.x,q.z),sg=Math.
   if(dx){const lz=Math.round(q.z/CH)*CH+dx*3;if(Math.abs(q.z-lz)>BIKE_WHEEL)return;q.z=lz;}
   else{const lx=Math.round(q.x/CH)*CH-dz*3;if(Math.abs(q.x-lx)>BIKE_WHEEL)return;q.x=lx;}
   c.h=Math.atan2(-dx,-dz);c.obj.rotation.y=c.h;}
+export {BIKE_OFF,BIKE_TIP,bikeHit,riderFall,bikeThrowPlayer,playerFallStep,riderThrown,bikeSlide,BIKE_WHEEL,bikeToLane};

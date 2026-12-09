@@ -1,4 +1,14 @@
 /* ---------- cruises between Pocket City and Port Amber ---------- */
+import * as THREE from 'three';
+import {AWN,CH,COAST_CZ,COAST_Z,DAY_LEN,FAR_CZ,FAR_Z,HAIRS,PANTS,R0,SHIRTS,SKINS,clamp,hash2,pick,rng,shade,wrapA} from './util.js';
+import {camera,scene} from './renderer.js';
+import {canvasTex,facadeMat,glowMat,propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {groundY,solid} from './world.js';
+import {SEA_Y,walkway} from './coast.js';
+import {STRUCTS,beam,oQuad} from './pier.js';
+import {PP,SHORE_LINES,actx,animPerson,cam,carThud,dayT,downQuad,drawCrowd,fadeSwap,fading,glassMat,hornVoice,intCeil,
+  leanPose,makeCrowd,makePed,peds,player,ppArm,ppHair,ppHead,ppLeg,ppTorso,seat,sitPose,sitStep,standPose,toast,walk} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Two cruise ships sail a loop between the two cities on a fixed timetable that follows the game clock: each one
 // leaves a city, crosses in SAIL.cross seconds (game minutes), stands at the other city's terminal for SAIL.dwell
 // while people get off and on, and comes back. They're half a loop apart, so each city has a sailing every 6 hours
@@ -576,3 +586,10 @@ function shipLife(dt){
       if(sit){const sp=q.seat.pose;(sp==='sit'?sitPose:sp==='lean'?leanPose:standPose)(m);}
       _paxList.push(q);}}
   if(!SHIP_CROWD)SHIP_CROWD=makeCrowd(64);drawCrowd(SHIP_CROWD,_paxList.length>64?_paxList.slice(0,64):_paxList);}
+export {SAIL,TERM_X,TERM_U,BERTH_V,STAIR_V0,STAIR_V1,TERMS,termCol,sailNow,nextSailing,clockStr,bakePerson,
+  buildTerminal,termBoard,updateTerminals,terminalShore,SHIP_HW,SHIP_HL,SHIP_V,SHIP_R,SHIP_RUN,SHIP_ACC,SHIP_DECK,
+  SHIPS,SHIP_OUT,shipDecks,buildShipModel,wakeTex,shipPath,SHIP_PATHS,shipPathAt,shipAt,buildShips,shipHorn,_sh,
+  updateShips,shipToWorld,boardableShip,boardShip,nearGangway,shipExit,goAshore,ticketRules,shipStep,toggleShipView,
+  _scv,shipCamera,tickWin,nearTicketDesk,sameSail,validTicket,buyTicket,noTicket,spareCrowd,termLines,termPt,termRoute,
+  termPedStep,termArrival,termBoarder,termLife,SHIP_PAX,SHIP_NAV,navPath,SHIP_CROWD,newPax,paxGoSeat,paxLeave,paxSeat,
+  paxStep,paxOff,_paxList,shipLife};

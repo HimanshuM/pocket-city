@@ -1,4 +1,21 @@
 /* ---------- distant skyline: a cheap stand-in for the city beyond the streaming edge ---------- */
+import * as THREE from 'three';
+import {BLD,CH,OPT,R,hash2,rng} from './util.js';
+import {isLand} from './worldplan.js';
+import {REFL_LAYER,camera,scene} from './renderer.js';
+import {chunks,cityHt,districtAt} from './world.js';
+import {HOME_B,TOWER_TIERS} from './landmarks.js';
+import {quayType} from './port.js';
+import {parkwayAt} from './parkway.js';
+import {RIV_BLOCKS,riverFar} from './river.js';
+import {castleFar,castleTouch} from './castle.js';
+import {gptAt,terminusFar} from './terminus.js';
+import {mlRail} from './mltrack.js';
+import {DEPOT_AT,depotFar} from './depots.js';
+import {AIR,AIR_BIG,AIR_X,AIR_Z,REG_BIG,airportAt} from './airport.js';
+import {player} from './player.js';
+import {night} from './daynight.js';
+import {murk} from './weather.js';
 // Blocks 2 to 6 rings past the loaded area (about 400-700 m away) are drawn as plain boxes: tall towers downtown and
 // in city districts (the same height formula as the real generator), low houses, warehouses, the landmarks, and
 // nothing over the sea. It's one mesh, rebuilt only when you move into another block. Its own shader paints it as a
@@ -85,3 +102,5 @@ function updateSkyline(F){
   const u=skyMatFar.uniforms;u.fogCol.value.copy(scene.fog.color);u.night.value=night;u.camP.value.copy(camera.position);
   u.haze.value=0.45+0.5*murk;  // rain hides it in the murk
 }
+function setSkyKey(v){return skyKey=v;}  // (other files can't assign an import: they call this)
+export {skyMatFar,skyline,farBlock,skyKey,buildSkyline,updateSkyline,setSkyKey};

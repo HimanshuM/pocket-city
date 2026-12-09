@@ -1,8 +1,65 @@
 /* ---------- boot ---------- */
+import {$,CH,FAR_CZ,OPT,R,clamp} from './util.js';
+import {WORLD_CH,WORLD_CW,WRAP_X0,WRAP_Z0} from './worldplan.js';
+import {camera,renderFrame,sky,stars} from './renderer.js';
+import {ground} from './textures.js';
+import {chunks,groundY,makeChunk,updateStreaming} from './world.js';
+import {HOME} from './landmarks.js';
+import {updateWater} from './coast.js';
+import {FAR_OX} from './port.js';
+import {WHEEL_FOCUS,updatePier,wheelStep} from './pier.js';
+import {shipLife,shipStep,updateShips,updateTerminals} from './cruise.js';
+import {setupPylons,updateChimneySmoke} from './details.js';
+import {updateBreakables} from './breakables.js';
+import {GC_A,GC_X,gcSetup} from './estate.js';
+import {setupHighways} from './highway.js';
+import {setupRivers} from './river.js';
+import {CASTLE} from './castle.js';
+import {mlCheck} from './mainline.js';
+import {updateGptGates} from './terminus.js';
+import {mlTrackSetup} from './mltrack.js';
+import {rideStep,setupTrains,updateTrains} from './trains.js';
+import {setupMetro,updateMetro} from './metro.js';
+import {freeCars,makeCar,placeCar,spawnTraffic,traffic,updateTraffic,updateWheels} from './cars.js';
+import {updateSignals} from './signals.js';
+import {addPed,peds,updatePeds} from './people.js';
+import {updateParkGames} from './parklife.js';
+import {busFast,busStep,initBuses,setupBusLines,updateBusSigns,updateDrivenBus} from './bus.js';
+import {taxiFast,taxiStep,updateTaxi} from './taxi.js';
+import {setupDepots} from './depots.js';
+import {setupIntercity,updateDepotBoards,updateInterSched} from './intercity.js';
+import {AIR_X,AIR_Z,REG_BY_ID} from './airport.js';
+import {setupTerrain,updateFarTerrain} from './terrain.js';
+import {buildMtnFar,setupMountains,setupSprings,updateMtnFar} from './mountains.js';
+import {drive,interact,player,walk} from './player.js';
+import {boardStep,updateDepartures,updateNpcBoards} from './carboard.js';
+import {updateDamage} from './damage.js';
+import {updateReactions} from './reactions.js';
+import {playerFallStep} from './bikefall.js';
+import {dayT,setDayT,updateSky} from './daynight.js';
+import {updateCamera} from './camera.js';
+import {keys,playing,readInput} from './input.js';
+import {drawMap,updateHud} from './hud.js';
+import {updateBigMap} from './worldmap.js';
+import {updateAudio} from './audio.js';
+import {updateNightLights} from './nightlights.js';
+import {updateClouds} from './clouds.js';
+import {setFog,setRain,updateWeather} from './weather.js';
+import {updateSkyline} from './skyline.js';
+import {fadeDark,updateInterior} from './interiors.js';
+import {updatePlaneSound,updatePlanes} from './planes.js';
+import {planeRideStep,updateFlightBoards} from './flights.js';
+import {updateAirFolk} from './airfolk.js';
+import {updateCastleFolk} from './castlefolk.js';
+import {HELIPORT,HELI_PADS,heliStep,updateHelis} from './helicopter.js';
+import {updateHeliTraffic} from './helitraffic.js';
+import {loadGame,saveGame} from './save.js';
+import {sitStep} from './seats.js';
+import {tickFps} from './settings.js';
 // the point the city streams and simulates around: you, your car, or (indoors) the door you came in by
 const focus=()=>player.wheel?WHEEL_FOCUS:player.car?player.car.obj.position:player.inside?{x:player.inside.door.x,y:0,z:player.inside.door.z}:{x:player.x,y:player.y,z:player.z};
 let saved=null;  // (a saved game, js/save.js: loaded during boot)
-window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{dayT=t;},setRain,setFog,setStorm:on=>setRain(on,true),saveGame,ready:false,
+window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{setDayT(t);},setRain,setFog,setStorm:on=>setRain(on,true),saveGame,ready:false,
   // jump somewhere on foot (for testing): goTo(x, z), portAmber() for the city across the sea, or airport()
   heliport(){return this.goTo((HELIPORT[0]+0.5)*CH+HELI_PADS[0][0]+3.2,(HELIPORT[1]+0.5)*CH+HELI_PADS[0][1]+1);},  // (beside the helicopter on its pad: js/helicopter.js)
   goTo(x,z){if(player.heli||player.board||player.taxi||player.plane||player.ship||player.car||player.inside||player.bus||player.train||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
@@ -35,7 +92,7 @@ const BOOT=[
   ['Planning the coach routes',1,setupIntercity],
   ['Planning the metro',0.3,setupMetro],
   // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
-  ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){dayT=saved.t;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
+  ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){setDayT(saved.t);player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
     $('introNote').textContent="Welcome back! You're outside your home, and your car is waiting in your yellow parking bay.";}}],
   ...Array.from({length:R+1},(_,rr)=>['Building the streets around you',0.2+rr*0.2,()=>bootRing(rr)]),
   ['Filling the streets with cars and people',0.5,()=>{
@@ -86,3 +143,4 @@ function loop(now){
   if(!fadeDark)renderFrame();  // (nothing to draw while the screen is black after a jump: the blocks load faster)
 }
 boot();
+export {focus,saved,bootRing,BOOT,bootPaint,boot,wrapPlayer,updateRideFast,last,frame,loop};

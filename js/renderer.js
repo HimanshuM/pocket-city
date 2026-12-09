@@ -1,4 +1,7 @@
 /* ---------- renderer, scene, camera ---------- */
+import * as THREE from 'three';
+import {$,CH,OPT,R,clamp,rng,smooth} from './util.js';
+import {chunks,freeCars,glU,goldH,murk,player,traffic,viewScene} from './index.js';  // (files loaded later: index.js runs every module in order)
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -279,3 +282,10 @@ function renderFrame(){
   u.carUv.value.set(_cv.x*0.5+0.5,_cv.y*0.5+0.5);u.carRad.value=_cv.z<1?2.2/(2*dist*Math.tan(camera.fov*Math.PI/360)):0;
   u.aspect.value=camera.aspect;fsPass(blurMat,null);
 }
+function setBloomAmt(v){return bloomAmt=v;}  // (other files can't assign an import: they call this)
+function setBloomThr(v){return bloomThr=v;}  // (other files can't assign an import: they call this)
+export {renderer,canvas,scene,camera,hemi,sun,SUN_NEAR,sunNear,skyMat,sky,starMat,stars,FILM_HDR,blurRT,bloomRT,fsVert,
+  brightMat,gaussMat,copyMat,shaftRT,shaftMask,shaftMat,blurMat,blurScene,blurCam,_bs,_cv,fsQuad,fsPass,bloomAmt,
+  bloomThr,renderBloom,_sd,_cd,renderShafts,REFL_LAYER,REFL_FAR,REFL,reflSetup,_rp,REFL_BAND,REFL_OPEN,REFL_GLSL,
+  reflBox,reflUpdate,MIR_LAYER,MIR_NEAR,MIR_FAR,MIR,_mirS,_mirC,mirWall,mirCar,mirDraw,mirUpdate,renderFrame,
+  setBloomAmt,setBloomThr};

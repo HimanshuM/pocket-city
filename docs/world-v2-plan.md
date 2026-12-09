@@ -103,6 +103,6 @@ Before each step, the details are agreed with the owner.
 
 ## Still to decide
 
-- **Code tidy-up first?** Moving to ES modules with Vite (roadmap step 1 in CLAUDE.md) would make it clear what
-  depends on the grid, but it's a few days of work with nothing new to see. Decide before step 2.
+- ~~Code tidy-up first?~~ Done on 2026-12-09: the code is ES modules run by Vite, with Three.js r128 from npm (see
+  "Current tech" in CLAUDE.md).
 - **Where the causeway lands** on Pocket Island, and the new island's name.

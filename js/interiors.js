@@ -1,4 +1,16 @@
 /* ---------- interiors: walk into buildings ---------- */
+import * as THREE from 'three';
+import {$,CH,GREENS,HAIRS,PANTS,SHIRTS,SKINS,clamp,pick,rng,shade} from './util.js';
+import {bloomAmt,bloomThr,camera,scene,setBloomAmt,setBloomThr,skyMat} from './renderer.js';
+import {propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {chunks,groundY,shopKind,streamReady,surfH} from './world.js';
+import {DECK,TOWER_TIERS} from './landmarks.js';
+import {makePerson} from './people.js';
+import {cam,player} from './player.js';
+import {carThud} from './audio.js';
+import {NL,nlU} from './nightlights.js';
+import {focus} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Doors on buildings are registered by the block generators (k.doors: a spot just outside, the outward direction,
 // a kind and a seed). Press E there and the screen fades to an interior: its own small scene, built when you enter
 // and thrown away when you leave, so only one interior exists at a time. Each kind of interior is a layout whose
@@ -385,5 +397,9 @@ function updateInterior(){
   winMat.color.copy(skyMat.uniforms.hor.value).lerp(skyMat.uniforms.top.value,0.3).multiplyScalar(1.15);
   const U=nlU;U.nlWet.value=0;let n=0;
   for(const [x,y,z] of curInt.lights){if(n>=NL)break;U.nlP.value[n].set(x,y,z,6.5);U.nlD.value[n].set(0,-1,0,0.0);U.nlC.value[n].set(0.42,0.37,0.3);n++;}
-  U.nlN.value=n;bloomAmt=0.1;bloomThr=0.95;  // soft pools of light, and only a hint of glow indoors
+  U.nlN.value=n;setBloomAmt(0.1);setBloomThr(0.95);  // soft pools of light, and only a hint of glow indoors
 }
+function setFading(v){return fading=v;}  // (other files can't assign an import: they call this)
+export {IOX,IOZ,iScene,lampMat,winMat,viewScene,downQuad,interiorKit,WALLS,FLOORS,FABRIC,INTERIORS,intFloor,intBlocked,
+  intCeil,_ib,intBoxes,curInt,nearDoor,fadeEl,fading,fadeDark,fadeSwap,enterInterior,clearInterior,exitInterior,liftUp,
+  liftDown,nearLift,nearExit,updateInterior,setFading};

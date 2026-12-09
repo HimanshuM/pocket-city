@@ -1,4 +1,9 @@
 /* ---------- Goldcrest Island: mansions for the rich, on wide boulevards ---------- */
+import {CH,HALF,HOUSE_PAL,LOT,ROOF_PAL,clamp,pick} from './util.js';
+import {cityAt,isLand,roadKey} from './worldplan.js';
+import {door,lamp,raised,solid,tree} from './world.js';
+import {palm} from './coast.js';
+import {HW_LINKS,HW_TOP,hwKey,hwRegister,makeCar,mkLink,placeCar,signText} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The island off Pocket City's south-east (ISLANDS 'gc' in js/worldplan.js), joined to the city by the Goldcrest Bridge.
 // The whole island is one city with estate: true (CITIES), so every land block on it is districtAt 'estate' and built
 // here. Its streets are wider: a block's raised lot ends at ±ELOT (30) instead of ±LOT (34), so 20 m of the ground
@@ -211,3 +216,6 @@ function estateBlock(k,cx,cz){const {P,r}=k;k.type='estate';k.cover=[-ELOT,ELOT,
     const al=(r()-0.5)*(CH-34),lx=sx*32+(sx?0:al),lz=sz*32+(sz?0:al);
     if(!clear(sx?sx*28:lx,sz?sz*28:lz,6)||gcNear(k.ox+lx,k.oz+lz))continue;
     const c=luxCar(r);placeCar(c,k.ox+lx,k.oz+lz,Math.atan2(-dx,-dz));k.cars.push(c);}}
+export {ELOT,EWALL,EPAVE,ESTONE,ESTONE2,ELAWN,EGRAVEL,EWATER,ECOL,LUX_COLS,ESTATE_MIX,estateAt,luxCar,eFrame,eWall,
+  ePool,eCourt,eMansion,eModern,eGrand,eVilla,eClub,GC_A,GC_B,GC_X,GC_HW,GC_DK,GC_BAND,GC_Z0,GC_Z1,GC_CLOSED,GC_PIERS,
+  GC_ARCH,GC_WALL,GC_PROF,gcY,gcNear,gcSetup,gcKeep,gcSlab,gcDraw,estateBlock};

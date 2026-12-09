@@ -1,4 +1,8 @@
 /* ---------- textures ---------- */
+import * as THREE from 'three';
+import {CH,rng} from './util.js';
+import {MIR,REFL,REFL_GLSL,REFL_LAYER,renderer,scene,skyMat} from './renderer.js';
+import {CAB,CABIN_AMB,CABIN_U,CAB_MAX,CAR_ATLAS,CAR_TINT} from './index.js';  // (files loaded later: index.js runs every module in order)
 function canvasTex(c){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;}
 /* Facade atlas: one 1024x512 image holding 8 window styles in a 4x2 grid, so every building in a block can
    pick its own style and the block still draws with one material. Each tile is 4 x 4 window bays (64 px each);
@@ -150,3 +154,5 @@ const groundTex=makeGround(); groundTex.repeat.set(20,20);
 const groundMat=new THREE.MeshPhongMaterial({map:groundTex,specular:0x111111,shininess:8,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});  // always behind what's built on it, even far away
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(CH*20,CH*20),groundMat);
 ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; ground.layers.enable(REFL_LAYER); scene.add(ground);
+export {canvasTex,FACADES,makeFacade,makeGround,facadeTex,facadeEm,facadeMat,FACADE_SNAP,propMat,carMat,glowMat,
+  carLightMat,groundTex,groundMat,ground};

@@ -1,4 +1,8 @@
 /* ---------- geometry builder: many boxes -> one mesh ---------- */
+import * as THREE from 'three';
+import {clamp} from './util.js';
+import {FACADES} from './textures.js';
+import {aoRect} from './index.js';  // (files loaded later: index.js runs every module in order)
 // trees sway in the wind (js/clouds.js, propMat): the curved shapes made while swayed(y0, h, amt, f) runs carry how far
 // each point may move in uv.x (-10 - amt at the top, growing as height^1.5 from nothing at y0 to h above it), which the
 // props' shader reads. amt: metres at the top in a breeze
@@ -161,3 +165,4 @@ class GB{
     g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));
     g.setIndex(this.i);g.computeBoundingSphere();return g;}
 }
+export {GB_SWAY,swayed,GB};

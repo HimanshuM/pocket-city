@@ -1,4 +1,9 @@
 /* ---------- highway signs: direction signs before the exits, distance signs, km markers ---------- */
+import {CH,clamp} from './util.js';
+import {CITIES,isCountry} from './worldplan.js';
+import {solidUp} from './world.js';
+import {HIGHWAYS,HW_FULL,HW_LANE,HW_LANE2,HW_TOP,hwEach} from './highway.js';
+import {AGLYPH,oBox} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Worked out once at boot (setupHwSigns, from setupHighways) for each highway and each way along it, from the exits
 // the highway code records (H._p.exits: where each splits off, where it crosses, the name it leads to). Exits less
 // than 200 m apart (a system interchange's two turns) share their signs. For each way:
@@ -82,3 +87,5 @@ function drawHwSigns(k,cx,cz){const L=HW_SIGNS.get(cx+','+cz);if(!L)return;const
     else{  // a board beside the road on two legs
       const c=S.kind==='dist'?0.16:0.18,cols=Math.max(...S.lines.map(s=>s.length*4-1)),W=(cols+4)*c,o=HW_FULL+1.6+W/2,[px,pz]=at(o);
       post(o-W/2+0.6,1.8,0.22);post(o+W/2-0.6,1.8,0.22);hwsPanel(k,px-fx*0.12,pz-fz*0.12,fx,fz,y+1.8,S.lines,c);}}}
+export {HW_SIGNS,HWS_GANTRY,HWS_GREEN,HWS_WHITE,HWS_ARROW,hwDest,hwTownNear,hwKm,setupHwSigns,hwsAt,hwsSpot,hwsPanel,
+  drawHwSigns};

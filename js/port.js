@@ -1,4 +1,8 @@
 /* ---------- Port Amber: the city across the sea ---------- */
+import {AWN,CH,FAR_CZ,LOT,TERRA_COLS,WARM_COLS,hash2,pick,rng,shade} from './util.js';
+import {DCELL,SHOP_COLS,bench,door,isQuayCell,lamp,shopAwning,shopSign,solid,tree} from './world.js';
+import {SEA_Y,palm} from './coast.js';
+import {TERM_U,TERM_X,termCol} from './index.js';  // (files loaded later: index.js runs every module in order)
 // About 3 km south of Pocket City, beyond the horizon, the land rises again. Block row FAR_CZ is Port Amber's quay
 // (its seaside road runs along the row's south edge, z = (FAR_CZ+1)*80), and the city goes on south from there,
 // endless like Pocket City. It uses the same streets, traffic, people and building kit, but its own look: warm
@@ -107,3 +111,4 @@ function oldTown(k){
       t+=w;}
   }
 }
+export {FAR_OX,FAR_OZ,QUAY_COVER,farDistrict,quayType,quay,oldTown};

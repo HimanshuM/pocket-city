@@ -1,3 +1,11 @@
+import {CH,clamp} from './util.js';
+import {chunks} from './world.js';
+import {STRUCTS} from './pier.js';
+import {SHIP_NAV} from './cruise.js';
+import {sitPose,standPose} from './people.js';
+import {player} from './player.js';
+import {playing} from './input.js';
+import {carThud} from './audio.js';
 /* ---------- seats ----------
    Benches you can sit on. Whatever builds a bench registers it as a seat: seat(k, ax, az, bx, bz, y, fx, fz, both),
    in world coordinates: a straight stretch from (ax, az) to (bx, bz) with its top at y, the way you face sitting on it
@@ -45,3 +53,4 @@ function sitStep(dt,inp){const p=player,S=p.sit;
   sitPose(p.man);
   if(S.ship){const st=S.ship;p.x=st.x;p.z=st.z;p.y=p.ship.ly;p.h=Math.atan2(-st.fx,-st.fz);return;}  // (in the ship's frame: shipStep reads these back and places you)
   p.man.g.position.set(p.x,S.st.y-0.74,p.z);p.man.g.rotation.y=p.h;}
+export {seat,SEAT_NEAR,seatNear,seatsAround,shipSeatNear,nearSeat,sitDown,standUp,sitStep};

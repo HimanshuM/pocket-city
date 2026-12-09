@@ -1,4 +1,15 @@
 /* ---------- park life: picnics and a kickabout ---------- */
+import * as THREE from 'three';
+import {HAIRS,PANTS,R0,SHIRTS,SKINS,clamp,pick,rng,shade} from './util.js';
+import {camera,scene} from './renderer.js';
+import {propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {chunks,groundY,posRand,solid} from './world.js';
+import {LANE_W,laneDist} from './lanes.js';
+import {obbDist} from './collision.js';
+import {MAXPLAY,PP,animPerson,makePed,ppArm,ppHair,ppHead,ppLeg,ppTorso} from './people.js';
+import {KID_TOPS} from './pedkinds.js';
+import {carThud,night,player,rain} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Parks (park in js/world.js, parkDrive in js/lanes.js) get people of their own (parkLife, from makeChunk):
 //  - picnics: a chequered blanket with a basket, a bottle and a plate, and two or three people sitting on the grass
 //    round it (groundSitter: legs out in front, leaning back on their hands), baked into the block's props (free);
@@ -141,3 +152,6 @@ function updatePitchGates(dt){const p=player;
     const sw=Math.PI/2*G.a*(G.ax?(G.oz>0?1:-1):(G.ox>0?-1:1));G.m.rotation.y=G.h0+sw;}}
 // is (x, z) inside a pitch's railing? (pg: the game, for its pitch)
 const pgInside=(g,x,z,m=0)=>Math.abs(x-g.x)<(g.ax?PG_FL:PG_FS)-m&&Math.abs(z-g.z)<(g.ax?PG_FS:PG_FL)-m;
+export {PG_SEE,PG_MAX,PG_KIDS,PG_GAMES,PG_FL,PG_FS,PG_GW,PG_GATES,BLANKETS,parkLife,picnic,groundSitter,PG_BALL,
+  updateParkGames,pgStart,pgStep,parkKidList,PG_RAIL,pitchRailing,pitchGateMake,nearPitchGate,openPitchGate,
+  updatePitchGates,pgInside};

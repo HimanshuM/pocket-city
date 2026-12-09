@@ -1,4 +1,11 @@
 /* ---------- people at the airports ---------- */
+import {HAIRS,PANTS,R0,SHIRTS,SKINS,pick,wrapA} from './util.js';
+import {animPerson,drawCrowd,makeCrowd,makePed,sitPose,standPose} from './people.js';
+import {AIR_REG,AIR_X,AIR_Z,AY,REG_AIR,REG_BY_ID} from './airport.js';
+import {player} from './player.js';
+import {night} from './daynight.js';
+import {AIR_GATES,PLANES} from './planes.js';
+import {TST} from './flights.js';
 // The terminal you're near is alive (FOLK.site): passengers come in from the kerb (at Pocket City also over the
 // zebra from the station), queue at check-in (the desk takes 1 s), go up to security (1 s in the arch), browse the
 // shops, get a coffee, sit in the lounge, walk out along the pier to their gate, wait, and board down the jet bridge
@@ -297,3 +304,7 @@ function updateAirFolk(dt){
 // you can't walk through them (js/player.js)
 function airFolkPush(t,y){for(const q of FOLK.people){if(q.hidden||Math.abs(q.y-y)>1.5)continue;const dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);
   if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}}
+export {FOLK_MAX,FOLK,FOLK_CROWD,folkGraph,folkPath,folkQueue,spotOf,folkPC,folkPA,fNode,fGo,freeSpot,fSpot,fQueue,
+  fShortest,fOut,gateUsable,gateBoarding,pickGate,gateGeo,pcDepart,pcArrive,fPCLeave,pcWander,paShuttle,paBoarding,
+  paDoor,paStairs,paDepart,paArrive,paWander,folkNew,folkDrop,folkYou,folkStep,folkSiteAt,FOLK_W,folkClear,folkSpawn,
+  folkPopulate,folkTick,updateAirFolk,airFolkPush};

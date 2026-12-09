@@ -1,4 +1,16 @@
 /* ---------- taxis ---------- */
+import {$,CH,DAY_LEN,R,R0,clamp,coarse,pick} from './util.js';
+import {cityAt,roadLand} from './worldplan.js';
+import {junctionName} from './streets.js';
+import {camera} from './renderer.js';
+import {chunks,groundY,makeChunk} from './world.js';
+import {roadOpen} from './parkway.js';
+import {linkAt} from './highway.js';
+import {gatherBoxes,obbDist} from './collision.js';
+import {CAR_TYPES,chooseNext,freeCars,legLen,makeCar,roadPt,spawnTraffic,tPose,traffic,turnGeom} from './cars.js';
+import {STOP_LANDMARKS,busStopNear,smooth01} from './bus.js';
+import {BM,actx,bmX,bmZ,boardIn,boardOut,cam,canBoard,carHorn,carThud,dayT,fadeSwap,fading,master,muted,player,playing,
+  setDayT,showBigMap,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Yellow cabs drive round the five cities (Pocket City, Port Amber, Kingsford, Linden, Brightwater) as ordinary
 // traffic. C (or the Taxi button) on foot in a city calls one: the nearest free cab drives to the street beside you
 // (or a new one comes from out of sight) and pulls in to the kerb. E beside it gets you in, and the big map opens to
@@ -227,7 +239,7 @@ function taxiGo(skip){
     Object.assign(c,{mode:'road',node:P.node.slice(),d:P.d.slice(),s,v:0,lo:TAXI_LO,loT:0,lov:0,link:null,stuck:0,held:0,busLo:TAXI_LO});
     for(const o of traffic)if(o!==c&&Math.hypot(o.obj.position.x-P.x,o.obj.position.z-P.z)<14)spawnTraffic(o,{x:P.x,z:P.z},false);  // (nothing parked on top of it)
     chooseNext(c);tPose(c);taxiStep();camera.position.set(c.obj.position.x+Math.sin(cam.yaw)*9,c.obj.position.y+4,c.obj.position.z+Math.cos(cam.yaw)*9);
-    dayT=(dayT+secs/DAY_LEN)%1;const hh=Math.floor(dayT*24),mm=Math.floor((dayT*24-hh)*60);  // (trains, planes and ships keep to the clock, so they move on too)
+    setDayT((dayT+secs/DAY_LEN)%1);const hh=Math.floor(dayT*24),mm=Math.floor((dayT*24-hh)*60);  // (trains, planes and ships keep to the clock, so they move on too)
     T.ph='arrived';toast('Here we are: '+P.name+' · the ride took '+taxiGameDur(secs)+', it\'s now '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+' · '+(coarse?'Tap Car':'Press E')+' to get out');});}
 {$('txRide').addEventListener('click',()=>taxiGo(false));$('txSkip').addEventListener('click',()=>taxiGo(true));}
 function taxiKey(e){if(!taxiPicking())return false;if(e.code==='Digit1'||e.code==='Enter'){taxiGo(false);return true;}if(e.code==='Digit2'){taxiGo(true);return true;}return false;}
@@ -257,3 +269,8 @@ function taxiFast(c,secs){const T=c.taxi;if(!T||T.ph!=='go'||!T.goal)return;cons
     const rem=legLen(c)-c.s;if(dist<rem){c.s+=dist;break;}
     dist-=rem+12;c.node=[c.node[0]+c.d[0],c.node[1]+c.d[1]];c.d=c.nd;c.s=0;chooseNext(c);}  // (on through the junction, ~12 m of turn)
   Object.assign(c,{v:c.cruise,lo:0,loT:0,lov:0,busLo:null,stuck:0,held:0});tPose(c);}
+export {TAXI_COL,TAXI_V,TAXI_LO,TAXI_CITY,TAXI,DIRS4,taxiCityAt,taxiStreet,taxiRoute,taxiHops,taxiChooseNext,taxiSpot,
+  TAXI_SMAX,taxiOpposite,taxiPickSide,taxiStreetNear,taxiPlaceName,taxiFree,hailTaxi,taxiSpawn,taxiDone,whistle,
+  taxiDrive,taxiArrive,updateTaxi,taxiStill,boardableTaxi,boardTaxi,taxiStep,taxiExit,leaveTaxi,taxiPicking,
+  taxiMapView,taxiMapClick,taxiSecs,taxiDur,taxiGameDur,taxiUnderway,taxiBar,taxiGo,taxiKey,taxiMapMarkers,taxiMode,
+  taxiWaitText,taxiFast};

@@ -1,4 +1,7 @@
 /* ---------- street names ---------- */
+import {LOT} from './util.js';
+import {cityAt,isLand,roadLand} from './worldplan.js';
+import {AGLYPH,CUSTOM,airportAt,castleNode,districtAt,gptAt,kerbX,parkwayAt,roadOpen} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The grid streets of the five cities (not the towns or the country roads) are named from each city's middle, like
 // a grid city: the streets running east-west are numbered by how many blocks north or south of the middle they are
 // (1 North, 2 North, ..., 1 South, ...), the ones running north-south east or west of it (1 East, ..., 1 West), and
@@ -64,3 +67,5 @@ function drawStreetSigns(k,cx,cz){
     const open=(a,b)=>roadLand([nx,nz],[a,b])&&roadOpen([nx,nz],[a,b]),lx=sx*(kerbX(cx,cz,sx)-1.2),lz=sz*(LOT-1.2);  // (the lamp; the junction is toward (sx, sz))
     if(open(1,0)||open(-1,0)){const t=lineName(C,'x',nz,true),L=(t.length*4+2)*SIGN_C;signBlade(k,t,lx+sx*(L/2+0.13),4.45,lz,'x');}
     if(open(0,1)||open(0,-1)){const t=lineName(C,'z',nx,true),L=(t.length*4+2)*SIGN_C;signBlade(k,t,lx,4.95,lz+sz*(L/2+0.13),'z');}}}
+export {CITY_ST,CITY_NAMED,stCity,stMid,lineName,segCity,streetName,junctionCity,junctionName,SIGN_C,SIGN_GREEN,
+  cornerLamps,signBlade,drawStreetSigns};

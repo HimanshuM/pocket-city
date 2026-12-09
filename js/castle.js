@@ -1,4 +1,9 @@
 /* ---------- Rivermeet Castle: the castle between the Fleet and the Serpentine ---------- */
+import {CH,HALF,hash2,pick,rng,shade} from './util.js';
+import {door,lamp,solid,tree} from './world.js';
+import {bakePerson} from './cruise.js';
+import {RIVER_TOP,riverAt} from './river.js';
+import {alongLine,lineStrip,oBox} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The grounds are all the land between the two rivers: the Serpentine down column -14 (west), along row -21 (north)
 // and along row -14 (south), the Fleet down column -8 (east). The only way in by land is the neck in the north-east,
 // between the Serpentine's bend at (-7, -21) and the Fleet's at (-8, -20): the gate wall there faces the street at
@@ -244,3 +249,5 @@ function castleRiverWall(k,S,N,s,w,own,cas,R,lo){castleSetup();const {P}=k,OH=CA
     for(const u of [-1,1])k.boxes.push(alongX?[X+x-T/2,Z+z+u*T/2-0.4,X+x+T/2,Z+z+u*T/2+0.4,H+1.4,H-0.6]:[X+x+u*T/2-0.4,Z+z-T/2,X+x+u*T/2+0.4,Z+z+T/2,H+1.4,H-0.6]);}}
 // in the skyline: its big shapes
 function castleFar(cx,cz,add){castleSetup();for(const [x,z,w,d,h] of CASTLE.big)if(Math.floor(x/CH)===cx&&Math.floor(z/CH)===cz)add(x-(cx+0.5)*CH,0,z-(cz+0.5)*CH,w,h,d);}
+export {CASTLE,castleNode,castleInner,castleTouch,castleIn,castleFace,CASTLE_DRESS,CASTLE_TUNICS,CASTLE_ITEMS,
+  castleSetup,castleDraw,castleBlock,castleRiverWall,castleFar};

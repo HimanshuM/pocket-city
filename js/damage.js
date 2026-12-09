@@ -1,3 +1,8 @@
+import * as THREE from 'three';
+import {R0,clamp} from './util.js';
+import {camera,scene} from './renderer.js';
+import {player} from './player.js';
+import {bikeHit,driverFlee,fireSound,glassBreak,haloMat,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* ---------- damage ----------
    Crashes (js/crash.js) dent cars. A dent is {x, y, z, nx, nz, d, r} in the car's own frame (facing -z, y up from the
    ground): where it was hit, the way the metal was pushed (inward, flat), how deep and how wide. The body's points
@@ -162,3 +167,7 @@ function updateFires(dt){const cp=camera.position;let near=1e9;
     while(F.sa>=1){F.sa--;dmgEmit(SMOKE,q.x+(R0()-0.5)*T.hw*2,q.y+1.6,q.z+(R0()-0.5)*T.hw*2,(R0()-0.5)*0.8,2.2+R0()*1.2,(R0()-0.5)*0.8,3+R0()*2.5,1);}
     F.fl=0.75+0.25*Math.sin(F.t*23)*Math.sin(F.t*7.3+1);}  // (flicker, for its light: js/nightlights.js)
   fireSound(near<1e8?clamp(1-near/70,0,1):0);}
+export {DMG_MAX,DMG_SMOKE,DMG_MOVE,DAMAGED,dmgCrinkle,dmgGeo,dmgApply,dmgRefresh,carDent,carDentWall,dmgRepair,lampOk,
+  dmgPull,dmgPoints,SPARK,SMOKE,FLAME,dmgInit,dmgEmit,sparks,updateDamage,DMG_STALL_HIT,DMG_STALL_RANDOM,DMG_CRANK,
+  engineRuns,engineSay,engineStall,engineDie,engineStep,engineText,FIRE_DV,FIRE_P,FIRE_T,FIRES,igniteCar,fireI,
+  updateFires};

@@ -1,2 +1,4 @@
 # Test screenshots from headless browser checks
 screenshots/
+node_modules/
+dist/

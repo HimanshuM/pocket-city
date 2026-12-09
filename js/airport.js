@@ -1,4 +1,11 @@
 /* ---------- the airport: Pocket City International ---------- */
+import * as THREE from 'three';
+import {AWN,CAR_COLS,CH,HALF,LOT,SHIRTS,clamp,pick,rng} from './util.js';
+import {fence,lamp,posRand,solid,stairsOut,tree} from './world.js';
+import {bakePerson} from './cruise.js';
+import {pwCover} from './parkway.js';
+import {bakeCar,makeCar,pickCarType,placeCar,sceneryCarType} from './cars.js';
+import {TST,seat} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A fenced area of AIR.w x AIR.h blocks on the northern outskirts, east of the north-south railway (its station on
 // row AIR_ROW is "Airport"). No streets inside (like the railway yard: roadOpen, pwCover). It's laid out in its own
 // coordinates: u east from its west edge (x = AIR_X + u) and v south from its middle (z = AIR_Z + v).
@@ -487,3 +494,6 @@ function airportBlock(k){
   fenceLine(890,4076,FE,4076);fenceLine(890,4324,FE,4324);fenceLine(890,4076,890,4166);fenceLine(890,4234,890,4324);
   }
 }
+export {AIR,AIR_X,AIR_Z,AIR_ROW,REG_TC,REG_AIR,AIR2,REG_BY_ID,inAir,airportAt,AIR_UE,AIR_VE,RWY,TWY_V,TWY_HW,APRON,
+  LAND_U,LAND_V,RWY_MID,RWY_EXITS,CROSS_U,AY,airGlassMat,airIndoor,REG_BIG,AIR_BIG,AGLYPH,glyphs,rwName,flatQuad,
+  AIR_REG,airportBlock};

@@ -1,4 +1,26 @@
 /* ---------- the big map (N, or click the round minimap) ---------- */
+import {$,CH,FAR_Z,clamp} from './util.js';
+import {CITIES,ISLANDS,WORLD_CH,WORLD_CW,WRAP_X0,WRAP_Z0,countryRoad,isLand,roadLand} from './worldplan.js';
+import {streetName} from './streets.js';
+import {districtAt} from './world.js';
+import {HOME} from './landmarks.js';
+import {TERM_X} from './cruise.js';
+import {roadOpen} from './parkway.js';
+import {HW_DRAW} from './highway.js';
+import {RIVERS} from './river.js';
+import {CASTLE} from './castle.js';
+import {mlOnMap} from './mainline.js';
+import {GPT_SITE} from './terminus.js';
+import {mtMapKey,mtOnMap} from './metro.js';
+import {STOP_LANDMARKS} from './bus.js';
+import {taxiBar,taxiMapClick,taxiMapMarkers,taxiMapView,taxiPicking} from './taxi.js';
+import {DEPOTS} from './depots.js';
+import {AIR,AIR_X,AIR_Z,REG_AIR} from './airport.js';
+import {TER_HT,TER_W,terMapImage} from './terrain.js';
+import {MPR} from './mountains.js';
+import {player} from './player.js';
+import {keys,started} from './input.js';
+import {focus,v2OnMap} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A full-screen map of the whole world, drawn from the world plan (not from the loaded blocks), so it shows places
 // you haven't been to yet: the islands and the sea, cities and towns, the roads (every street when you zoom in),
 // highways, railways and stations, airports, landmarks and where you are. North is up. Drag to move, scroll (or
@@ -117,3 +139,5 @@ function updateBigMap(){if(!BM.open)return;const now=performance.now();if(!BM.di
   $('bmClose').addEventListener('click',()=>showBigMap(false));
   $('map').addEventListener('click',()=>{if(started)showBigMap(true);});
   addEventListener('resize',()=>{if(BM.open)BM.dirty=true;});}
+export {BM,BM_COL,showBigMap,sizeBigMap,bmX,bmZ,_bmStreet,_bmDist,bmStreetOpen,_bmName,bmStreetName,bmDistrict,
+  drawBigMap,drawBigBase,bmLabel,drawBigMarkers,zoomBigMap,updateBigMap};

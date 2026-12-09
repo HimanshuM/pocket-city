@@ -1,4 +1,18 @@
 /* ---------- intercity buses ---------- */
+import * as THREE from 'three';
+import {$,CH,DAY_LEN,R,clamp,coarse} from './util.js';
+import {CITIES,countryRoad,roadLand} from './worldplan.js';
+import {camera,scene} from './renderer.js';
+import {chunks,makeChunk} from './world.js';
+import {clockStr} from './cruise.js';
+import {roadOpen} from './parkway.js';
+import {linkAt} from './highway.js';
+import {trClock} from './trains.js';
+import {chooseNext,spawnTraffic,tPose,traffic} from './cars.js';
+import {BUSES,BUS_DWELL,BUS_LINES,busNextStop,busStep,busStop} from './bus.js';
+import {taxiGameDur} from './taxi.js';
+import {DEPOTS,DEPOT_AT,INTER_COL,depotT} from './depots.js';
+import {TK_AT,cam,dayT,fadeSwap,fading,focus,keys,player,playing,setDayT,setTK_AT,showTickets,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Green coaches on long routes across Pocket Island, city to city through the towns between, calling at each place's
 // bus depot (js/depots.js) and back again. Each route (INTER_ROUTES: places by CITIES id) becomes a bus line in
 // BUS_LINES (L.inter) whose loop (L.nodes, L.dirs) is the way there and back along the streets and country roads:
@@ -88,7 +102,7 @@ function interNext(st){const now=trClock();let best=null;for(const T of interTim
 /* ---- tickets ---- */
 function nearDepotCounter(){const p=player;if(p.car||p.inside||p.bus||p.taxi||p.y>1.5)return null;
   for(const D of DEPOTS)if(D.counter&&Math.hypot(p.x-D.counter[0],p.z-D.counter[1])<1.6)return D;return null;}
-function showBusTickets(D){TK_AT='bus';$('tickets').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
+function showBusTickets(D){setTK_AT('bus');$('tickets').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
   const rows=$('tkRows');rows.innerHTML='';
   if(!interServed(D)){const other=DEPOTS.filter(o=>o.city===D.city&&interServed(o)).map(o=>o.name);
     $('tkNote').textContent='No intercity coaches call at '+D.name+'.'+(other.length?' They leave from '+other.join(' and ')+'.':'');return;}
@@ -135,7 +149,7 @@ function interSkip(){
     b.i=st.i;b.at=st;b.dwell=st.dwell||BUS_DWELL;b.served=null;chooseNext(c);tPose(c);
     for(const o of traffic)if(o!==c&&!o.bus&&Math.hypot(o.obj.position.x-st.x,o.obj.position.z-st.z)<16)spawnTraffic(o,{x:st.x,z:st.z},false);  // (nothing in its way)
     busStep();camera.position.set(c.obj.position.x+Math.sin(cam.yaw)*12,c.obj.position.y+5,c.obj.position.z+Math.cos(cam.yaw)*12);
-    dayT=(dayT+secs/DAY_LEN)%1;const hh=Math.floor(dayT*24),mm=Math.floor((dayT*24-hh)*60);
+    setDayT((dayT+secs/DAY_LEN)%1);const hh=Math.floor(dayT*24),mm=Math.floor((dayT*24-hh)*60);
     toast(st.name+' · the ride took '+taxiGameDur(secs)+', it\'s now '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0'));});}
 const onCoach=()=>!!(player.bus&&player.bus.c.bus&&player.bus.c.bus.line.inter);
 
@@ -224,3 +238,8 @@ function updateInterSched(dt){const now=trClock(),F=focus(),fast=keys.KeyT&&play
     else if(c.sched){interPlace(c,now);if(d()<near&&!traffic.some(o=>o!==c&&Math.hypot(o.obj.position.x-q.x,o.obj.position.z-q.z)<10))c.sched=false;}  // (coming near: it drives from here, once it's clear of other cars)
     else if(d()>far){c.sched=true;interPlace(c,now);}
     c.obj.visible=d()<R*CH+60;}}
+export {INTER_ROUTES,INTER_V,INTER_LINES,isKey,_isOk,interStreet,interPath,interDepot,setupIntercity,INTER_RIDES,
+  interGraph,interRides,interServed,interLinesAt,interChange,interStopsAt,interNext,nearDepotCounter,showBusTickets,
+  busTicketText,interBoardNo,interAdvice,interBoardHint,interArrived,interSkipSecs,INTER_PACE,interSkip,onCoach,
+  DEPOT_BOARD,DBOARDS,depotBoardRows,drawDepotBoard,updateDepotBoards,nearParkedBus,INTER_BAYS,interPace,
+  interTimetable,imod,interPhase,interPlace,interHold,interTimes,_iClk,updateInterSched};

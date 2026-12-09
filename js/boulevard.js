@@ -1,4 +1,9 @@
 /* ---------- 34 East: Pocket City's upscale boulevard, from 3 South (the Goldcrest Bridge) up to Main Street ---------- */
+import {B_PAL,FAC_PAL,LOT,TALL_PAL,pick,shade} from './util.js';
+import {door,lamp} from './world.js';
+import {bakePerson} from './cruise.js';
+import {eFrame} from './estate.js';
+import {night,signText} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The street x = BLVD.x·80 between junctions (34, 0) and (34, 3) is 20 m wide like Goldcrest's: the blocks either side,
 // (33, 0..2) and (34, 0..2), pull their kerb on its side back to ±BLVD_K (30) instead of ±LOT (34) (blvdCover, through
 // pwCover, so groundY and the minimap follow; kerbX for the corner lamps, signals and street signs), with a parking
@@ -87,3 +92,5 @@ function blvdBlock(k,cx,cz){const s=blvdSide(cx,cz),F=eFrame(k,0,0,s,0),{r}=k;k.
     F.box(u,0.2,-29.06,2,2.6,0.12,0x2b2d33);{const [x,z]=F.pt(u,-29);door(k,x,z,-F.fx,-F.fz,r()<0.5?'apartment':'shop');}}
   // street lamps on the boulevard's kerb (besides the corner ones)
   {const [x,z]=F.pt(0,BLVD_K-1.2);lamp(k,x,z);}}
+export {BLVD,BLVD_K,blvdSide,blvdNode,kerbX,blvdCover,blvdLoop,blvdZebra,NEON,HOTEL_NAMES,DINE_NAMES,blvdBlade,
+  blvdTable,blvdDine,blvdHotel,blvdBlock};

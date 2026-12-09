@@ -1,4 +1,29 @@
 /* ---------- player ---------- */
+import {clamp,lerp,wrapA} from './util.js';
+import {groundY,outBlocked} from './world.js';
+import {SEA_Y} from './coast.js';
+import {boardWheel,nearWheelGate,wheelExit} from './pier.js';
+import {boardShip,boardableShip,buyTicket,nearGangway,nearTicketDesk,noTicket,shipExit,validTicket} from './cruise.js';
+import {propHits} from './breakables.js';
+import {ML_ST,showRailTickets} from './mainline.js';
+import {nearRailCounter} from './terminus.js';
+import {nearStationTickets} from './mltrack.js';
+import {boardTrain,boardableTrain,trainExit} from './trains.js';
+import {boardMetro,boardableMetro} from './metro.js';
+import {gatherBoxes,nearCars,obbDist,pushBoxes,pushCarOBB} from './collision.js';
+import {carDriveOff,carDriveOn} from './carparts.js';
+import {carGeo,detach,freeCars,layTyreMarks} from './cars.js';
+import {animPerson,makePerson,peds} from './people.js';
+import {nearPitchGate,openPitchGate} from './parklife.js';
+import {bikeLean,bikeWheelie,bikeWheelieRig,rideOff,rideOn} from './bikes.js';
+import {boardBus,boardableBus,busExit,takeBus} from './bus.js';
+import {boardTaxi,boardableTaxi,taxiExit} from './taxi.js';
+import {interBoardNo,nearDepotCounter,showBusTickets} from './intercity.js';
+import {terH} from './terrain.js';
+import {BAIL_V,airFolkPush,bailOut,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boardPlane,boardablePlane,buyFlight,
+  canBoard,carDentWall,carThud,castleFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,
+  heliEnter,heliExit,intBlocked,intBoxes,intFloor,liftDown,liftUp,nearBed,nearCheckIn,nearDoor,nearExit,nearHeli,
+  nearLift,nearSeat,noFlight,npcBusy,planeExit,playing,sitDown,sleep,standUp,toast,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14)};
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
@@ -120,3 +145,4 @@ function interact(){
   carThud(0.12);if(best.bus)takeBus(best);  // (a bus: instant; it leaves its line: js/bus.js)
   detach(best);best.knock=null;best.wreck=false;best.down=0;p.car=best;p.myCar=best;p.man.g.visible=false;cam.lastLook=0;if(best.T.bike)rideOn(best);else{carGeo(best.type,best.col,false,false,'e');carDriveOn(best);}  // (on a bike you're seen riding it: js/bikes.js; in a car, at the wheel: js/carparts.js)
 }
+export {player,cam,walk,carBoxPush,drive,interact};

@@ -1,4 +1,13 @@
 /* ---------- clouds: drifting across the sky, their shadows sweeping over the land ---------- */
+import * as THREE from 'three';
+import {lerp} from './util.js';
+import {skyMat,sun} from './renderer.js';
+import {carMat,facadeMat,groundMat,propMat} from './textures.js';
+import {crowdMat} from './people.js';
+import {terFarMat,terMat} from './terrain.js';
+import {mtnFarMat} from './mountains.js';
+import {keys,playing} from './input.js';
+import {mist,rain,storm} from './index.js';  // (files loaded later: index.js runs every module in order)
 // One pattern of clouds (a few layers of smooth noise, CLD_SC metres to a cell) lies on a flat layer CLD_H up and drifts
 // with the wind. The sky draws it (looking up through the layer); every lit material looks from its own point toward
 // the sun, finds where that line meets the layer, and if there's cloud there the sun's light is dimmed. So a cloud's
@@ -86,3 +95,5 @@ function updateClouds(dt){updateWind(dt);
   CLD_U.cldO.value.set(CLD.x,CLD.z,lerp(cover,0.97,rain));
   const s=sun.position.clone().sub(sun.target.position).normalize();
   CLD_U.cldS.value.set(s.x,s.y,s.z,0.62*(1-0.5*rain));}
+export {CLD_H,CLD_SC,CLD_P,CLD_U,CLD,CLD_GLSL,addClouds,WIND_U,WIND_GLSL,WIND_SWAY,propDepthMat,GRASS_GLSL,windT,
+  updateWind,updateClouds};

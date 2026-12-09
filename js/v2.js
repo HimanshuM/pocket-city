@@ -1,4 +1,16 @@
 /* ---------- world v2: the test island ---------- */
+import * as THREE from 'three';
+import {CH,GREENS,HALF,clamp,hash2,pick,rng} from './util.js';
+import {wrapCX,wrapCZ} from './worldplan.js';
+import {REFL_LAYER,scene} from './renderer.js';
+import {facadeMat,glowMat,propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {chunks,leafTree,meshOf,pineTree,solidUp,surfH} from './world.js';
+import {SEA_Y} from './coast.js';
+import {terMat,terVN} from './terrain.js';
+import {MAP_COLS} from './hud.js';
+import {BM_COL,bmX,bmZ} from './worldmap.js';
+import {AO} from './contact.js';
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -87,3 +99,5 @@ function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEac
 // the HUD badge's name for the new island (islandAt doesn't know it)
 const V2_ISLAND={id:'v2',name:'New Island'};
 const v2Island=(cx,cz)=>v2Tile(cx,cz)&&v2Dist((cx+0.5)*CH,(cz+0.5)*CH)>-CH?V2_ISLAND:null;
+export {V2_CP,V2_SEG,V2_BOX,v2Tile,v2Wrap,v2Inside,V2_NEAR,_v2Near,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,
+  v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island};

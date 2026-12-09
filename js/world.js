@@ -1,4 +1,21 @@
 /* ---------- chunks: the streamed world ---------- */
+import * as THREE from 'three';
+import {AWN,BLD,BRICK_COLS,B_PAL,CAR_COLS,CH,COAST_CZ,CONT_COLS,FAC_PAL,FAR_CZ,GLASS_COLS,GREENS,HALF,HOUSE_PAL,
+  IND_COLS,LOT,PALS,R,ROOF_PAL,TALL_PAL,clamp,hash2,pick,rng,setB_PAL,setFAC_PAL,setHOUSE_PAL,setROOF_PAL,setTALL_PAL,
+  shade} from './util.js';
+import {cityAt,coastAt,isCountry,isLand,islandAt} from './worldplan.js';
+import {drawStreetSigns} from './streets.js';
+import {REFL_LAYER,scene} from './renderer.js';
+import {facadeMat,glowMat,propMat} from './textures.js';
+import {GB,swayed} from './geometry.js';
+import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCKS,RIV_MOUTHS,airGlassMat,airportAt,
+  airportBlock,blvdBlock,blvdSide,brkClose,brkEnd,brkOpen,brkStart,brkUnload,busStopNear,castleBlock,castleInner,
+  castleNode,castleTouch,chimney,coastBlock,coastY,countryBlock,depotBlock,disposeCar,drawBusStops,drawHighways,
+  drawPylons,estateBlock,fading,farDistrict,gcDraw,gcKeep,gcNear,gptAt,hwBillboard,hwGround,kerbX,laneDist,laneHouses,
+  lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,oldTown,parkDrive,
+  parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,powerLines,propDepthMat,pwCover,quay,railCity,
+  riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roofKit,seat,shore,signalHead,streetClutter,structRaised,
+  terBlock,terH,terMat,terminusBlock,v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
@@ -261,7 +278,7 @@ function makeChunk(cx,cz){
   if(v2Tile(cx,cz))return v2Chunk(cx,cz);  // the new island's tiles (js/v2.js)
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city',ao:[]},P=k.P;k.B.ao=k.P.ao=k.ao;brkStart(k);  // (recording what can be knocked down: js/breakables.js)  // (k.ao: footprints for the contact darkening, js/contact.js)
-  {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];HOUSE_PAL=pl.house;ROOF_PAL=pl.roof;B_PAL=pl.b;FAC_PAL=pl.fac;TALL_PAL=pl.tall;}  // the city's (or island's) colours
+  {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];setHOUSE_PAL(pl.house);setROOF_PAL(pl.roof);setB_PAL(pl.b);setFAC_PAL(pl.fac);setTALL_PAL(pl.tall);}  // the city's (or island's) colours
   {const gk=gcKeep(k,cx,cz);if(gk){k.keep=gk;for(const g of [k.B,k.P,k.G,k.I,k.GL,k.T])g.keep=gk;}}  // nothing tall under the Goldcrest Bridge (js/estate.js)
   {const mk=mtKeep(k,key);if(mk){k.keep=mk;k.B.keep=(x0,z0,x1,z1,t)=>mk(x0,z0,x1,z1,t,true);for(const g of [k.P,k.G,k.I,k.GL,k.T])g.keep=mk;}}  // nothing tall under the metro's curves (js/metro.js)
   const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(airportAt(cx,cz)||gptAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),es=!custom&&land&&dist==='estate',bv=!custom&&land&&!yd&&!pw&&!!blvdSide(cx,cz),cty=!custom&&!yd&&dist==='country',rl=!custom&&land&&!yd&&!cty&&mlRail(cx,cz);  // (rl: a main line runs through: js/mltrack.js)
@@ -338,3 +355,7 @@ function updateStreaming(F){
     if(!chunks.has((pcx+i)+','+(pcz+j))){makeChunk(pcx+i,pcz+j);made++;if(performance.now()-t0>budget||(!fading&&made>=3))break outer;}}
   for(const ch of chunks.values())if(Math.max(Math.abs(ch.cx-pcx),Math.abs(ch.cz-pcz))>R+1)unloadChunk(ch);
 }
+export {CUSTOM,chunks,surfH,raisedAt,groundY,outBlocked,raised,stairsOut,solidUp,bollard,solid,tree,posRand,leafTree,
+  leafTree0,pineTree,pineTree0,lamp,door,SHOP_KINDS,SHOP_COLS,shopKind,shopSign,shopAwning,towerDoor,officeRoof,bench,
+  pond,city,park,townSquare,cityHt,DCELL,isQuayCell,districtAt,residential,fence,industrial,meshOf,makeChunk,
+  streamReady,unloadChunk,updateStreaming};

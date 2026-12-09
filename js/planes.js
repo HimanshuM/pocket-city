@@ -1,4 +1,18 @@
 /* ---------- planes at the airport ---------- */
+import * as THREE from 'three';
+import {R0,clamp,pick,rng,wrapA} from './util.js';
+import {camera,scene} from './renderer.js';
+import {glowMat} from './textures.js';
+import {GB} from './geometry.js';
+import {STRUCTS} from './pier.js';
+import {sailNow} from './cruise.js';
+import {AIR_UE,AIR_VE,AIR_X,AIR_Z,AY,REG_AIR,RWY_MID,airIndoor} from './airport.js';
+import {player} from './player.js';
+import {playing} from './input.js';
+import {mg} from './hud.js';
+import {actx,master,noiseBuf} from './audio.js';
+import {FCLK,FLAST,cabin,cabinMesh,flyStep,initShuttles,regArrivalPath,regDeparturePath,setFCLK,setFLAST,shuttleGate,
+  shuttleParked,shuttlePushed,shuttleRoll,shuttleTd,startFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Airliners of four made-up airlines (PLANE_LIV) parked at the gates and around the apron, and a steady flow of
 // flights. Arrivals come in from the east down a 3-degree glide path onto 27L (the south runway, landing west into
 // the wind), brake, leave by a high-speed exit and taxi to a free gate. Departures push back, taxi to the east end
@@ -175,8 +189,8 @@ const _pd=new THREE.Object3D();
 function updatePlanes(){
   if(!PLANES.length)initPlanes();
   const now=sailNow();let dc=now-FLAST;if(dc<0)dc=dc<-1?dc+1440:0;  // (past midnight, or a jump; not a rounding hair)
-  const n=Math.ceil(Math.min(dc,900)/0.1);FLAST=now;
-  for(let i=0;i<n;i++){FCLK+=dc/n;planeStep(Math.min(dc,900)/n);}
+  const n=Math.ceil(Math.min(dc,900)/0.1);setFLAST(now);
+  for(let i=0;i<n;i++){setFCLK(FCLK+(dc/n));planeStep(Math.min(dc,900)/n);}
   drawPlanes();}
 function planeStep(dt){
   // a new arrival every 40-70 s, to a free gate, once the approach is clear
@@ -265,3 +279,8 @@ function updatePlaneSound(){
   planeSnd.roar.g.gain.setTargetAtTime(on*loud*0.9,t,0.2);planeSnd.roar.fl.frequency.setTargetAtTime((inT||player.plane&&player.plane.view==='in'?220:320)+loud*700,t,0.3);
   planeSnd.whine.g.gain.setTargetAtTime(on*loud*(inT?0.04:0.22),t,0.2);
 }
+function setRWY_LOCK(v){return RWY_LOCK=v;}  // (other files can't assign an import: they call this)
+export {PLN,PLANE_LIV,AIR_GATES,LANE_LOCK,RW_PC,RWY_LOCK,PLANES,planeId,nextArrival,FUS,fusAt,fusPt,gridSurf,fusPatch,
+  foil,lathe,planeGeo,gearGeo,planeMat,PLANE_MESH,GEAR_MESH,PLANE_STRUCT,planePath,planePathAt,planePathNear,RWY_HOLD,
+  arrivalPath,pushPath,departurePath,spineClear,newPlane,initPlanes,planeBlocked,_pd,updatePlanes,planeStep,drawPlanes,
+  planeHalos,planesOnMap,planeSnd,updatePlaneSound,setRWY_LOCK};

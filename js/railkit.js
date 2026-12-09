@@ -1,4 +1,9 @@
 /* ---------- drawing kit for lines along the ground (track, strips, oriented boxes) and a few shared pieces ---------- */
+import * as THREE from 'three';
+import {HAIRS,PANTS,SHIRTS,SKINS,clamp,pick} from './util.js';
+import {scene} from './renderer.js';
+import {slopeQuad,upQuad} from './lanes.js';
+import {makePerson,sitPose} from './people.js';
 // Once part of the old railway (js/rail.js); the highways, rivers, castle and the new main lines draw with it.
 // A line is a list of local points [x, z, y] (y: the top of the bed under the track: the viaduct's deck, or the
 // ground); lineNormals gives the unit sideways direction at each point. own(i) (optional) picks which segments this
@@ -72,3 +77,5 @@ function railShell(B,prof,z0,z1,col,o={}){
     for(let j=1;j<nj;j++)e>0?I.push(0,j+1,j):I.push(0,j,j+1);
     B._emit(V,I,o.end?o.end(e):col(0,yb,i?1:S[0].t));}
   return (x,y,t)=>{const [sx,sy]=railNose(N,t);return [x*sx,yb+(y-yb)*sy,z0+N.len*t];};}
+export {lineNormals,offsetLine,sideQuad,lineStrip,oBox,alongLine,drawTrack,easeRamp,glassMat,seatedPerson,railNose,
+  railShell};

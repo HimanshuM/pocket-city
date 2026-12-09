@@ -1,4 +1,9 @@
 /* ---------- collision ---------- */
+import {CH,clamp} from './util.js';
+import {chunks} from './world.js';
+import {STRUCTS} from './pier.js';
+import {gptGateBoxes} from './terminus.js';
+import {freeCars,heliBoxes,player,traffic} from './index.js';  // (files loaded later: index.js runs every module in order)
 const _boxes=[],_cars=[];
 function gatherBoxes(x,z){_boxes.length=0;const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=chunks.get((cx+i)+','+(cz+j));if(c)for(const b of c.boxes)_boxes.push(b);}
@@ -24,3 +29,4 @@ function nearCars(x,z,rad){_cars.length=0;
   const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const ch=chunks.get((cx+i)+','+(cz+j));if(ch)ch.parked.forEach(add);}
   return _cars;}
+export {_boxes,_cars,gatherBoxes,pushBoxes,obbLocal,obbDist,pushCarOBB,nearCars};

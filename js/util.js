@@ -2,11 +2,6 @@
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer:coarse)').matches;
 if (coarse) document.body.classList.add('coarse');
-if (!window.THREE) {
-  $('introText').textContent = 'The 3D engine could not load. Check your connection and reload the page.';
-  $('go').style.display = 'none';
-  throw new Error('three.js failed to load');
-}
 
 /* ---------- world constants ---------- */
 const CH = 80, HALF = 40, ROADW = 6, LOT = 34, BLD = 30;  // chunk size, road half-width, lot half-size, building zone
@@ -61,3 +56,14 @@ const IND_COLS=[0x9aa3ab,0xb7a58a,0x7d8a96,0xa15c3e,0xc9c3b6], CONT_COLS=[0xc039
 const CAR_COLS=[0xd94141,0x3f7fd9,0xf2f2f2,0x2b2d33,0xf2b33d,0x3fae6a,0x8a5cd6,0xa7b1bc,0xe86f2d,0x1f4d7a];
 const SKINS=[0xf1c9a5,0xd9a77e,0xa87554,0x7a4f35,0xe8b996], HAIRS=[0x2b1d14,0x5a3a22,0x111111,0xc9a15a,0x8a8a8a];
 const SHIRTS=[0x3f7fd9,0xe8483c,0x2f8f83,0xf2b33d,0xffffff,0x8a5cd6,0x333a45,0x7cb85a], PANTS=[0x2d3a55,0x3a3a3a,0x6b5a45,0x1f2a44,0x8a8a8a];
+function setB_PAL(v){return B_PAL=v;}  // (other files can't assign an import: they call this)
+function setFAC_PAL(v){return FAC_PAL=v;}  // (other files can't assign an import: they call this)
+function setHOUSE_PAL(v){return HOUSE_PAL=v;}  // (other files can't assign an import: they call this)
+function setR(v){return R=v;}  // (other files can't assign an import: they call this)
+function setROOF_PAL(v){return ROOF_PAL=v;}  // (other files can't assign an import: they call this)
+function setTALL_PAL(v){return TALL_PAL=v;}  // (other files can't assign an import: they call this)
+export {$,coarse,CH,HALF,ROADW,LOT,BLD,COAST_CZ,COAST_Z,FAR_CZ,FAR_Z,SETTINGS_KEY,PRESETS,OPT,R,SEED,DAY_LEN,clamp,
+  lerp,smooth,wrapA,hash2,rng,R0,pick,shade,BCOLS,AWN,GREENS,GLASS_COLS,BRICK_COLS,HOUSE_COLS,ROOF_COLS,WARM_COLS,
+  TERRA_COLS,NORTH_COLS,NORTH_HOUSE,SLATE_COLS,GARDEN_HOUSE,GARDEN_ROOF,GARDEN_COLS,MODERN_HOUSE,MODERN_ROOF,
+  MODERN_COLS,PALS,HOUSE_PAL,ROOF_PAL,B_PAL,FAC_PAL,TALL_PAL,IND_COLS,CONT_COLS,CAR_COLS,SKINS,HAIRS,SHIRTS,PANTS,
+  setHOUSE_PAL,setROOF_PAL,setB_PAL,setFAC_PAL,setTALL_PAL,setR};

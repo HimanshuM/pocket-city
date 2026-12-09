@@ -1,4 +1,12 @@
 /* ---------- small details: street clutter ---------- */
+import {CH,OPT,R0,hash2,rng,shade} from './util.js';
+import {ROADS,cityAt,countryRoad,isCountry,roadKey} from './worldplan.js';
+import {camera,scene} from './renderer.js';
+import {CUSTOM,chunks,posRand,solid,solidUp} from './world.js';
+import {LANE_W,laneDist} from './lanes.js';
+import {parkwayAt,roadOpen} from './parkway.js';
+import {CLD,HW_BLOCKS,ML_TB,MPR,RIV_BLOCKS,WIND_U,airportAt,brkClose,brkOpen,dayT,dmgEmit,dmgPoints,hwEdge,mlDist,
+  mlRail,mrKey,mtBlocked,player,rain,riverAt,signText,terBlock,terH} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Things along the pavements of city, town, residential, industrial and park blocks: fire hydrants, rubbish bins,
 // post boxes, newspaper boxes, phone boxes, bike racks and parking meters. All baked into the block's prop mesh
 // (k.P, lit bits on k.G), so they cost no draw calls. Each stands in the strip between the walking line (±32) and
@@ -297,3 +305,7 @@ function drawPylons(k,key){const L=PYL_BLK.get(key);if(!L)return;const {P}=k,C=0
         if(prev)P.tube(...prev,...v,0.06,0.06,0x3a3d42,3,{top:false});prev=v;}};
       for(let i=0;i<PYL_ARMS.length;i++)for(const s of [-1,1])wire(pylTip(p,i,s),pylTip(q,i,s),1);
       wire([p.x,p.y+PYL_TOP+3,p.z],[q.x,q.y+PYL_TOP+3,q.z],0.7);}}}
+export {CL_SLOTS,CL_AT,CL_MIX,streetClutter,clutterItem,clutterBlocked,roofKit,CHIM_COLS,chimney,CSMK_R,CSMK_N,CSMK,
+  chimneyOn,updateChimneySmoke,AD_LIST,adPick,adFace,billboard,wallAd,roofBillboard,hwBillboard,PL_OFF,PL_H,plStreet,
+  plOk,plSpanOk,powerLines,plPole,plWires,PYL_ROUTES,PYL_STEP,PYL_SAG,PYL_CLR,PYL_ARMS,PYL_TOP,PYL_BLK,PYLONS,pylSpot,
+  pylGround,setupPylons,pylTip,drawPylons};

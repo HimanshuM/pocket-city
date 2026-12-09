@@ -1,4 +1,15 @@
 /* ---------- rivers: winding rivers across the countryside to the sea ---------- */
+import * as THREE from 'three';
+import {BRICK_COLS,B_PAL,CH,FAC_PAL,GLASS_COLS,HALF,HOUSE_PAL,LOT,ROADW,ROOF_PAL,TALL_PAL,clamp,pick,shade} from './util.js';
+import {cityAt,coastAt,isCountry,isLand,roadLand} from './worldplan.js';
+import {CUSTOM,bench,cityHt,districtAt,lamp,officeRoof,solid,towerDoor,tree} from './world.js';
+import {LM,SEA_Y,SHORE_TURN,coastD} from './coast.js';
+import {laneCurve,slopeQuad,upQuad} from './lanes.js';
+import {parkwayAt,roadOpen} from './parkway.js';
+import {chimney,roofKit} from './details.js';
+import {HW_BLOCKS,hwEach,hwFoot} from './highway.js';
+import {ML_EW,ML_FW,airportAt,alongLine,castleDraw,castleIn,castleRiverWall,castleTouch,downQuad,gptAt,lineNormals,
+  lineStrip,mlClear,mlCut,mlDist,mlInStation,mlRail,sideQuad} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A river is a smooth line (a Catmull-Rom curve through control points given in blocks: RIVERS) from its source
 // inland to its mouth in a coast block, widening as it goes (half width w[0] at the source, w[1] at the mouth). Its
 // water is the sea's own plane (SEA_Y): the ground plane is cut away over the river and the sea drawn there instead,
@@ -276,3 +287,7 @@ function riverCurbs(k,c=[-LOT,LOT,-LOT,LOT]){const {P}=k;  // (c: the cover; no 
 function riverFar(cx,cz,add,r){const ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,ht=cityHt(ox,oz),e=(x,z)=>{const v=riverAt(ox+x,oz+z);return Math.min(v?v.e:99,mlDist(ox+x,oz+z)-ML_FW,mlInStation(ox+x,oz+z,2)?0:99);};  // (and a main line: js/mltrack.js)
   for(const [x,z,w,d] of [[0,-25.5,62,13],[0,25.5,62,13],[-25.5,0,13,36],[25.5,0,13,36]])
     if(Math.min(e(x-w/2,z-d/2),e(x+w/2,z+d/2),e(x,z))>5)add(x,0,z,w,Math.max(7,(7+r()*14)*ht),d);}
+export {RIVER_BANK,RIVER_LIP,RIVER_BED,RIVER_TOP,RIVER_CUT,RIVERS,RIV_BLOCKS,RIV_BRIDGES,RIV_BRIDGE_BITS,RIV_MOUTHS,
+  WAY_D,wayPts,riverAllPts,setupRivers,riverBridge,_rvr,riverAt,riverAtEx,onRiverBridge,riverWalled,riverGround,RV_N,
+  RV_S,rivData,rivTex,RIVER_U,RIVER_GLSL,rivKey,updateRiverMap,riverUnderMat,BANK_COL,LIP_COL,BRIDGE_COL,PARAPET_COL,
+  QUAY_COL,PROM_COL,RAIL_COL,drawRiver,topAt,drawBridge,riverCover,riverGap,riverCity,cityStrips,riverCurbs,riverFar};

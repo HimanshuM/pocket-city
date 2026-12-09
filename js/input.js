@@ -1,4 +1,16 @@
 /* ---------- input ---------- */
+import {$,clamp,coarse} from './util.js';
+import {camera,canvas,renderer} from './renderer.js';
+import {toggleWheelView} from './pier.js';
+import {toggleShipView} from './cruise.js';
+import {toggleTrainView} from './trains.js';
+import {setIndicator} from './carparts.js';
+import {toggleBusView} from './bus.js';
+import {hailTaxi,taxiKey} from './taxi.js';
+import {interSkip,onCoach} from './intercity.js';
+import {interact,player} from './player.js';
+import {look} from './camera.js';
+import {BM,TK_AT,cyclePreset,cycleWeather,initAudio,muted,setMuted,showBigMap,showSettings,ticketKey,togglePlaneView} from './index.js';  // (files loaded later: index.js runs every module in order)
 const keys={};let started=false,dragging=false,hold=false;
 const playing=()=>started&&$('intro').classList.contains('hidden')&&$('settings').classList.contains('hidden')&&!BM.open&&!TK_AT;  // (not with the big map or the flight tickets open)
 const PREVENT=new Set(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
@@ -41,3 +53,4 @@ function showIntro(show){$('intro').classList.toggle('hidden',!show);document.bo
 $('go').addEventListener('click',()=>{initAudio();started=true;$('go').textContent='Back to the city';showIntro(false);
   if(!coarse){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(err){}}});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+export {keys,started,dragging,hold,playing,PREVENT,joy,lk,joyEl,knob,endP,hornHold,hornBtn,runBtn,readInput,showIntro};

@@ -1,4 +1,23 @@
 /* ---------- the metro (being built: docs/metro-plan.md) ---------- */
+import * as THREE from 'three';
+import {CH,clamp,lerp,rng,shade} from './util.js';
+import {isLand,roadKey} from './worldplan.js';
+import {camera,scene} from './renderer.js';
+import {glowMat,propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {CUSTOM,raised,solid,solidUp} from './world.js';
+import {HOME_B} from './landmarks.js';
+import {clockStr,sailNow} from './cruise.js';
+import {parkwayAt,roadOpen} from './parkway.js';
+import {RIVER_BANK,riverAt} from './river.js';
+import {castleIn} from './castle.js';
+import {ML_CLOSED} from './mainline.js';
+import {gptAt} from './terminus.js';
+import {ML_STB,mlDist} from './mltrack.js';
+import {_rt,_rv,pfBoardGeo,trClock} from './trains.js';
+import {AIR,AIR_X,AIR_Z,BM,BM_COL,DEPOT_AT,LAND_U,LAND_V,addNightLights,airportAt,alongLine,bmLabel,bmX,bmZ,cam,
+  carThud,fadeSwap,glassMat,lineNormals,lineStrip,oBox,player,railNose,railShell,seat,seatedPerson,sideQuad,signText,
+  toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Elevated lines on viaducts about 10 m above the streets, each running down the middle of a street (so it crosses
 // the other streets over their junctions) and turning at a junction in a curve of radius MT_R over the corner of the
 // block inside the turn. Stations sit over one street between two junctions (platforms MT_PL either side of the
@@ -527,3 +546,11 @@ function mtMapKey(g){if(!METRO.inView)return;METRO.inView=false;const d=BM.dpr,b
   METRO.lines.forEach((M,i)=>{const y=by+i*lh+6*d;g.strokeStyle=M.col;g.lineCap='round';g.lineWidth=5*d;g.beginPath();g.moveTo(bx,y);g.lineTo(bx+26*d,y);g.stroke();
     g.font=`700 ${11*d}px Rubik,sans-serif`;g.fillStyle=BM_COL.text;g.fillText(M.name,bx+34*d,y);});}
 function shadeHex(h,f){const n=parseInt(h.slice(1),16),c=v=>Math.round(v*f).toString(16).padStart(2,'0');return '#'+c(n>>16)+c((n>>8)&255)+c(n&255);}
+export {MT_R,MT_PL,MT_STEP,METRO_LINES,METRO,mtLay,norm2,mtAt,setupMetro,mtCheck,mtBoxes,segX,MT_Y,MT_YH,MT_RAMP,MT_HW,
+  MT_DK,MT_TG,MT_SPAN,MT_CLR,MT_CON,MT_WALL,MT_TB,MT_PB,MT_KEEP,MT_ST,MT_SB,MT_BLK,mtNear,mtHigh,mtZones,mtZLen,
+  mtPierOk,mtBuild,mtKeep,mtDraw,mtStairs,MT_PY,MT_PLE,MT_PLB,MT_CAN,MT_SW,mtW,mtRect,mtCol,mtBlocked,mtFace,mtStation,
+  MT_CL,MT_CG,MT_CARS,MT_TL,MT_V,MT_VC,MT_ACC,MT_BRK,MT_DWELL,MT_TURN,MT_HEAD,MT_XO,mtProfile,mtProfAt,mtSmooth,mtLat,
+  mtTimetable,mtTrainState,MT_NOSE,mtCarGeo,mtGlowGeo,MTR,mtTrainsInit,_mtq,_mte,_mtp,_mts,_mtm,mtTrackPt,mtCarPose,
+  MT_SEE,updateMetro,MT_BU,MT_BV,MT_BY,MT_BSEE,MT_BOARDS,mtBoardsSetup,mtNextAt,updateMetroBoards,mtDest,mtNext,
+  mtInsideGeo,MT_IN,boardableMetro,mtBoardHint,boardMetro,mtRideStep,mtRideCamera,mtMode,mtExit,mtRideLights,mtOnMap,
+  mtMapKey,shadeHex};

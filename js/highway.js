@@ -1,4 +1,11 @@
 /* ---------- highways: winding roads between the cities ---------- */
+import {CH,HALF,clamp,hash2,rng} from './util.js';
+import {setupRoads} from './worldplan.js';
+import {solid,solidUp} from './world.js';
+import {laneCurve,slopeQuad} from './lanes.js';
+import {roadOpen} from './parkway.js';
+import {ML,RIVERS,RIVER_BANK,RIVER_LIP,alongLine,drawHwSigns,hwDest,hwTownNear,lineNormals,lineStrip,mlLinkBuilt,oBox,
+  riverAllPts,setupHwSigns} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A highway runs from a junction on one city's edge to one on the next city's (the first and last of its nodes).
 // It doesn't follow the grid but winds through the fields as one link (HW_LINKS): a curve, both ways, that traffic
 // drives like a street (js/cars.js: c.link). The nodes between are where it crosses the east-west country roads: it
@@ -286,3 +293,7 @@ function drawFly(k,S,N,w){const {P}=k,C=S.map(([x,z,y])=>[x-k.ox,z-k.oz,y]),A=S.
     for(const s of [-1,1]){if(s<0&&!clr(i))continue;const px=mx+N[i][0]*s*(HW_RW+0.45),pz=mz+N[i][1]*s*(HW_RW+0.45);solidUp(k,px,pz,Math.abs(bx-ax)/2+0.2,Math.abs(bz-az)/2+0.2,y+0.95,low(ay)?0:y-0.5);}}
   alongLine(C,26,13,(x,z,y,tx,tz)=>{if(y-HW_Y<3||!hwClearOf(k.ox+x,k.oz+z,w,1.5))return;P.box(x,HW_Y,z,1.4,y-0.8-HW_Y,1.4,0xb9b4aa);if(x>=-HALF&&x<HALF&&z>=-HALF&&z<HALF)solid(k,x,z,0.7,0.7,y-0.8);},own);
   k.hwy.push({p:S.map(([x,z])=>[x,z]),w:HW_RW*2});}
+export {HIGHWAYS,SYS_SLIP,SYS_FLY,SYS_Q,SYS_LAT,SYS_LV,SYS_BOX,HW_W,HW_Y,HW_TOP,HW_FULL,HW_MED,HW_LANE,HW_LANE2,
+  HW_LANES,HW_T,HW_LIFT,HW_DECK,HW_FLAT,HW_RAMP,HW_SLOPE,HW_X,HW_XS,HW_RW,hwE,hwHalf,HW_LINKS,HW_ALL,HW_DRAW,HW_BLOCKS,
+  hwKey,linkAt,ss,HW_NOGO,setupHighways,axOf,hwDir,hwLine,hwFinish,cumOf,mkLink,hwRegister,linkVal,linkW,linkPt,hwEach,
+  hwFoot,hwEdge,hwGround,hwClearOf,drawHighways,drawSlip,vQuad,hwSystem,drawFly};

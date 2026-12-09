@@ -1,4 +1,12 @@
 /* ---------- Grand Pocket Terminus: the main lines' terminus by the sea ---------- */
+import * as THREE from 'three';
+import {CAR_COLS,CH,HALF,clamp,pick,rng,shade} from './util.js';
+import {scene} from './renderer.js';
+import {bollard,fence,lamp,posRand,stairsOut,tree} from './world.js';
+import {beam,oQuad} from './pier.js';
+import {bakePerson} from './cruise.js';
+import {pwCover} from './parkway.js';
+import {bakeCar,drawTrack,glyphs,makeCar,pickCarType,placeCar,player,sceneryCarType,seat} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Where the intercity main lines start (docs/railway-plan.md, js/mainline.js). A site of 4 x 4 blocks (GPT_SITE)
 // between the seaside road and the city, with no streets inside (like the airport: roadOpen, pwCover). From the
 // sea inward: a paved forecourt; the station building (two sandstone halves either side of the booking hall, steps
@@ -276,3 +284,6 @@ const nearRailCounter=()=>{const p=player;if(p.car||p.inside||Math.abs(p.y-GPT_Y
 
 // under the terminus's roofs (no rain drawn): the booking hall, the passengers' lobby and the train shed
 function gptIndoor(x,z){return x>GPT_ARCH[0]&&x<GPT_ARCH[1]&&z>GPT_HALL[2]&&z<GPT_HALL[3]||x>GPT_SHED[0]&&x<GPT_SHED[1]&&z>GPT_SHED[2]&&z<GPT_SHED[3];}
+export {GPT_SITE,gptAt,GPT_X,GPT_Y,GPT_BED,GPT_PN,GPT_PS,GPT_ISL,GPT_IW,GPT_TR,GPT_AP,GPT_APZ,GPT_SHED,GPT_HALL,
+  GPT_ARCH,GPT_GZ,GPT_GATES,GPT_MAP,gptTrackX,terminusBlock,terminusFar,GPT_GO,GPT_PADDLES,_gm,_gq,_gp,_gs,gptNear,
+  GPT_SIDE,updateGptGates,_gb,gptGateBoxes,nearGptGates,nearRailCounter,gptIndoor};

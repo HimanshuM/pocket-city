@@ -1,4 +1,5 @@
 /* ---------- the world plan: islands in a sea that wraps round (docs/world-plan.md) ---------- */
+import {HIGHWAYS,HW_NOGO,mtnNoRoad,roadOpen} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The world is a grid of islands with sea all round each. It wraps both ways: WORLD_CW x WORLD_CH blocks, then it
 // repeats. The seams (WRAP_X0, WRAP_Z0) run through the middle of a sea, so nothing is ever near them.
 // An island is a union of rectangles of blocks (land) minus some others (cut, for bays): [cx0, cz0, cx1, cz1],
@@ -134,3 +135,6 @@ function setupRoads(){
   for(const H of HIGHWAYS)for(const z of H.exits){const n=H.nodes.find(q=>q[1]===z),r=CITIES.flatMap(C=>C.town?C.rects:[]).find(r=>r[1]<=z-1&&r[3]>=z&&r[2]<n[0]);
     for(let x=r?r[2]+1:n[0]-1;x<n[0]+1;x++){const d=[[x,z],[1,0]];if(countryRoad(...d))R.add(roadKey(...d));}}  // (from the town's edge to the junction east of the bridge)
   ROADS=R;}
+export {WORLD_CW,WORLD_CH,WRAP_X0,WRAP_Z0,wrapCX,wrapCZ,ISLANDS,inRect,islandAt,_landCache,isLand,_coastCache,coastAt,
+  roadLand,landAround,CITIES,cityAt,COUNTRY_EVERY,COUNTRY_Z0,_countryCache,isCountry,countryRoad,countryOpen,ROADS,
+  roadKey,setupRoads};

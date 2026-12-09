@@ -1,4 +1,8 @@
 /* ---------- contact darkening: shade where light can't easily reach ---------- */
+import * as THREE from 'three';
+import {CH} from './util.js';
+import {facadeMat,groundMat,propMat} from './textures.js';
+import {chunks} from './world.js';
 // Real light comes from the whole sky, so the ground right next to a wall, a hedge or a tree trunk gets less of it,
 // and so does the bottom of a wall. Two cheap tricks fake that ("ambient occlusion"):
 // - every block records the footprints of the boxes and trunks it builds standing on the ground (GB.ao: box and cyl
@@ -59,3 +63,4 @@ void main() {`).replace('#include <aomap_fragment>',
   const key=mat.customProgramCacheKey;mat.customProgramCacheKey=()=>key.call(mat)+'+ao';
   mat.needsUpdate=true;}
 addContact(groundMat,0.8,0);addContact(propMat,0.8,0.4);addContact(facadeMat,0,0.45);
+export {AO_N,AO_S,AO_R,aoData,aoF,aoT,aoS,aoTex,AO_U,AO,aoRect,aoBlur,updateAoMap,addContact};

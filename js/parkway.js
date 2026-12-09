@@ -1,4 +1,10 @@
 /* ---------- parkways: one long winding road through a patch of several blocks ---------- */
+import {BRICK_COLS,B_PAL,CAR_COLS,CH,COAST_CZ,GREENS,HALF,HOUSE_PAL,LOT,ROOF_PAL,clamp,hash2,pick,rng,shade} from './util.js';
+import {cityAt,countryOpen,isCountry,landAround,roadKey} from './worldplan.js';
+import {CUSTOM,SHOP_COLS,door,shopAwning,shopSign,solid,tree} from './world.js';
+import {LANE_W,drawLane,laneCurve,laneDist} from './lanes.js';
+import {ELOT,GC_CLOSED,ML_CLOSED,airportAt,blvdCover,blvdSide,castleNode,castleTouch,chimney,estateAt,gptAt,makeCar,
+  mlBlock,pickCarType,placeCar} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Here and there, a rectangle of 2-3 x 2-3 blocks has no grid streets inside it. Instead one winding road snakes
 // all the way through, from a street on one side to the street on the opposite side, with houses, small shops,
 // trees and lamps along it. The streets around the area stay normal. Traffic never turns into the removed streets
@@ -105,3 +111,4 @@ function parkwayBlock(k,cx,cz,reg){
   for(let n=0;n<26;n++){const x=x0+3+r()*(x1-x0-6),z=z0+3+r()*(z1-z0-6);if(fits(x,z,2.6,2.6,2)){tree(k,x,z,0.8+r()*0.5);placed.push([x,z,2.6,2.6]);}}
   k.type='parkway';k.cover=[x0,x1,z0,z1];
 }
+export {PW_CELL,_pwCache,parkwayRegion,parkwayAt,roadOpen,_pwCover,pwCover,_pwRoad,parkwayRoad,parkwayBlock};

@@ -1,4 +1,13 @@
 /* ---------- settings: tune the detail so the game runs smoothly ---------- */
+import {$,OPT,PRESETS,R,SETTINGS_KEY,setR} from './util.js';
+import {renderer,sun,sunNear} from './renderer.js';
+import {facadeMat,groundMat,propMat} from './textures.js';
+import {disposeCar,traffic} from './cars.js';
+import {addPed,crowdMat,peds} from './people.js';
+import {BUSES} from './bus.js';
+import {keys,playing} from './input.js';
+import {setSkyKey,skyKey} from './skyline.js';
+import {toast} from './save.js';
 // O (or the Settings button on the help card) opens the screen; G steps through the presets. Changes apply at once,
 // with the game still running behind the screen, so you can watch the FPS counter while you try them. OPT (the
 // values in use) and PRESETS live in js/util.js; everything is saved in localStorage.
@@ -34,7 +43,7 @@ function applyRender(){
 }
 // the world: draw distance (the streaming fills in or drops blocks by itself), how many cars and people
 function applyWorld(){
-  R=OPT.dist;skyKey='';  // (rebuild the skyline for the new distance)
+  setR(OPT.dist);setSkyKey('');  // (rebuild the skyline for the new distance)
   while(traffic.length-BUSES.length>OPT.traffic){const i=traffic.findLastIndex(c=>!c.bus);disposeCar(traffic[i]);traffic.splice(i,1);}  // (buses stay)
   while(peds.length>OPT.crowd)peds.pop();while(peds.length<OPT.crowd)addPed();
 }
@@ -71,3 +80,5 @@ function tickFps(rawDt){
     if(_slowT>=12&&OPT.preset!=='low'){_slowTold=true;toast('Running slowly? Press O for settings (or G for a lower preset)');}}
 }
 applyRender();
+export {SET_ROWS,PRESET_NAMES,matchPreset,saveSettings,_shadowSize,applyRender,applyWorld,setOpt,setPreset,cyclePreset,
+  drawSettings,showSettings,_fpsN,_fpsT,fpsNow,_slowT,_slowTold,tickFps};

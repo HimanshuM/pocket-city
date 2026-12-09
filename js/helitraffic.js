@@ -1,4 +1,16 @@
 /* ---------- helicopters flying round by themselves ---------- */
+import * as THREE from 'three';
+import {CH,COAST_Z,R0,clamp,pick,wrapA} from './util.js';
+import {scene} from './renderer.js';
+import {groundY} from './world.js';
+import {PIER_CX} from './pier.js';
+import {gatherBoxes} from './collision.js';
+import {terH} from './terrain.js';
+import {FIRES} from './damage.js';
+import {CRASHES} from './reactions.js';
+import {night} from './daynight.js';
+import {HELIPORT,HELI_MAXV,heliPose,heliSpin,makeHeli} from './helicopter.js';
+import {focus} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A police helicopter and a news helicopter (HT_LIST, the model from js/helicopter.js, H.ai) are always about,
 // somewhere within HT_KEEP of you (one that strays further is moved back out of sight, HT_FAR from you). Each has a
 // job (H.job):
@@ -59,3 +71,5 @@ function htFly(H,tx,tz,y,dt){const dx=tx-H.x,dz=tz-H.z,d=Math.hypot(dx,dz)||1,wa
   H.pitch+=(clamp(-lf/HELI_MAXV*0.22-af*0.01,-0.35,0.25)-H.pitch)*(1-Math.exp(-dt*2));
   H.roll+=(clamp(-turn/Math.max(dt,1e-3)*0.45,-0.35,0.35)-H.roll)*(1-Math.exp(-dt*2));
   heliSpin(H,true,dt);heliPose(H);}
+export {HT_LIST,HT_KEEP,HT_FAR,HT_MINY,HELI_SPOTS,HT_SIGHTS,HT_BEAM,HT,htInit,htSafeY,htJob,updateHeliTraffic,_htD,
+  _htV,htFly};

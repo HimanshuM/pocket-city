@@ -1,4 +1,21 @@
 /* ---------- buses ---------- */
+import * as THREE from 'three';
+import {CH,R0,clamp,lerp,rng} from './util.js';
+import {isLand,roadLand} from './worldplan.js';
+import {junctionName} from './streets.js';
+import {camera,scene} from './renderer.js';
+import {GB} from './geometry.js';
+import {chunks,groundY,solid} from './world.js';
+import {TERM_X} from './cruise.js';
+import {parkwayAt,roadOpen} from './parkway.js';
+import {RIV_BLOCKS} from './river.js';
+import {castleTouch} from './castle.js';
+import {ML_BUILT,ML_ST,mlMid} from './mainline.js';
+import {gptAt} from './terminus.js';
+import {mlRail} from './mltrack.js';
+import {BUMP,CAR_TYPES,GLASS,carBumper,carLights,chooseNext,freeCars,legLen,makeCar,tPose,traffic,turnGeom} from './cars.js';
+import {pathAt,peds} from './people.js';
+import {cam,carThud,fadeSwap,focus,glassMat,interArrived,interHold,interPace,player,seat,seatedPerson,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Bus lines run fixed loops on the street grid (BUS_LINES: the corners of each loop). A bus is a traffic car of
 // type 'bus' with c.bus set: the traffic code drives it (lanes, lights, queues, giving way), but at junctions it
 // follows its line (chooseNext), it's never recycled, and busDrive makes it pull in at each stop, wait while people
@@ -339,3 +356,9 @@ function updateBusSigns(){
       const row=stopSignRow(st),[ox,oz]=st.out,a=Math.atan2(ox,oz);
       for(const s of [1,-1]){_bse.set(0,s>0?a:a+Math.PI,0);_bsq.setFromEuler(_bse);_bsp.set(sx+ox*0.035*s,2.9,sz+oz*0.035*s);_bss.set(3.7,0.4625,1);put(_bsm.compose(_bsp,_bsq,_bss),row);}}}
   m.count=n;m.instanceMatrix.needsUpdate=true;BSB.row.needsUpdate=true;}
+export {BUS_LINES,BUS_STOP_S,BUS_DWELL,BUS_V,BUS_STOPS,BUS_STOPS_BY_KEY,BUSES,STOP_NAMES,STOP_LANDMARKS,busStop,
+  setupBusLines,busHeadsign,busStopNear,busNextStop,drawBusStops,initBuses,busChooseNext,smooth01,busDrive,busArrive,
+  busPedStep,busStandsAt,busDoor,maybeWaitForBus,boardableBus,busInsideGeo,BUS_SEAT,boardBus,leaveBus,busExit,_bv,_bt,
+  busStep,busCamera,toggleBusView,busFast,takeBus,_busLineT,keepLinesRunning,_drivenStopT,updateDrivenBus,busLights,
+  BSB,_bsm,_bsq,_bse,_bsp,_bss,bsMat,BUS_SIGNS,bsInit,bsRow,bsHex,bsText,bsChip,busVia,busSignRow,stopSignRow,
+  updateBusSigns};

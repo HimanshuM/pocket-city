@@ -1,3 +1,11 @@
+import * as THREE from 'three';
+import {SKINS,clamp,lerp} from './util.js';
+import {scene} from './renderer.js';
+import {propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {CAR_TYPES,CHROME,GLASS,HEAD,TAIL,TRIM,carGeo} from './cars.js';
+import {FA,PP,SH,TH,UA,ppArm,ppHead,ppLeg,ppTorso,setPose,standPose} from './people.js';
+import {carThud,player,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* ---------- two-wheelers ----------
    Scooters, motorbikes and cruisers are CAR_TYPES with bike set, so traffic, parking, getting on, driving, collisions
    and saving all work as for cars. What's different: two wheels in the middle (wx 0; ww how wide the tyres are,
@@ -118,3 +126,6 @@ function bikeWheelie(c,dt,inp,th,onGround){
 function bikeWheelieRig(c){const a=c.wh||0,wz=c.T.wz;c.rig.rotation.x+=a;c.rig.position.y+=wz*Math.sin(a);c.rig.position.z=wz*(1-Math.cos(a));}
 // where the front wheel's hub is in a wheelie (y, z in the bike's frame)
 function wheelieFront(T,a){return [T.wr*Math.cos(a)+2*T.wz*Math.sin(a),T.wz+T.wr*Math.sin(a)-2*T.wz*Math.cos(a)];}
+export {BIKE_MIX,BIKE_SHARE,BIKE_STAND,BIKE_LEAN,bikeLean,RIDER_TOPS,RIDER_LEGS,ik2,riderPose,riderAt,ppHelmet,
+  bikeRider,_helmet,rideOn,rideOff,_helmGeo,HELM,HELM_MAX,_hm,helmGeo,helmMid,helmSeat,helmOn,helmPut,helmDone,WH_V,
+  WH_BAL,WH_MAX,WH_BEST,bikeWheelie,bikeWheelieRig,wheelieFront};

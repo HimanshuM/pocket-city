@@ -1,4 +1,11 @@
 /* ---------- countryside: the land between the cities ---------- */
+import {CAR_COLS,GREENS,HOUSE_PAL,LOT,ROOF_PAL,SLATE_COLS,pick,shade} from './util.js';
+import {swayed} from './geometry.js';
+import {SHOP_COLS,bench,door,fence,lamp,posRand,raised,shopAwning,shopSign,solid,tree} from './world.js';
+import {SEA_Y} from './coast.js';
+import {pwCover} from './parkway.js';
+import {HW_BLOCKS,ML_FW,MPR,RIVER_BED,RIV_BLOCKS,chimney,drawRiver,hills,hwEdge,makeCar,mlDist,mlRail,mprIn,mprMeadow,
+  mrKey,oBox,onRiverBridge,placeCar,railMeadow,riverAt,riverGround,terBlock} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Outside the cities (CITIES in js/worldplan.js) an island is countryside: fields, woods, meadows and farms. A country
 // road runs only every COUNTRY_EVERY blocks each way (countryOpen) and round the coast, so most blocks are grass right
 // over the streets that aren't there (pwCover; makeChunk lays it). No pavements, street lamps or traffic lights, and
@@ -143,3 +150,5 @@ function villageGreen(k){
   for(const [x,z] of [[-26,-14],[26,-14],[-26,13],[26,13],[-6,-13],[6,13]])tree(k,x,z,1+r()*0.3);
   for(const [x,z] of [[-3,-12],[3,12],[-28,1],[28,-1]])lamp(k,x,z);
 }
+export {CROPS,HEDGE,countryBlock,hedge,fields,roadHedges,woods,farm,meadow,roadside,riverside,willow,willow0,poplar,
+  poplar0,villageGreen};

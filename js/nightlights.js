@@ -1,4 +1,20 @@
 /* ---------- night lights: light pools from street lamps and headlights, and glowing halos ---------- */
+import * as THREE from 'three';
+import {OPT,clamp} from './util.js';
+import {REFL,REFL_GLSL,_bs,camera,renderer,scene} from './renderer.js';
+import {carMat,facadeMat,groundMat,propMat} from './textures.js';
+import {chunks} from './world.js';
+import {STRUCTS} from './pier.js';
+import {rideLights} from './trains.js';
+import {traffic} from './cars.js';
+import {SIG_COL,SIG_Y,sigLampState} from './signals.js';
+import {crowdMat} from './people.js';
+import {busLights} from './bus.js';
+import {terMat} from './terrain.js';
+import {player} from './player.js';
+import {FIRES,fireI,lampOk} from './damage.js';
+import {night} from './daynight.js';
+import {HELI_SPOTS,planeHalos,wet} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Real three.js lights are expensive, and adding or removing them makes the game stutter. Instead, the city's
 // materials get a small shader addition that adds light from a fixed list of "fake lights" (NL slots). Each frame
 // the slots are filled with the street lamps and traffic headlights nearest to where you're looking. Lamps shine
@@ -195,3 +211,5 @@ const c=player.car,s=Math.sin(c.h),co=Math.cos(c.h),q=c.obj.position,hk=lampOk(c
   const hb=renderer.getDrawingBufferSize(_bs).y;haloMat.uniforms.scale.value=hb/(2*Math.tan(camera.fov*Math.PI/360));
   haloMat.uniforms.fogNear.value=scene.fog.near;haloMat.uniforms.fogFar.value=scene.fog.far;
 }
+export {FIRE_COL,NL,NL_CARS,NG,NL_SNAP,nlU,glU,addNightLights,HMAX,hPos,hCol,hSize,haloGeo,haloMat,halos,LAMP_COL,
+  HEAD_COL,_cand,_gl,_nf,updateNightLights};

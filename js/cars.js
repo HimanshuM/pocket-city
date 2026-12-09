@@ -1,4 +1,22 @@
 /* ---------- cars ---------- */
+import * as THREE from 'three';
+import {CAR_COLS,CH,OPT,R,R0,clamp,pick,shade,wrapA} from './util.js';
+import {countryRoad,roadKey,roadLand} from './worldplan.js';
+import {camera,scene} from './renderer.js';
+import {carLightMat,carMat,propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {chunks,groundY} from './world.js';
+import {roadOpen} from './parkway.js';
+import {estateAt,luxCar} from './estate.js';
+import {HW_ALL,HW_LANE2,HW_LANES,HW_T,HW_TOP,linkAt,linkPt,linkW} from './highway.js';
+import {trXingStop} from './trains.js';
+import {MT_ST} from './metro.js';
+import {obbDist} from './collision.js';
+import {AMBER,CAR_FADE,CSHADOW_SEE,LR,carFadeMat,carGlassMat,carGrille,carParts,carShadowAdd,carShadowDone,lampRole,
+  lampUnit,sideSeam,updateCarLamps,wheelModel,wheelModelLo} from './carparts.js';
+import {BIKE_MIX,BIKE_SHARE,BIKE_STAND,BUSES,DAMAGED,TAXI_COL,bikeLean,bikeRider,busChooseNext,busDrive,carHorn,dmgGeo,
+  dmgRepair,hasSignals,helmDone,helmOn,helmPut,lookScenes,lookSlow,peds,player,signalAt,taxiChooseNext,taxiCityAt,
+  taxiDrive,updateKnocked,wheelieFront} from './index.js';  // (files loaded later: index.js runs every module in order)
 const traffic=[],freeCars=[];  // (how many traffic cars: OPT.traffic, the 'Traffic' setting)
 /* car types. Models face -z, y is the bottom of each box. hw/hl = half width/length (collisions), wr = wheel
    radius, wx/wz = wheel positions, top = top speed in m/s (x 3.6 = km/h), accel/steer/grip = handling,
@@ -516,3 +534,9 @@ function updateTraffic(dt,F){
   }
   for(let i=freeCars.length-1;i>=0;i--){const c=freeCars[i];if(Math.hypot(c.obj.position.x-F.x,c.obj.position.z-F.z)>460){disposeCar(c);freeCars.splice(i,1);}}
 }
+export {traffic,freeCars,GLASS,BUMP,HEAD,TAIL,CHROME,TRIM,carLights,carBody,carShell,v3,facet,carBar,bodySec,bodyW,
+  carGlass,carLamps,carBumper,carDetails,CAR_TYPES,CAR_MIX,pickCarType,carGloss,CAR_GEO,carGeo,bakeCar,sceneryCarType,
+  makeCar,WHEEL_R,WMAX,WHEEL_NEAR,CAR_NEAR,CAR_IN,wheels,wheelsLo,_wm,_wq,_we,_wp,_ws,_ms,_up,MARKS,tyreMarks,markNext,
+  layTyreMarks,updateWheels,carLod,placeCar,disposeCar,detach,tPose,_tp,legLen,turnGeom,chooseNext,tStartTurn,roadPt,
+  bzPt,pathAhead,spawnTraffic,spawnOnHighway,oncomingClear,_hlc,hwLaneClear,_near,_ppl,_cross,_pa,youAreQueued,
+  firstHit,updateTraffic};

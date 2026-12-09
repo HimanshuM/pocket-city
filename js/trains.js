@@ -1,4 +1,17 @@
 /* ---------- intercity trains on the main lines (docs/railway-plan.md, step 4) ---------- */
+import * as THREE from 'three';
+import {CH,ROADW,clamp,lerp,rng} from './util.js';
+import {cityAt,roadKey} from './worldplan.js';
+import {camera,scene} from './renderer.js';
+import {glowMat,propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {groundY} from './world.js';
+import {clockStr,sailNow} from './cruise.js';
+import {ML,ML_BUILT,ML_ST,mlLinkBuilt} from './mainline.js';
+import {GPT_APZ,GPT_BED,GPT_HALL,GPT_ISL,GPT_MAP,GPT_PS,GPT_TR,GPT_X,GPT_Y,gptAt,gptTrackX} from './terminus.js';
+import {ML_G,ML_HALL,ML_P1,ML_P2,ML_PH,ML_PL,ML_RT,ML_RX,ML_XING,mlPOff} from './mltrack.js';
+import {cam,carThud,fadeSwap,glassMat,mtExit,mtMode,mtRideCamera,mtRideLights,mtRideStep,player,railShell,seatedPerson,
+  toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Each service (TR_LINES) runs from a platform at Grand Pocket Terminus to the end of what's built of its line and
 // back (or round a loop), stopping at every station, a train every `head` s. Where a train is comes only from the clock (trClock: the
 // game's seconds, = game minutes, counting on past midnight), so they keep time when you hold T or sleep. A trip is a leg: one line of
@@ -525,3 +538,12 @@ function updatePlatformBoards(now,wall){const cx=camera.position.x,cz=camera.pos
       fit((n.x?'Express, calling at ':'Calling at ')+n.via.join(', '),17,11,106,'#e8dcc0');}
     if(d[1])fit('Then '+clockStr(d[1].td===null?d[1].ta:d[1].td)+' '+pfWhat(d[1]),15,11,138,'#9a8f78');
     B.tex.needsUpdate=true;}}
+export {TR_CARS,TR_CAR,TR_GAP,TR_LEN,TR_DWELL,TR_STOP,TR_ACC,TR_BRK,TR_V,TR_FAST,TR_SLOW,TR_XV,TR_DT,TR_WARN,TR_LINES,
+  TR_TURNS,TRAINS,trainCarGeo,TR_LV,TR_GEO,trGeo,makeTrainModel,trLeg,trLimit,TR_EXP,trLimitX,trSim,trIdx,trAt,trFront,
+  trTimeAt,trLegXings,trLegPath,TR_TURN,TR_PAD,TR_HIST,TR_TIMES,setupTrains,trSvAt,trStagger,_ta,_tb,trainState,trY,
+  TRC,TRL,trClock,updateTrains,trainPush,XB_N,XL_N,XB_MESH,XL_MESH,_xo,_xax,_xlast,updateXings,trXingStop,TR_WINS,
+  TR_ROWS,trainInsideGeo,TR_IN,ride,_rv,_rt,TR_CHANGE,TR_DIST,trDist,trRoute,trTicketOk,boardableTrain,trainBoardHint,
+  boardTrain,leaveTrain,trainExit,rideStep,rideCamera,toggleTrainView,trainMode,rideLights,TR_BOARDS,trBoard,
+  setupTrainBoards,trPlatOf,trName,trCalls,trDepartures,trArrivals,updateTrainBoards,TRB,trBoardInit,trRow,trLabel,
+  _trm,trRouteBoards,trRouteBoardsDone,PF_BOARDS,PF_U,PF_Y,pfBoardGeo,setupPlatformBoards,pfKey,pfWhat,
+  updatePlatformBoards};

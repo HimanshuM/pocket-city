@@ -1,4 +1,31 @@
 /* ---------- HUD and minimap ---------- */
+import {$,CH,COAST_Z,HALF,LOT,ROADW,coarse} from './util.js';
+import {cityAt,islandAt} from './worldplan.js';
+import {SHOP_COLS,chunks} from './world.js';
+import {HOME} from './landmarks.js';
+import {CAROUSEL,PIER_FAIR,PIER_NECK,PIER_X,WHEEL,nearPier,nearWheelGate} from './pier.js';
+import {BERTH_V,TERMS,TERM_U,boardableShip,clockStr,nearGangway,nearTicketDesk,nextSailing,sailNow,validTicket} from './cruise.js';
+import {LANE_W} from './lanes.js';
+import {railTicketText} from './mainline.js';
+import {nearGptGates,nearRailCounter} from './terminus.js';
+import {nearStationTickets} from './mltrack.js';
+import {boardableTrain,trainBoardHint,trainMode} from './trains.js';
+import {boardableMetro,mtBoardHint} from './metro.js';
+import {nearCars,obbDist} from './collision.js';
+import {CAR_TYPES,freeCars,traffic} from './cars.js';
+import {peds} from './people.js';
+import {nearPitchGate} from './parklife.js';
+import {BUSES,BUS_STOPS,boardableBus} from './bus.js';
+import {TAXI,boardableTaxi,taxiMode,taxiWaitText} from './taxi.js';
+import {busTicketText,interBoardHint,nearDepotCounter,nearParkedBus,onCoach} from './intercity.js';
+import {airportAt} from './airport.js';
+import {cam,player} from './player.js';
+import {npcBusy} from './carboard.js';
+import {engineText} from './damage.js';
+import {dayT} from './daynight.js';
+import {keys,playing,runBtn} from './input.js';
+import {boardablePlane,checkInHint,cityName,curInt,flightMode,flightName,flightTicket,focus,heliMode,nearBed,
+  nearCheckIn,nearDoor,nearExit,nearHeli,nearLift,nearSeat,oth,planesOnMap,v2Island,v2OnMini,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const map=$('map'),mg=map.getContext('2d');
 const MAP_COLS={boulevard:'#d8cdb8',estate:'#c9dfae',causeway:'#9cc27a',country:'#9cc27a',hills:'#93b86f',oldtown:'#e3c29b',park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',terminus:'#b9b1a2',airport:'#86b86a',railland:'#8fbf72',riverside:'#cfc6b4',castle:'#93c47a',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
@@ -108,3 +135,4 @@ function updateHud(){
   const hint=$('hint');hint.style.display=near&&playing()?'block':'none';hint.textContent=text;
   runBtn.textContent=player.car?'Brake':'Run';$('btnTaxi').textContent=onCoach()?'Skip':'Taxi';
 }
+export {map,mg,MAP_COLS,SEA_COL,SHOP_CSS,sizeMap,drawMap,updateHud};

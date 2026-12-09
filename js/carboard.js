@@ -1,3 +1,15 @@
+import * as THREE from 'three';
+import {HAIRS,R0,SKINS,clamp,lerp,wrapA} from './util.js';
+import {camera,scene} from './renderer.js';
+import {chunks,groundY} from './world.js';
+import {gatherBoxes} from './collision.js';
+import {DRV_S,carDriveOff,carDriveOn,drvPose} from './carparts.js';
+import {carGeo,detach,freeCars,traffic} from './cars.js';
+import {animPerson,peds,setPose,standPose} from './people.js';
+import {BIKE_STAND,RIDER_LEGS,RIDER_TOPS,_helmet,helmMid,helmSeat,rideOff,rideOn,riderAt,riderPose} from './bikes.js';
+import {cam,player} from './player.js';
+import {DOOR_A,bikeThrowPlayer,carPt,carThud,crashEvent,crashRecover,crashSetVel,crashVel,doorFor,doorHandle,fwRejoin,
+  fwStart,laneFit,onLoop,pedBorrow,playing,riderFall,setDoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* ---------- getting into and out of cars, onto and off bikes (you, and other people) ----------
    A boarding b = {c, m (the model: yours, or a pedestrian's), g (what's moved, on the car's rig: your model itself, or a
    stand-in Object3D whose world transform is copied onto the pedestrian each frame), S (the seat: boardSeat), side (-1
@@ -245,3 +257,6 @@ function bikeFoot(c,dt,th){const want=Math.abs(c.v)<FOOT_V&&th<=0?1:0;c.foot=(c.
   const w=c.foot,P=riderPose(c.T),L=player.man.legL;
   if(w<0.002){if(L.rotation.z){L.rotation.x=P.leg;L.low.rotation.x=P.knee;L.rotation.z=0;}return;}
   L.rotation.x=lerp(P.leg,0.15,w);L.low.rotation.x=lerp(P.knee,-0.1,w);L.rotation.z=-0.32*w;}
+export {BOARD_WALK,BOARD_RUN,BAIL_V,FOOT_V,BOARD_T,_bdV,bdS,STAND_L,npcBusy,canBoard,boardSeat,limbs,bikeDown,
+  boardMake,boardFrom,boardIn,boardOut,boardStep,boardPose,seated,boardPhase,doorAt,doorSnd,phaseIn,bStep,jackPuppet,
+  jackThrow,boardDone,NPCB,npcBoard,npcSync,helmWorn,updateNpcBoards,departT,updateDepartures,bailOut,bikeFoot};

@@ -1,4 +1,10 @@
 /* ---------- sound: engine, tyre screech and crashes, all made in the browser (no audio files) ---------- */
+import * as THREE from 'three';
+import {R0,clamp} from './util.js';
+import {camera} from './renderer.js';
+import {player} from './player.js';
+import {playing} from './input.js';
+import {rain} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Browsers only allow sound after the player clicks or presses a key, so initAudio() runs on the first input.
 let actx=null,master=null,eng=null,screech=null,rainSnd=null,noiseBuf=null,lastThud=0,muted=false;
 try{muted=localStorage.getItem('pocketCity.muted')==='1';}catch(e){}
@@ -129,3 +135,5 @@ function updateHorn(on){
   if(on&&!myHorn)myHorn=hornVoice(player.car.T.pitch);
   if(myHorn){myHorn.g.gain.setTargetAtTime(on?0.11:0,t,0.012);if(!on){const h=myHorn;myHorn=null;h.os.forEach(o=>o.stop(t+0.1));}}
 }
+export {actx,master,eng,screech,rainSnd,noiseBuf,lastThud,muted,initAudio,setMuted,GEARS,updateAudio,carThud,fireSnd,
+  fireSound,glassBreak,thunder,indTick,hornWave,myHorn,hornOn,hornVoice,_hr,carHorn,updateHorn};
