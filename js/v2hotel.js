@@ -72,6 +72,12 @@ const hotelClear=(x,z)=>{const [u,v]=htL(x,z);return Math.abs(u)>W2+10||v<-D2-HT
 // indoors (no rain): under its roof
 const hotelIndoor=(x,z)=>{const [u,v]=htL(x,z);return Math.abs(u)<W2&&v>-D2-(Math.abs(u)<LIFT.u?2.9:0)&&v<D2&&player.y<yf(HT_TOP)-0.5;};
 const hotelFloorOf=y=>clamp(Math.round((y-yf(0))/HT_H),0,HT_TOP);
+// the ceiling over (x, z) for someone whose feet are at y (the camera stays under it), or null: the underside of
+// the lowest floor, landing or flight above their head; in the stairwell's hole at most a little over the floor above
+function hotelCeil(x,z,y){const dx=x-HOTEL.x,dz=z-HOTEL.z;if(dx*dx+dz*dz>3600)return null;const [u,v]=htL(x,z);
+  if(Math.abs(u)>W2+0.5||v<-D2-3||v>D2+0.5||y>yf(HT_TOP)-0.5)return null;
+  const head=y+1.7,fl=clamp(Math.floor((y-yf(0)+0.3)/HT_H),0,HT_TOP-1);let c=Math.max(head+1,yf(fl+1)-0.35);
+  for(const s of HT_SURF){const h=surfY(s,u,v);if(h!==null&&h-0.35>head&&h-0.35<c)c=h-0.35;}return c;}
 
 /* building it */
 const HCOL=0xf3ead8,HACC=0xe8826a,HWOOD=0x8a6440,HCARPET=0x4f6680,HDARK=0x3e444c;
@@ -155,7 +161,7 @@ function hotelBuild(){
         g.box(uc,y,v-s*0.02,0.95,2.15,0.06,HWOOD);G.box(uc+0.75,y+1.5,v-s*0.06,0.22,0.14,0.02,0xfff4dc);}}
     for(let u=-16;u<=16;u+=4){G.box(u,y+hh-0.04,0,0.6,0.04,0.6,0xfff4e0);}lamp(-8,y+hh-0.2,0,7,0.3,f);lamp(8,y+hh-0.2,0,7,0.3,f);
     // the lift lobby on the sea side: open to the corridor, a number on the wall
-    flat(g,-2,-D2+0.2,2,-cw,y+0.012,0xe6dccb);for(const s of [-1,1]){face(g,[s*2,-D2],[s*2,-cw],y,y+hh,[-s,0],0xece4d4);}
+    flat(g,-2,-D2+0.2,2,-cw,y+0.012,0xe6dccb);for(const s of [-1,1]){face(g,[s*2,-D2],[s*2,-cw],y,y+hh,[-s,0],0xece4d4);sol(s*2-0.07,-D2,s*2+0.07,-cw,y+HT_H,y-0.1);}
     signText(G,String(f),1.4,y+1.7,-D2+0.35,0.12,0xfff4dc,'+z');
     // the sea-side rooms behind the glass
     for(let k=0;k<9;k++){if(k===4)continue;const u0=-W2+SLOT*k,u1=u0+SLOT,uc=(u0+u1)/2,rc=pick([0xe9e4d8,0xdfe7e4,0xeee3d3],r);
@@ -266,5 +272,5 @@ function hotelOnMini(mg){mg.fillStyle='#d8cfbe';mg.beginPath();hotelPoly(-W2-6,-
 function hotelOnMap(g,ox,oz){g.fillStyle='#e8826a';g.beginPath();hotelPoly(-W2,-D2,W2,D2).forEach(([x,z],i)=>g[i?'lineTo':'moveTo'](bmX(x+ox),bmZ(z+oz)));g.fill();
   if(BM.s>0.4)bmLabel(g,'Sunset Cay Hotel',bmX(HOTEL.x+ox),bmZ(HOTEL.z+oz)-14,12,'700','rgba(20,23,31,.75)');}
 export {HT_W,HT_D,HT_H,HT_FC,HT_TER,HT_BUILD,HT_TOP,HOTEL,yf,htW,htL,htHead,W2,D2,SLOT,ST,LIFT,HT_SURF,surfY,inCab,hotelFloor,
-  hotelLevel,hotelClear,hotelIndoor,hotelFloorOf,HCOL,HACC,HWOOD,HCARPET,HDARK,hotelBuild,liftPose,liftGo,playerInCab,
+  hotelLevel,hotelClear,hotelIndoor,hotelFloorOf,hotelCeil,HCOL,HACC,HWOOD,HCARPET,HDARK,hotelBuild,liftPose,liftGo,playerInCab,
   liftStep,liftHint,FLOOR_NAMES,liftUse,showLift,updateHotel,hotelPoly,hotelOnMini,hotelOnMap};

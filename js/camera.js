@@ -10,7 +10,7 @@ import {busCamera} from './bus.js';
 import {terH} from './terrain.js';
 import {MR_TH,mtnInTunnel} from './mountains.js';
 import {cam,player} from './player.js';
-import {heliCamera,intCeil,planeCamera,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {heliCamera,intCeil,planeCamera,v2Ceil,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 const camDir=new THREE.Vector3(),_camTgt=new THREE.Vector3();
 function look(mx,my){cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4,1.25);cam.lastLook=performance.now();}
 function updateCamera(dt,F,now){
@@ -42,9 +42,10 @@ function updateCamera(dt,F,now){
   const tx=F.x+camDir.x*d,tyy=ty+camDir.y*d-0.8*ku,tz=F.z+camDir.z*d;
   // indoors, when a wall gets in the way the camera jumps in at once, so it never glides through a wall corner
   const camTun=!player.inside&&mtnInTunnel(F.x,F.z)&&F.y<terH(F.x,F.z)-4;  // down in a railway tunnel (js/mountains.js): under its roof
-  const k=player.inside&&d<camera.position.distanceTo(_camTgt.set(F.x,ty,F.z))-0.05?1:1-Math.exp(-dt*12);
+  const k=(player.inside||shop)&&d<camera.position.distanceTo(_camTgt.set(F.x,ty,F.z))-0.05?1:1-Math.exp(-dt*12);
   camera.position.set(lerp(camera.position.x,tx,k),Math.max(0.6,lerp(camera.position.y,tyy,k),camTun?0:terH(camera.position.x,camera.position.z)+1.3),lerp(camera.position.z,tz,k));
   if(player.inside)camera.position.y=Math.min(camera.position.y,intCeil(ins,camera.position.x,camera.position.z,F.y)-0.35);
+  else if(!c){const cy=v2Ceil(camera.position.x,camera.position.z,F.y);if(cy!==null)camera.position.y=Math.min(camera.position.y,cy-0.3);}  // (a shop or the hotel on Sunset Cay)
   if(camTun)camera.position.y=Math.min(camera.position.y,MR_TH-0.8);  // stay under the ceiling of your floor
   if(cam.shake>0){camera.position.x+=(R0()-0.5)*cam.shake*0.5;camera.position.y+=(R0()-0.5)*cam.shake*0.5;cam.shake=Math.max(0,cam.shake-dt*2.5);}
   if(up>0){const hx=F.x-camera.position.x,hz=F.z-camera.position.z,hl=Math.hypot(hx,hz)||1,cu=Math.cos(up)*10/hl;
