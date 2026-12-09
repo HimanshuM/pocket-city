@@ -106,8 +106,11 @@ function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;g.beginPath();V2_SEG.forEach((
   bmLabel(g,V2_ISLAND.name,bmX(14800+ox),bmZ(-2000+oz),16,'800','rgba(20,23,31,.6)');}
 // the minimap: the island's land over its tiles' sea
 function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();rdOnMini(mg);}  // (and its roads: js/v2roads.js)
+// where the game starts while World v2 is being built (js/main.js): on foot at the car hire lot by Sunset Cay's
+// jetty, your car in a free bay beside you (the lot's own hire cars take every other bay from its west end)
+const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
 // the HUD badge's name for the island (islandAt doesn't know it)
 const V2_ISLAND={id:'v2',name:'Sunset Cay'};
 const v2Island=(cx,cz)=>v2Tile(cx,cz)?V2_ISLAND:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
 export {V2_CP,V2_SEG,V2_BOX,v2Tile,v2Wrap,v2Inside,V2_NEAR,_v2Near,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,
-  v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn};
+  v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,V2_START};
