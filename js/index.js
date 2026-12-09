@@ -74,5 +74,6 @@ export * from './save.js';
 export * from './seats.js';
 export * from './settings.js';
 export * from './v2.js';
+export * from './ferry.js';
 export * from './main.js';
 import './globals.js';

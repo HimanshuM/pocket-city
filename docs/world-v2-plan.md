@@ -89,8 +89,8 @@ the cay's network, and traffic drives across. Ferries and planes can call there 
 1. **Finish the basics:** the island visible from afar (the distant skyline and far hills), a limit on walking out
    to sea, better sand colours, no tile lines on the minimap.
 2. **Road network, drawn and drivable:** the network as data, road and junction surfaces, markings, lamps, the
-   maps, and driving on it. A link from Pocket Island's east coast, joined to a grid street (the cay is 4.5 km out:
-   a long bridge, a causeway, or a ferry; to decide).
+   maps, and driving on it. (The cay is reached by the ferry from East Point; cars on the cay
+   come from somewhere on the island until a car ferry is added.)
 3. **Traffic on the network:** cars choosing routes through any junction, giving way, traffic lights and
    roundabouts, lane changes; traffic crossing the causeway in both directions.
 4. **Plots and buildings:** blocks of any shape between the roads, houses, shops and towers along curved streets.
@@ -114,4 +114,4 @@ Before each step, the details are agreed with the owner.
 - ~~Code tidy-up first?~~ Done on 2026-12-09: the code is ES modules run by Vite, with Three.js r128 from npm (see
   "Current tech" in CLAUDE.md).
 - ~~The island's name~~: Sunset Cay, staying small (2026-12-09).
-- **How the cay links to Pocket Island** (a bridge, a causeway or a ferry) and where it lands. Decide before step 2.
+- ~~How the cay links to Pocket Island~~: a passenger ferry from East Point, four ferries, every 3 game hours each way (2026-12-09, `js/ferry.js`). A car ferry may come later.

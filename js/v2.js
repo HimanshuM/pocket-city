@@ -5,7 +5,7 @@ import {wrapCX,wrapCZ} from './worldplan.js';
 import {REFL_LAYER,scene} from './renderer.js';
 import {facadeMat,glowMat,propMat} from './textures.js';
 import {GB} from './geometry.js';
-import {chunks,leafTree,meshOf,pineTree,solidUp,surfH} from './world.js';
+import {chunks,leafTree,meshOf,pineTree,raisedAt,solidUp,surfH} from './world.js';
 import {SEA_Y} from './coast.js';
 import {terMat,terVN} from './terrain.js';
 import {MAP_COLS} from './hud.js';
@@ -88,10 +88,11 @@ function v2Chunk(cx,cz){
 function v2Grid(hs,lx,lz){const N=V2_N,S=CH/N,u=clamp((lx+HALF)/S,0,N-1e-6),v=clamp((lz+HALF)/S,0,N-1e-6),i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j,
     h=(a,b)=>hs[(j+b)*(N+1)+i+a];
   return fz>fx?h(0,0)+fz*(h(0,1)-h(0,0))+fx*(h(1,1)-h(0,1)):h(0,0)+fx*(h(1,0)-h(0,0))+fz*(h(1,1)-h(1,0));}
-// groundY on the island: the ground mesh (worked out if its tile isn't built), and anything raised on it
+// groundY on the island: the ground mesh (worked out if its tile isn't built), and anything raised on it (its
+// tiles', and structures': the ferry jetty)
 function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   let g=ch&&ch.v2h?v2Grid(ch.v2h,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);
-  if(ch){const lim=y===undefined?1.5:y+0.5;for(const s of ch.raised){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
+  {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
   return g;}
 // the big map: the island's outline, filled as land
 function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;g.beginPath();V2_SEG.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();
@@ -100,6 +101,6 @@ function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;g.beginPath();V2_SEG.forEach((
 function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}
 // the HUD badge's name for the island (islandAt doesn't know it)
 const V2_ISLAND={id:'v2',name:'Sunset Cay'};
-const v2Island=(cx,cz)=>v2Tile(cx,cz)&&v2Dist((cx+0.5)*CH,(cz+0.5)*CH)>-CH?V2_ISLAND:null;
+const v2Island=(cx,cz)=>v2Tile(cx,cz)?V2_ISLAND:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
 export {V2_CP,V2_SEG,V2_BOX,v2Tile,v2Wrap,v2Inside,V2_NEAR,_v2Near,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,
   v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island};

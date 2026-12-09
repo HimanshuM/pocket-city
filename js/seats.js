@@ -31,7 +31,7 @@ function seatsAround(x,z){const out=[],cx=Math.floor(x/CH),cz=Math.floor(z/CH);
   return out;}
 // a ship's seats you could sit on, in its own frame (from SHIP_NAV: the ones people sit on, free)
 function shipSeatNear(P){let best=null,bd=SEAT_NEAR;
-  for(const s of SHIP_NAV.seats){if(s.pose!=='sit'||s.who||Math.abs(s.y-P.ly)>0.6)continue;const d=Math.hypot(P.lx-s.x,P.lz-s.z);if(d<bd){bd=d;best=s;}}
+  for(const s of P.S.seats||SHIP_NAV.seats){if(s.pose!=='sit'||s.who||Math.abs(s.y-P.ly)>0.6)continue;const d=Math.hypot(P.lx-s.x,P.lz-s.z);if(d<bd){bd=d;best=s;}}
   return best;}
 // can you sit down here? (on foot, not on anything)
 function nearSeat(){const p=player;if(!playing()||p.car||p.sit||p.bus||p.taxi||p.train||p.plane||p.wheel||p.inside||p.deck)return null;

@@ -6,8 +6,8 @@ import {REFL,REFL_GLSL,REFL_LAYER,scene,skyMat} from './renderer.js';
 import {canvasTex,groundMat} from './textures.js';
 import {swayed} from './geometry.js';
 import {bench,lamp,posRand,solid} from './world.js';
-import {PIER_CX,RIVER_GLSL,RIVER_U,RIV_BRIDGE_BITS,RIV_MOUTHS,blvdZebra,downQuad,drawRiver,estateAt,night,riverGap,
-  termCol,terminalShore,updateAoMap,updateRiverMap} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {PIER_CX,RIVER_GLSL,RIVER_U,RIV_BRIDGE_BITS,RIV_MOUTHS,blvdZebra,downQuad,drawRiver,estateAt,ferryJettyBlock,
+  night,riverGap,termCol,terminalShore,updateAoMap,updateRiverMap} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Block row COAST_CZ is Pocket City's own seafront: its north edge is the seaside road (z = COAST_CZ*80), and the
 // sea starts there. These shore blocks span the full 80 m width so they also cover the road stubs between them.
 // Local z inside a shore block: -40 road centre, -34..-28 walkway, then sand (beach) or a sea wall at -22
@@ -121,7 +121,7 @@ function coastBlock(k,cx,cz,c){
   const t=coastKind(cx,cz,c);k.type='coast';k.coast={sides:c.sides,corners:c.corners,wl:t==='beach'?34:t==='promenade'?18:12,col:t==='beach'?'#e9d7a6':'#d8cdb8'};
   if(t!=='rocks'){const f=SIDE_FACE[c.sides],T=SHORE_TURN[f];
     const nb=s=>{const [dx,dz]=T(s,0),n=coastAt(cx+dx,cz+dz);if(!n||n.sides!==c.sides||n.corners)return null;const u=coastKind(cx+dx,cz+dz,n);return u==='beach'?'beach':u==='promenade'?'prom':null;};
-    const kk=turnKit(k,f);if(t==='beach')beach(kk,nb);else promenade(kk,nb);return;}
+    const kk=turnKit(k,f);kk.pier=ferryJettyBlock(cx,cz);if(t==='beach')beach(kk,nb);else promenade(kk,nb);return;}
   const {r}=k,bit=b=>!!(c.sides&b);
   // along each land edge, drawn as if it were the north one (land at -z): left and right are the edges at -x and +x
   for(const b of [1,2,4,8])if(c.sides&b){const f=SIDE_FACE[b],kk=turnKit(k,f),P=kk.P,T=SHORE_TURN[f];

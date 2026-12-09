@@ -36,7 +36,7 @@ import {boardStep,updateDepartures,updateNpcBoards} from './carboard.js';
 import {updateDamage} from './damage.js';
 import {updateReactions} from './reactions.js';
 import {playerFallStep} from './bikefall.js';
-import {dayT,setDayT,updateSky} from './daynight.js';
+import {setDayT,updateSky} from './daynight.js';
 import {updateCamera} from './camera.js';
 import {keys,playing,readInput} from './input.js';
 import {drawMap,updateHud} from './hud.js';
@@ -56,6 +56,7 @@ import {updateHeliTraffic} from './helitraffic.js';
 import {loadGame,saveGame} from './save.js';
 import {sitStep} from './seats.js';
 import {tickFps} from './settings.js';
+import {updateFerries} from './ferry.js';
 // the point the city streams and simulates around: you, your car, or (indoors) the door you came in by
 const focus=()=>player.wheel?WHEEL_FOCUS:player.car?player.car.obj.position:player.inside?{x:player.inside.door.x,y:0,z:player.inside.door.z}:{x:player.x,y:player.y,z:player.z};
 let saved=null;  // (a saved game, js/save.js: loaded during boot)
@@ -135,6 +136,7 @@ function loop(now){
   frame++;tickFps(raw);
   const inp=readInput();
   updateShips(dt);  // (before you: aboard, you move with your ship)
+  updateFerries(dt);  // (the Sunset Cay ferry: js/ferry.js)
   if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.board)boardStep(dt);else if(player.heli)heliStep(dt,inp);else if(player.car)drive(dt,inp);else if(player.fall)playerFallStep(dt,inp);else if(player.sit)sitStep(dt,inp);else walk(dt,inp);
   wrapPlayer();const F=focus();
   updateStreaming(F);updateSignals(dt);updateInterSched(dt);updateRideFast(dt);updateTraffic(dt,F);updateNpcBoards(dt);updateDepartures(dt);updateDamage(dt);updateChimneySmoke(dt);updateBreakables(dt);updateHeliTraffic(dt);updateHelis(dt);updateTaxi(dt);updateTrains(F);updateMetro();updateGptGates(dt);updatePlanes();updateAirFolk(dt);updateCastleFolk(dt);updateFlightBoards();updateDepotBoards();updateDrivenBus(dt,F);updateBusSigns();updateWheels(dt,F);updateParkGames(dt,F);updatePeds(dt,F);updateReactions(dt);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateClouds(dt);updateSkyline(F);updateFarTerrain(F);updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);updatePlaneSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);shipLife(dt);

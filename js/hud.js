@@ -24,8 +24,9 @@ import {npcBusy} from './carboard.js';
 import {engineText} from './damage.js';
 import {dayT} from './daynight.js';
 import {keys,playing,runBtn} from './input.js';
-import {boardablePlane,checkInHint,cityName,curInt,flightMode,flightName,flightTicket,focus,heliMode,nearBed,
-  nearCheckIn,nearDoor,nearExit,nearHeli,nearLift,nearSeat,oth,planesOnMap,v2Island,v2OnMini,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {boardablePlane,checkInHint,cityName,curInt,ferryHint,ferryOnMini,flightMode,flightName,flightTicket,focus,
+  heliMode,nearBed,nearCheckIn,nearDoor,nearExit,nearHeli,nearLift,nearSeat,oth,planesOnMap,v2Island,v2OnMini,
+  validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const map=$('map'),mg=map.getContext('2d');
 const MAP_COLS={boulevard:'#d8cdb8',estate:'#c9dfae',causeway:'#9cc27a',country:'#9cc27a',hills:'#93b86f',oldtown:'#e3c29b',park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',terminus:'#b9b1a2',airport:'#86b86a',railland:'#8fbf72',riverside:'#cfc6b4',castle:'#93c47a',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
@@ -64,6 +65,7 @@ function drawMap(F){
   // the pier and funfair: the deck in wood, the wheel as a short bar, the carousel as a circle
   for(const T of TERMS)if(T.built&&Math.abs(F.x-T.x)<300&&Math.abs(F.z-T.z0)<300){const z0=Math.min(T.z0,T.z0+T.s*BERTH_V);mg.fillStyle='#cfc8b8';mg.fillRect(T.x-TERM_U,z0,TERM_U*2,BERTH_V);
     mg.fillStyle='#8fa3b5';mg.fillRect(T.x-32,Math.min(T.z0+T.s*6,T.z0+T.s*34),64,28);}  // the cruise terminals
+  ferryOnMini(mg,F);  // the ferry jetties and ferries (js/ferry.js)
   if(nearPier(F.x,F.z)||Math.abs(F.x-PIER_X)<240&&F.z>COAST_Z-240){mg.fillStyle='#c9a77c';mg.fillRect(PIER_NECK[0],PIER_NECK[1],PIER_NECK[2]-PIER_NECK[0],PIER_NECK[3]-PIER_NECK[1]);
     mg.fillRect(PIER_FAIR[0],PIER_FAIR[1],PIER_FAIR[2]-PIER_FAIR[0],PIER_FAIR[3]-PIER_FAIR[1]);mg.fillStyle='#e8483c';mg.fillRect(WHEEL.x-WHEEL.R,WHEEL.z-2.5,WHEEL.R*2,5);
     mg.beginPath();mg.arc(CAROUSEL.x,CAROUSEL.z,CAROUSEL.R,0,7);mg.fill();}
@@ -110,6 +112,7 @@ function updateHud(){
   else if(boardableMetro()){near=true;text=mtBoardHint(boardableMetro(),coarse?'Tap Car':'Press E');}  // a metro train at your platform (js/metro.js)
   else if(nearRailCounter()||nearStationTickets()){near=true;text=(coarse?'Tap Car':'Press E')+' to buy a train ticket';}
   else if(nearGptGates()){near=true;text=player.railTicket?'Your ticket to '+player.railTicket.name+' opens the gates':'Ticket holders only beyond here: buy a ticket at the counters';}
+  else if(ferryHint()){near=true;text=ferryHint();}  // (on a jetty, or by a docked ferry's gate: js/ferry.js)
   else if(player.ship){near=!!player.ship.S.dock&&nearGangway();text=coarse?'Tap Car to go ashore':'Press E to go ashore';
     if(!near&&player.sit){near=true;text=coarse?'Tap Car to stand up':'Press E to stand up';}else if(!near&&!nearGangway()&&nearSeat()){near=true;text=coarse?'Tap Car to sit down':'Press E to sit down';}}  // (js/seats.js)
   else if(boardableShip()){near=true;const S=boardableShip();text=validTicket(S)?(coarse?'Tap Car':'Press E')+' to board the '+S.name+' to '+S.to.name:'You need a ticket: the ticket desk is inside';}

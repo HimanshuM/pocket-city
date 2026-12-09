@@ -20,7 +20,7 @@ import {TER_HT,TER_W,terMapImage} from './terrain.js';
 import {MPR} from './mountains.js';
 import {player} from './player.js';
 import {keys,started} from './input.js';
-import {focus,v2OnMap} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ferryOnMap,focus,v2OnMap} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A full-screen map of the whole world, drawn from the world plan (not from the loaded blocks), so it shows places
 // you haven't been to yet: the islands and the sea, cities and towns, the roads (every street when you zoom in),
 // highways, railways and stations, airports, landmarks and where you are. North is up. Drag to move, scroll (or
@@ -58,6 +58,7 @@ function drawBigBase(g,W,H){
   for(const [ox,oz] of copies){
     for(const I of ISLANDS){for(const r of I.land)rect(r,ox,oz,BM_COL.land);for(const r of I.cut)rect(r,ox,oz,BM_COL.sea);}
     v2OnMap(g,ox,oz);  // the new island's outline (js/v2.js)
+    ferryOnMap(g,ox,oz);  // the Sunset Cay ferry's route (js/ferry.js)
     {const T=terMapImage();if(T){g.imageSmoothingEnabled=true;g.drawImage(T,bmX(WRAP_X0*CH+ox),bmZ(WRAP_Z0*CH+oz),TER_W*CH*s,TER_HT*CH*s);}}  // the hills, shaded (js/terrain.js)
     // cities and towns: one colour from afar; nearer, each block in its district's colour
     const fine=s*CH>=5;

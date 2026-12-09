@@ -7,8 +7,9 @@ import {GB} from './geometry.js';
 import {groundY,solid} from './world.js';
 import {SEA_Y,walkway} from './coast.js';
 import {STRUCTS,beam,oQuad} from './pier.js';
-import {PP,SHORE_LINES,actx,animPerson,cam,carThud,dayT,downQuad,drawCrowd,fadeSwap,fading,glassMat,hornVoice,intCeil,
-  leanPose,makeCrowd,makePed,peds,player,ppArm,ppHair,ppHead,ppLeg,ppTorso,seat,sitPose,sitStep,standPose,toast,walk} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {PP,SHORE_LINES,actx,animPerson,cam,carThud,dayT,downQuad,drawCrowd,fadeSwap,fading,ferryExitMsg,glassMat,
+  hornVoice,intCeil,leanPose,makeCrowd,makePed,peds,player,ppArm,ppHair,ppHead,ppLeg,ppTorso,seat,sitPose,sitStep,
+  standPose,toast,walk} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Two cruise ships sail a loop between the two cities on a fixed timetable that follows the game clock: each one
 // leaves a city, crosses in SAIL.cross seconds (game minutes), stands at the other city's terminal for SAIL.dwell
 // while people get off and on, and comes back. They're half a loop apart, so each city has a sailing every 6 hours
@@ -383,9 +384,10 @@ function boardShip(S){
   fadeSwap(()=>{const p=player;p.ship={S,lx:-SHIP_HW+2,lz:0,ly:SHIP_DECK.y,lh:-Math.PI/2,lastH:S.h,view:'in'};p.vy=0;
     const [x,z]=shipToWorld(S,p.ship.lx,p.ship.lz);p.x=x;p.z=z;p.y=SHIP_DECK.y;cam.yaw=S.h-Math.PI/2;cam.pitch=0.15;
     carThud(0.05);toast('Welcome aboard the '+S.name+' · sails for '+S.to.name+' at '+clockStr(S.depart)+' · V: see the whole ship');});}
-const nearGangway=()=>player.ship&&Math.abs(player.ship.ly-SHIP_DECK.y)<0.5&&Math.hypot(player.ship.lx+SHIP_HW-1,player.ship.lz)<4;
+const nearGangway=()=>player.ship&&!player.ship.S.ferry&&Math.abs(player.ship.ly-SHIP_DECK.y)<0.5&&Math.hypot(player.ship.lx+SHIP_HW-1,player.ship.lz)<4;
 function shipExit(){
   const P=player.ship,S=P.S;
+  if(S.ferry){ferryExitMsg(S);return;}  // (a ferry: walk ashore through its gate, js/ferry.js)
   if(!S.dock){toast('The '+S.name+' is at sea: it docks at '+clockStr(S.arrive));return;}
   if(!nearGangway()){toast('Go ashore at the gangway: the yellow gate, port side, in the middle of the ship');return;}
   goAshore(S,'Welcome to '+S.dock.name);}
@@ -412,7 +414,7 @@ const toggleShipView=()=>{const P=player.ship;P.view=P.view==='in'?'out':'in';};
 const _scv=new THREE.Vector3();
 function shipCamera(dt){
   const P=player.ship,S=P.S,p=player,pit=clamp(cam.pitch,-0.2,1.2);
-  if(P.view==='out'){const d=150;camera.position.set(S.x+Math.sin(cam.yaw)*Math.cos(pit)*d,6+Math.max(0.15,pit)*d*0.6,S.z+Math.cos(cam.yaw)*Math.cos(pit)*d);camera.lookAt(S.x,8,S.z);p.man.g.visible=true;return;}
+  if(P.view==='out'){const d=S.viewD||150;camera.position.set(S.x+Math.sin(cam.yaw)*Math.cos(pit)*d,6+Math.max(0.15,pit)*d*0.6,S.z+Math.cos(cam.yaw)*Math.cos(pit)*d);camera.lookAt(S.x,S.viewY||8,S.z);p.man.g.visible=true;return;}
   // behind you, pulled in where a wall's in the way and kept under the ceiling (closer indoors)
   const ty=p.y+1.7,dx=Math.sin(cam.yaw)*Math.cos(pit),dy=Math.sin(pit),dz=Math.cos(cam.yaw)*Math.cos(pit),c=Math.cos(S.h),s=Math.sin(S.h);
   const loc=(wx,wz)=>[(wx-S.x)*c-(wz-S.z)*s,(wx-S.x)*s+(wz-S.z)*c],indoor=intCeil(S.int,P.lx,P.lz,p.y)<p.y+5,dist=indoor?3.6:5.5;let d=dist;
