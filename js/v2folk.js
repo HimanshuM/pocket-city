@@ -1,0 +1,114 @@
+/* ---------- world v2: people in Sunset Cay's harbour town ---------- */
+import {HAIRS,PANTS,R0,SHIRTS,SKINS,pick} from './util.js';
+import {drawCrowd,makeCrowd,makePed,standPose} from './people.js';
+import {player} from './player.js';
+import {night} from './daynight.js';
+import {folkGraph,folkStep} from './airfolk.js';
+import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_Y} from './v2roads.js';
+import {PV_H,TW_BLD,TW_C,TW_R,TW_ZEB,arms,edgeAt,onZeb,sgNext,sgPrev,sideOK,twIn,twPave} from './v2town.js';
+import {CAYT,cayAhead} from './v2traffic.js';
+import {focus} from './index.js';  // (files loaded later: index.js runs every module in order)
+// People walk the town's pavements (js/v2town.js) on a map of them (tfMap: folkGraph from js/airfolk.js): a line
+// TF_W from each street's middle, round every junction's corner and the roundabout, over the zebra crossings, and to
+// every building's door and every shop's windows. Each comes out of a door, walks to a few places (the shortest way:
+// tfPath), looks in shop windows, and goes in at another door. At a zebra they wait at the kerb until no car would
+// have to stop hard for them (tfZebOk), then claim it (Z.busy: the cay's traffic stops for it) until they're over.
+// Their own instanced crowd (8 draw calls), only while you're near the town; you can't walk through them.
+const TF_MAX=56,TF_W=RD_HW+1.6,TF_DAY=44,TF_NIGHT=12;
+const TF={on:false,people:[],G:null,crowd:null,tNew:0};
+// the map: nodes [x, z, y] with a sideways direction each (G.side: people keep to their own offset along it)
+function tfMap(){const G=folkGraph();let n=0;G.side=[];G.zb=[];G.doors=[];G.wins=[];G.walk=[];
+  const add=(x,z,y,sx=0,sz=0,zb=null)=>{const id='n'+n++;G.N(id,x,z,y);G.side.push([sx,sz]);G.zb.push(zb);return id;};
+  const ends=new Map(),strips=[];
+  // along each street side: a node every ~6 m where there's pavement, and at each zebra's middle
+  RD_EDGES.forEach((E,ei)=>{for(const sg of [1,-1]){if(!sideOK(E,sg))continue;
+    const ok=s=>{const p=edgeAt(E,s);return twPave(p.x+sg*p.nx*TF_W,p.z+sg*p.nz*TF_W)!==null;};
+    const zs=TW_ZEB.filter(Z=>Z.E===E).map(Z=>Z.s);
+    let run=null;const runs=[];for(let s=0;s<=E.len;s+=1){if(ok(s)){if(!run)runs.push(run=[s,s]);run[1]=s;}else run=null;}
+    for(const [a,b] of runs){if(b-a<3)continue;const ss=[a,b,...zs.filter(s=>s>a&&s<b)];const k=Math.max(1,Math.round((b-a)/6));for(let i=1;i<k;i++)ss.push(a+(b-a)*i/k);ss.sort((x,y)=>x-y);
+      const ids=ss.map(s=>{const p=edgeAt(E,s);return [s,add(p.x+sg*p.nx*TF_W,p.z+sg*p.nz*TF_W,p.y+RD_Y+PV_H,sg*p.nx,sg*p.nz)];});
+      for(let i=1;i<ids.length;i++)G.E(ids[i-1][1],ids[i][1]);ids.forEach(([,id])=>G.walk.push(id));
+      strips.push({E,sg,ids});
+      if(a<E.t0+12)ends.set(ei+':'+sg+':a',ids[0][1]);if(b>E.t1-12)ends.set(ei+':'+sg+':b',ids[ids.length-1][1]);}}});
+  // round the junctions' corners and the roundabout, from one street's pavement to the next one's
+  for(const N of Object.values(RD_NODES)){if(!twIn(N.x,N.z)||N.kind==='turn')continue;const A=arms(N),y=N.y+RD_Y+PV_H;
+    for(let k=0;k<A.length;k++){const a=A[k],b=A[(k+1)%A.length],sa=sgNext(a),sb=sgPrev(b);
+      const ea=ends.get(RD_EDGES.indexOf(a.E)+':'+sa+':'+(a.first?'a':'b')),eb=ends.get(RD_EDGES.indexOf(b.E)+':'+sb+':'+(b.first?'a':'b'));
+      if(N.kind==='x'){if(!ea||!eb)continue;const ai=[a.p.x+sa*a.p.nx*RD_HW,a.p.z+sa*a.p.nz*RD_HW],bi=[b.p.x+sb*b.p.nx*RD_HW,b.p.z+sb*b.p.nz*RD_HW];
+        const mx=(ai[0]+bi[0])/2,mz=(ai[1]+bi[1])/2,ol=Math.hypot(mx-N.x,mz-N.z)||1,ox=(mx-N.x)/ol,oz=(mz-N.z)/ol;
+        const c=add(mx+ox*1.6,mz+oz*1.6,y,ox,oz);G.E(ea,c,eb);G.walk.push(c);}
+      else{const R=RB_RO+1.6;let tb=b.th;if(tb<=a.th)tb+=Math.PI*2;const t0=a.th+Math.asin(TF_W/R),t1=tb-Math.asin(TF_W/R);if(t1<=t0)continue;
+        const m=Math.max(1,Math.round((t1-t0)*R/5));let prev=ea||null;
+        for(let i=0;i<=m;i++){const t=t0+(t1-t0)*i/m,id=add(N.x+Math.cos(t)*R,N.z+Math.sin(t)*R,y,Math.cos(t),Math.sin(t));if(prev)G.E(prev,id);prev=id;G.walk.push(id);}
+        if(eb)G.E(prev,eb);}}}
+  // the zebras: walk node, the kerb, the road (marked with its crossing), the road, the kerb, the other walk node
+  for(const Z of TW_ZEB){const side=sg=>{const st=strips.find(t=>t.E===Z.E&&t.sg===sg);const e=st&&st.ids.find(([s])=>Math.abs(s-Z.s)<0.01);return e&&e[1];};
+    const wa=side(1),wb=side(-1);if(!wa||!wb)continue;const P=(l,y,zb)=>add(Z.x+Z.nx*l,Z.z+Z.nz*l,y,Z.tx,Z.tz,zb),yp=Z.y+RD_Y+PV_H,yr=Z.y+RD_Y;
+    G.E(wa,P(RD_HW+0.2,yp),P(RD_HW-0.2,yr,Z),P(-RD_HW+0.2,yr,Z),P(-RD_HW-0.2,yp),wb);}
+  // doors and shop windows: a node in front of each, joined to the nearest node of its street side
+  const near=(B,x,z)=>{let best=null,bd=1e9;for(const st of strips)if(st.E===B.E&&st.sg===B.sg)for(const [,id] of st.ids){const q=G.nodes[G.id[id]],d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;best=id;}}return bd<12?best:null;};
+  for(const B of TW_BLD){const at=(u,v)=>[B.x+u*B.c+v*B.s,B.z-u*B.s+v*B.c],dx=Math.max(-B.w/2+1.2,Math.min(B.w/2-1.2,B.door));
+    const [x,z]=at(dx,B.d/2+0.7),w=near(B,x,z);if(!w)continue;const id=add(x,z,B.y0-0.02);G.E(id,w);G.doors.push({node:id,in:[...at(dx,B.d/2-0.3),B.y0]});
+    if(B.shop)for(const u of [-B.w/4,B.w/4])if(Math.abs(u-dx)>1.4){const [wx,wz]=at(u,B.d/2+0.9),w2=near(B,wx,wz);if(!w2)continue;const id2=add(wx,wz,B.y0-0.02);G.E(id2,w2);G.wins.push({node:id2,h:B.h});}}
+  return G;}
+// the shortest way from node a to node b (ids, after a): Dijkstra with a binary heap
+function tfPath(G,a,b){const n=G.nodes.length,d=new Float64Array(n).fill(1e18),prev=new Int32Array(n).fill(-1),H=[];
+  const push=(i,k)=>{H.push([k,i]);let j=H.length-1;while(j>0){const p=(j-1)>>1;if(H[p][0]<=H[j][0])break;[H[p],H[j]]=[H[j],H[p]];j=p;}};
+  const pop=()=>{const t=H[0],e=H.pop();if(H.length){H[0]=e;let j=0;for(;;){const l=2*j+1,r=l+1;let m=j;if(l<H.length&&H[l][0]<H[m][0])m=l;if(r<H.length&&H[r][0]<H[m][0])m=r;if(m===j)break;[H[m],H[j]]=[H[j],H[m]];j=m;}}return t;};
+  d[a]=0;push(a,0);while(H.length){const [k,u]=pop();if(k>d[u])continue;if(u===b)break;const [ux,uz]=G.nodes[u];
+    for(const w of G.adj[u]){const [wx,wz]=G.nodes[w],nd=k+Math.hypot(wx-ux,wz-uz)+(G.zb[w]&&!G.zb[u]?12:0);if(nd<d[w]){d[w]=nd;prev[w]=u;push(w,nd);}}}  // (crossing a road costs a bit extra)
+  const out=[];for(let v=b;v!==a&&v>=0;v=prev[v])out.push(v);return out.reverse();}
+// may someone step onto crossing Z? Only if no car would reach it before it could stop comfortably
+function tfZebOk(Z){
+  for(const c of CAYT){if(!c.cay)continue;const q=c.obj.position;if(Math.abs(q.x-Z.x)>60||Math.abs(q.z-Z.z)>60)continue;
+    if(onZeb(Z,q.x,q.z,c.T.hl+0.5))return false;if(c.v<0.5)continue;
+    const sd=c.v*c.v/(2*3.2)+c.T.hl+2;for(let d=0;d<=sd;d+=1.5){cayAhead(c,d,_tz);if(onZeb(Z,_tz.x,_tz.z,0.8))return false;}}
+  const pc=player.car;if(pc){const q=pc.obj.position,dx=Z.x-q.x,dz=Z.z-q.z,d=Math.hypot(dx,dz),v=Math.abs(pc.v||0);
+    if(d<6||(d<40&&v>1.5&&(-Math.sin(pc.h)*dx-Math.cos(pc.h)*dz)>0.5*d))return false;}  // (your car coming at it)
+  return true;}
+const _tz={};
+// walking from node a to node b, waiting at the kerb of each crossing on the way
+function* tfGo(p,a,b){const G=TF.G,ids=tfPath(G,a,b);let seg=[];
+  const pt=id=>{const q=G.nodes[id],[sx,sz]=G.side[id];return [q[0]+sx*p.lo,q[1]+sz*p.lo,q[2]];};
+  for(const id of ids){const Z=G.zb[id];
+    if(Z&&!p.zb){if(seg.length)yield {walk:seg};seg=[];const t0=performance.now(),q=G.nodes[id];  // (at the kerb, facing the road, till it's safe; after 25 s they go anyway)
+      yield {until:()=>{if(tfZebOk(Z)||performance.now()-t0>25000){Z.busy++;p.zb=Z;return true;}return false;},h:Math.atan2(-(q[0]-p.x),-(q[1]-p.z))};}
+    seg.push(pt(id));
+    if(!Z&&p.zb){yield {walk:seg};seg=[];p.zb.busy=Math.max(0,p.zb.busy-1);p.zb=null;}}
+  if(seg.length)yield {walk:seg};}
+// someone out and about: from a door (or where they are), to a few places, then in at a door
+function* tfWalker(p,from,door){const G=TF.G;let node=from;
+  if(door)yield {walk:[G.nodes[G.id[door]].slice()]};
+  for(let k=1+(R0()*3|0);k>0;k--){
+    if(R0()<0.4&&G.wins.length){const w=pick(G.wins,R0);yield* tfGo(p,node,G.id[w.node]);node=G.id[w.node];yield {wait:3+R0()*7,h:w.h};}
+    else{const to=G.id[pick(G.walk,R0)];yield* tfGo(p,node,to);node=to;if(R0()<0.3)yield {wait:1+R0()*3};}}
+  const d=pick(G.doors,R0);yield* tfGo(p,node,G.id[d.node]);yield {walk:[d.in.slice()]};}
+function tfNew(x,z,y,from,door){if(TF.people.length>=TF_MAX)return null;
+  const p={man:null,x,z,y,h:R0()*6.3,v:1.05+R0()*0.45,lo:(R0()-0.5)*1.1,gen:null,cmd:null,pose:'stand',hidden:false,zb:null};
+  p.man=makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0));p.gen=tfWalker(p,from,door);TF.people.push(p);return p;}
+const tfNear=F=>Math.hypot(F.x-TW_C[0],F.z-TW_C[1])<TW_R+220;
+function tfClear(){for(const Z of TW_ZEB)Z.busy=0;TF.people.length=0;}
+const tfWant=()=>Math.round(TF_DAY+(TF_NIGHT-TF_DAY)*night);
+// arriving: people already about (somewhere along their way), then a minute of comings and goings
+function tfPopulate(){const G=TF.G;for(let i=0;i<tfWant();i++){const id=G.id[pick(G.walk,R0)],[x,z,y]=G.nodes[id];tfNew(x,z,y,id,null);}
+  for(let i=0;i<240;i++)tfTick(0.25);}
+function tfTick(dt){const G=TF.G;TF.tNew-=dt;
+  if(TF.tNew<=0){TF.tNew=1.5+R0()*2.5;if(TF.people.length<tfWant()&&G.doors.length){const d=pick(G.doors,R0),[x,z,y]=d.in;tfNew(x,z,y,G.id[d.node],d.node);}}
+  for(const p of TF.people){folkStep(p,dt);tfDodge(p);}
+  if(TF.people.some(p=>p.gone))TF.people=TF.people.filter(p=>{if(p.gone&&p.zb)p.zb.busy=Math.max(0,p.zb.busy-1);return !p.gone;});}
+// a car coming at someone (yours, or one sliding after a crash): they jump aside, out of its way
+function tfDodge(p){for(const c of [player.car,...CAYT]){if(!c)continue;const q=c.obj.position,v=Math.abs(c.v||0),dx=p.x-q.x,dz=p.z-q.z;
+  if(v<2.5||Math.abs(dx)>8||Math.abs(dz)>8||Math.abs(p.y-q.y)>1.5)continue;
+  const fx=-Math.sin(c.h),fz=-Math.cos(c.h),a=dx*fx+dz*fz,l=dx*fz-dz*fx,reach=c.T.hw+0.9;if(a<-c.T.hl||a>c.T.hl+v*0.6||Math.abs(l)>reach)continue;
+  const sg=l>=0?1:-1,k=reach-Math.abs(l)+0.3;p.x+=fz*sg*k;p.z-=fx*sg*k;}}
+function updateTownFolk(dt){const F=focus(),on=tfNear(F);
+  if(!TF.crowd)TF.crowd=makeCrowd(TF_MAX);
+  if(on!==TF.on){TF.on=on;tfClear();if(on){if(!TF.G)TF.G=tfMap();tfPopulate();}}
+  if(on)tfTick(Math.min(dt,0.1));
+  for(const p of TF.people){const m=p.man;m.g.position.set(p.x,p.y,p.z);m.g.rotation.y=p.h;m.g.visible=!p.hidden;if(p.pose!=='walk')standPose(m);}
+  drawCrowd(TF.crowd,TF.people);for(const o of Object.values(TF.crowd))o.visible=o.count>0;}
+// you can't walk through them (js/player.js)
+function townFolkPush(t,y){if(!TF.on)return;for(const q of TF.people){if(q.hidden||Math.abs(q.y-y)>1.5)continue;const dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);
+  if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}}
+export {TF_MAX,TF_W,TF_DAY,TF_NIGHT,TF,tfMap,tfPath,tfZebOk,_tz,tfGo,tfWalker,tfNew,tfNear,tfClear,tfWant,tfPopulate,tfTick,
+  updateTownFolk,townFolkPush,tfDodge};

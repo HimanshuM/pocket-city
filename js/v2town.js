@@ -18,7 +18,7 @@ import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_STEP,RD_Y,rdNear} from './v2roads.js';
 //     wherever it runs (built in their own frame, front +z, then turned: frame), kept off other streets, junctions,
 //     pads, the beach and each other; a plinth down to the ground where it falls away. Ground-floor shops (more near
 //     the middle) have a shopfront: windows, a door, an awning and a lit name. Solid as turned boxes (oBoxMake).
-const PV_W=2.6,PV_H=0.15,TW_C=[13900,-1720],TW_R=330,TW_FRONT=RD_HW+PV_W+0.4;
+const PV_W=3,PV_H=0.15,TW_C=[13900,-1720],TW_R=330,TW_FRONT=RD_HW+PV_W+0.05;  // (buildings stand at the pavement's back edge)
 const PV_COL=0xbdb8ad,KERB_COL=0xd6d2c8;
 const twIn=(x,z)=>Math.hypot(x-TW_C[0],z-TW_C[1])<TW_R;
 // a road's point at distance s along it: middle, right normal, height
@@ -99,6 +99,19 @@ function twPave(x,z){[x,z]=v2Wrap(x,z);const L=TW_GRID.get(Math.floor(x/TW_CELL)
     if(u>=-1e-6&&v>=-1e-6&&w>=-1e-6)return a[1]*u+b[1]*v+c[1]*w;}
   return null;}
 
+/* zebra crossings: across each town street a few metres out from each junction's mouth, and half way along long
+   stretches, where it has a pavement on both sides. busy: how many people are on it or have claimed it (traffic stops
+   for it: js/v2traffic.js; people wait at the kerb until the cars can stop: js/v2folk.js) */
+const ZB_HALF=1.5,TW_ZEB=[];
+for(const E of RD_EDGES){if(!sideOK(E,1)||!sideOK(E,-1))continue;const at=[];
+  for(const [N,first] of [[E.a,true],[E.b,false]])if(twIn(N.x,N.z)&&N.kind!=='turn'){const off=N.kind==='rb'?5.5:4.5;at.push(first?E.t0+off:E.t1-off);}
+  const ends=[E.t0,...at,E.t1].sort((a,b)=>a-b);for(let i=0;i+1<ends.length;i++)if(ends[i+1]-ends[i]>170)at.push((ends[i]+ends[i+1])/2);
+  for(const s of at){const p=edgeAt(E,s),L=RD_HW+PV_W/2;if(!twIn(p.x,p.z))continue;
+    if(twPave(p.x+p.nx*L,p.z+p.nz*L)===null||twPave(p.x-p.nx*L,p.z-p.nz*L)===null)continue;
+    TW_ZEB.push({E,s,x:p.x,z:p.z,y:p.y,nx:p.nx,nz:p.nz,tx:p.nz,tz:-p.nx,busy:0});}}
+// is (x, z) on a crossing's stripes (with margin m)?
+const onZeb=(Z,x,z,m)=>Math.abs((x-Z.x)*Z.tx+(z-Z.z)*Z.tz)<ZB_HALF+m&&Math.abs((x-Z.x)*Z.nx+(z-Z.z)*Z.nz)<RD_HW+m;
+
 /* buildings */
 const TW_PAL=[0xf2c6a0,0xece4cc,0xa9d4cc,0xf0d68a,0xe8a598,0xb8cde8,0xf4f1ea,0xd7c1e0,0xc9dfb0],TW_ROOF=[0xb5553a,0xa34a32,0xc06a45,0x5a6470,0x8a4a3a];
 const TW_SHOPS=[['CAFE',0x7a4a2a],['BAKERY',0xd08a3a],['FISH BAR',0x2a6fa8],['SURF SHOP',0x23a39a],['GIFTS',0xd9558a],['ICE CREAM',0xe86fa0],
@@ -124,11 +137,11 @@ for(const E of RD_EDGES)for(const sg of [1,-1]){
     const fx=-sg*p.nx,fz=-sg*p.nz,h=Math.atan2(fx,fz);
     for(const dd of [d,d*0.7]){const lat=TW_FRONT+dd/2,B={x:p.x+sg*p.nx*lat,z:p.z+sg*p.nz*lat,h,c:Math.cos(h),s:Math.sin(h),w,d:dd};
       const pts=bPts(B);
-      if(pts.some(([x,z])=>{const q=rdNear(x,z);return (q&&q.d<TW_FRONT-0.1)||v2Dist(x,z)<22;}))continue;
+      if(pts.some(([x,z])=>{const q=rdNear(x,z);return (q&&q.d<TW_FRONT-0.3)||v2Dist(x,z)<22;}))continue;  // (a front corner may stand a little onto the pavement on the inside of a bend)
       if(TW_BLD.some(o=>bOverlap(o,B,0.6)))continue;
       const gs=pts.map(([x,z])=>v2H(x,z)),y0=p.y+RD_Y+PV_H+0.02;if(Math.max(...gs)>y0+3)continue;
       Object.assign(B,{y0,yb:Math.min(y0,...gs)-0.6,fl:clamp(fl-(Math.hypot(B.x-TW_C[0],B.z-TW_C[1])>220?1:0),2,4),col,rc,flat:flat&&fl>=3,
-        shop:shopR<(Math.hypot(B.x-TW_C[0],B.z-TW_C[1])<170?0.7:0.25)?sh:null,door:(u-0.5)*(w-3),road:E.name,
+        shop:shopR<(Math.hypot(B.x-TW_C[0],B.z-TW_C[1])<170?0.7:0.25)?sh:null,door:(u-0.5)*(w-3),road:E.name,E,sg,
         key:Math.floor(B.x/CH)+','+Math.floor(B.z/CH)});
       TW_BLD.push(B);break;}}}
 // clear of the buildings (for trees): (x, z) at least m outside every footprint
@@ -137,10 +150,11 @@ function twClear(x,z,m){[x,z]=v2Wrap(x,z);for(const B of TW_BLD){const dx=x-B.x,
 
 /* drawing: each tile draws the pavement triangles and kerbs whose middle is in it, and the buildings whose middle is */
 const keyOf=(x,z)=>Math.floor(x/CH)+','+Math.floor(z/CH);
-const TW_TILES=new Map(),tileL=k=>{let T=TW_TILES.get(k);if(!T)TW_TILES.set(k,T={tri:[],kerb:[],bld:[]});return T;};
+const TW_TILES=new Map(),tileL=k=>{let T=TW_TILES.get(k);if(!T)TW_TILES.set(k,T={tri:[],kerb:[],bld:[],zeb:[]});return T;};
 for(const t of TW_TRI)tileL(keyOf((t[0][0]+t[1][0]+t[2][0])/3,(t[0][2]+t[1][2]+t[2][2])/3)).tri.push(t);
 for(const q of TW_KERB)tileL(keyOf((q.a[0]+q.b[0])/2,(q.a[1]+q.b[1])/2)).kerb.push(q);
 for(const B of TW_BLD)tileL(B.key).bld.push(B);
+for(const Z of TW_ZEB)tileL(keyOf(Z.x,Z.z)).zeb.push(Z);
 // build f's shapes on the builders gbs round (0, 0), front +z, then turn them by h and move them to (x, z)
 function frame(gbs,x,z,h,f){const st=gbs.map(g=>g.p.length),ao=gbs.map(g=>g.ao);gbs.forEach(g=>g.ao=null);f();gbs.forEach((g,j)=>g.ao=ao[j]);
   const c=Math.cos(h),s=Math.sin(h);
@@ -151,6 +165,9 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
   for(const q of T.kerb){let a=q.a,b=q.b,ya=q.ya,yb=q.yb,ba=q.ba,bb=q.bb;const dx=b[0]-a[0],dz=b[1]-a[1];
     if(-dz*q.n[0]+dx*q.n[1]<0){[a,b]=[b,a];[ya,yb]=[yb,ya];[ba,bb]=[bb,ba];}
     P.quad([[a[0]-X,ba,a[1]-Z],[b[0]-X,bb,b[1]-Z],[b[0]-X,yb,b[1]-Z],[a[0]-X,ya,a[1]-Z]],[q.n[0],0,q.n[1]],KERB_COL);}
+  for(const C of T.zeb){const y=C.y+RD_Y+0.013,q=(a0,a1,l0,l1)=>{const c=(a,l)=>[C.x+C.tx*a+C.nx*l-X,y,C.z+C.tz*a+C.nz*l-Z];const Q=[c(a0,l0),c(a1,l0),c(a1,l1),c(a0,l1)];
+      const cr=(Q[1][0]-Q[0][0])*(Q[2][2]-Q[0][2])-(Q[1][2]-Q[0][2])*(Q[2][0]-Q[0][0]);P.quad(cr>0?Q.reverse():Q,[0,1,0],0xf2f2ee);};
+    for(let l=-RD_HW+0.35;l<RD_HW-0.3;l+=0.9)q(-ZB_HALF,ZB_HALF,l,l+0.5);}  // (the stripes along the road, across it in a row)
   const kk={P,G};
   for(const B of T.bld){const {w,d,y0,yb,fl,col}=B,top=y0+fl*3.5,front=d/2;
     frame([k.B,P,G],B.x-X,B.z-Z,B.h,()=>{
@@ -172,6 +189,6 @@ function twOnMini(mg){mg.fillStyle='#bdb8ad';mg.beginPath();for(const [a,b,c] of
   mg.fillStyle='#867a6b';mg.beginPath();for(const B of TW_BLD){[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([u,v],i)=>{const x=u*B.w/2,z=v*B.d/2;mg[i?'lineTo':'moveTo'](B.x+x*B.c+z*B.s,B.z-x*B.s+z*B.c);});mg.closePath();}mg.fill();}
 function twOnMap(g,ox,oz){if(BM.s<0.5)return;g.fillStyle='#c9bfae';
   for(const B of TW_BLD){g.beginPath();for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=u*B.w/2,z=v*B.d/2;g.lineTo(bmX(B.x+x*B.c+z*B.s+ox),bmZ(B.z-x*B.s+z*B.c+oz));}g.fill();}}
-export {PV_W,PV_H,TW_C,TW_R,TW_FRONT,PV_COL,KERB_COL,twIn,edgeAt,sideOK,circR,TW_TRI,TW_KERB,tri,kerb,arms,sgNext,sgPrev,
-  TW_CELL,TW_GRID,twPave,TW_PAL,TW_ROOF,TW_SHOPS,TW_BLD,bOverlap,bPts,twClear,keyOf,TW_TILES,tileL,frame,twDraw,twOnMini,
-  twOnMap};
+export {PV_W,PV_H,TW_C,TW_R,TW_FRONT,PV_COL,KERB_COL,twIn,edgeAt,sideOK,circR,TW_TRI,TW_KERB,tri,kerb,arms,sgNext,
+  sgPrev,TW_CELL,TW_GRID,twPave,TW_PAL,TW_ROOF,TW_SHOPS,TW_BLD,bOverlap,bPts,twClear,keyOf,TW_TILES,tileL,frame,twDraw,
+  twOnMini,twOnMap,ZB_HALF,TW_ZEB,onZeb};

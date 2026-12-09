@@ -5,6 +5,7 @@ import {disposeCar,freeCars,makeCar,pickCarType,traffic} from './cars.js';
 import {player} from './player.js';
 import {carHorn} from './audio.js';
 import {RB_RI,RB_RO,RD_EDGES,RD_RT,RD_STEP,RD_Y,rdClass} from './v2roads.js';
+import {TW_ZEB,onZeb} from './v2town.js';
 // Cars drive the cay's road network (js/v2roads.js) on the right, CAY_LANE m from the middle. A car is on a road
 // (c.cay: edge E, direction dir (+1 from E.a to E.b), s: metres along it from where it set off) or in a junction
 // (mode 'turn': following a path T from one road's lane to the next one's; T is a polyline, turnPath). Every time it
@@ -98,14 +99,16 @@ function updateCayTraffic(dt,F){
   if(CAYT.length<cayCount())caySpawn(F,CAYT.length?160:70);
   const pc=player.car,others=[];
   for(const o of traffic)others.push(o);for(const o of freeCars)others.push(o);if(pc&&others.indexOf(pc)<0)others.push(pc);
+  const zb=TW_ZEB.filter(Z=>Z.busy>0);  // (crossings with people on them, or about to step out: js/v2town.js)
   for(const c of CAYT){const C=c.cay;C.dt=dt;const q=c.obj.position;
-    // the first thing in the way along where it's going: any car close to its lane, or you on foot
+    // the first thing in the way along where it's going: any car close to its lane, you on foot, or a zebra crossing in use
     const ob=[];for(const o of others)if(o!==c&&Math.abs(o.obj.position.x-q.x)<50&&Math.abs(o.obj.position.z-q.z)<50&&Math.abs(o.obj.position.y-q.y)<3)ob.push(o);
     const foot=!pc&&!player.inside&&!player.ship&&Math.abs(player.x-q.x)<50&&Math.abs(player.z-q.z)<50&&Math.abs(player.y-q.y)<3;
     let gap=1e9,blk=null;
     for(let k=1;k<=30&&gap>1e8;k++){const d=k*1.5;cayAhead(c,d,_ca);
       for(const o of ob)if(obbDist(_ca.x,_ca.z,o)<c.T.hw*0.85){gap=d-c.T.hl;blk=o;break;}
-      if(gap>1e8&&foot&&Math.hypot(_ca.x-player.x,_ca.z-player.z)<1.5){gap=d-c.T.hl;blk='you';}}
+      if(gap>1e8&&foot&&Math.hypot(_ca.x-player.x,_ca.z-player.z)<1.5){gap=d-c.T.hl;blk='you';}
+      if(gap>1e8)for(const Z of zb)if(onZeb(Z,_ca.x,_ca.z,0.8)){gap=d-c.T.hl-0.5;blk='zebra';break;}}
     // how fast it may go: the limits along the way ahead (it can brake for them), the gap, the junction's line
     let vt=1e9;for(let d=0;d<=60;d+=4){cayAhead(c,d,_cb);vt=Math.min(vt,Math.sqrt(_cb.vl*_cb.vl+2*CAY_BRAKE*0.6*d));}
     vt=Math.min(vt,gap<3?0:Math.sqrt(2*CAY_BRAKE*0.6*(gap-3)));

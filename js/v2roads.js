@@ -6,7 +6,7 @@ import {makeCar,pickCarType,placeCar} from './cars.js';
 import {signText} from './depots.js';
 import {BM,bmX,bmZ} from './worldmap.js';
 import {v2Dist,v2Hn,v2Wrap} from './v2.js';
-import {F_CORAL} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {F_CORAL,TW_ZEB} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The cay's roads are a network, not a grid: nodes (a roundabout, junctions, road ends) joined by curved roads
 // (RD_EDGES, each a list of points every RD_STEP m along its middle, with a height at each). So far:
 //   - the coast road, all the way round about RD_LOOP m inland (the island's outline offset inward, smoothed),
@@ -122,7 +122,8 @@ function rdDraw(k,cx,cz){
   for(const S of RD_TILES.get(key)||[]){const E=S.E;
     for(let i=S.i0;i<=S.i1;i++){const s=i*RD_STEP;if(s+RD_STEP<=E.t0||s>=E.t1)continue;
       strip(E,i,RD_HW,-RD_HW,RD_Y,RD_ASPH);
-      if(s>E.t0+3&&s<E.t1-3){strip(E,i,RD_HW-0.25,RD_HW-0.4,RD_Y+0.012,RD_LINE);strip(E,i,-RD_HW+0.4,-RD_HW+0.25,RD_Y+0.012,RD_LINE);
+      // (no lines across a zebra crossing: js/v2town.js)
+      if(s>E.t0+3&&s<E.t1-3&&!TW_ZEB.some(Z=>Z.E===E&&Math.abs(Z.s-s-RD_STEP/2)<2.6)){strip(E,i,RD_HW-0.25,RD_HW-0.4,RD_Y+0.012,RD_LINE);strip(E,i,-RD_HW+0.4,-RD_HW+0.25,RD_Y+0.012,RD_LINE);
         if(s%9<3)strip(E,i,0.07,-0.07,RD_Y+0.012,RD_LINE);}
       // give way: a dashed double line across the lane coming in, where this road gives way (rdClass) or meets a roundabout
       for(const [t,dir,N,side] of [[E.t0,1,E.a,-1],[E.t1,-1,E.b,1]])if((N.kind==='rb'||N.kind==='x'&&!rdClass(E,N))&&Math.abs(s+RD_STEP/2-t-dir*1.2)<RD_STEP/2){
@@ -147,7 +148,7 @@ function rdDraw(k,cx,cz){
       for(const [hx,hz] of [[RB_RI-0.6,RB_RI*0.42],[RB_RI*0.42,RB_RI-0.6]])k.boxes.push([N.x-hx,N.z-hz,N.x+hx,N.z+hz,N.y+1.2,N.y-2]);}}
   // lamps: along the roads near the jetty, both sides in turn (night lights at their height: k.hlamps; halos: k.glows)
   for(const S of RD_TILES.get(key)||[]){const E=S.E;if(Math.hypot(E.pts[S.i0][0]-RD_NODES.w.x,E.pts[S.i0][1]-RD_NODES.w.z)>420)continue;
-    for(let i=S.i0;i<=S.i1;i++){const s=i*RD_STEP;if(s%30!==0||s<E.t0+6||s>E.t1-6)continue;const side=(s/30)%2?1:-1,[px,pz]=E.pts[i],[nx,nz]=E.nrm[i],x=px+nx*side*(RD_HW+1.4),z=pz+nz*side*(RD_HW+1.4),y=E.y[i];
+    for(let i=S.i0;i<=S.i1;i++){const s=i*RD_STEP;if(s%30!==0||s<E.t0+6||s>E.t1-6)continue;const side=(s/30)%2?1:-1,[px,pz]=E.pts[i],[nx,nz]=E.nrm[i],x=px+nx*side*(RD_HW+0.45),z=pz+nz*side*(RD_HW+0.45),y=E.y[i];  // (at the kerb, so people walk past)
       const [lx,,lz]=v(x,0,z);P.cyl(lx,y,lz,0.16,0.5,0x3e444c,8,0.12);P.cyl(lx,y+0.5,lz,0.1,5.6,0x3e444c,8,0.07,{top:false});
       P.box(lx-nx*side*0.9,y+6,lz-nz*side*0.9,Math.abs(nx)*1.8+0.12,0.12,Math.abs(nz)*1.8+0.12,0x3e444c);G.box(lx-nx*side*1.6,y+5.85,lz-nz*side*1.6,0.5,0.15,0.5,0xfff1cc);
       const hx=x-nx*side*1.6,hz=z-nz*side*1.6;k.hlamps.push(hx,y+5.8,hz,16,0.5);k.glows.push(hx,y+5.8,hz,1.6,1,0.93,0.75);k.boxes.push([x-0.2,z-0.2,x+0.2,z+0.2,y+6.2,y-1]);}}

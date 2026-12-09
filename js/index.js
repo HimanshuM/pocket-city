@@ -77,6 +77,7 @@ export * from './v2.js';
 export * from './v2roads.js';
 export * from './v2town.js';
 export * from './v2traffic.js';
+export * from './v2folk.js';
 export * from './ferry.js';
 export * from './main.js';
 import './globals.js';

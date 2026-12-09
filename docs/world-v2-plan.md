@@ -96,7 +96,7 @@ the cay's network, and traffic drives across. Ferries and planes can call there 
    giving way (minor roads, the coast road's T-junctions, the roundabout), following each other, slowing for bends,
    a turning circle at the jetty. Not yet: traffic lights (the cay has no busy junction that needs them), lane
    changes (one lane each way), recovering into the network after a crash.
-4. **Plots and buildings** (under way: the harbour town, `js/v2town.js`; pavements and buildings done): blocks of any shape between the roads, houses, shops and towers along curved streets.
+4. **Plots and buildings** (done for the harbour town, 2026-12-09: `js/v2town.js`, `js/v2folk.js`; pavements, buildings, zebra crossings, people): blocks of any shape between the roads, houses, shops and towers along curved streets.
    Pavements, pedestrians walking them, and crossings.
 5. **Walk-in shops and restaurants:** insides built in place, real doorways, staff and customers, things to buy.
    The first of the "things to use".
