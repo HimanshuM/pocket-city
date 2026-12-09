@@ -5,15 +5,17 @@ import {wrapCX,wrapCZ} from './worldplan.js';
 import {camera,hemi,scene,sky,starMat,sun} from './renderer.js';
 import {GB} from './geometry.js';
 import {groundY} from './world.js';
-import {SEA_Y} from './coast.js';
+import {SEA_Y,water} from './coast.js';
 import {gatherBoxes,pushBoxes} from './collision.js';
 import {terVN} from './terrain.js';
 import {cam,player} from './player.js';
 import {dayLit} from './daynight.js';
 import {toast} from './save.js';
 import {V2_BOX,v2Dist,v2H} from './v2.js';
+import {tunIn} from './v2tunnel.js';
 import {WALLET,walletSave} from './v2shops.js';
 import {HOTEL} from './v2hotel.js';
+import {hotelUnder} from './v2hotelb.js';
 // The sea round Sunset Cay is a place you go into, not just a flat plane:
 //   - Swimming: walk into water deeper than SW_DEEP and you swim at the surface (swimStep, from walk() in
 //     js/player.js; player.swim = {air, t}); Shift dives, Space rises, otherwise you drift gently up. player.y is
@@ -37,7 +39,8 @@ const seaHere=(x,z)=>{const cx=wrapCX(Math.floor(x/CH)),cz=wrapCZ(Math.floor(z/C
 /* swimming */
 function swimStep(dt,inp){const p=player;
   if(p.inside||p.deck||p.car||p.sit)return false;
-  if(!p.swim){if(!seaHere(p.x,p.z))return false;const g=groundY(p.x,p.z,p.y);if(!(g<SEA_Y-SW_DEEP&&p.y<SEA_Y-SW_DEEP+0.4))return false;
+  if(!p.swim){if(!seaHere(p.x,p.z)||v2Dist(p.x,p.z)>4)return false;  // (only in the sea, never down a level under the island)
+   const g=groundY(p.x,p.z,p.y);if(!(g<SEA_Y-SW_DEEP&&p.y<SEA_Y-SW_DEEP+0.4))return false;
     p.swim={air:1,t:0,low:false};p.vy=Math.min(0,p.vy);p.man.g.rotation.order='YXZ';}
   const S=p.swim,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),under=p.y<SW_TOP-0.3;S.t+=dt;
   let mx=-sy*inp.y+cy*inp.x,mz=-cy*inp.y-sy*inp.x;const m=Math.hypot(mx,mz),sp=(under?2.6:1.9)*Math.min(1,m);
@@ -72,13 +75,29 @@ function swimStep(dt,inp){const p=player;
   return true;}
 const swimMode=()=>{const S=player.swim,u=player.y+1.8<SEA_Y;return (u?'Diving':'Swimming')+(S.air<0.999?' · air '+Math.round(S.air*100)+'%':'')+(u?'':' · Shift to dive');};
 
+/* dry places: where the sea plane (one flat surface over the whole island, hidden under its ground) mustn't be
+   drawn although the floor goes below sea level: the hotel's car park and cinema, the castle's passage (js/v2castle.js).
+   Turned rectangles (centre, cos/sin of the heading, half sizes along and across: like oBoxMake); the water's shader
+   leaves them out. */
+const DRY_N=8,DRY_A=[...Array(DRY_N)].map(()=>new THREE.Vector4()),DRY_B=[...Array(DRY_N)].map(()=>new THREE.Vector2()),DRY={n:{value:0}};
+function addDry(x,z,h,hu,hv){const i=DRY.n.value;if(i>=DRY_N)return;DRY_A[i].set(x,z,Math.cos(h),Math.sin(h));DRY_B[i].set(hu,hv);DRY.n.value=i+1;}
+const dryAt=(x,z)=>{for(let i=0;i<DRY.n.value;i++){const a=DRY_A[i],dx=x-a.x,dz=z-a.y;if(Math.abs(dx*a.z-dz*a.w)<DRY_B[i].x&&Math.abs(dx*a.w+dz*a.z)<DRY_B[i].y)return true;}return false;};
+{const prev=water.material.onBeforeCompile;water.material.onBeforeCompile=(sh,rd)=>{if(prev)prev(sh,rd);Object.assign(sh.uniforms,{dryA:{value:DRY_A},dryB:{value:DRY_B},dryN:DRY.n});
+  sh.fragmentShader='uniform vec4 dryA['+DRY_N+'];uniform vec2 dryB['+DRY_N+'];uniform int dryN;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'
+    +'for(int i=0;i<'+DRY_N+';i++){if(i>=dryN)break;vec2 d=vLandW-dryA[i].xy;if(abs(d.x*dryA[i].z-d.y*dryA[i].w)<dryB[i].x&&abs(d.x*dryA[i].w+d.y*dryA[i].z)<dryB[i].y)discard;}');};}
+water.material.needsUpdate=true;  // (in case it was already compiled without the dry places)
+addDry(HOTEL.x,HOTEL.z,HOTEL.h,31,25);  // (the hotel, its ramp, car park and cinema: js/v2hotelb.js)
+
 /* underwater: the look of it */
 const UNDER=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshBasicMaterial({color:0x5fb8c4,transparent:true,opacity:0.85,depthWrite:false}));
 UNDER.rotation.x=Math.PI/2;UNDER.visible=false;scene.add(UNDER);  // (facing down: the surface from below)
 const SEA_FOG=new THREE.Color(0x167884),_sf=new THREE.Color();
-const seaUnder=()=>{const c=camera.position;return c.y<SEA_Y-0.02&&seaHere(c.x,c.z);};
+const seaUnder=()=>{const c=camera.position;return c.y<SEA_Y-0.02&&seaHere(c.x,c.z)&&v2Dist(c.x,c.z)<4&&!dryAt(c.x,c.z);};
 // after the weather has set the fog and light: under the surface, the sea's own
-function seaFx(){const u=seaUnder();sky.visible=!u;UNDER.visible=u;if(!u){scene.background=null;return;}
+// underground (the camera in the hotel's car park or cinema, the tunnel, the castle's passage): no sea at all. It can't be
+// seen from there, and with the camera near sea level its plane, seen edge-on, came through the walls
+const camUnderground=()=>{const c=camera.position;return hotelUnder(c.x,c.z,c.y)||tunIn(c.x,c.z,c.y);};
+function seaFx(){const u=seaUnder();water.visible=!camUnderground();sky.visible=!u;UNDER.visible=u;if(!u){scene.background=null;return;}
   const c=camera.position,k=clamp((SEA_Y-c.y)/10,0,1),l=0.12+0.88*dayLit;
   _sf.copy(SEA_FOG).multiplyScalar(l*(1-0.5*k));scene.fog.color.copy(_sf);scene.fog.near=0.5;scene.fog.far=lerp(36,22,k);scene.background=_sf;
   sun.intensity*=0.55*(1-0.45*k);hemi.intensity*=0.85;starMat.opacity=0;UNDER.position.set(c.x,SEA_Y-0.01,c.z);UNDER.material.color.copy(_sf).multiplyScalar(1.55);}
@@ -155,5 +174,6 @@ function updateSea(dt){const c=camera.position,on=seaUnder()&&Math.hypot(c.x-REE
     const hx=-Math.sin(th)*Math.sign(S.w),hz=Math.cos(th)*Math.sign(S.w);
     _fishE.set(0,Math.atan2(-hx,-hz)+Math.sin(t*9+f.ph)*0.18,0);_fishQ.setFromEuler(_fishE);_fishS.setScalar(S.s);_fishM.compose(_fishP.set(x,y,z),_fishQ,_fishS);FISH.mesh.setMatrixAt(f.k,_fishM);}
   FISH.mesh.instanceMatrix.needsUpdate=true;}
-export {SW_DEEP,SW_TOP,SW_AIR,seaHere,swimStep,swimMode,UNDER,SEA_FOG,_sf,seaUnder,seaFx,REEF,CORAL,seaDraw,SEA_FIND_KEY,SEA_FOUND,
-  SEA_FINDS,PEARL_M,seaShells,pearlsShow,seaNear,seaHint,seaUse,FISH,_fishM,_fishQ,_fishE,_fishP,_fishS,updateSea};
+export {camUnderground,SW_DEEP,SW_TOP,SW_AIR,seaHere,swimStep,swimMode,UNDER,SEA_FOG,_sf,seaUnder,seaFx,REEF,CORAL,seaDraw,
+  SEA_FIND_KEY,SEA_FOUND,SEA_FINDS,PEARL_M,seaShells,pearlsShow,seaNear,seaHint,seaUse,FISH,_fishM,_fishQ,_fishE,
+  _fishP,_fishS,updateSea,DRY_N,DRY_A,DRY_B,DRY,addDry,dryAt};

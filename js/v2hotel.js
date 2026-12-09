@@ -18,6 +18,7 @@ import {toast} from './save.js';
 import {RD_EDGES,RD_HW,RD_Y} from './v2roads.js';
 import {edgeAt} from './v2town.js';
 import {evenLight} from './v2shops.js';
+import {hbRampY,hotelBasement,hotelFilm,hotelUnder} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A resort hotel on the coast road above the cove: the first building with floors. Everything is real geometry in
 // the world, built once when you come within HT_BUILD (like the pier): no fades anywhere.
 //   - Its own frame: u along the road, v from the sea (-) to the road (+), floor f's top at yf(f) (HY + f·HT_H): 0 the
@@ -36,7 +37,7 @@ import {evenLight} from './v2shops.js';
 //     outside, every floor (you can see into the rooms through the glass). The night lights are your floor's.
 // It's a STRUCTS entry (js/pier.js) for its solid boxes (turned: oBoxMake), seats and lights; v2Ground asks
 // hotelFloor for its surfaces, v2H levels the ground under it (hotelLevel), the maps draw it.
-const HT_W=36,HT_D=20,HT_H=3.5,HT_FC=12,HT_TER=14,HT_BUILD=800,HT_TOP=6;
+const HT_W=36,HT_D=20,HT_H=3.5,HT_FC=12,HT_TER=14,HT_BUILD=800,HT_TOP=6,HT_LOW=-2;  // (HT_LOW: two levels under the lobby: the car park, the cinema: js/v2hotelb.js)
 const HOTEL=(()=>{const E=RD_EDGES.find(e=>e.name==='Coast Road'&&e.a.id==='s'&&e.b.id==='c'),p=edgeAt(E,430),nx=-p.nx,nz=-p.nz,off=RD_HW+HT_FC+HT_D/2;
   const h=Math.atan2(p.nx,p.nz);  // (its front, +v, faces the road)
   return {x:p.x+nx*off,z:p.z+nz*off,h,c:Math.cos(h),s:Math.sin(h),HY:p.y+RD_Y+0.03,grp:null,I:[],built:false,cab:null,S:null,fl:0,crowd:null};})();
@@ -53,9 +54,9 @@ const LIFT={u:1.45,v0:-D2-2.9,v1:-D2,cu:1.2,cv0:-D2-2.6,cv1:-D2-0.15,door:0.72};
 /* surfaces: [u0, v0, u1, v1, y] flat, or {u0, v0, u1, v1, vb, vt, y0, y1} a flight along v */
 const HT_SURF=[];
 {const R=(u0,v0,u1,v1,y)=>HT_SURF.push([u0,v0,u1,v1,y]);
-  R(-W2,-D2,W2,D2,yf(0));R(-W2-6,-D2-HT_TER,W2+6,-D2,yf(0));R(-W2-6,D2,W2+6,D2+HT_FC,yf(0));  // (the lobby, the pool terrace, the forecourt)
-  for(let f=1;f<=HT_TOP;f++){R(-W2,-D2,ST.u0,D2,yf(f));R(ST.u1,-D2,W2,D2,yf(f));R(ST.u0,-D2,ST.u1,ST.va,yf(f));}
-  for(let f=0;f<HT_TOP;f++){const y=yf(f);HT_SURF.push({u0:-1.9,u1:-0.1,v0:ST.va,v1:ST.vb,vb:ST.va,vt:ST.vb,y0:y,y1:y+HT_H/2});
+  R(-W2-6,-D2-HT_TER,W2+6,-D2,yf(0));R(-W2-6,D2,18.3,D2+HT_FC,yf(0));R(23.7,-3,30.5,D2+HT_FC,yf(0));  // (the pool terrace, the forecourt either side of the car park's ramp)
+  for(let f=0;f<=HT_TOP;f++){R(-W2,-D2,ST.u0,D2,yf(f));R(ST.u1,-D2,W2,D2,yf(f));R(ST.u0,-D2,ST.u1,ST.va,yf(f));}
+  for(let f=HT_LOW;f<HT_TOP;f++){const y=yf(f);HT_SURF.push({u0:-1.9,u1:-0.1,v0:ST.va,v1:ST.vb,vb:ST.va,vt:ST.vb,y0:y,y1:y+HT_H/2});
     R(-1.9,ST.vb,1.9,ST.vl,y+HT_H/2);HT_SURF.push({u0:0.1,u1:1.9,v0:ST.va,v1:ST.vb,vb:ST.vb,vt:ST.va,y0:y+HT_H/2,y1:y+HT_H});}}
 const surfY=(s,u,v)=>{if(Array.isArray(s))return u>=s[0]&&u<=s[2]&&v>=s[1]&&v<=s[3]?s[4]:null;
   if(u<s.u0||u>s.u1||v<s.v0||v>s.v1)return null;const t=clamp((v-s.vb)/(s.vt-s.vb),0,1);return s.y0+(s.y1-s.y0)*t;};
@@ -67,22 +68,23 @@ function hotelFloor(x,z,y){const dx=x-HOTEL.x,dz=z-HOTEL.z;if(dx*dx+dz*dz>3600)r
   for(const s of HT_SURF){const h=surfY(s,u,v);if(h!==null&&h<=lim&&(best===null||h>best))best=h;}return best;}
 // the ground levelled under the hotel, its terrace and forecourt, banked back to the natural ground over 10 m
 function hotelLevel(x,z,h){const dx=x-HOTEL.x,dz=z-HOTEL.z;if(dx*dx+dz*dz>4900)return h;const [u,v]=htL(x,z),y=yf(0)-0.15;
-  const e=Math.hypot(Math.max(0,Math.abs(u)-W2-7),Math.max(0,-D2-HT_TER-1-v,v-D2-HT_FC));return h+(y-h)*(1-clamp(e/10,0,1));}
+  const e=Math.hypot(Math.max(0,Math.abs(u)-W2-7),Math.max(0,-D2-HT_TER-1-v,v-D2-HT_FC));const lv=h+(y-h)*(1-clamp(e/10,0,1));
+  return u>12&&u<29&&v>-3&&v<22.5?Math.min(lv,hbRampY(v)-0.35):lv;}  // (cut down along the car park's ramp: js/v2hotelb.js)
 const hotelClear=(x,z)=>{const [u,v]=htL(x,z);return Math.abs(u)>W2+10||v<-D2-HT_TER-4||v>D2+HT_FC+2;};
 // indoors (no rain): under its roof
-const hotelIndoor=(x,z)=>{const [u,v]=htL(x,z);return Math.abs(u)<W2&&v>-D2-(Math.abs(u)<LIFT.u?2.9:0)&&v<D2&&player.y<yf(HT_TOP)-0.5;};
-const hotelFloorOf=y=>clamp(Math.round((y-yf(0))/HT_H),0,HT_TOP);
+const hotelIndoor=(x,z)=>{const [u,v]=htL(x,z);return Math.abs(u)<W2&&v>-D2-(Math.abs(u)<LIFT.u?2.9:0)&&v<D2&&player.y<yf(HT_TOP)-0.5||hotelUnder(x,z,player.y);};  // (or down in its car park or cinema: js/v2hotelb.js)
+const hotelFloorOf=y=>clamp(Math.round((y-yf(0))/HT_H),HT_LOW,HT_TOP);
 // the ceiling over (x, z) for someone whose feet are at y (the camera stays under it), or null: the underside of
 // the lowest floor, landing or flight above their head; in the stairwell's hole at most a little over the floor above
 function hotelCeil(x,z,y){const dx=x-HOTEL.x,dz=z-HOTEL.z;if(dx*dx+dz*dz>3600)return null;const [u,v]=htL(x,z);
-  if(Math.abs(u)>W2+0.5||v<-D2-3||v>D2+0.5||y>yf(HT_TOP)-0.5)return null;
-  const head=y+1.7,fl=clamp(Math.floor((y-yf(0)+0.3)/HT_H),0,HT_TOP-1);let c=Math.max(head+1,yf(fl+1)-0.35);
+  if((Math.abs(u)>W2+0.5||v<-D2-3||v>D2+0.5)&&!hotelUnder(x,z,y)||y>yf(HT_TOP)-0.5)return null;
+  const head=y+1.7,fl=clamp(Math.floor((y-yf(0)+0.3)/HT_H),HT_LOW,HT_TOP-1);let c=Math.max(head+1,yf(fl+1)-0.35);
   for(const s of HT_SURF){const h=surfY(s,u,v);if(h!==null&&h-0.35>head&&h-0.35<c)c=h-0.35;}return c;}
 
 /* building it */
 const HCOL=0xf3ead8,HACC=0xe8826a,HWOOD=0x8a6440,HCARPET=0x4f6680,HDARK=0x3e444c;
 function hotelBuild(){
-  const P=new GB(),B=new GB(),G=new GB(),GL=new GB(),I=[...Array(HT_TOP)].map(()=>new GB()),r=rng(90210),boxes=[],lamps=[],seats=[],ppl=[];
+  const P=new GB(),B=new GB(),G=new GB(),GL=new GB(),I=[...Array(HT_TOP-HT_LOW)].map(()=>new GB()),r=rng(90210),boxes=[],lamps=[],seats=[],ppl=[];
   const sol=(u0,v0,u1,v1,top,bot)=>{const [x,z]=htW((u0+u1)/2,(v0+v1)/2);boxes.push(oBoxMake(x,z,HOTEL.h,Math.abs(u1-u0)/2,Math.abs(v1-v0)/2,top,bot));};
   const lamp=(u,y,v,reach,str,f)=>{const [x,z]=htW(u,v);lamps.push({f,l:[x,y,z,reach,str]});};
   const seatAt=(u,v,y,fu,fv,f)=>{const [ax,az]=htW(u-fv*0.25,v+fu*0.25),[bx,bz]=htW(u+fv*0.25,v-fu*0.25),[x,z]=[fu*HOTEL.c+fv*HOTEL.s,-fu*HOTEL.s+fv*HOTEL.c];seats.push({ax,az,bx,bz,y,fx:x,fz:z});};
@@ -92,13 +94,15 @@ function hotelBuild(){
   const flat=(g,u0,v0,u1,v1,y,col,down)=>{const q=[[u0,y,v0],[u1,y,v0],[u1,y,v1],[u0,y,v1]];g.quad(down?q:q.reverse(),[0,1,0],col);};  // (down: seen from below, lit as if facing up)
   const man=(u,v,y,fu,fv,pose,uni)=>ppl.push({u,v,y,fu,fv,pose,uni});
   // the slabs, their edges, the ground floor's slab and the terrace and forecourt paving
-  P.box(0,yf(0)-0.4,0,HT_W,0.4,HT_D,0xd8d2c4);P.box(0,yf(0)-0.4,-D2-HT_TER/2,HT_W+12,0.4,HT_TER,0xe2d6c0);P.box(0,yf(0)-0.4,D2+HT_FC/2,HT_W+12,0.4,HT_FC,0xb9b5ab);
-  for(let f=1;f<=HT_TOP;f++){const y=yf(f)-0.3;for(const [u0,u1,v0,v1] of [[-W2,ST.u0,-D2,D2],[ST.u1,W2,-D2,D2],[ST.u0,ST.u1,-D2,ST.va]]){
-      P.box((u0+u1)/2,y,(v0+v1)/2,u1-u0,0.3,v1-v0,0xf4f1ea);if(f<HT_TOP)flat(I[f-1],u0+0.01,v0+0.01,u1-0.01,v1-0.01,y-0.01,0xf4f1ea,true);
-      sol(u0,v0,u1,v1,y+0.3,y);}
-    P.box(0,y,-D2-0.1,HT_W+0.2,0.3,0.2,0xf4f1ea);P.box(0,y,D2+0.1,HT_W+0.2,0.3,0.2,0xf4f1ea);for(const s of [-1,1])P.box(s*(W2+0.1),y,0,0.2,0.3,HT_D+0.4,0xf4f1ea);}
+  // (the terrace's paving round the lift's shaft, which goes on down; the forecourt's either side of the car park's ramp)
+  P.box(-12.8,yf(0)-0.4,-D2-HT_TER/2,22.4,0.4,HT_TER,0xe2d6c0);P.box(12.8,yf(0)-0.4,-D2-HT_TER/2,22.4,0.4,HT_TER,0xe2d6c0);P.box(0,yf(0)-0.4,-D2-HT_TER/2-1.45,3.2,0.4,HT_TER-2.9,0xe2d6c0);
+  P.box(-2.85,yf(0)-0.4,D2+HT_FC/2,42.3,0.4,HT_FC,0xb9b5ab);
+  for(let f=0;f<=HT_TOP;f++){const y=yf(f)-(f?0.3:0.4);for(const [u0,u1,v0,v1] of [[-W2,ST.u0,-D2,D2],[ST.u1,W2,-D2,D2],[ST.u0,ST.u1,-D2,ST.va]]){
+      P.box((u0+u1)/2,y,(v0+v1)/2,u1-u0,f?0.3:0.4,v1-v0,f?0xf4f1ea:0xd8d2c4);if(f&&f<HT_TOP)flat(I[f-1-HT_LOW],u0+0.01,v0+0.01,u1-0.01,v1-0.01,y-0.01,0xf4f1ea,true);
+      sol(u0,v0,u1,v1,y+(f?0.3:0.4),y);}
+    if(f){P.box(0,y,-D2-0.1,HT_W+0.2,0.3,0.2,0xf4f1ea);P.box(0,y,D2+0.1,HT_W+0.2,0.3,0.2,0xf4f1ea);for(const s of [-1,1])P.box(s*(W2+0.1),y,0,0.2,0.3,HT_D+0.4,0xf4f1ea);}}
   // outside walls, floor by floor: the road side and ends in plaster with windows (B: facade), the sea side glass
-  for(let f=0;f<HT_TOP;f++){const y=yf(f),hh=HT_H-0.3,g=I[f];
+  for(let f=0;f<HT_TOP;f++){const y=yf(f),hh=HT_H-0.3,g=I[f-HT_LOW];
     for(const s of [-1,1]){B.box(s*(W2-0.15),y,0,0.3,hh,HT_D,HCOL,'classic');face(g,[s*(W2-0.3),-D2],[s*(W2-0.3),D2],y,y+hh,[-s,0],0xf1ebdf);sol(s*W2-0.3*s,-D2,s*W2,D2,y+HT_H,y-0.1);}
     if(f>0){B.box(0,y,D2-0.15,HT_W-0.6,hh,0.3,HCOL,'classic');face(g,[-W2,D2-0.3],[W2,D2-0.3],y,y+hh,[0,-1],0xf1ebdf);sol(-W2,D2-0.3,W2,D2,y+HT_H,y-0.1);}
     else{// the lobby's glass front, the entrance in it, a canopy and the name over it
@@ -125,15 +129,15 @@ function hotelBuild(){
     signText(G,'SUNSET CAY HOTEL',0,y+1.25,D2+0.05,0.16,0xffe8c8,'+z');signText(G,'SUNSET CAY HOTEL',0,y+1.25,-D2-0.05,0.16,0xffe8c8,'-z');
     lamp(0,y+3,-4,12,0.4,HT_TOP);lamp(-12,y+3,3,10,0.4,HT_TOP);}
   // the stairs, floor by floor (on that floor's indoor mesh): steps, the landing, walls and the divider
-  for(let f=0;f<HT_TOP;f++){const g=I[f],y=yf(f),n=10,dv=(ST.vb-ST.va)/n,dh=HT_H/2/n,sc=0xd8cfc0;
+  for(let f=HT_LOW;f<HT_TOP;f++){const g=I[f-HT_LOW],y=yf(f),n=10,dv=(ST.vb-ST.va)/n,dh=HT_H/2/n,sc=0xd8cfc0;
     for(let i=0;i<n;i++){g.box(-1,y+dh*(i+1)-0.35,ST.va+dv*(i+0.5),1.8,0.35,dv+0.01,shade(sc,i&1?1:0.94));g.box(1,y+HT_H/2+dh*(i+1)-0.35,ST.vb-dv*(i+0.5),1.8,0.35,dv+0.01,shade(sc,i&1?0.94:1));}
     g.box(0,y+HT_H/2-0.3,(ST.vb+ST.vl)/2,3.8,0.3,ST.vl-ST.vb,sc);
     g.box(0,y,(ST.va+ST.vb)/2,0.2,HT_H,ST.vb-ST.va,0xe6ded0);sol(-0.1,ST.va,0.1,ST.vb,y+HT_H,y-0.1);
     for(const s of [-1,1]){g.box(s*2,y,(1.2+D2)/2,0.15,HT_H-0.3,D2-1.2,0xe6ded0);sol(s*2-0.08,1.2,s*2+0.08,D2,y+HT_H,y-0.1);}
     lamp(0,y+HT_H-0.4,4.8,6,0.3,f);G.box(0,y+HT_H-0.35,4.8,0.8,0.04,0.3,0xfff4e0);}
-  sol(-1.9,ST.vb,1.9,ST.vl,yf(0)+1.6,yf(0)-0.1);sol(0.1,ST.va,1.9,ST.vb,yf(0)+1.6,yf(0)-0.1);  // (nobody walks under the first landing and flight)
+  sol(-1.9,ST.vb,1.9,ST.vl,yf(HT_LOW)+1.6,yf(HT_LOW)-0.1);sol(0.1,ST.va,1.9,ST.vb,yf(HT_LOW)+1.6,yf(HT_LOW)-0.1);  // (nobody walks under the lowest landing and flight)
   // the lobby
-  {const g=I[0],y=yf(0);flat(g,-W2+0.3,-D2+0.2,W2-0.3,D2-0.2,y+0.01,0xe6dccb);  // (its ceiling is floor 1's underside)
+  {const g=I[-HT_LOW],y=yf(0);for(const [u0,v0,u1,v1] of [[-W2+0.3,-D2+0.2,ST.u0,D2-0.2],[ST.u1,-D2+0.2,W2-0.3,D2-0.2],[ST.u0,-D2+0.2,ST.u1,ST.va]])flat(g,u0,v0,u1,v1,y+0.01,0xe6dccb);  // (its ceiling is floor 1's underside; the stairs go down in the middle bay)
     for(let u=-15;u<=15;u+=5)for(let v=-6;v<=6;v+=6){G.box(u,y+HT_H-0.35,v,1.2,0.04,1.2,0xfff4e0);if(v===0)lamp(u,y+HT_H-0.5,v,9,0.3,0);}
     // reception: a long desk, two clerks, a sign behind
     g.box(10,y,5,7,1.1,1,HWOOD);g.box(10,y+1.1,5,7.2,0.06,1.2,0xf4f1ea);sol(6.5,4.5,13.5,5.5,y+1.15,y-0.1);for(const u of [8.5,11.5])man(u,3.9,y,0,1,'stand',HACC);
@@ -154,7 +158,7 @@ function hotelBuild(){
       for(const s of [-1,1]){const cu=u+s*0.85;g.box(cu,y+0.42,v,0.45,0.06,0.45,HACC);g.box(cu+s*0.2,y+0.42,v,0.06,0.5,0.45,HACC);if(r()<0.5)man(cu,v,y+0.47,-s,0,'sit');else seatAt(cu,v,y+0.47,-s,0,0);}}
     G.box(0,y+2.7,-D2+0.35,1.6,0.25,0.04,0xfff4dc);}
   // the guest floors: a corridor with numbered doors; furnished rooms on the sea side, one open on each floor
-  for(let f=1;f<HT_TOP;f++){const g=I[f],y=yf(f),hh=HT_H-0.3,cw=1.2,open=-1;  // (open: the slot of the room left open, next to the lift)
+  for(let f=1;f<HT_TOP;f++){const g=I[f-HT_LOW],y=yf(f),hh=HT_H-0.3,cw=1.2,open=-1;  // (open: the slot of the room left open, next to the lift)
     flat(g,-W2+0.3,-cw,W2-0.3,cw,y+0.01,HCARPET);
     for(const s of [-1,1]){const v=s*cw;
       for(const [a,b] of [[-W2+0.3,-2],[2,W2-0.3]]){const doorOpen=s<0&&a<0;
@@ -192,15 +196,17 @@ function hotelBuild(){
   {const y=yf(0);for(let u=-W2-2;u<=W2+2;u+=6){if(Math.abs(u+7)<4)continue;P.cyl(u,y,D2+HT_FC-1,0.14,0.8,HDARK,8);sol(u-0.15,D2+HT_FC-1.15,u+0.15,D2+HT_FC-0.85,y+0.9,y-0.1);}
     P.box(W2-2,y,D2+HT_FC-1.5,5,1.4,0.4,HACC);signText(G,'SUNSET CAY HOTEL',W2-2,y+0.75,D2+HT_FC-1.28,0.07,0xfff4dc,'+z');}
   // the lift's glass shaft (and its posts, the machine room on top)
-  {const y0=yf(0)-0.4,y1=yf(HT_TOP)+3.2,hh=y1-y0;
+  {const y0=yf(HT_LOW)-0.4,y1=yf(HT_TOP)+3.2,hh=y1-y0;
     GL.box(0,y0,LIFT.v0+0.03,2*LIFT.u,hh,0.05,0xcfe6f0);for(const s of [-1,1])GL.box(s*(LIFT.u-0.03),y0,(LIFT.v0+LIFT.v1)/2,0.05,hh,LIFT.v1-LIFT.v0,0xcfe6f0);
     for(const s of [-1,1])for(const v of [LIFT.v0,LIFT.v1-0.1])P.box(s*LIFT.u,y0,v,0.16,hh,0.16,0xf4f1ea);P.box(0,y1,(LIFT.v0+LIFT.v1)/2,2*LIFT.u+0.3,0.8,LIFT.v1-LIFT.v0+0.3,HCOL);
-    for(let f=0;f<=HT_TOP;f++)P.box(0,yf(f)-0.3,(LIFT.v0+LIFT.v1)/2,2*LIFT.u,0.08,0.4,0xf4f1ea);
+    for(let f=HT_LOW;f<=HT_TOP;f++)P.box(0,yf(f)-0.3,(LIFT.v0+LIFT.v1)/2,2*LIFT.u,0.08,0.4,0xf4f1ea);
     sol(-LIFT.u,LIFT.v0,LIFT.u,LIFT.v0+0.15,y1,y0);for(const s of [-1,1])sol(s*LIFT.u-0.15*s,LIFT.v0,s*LIFT.u,LIFT.v1,y1,y0);}
   // the group: turned like the hotel; each guest floor's insides a mesh of its own (no shadows on them)
+  const bm=hotelBasement({P,G,boxes,lamps,seats,ppl,sol,man});  // (the car park and the cinema underneath, and the ramp down: js/v2hotelb.js)
   const grp=new THREE.Group();grp.position.set(HOTEL.x,0,HOTEL.z);grp.rotation.y=HOTEL.h;
   for(const m of [meshOf(P,propMat,true),meshOf(B,facadeMat,true),meshOf(G,glowMat,false)])if(m)grp.add(m);
   {const m=meshOf(GL,airGlassMat,false);if(m){m.renderOrder=3;grp.add(m);}}
+  for(const m of bm)grp.add(m);
   HOTEL.I=I.map(g=>{evenLight(g);const m=meshOf(g,propMat,true);if(m){m.receiveShadow=false;grp.add(m);}return m;});
   // the cabin: floor, frame, glass, a lit ceiling, the door leaves (moved as it opens), a panel
   {const C=new GB(),CG=new GB(),CL=new GB(),cu=LIFT.cu,v0=LIFT.cv0,v1=LIFT.cv1,cm=(v0+v1)/2;
@@ -211,7 +217,7 @@ function hotelBuild(){
     const cab=new THREE.Group();for(const m of [meshOf(C,propMat,true),meshOf(CL,glowMat,false)])if(m)cab.add(m);{const m=meshOf(CG,airGlassMat,false);if(m){m.renderOrder=3;cab.add(m);}}
     const leafG=new THREE.BoxGeometry(LIFT.door,2.2,0.05);leafG.translate(0,1.1,0);const leafM=new THREE.MeshLambertMaterial({color:0xc9ced6});
     const leaves=[0,1].map(()=>{const m=new THREE.Mesh(leafG,leafM);cab.add(m);return m;});grp.add(cab);
-    const land=new THREE.InstancedMesh(leafG,leafM,2*(HT_TOP+1));grp.add(land);
+    const land=new THREE.InstancedMesh(leafG,leafM,2*(HT_TOP-HT_LOW+1));grp.add(land);
     HOTEL.cab={y:yf(0),f:0,to:0,state:'idle',door:1,vel:0,grp:cab,leaves,land};}
   scene.add(grp);HOTEL.grp=grp;
   HOTEL.static=boxes;HOTEL.lamps=lamps;HOTEL.ppl=ppl;
@@ -221,7 +227,7 @@ function hotelBuild(){
 /* the lift */
 function liftPose(){const C=HOTEL.cab,cu=LIFT.door;C.grp.position.y=C.y;
   C.leaves.forEach((m,i)=>{const s=i?1:-1;m.position.set(s*(cu/2+C.door*cu*0.95),0,LIFT.cv1-0.04);});
-  const M=new THREE.Matrix4();for(let f=0;f<=HT_TOP;f++)for(let i=0;i<2;i++){const s=i?1:-1,o=C.f===f&&C.state!=='moving'?C.door:0;M.makeTranslation(s*(cu/2+o*cu*0.95),yf(f),-D2+0.06);C.land.setMatrixAt(f*2+i,M);}
+  const M=new THREE.Matrix4();for(let f=HT_LOW;f<=HT_TOP;f++)for(let i=0;i<2;i++){const s=i?1:-1,o=C.f===f&&C.state!=='moving'?C.door:0;M.makeTranslation(s*(cu/2+o*cu*0.95),yf(f),-D2+0.06);C.land.setMatrixAt((f-HT_LOW)*2+i,M);}
   C.land.instanceMatrix.needsUpdate=true;}
 // call it to floor f (or, from inside, send it there)
 function liftGo(f){const C=HOTEL.cab;if(!C)return;
@@ -238,7 +244,7 @@ function liftStep(dt){const C=HOTEL.cab;
   // the doors are solid while they're not open: the cabin's, and each landing's unless the cabin stands open there
   const dyn=[],[cx,cz]=htW(0,LIFT.cv1),open=C.state!=='moving'&&C.door>0.8;
   if(!open)dyn.push(oBoxMake(...htW(0,LIFT.cv1-0.02),HOTEL.h,LIFT.cu,0.08,C.y+2.5,C.y-0.2));
-  for(let f=0;f<=HT_TOP;f++)if(!(open&&C.f===f))dyn.push(oBoxMake(...htW(0,-D2+0.08),HOTEL.h,0.8,0.1,yf(f)+2.3,yf(f)-0.1));
+  for(let f=HT_LOW;f<=HT_TOP;f++)if(!(open&&C.f===f))dyn.push(oBoxMake(...htW(0,-D2+0.08),HOTEL.h,0.8,0.1,yf(f)+2.3,yf(f)-0.1));
   HOTEL.S.boxes=HOTEL.static.concat(dyn);liftPose();}
 // standing at a landing's doors, or in the cabin
 function liftHint(tap){if(!HOTEL.built||player.car)return null;const [u,v]=htL(player.x,player.z);if(Math.abs(u)>3||v<LIFT.v0||v>-D2+3)return null;
@@ -246,15 +252,15 @@ function liftHint(tap){if(!HOTEL.built||player.car)return null;const [u,v]=htL(p
   if(v>-D2-0.1&&Math.abs(u)<1.6){const f=hotelFloorOf(player.y);if(Math.abs(player.y-yf(f))>0.6)return null;
     const C=HOTEL.cab;return C.f===f&&C.state!=='moving'&&C.door>0.5?null:tap+' to call the lift';}
   return null;}
-const FLOOR_NAMES=['Lobby and pool terrace','Floor 1','Floor 2','Floor 3','Floor 4','Floor 5','Roof terrace'];
+const FLOOR_NAMES=['Cinema','Car park','Lobby and pool terrace','Floor 1','Floor 2','Floor 3','Floor 4','Floor 5','Roof terrace'];
 function liftUse(){if(!liftHint('x'))return false;
   if(playerInCab()){showLift();return true;}
   liftGo(hotelFloorOf(player.y));toast('The lift is on its way');return true;}
 function showLift(){setTK_AT('lift');const el=$('tickets');el.classList.remove('hidden');el.querySelector('h2').textContent='Lift';
   if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
-  $('tkNote').textContent='Sunset Cay Hotel. You\'re at the '+FLOOR_NAMES[HOTEL.cab.f].toLowerCase()+'. Where to?';const rows=$('tkRows');rows.innerHTML='';
-  FLOOR_NAMES.forEach((name,f)=>{const b=document.createElement('button');b.className='tkrow';b.disabled=f===HOTEL.cab.f;
-    b.innerHTML='<span class="tkn">'+(f+1)+'</span><span><b>'+name+'</b><small>'+['Reception, the bar, the pool','Guest rooms 101–117','Guest rooms 201–217','Guest rooms 301–317','Guest rooms 401–417','Guest rooms 501–517','The rooftop pool and bar'][f]+'</small></span><span class="tkt">'+(f===HOTEL.cab.f?'you\'re here':'')+'</span>';
+  $('tkNote').textContent='Sunset Cay Hotel. You\'re at the '+FLOOR_NAMES[HOTEL.cab.f-HT_LOW].toLowerCase()+'. Where to?';const rows=$('tkRows');rows.innerHTML='';
+  FLOOR_NAMES.forEach((name,i)=>{const f=i+HT_LOW,b=document.createElement('button');b.className='tkrow';b.disabled=f===HOTEL.cab.f;
+    b.innerHTML='<span class="tkn">'+(i+1)+'</span><span><b>'+name+'</b><small>'+['Tonight\'s film, two floors down','The underground car park','Reception, the bar, the pool','Guest rooms 101–117','Guest rooms 201–217','Guest rooms 301–317','Guest rooms 401–417','Guest rooms 501–517','The rooftop pool and bar'][i]+'</small></span><span class="tkt">'+(f===HOTEL.cab.f?'you\'re here':'')+'</span>';
     b.addEventListener('click',()=>{$('tickets').classList.add('hidden');setTK_AT(null);el.querySelector('h2').textContent='Where to?';liftGo(f);});rows.appendChild(b);});}
 
 /* every frame: build it when near, the lift, which floors are drawn, the lights, the people */
@@ -262,10 +268,12 @@ function updateHotel(dt){const dx=player.x-HOTEL.x,dz=player.z-HOTEL.z,d=Math.hy
   if(!HOTEL.built){if(d<HT_BUILD)hotelBuild();else return;}
   HOTEL.grp.visible=d<1600;if(!HOTEL.grp.visible)return;
   liftStep(dt);
-  const inside=!player.car&&(hotelIndoor(player.x,player.z)||playerInCab()),fp=playerInCab()?hotelFloorOf(HOTEL.cab.y):hotelFloorOf(player.y);HOTEL.fl=fp;
-  HOTEL.I.forEach((m,f)=>{if(m)m.visible=!inside||Math.abs(f-fp)<=1;});
+  const inside=!player.car&&(hotelIndoor(player.x,player.z)||playerInCab())||hotelUnder(player.x,player.z,player.y),fp=playerInCab()?hotelFloorOf(HOTEL.cab.y):hotelFloorOf(player.y);HOTEL.fl=fp;
+  HOTEL.I.forEach((m,i)=>{if(m)m.visible=!inside||Math.abs(i+HT_LOW-fp)<=1;});
+  for(const m of HOTEL.BU||[])m.visible=inside&&fp<=0||hotelUnder(player.x,player.z,player.y);  // (the car park and cinema: only from the lobby down)
+  hotelFilm(dt);
   HOTEL.S.lamps=[];for(const L of HOTEL.lamps)if(!inside||L.f===fp||(fp===0&&L.f===0))HOTEL.S.lamps.push(...L.l);
-  if(!HOTEL.crowd){HOTEL.crowd=makeCrowd(24);const list=HOTEL.ppl.slice(0,24).map(p=>{const m=makePed(p.uni||pick(SHIRTS,R0),p.uni?0x2d3a55:pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0)),[x,z]=htW(p.u,p.v);
+  if(!HOTEL.crowd){HOTEL.crowd=makeCrowd(44);const list=HOTEL.ppl.slice(0,44).map(p=>{const m=makePed(p.uni||pick(SHIRTS,R0),p.uni?0x2d3a55:pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0)),[x,z]=htW(p.u,p.v);
       if(p.pose==='sit'){sitPose(m);m.g.position.set(x,p.y-0.74,z);}else{standPose(m);m.g.position.set(x,p.y,z);}  // (sitting: p.y is the seat's top)
       m.g.rotation.y=htHead(p.fu,p.fv);m.g.visible=true;return {man:m};});HOTEL.list=list;drawCrowd(HOTEL.crowd,list);}
   for(const o of Object.values(HOTEL.crowd))o.visible=d<120;}
@@ -275,6 +283,6 @@ function hotelOnMini(mg){mg.fillStyle='#d8cfbe';mg.beginPath();hotelPoly(-W2-6,-
   mg.fillStyle='#e8826a';mg.beginPath();hotelPoly(-W2,-D2,W2,D2).forEach(([x,z],i)=>mg[i?'lineTo':'moveTo'](x,z));mg.fill();}
 function hotelOnMap(g,ox,oz){g.fillStyle='#e8826a';g.beginPath();hotelPoly(-W2,-D2,W2,D2).forEach(([x,z],i)=>g[i?'lineTo':'moveTo'](bmX(x+ox),bmZ(z+oz)));g.fill();
   if(BM.s>0.4)bmLabel(g,'Sunset Cay Hotel',bmX(HOTEL.x+ox),bmZ(HOTEL.z+oz)-14,12,'700','rgba(20,23,31,.75)');}
-export {HT_W,HT_D,HT_H,HT_FC,HT_TER,HT_BUILD,HT_TOP,HOTEL,yf,htW,htL,htHead,W2,D2,SLOT,ST,LIFT,HT_SURF,surfY,inCab,hotelFloor,
+export {HT_W,HT_D,HT_H,HT_FC,HT_TER,HT_BUILD,HT_TOP,HT_LOW,HOTEL,yf,htW,htL,htHead,W2,D2,SLOT,ST,LIFT,HT_SURF,surfY,inCab,hotelFloor,
   hotelLevel,hotelClear,hotelIndoor,hotelFloorOf,hotelCeil,HCOL,HACC,HWOOD,HCARPET,HDARK,hotelBuild,liftPose,liftGo,playerInCab,
   liftStep,liftHint,FLOOR_NAMES,liftUse,showLift,updateHotel,hotelPoly,hotelOnMini,hotelOnMap};

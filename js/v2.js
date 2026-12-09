@@ -12,9 +12,9 @@ import {terMat,terVN} from './terrain.js';
 import {MAP_COLS} from './hud.js';
 import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
-import {RD_FLAT,evenLight,hotelClear,hotelFloor,hotelLevel,hotelOnMap,hotelOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,
-  rdSurf,seaDraw,seaShells,thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twFloor,
-  twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {RD_FLAT,evenLight,hbDown,hotelClear,hotelFloor,hotelLevel,hotelOnMap,hotelOnMini,rdClear,rdDraw,rdOnMap,
+  rdOnMini,rdSurf,seaDraw,seaShells,thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,
+  twFloor,twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -115,7 +115,7 @@ function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   {const rs=rdSurf(x,z);if(rs!==null&&rs>g)g=rs;}  // (on the asphalt: js/v2roads.js)
   {const pv=twPave(x,z);if(pv!==null&&pv>g)g=pv;}  // (on a pavement: js/v2town.js)
   {const fl=twFloor(x,z);if(fl!==null)g=fl;}
-  {const hf=hotelFloor(x,z,y);if(hf!==null&&hf>g)g=hf;}  // (the hotel's floors, stairs and lift: js/v2hotel.js)  // (in a shop: its floor, js/v2shops.js; the ground under it is cut lower)
+  {const hf=hotelFloor(x,z,y);if(hf!==null&&(hf>g||hbDown(x,z,hf)))g=hf;}  // (the hotel's floors, stairs and lift: js/v2hotel.js)  // (in a shop: its floor, js/v2shops.js; the ground under it is cut lower)
   {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
   return g;}
 // the big map: the island's outline, filled as land
