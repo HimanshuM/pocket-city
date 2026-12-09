@@ -16,7 +16,7 @@ import {SH_CEIL,shopDraw,shopSolids} from './index.js';  // (files loaded later:
 //     annulus between its streets' mouths (a strip's inner edge follows the ring where it comes in). twPave is the
 //     pavement's height at a point (v2Ground uses it, so you walk on it); a strip ends where the town does.
 //   - Buildings (TW_BLD): plots along each street side, frontage TW_FRONT from the middle, turned to face the street
-//     wherever it runs (built in their own frame, front +z, then turned: frame), kept off other streets, junctions,
+//     wherever it runs (built in their own frame, front +z, then turned: twFrame), kept off other streets, junctions,
 //     pads, the beach and each other; a plinth down to the ground where it falls away. Ground-floor shops (more near
 //     the middle) have a shopfront: windows, a door, an awning and a lit name. Solid as turned boxes (oBoxMake).
 const PV_W=3,PV_H=0.15,TW_C=[13900,-1720],TW_R=330,TW_FRONT=RD_HW+PV_W+0.05;  // (buildings stand at the pavement's back edge)
@@ -157,7 +157,7 @@ for(const q of TW_KERB)tileL(keyOf((q.a[0]+q.b[0])/2,(q.a[1]+q.b[1])/2)).kerb.pu
 for(const B of TW_BLD)tileL(B.key).bld.push(B);
 for(const Z of TW_ZEB)tileL(keyOf(Z.x,Z.z)).zeb.push(Z);
 // build f's shapes on the builders gbs round (0, 0), front +z, then turn them by h and move them to (x, z)
-function frame(gbs,x,z,h,f){const st=gbs.map(g=>g.p.length),ao=gbs.map(g=>g.ao);gbs.forEach(g=>g.ao=null);f();gbs.forEach((g,j)=>g.ao=ao[j]);
+function twFrame(gbs,x,z,h,f){const st=gbs.map(g=>g.p.length),ao=gbs.map(g=>g.ao);gbs.forEach(g=>g.ao=null);f();gbs.forEach((g,j)=>g.ao=ao[j]);
   const c=Math.cos(h),s=Math.sin(h);
   gbs.forEach((g,j)=>{for(let i=st[j];i<g.p.length;i+=3){const u=g.p[i],w=g.p[i+2];g.p[i]=x+u*c+w*s;g.p[i+2]=z-u*s+w*c;const nu=g.n[i],nw=g.n[i+2];g.n[i]=nu*c+nw*s;g.n[i+2]=-nu*s+nw*c;}});}
 function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)return;
@@ -171,7 +171,7 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
     for(let l=-RD_HW+0.35;l<RD_HW-0.3;l+=0.9)q(-ZB_HALF,ZB_HALF,l,l+0.5);}  // (the stripes along the road, across it in a row)
   const kk={P,G};
   for(const B of T.bld){const {w,d,y0,yb,fl,col}=B,top=y0+fl*3.5,front=d/2;let inside=null;
-    frame([k.B,P,G,k.I,k.GL],B.x-X,B.z-Z,B.h,()=>{
+    twFrame([k.B,P,G,k.I,k.GL],B.x-X,B.z-Z,B.h,()=>{
       if(y0-yb>0.05)P.box(0,yb,0,w+0.1,y0-yb,d+0.1,0x9a958a);  // a stone plinth where the ground falls away
       if(B.shop){const [name,sc]=B.shop;
         // the shop you walk into (js/v2shops.js), the floors above it, a fascia with the name in lights, an awning
@@ -190,5 +190,5 @@ function twOnMini(mg){mg.fillStyle='#bdb8ad';mg.beginPath();for(const [a,b,c] of
 function twOnMap(g,ox,oz){if(BM.s<0.5)return;g.fillStyle='#c9bfae';
   for(const B of TW_BLD){g.beginPath();for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=u*B.w/2,z=v*B.d/2;g.lineTo(bmX(B.x+x*B.c+z*B.s+ox),bmZ(B.z-x*B.s+z*B.c+oz));}g.fill();}}
 export {PV_W,PV_H,TW_C,TW_R,TW_FRONT,PV_COL,KERB_COL,twIn,edgeAt,sideOK,circR,TW_TRI,TW_KERB,tri,kerb,arms,sgNext,
-  sgPrev,TW_CELL,TW_GRID,twPave,TW_PAL,TW_ROOF,TW_SHOPS,TW_BLD,bOverlap,bPts,twClear,keyOf,TW_TILES,tileL,frame,twDraw,
+  sgPrev,TW_CELL,TW_GRID,twPave,TW_PAL,TW_ROOF,TW_SHOPS,TW_BLD,bOverlap,bPts,twClear,keyOf,TW_TILES,tileL,twFrame,twDraw,
   twOnMini,twOnMap,ZB_HALF,TW_ZEB,onZeb};

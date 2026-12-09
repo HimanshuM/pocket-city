@@ -39,7 +39,7 @@ const JETTIES=[
   {id:'sc',name:'Sunset Cay',dest:'East Point',x:13670,z:-1700,d:-1,wall:false}];  // (from the beach, 25 m inland)
 const jW=(J,u,v)=>[J.x+J.d*u,J.z+J.d*v];
 const berthOf=J=>jW(J,FBERTH_U,-J.d*FBERTH_V);  // (on the north side of the pontoon at both ends)
-const gateOf=J=>jW(J,FBERTH_U,-J.d*JT.PW);  // the gap in the pontoon's railing, by the ferry's gate
+const jettyGateOf=J=>jW(J,FBERTH_U,-J.d*JT.PW);  // the gap in the pontoon's railing, by the ferry's gate
 for(const J of JETTIES){Object.assign(J,{raised:[],boxes:[],lamps:[],seats:[],built:false,gateBox:null,gateM:null});
   const [ax,az]=jW(J,-2,-JT.PW-14),[bx,bz]=jW(J,JT.P1+2,JT.PW+14);
   J.near=(x,z)=>x>Math.min(ax,bx)&&x<Math.max(ax,bx)&&z>Math.min(az,bz)&&z<Math.max(az,bz);STRUCTS.push(J);}
@@ -258,6 +258,6 @@ function ferryOnMini(mg,F0){
   mg.fillStyle='#c9a77c';for(const J of JETTIES){if(Math.hypot(J.x-F0.x,J.z-F0.z)>400)continue;
     for(const [u0,u1,w] of [[0,JT.L1,JT.DW],[JT.P0,JT.P1,JT.PW]]){const [x0,z0]=jW(J,u0,-w),[x1,z1]=jW(J,u1,w);mg.fillRect(Math.min(x0,x1),Math.min(z0,z1),Math.abs(x1-x0),Math.abs(z1-z0));}}
   mg.fillStyle='#f4f4f0';for(const F of FERRIES){if(!F.g||Math.hypot(F.x-F0.x,F.z-F0.z)>400)continue;mg.save();mg.translate(F.x,F.z);mg.rotate(-F.h);mg.fillRect(-FHW,-FHL,2*FHW,2*FHL);mg.restore();}}
-export {FERRY,FY,FHL,FHW,FCAB,FCZ,FUP,FH,JT,FBERTH_U,FBERTH_V,JETTIES,jW,berthOf,gateOf,ferryJettyBlock,ferryPath,
+export {FERRY,FY,FHL,FHW,FCAB,FCZ,FUP,FH,JT,FBERTH_U,FBERTH_V,JETTIES,jW,berthOf,jettyGateOf,ferryJettyBlock,ferryPath,
   FPATH,ferryPathAt,ferryAt,ferryNext,F_WH,F_CORAL,F_GOLD,F_NAVY,F_DECK,F_SEAT,F_RAIL,ferryModel,FERRIES,buildFerries,
   buildJetty,_fa,updateFerries,ferryHint,ferryExitMsg,ferryOnMap,ferryOnMini};

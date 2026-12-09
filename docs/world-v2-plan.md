@@ -100,7 +100,7 @@ the cay's network, and traffic drives across. Ferries and planes can call there 
    Pavements, pedestrians walking them, and crossings.
 5. **Walk-in shops and restaurants** (first pass done, 2026-12-09, `js/v2shops.js`: every shop in the harbour town; built with its tile and drawn only near, people only near; a purse and a bag; not yet: doors that open, upstairs, restaurants serving you at a table): insides built in place, real doorways, staff and customers, things to buy.
    The first of the "things to use".
-6. **Floors and lifts:** the space system, stairs, multi-storey buildings, walk-in lifts that ride between floors
+6. **Floors and lifts** (first pass done, 2026-12-09: the Sunset Cay Hotel, `js/v2hotel.js`: six floors and a roof, stairs, a glass lift you ride, only the floors near you drawn; not yet: the general space system for every building, lifts down to the underground): the space system, stairs, multi-storey buildings, walk-in lifts that ride between floors
    (the arrival floor is built during the ride), glass lifts.
 7. **Underground:** holes in the terrain, underground spaces (no rain or sun, their own light), a road tunnel
    through the cay's hill. The underground metro (stations with lifts and stairs, tunnels, trains) comes with

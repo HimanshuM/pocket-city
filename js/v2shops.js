@@ -10,6 +10,7 @@ import {setTK_AT} from './flights.js';
 import {toast} from './save.js';
 import {seat} from './seats.js';
 import {TW_BLD} from './v2town.js';
+import {hotelIndoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Every shop in the harbour town (js/v2town.js, B.shop) has a real ground floor you walk into: no door to press E
 // at, no fade. It's built with the rest of its tile (in the building's own frame, front +z: shopDraw), so it's there
 // from afar and costs no extra draw calls beyond the tile's indoor mesh (k.I: no shadows fall on it, so a room
@@ -61,12 +62,15 @@ function shopAt(x,z,m=0){for(const B of TW_BLD){if(!B.shop)continue;const dx=x-B
   const [u,v]=shopL(B,x,z);if(Math.abs(u)<B.w/2-SH_WALL+m&&Math.abs(v)<B.d/2-SH_WALL+m)return B;}return null;}
 // the floor's height in a shop (v2Ground), and is (x, z) indoors (no rain: js/weather.js)
 function twFloor(x,z){const B=shopAt(x,z,0.15);return B?B.y0+SH_FLOOR:null;}
-const v2Indoor=(x,z)=>!!shopAt(x,z,0.1);
+const v2Indoor=(x,z)=>!!shopAt(x,z,0.1)||hotelIndoor(x,z);  // (and the hotel: js/v2hotel.js)
 // the ground cut down round each shop's floor (it's a 5 m grid, so a margin of a cell, then sloping back up)
-function twCut(x,z,h){for(const B of TW_BLD){if(!B.shop)continue;const dx=x-B.x,dz=z-B.z;if(dx*dx+dz*dz>1600)continue;
+const _cutCells=new Map();  // (40 m cells -> the shops near enough to cut the ground there)
+function twCut(x,z,h){const key=Math.floor(x/40)+','+Math.floor(z/40);let L=_cutCells.get(key);
+  if(!L){const cx=(Math.floor(x/40)+0.5)*40,cz=(Math.floor(z/40)+0.5)*40;L=TW_BLD.filter(B=>B.shop&&Math.hypot(B.x-cx,B.z-cz)<70);_cutCells.set(key,L);}
+  for(const B of L){const dx=x-B.x,dz=z-B.z;if(dx*dx+dz*dz>1600)continue;
   const [u,v]=shopL(B,x,z),e=Math.hypot(Math.max(0,Math.abs(u)-B.w/2),Math.max(0,Math.abs(v)-B.d/2)),lim=B.y0-0.25+Math.max(0,e-5.5)*0.8;if(h>lim)h=lim;}
   return h;}
-// draw shop B's ground floor in its own frame (inside frame(), js/v2town.js); returns its solid parts and seats
+// draw shop B's ground floor in its own frame (inside twFrame(), js/v2town.js); returns its solid parts and seats
 function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{w,d,y0,col}=B,r=rng(hash2(B.x*7|0,B.z*7|0)),y1=y0+3.5,yc=y0+SH_CEIL,yf=y0+SH_FLOOR;
   const sol=[],seats=[],ppl=[];const S=(u0,v0,u1,v1,top,bot=y0-0.5)=>sol.push([Math.min(u0,u1),Math.min(v0,v1),Math.max(u0,u1),Math.max(v0,v1),top,bot]);
   // an inside face (on I, lit as if facing n): corners a, b ([u, v]) from y a to y b, a centimetre off the wall (or the two flicker)
@@ -141,6 +145,10 @@ function updateShopFolk(dt,cx,cz){if(!SF.crowd)SF.crowd=makeCrowd(SF_MAX);SF.t-=
   const same=list.length===SF.list.length&&list.every((p,i)=>p===SF.list[i]);SF.list=list;if(same)return;
   drawCrowd(SF.crowd,list);for(const o of Object.values(SF.crowd))o.visible=o.count>0;}
 
+// indoor light is even: every face of an indoor builder lit mostly as if it faced up (its own way a little), so a
+// room's walls and fittings aren't dark on the side away from the sun (the shops' k.I, the hotel's floors)
+function evenLight(g){const n=g.n;for(let i=0;i<n.length;i+=3){const x=n[i]*0.5,y=n[i+1]*0.5+0.85,z=n[i+2]*0.5,l=Math.hypot(x,y,z);n[i]=x/l;n[i+1]=y/l;n[i+2]=z/l;}}
+
 /* buying */
 const WALLET_KEY='pocketCity.wallet';
 const WALLET=(()=>{try{const s=JSON.parse(localStorage.getItem(WALLET_KEY));if(s&&typeof s.cash==='number')return {cash:s.cash,bag:Array.isArray(s.bag)?s.bag:[]};}catch(e){}return {cash:60,bag:[]};})();
@@ -161,4 +169,4 @@ function showShop(B){setTK_AT('shop');const el=$('tickets');el.classList.remove(
       toast(msg+' '+money(price)+' · you have '+money(WALLET.cash)+' left');});
     rows.appendChild(b);});}
 export {SH_WALL,SH_CEIL,SH_FLOOR,SH_DOOR,SHOP_DEF,GOODS,SH_WALL_IN,SH_WOOD,SH_DARK,shops,shopPlan,shopW,shopL,shopH,shopAt,
-  twFloor,v2Indoor,twCut,shopDraw,SF_MAX,SF_SEE,SF,SH_SEE,updateShopFolk,shopSolids,WALLET_KEY,WALLET,walletSave,money,nearCounter,counterHint,showShop};
+  twFloor,v2Indoor,_cutCells,twCut,shopDraw,evenLight,SF_MAX,SF_SEE,SF,SH_SEE,updateShopFolk,shopSolids,WALLET_KEY,WALLET,walletSave,money,nearCounter,counterHint,showShop};

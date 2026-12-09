@@ -79,6 +79,7 @@ export * from './v2town.js';
 export * from './v2shops.js';
 export * from './v2traffic.js';
 export * from './v2folk.js';
+export * from './v2hotel.js';
 export * from './ferry.js';
 export * from './main.js';
 import './globals.js';

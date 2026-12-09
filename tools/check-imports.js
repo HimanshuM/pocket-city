@@ -22,6 +22,9 @@ for (const f of files) {
 }
 const all = new Set(files.flatMap(f => [...exportsOf[f]]));
 let bad = 0;
+// two modules exporting the same name: js/index.js's export * leaves it out silently (and window, js/globals.js)
+{const owner = {};for (const f of files) for (const n of exportsOf[f]) {
+  if (owner[n]) { bad++; console.log(`${f}  exports ${n}, and so does ${owner[n]}: index.js drops both (rename one)`); } else owner[n] = f; }}
 for (const f of files) {
   const {ast, scope} = mods[f];
   for (const r of scope.globalScope.through) {
