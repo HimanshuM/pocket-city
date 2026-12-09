@@ -13,9 +13,9 @@ import {MAP_COLS} from './hud.js';
 import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
 import {RD_FLAT,castleClear,castleDown,castleFloor,castleHole,castleLevel,castleOnMap,castleOnMini,evenLight,hbDown,
-  hotelClear,hotelFloor,hotelLevel,hotelOnMap,hotelOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,seaDraw,seaShells,
-  thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twFloor,twOnMap,twOnMini,twPave,
-  v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
+  hotelClear,hotelFloor,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,seaDraw,
+  seaShells,thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twFloor,twOnMap,twOnMini,
+  twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -91,7 +91,7 @@ function v2Chunk(cx,cz){
   {const b=T.p.length/3,H=(i,j)=>hs[clamp(j,0,N)*(N+1)+clamp(i,0,N)];
     for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const h=H(i,j),gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz),n=[-gx/l,1/l,-gz/l];
       T.p.push(-HALF+i*S,h,-HALF+j*S);T.n.push(...n);T.c.push(...v2Color(h,v2Dist(ox-HALF+i*S,oz-HALF+j*S),n[1]));T.uv.push(0.02,0.48);}
-    for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(tunHole(ox-HALF+i*S,oz-HALF+j*S)||castleHole(ox-HALF+i*S,oz-HALF+j*S))continue;const a=b+j*(N+1)+i,c=a+N+1;T.i.push(a,c,c+1,a,c+1,a+1);}}  // (holes in front of the tunnel's mouths: js/v2tunnel.js)
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(tunHole(ox-HALF+i*S,oz-HALF+j*S)||castleHole(ox-HALF+i*S,oz-HALF+j*S)||hotelHole(ox-HALF+i*S,oz-HALF+j*S))continue;const a=b+j*(N+1)+i,c=a+N+1;T.i.push(a,c,c+1,a,c+1,a+1);}}  // (holes in front of the tunnel's mouths: js/v2tunnel.js)
   const Y=(lx,lz)=>v2Grid(hs,lx,lz);
   const wood=terVN(ox/400+3.1,oz/400+9.4),nt=Math.round(2+30*clamp((wood-0.45)/0.3,0,1));  // trees: woods in some parts, a few lone ones elsewhere
   for(let i=0;i<nt;i++){const x=(r()-0.5)*76,z=(r()-0.5)*76,s=0.9+r()*0.6,g=pick(GREENS,r),y=Y(x,z)-0.15;

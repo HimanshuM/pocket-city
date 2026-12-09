@@ -86,7 +86,7 @@ function hotelBasement(K){const {P,boxes,lamps,seats,ppl,sol,man}=K,U=new GB(),C
       P.quad([[HB_RAMP.u0,ya,va],[HB_RAMP.u1,ya,va],[HB_RAMP.u1,yb,vb],[HB_RAMP.u0,yb,vb]].reverse(),[0,1,0],0x55585e);
       for(const [uw,s] of [[18.3,1],[23.7,-1]]){P.box(uw,Math.min(ya,yb)-0.3,(va+vb)/2,0.6,yf(0)+0.9-Math.min(ya,yb)+0.3,dv,0xc9c5bb);
         sol(uw-0.3,va,uw+0.3,vb,yf(0)+0.9,Math.min(ya,yb)-0.5);}}
-    P.box(27.1,yf(0)-0.4,(HB_RAMP.bot+D2+HT_FC)/2,6.8,0.4,D2+HT_FC-HB_RAMP.bot,0xb9b5ab);  // (paving along the ramp's east side, over the cut)
+    P.box(27.45,yf(0)-0.4,(D2+HT_FC-D2)/2,7.5,0.4,D2+HT_FC+D2,0xb9b5ab);P.box(21,yf(0)-0.4,(-D2+HB_RAMP.bot)/2,5.4,0.4,D2+HB_RAMP.bot,0xb9b5ab);  // (paving along the ramp's east side, and a cap over the car park beyond its foot, over the ground's hole: hotelHole)
     P.box(21,HB.B1+2.6,HB_RAMP.bot-0.2,6.2,yf(0)+0.3-HB.B1-2.6,0.4,0xc9c5bb);sol(18,HB_RAMP.bot-0.4,24,HB_RAMP.bot,yf(0)+0.3,HB.B1+2.5);
     P.box(21,yf(0)+2.3,HB_RAMP.top,5.6,0.35,0.3,0x2b2d33);for(const s of [-1,1])P.box(21+s*2.75,yf(0),HB_RAMP.top,0.15,2.3,0.15,0x2b2d33);
     signText(K.G,'P  CAR PARK',21,yf(0)+2.38,HB_RAMP.top+0.16,0.045,0xfff0c0,'+z');}

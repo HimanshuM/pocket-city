@@ -177,7 +177,7 @@ const WALLET=(()=>{try{const s=JSON.parse(localStorage.getItem(WALLET_KEY));if(s
 const walletSave=()=>{try{localStorage.setItem(WALLET_KEY,JSON.stringify(WALLET));}catch(e){}};
 const money=v=>'$'+v.toFixed(2);
 // standing at a shop's counter, on foot: the shop
-function nearCounter(){const p=player;if(p.car||p.inside||p.sit||p.bus||p.ship||p.taxi)return null;const B=shopAt(p.x,p.z);if(!B)return null;
+function nearCounter(){const p=player;if(p.car||p.inside||p.sit||p.bus||p.ship||p.taxi)return null;const B=shopAt(p.x,p.z);if(!B||Math.abs(p.y-B.y0-SH_FLOOR)>1.2)return null;  // (on the shop floor, not upstairs or in the cellar)
   const pl=shopPlan(B),[u,v]=shopL(B,p.x,p.z);return Math.abs(u-pl.uc)<pl.L/2+0.4&&v>pl.vc+0.3&&v<pl.vc+2.3?B:null;}
 const shopTitle=B=>B.shop[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
 const counterHint=(B,tap)=>tap+' to talk to the staff at the '+shopTitle(B);  // (they sell you things: js/v2things.js, staffTalk)
