@@ -19,6 +19,7 @@ import {PV_W,TW_BLD,TW_ZEB,edgeAt,twFrame,twPave} from './v2town.js';
 import {SHOP_DEF,WALLET,money,shopBuy,shopPlan,shopTitle,shopW,showShop} from './v2shops.js';
 import {TF} from './v2folk.js';
 import {HOTEL,htW,yf} from './v2hotel.js';
+import {CA_THINGS} from './v2castle.js';
 import {SEA_FINDS,SEA_FOUND} from './v2sea.js';
 import {JETTIES,ferryNext} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Plan foundation 8 (docs/world-v2-plan.md): one list of things you can use, each with an E prompt and a panel on
@@ -111,6 +112,7 @@ const THINGS=(()=>{const T=[];
   {const x=TUN.P0-32,z=TUN.zc-8.5;T.push({kind:'sign',id:'tunnel',x,z,y:gy(x,z),r:2.2,h:0,name:'read the sign',use:()=>readSign('tunnel'),draw:drawSign,title:'RIDGE TUNNEL'});}
   {let x=HOTEL.x,z=HOTEL.z;for(let i=0;i<300&&v2Dist(x,z)>18;i++){x-=HOTEL.s;z-=HOTEL.c;}x+=HOTEL.c*14;z-=HOTEL.s*14;
     T.push({kind:'sign',id:'reef',x,z,y:gy(x,z),r:2.2,h:HOTEL.h,name:'read the sign',use:()=>readSign('reef'),draw:drawSign,title:'SUNSET REEF'});}
+  T.push(...CA_THINGS);  // (and what there is to find at the castle's ruins: js/v2castle.js)
   for(const t of T)t.tile=Math.floor(t.x/80)+','+Math.floor(t.z/80);
   return T;})();
 // built in a thing's own frame (front +z): a newspaper box; a board on two posts with its name in lights
@@ -218,7 +220,7 @@ function updateThings(){const q=TALK.p;if(!q)return;if(TK_AT!=='panel'||q.gone){
   q.h+=wrapA(Math.atan2(-(player.x-q.x),-(player.z-q.z))-q.h)*0.2;q.pose='stand';}
 // within reach: the thing or person (on foot)
 function thingNear(){const p=player;if(p.car||p.swim||p.inside||p.sit||p.bus||p.ship||p.taxi||p.train||p.plane||p.heli)return null;let best=null,bd=1e9;
-  for(const t of THINGS){const d=Math.hypot(t.x-p.x,t.z-p.z);if(d<t.r&&Math.abs(t.y-p.y)<1.5&&d<bd){bd=d;best=t;}}return best;}
+  for(const t of THINGS){if(t.off&&t.off())continue;const d=Math.hypot(t.x-p.x,t.z-p.z);if(d<t.r&&Math.abs(t.y-p.y)<1.5&&d<bd){bd=d;best=t;}}return best;}
 function thingHint(tp){const t=thingNear();if(t)return tp+' to '+t.name;const q=talkNear();if(q)return tp+' to talk';return staffHint(tp);}
 function thingUse(){const t=thingNear();if(t){t.use();return true;}const q=talkNear();if(q){talk(q);return true;}const o=staffNear();if(o){staffTalk(o);return true;}return false;}
 export {tap,panel,close,nextFerry,ferryTimes,pearls,pearlN,partOfDay,weatherWords,shopNames,gazette,readPaper,computer,SIGNS,

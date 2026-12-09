@@ -62,6 +62,7 @@ import {updateUpstairs} from './v2upstairs.js';
 import {updateCayTraffic} from './v2traffic.js';
 import {updateTownFolk} from './v2folk.js';
 import {D2,htW,updateHotel} from './v2hotel.js';
+import {caW,updateCastle} from './v2castle.js';
 import {REEF,SW_TOP,updateSea} from './v2sea.js';
 import {updateThings} from './v2things.js';
 import {updateFerries} from './ferry.js';
@@ -79,6 +80,7 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{setD
   sunsetCay(){return this.v2();},
   hotel(){return this.goTo(...htW(-7,D2+7));},  // in front of the Sunset Cay Hotel (js/v2hotel.js)
   tunnel(){return this.goTo(TUN.P0-30,TUN.zc+5);},
+  ruins(){return this.goTo(...caW(0,-34));},  // outside the castle ruins' gate on the sea cliff (js/v2castle.js)
   reef(){const r=this.goTo(REEF.x,REEF.z);if(r==='ok')player.y=SW_TOP;return r;},  // swimming over the reef off the hotel's cove (js/v2sea.js)  // by the Ridge Tunnel's west mouth (js/v2tunnel.js)
   goldcrest(){return this.goTo(GC_X+9,GC_A[1]*CH-12);},  // by the Goldcrest Bridge's city end (js/estate.js)
   // a regional airport's landside, in front of the terminal: 'PA', 'KF' (Kingsford), 'LD' (Linden), 'BW' (Brightwater)
@@ -153,7 +155,7 @@ function loop(now){
   updateFerries(dt);  // (the Sunset Cay ferry: js/ferry.js)
   if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.board)boardStep(dt);else if(player.heli)heliStep(dt,inp);else if(player.car)drive(dt,inp);else if(player.fall)playerFallStep(dt,inp);else if(player.sit)sitStep(dt,inp);else walk(dt,inp);
   wrapPlayer();const F=focus();
-  updateStreaming(F);updateSignals(dt);updateInterSched(dt);updateRideFast(dt);updateTraffic(dt,F);updateCayTraffic(dt,F);updateNpcBoards(dt);updateDepartures(dt);updateDamage(dt);updateChimneySmoke(dt);updateBreakables(dt);updateHeliTraffic(dt);updateHelis(dt);updateTaxi(dt);updateTrains(F);updateMetro();updateGptGates(dt);updatePlanes();updateAirFolk(dt);updateCastleFolk(dt);updateTownFolk(dt);updateHotel(dt);updateSea(dt);updateThings();updateUpstairs();updateFlightBoards();updateDepotBoards();updateDrivenBus(dt,F);updateBusSigns();updateWheels(dt,F);updateParkGames(dt,F);updatePeds(dt,F);updateReactions(dt);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateClouds(dt);updateSkyline(F);updateFarTerrain(F);updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);updatePlaneSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);shipLife(dt);
+  updateStreaming(F);updateSignals(dt);updateInterSched(dt);updateRideFast(dt);updateTraffic(dt,F);updateCayTraffic(dt,F);updateNpcBoards(dt);updateDepartures(dt);updateDamage(dt);updateChimneySmoke(dt);updateBreakables(dt);updateHeliTraffic(dt);updateHelis(dt);updateTaxi(dt);updateTrains(F);updateMetro();updateGptGates(dt);updatePlanes();updateAirFolk(dt);updateCastleFolk(dt);updateTownFolk(dt);updateHotel(dt);updateSea(dt);updateThings();updateUpstairs();updateCastle(dt);updateFlightBoards();updateDepotBoards();updateDrivenBus(dt,F);updateBusSigns();updateWheels(dt,F);updateParkGames(dt,F);updatePeds(dt,F);updateReactions(dt);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateClouds(dt);updateSkyline(F);updateFarTerrain(F);updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);updatePlaneSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);shipLife(dt);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();updateBigMap();
