@@ -41,9 +41,8 @@ function riderThrown(c){const q=c.throwQ;c.throwQ=null;if(!(c.rider||c.src==='tr
       const there=c.src==='free'&&c.obj.parent&&c!==player.car&&!c.knock&&Math.hypot(c.obj.position.x-p.fw.x,c.obj.position.z-p.fw.z)<3;
       if(!there||c.npcB){fwRejoin(p);return;}
       bikeToLane(c);c.down=0;  // (they pick it up: the 'lift' phase, js/carboard.js)
-      npcBoard(p,c,false,()=>{freeCars.splice(freeCars.indexOf(c),1);c.src='traffic';traffic.push(c);c.drvOut=false;  // (getting back on: js/carboard.js)
-        if(crashRecover(c)){c.rider=true;c.rig.children[0].geometry=carGeo(c.type,c.col,false,true)[0];c.obj.rotation.z=0;p.fw=null;p.ok=false;p.man.g.visible=false;}
-        else{c.wreck=false;c.drvOut=true;c.obj.rotation.z=BIKE_STAND;fwRejoin(p);}});}}]);};}  // (it couldn't get back into its lane: left on its stand)
+      npcBoard(p,c,false,()=>{c.drvOut=false;c.wreck=true;c.rjN=0;c.rj={wait:0.4};  // (getting back on: js/carboard.js; then riding on, into the lane if need be: updateRejoin, js/crash.js)
+        c.rider=true;c.rig.children[0].geometry=carGeo(c.type,c.col,false,true)[0];c.obj.rotation.z=0;p.fw=null;p.ok=false;p.man.g.visible=false;});}}]);};}
 // a knocked bike (from updateKnocked): tipping over onto its side and lying there, sparking while it slides
 function bikeSlide(c,dt){if(c.throwQ)riderThrown(c);if(!c.down)return;
   const z=c.obj.rotation.z;c.obj.rotation.z=z+clamp(c.down-z,-4*dt,4*dt);c.obj.position.y+=0.22*Math.abs(Math.sin(c.obj.rotation.z));

@@ -87,6 +87,7 @@ function updateKnocked(dt){
     K.t+=dt;const moving=Math.hypot(K.vx,K.vz)>0.9||Math.abs(K.w)>0.25;  // (a gentle nudge, say from your car still rolling against it, doesn't count)
    K.rest=moving?0:K.rest+dt;
     if(K.rest>1.2||K.t>(K.coast?60:20)){KNOCKED.delete(c);c.knock=null;c.v=0;if(c.src==='traffic'||c.wreck)driverAtRest(c);}}  // (the driver may get out: js/reactions.js)
+  updateRejoin(dt);  // (drivers left in the road steer back into their lane)
   for(const c of traffic)if(c.honkLater!=null&&(c.honkLater-=dt)<=0){c.honkLater=null;carHorn(c.obj.position,c.T.pitch,true);}}
 // a traffic car at rest after a crash (true if it got going again): back into its lane if it's in one (on a grid street, between the junctions,
 // within a few metres of the lane and facing within ~35° of its way), easing back straight; otherwise left in the road
@@ -102,3 +103,42 @@ function laneFit(c,loMin=-1.5){const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math
   else{const nx=Math.round(p.x/CH),nz=dz>0?Math.floor(p.z/CH):Math.ceil(p.z/CH);node=[nx,nz];s=(p.z-nz*CH)*dz-6;lo=(p.x-nx*CH+dz*3)/dz;}
   const off=wrapA(c.h-Math.atan2(-dx,-dz));
   return !c.link&&Math.abs(off)<0.6&&lo>loMin&&lo<4&&s>2&&s<CH-12-20&&roadLand(node,d)&&roadOpen(node,d)?{node,d,s,lo,off}:null;}
+/* drivers steering back into their lane: a car left in the road with its driver still in it (c.wreck; not a dead
+   engine, a fire or a bike on its side) waits a moment (c.rj.wait), then drives on: straight away if laneFit says it's
+   in its lane, else it crawls along a curve (rjPlan: a cubic Bezier from where it stands to a point on the lane
+   10-20 m ahead, the way it faces most) and joins the traffic there (rjJoin). Something in front holds it up;
+   a knock, you getting in or someone at its door ends it. Three failed tries and it stays where it is. */
+function rjPlan(c){if(c.link)return null;const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h),[ax,az]=roadAxis(p.x,p.z);
+  const sg=ax*fx+az*fz>=0?1:-1,dx=ax*sg,dz=az*sg,line=Math.round((dx?p.z:p.x)/CH);
+  const u=dx?p.x*dx:p.z*dz,lat=dx?line*CH+dx*3-p.z:line*CH-dz*3-p.x;  // u: along the lane (signed, the way it runs); lat: across to it
+  let tu=u+Math.max(12,Math.abs(lat)*2.2+8),k=Math.floor(tu/CH);
+  if(tu>k*CH+42){if(k*CH+42>=u+10)tu=k*CH+42;else{k++;tu=k*CH+14;}}else if(tu<k*CH+12)tu=k*CH+12;  // (mid-block, clear of both junctions)
+  const node=dx?[k*dx,line]:[line,k*dz],d=[dx,dz];if(!roadOpen(node,d)||!roadLand(node,d))return null;
+  const T=dx?[tu*dx,line*CH+dx*3]:[line*CH-dz*3,tu*dz],D=Math.hypot(T[0]-p.x,T[1]-p.z),q=Math.min(D*0.45,6+Math.abs(lat));  // (short handles: a gentle swing back, not a wide loop)
+  const B=[[p.x,p.z],[p.x+fx*q,p.z+fz*q],[T[0]-dx*q,T[1]-dz*q],T],pts=[],A=[0];
+  for(let i=0;i<=40;i++){const t=i/40,m=1-t,w=[m*m*m,3*m*m*t,3*m*t*t,t*t*t];pts.push([w.reduce((a,b,j)=>a+b*B[j][0],0),w.reduce((a,b,j)=>a+b*B[j][1],0)]);
+    if(i)A.push(A[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));}
+  return {pts,A,d,s:0,v:0,blk:0};}
+function rjJoin(c){const v=c.rj&&c.rj.v||0;c.rj=null;detach(c);c.src='traffic';traffic.push(c);c.wreck=false;
+  if(crashRecover(c)){c.v=v;c.rjN=0;}else c.rjN=(c.rjN||0)+1;}  // (crashRecover leaves it in the road again if it doesn't fit after all)
+// a car at rest after a crash whose driver stays in: in the road for a moment, then on its way (updateRejoin)
+function rjRest(c){if(c.src==='traffic'){detach(c);c.src='free';freeCars.push(c);}c.wreck=true;c.rjN=0;c.rj={wait:1.5+R0()*2.5};}
+// something in the way just ahead of car c
+function rjBlocked(c){const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h),ax=p.x+fx*(c.T.hl+1.2),az=p.z+fz*(c.T.hl+1.2);
+  for(const o of nearCars(ax,az,10))if(o!==c&&Math.abs(o.obj.position.y-p.y)<2.5&&obbDist(ax,az,o)<1.3)return true;
+  const pc=player.car;if(pc&&pc!==c&&Math.abs(pc.obj.position.y-p.y)<2.5&&obbDist(ax,az,pc)<1.3)return true;
+  return !pc&&!player.inside&&Math.abs(player.y-p.y)<2&&Math.hypot(player.x-ax,player.z-az)<1.8;}
+function updateRejoin(dt){
+  for(const c of freeCars.slice()){
+    if(!c.wreck||c.drvOut||c.eng==='dead'||c.fire||c.burnt||c.knock||c.npcB||c.down||c.type==='bus'||(c.rjN||0)>=3){c.rj=null;continue;}
+    const J=c.rj||(c.rj={wait:2+R0()*2.5});
+    if(J.wait>0){J.wait-=dt;continue;}
+    if(!J.pts){if(laneFit(c)){rjJoin(c);continue;}const P=rjPlan(c);if(!P){c.rjN=(c.rjN||0)+1;J.wait=6;continue;}Object.assign(J,P);}
+    const blk=rjBlocked(c);J.blk=blk?J.blk+dt:0;J.v=blk?Math.max(0,J.v-8*dt):Math.min(J.v+2*dt,5);c.brk=blk;
+    if(J.blk>15){c.rj={wait:3};c.v=0;continue;}  // (still in the way: think again in a moment)
+    J.s+=J.v*dt;const L=J.A[J.A.length-1],pos=c.obj.position,h0=c.h;let x,z,h;
+    if(J.s>=L){[x,z]=J.pts[J.pts.length-1];h=Math.atan2(-J.d[0],-J.d[1]);}
+    else{let i=1;while(J.A[i]<J.s)i++;const a=J.pts[i-1],b=J.pts[i],t=(J.s-J.A[i-1])/((J.A[i]-J.A[i-1])||1);x=a[0]+(b[0]-a[0])*t;z=a[1]+(b[1]-a[1])*t;h=Math.atan2(-(b[0]-a[0]),-(b[1]-a[1]));}
+    pos.x=x;pos.z=z;pos.y=groundY(x,z,pos.y,true);c.h=h;c.obj.rotation.y=h;c.v=J.v;
+    c.wsteer+=(clamp(Math.atan(wrapA(h-h0)/Math.max(dt,1e-4)*2.76/Math.max(J.v,1)),-0.6,0.6)-c.wsteer)*(1-Math.exp(-dt*10));
+    if(J.s>=L){c.brk=false;rjJoin(c);}}}

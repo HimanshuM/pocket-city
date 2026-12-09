@@ -3,7 +3,7 @@
    may get out (driverAtRest): a crowd member far out of your sight is borrowed (pedBorrow) and appears at the
    driver's door, while the car loses its baked-in driver (c.drvOut, carLod). They walk round the car to the worst
    dent, hold their head, throw their arms up (at you, if you're close), then get back in and drive on
-   (crashRecover); if the engine is dead, or the car can't get back into its lane, they walk off to the pavement and
+   (steering back into the lane if need be: updateRejoin in js/crash.js); if the engine is dead they walk off to the pavement and
    join the crowd (fwRejoin), leaving the car in the road. A car that catches fire: the driver jumps out and runs
    (driverFlee), watches it burn from a distance, then walks off.
    These are scripts: p.fw = {q: steps, i, t, x, z, h}, run by fwStep from updatePeds (js/people.js). A step is
@@ -88,17 +88,16 @@ function driverInspect(c,p,leave){const e=worstDent(c),dent=()=>carPt(c,e.x,e.z)
     // back in: the car joins the traffic again, if it's still there and nobody has taken it
     const there=c.src==='free'&&c.obj.parent&&c!==player.car&&!c.knock&&Math.hypot(c.obj.position.x-dx,c.obj.position.z-dz)<4;
     if(!there||c.npcB){fwRejoin(p);return;}
-    const back=()=>{freeCars.splice(freeCars.indexOf(c),1);c.src='traffic';traffic.push(c);c.drvOut=false;
-      if(crashRecover(c)){p.fw=null;p.ok=false;p.man.g.visible=false;}
-      else{c.wreck=false;c.drvOut=true;fwRejoin(p);}};  // (it couldn't get back into its lane after all: they walk off)
+    // back at the wheel: a moment, then it drives on (into its lane, steering back into it if need be: updateRejoin, js/crash.js)
+    const back=()=>{c.drvOut=false;c.wreck=true;c.rjN=0;c.rj={wait:0.8+R0()};p.fw=null;p.ok=false;p.man.g.visible=false;};
     if(!c.T.bike&&canBoard(c))npcBoard(p,c,false,back);else back();}});}  // (climbing back in: js/carboard.js)
 // a car (traffic, or one left with its driver in it) came to rest after a crash
 function driverAtRest(c){
   if(c.drvOut){if(c.src==='traffic'){detach(c);c.src='free';freeCars.push(c);}return;}  // (they're already out: the car stays)
   const dead=c.eng==='dead',hard=(c.shook||0)>=6;c.shook=0;
-  if(dead||c.wreck){const p=driverOut(c);if(p)driverInspect(c,p,true);else if(c.src==='traffic')crashRecover(c);return;}
+  if(dead){const p=driverOut(c);if(p)driverInspect(c,p,true);else if(c.src==='traffic')crashRecover(c);return;}
   if(hard&&R0()<0.6){const p=driverOut(c);if(p){driverInspect(c,p,false);return;}}
-  crashRecover(c);}
+  rjRest(c);}  // (a moment to collect themselves, then on their way: js/crash.js)
 // the car has caught fire: its driver (if any is still in it) gets out and runs
 function driverFlee(c){if(c.drvOut||c===player.car||!(c.src==='traffic'||c.wreck))return;const p=driverOut(c);if(!p)return;
   const [ax,az]=roadAxis(c.obj.position.x,c.obj.position.z),sg=R0()<0.5?-1:1,F=p.fw,fire=()=>[c.obj.position.x,c.obj.position.z];
