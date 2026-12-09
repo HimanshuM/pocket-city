@@ -1,0 +1,171 @@
+/* ---------- world v2: everyday things on Sunset Cay (things to use, the phone, people to talk to) ---------- */
+import {$,R0,clamp,pick,rng,wrapA} from './util.js';
+import {wrapCX,wrapCZ} from './worldplan.js';
+import {clockStr} from './cruise.js';
+import {oBoxMake} from './collision.js';
+import {signText} from './depots.js';
+import {player} from './player.js';
+import {dayT,night} from './daynight.js';
+import {keys} from './input.js';
+import {showBigMap} from './worldmap.js';
+import {rain,storm,weatherNow} from './weather.js';
+import {TK_AT,setTK_AT,showTickets} from './flights.js';
+import {v2Dist,v2H} from './v2.js';
+import {RD_HW,RD_NODES,rdSurf} from './v2roads.js';
+import {TUN} from './v2tunnel.js';
+import {PV_W,TW_BLD,TW_ZEB,edgeAt,twFrame,twPave} from './v2town.js';
+import {SHOP_DEF,WALLET,money,shopPlan} from './v2shops.js';
+import {TF} from './v2folk.js';
+import {HOTEL,htW,yf} from './v2hotel.js';
+import {SEA_FINDS,SEA_FOUND} from './v2sea.js';
+import {JETTIES,ferryNext} from './index.js';  // (files loaded later: index.js runs every module in order)
+// Plan foundation 8 (docs/world-v2-plan.md): one list of things you can use, each with an E prompt and a panel on
+// the tickets card (TK_AT 'panel': the game pauses, E or Esc closes it, number keys pick a row; the card's #tkBody
+// holds a page: a newspaper, a computer's screen, a sign's text, someone talking).
+//   - THINGS: {kind, x, z, y, r (reach), h (facing), name, use(), draw?(k: builds it in its tile, in its own frame)}:
+//     newspaper boxes along the town's streets (The Cay Gazette), today's paper on the hotel lobby's table, the guest
+//     computer in the lobby (an island guide, ferry times, the weather, the paper, the hotel), and signs to read (a
+//     welcome board by the jetty, the tunnel's, the reef's on the hotel's beach). Drawn by the tile they're in
+//     (thingsDraw, from v2Chunk; the hotel's are part of its own build).
+//   - The phone (P, showPhone): messages, your purse and bag, the weather, the ferry, the map. It works anywhere.
+//   - People to talk to: E by someone walking in the town (talkNear) stops them; they turn to you and chat (talk):
+//     tips on what to do, the next ferry, what they're up to. While you talk their walk is held (p.talk, tfTick).
+// The paper and the people's words are made from what's going on: the weather, the clock, the ferry, the pearls.
+
+/* the card */
+const tap=()=>'Press E';
+function panel(title,note,body,rows){setTK_AT('panel');const el=$('tickets');el.classList.remove('hidden');el.querySelector('h2').textContent=title;
+  if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
+  $('tkNote').textContent=note||'';$('tkBody').innerHTML=body||'';const R=$('tkRows');R.innerHTML='';
+  rows.forEach(([label,sub,fn],i)=>{const b=document.createElement('button');b.className='tkrow';
+    b.innerHTML='<span class="tkn">'+(i+1)+'</span><span><b>'+label+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span><span class="tkt"></span>';b.addEventListener('click',fn);R.appendChild(b);});
+  $('tkBody').scrollTop=0;}
+const close=()=>showTickets(null);
+
+/* what's going on: words for the paper, the screens and the people */
+const nextFerry=()=>clockStr(ferryNext(JETTIES[1]));
+const ferryTimes=n=>{const t0=ferryNext(JETTIES[1]),o=[];for(let i=0;i<n;i++)o.push(clockStr(t0+i*180));return o;};  // (every 3 hours: FERRY.loop / 4 game minutes)
+const pearls=()=>SEA_FINDS.filter(f=>f.kind==='pearl'&&SEA_FOUND.has(f.id)).length;
+const pearlN=()=>SEA_FINDS.filter(f=>f.kind==='pearl').length;
+const partOfDay=()=>night>0.6?'night':dayT<0.45?'morning':dayT<0.7?'afternoon':'evening';
+const weatherWords=()=>({clear:storm>0?'stormy':'sunny',rain:'rainy',storm:'stormy',fog:'foggy'})[weatherNow()]||'sunny';
+const shopNames=()=>[...new Set(TW_BLD.filter(B=>B.shop).map(B=>B.shop[0]))];
+
+/* The Cay Gazette: today's paper, the same all day (its stories picked by the day), headlines from what's happening */
+function gazette(){const day=Math.floor((Date.now()/864e5))%997,r=rng(day*13+5),w=weatherNow(),found=pearls(),chest=SEA_FOUND.has('chest');
+  const lead=found>=pearlN()?['Every last pearl found!','A diver has found all '+pearlN()+' of the reef\'s pearls. "I\'d hoped there were more," said a local fisherman.']
+    :found?[found+' of '+pearlN()+' reef pearls now found','Divers off the hotel\'s cove have found '+found+' of the pearls said to lie in the oysters of Sunset Reef. Three to nine metres down, among the corals: take a deep breath and look closely.']
+    :['Pearls on the reef, say fishermen','Old hands at the harbour swear there are '+pearlN()+' pearls in the oysters of Sunset Reef, off the hotel\'s cove. Swim out, dive down (Shift), and keep an eye on your air.'];
+  const weather={clear:['Sunshine all day','Clear skies over the cay: a day for the beach and the rooftop pool.'],rain:['Showers sweep in','Rain on and off today. The shops of Market Street stay dry, and so does the Ridge Tunnel.'],
+    storm:['Storm over the cay','Thunder and heavy rain: ferries may be a bumpy ride. Stay off the ridge in lightning.'],fog:['Fog in the harbour','A thick morning fog should burn off by mid-morning. Drivers: lights on.']}[w];
+  const shops=shopNames(),sh=pick(shops.length?shops:['CAFE'],r).toLowerCase();
+  const pool=[['Bakery\'s coconut loaf takes the prize','The judges called it "the best thing on the island since the ferry".'],
+    ['Lift celebrates a year without getting stuck','The Sunset Cay Hotel\'s glass lift rides up the sea side to the roof terrace. Press E at any floor to call it.'],
+    ['Tunnel drivers: lights on, please','The Ridge Tunnel runs 190 metres under Sunset Ridge. It\'s lit day and night, but the council asks for headlights all the same.'],
+    ['Record week for board hire','The surf shop says the south-east swell has never been better.'],
+    ['Lost dog found asleep on roundabout','Biscuit, a terrier, was returned home after a nap among the flowers by the jetty.'],
+    ['Ice cream sales up','"It\'s the sunshine," said the ice cream parlour. "And the knickerbocker glory."'],
+    ['Wreck still a mystery','The old fishing boat on the sea floor past the reef\'s edge sank before anyone can remember. '+(chest?'A diver has since found its chest of coins.':'Some say its chest is still down there.')],
+    ['Hire cars by the jetty','Cay Car Hire has four cars ready by the ferry. "Bring them back with petrol," says the owner, "or don\'t bring them back at all."'],
+    ['New '+sh+' window display','Shoppers stopped to look at the '+sh+'\'s new window on Market Street this week.'],
+    ['Pocket City "too busy", say visitors','Day trippers from Pocket Island say the cay\'s pace suits them better.']];
+  const side=[];const used=new Set();while(side.length<4){const i=Math.floor(r()*pool.length);if(!used.has(i)){used.add(i);side.push(pool[i]);}}
+  return '<div class="paper"><div class="mast">The Cay Gazette</div><div class="dl">Sunset Cay\'s own paper · '+clockStr(dayT*1440)+' edition · 40p</div>'
+    +'<h3>'+lead[0]+'</h3><p>'+lead[1]+'</p>'
+    +'<div class="cols"><div><h4>'+weather[0]+'</h4><p>'+weather[1]+'</p></div><div><h4>Ferries to East Point</h4><p>Every three hours from the jetty. Next: '+ferryTimes(3).join(', ')+'.</p></div>'
+    +side.map(([h,t])=>'<div><h4>'+h+'</h4><p>'+t+'</p></div>').join('')+'</div></div>';}
+function readPaper(){panel('Newspaper','',gazette(),[['Fold it up','',close]]);}
+
+/* the hotel's guest computer: a few pages */
+function computer(page){const pages={
+    guide:['Island guide','<h3>Sunset Cay</h3><p><b>The harbour town</b> is by the ferry jetty in the west: '+shopNames().length+' shops along Market Street, Harbour Lane and Hill Road. Walk straight into any of them.</p><p><b>This hotel</b> is on the coast road above the cove, in the south. Take the glass lift to the roof terrace for the pool and the bar.</p><p><b>The Ridge Tunnel</b> takes the Hill Road east under Sunset Ridge. Climb the ridge for the view.</p><p><b>Sunset Reef</b> is just off our beach: swim out and dive (Shift). Corals, fish, pearls, and an old wreck at the reef\'s edge.</p>'],
+    ferry:['Ferry times','<h3>Ferries to East Point</h3><p>From the jetty in the harbour town, every three hours. The crossing takes about five hours.</p><table>'+ferryTimes(5).map((t,i)=>'<tr><td>'+(i?'Then':'Next')+'</td><td><b>'+t+'</b></td></tr>').join('')+'</table>'],
+    weather:['Weather','<h3>Now: '+weatherWords()+'</h3><p>'+({clear:'Clear and bright. A good day for the reef: the water\'s calm.',rain:'Showers about. They come and go in a few minutes.',storm:'Thunderstorms. Lightning over the ridge.',fog:'Fog. It usually lifts by mid-morning.'})[weatherNow()]+'</p><p>Sea: '+(rain>0.5?'choppy':'calm')+'. Sunset at about 19:00.</p>'],
+    news:['The Cay Gazette',null],
+    hotel:['The hotel','<h3>Sunset Cay Hotel</h3><table><tr><td>Lobby</td><td>Reception, the bar, the pool terrace</td></tr><tr><td>Floors 1-5</td><td>Guest rooms, sea views</td></tr><tr><td>Roof</td><td>Pool, loungers, the rooftop bar</td></tr></table><p>The lift is the glass one on the sea side: E at its doors on any floor.</p>']};
+  const rows=Object.entries(pages).filter(([k])=>k!==page).map(([k,[t]])=>[t,'',()=>computer(k)]);rows.push(['Log off','',close]);
+  if(!page){panel('Guest computer','Sunset Cay Hotel · free for guests (and anyone else)','<div class="screen"><h3>Welcome</h3><p>What would you like to look at?</p></div>',rows);return;}
+  const [t,html]=pages[page];panel('Guest computer',t,page==='news'?gazette():'<div class="screen">'+html+'</div>',rows);}
+
+/* signs */
+const SIGNS={welcome:['Welcome to Sunset Cay','<h3>Welcome to Sunset Cay</h3><p>The harbour town is right ahead: shops, cafés and the tavern on Market Street and Harbour Lane.</p><p>Hire cars are by the jetty. The coast road goes all the way round the island; the hotel is on it, in the south.</p><p>Ferries to East Point every three hours. Next: <b>'+'${F}'+'</b>.</p>'],
+  tunnel:['Ridge Tunnel','<h3>Ridge Tunnel</h3><p>190 metres under Sunset Ridge. Lit day and night.</p><p>Headlights on, please. No stopping in the tunnel. Walkers: keep to the walkways.</p>'],
+  reef:['Sunset Reef','<h3>Sunset Reef</h3><p>Corals, fish and an old wreck, three to nine metres down, just off this beach.</p><p>Swim out and hold Shift to dive, Space to come up. Watch your air!</p><p>Divers say there are pearls in some of the oysters. '+'${P}'+'</p>']};
+function readSign(id){const [t,h]=SIGNS[id];panel(t,'','<div class="board">'+h.replace('${F}',nextFerry()).replace('${P}',pearls()?pearls()+' of '+pearlN()+' found so far.':'')+'</div>',[['Done','',close]]);}
+
+/* where they are */
+const gy=(x,z)=>Math.max(v2H(x,z),rdSurf(x,z)??-1e9,twPave(x,z)??-1e9);
+const THINGS=(()=>{const T=[];
+  // newspaper boxes: by the building fronts, a few metres from a zebra, both sides of town (clear of doors)
+  const doors=TW_BLD.map(B=>{const dx=B.shop?shopPlan(B).dx:clamp(B.door,-B.w/2+1,B.w/2-1);return [B.x+dx*B.c+B.d/2*B.s,B.z-dx*B.s+B.d/2*B.c];});
+  for(const Z of TW_ZEB){if(T.length>=7)break;for(const sg of [1,-1])for(const ds of [4,-4,7,-7]){if(T.length>=7||T.some(t=>t.kind==='paper'&&Math.hypot(t.x-Z.x,t.z-Z.z)<70))continue;
+      const p=edgeAt(Z.E,Z.s+ds),o=RD_HW+PV_W-0.45,x=p.x+sg*p.nx*o,z=p.z+sg*p.nz*o;if(twPave(x,z)===null||doors.some(([a,b])=>Math.hypot(a-x,b-z)<2.6))continue;
+      T.push({kind:'paper',x,z,y:twPave(x,z),r:1.4,h:Math.atan2(-sg*p.nx,-sg*p.nz),name:'read the newspaper',use:readPaper,draw:drawPaperBox});}}
+  // the hotel's: today's paper on the lobby table, the guest computer
+  {const [x,z]=htW(3.2,1);T.push({kind:'paper',x,z,y:yf(0),r:1.6,name:'read the newspaper',use:readPaper});}
+  {const [x,z]=htW(14.2,-3);T.push({kind:'computer',x,z,y:yf(0),r:1.4,name:'use the computer',use:()=>computer(null)});}
+  // signs: by the jetty road's turning circle, before the tunnel's west mouth, on the hotel's beach
+  {const N=RD_NODES.jt,x=N.x+2,z=N.z+15;T.push({kind:'sign',id:'welcome',x,z,y:gy(x,z),r:2.2,h:Math.PI,name:'read the sign',use:()=>readSign('welcome'),draw:drawSign,title:'WELCOME TO SUNSET CAY'});}
+  {const x=TUN.P0-32,z=TUN.zc-8.5;T.push({kind:'sign',id:'tunnel',x,z,y:gy(x,z),r:2.2,h:0,name:'read the sign',use:()=>readSign('tunnel'),draw:drawSign,title:'RIDGE TUNNEL'});}
+  {let x=HOTEL.x,z=HOTEL.z;for(let i=0;i<300&&v2Dist(x,z)>18;i++){x-=HOTEL.s;z-=HOTEL.c;}x+=HOTEL.c*14;z-=HOTEL.s*14;
+    T.push({kind:'sign',id:'reef',x,z,y:gy(x,z),r:2.2,h:HOTEL.h,name:'read the sign',use:()=>readSign('reef'),draw:drawSign,title:'SUNSET REEF'});}
+  for(const t of T)t.tile=Math.floor(t.x/80)+','+Math.floor(t.z/80);
+  return T;})();
+// built in a thing's own frame (front +z): a newspaper box; a board on two posts with its name in lights
+function drawPaperBox(t,k){const P=k.P,G=k.G,y=t.y;
+  P.box(0,y,0,0.56,0.95,0.44,0x2a6fa8);P.box(0,y+0.95,0,0.6,0.08,0.48,0x1f5486);P.box(0,y+0.5,0.215,0.44,0.34,0.02,0xdfe8ee);P.box(0,y+0.52,0.225,0.36,0.26,0.01,0xf4efe3);
+  signText(G,'NEWS',0,y+0.84,0.235,0.022,0xfff4dc,'+z');k.boxes.push(oBoxMake(t.x,t.z,t.h,0.3,0.24,y+1.05,y-0.1));}
+function drawSign(t,k){const P=k.P,G=k.G,y=t.y,w=Math.max(2.2,t.title.length*4*0.035+0.5);
+  for(const s of [-1,1])P.cyl(s*(w/2-0.15),y-0.3,0,0.06,2.6,0x3e444c,6);
+  P.box(0,y+1.15,0,w,1.05,0.1,0x1b6f69);P.box(0,y+1.22,0.04,w-0.16,0.91,0.04,0x23a39a);
+  signText(G,t.title,0,y+1.95,0.065,0.035,0xfff4dc,'+z');signText(G,'PRESS E TO READ',0,y+1.35,0.065,0.02,0xd8f3f0,'+z');
+  k.boxes.push(oBoxMake(t.x,t.z,t.h,w/2,0.12,y+2.3,y-0.1));}
+function thingsDraw(k,cx,cz){const key=wrapCX(cx)+','+wrapCZ(cz),X=k.ox+(wrapCX(cx)-cx)*80,Z=k.oz+(wrapCZ(cz)-cz)*80;
+  for(const t of THINGS){if(!t.draw||t.tile!==key)continue;twFrame([k.P,k.G],t.x-X,t.z-Z,t.h,()=>t.draw(t,k));}}
+
+/* talking: someone in the town's crowd near you stops, turns to you and chats */
+const NAMES=['Maya','Tom','Priya','Jonas','Rosa','Ade','Lena','Sam','Iris','Kofi','Nell','Ravi','Bea','Owen','Lucia','Hal','June','Theo','Amara','Finn'];
+const TALK={p:null};
+function talkNear(){const p=player;if(p.car||p.swim||p.inside||p.sit||p.bus||p.ship||p.taxi||!TF.on)return null;let best=null,bd=1.9;
+  for(const q of TF.people){if(q.hidden||q.zb||Math.abs(q.y-p.y)>1)continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd){bd=d;best=q;}}return best;}
+function talk(q,said){TALK.p=q;q.talk=true;if(!q.name)q.name=pick(NAMES,R0);if(q.mood===undefined)q.mood=R0();
+  const shops=shopNames(),sh=q.errand||(q.errand=pick(shops.length?shops:['CAFE'],R0)),item=SHOP_DEF[sh]?pick(SHOP_DEF[sh].items,R0)[0].toLowerCase():'a few things';
+  const hello=said||pick({morning:['Morning!','Good morning! Lovely '+weatherWords()+' start, isn\'t it?','Oh, hello! Up early?'],afternoon:['Afternoon!','Hello there! '+(weatherNow()==='clear'?'Hot one today.':'Not much of a beach day, is it?'),'Hi! Enjoying the island?'],
+    evening:['Evening!','Hello! The sunset from the hotel roof is something, you know.','Hi there. Off out tonight?'],night:['Oh! You gave me a fright.','Bit late for a stroll, isn\'t it?','Evening. Or morning, I suppose.']}[partOfDay()],R0);
+  const tips=['Have you been up to the hotel\'s roof terrace? Take the glass lift: the view over the cove is wonderful.',
+    'Swim out off the hotel\'s beach and dive. The reef\'s full of fish, and they say there are pearls in the oysters.',
+    'Drive the Hill Road east, through the Ridge Tunnel. Then climb the ridge on foot for the best view on the island.',
+    'The '+pick(shops.length?shops:['CAFE'],R0).toLowerCase()+' on Market Street is my favourite. Go and have a look.',
+    'There\'s an old wreck past the edge of the reef. Nobody knows when it went down.',
+    'You can hire a car by the jetty and drive the coast road all the way round. Takes no time at all.'];
+  const opts=[['Any tips for things to do?','',()=>talk(q,pick(tips,R0))],['When\'s the next ferry?','',()=>talk(q,'Every three hours from the jetty. The next one\'s at '+nextFerry()+', I think. Don\'t miss it: the one after is three hours later!')],
+    ['What are you up to?','',()=>talk(q,pick(['Just popping to the '+sh.toLowerCase()+' for '+item+'.','Nothing much! Walking off lunch.','Heading home. My feet are killing me.','Off to the '+sh.toLowerCase()+'. Then the beach, if it stays '+weatherWords()+'.'],R0))],
+    ['Bye!','',()=>talk(q,'BYE')]];
+  if(said==='BYE'){panel(q.name,'','<div class="say">'+pick(['See you around!','Bye! Enjoy the cay.','Take care!','Bye now!'],R0)+'</div>',[['Walk on','',close]]);return;}
+  panel(q.name,'','<div class="say">'+hello+'</div>',opts);}
+
+/* the phone (P): anywhere, any time */
+function showPhone(page){const p=player;if(!page){panel('Phone',clockStr(dayT*1440)+' · '+weatherWords(),'',[
+    ['Messages','',()=>showPhone('msg')],['Purse and bag',money(WALLET.cash)+' · '+WALLET.bag.length+' things',()=>showPhone('bag')],['Weather','',()=>showPhone('weather')],
+    ['Ferry times','Sunset Cay ⇄ East Point',()=>showPhone('ferry')],['Map','',()=>{close();showBigMap(true);}],['Put it away','',close]]);return;}
+  const back=[['Back','',()=>showPhone()],['Put it away','',close]];
+  if(page==='msg'){const m=[['Cay Car Hire','Welcome to Sunset Cay! Our cars are by the jetty: just get in and go.'],['Mum','Did you get there all right? Send me a picture of the sea!'],
+      ['Sunset Cay Hotel','Our rooftop pool and bar are open to everyone. Take the glass lift on the sea side.']];
+    if(pearls())m.push(['The Cay Gazette','We hear you found '+(pearls()>1?pearls()+' pearls':'a pearl')+' on the reef! Fancy an interview?']);
+    if(SEA_FOUND.has('chest'))m.push(['Unknown number','Those coins from the wreck were my great-grandad\'s. Keep them. He\'d have laughed.']);
+    panel('Messages','','<div class="msgs">'+m.reverse().map(([f,t])=>'<div><b>'+f+'</b>'+t+'</div>').join('')+'</div>',back);return;}
+  if(page==='bag'){const c={};for(const b of WALLET.bag)c[b]=(c[b]||0)+1;const L=Object.entries(c);
+    panel('Purse and bag','You have '+money(WALLET.cash)+'.','<div class="msgs">'+(L.length?L.map(([n,k])=>'<div>'+(k>1?k+' × ':'')+n+'</div>').join(''):'<div>Your bag is empty. The shops in the harbour town sell things.</div>')+'</div>',back);return;}
+  if(page==='weather'){panel('Weather','','<div class="screen"><h3>'+weatherWords()[0].toUpperCase()+weatherWords().slice(1)+'</h3><p>It\'s '+partOfDay()+', '+clockStr(dayT*1440)+'.</p><p>Hold T to make time pass faster, R to change the weather.</p></div>',back);return;}
+  if(page==='ferry'){panel('Ferry times','','<div class="screen"><h3>Sunset Cay to East Point</h3><table>'+ferryTimes(4).map(t=>'<tr><td>'+t+'</td></tr>').join('')+'</table><p>From East Point too, at the same times. About five hours across.</p></div>',back);}}
+
+/* every frame: hold whoever you're talking to (facing you) until the card closes */
+function updateThings(){const q=TALK.p;if(!q)return;if(TK_AT!=='panel'||q.gone){q.talk=false;TALK.p=null;return;}
+  q.h+=wrapA(Math.atan2(-(player.x-q.x),-(player.z-q.z))-q.h)*0.2;q.pose='stand';}
+// within reach: the thing or person (on foot)
+function thingNear(){const p=player;if(p.car||p.swim||p.inside||p.sit||p.bus||p.ship||p.taxi||p.train||p.plane||p.heli)return null;let best=null,bd=1e9;
+  for(const t of THINGS){const d=Math.hypot(t.x-p.x,t.z-p.z);if(d<t.r&&Math.abs(t.y-p.y)<1.5&&d<bd){bd=d;best=t;}}return best;}
+function thingHint(tp){const t=thingNear();if(t)return tp+' to '+t.name;const q=talkNear();return q?tp+' to talk':null;}
+function thingUse(){const t=thingNear();if(t){t.use();return true;}const q=talkNear();if(q){talk(q);return true;}return false;}
+export {tap,panel,close,nextFerry,ferryTimes,pearls,pearlN,partOfDay,weatherWords,shopNames,gazette,readPaper,computer,SIGNS,
+  readSign,gy,THINGS,drawPaperBox,drawSign,thingsDraw,NAMES,TALK,talkNear,talk,showPhone,updateThings,thingNear,thingHint,thingUse};

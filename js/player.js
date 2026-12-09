@@ -24,7 +24,7 @@ import {BAIL_V,airFolkPush,bailOut,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boa
   canBoard,carDentWall,carThud,castleFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,
   heliEnter,heliExit,intBlocked,intBoxes,intFloor,liftDown,liftUp,liftUse,nearBed,nearCheckIn,nearCounter,nearDoor,
   nearExit,nearHeli,nearLift,nearSeat,noFlight,npcBusy,planeExit,playing,seaUse,showShop,sitDown,sleep,standUp,
-  swimStep,toast,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+  swimStep,thingUse,toast,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14)};
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
@@ -115,6 +115,7 @@ function interact(){
   if(p.sit){standUp();return;}  // sitting on a bench (js/seats.js)
   {const B=nearCounter();if(B){showShop(B);return;}}
   if(seaUse())return;  // a pearl or the wreck's chest, diving round Sunset Cay (js/v2sea.js)
+  if(thingUse())return;  // a newspaper, the hotel's computer, a sign, someone to talk to on Sunset Cay (js/v2things.js)
   if(liftUse())return;  // the hotel's lift on Sunset Cay: call it, or choose a floor (js/v2hotel.js)  // at a shop's counter on Sunset Cay (js/v2shops.js)
   if(p.plane){planeExit();return;}  // on a flight (js/flights.js)
   {const b=boardablePlane();if(b){if(validFlight(b.q))boardPlane(b.q);else noFlight(b);return;}}

@@ -82,6 +82,7 @@ export * from './v2traffic.js';
 export * from './v2folk.js';
 export * from './v2hotel.js';
 export * from './v2sea.js';
+export * from './v2things.js';
 export * from './ferry.js';
 export * from './main.js';
 import './globals.js';

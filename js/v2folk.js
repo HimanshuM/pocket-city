@@ -103,7 +103,7 @@ function tfPopulate(){const G=TF.G;for(let i=0;i<tfWant();i++){const id=G.id[pic
   for(let i=0;i<240;i++)tfTick(0.25);}
 function tfTick(dt){const G=TF.G;TF.tNew-=dt;
   if(TF.tNew<=0){TF.tNew=1.5+R0()*2.5;if(TF.people.length<tfWant()&&G.doors.length){const d=pick(G.doors,R0),[x,z,y]=d.in;tfNew(x,z,y,G.id[d.node],d.node);}}
-  for(const p of TF.people){folkStep(p,dt);tfDodge(p);}
+  for(const p of TF.people){if(p.talk)continue;folkStep(p,dt);tfDodge(p);}  // (someone talking to you stays put: js/v2things.js)
   if(TF.people.some(p=>p.gone))TF.people=TF.people.filter(p=>{if(p.gone&&p.zb)p.zb.busy=Math.max(0,p.zb.busy-1);return !p.gone;});}
 // a car coming at someone (yours, or one sliding after a crash): they jump aside, out of its way
 function tfDodge(p){for(const c of [player.car,...CAYT]){if(!c)continue;const q=c.obj.position,v=Math.abs(c.v||0),dx=p.x-q.x,dz=p.z-q.z;

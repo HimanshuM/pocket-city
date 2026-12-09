@@ -142,6 +142,10 @@ function hotelBuild(){
     for(const [u,v,fu,fv] of [[3,-1.5,0,1],[3,3.5,0,-1]]){g.box(u,y,v,3,0.45,0.9,HACC);g.box(u,y+0.45,v-fv*0.35,3,0.5,0.2,shade(HACC,0.85));sol(u-1.5,v-0.45,u+1.5,v+0.45,y+0.5,y-0.1);
       seatAt(u-0.7,v,y+0.47,fu,fv,0);man(u+0.7,v,y+0.47,fu,fv,'sit');}
     g.box(3,y,1,1.6,0.4,1.2,HWOOD);sol(2.2,0.4,3.8,1.6,y+0.4,y-0.1);
+    g.box(3.2,y+0.4,1,0.42,0.02,0.3,0xeeeae0);g.box(3.2,y+0.42,0.92,0.36,0.004,0.08,0x55585e);  // (today's paper on the table: js/v2things.js)
+    // the guest computer: a desk by the east wall, a screen, a chair (js/v2things.js)
+    g.box(14.8,y,-3,0.7,0.75,1.4,HWOOD);g.box(15.0,y+0.75,-3,0.06,0.5,0.75,HDARK);G.box(14.96,y+0.8,-3,0.02,0.4,0.66,0x9fe8ff);g.box(15.0,y+0.75,-3,0.2,0.04,0.3,HDARK);
+    g.box(13.8,y+0.42,-3,0.45,0.06,0.45,HACC);g.box(13.58,y+0.42,-3,0.06,0.5,0.45,HACC);sol(14.45,-3.7,15.15,-2.3,y+0.8,y-0.1);
     for(const [u,v] of [[-3.5,8.5],[5.5,8.5],[16.5,8.5],[16.5,-8.5]]){g.cyl(u,y,v,0.35,0.6,0xb5553a,8,0.28);leafTree(g,u,y+0.4,v,0.45,0x4f8a3a);sol(u-0.35,v-0.35,u+0.35,v+0.35,y+1.5,y-0.1);}
     // the bar and its tables by the glass wall to the sea
     g.box(-16.8,y,-2,1,1.1,9,HWOOD);g.box(-16.8,y+1.1,-2,1.2,0.06,9.2,0xf4f1ea);sol(-17.3,-6.5,-16.3,2.5,y+1.15,y-0.1);man(-17.6,-2,y,1,0,'stand',HACC);
