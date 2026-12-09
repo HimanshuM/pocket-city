@@ -160,16 +160,19 @@ const money=v=>'$'+v.toFixed(2);
 // standing at a shop's counter, on foot: the shop
 function nearCounter(){const p=player;if(p.car||p.inside||p.sit||p.bus||p.ship||p.taxi)return null;const B=shopAt(p.x,p.z);if(!B)return null;
   const pl=shopPlan(B),[u,v]=shopL(B,p.x,p.z);return Math.abs(u-pl.uc)<pl.L/2+0.4&&v>pl.vc+0.3&&v<pl.vc+2.3?B:null;}
-const counterHint=(B,tap)=>tap+' to buy something at the '+B.shop[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
-function showShop(B){setTK_AT('shop');const el=$('tickets');el.classList.remove('hidden');el.querySelector('h2').textContent=counterHint(B,'').replace(/^ to buy something at the /,'');
+const shopTitle=B=>B.shop[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+const counterHint=(B,tap)=>tap+' to talk to the staff at the '+shopTitle(B);  // (they sell you things: js/v2things.js, staffTalk)
+// buying one thing ([name, price, words]) from your purse into your bag; false if you can't afford it (the shop menu, the staff, a bar)
+function shopBuy([name,price,msg]){if(WALLET.cash+1e-9<price){toast("You haven't got enough money for that ("+money(price)+').');return false;}
+  WALLET.cash=Math.round((WALLET.cash-price)*100)/100;WALLET.bag.push(name.toLowerCase());if(WALLET.bag.length>40)WALLET.bag.shift();walletSave();
+  toast(msg+' '+money(price)+' · you have '+money(WALLET.cash)+' left');return true;}
+function showShop(B){setTK_AT('shop');const el=$('tickets');el.classList.remove('hidden');el.querySelector('h2').textContent=shopTitle(B);
   if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
   const def=shopPlan(B).def,rows=$('tkRows'),note=()=>{$('tkNote').textContent='You have '+money(WALLET.cash)+'. '+(WALLET.bag.length?'In your bag: '+WALLET.bag.slice(-6).join(', ')+(WALLET.bag.length>6?' and more':'')+'.':'Your bag is empty.');};
   note();rows.innerHTML='';
   def.items.forEach(([name,price,msg],i)=>{const b=document.createElement('button');b.className='tkrow';
     b.innerHTML='<span class="tkn">'+(i+1)+'</span><span><b>'+name+'</b><small>'+msg+'</small></span><span class="tkt">'+money(price)+'</span>';
-    b.addEventListener('click',()=>{if(WALLET.cash+1e-9<price){toast("You haven't got enough money for that ("+money(price)+').');return;}
-      WALLET.cash=Math.round((WALLET.cash-price)*100)/100;WALLET.bag.push(name.toLowerCase());if(WALLET.bag.length>40)WALLET.bag.shift();walletSave();note();
-      toast(msg+' '+money(price)+' · you have '+money(WALLET.cash)+' left');});
+    b.addEventListener('click',()=>{if(shopBuy([name,price,msg]))note();});
     rows.appendChild(b);});}
 export {SH_WALL,SH_CEIL,SH_FLOOR,SH_DOOR,SHOP_DEF,GOODS,SH_WALL_IN,SH_WOOD,SH_DARK,shops,shopPlan,shopW,shopL,shopH,shopAt,
-  twFloor,v2Indoor,v2Ceil,_cutCells,twCut,shopDraw,evenLight,SF_MAX,SF_SEE,SF,SH_SEE,updateShopFolk,shopSolids,WALLET_KEY,WALLET,walletSave,money,nearCounter,counterHint,showShop};
+  twFloor,v2Indoor,v2Ceil,_cutCells,twCut,shopDraw,evenLight,SF_MAX,SF_SEE,SF,SH_SEE,updateShopFolk,shopSolids,WALLET_KEY,WALLET,walletSave,money,nearCounter,counterHint,showShop,shopTitle,shopBuy};

@@ -5,16 +5,18 @@ import {clockStr} from './cruise.js';
 import {oBoxMake} from './collision.js';
 import {signText} from './depots.js';
 import {player} from './player.js';
-import {dayT,night} from './daynight.js';
+import {dayT,night,setDayT} from './daynight.js';
 import {keys} from './input.js';
 import {showBigMap} from './worldmap.js';
 import {rain,storm,weatherNow} from './weather.js';
+import {fadeEl,fading,setFading} from './interiors.js';
 import {TK_AT,setTK_AT,showTickets} from './flights.js';
+import {toast} from './save.js';
 import {v2Dist,v2H} from './v2.js';
 import {RD_HW,RD_NODES,rdSurf} from './v2roads.js';
 import {TUN} from './v2tunnel.js';
 import {PV_W,TW_BLD,TW_ZEB,edgeAt,twFrame,twPave} from './v2town.js';
-import {SHOP_DEF,WALLET,money,shopPlan} from './v2shops.js';
+import {SHOP_DEF,WALLET,money,shopBuy,shopPlan,shopTitle,shopW,showShop} from './v2shops.js';
 import {TF} from './v2folk.js';
 import {HOTEL,htW,yf} from './v2hotel.js';
 import {SEA_FINDS,SEA_FOUND} from './v2sea.js';
@@ -132,17 +134,69 @@ function talk(q,said){TALK.p=q;q.talk=true;if(!q.name)q.name=pick(NAMES,R0);if(q
   const shops=shopNames(),sh=q.errand||(q.errand=pick(shops.length?shops:['CAFE'],R0)),item=SHOP_DEF[sh]?pick(SHOP_DEF[sh].items,R0)[0].toLowerCase():'a few things';
   const hello=said||pick({morning:['Morning!','Good morning! Lovely '+weatherWords()+' start, isn\'t it?','Oh, hello! Up early?'],afternoon:['Afternoon!','Hello there! '+(weatherNow()==='clear'?'Hot one today.':'Not much of a beach day, is it?'),'Hi! Enjoying the island?'],
     evening:['Evening!','Hello! The sunset from the hotel roof is something, you know.','Hi there. Off out tonight?'],night:['Oh! You gave me a fright.','Bit late for a stroll, isn\'t it?','Evening. Or morning, I suppose.']}[partOfDay()],R0);
-  const tips=['Have you been up to the hotel\'s roof terrace? Take the glass lift: the view over the cove is wonderful.',
-    'Swim out off the hotel\'s beach and dive. The reef\'s full of fish, and they say there are pearls in the oysters.',
-    'Drive the Hill Road east, through the Ridge Tunnel. Then climb the ridge on foot for the best view on the island.',
-    'The '+pick(shops.length?shops:['CAFE'],R0).toLowerCase()+' on Market Street is my favourite. Go and have a look.',
-    'There\'s an old wreck past the edge of the reef. Nobody knows when it went down.',
-    'You can hire a car by the jetty and drive the coast road all the way round. Takes no time at all.'];
+  const tips=tipList(shops);
   const opts=[['Any tips for things to do?','',()=>talk(q,pick(tips,R0))],['When\'s the next ferry?','',()=>talk(q,'Every three hours from the jetty. The next one\'s at '+nextFerry()+', I think. Don\'t miss it: the one after is three hours later!')],
     ['What are you up to?','',()=>talk(q,pick(['Just popping to the '+sh.toLowerCase()+' for '+item+'.','Nothing much! Walking off lunch.','Heading home. My feet are killing me.','Off to the '+sh.toLowerCase()+'. Then the beach, if it stays '+weatherWords()+'.'],R0))],
     ['Bye!','',()=>talk(q,'BYE')]];
   if(said==='BYE'){panel(q.name,'','<div class="say">'+pick(['See you around!','Bye! Enjoy the cay.','Take care!','Bye now!'],R0)+'</div>',[['Walk on','',close]]);return;}
   panel(q.name,'','<div class="say">'+hello+'</div>',opts);}
+
+/* the staff and customers of places: the shops' still people (B.ppl: staff behind the counter, seated customers)
+   and the hotel's (HOTEL.ppl: receptionists, the lobby's and the roof's bar staff, guests); E by one (or at a shop's
+   counter) and they talk. Each keeps the same name (nameAt, from where they are). */
+const tipList=shops=>['Have you been up to the hotel\'s roof terrace? Take the glass lift: the view over the cove is wonderful.',
+  'Swim out off the hotel\'s beach and dive. The reef\'s full of fish, and they say there are pearls in the oysters.',
+  'Drive the Hill Road east, through the Ridge Tunnel. Then climb the ridge on foot for the best view on the island.',
+  'The '+pick(shops.length?shops:['CAFE'],R0).toLowerCase()+' on Market Street is lovely. Go and have a look.',
+  'There\'s an old wreck past the edge of the reef. Nobody knows when it went down.',
+  'You can hire a car by the jetty and drive the coast road all the way round. Takes no time at all.'];
+const nameAt=(x,z)=>NAMES[Math.abs(Math.floor(x*7.3)+Math.floor(z*13.1))%NAMES.length];
+const HOTEL_DRINKS=[['Sunset spritz',7.5,'A sunset spritz, orange and fizzy.'],['Island ale',5,'A pint of the island ale.'],['Coconut cooler',4.5,'A coconut cooler with a paper umbrella.'],['Coffee',3,'A strong black coffee.']];
+// everyone in a place near you: {x, z, y (their floor), where, role, B (a shop)}
+function placePeople(){const p=player,out=[];
+  for(const B of TW_BLD){if(!B.ppl||Math.hypot(B.x-p.x,B.z-p.z)>25)continue;
+    for(const [u,v,,,pose,uni] of B.ppl){const [x,z]=shopW(B,u,v);out.push({x,z,y:B.y0,where:'shop',B,role:uni?'staff':'customer'});}}
+  if(HOTEL.built&&Math.hypot(HOTEL.x-p.x,HOTEL.z-p.z)<60)for(const q of HOTEL.ppl){const [x,z]=htW(q.u,q.v),y=q.pose==='sit'?q.y-0.45:q.y,g=Math.abs(y-yf(0))<0.3;
+    out.push({x,z,y,where:'hotel',role:!q.uni?'guest':g?(q.v>3?'reception':'bar'):'roofbar'});}
+  return out;}
+function staffNear(){const p=player;if(p.car||p.swim||p.sit||p.bus||p.ship||p.taxi)return null;let best=null,bd=1e9;
+  for(const o of placePeople()){const d=Math.hypot(o.x-p.x,o.z-p.z),reach=o.role==='guest'||o.role==='customer'?1.6:2.7;if(d<reach&&Math.abs(o.y-p.y)<1.2&&d<bd){bd=d;best=o;}}return best;}
+const ROLE_AT={reception:'at reception',bar:'at the bar',roofbar:'at the rooftop bar',staff:'',customer:'',guest:''};
+function staffHint(tp){const o=staffNear();if(!o)return null;return tp+' to talk to '+nameAt(o.x,o.z)+(ROLE_AT[o.role]?' '+ROLE_AT[o.role]:'');}
+function staffTalk(o){if(o.role==='staff')return shopTalk(o.B);if(o.role==='customer')return customerTalk(o);if(o.role==='reception')return receptionTalk(o);if(o.role==='guest')return guestTalk(o);return barTalk(o);}
+const byeRow=nm=>['Bye!','',()=>panel(nm,'','<div class="say">'+pick(['See you!','Bye now!','Take care!','Come back soon!'],R0)+'</div>',[['Walk on','',close]])];
+// a shop's staff (also E at its counter): buy from the menu, a recommendation you can buy there and then, how business is, tips
+function shopTalk(B,said){const st=B.ppl.find(q=>q[5]),[sx,sz]=st?shopW(B,st[0],st[1]):[B.x,B.z],nm=nameAt(sx,sz)+' · '+shopTitle(B),def=SHOP_DEF[B.shop[0]];
+  const hello=said||pick({morning:['Morning! Welcome to the '+shopTitle(B).toLowerCase()+'.','Good morning! What can I do for you?'],afternoon:['Hello! What can I get you?','Hi there, welcome in!'],
+    evening:['Evening! We\'re open a while yet.','Hello! What can I get you?'],night:['Late one, isn\'t it? What can I get you?','Night owl? Come in!']}[partOfDay()],R0);
+  const rec=()=>{const it=pick(def.items,R0);panel(nm,'You have '+money(WALLET.cash)+'.','<div class="say">'+pick(['You have to try the ','Everyone loves the ','My favourite\'s the '],R0)+it[0].toLowerCase()+'. '+it[2]+' Only '+money(it[1])+'.</div>',
+    [['I\'ll have that',money(it[1]),()=>{if(shopBuy(it))shopTalk(B,pick(['Here you go! Enjoy.','There you are. Anything else?','Lovely, thank you!'],R0));}],['Not today','',()=>shopTalk(B,'No problem! Anything else?')],byeRow(nm)]);};
+  const biz=()=>weatherNow()==='rain'||weatherNow()==='storm'?'Quiet, with this weather. People run in to get out of the rain, mind.':night>0.6?'Nearly time to close. It\'s been a long day!':
+    pick(['Busy! The ferry brings people over every three hours.','Not bad at all. The hotel guests keep us going.','Steady. It\'s always busier when the sun\'s out.'],R0);
+  panel(nm,'','<div class="say">'+hello+'</div>',[['I\'d like to buy something','',()=>showShop(B)],['What do you recommend?','',rec],['How\'s business?','',()=>shopTalk(B,biz())],
+    ['Anything to do round here?','',()=>shopTalk(B,pick(tipList(shopNames()),R0))],byeRow(nm)]);}
+function customerTalk(o,said){const nm=nameAt(o.x,o.z),def=SHOP_DEF[o.B.shop[0]],it=def?pick(def.items,R0)[0].toLowerCase():'coffee';
+  panel(nm,'','<div class="say">'+(said||pick(['Mmm. Have you tried the '+it+'? It\'s lovely.','I come here every day. Best '+it+' on the island.','Just watching the world go by.','Oh, hello! Are you on holiday too?'],R0))+'</div>',
+    [['Anything to do round here?','',()=>customerTalk(o,pick(tipList(shopNames()),R0))],byeRow(nm)]);}
+function guestTalk(o,said){const nm=nameAt(o.x,o.z);
+  panel(nm,'Hotel guest','<div class="say">'+(said||pick(['We\'re here for the week. Have you been out to the reef? Incredible!','The view from the roof at sunset... you have to see it.','Shh, I\'m on holiday. Only joking! Hello.','Lovely hotel. The lift\'s made of glass, did you see?'],R0))+'</div>',
+    [['Anything to do round here?','',()=>guestTalk(o,pick(tipList(shopNames()),R0))],byeRow(nm)]);}
+// the hotel's reception: a room for the night (you sleep till morning), the hotel, the lift
+function receptionTalk(o,said){const nm=nameAt(o.x,o.z)+' · Reception',room=300+Math.floor(R0()*17)+1;
+  const book=()=>panel(nm,'You have '+money(WALLET.cash)+'.','<div class="say">Of course! A sea-view room on the third floor is '+money(45)+' a night, breakfast included.</div>',
+    [['Yes please',money(45),()=>{if(shopBuy(['Room key',45,'Room '+room+', with a view of the cove.'])){close();hotelSleep(room);}}],['Maybe later','',()=>receptionTalk(o,'No problem. We\'re here all night.')],byeRow(nm)]);
+  panel(nm,'Sunset Cay Hotel','<div class="say">'+(said||pick({morning:['Good morning, welcome to the Sunset Cay Hotel! How can I help?'],afternoon:['Good afternoon! How can I help?'],evening:['Good evening, welcome! How can I help?'],night:['Good evening. Can I help at all?']}[partOfDay()],R0))+'</div>',
+    [['A room for the night, please','',book],['What is there to do here?','',()=>receptionTalk(o,'There\'s the pool on the terrace, the bar just there, and the roof terrace with a pool and a bar of its own. And the reef\'s just off our beach!')],
+      ['Where\'s the lift?','',()=>receptionTalk(o,'The glass one, on the sea side behind you. Press E at its doors on any floor.')],byeRow(nm)]);}
+// a bar: a drinks menu, a chat
+function barTalk(o,said){const nm=nameAt(o.x,o.z)+(o.role==='roofbar'?' · Rooftop bar':' · Lobby bar');
+  panel(nm,'You have '+money(WALLET.cash)+'.','<div class="say">'+(said||pick(['What can I get you?','Hi! What are you having?','Evening! Or is it afternoon? What can I get you?'],R0))+'</div>',
+    [...HOTEL_DRINKS.map(d=>[d[0],money(d[1]),()=>{if(shopBuy(d))barTalk(o,pick(['Coming right up!','There you go. Cheers!','Enjoy!'],R0));}]),
+      ['How long have you worked here?','',()=>barTalk(o,pick(['Six summers! I came for one and never left.','Since the hotel opened. I\'ve seen the lift break down twice.','Two years. Best view of any bar on the island.'],R0))],byeRow(nm)]);}
+// a night in the hotel: the screen fades, you wake at 07:00 (or after three hours by day)
+function hotelSleep(room){if(fading)return;setFading(true);fadeEl.classList.add('on');
+  setTimeout(()=>{const h=dayT*24;setDayT(h>=19||h<6?7/24:(dayT+3/24)%1);
+    setTimeout(()=>{fadeEl.classList.remove('on');setTimeout(()=>setFading(false),350);toast('You slept well in room '+room+'. It\'s '+clockStr(dayT*1440)+'.');},900);},400);}
 
 /* the phone (P): anywhere, any time */
 function showPhone(page){const p=player;if(!page){panel('Phone',clockStr(dayT*1440)+' · '+weatherWords(),'',[
@@ -165,7 +219,7 @@ function updateThings(){const q=TALK.p;if(!q)return;if(TK_AT!=='panel'||q.gone){
 // within reach: the thing or person (on foot)
 function thingNear(){const p=player;if(p.car||p.swim||p.inside||p.sit||p.bus||p.ship||p.taxi||p.train||p.plane||p.heli)return null;let best=null,bd=1e9;
   for(const t of THINGS){const d=Math.hypot(t.x-p.x,t.z-p.z);if(d<t.r&&Math.abs(t.y-p.y)<1.5&&d<bd){bd=d;best=t;}}return best;}
-function thingHint(tp){const t=thingNear();if(t)return tp+' to '+t.name;const q=talkNear();return q?tp+' to talk':null;}
-function thingUse(){const t=thingNear();if(t){t.use();return true;}const q=talkNear();if(q){talk(q);return true;}return false;}
+function thingHint(tp){const t=thingNear();if(t)return tp+' to '+t.name;const q=talkNear();if(q)return tp+' to talk';return staffHint(tp);}
+function thingUse(){const t=thingNear();if(t){t.use();return true;}const q=talkNear();if(q){talk(q);return true;}const o=staffNear();if(o){staffTalk(o);return true;}return false;}
 export {tap,panel,close,nextFerry,ferryTimes,pearls,pearlN,partOfDay,weatherWords,shopNames,gazette,readPaper,computer,SIGNS,
-  readSign,gy,THINGS,drawPaperBox,drawSign,thingsDraw,NAMES,TALK,talkNear,talk,showPhone,updateThings,thingNear,thingHint,thingUse};
+  readSign,gy,THINGS,tipList,nameAt,HOTEL_DRINKS,placePeople,staffNear,ROLE_AT,staffHint,staffTalk,byeRow,shopTalk,customerTalk,guestTalk,receptionTalk,barTalk,hotelSleep,drawPaperBox,drawSign,thingsDraw,NAMES,TALK,talkNear,talk,showPhone,updateThings,thingNear,thingHint,thingUse};

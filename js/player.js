@@ -23,7 +23,7 @@ import {terH} from './terrain.js';
 import {BAIL_V,airFolkPush,bailOut,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boardPlane,boardablePlane,buyFlight,
   canBoard,carDentWall,carThud,castleFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,
   heliEnter,heliExit,intBlocked,intBoxes,intFloor,liftDown,liftUp,liftUse,nearBed,nearCheckIn,nearCounter,nearDoor,
-  nearExit,nearHeli,nearLift,nearSeat,noFlight,npcBusy,planeExit,playing,seaUse,showShop,sitDown,sleep,standUp,
+  nearExit,nearHeli,nearLift,nearSeat,noFlight,npcBusy,planeExit,playing,seaUse,shopTalk,sitDown,sleep,standUp,
   swimStep,thingUse,toast,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14)};
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
@@ -113,7 +113,7 @@ function interact(){
   if(p.heli){heliExit();return;}  // flying a helicopter (js/helicopter.js)
   {const H=nearHeli();if(H){heliEnter(H);return;}}  // (down on the ground after falling off a bike: js/bikefall.js; getting in or out: js/carboard.js)
   if(p.sit){standUp();return;}  // sitting on a bench (js/seats.js)
-  {const B=nearCounter();if(B){showShop(B);return;}}
+  {const B=nearCounter();if(B){shopTalk(B);return;}}  // (its staff: buy, or chat, js/v2things.js)
   if(seaUse())return;  // a pearl or the wreck's chest, diving round Sunset Cay (js/v2sea.js)
   if(thingUse())return;  // a newspaper, the hotel's computer, a sign, someone to talk to on Sunset Cay (js/v2things.js)
   if(liftUse())return;  // the hotel's lift on Sunset Cay: call it, or choose a floor (js/v2hotel.js)  // at a shop's counter on Sunset Cay (js/v2shops.js)
