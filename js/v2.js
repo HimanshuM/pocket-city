@@ -7,11 +7,12 @@ import {facadeMat,glowMat,propMat} from './textures.js';
 import {GB} from './geometry.js';
 import {chunks,leafTree,meshOf,pineTree,raisedAt,solidUp,surfH} from './world.js';
 import {SEA_Y} from './coast.js';
+import {airGlassMat} from './airport.js';
 import {terMat,terVN} from './terrain.js';
 import {MAP_COLS} from './hud.js';
 import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
-import {RD_FLAT,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,twClear,twDraw,twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {RD_FLAT,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,twClear,twCut,twDraw,twFloor,twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -63,12 +64,12 @@ function v2Color(h,d,ny){
   const sand=[0.86,0.79,0.6],grass=[0.5,0.7,0.37],t=clamp((d-30)/18,0,1),dry=clamp((1-ny)*5,0,0.35);
   return [0,1,2].map(i=>(sand[i]*(1-t)+grass[i]*t)*(1-dry)+[0.55,0.5,0.4][i]*dry);}
 // the ground as built: the natural ground levelled under the roads (js/v2roads.js)
-const v2H=(x,z)=>v2Flatten(x,z,v2Hn(x,z));
+const v2H=(x,z)=>twCut(x,z,v2Flatten(x,z,v2Hn(x,z)));  // (and cut down under the shops' floors: js/v2shops.js)
 const V2_N=16;  // ground cells across a tile (5 m)
 // a tile of the island: its own little builder, then the same chunk record makeChunk keeps
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
+  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),I:new GB(),GL:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
   const N=V2_N,S=CH/N,T=k.T,hs=new Float32Array((N+1)*(N+1));let top=-1e9;
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const lx=-HALF+i*S,lz=-HALF+j*S,x=ox+lx,z=oz+lz,h=v2H(x,z);hs[j*(N+1)+i]=h;top=Math.max(top,h);}
   if(top>-6){const b=T.p.length/3,H=(i,j)=>hs[clamp(j,0,N)*(N+1)+clamp(i,0,N)];
@@ -83,10 +84,11 @@ function v2Chunk(cx,cz){
   rdDraw(k,cx,cz);  // the roads, junctions, lamps and the car hire lot (js/v2roads.js)
   twDraw(k,cx,cz);  // the harbour town's pavements and buildings (js/v2town.js)
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
-  const mP=meshOf(k.P,propMat,true),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(T,terMat,true),meshOf(k.G,glowMat,false)].filter(Boolean);
-  meshes.forEach(m=>{if(m.material!==propMat)m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
+  const mI=meshOf(k.I,propMat,true),mGL=meshOf(k.GL,airGlassMat,false);if(mI)mI.receiveShadow=false;if(mGL)mGL.renderOrder=3;  // (the shops' insides: no shadows on them; their glass)
+  const mP=meshOf(k.P,propMat,true),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(T,terMat,true),meshOf(k.G,glowMat,false),mI,mGL].filter(Boolean);
+  meshes.forEach(m=>{if(m.material!==propMat&&m!==mGL)m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:k.cars,signals:[],lamps:k.lamps,hlamps:k.hlamps,lanes:[],doors:[],raised:k.raised,rails:[],paved:[],glows:k.glows,
-    type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs};
+    type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs,inner:mI};  // (inner: the shops' insides, drawn only near: updateShopFolk in js/v2shops.js)
   for(const c of k.cars)c.src=ch;
   ch.ao=new Float32Array(k.ao);AO.v++;
   chunks.set(key,ch);}
@@ -100,6 +102,7 @@ function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   let g=ch&&ch.v2h?v2Grid(ch.v2h,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);
   {const rs=rdSurf(x,z);if(rs!==null&&rs>g)g=rs;}  // (on the asphalt: js/v2roads.js)
   {const pv=twPave(x,z);if(pv!==null&&pv>g)g=pv;}  // (on a pavement: js/v2town.js)
+  {const fl=twFloor(x,z);if(fl!==null)g=fl;}  // (in a shop: its floor, js/v2shops.js; the ground under it is cut lower)
   {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
   return g;}
 // the big map: the island's outline, filled as land

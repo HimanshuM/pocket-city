@@ -1,11 +1,13 @@
 /* ---------- world v2: people in Sunset Cay's harbour town ---------- */
 import {HAIRS,PANTS,R0,SHIRTS,SKINS,pick} from './util.js';
+import {camera} from './renderer.js';
 import {drawCrowd,makeCrowd,makePed,standPose} from './people.js';
 import {player} from './player.js';
 import {night} from './daynight.js';
 import {folkGraph,folkStep} from './airfolk.js';
 import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_Y} from './v2roads.js';
 import {PV_H,TW_BLD,TW_C,TW_R,TW_ZEB,arms,edgeAt,onZeb,sgNext,sgPrev,sideOK,twIn,twPave} from './v2town.js';
+import {SH_FLOOR,shopH,shopPlan,shopW,updateShopFolk} from './v2shops.js';
 import {CAYT,cayAhead} from './v2traffic.js';
 import {focus} from './index.js';  // (files loaded later: index.js runs every module in order)
 // People walk the town's pavements (js/v2town.js) on a map of them (tfMap: folkGraph from js/airfolk.js): a line
@@ -17,7 +19,7 @@ import {focus} from './index.js';  // (files loaded later: index.js runs every m
 const TF_MAX=56,TF_W=RD_HW+1.6,TF_DAY=44,TF_NIGHT=12;
 const TF={on:false,people:[],G:null,crowd:null,tNew:0};
 // the map: nodes [x, z, y] with a sideways direction each (G.side: people keep to their own offset along it)
-function tfMap(){const G=folkGraph();let n=0;G.side=[];G.zb=[];G.doors=[];G.wins=[];G.walk=[];
+function tfMap(){const G=folkGraph();let n=0;G.side=[];G.zb=[];G.doors=[];G.shops=[];G.wins=[];G.walk=[];
   const add=(x,z,y,sx=0,sz=0,zb=null)=>{const id='n'+n++;G.N(id,x,z,y);G.side.push([sx,sz]);G.zb.push(zb);return id;};
   const ends=new Map(),strips=[];
   // along each street side: a node every ~6 m where there's pavement, and at each zebra's middle
@@ -48,7 +50,10 @@ function tfMap(){const G=folkGraph();let n=0;G.side=[];G.zb=[];G.doors=[];G.wins
   // doors and shop windows: a node in front of each, joined to the nearest node of its street side
   const near=(B,x,z)=>{let best=null,bd=1e9;for(const st of strips)if(st.E===B.E&&st.sg===B.sg)for(const [,id] of st.ids){const q=G.nodes[G.id[id]],d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;best=id;}}return bd<12?best:null;};
   for(const B of TW_BLD){const at=(u,v)=>[B.x+u*B.c+v*B.s,B.z-u*B.s+v*B.c],dx=Math.max(-B.w/2+1.2,Math.min(B.w/2-1.2,B.door));
-    const [x,z]=at(dx,B.d/2+0.7),w=near(B,x,z);if(!w)continue;const id=add(x,z,B.y0-0.02);G.E(id,w);G.doors.push({node:id,in:[...at(dx,B.d/2-0.3),B.y0]});
+    const [x,z]=at(dx,B.d/2+0.7),w=near(B,x,z);if(!w)continue;const id=add(x,z,B.y0-0.02);G.E(id,w);
+    if(B.shop){const pl=shopPlan(B),y=B.y0+SH_FLOOR,P=(u,v)=>[...shopW(B,u,v),y];  // a shop: in through the doorway to the counter or the shelves
+      G.shops.push({B,node:id,way:[P(pl.door.u,pl.door.v),P(pl.mid.u,pl.mid.v)],spots:[{at:P(pl.spot.u,pl.spot.v),h:shopH(B,0,-1),jit:[B.c,-B.s]},...pl.browse.map(b=>({at:P(b.u-b.fu*0.4,b.v),h:shopH(B,b.fu,0),jit:[B.s,B.c]}))]});}
+    else G.doors.push({node:id,in:[...at(dx,B.d/2-0.3),B.y0]});
     if(B.shop)for(const u of [-B.w/4,B.w/4])if(Math.abs(u-dx)>1.4){const [wx,wz]=at(u,B.d/2+0.9),w2=near(B,wx,wz);if(!w2)continue;const id2=add(wx,wz,B.y0-0.02);G.E(id2,w2);G.wins.push({node:id2,h:B.h});}}
   return G;}
 // the shortest way from node a to node b (ids, after a): Dijkstra with a binary heap
@@ -80,7 +85,11 @@ function* tfGo(p,a,b){const G=TF.G,ids=tfPath(G,a,b);let seg=[];
 function* tfWalker(p,from,door){const G=TF.G;let node=from;
   if(door)yield {walk:[G.nodes[G.id[door]].slice()]};
   for(let k=1+(R0()*3|0);k>0;k--){
-    if(R0()<0.4&&G.wins.length){const w=pick(G.wins,R0);yield* tfGo(p,node,G.id[w.node]);node=G.id[w.node];yield {wait:3+R0()*7,h:w.h};}
+    const a=R0();
+    if(a<0.5&&G.shops.length){const S=pick(G.shops,R0),sp=pick(S.spots,R0),j=(R0()-0.5)*1.2,at=[sp.at[0]+sp.jit[0]*j,sp.at[1]+sp.jit[1]*j,sp.at[2]];  // into a shop, to the counter or the shelves, and out again
+      yield* tfGo(p,node,G.id[S.node]);node=G.id[S.node];yield {walk:S.way.map(q=>q.slice()).concat([at])};yield {wait:8+R0()*20,h:sp.h};
+      yield {walk:S.way.slice().reverse().map(q=>q.slice()).concat([G.nodes[node].slice()])};}
+    else if(a<0.7&&G.wins.length){const w=pick(G.wins,R0);yield* tfGo(p,node,G.id[w.node]);node=G.id[w.node];yield {wait:3+R0()*7,h:w.h};}
     else{const to=G.id[pick(G.walk,R0)];yield* tfGo(p,node,to);node=to;if(R0()<0.3)yield {wait:1+R0()*3};}}
   const d=pick(G.doors,R0);yield* tfGo(p,node,G.id[d.node]);yield {walk:[d.in.slice()]};}
 function tfNew(x,z,y,from,door){if(TF.people.length>=TF_MAX)return null;
@@ -102,6 +111,7 @@ function tfDodge(p){for(const c of [player.car,...CAYT]){if(!c)continue;const q=
   const fx=-Math.sin(c.h),fz=-Math.cos(c.h),a=dx*fx+dz*fz,l=dx*fz-dz*fx,reach=c.T.hw+0.9;if(a<-c.T.hl||a>c.T.hl+v*0.6||Math.abs(l)>reach)continue;
   const sg=l>=0?1:-1,k=reach-Math.abs(l)+0.3;p.x+=fz*sg*k;p.z-=fx*sg*k;}}
 function updateTownFolk(dt){const F=focus(),on=tfNear(F);
+  updateShopFolk(dt,camera.position.x,camera.position.z);  // (the staff and seated customers in the shops near you: js/v2shops.js)
   if(!TF.crowd)TF.crowd=makeCrowd(TF_MAX);
   if(on!==TF.on){TF.on=on;tfClear();if(on){if(!TF.G)TF.G=tfMap();tfPopulate();}}
   if(on)tfTick(Math.min(dt,0.1));

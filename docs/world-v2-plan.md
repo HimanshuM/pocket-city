@@ -98,7 +98,7 @@ the cay's network, and traffic drives across. Ferries and planes can call there 
    changes (one lane each way), recovering into the network after a crash.
 4. **Plots and buildings** (done for the harbour town, 2026-12-09: `js/v2town.js`, `js/v2folk.js`; pavements, buildings, zebra crossings, people): blocks of any shape between the roads, houses, shops and towers along curved streets.
    Pavements, pedestrians walking them, and crossings.
-5. **Walk-in shops and restaurants:** insides built in place, real doorways, staff and customers, things to buy.
+5. **Walk-in shops and restaurants** (first pass done, 2026-12-09, `js/v2shops.js`: every shop in the harbour town; built with its tile and drawn only near, people only near; a purse and a bag; not yet: doors that open, upstairs, restaurants serving you at a table): insides built in place, real doorways, staff and customers, things to buy.
    The first of the "things to use".
 6. **Floors and lifts:** the space system, stairs, multi-storey buildings, walk-in lifts that ride between floors
    (the arrival floor is built during the ride), glass lifts.

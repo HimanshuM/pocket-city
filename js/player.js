@@ -22,8 +22,9 @@ import {interBoardNo,nearDepotCounter,showBusTickets} from './intercity.js';
 import {terH} from './terrain.js';
 import {BAIL_V,airFolkPush,bailOut,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boardPlane,boardablePlane,buyFlight,
   canBoard,carDentWall,carThud,castleFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,
-  heliEnter,heliExit,intBlocked,intBoxes,intFloor,liftDown,liftUp,nearBed,nearCheckIn,nearDoor,nearExit,nearHeli,
-  nearLift,nearSeat,noFlight,npcBusy,planeExit,playing,sitDown,sleep,standUp,toast,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+  heliEnter,heliExit,intBlocked,intBoxes,intFloor,liftDown,liftUp,nearBed,nearCheckIn,nearCounter,nearDoor,nearExit,
+  nearHeli,nearLift,nearSeat,noFlight,npcBusy,planeExit,playing,showShop,sitDown,sleep,standUp,toast,townFolkPush,
+  validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14)};
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
@@ -111,6 +112,7 @@ function interact(){
   if(p.heli){heliExit();return;}  // flying a helicopter (js/helicopter.js)
   {const H=nearHeli();if(H){heliEnter(H);return;}}  // (down on the ground after falling off a bike: js/bikefall.js; getting in or out: js/carboard.js)
   if(p.sit){standUp();return;}  // sitting on a bench (js/seats.js)
+  {const B=nearCounter();if(B){showShop(B);return;}}  // at a shop's counter on Sunset Cay (js/v2shops.js)
   if(p.plane){planeExit();return;}  // on a flight (js/flights.js)
   {const b=boardablePlane();if(b){if(validFlight(b.q))boardPlane(b.q);else noFlight(b);return;}}
   {const at=nearCheckIn();if(at){buyFlight(at);return;}}

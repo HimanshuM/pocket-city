@@ -5,8 +5,9 @@ import {shopAwning} from './world.js';
 import {oBoxMake} from './collision.js';
 import {signText} from './depots.js';
 import {BM,bmX,bmZ} from './worldmap.js';
-import {v2Dist,v2H,v2Wrap} from './v2.js';
-import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_STEP,RD_Y,rdNear} from './v2roads.js';
+import {v2Dist,v2Hn,v2Wrap} from './v2.js';
+import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_STEP,RD_Y,rdNear,v2Flatten} from './v2roads.js';
+import {SH_CEIL,shopDraw,shopSolids} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The harbour town round the roundabout by the jetty: the streets within TW_R of TW_C get pavements, and plots along
 // them get buildings. Nothing here follows the 80 m grid (tiles only say which one draws what).
 //   - Pavements (TW_TRI, triangles in world coordinates; TW_KERB, their kerb faces): a strip PV_W wide each side of
@@ -139,7 +140,7 @@ for(const E of RD_EDGES)for(const sg of [1,-1]){
       const pts=bPts(B);
       if(pts.some(([x,z])=>{const q=rdNear(x,z);return (q&&q.d<TW_FRONT-0.3)||v2Dist(x,z)<22;}))continue;  // (a front corner may stand a little onto the pavement on the inside of a bend)
       if(TW_BLD.some(o=>bOverlap(o,B,0.6)))continue;
-      const gs=pts.map(([x,z])=>v2H(x,z)),y0=p.y+RD_Y+PV_H+0.02;if(Math.max(...gs)>y0+3)continue;
+      const gs=pts.map(([x,z])=>v2Flatten(x,z,v2Hn(x,z))),y0=p.y+RD_Y+PV_H+0.02;if(Math.max(...gs)>y0+3)continue;
       Object.assign(B,{y0,yb:Math.min(y0,...gs)-0.6,fl:clamp(fl-(Math.hypot(B.x-TW_C[0],B.z-TW_C[1])>220?1:0),2,4),col,rc,flat:flat&&fl>=3,
         shop:shopR<(Math.hypot(B.x-TW_C[0],B.z-TW_C[1])<170?0.7:0.25)?sh:null,door:(u-0.5)*(w-3),road:E.name,E,sg,
         key:Math.floor(B.x/CH)+','+Math.floor(B.z/CH)});
@@ -169,21 +170,20 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
       const cr=(Q[1][0]-Q[0][0])*(Q[2][2]-Q[0][2])-(Q[1][2]-Q[0][2])*(Q[2][0]-Q[0][0]);P.quad(cr>0?Q.reverse():Q,[0,1,0],0xf2f2ee);};
     for(let l=-RD_HW+0.35;l<RD_HW-0.3;l+=0.9)q(-ZB_HALF,ZB_HALF,l,l+0.5);}  // (the stripes along the road, across it in a row)
   const kk={P,G};
-  for(const B of T.bld){const {w,d,y0,yb,fl,col}=B,top=y0+fl*3.5,front=d/2;
-    frame([k.B,P,G],B.x-X,B.z-Z,B.h,()=>{
+  for(const B of T.bld){const {w,d,y0,yb,fl,col}=B,top=y0+fl*3.5,front=d/2;let inside=null;
+    frame([k.B,P,G,k.I,k.GL],B.x-X,B.z-Z,B.h,()=>{
       if(y0-yb>0.05)P.box(0,yb,0,w+0.1,y0-yb,d+0.1,0x9a958a);  // a stone plinth where the ground falls away
       if(B.shop){const [name,sc]=B.shop;
-        P.box(0,y0,0,w,3.5,d,col);k.B.box(0,y0+3.5,0,w,(fl-1)*3.5,d,col,'classic');
-        // the shopfront: a door and windows either side (lit at night), a fascia with the name in lights, an awning
-        const dx=clamp(B.door,-w/2+1.2,w/2-1.2);P.box(dx,y0,front+0.02,1.3,2.4,0.08,0x2b3340);
-        for(const [a,b] of [[-w/2+0.5,dx-0.85],[dx+0.85,w/2-0.5]])if(b-a>0.6){P.box((a+b)/2,y0+0.5,front+0.02,b-a,0.12,0.1,shade(col,0.75));G.box((a+b)/2,y0+0.62,front+0.03,b-a-0.1,2.05,0.04,0xffe9c8);}
+        // the shop you walk into (js/v2shops.js), the floors above it, a fascia with the name in lights, an awning
+        inside=shopDraw(k,B,P,G,k.I,k.GL);k.B.box(0,y0+3.5,0,w,(fl-1)*3.5,d,col,'classic');
         P.box(0,y0+2.75,front+0.08,w-0.3,0.75,0.16,shade(sc,0.55));
         const cs=Math.min(0.11,(w-1.4)/(name.length*4-1));signText(G,name,0,y0+2.86,front+0.17,cs,0xfff4dc,'+z');
         shopAwning(kk,0,front,0,1,w-0.6,y0+2.55,sc);}
       else{k.B.box(0,y0,0,w,fl*3.5,d,col,'house');const dx=clamp(B.door,-w/2+1,w/2-1);P.box(dx,y0,front+0.02,1.1,2.3,0.08,shade(col,0.45));P.box(dx,y0+2.3,front+0.06,1.5,0.14,0.2,0xf4f1ea);}
       if(B.flat){P.box(0,top,0,w+0.2,0.25,d+0.2,shade(col,0.85));for(const [x,z,sx,sz] of [[0,d/2,w+0.2,0.25],[0,-d/2,w+0.2,0.25],[w/2,0,0.25,d],[-w/2,0,0.25,d]])P.box(x,top+0.25,z,sx,0.6,sz,shade(col,0.85));}
       else{P.box(0,top-0.05,0,w+0.3,0.2,d+0.3,0xf4f1ea);P.roof(0,top+0.15,0,w+0.5,Math.min(4,d*0.32),d+0.7,B.rc,true,col);}});
-    k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),yb-1));}}
+    if(inside){shopSolids(k,B,inside);k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),y0+SH_CEIL+0.1));}  // (its walls and fittings; the floors above, solid only from its ceiling up)
+    else k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),yb-1));}}
 // the maps: buildings as footprints (the minimap in world metres; the big map through bmX/bmZ when zoomed in)
 function twOnMini(mg){mg.fillStyle='#bdb8ad';mg.beginPath();for(const [a,b,c] of TW_TRI){mg.moveTo(a[0],a[2]);mg.lineTo(b[0],b[2]);mg.lineTo(c[0],c[2]);mg.closePath();}mg.fill();
   mg.fillStyle='#867a6b';mg.beginPath();for(const B of TW_BLD){[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([u,v],i)=>{const x=u*B.w/2,z=v*B.d/2;mg[i?'lineTo':'moveTo'](B.x+x*B.c+z*B.s,B.z-x*B.s+z*B.c);});mg.closePath();}mg.fill();}

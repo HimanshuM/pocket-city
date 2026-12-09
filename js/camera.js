@@ -10,7 +10,7 @@ import {busCamera} from './bus.js';
 import {terH} from './terrain.js';
 import {MR_TH,mtnInTunnel} from './mountains.js';
 import {cam,player} from './player.js';
-import {heliCamera,intCeil,planeCamera} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {heliCamera,intCeil,planeCamera,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 const camDir=new THREE.Vector3(),_camTgt=new THREE.Vector3();
 function look(mx,my){cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4,1.25);cam.lastLook=performance.now();}
 function updateCamera(dt,F,now){
@@ -31,13 +31,14 @@ function updateCamera(dt,F,now){
   // pitch > 0 orbits the camera above the player, looking down at them. pitch < 0 looks up: the camera stays
   // behind the player, drops and moves in a little, and tilts its view up by `up`, so the player slides down the screen.
   const up=Math.max(0,-cam.pitch),p=Math.max(0,cam.pitch),ku=Math.min(1,up/1.2);
-  const ins=player.inside||player.deck,dist=(c?9.5+c.T.cam+Math.abs(c.v)*0.08:player.inside?4:5.5)*(1-0.35*ku),ty=F.y+(c?1.6:1.7);
+  const ins=player.inside||player.deck,shop=!c&&!player.inside&&v2Indoor(F.x,F.z),dist=(c?9.5+c.T.cam+Math.abs(c.v)*0.08:player.inside||shop?4:5.5)*(1-0.35*ku),ty=F.y+(c?1.6:1.7);  // (in a shop on Sunset Cay: closer, js/v2shops.js)
   camDir.set(Math.sin(cam.yaw)*Math.cos(p),Math.sin(p),Math.cos(cam.yaw)*Math.cos(p));
   const boxes=player.inside?player.inside.boxes:ins?ins.boxes:gatherBoxes(F.x,F.z);let d=dist;
-  const step=player.inside?0.25:0.6;
-  for(let s=player.inside?0.3:1;s<=dist;s+=step){const x=F.x+camDir.x*s,y=ty+camDir.y*s,z=F.z+camDir.z*s;
-    if(boxes.some(b=>y<b[4]&&!(y<b[5])&&boxNear(b,x,z,0.3))){d=player.inside?Math.max(0.3,s-0.3):Math.max(1.2,s-0.6);break;}}
-  if(player.inside)player.man.g.visible=d>0.9;  // in a tight spot indoors, look over your shoulder instead of through yourself
+  const step=player.inside||shop?0.25:0.6;
+  for(let s=player.inside||shop?0.3:1;s<=dist;s+=step){const x=F.x+camDir.x*s,y=ty+camDir.y*s,z=F.z+camDir.z*s;
+    if(boxes.some(b=>y<b[4]&&!(y<b[5])&&boxNear(b,x,z,0.3))){d=player.inside||shop?Math.max(0.3,s-0.3):Math.max(1.2,s-0.6);break;}}
+  if(player.inside)player.man.g.visible=d>0.9;
+  else if(shop){player.man.g.visible=d>0.9;cam.shopHid=d<=0.9;}else if(cam.shopHid){player.man.g.visible=true;cam.shopHid=false;}  // (hidden only by this, in a shop)  // in a tight spot indoors, look over your shoulder instead of through yourself
   const tx=F.x+camDir.x*d,tyy=ty+camDir.y*d-0.8*ku,tz=F.z+camDir.z*d;
   // indoors, when a wall gets in the way the camera jumps in at once, so it never glides through a wall corner
   const camTun=!player.inside&&mtnInTunnel(F.x,F.z)&&F.y<terH(F.x,F.z)-4;  // down in a railway tunnel (js/mountains.js): under its roof

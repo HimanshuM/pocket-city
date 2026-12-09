@@ -13,7 +13,7 @@ import {player} from './player.js';
 import {dayLit,dayT,night} from './daynight.js';
 import {thunder} from './audio.js';
 import {haloMat,nlU} from './nightlights.js';
-import {curInt,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {curInt,toast,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 // rain (0..1) is how hard it's raining now; it eases toward rainTarget over ~20 s. Showers come and go by themselves
 // (dry spells of 4-10 min, showers of 2-5 min), and R switches it by hand. wet (0..1) is how wet the ground is: it
 // soaks up quickly once it rains and dries slowly afterwards.
@@ -181,7 +181,7 @@ const greyOut=(c,k)=>{const l=c.r*0.3+c.g*0.59+c.b*0.11;c.lerp(_wg.setRGB(l*0.78
 let rainTime=0;
 // runs after updateSky every frame, and adjusts what it set
 // under a roof you can walk under: the airports' terminals, the stations' halls and buildings, the terminus
-function rainIndoor(x,z){return airIndoor(x,z)||mlIndoor(x,z)||gptIndoor(x,z);}
+function rainIndoor(x,z){return airIndoor(x,z)||mlIndoor(x,z)||gptIndoor(x,z)||v2Indoor(x,z);}  // (and Sunset Cay's shops: js/v2shops.js)
 const _mc=new THREE.Color(),_mw=new THREE.Color(),_mn=new THREE.Color(0.17,0.155,0.14);
 function updateWeather(dt){
   weatherT-=dt;if(weatherT<=0)setRain(rainTarget===0,R0()<0.3);

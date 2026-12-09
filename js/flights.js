@@ -306,7 +306,7 @@ function buyFlight(at,to){const ds=destsFrom(at);if(!to){if(ds.length>1){showTic
 // the menu: one row per destination with its next flight; a click, or keys 1-4, buys; Esc or E closes it
 let TK_AT=null;
 const ticketsOpen=()=>TK_AT!==null;
-function showTickets(at){TK_AT=at;$('tickets').classList.toggle('hidden',at===null);if(at===null)return;
+function showTickets(at){TK_AT=at;$('tickets').classList.toggle('hidden',at===null);if(at===null){$('tickets').querySelector('h2').textContent='Where to?';return;}  // (a shop's menu renames it: js/v2shops.js)
   if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
   $('tkNote').textContent='Flights from '+cityName(at)+'. Pick where you want to go: your ticket is for the next flight there.';
   const rows=$('tkRows');rows.innerHTML='';
