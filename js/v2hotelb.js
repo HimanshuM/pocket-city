@@ -59,7 +59,7 @@ function hotelBasement(K){const {P,boxes,lamps,seats,ppl,sol,man}=K,U=new GB(),C
     (a===2&&b===3||a===3&&b===2)&&ax==='u'&&v>HB_DOOR[0]&&v<HB_DOOR[1];
   const emit=(ax,w)=>{const sp=[w.a,w.b].filter(x=>span[x]),lo=Math.min(...sp.map(x=>span[x][0])),hi=Math.max(...sp.map(x=>span[x][1]));
     for(const [id,sg] of [[w.a,-1],[w.b,1]]){if(!span[id])continue;const o=w.b0+sg*0.1,[y0,y1]=span[id],n=ax==='u'?[sg,0,0]:[0,0,sg];  // (each face 10 cm into its own room, facing into it)
-      const at=(oo,ya,yb)=>ax==='u'?[[oo,ya,w.s],[oo,ya,w.e],[oo,yb,w.e],[oo,yb,w.s]]:[[w.s,ya,oo],[w.e,ya,oo],[w.e,yb,oo],[w.s,yb,oo]];
+      const s0=w.s-0.1,e0=w.e+0.1,at=(oo,ya,yb)=>ax==='u'?[[oo,ya,s0],[oo,ya,e0],[oo,yb,e0],[oo,yb,s0]]:[[s0,ya,oo],[e0,ya,oo],[e0,yb,oo],[s0,yb,oo]];  // (10 cm past each end, so outside corners close)
       wq(U,at(o,y0,y1),n,col[id],0.75);wq(U,at(o+sg*0.01,y0,y0+1),n,id===2?0x3a1018:0x5a6470,0.8);}  // (a darker band along the bottom)
     if(ax==='u')sol(w.b0-0.15,w.s,w.b0+0.15,w.e,hi,lo-0.2);else sol(w.s,w.b0-0.15,w.e,w.b0+0.15,hi,lo-0.2);};
   for(const idf of [id1,id2])for(const ax of ['u','v']){const C=0.5,[b0a,b0b,ca,cb]=ax==='u'?[-25,25,-23,19]:[-23,19,-25,25];  // (boundaries across ax; cells along the other way)
