@@ -7,7 +7,6 @@ import {GB} from './geometry.js';
 import {groundY} from './world.js';
 import {SEA_Y} from './coast.js';
 import {gatherBoxes,pushBoxes} from './collision.js';
-import {animPerson} from './people.js';
 import {terVN} from './terrain.js';
 import {cam,player} from './player.js';
 import {dayLit} from './daynight.js';
@@ -54,11 +53,22 @@ function swimStep(dt,inp){const p=player;
   if(headUnder){S.air=Math.max(0,S.air-dt/SW_AIR);if(S.air<0.25&&!S.low){S.low=true;toast('Running out of air: swim up!');}}
   else{S.air=Math.min(1,S.air+dt/3);if(S.air>0.6)S.low=false;}
   // back on your feet where it's shallow
-  if(g>SEA_Y-SW_DEEP+0.1&&!headUnder){p.swim=null;p.y=g;p.vy=0;p.man.g.rotation.x=0;return false;}
-  // lying face down, legs kicking, arms reaching
-  const M=p.man,fx=-Math.sin(p.h),fz=-Math.cos(p.h),tilt=headUnder?1.4:1.22;
-  animPerson(M,1.2+moved*0.6,dt);M.g.position.set(p.x-fx*0.95,p.y+1.55,p.z-fz*0.95);M.g.rotation.set(-tilt,p.h,0);
-  const a=Math.sin(S.t*(moved>0.3?3.2:1.6));M.armL.rotation.x=-2.5+a*0.8;M.armR.rotation.x=-2.5-a*0.8;M.armL.low.rotation.x=M.armR.low.rotation.x=0.25;
+  if(g>SEA_Y-SW_DEEP+0.1&&!headUnder){p.swim=null;p.y=g;p.vy=0;const M=p.man;M.g.rotation.x=0;M.armL.rotation.z=M.armR.rotation.z=0;return false;}
+  // the pose: a front crawl while you're moving (flat and face down, the arms turning over in turn: reach ahead, pull
+  // under you, swing back over the water; a quick flutter kick), treading water while you're not (upright with your
+  // head out at the surface, level under it; hands sculling, a slow kick). The model is turned about its feet, so it's
+  // placed to keep its middle where you are
+  const M=p.man,swim=moved>0.3,tw=swim?(headUnder?1.5:1.42):headUnder?1.4:0.3;if(S.tilt===undefined)S.tilt=tw;S.tilt+=(tw-S.tilt)*(1-Math.exp(-dt*4));
+  S.ph=(S.ph||0)+dt*(swim?2.8:1.4);const tl=S.tilt,fx=-Math.sin(p.h),fz=-Math.cos(p.h),cy0=p.y+(swim&&!headUnder?1.8:1.45);
+  M.g.position.set(p.x-fx*1.1*Math.sin(tl),cy0-1.1*Math.cos(tl),p.z-fz*1.1*Math.sin(tl));M.g.rotation.set(-tl,p.h,0);M.bob=0;
+  const k=Math.sin(S.ph*3.2);
+  if(swim){for(const [A,o] of [[M.armL,0],[M.armR,Math.PI]]){const a=((S.ph+o)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);A.rotation.x=Math.PI-a;A.rotation.z=0;
+      A.low.rotation.x=a>Math.PI?0.25+0.9*Math.sin(a-Math.PI):0.2;}  // (the elbow bends on the way back over)
+    M.legL.rotation.x=k*0.3;M.legR.rotation.x=-k*0.3;M.legL.low.rotation.x=-0.15-0.25*Math.max(0,k);M.legR.low.rotation.x=-0.15-0.25*Math.max(0,-k);}
+  else if(!headUnder){const q=Math.sin(S.ph*2);M.armL.rotation.x=M.armR.rotation.x=0.5+0.2*q;M.armL.rotation.z=-0.7-0.25*q;M.armR.rotation.z=0.7+0.25*q;M.armL.low.rotation.x=M.armR.low.rotation.x=0.6;
+    const e=Math.sin(S.ph*1.6);M.legL.rotation.x=0.35+e*0.3;M.legR.rotation.x=0.35-e*0.3;M.legL.low.rotation.x=-0.8-0.3*e;M.legR.low.rotation.x=-0.8+0.3*e;}  // (treading water)
+  else{const q=Math.sin(S.ph*1.5);M.armL.rotation.x=M.armR.rotation.x=0.35+0.25*q;M.armL.rotation.z=-1.25-0.15*q;M.armR.rotation.z=1.25+0.15*q;M.armL.low.rotation.x=M.armR.low.rotation.x=0.5;
+    const e=Math.sin(S.ph*1.2);M.legL.rotation.x=0.15+e*0.15;M.legR.rotation.x=0.15-e*0.15;M.legL.low.rotation.x=-0.45;M.legR.low.rotation.x=-0.45;}  // (hovering under water: hands sculling out to the sides)
   return true;}
 const swimMode=()=>{const S=player.swim,u=player.y+1.8<SEA_Y;return (u?'Diving':'Swimming')+(S.air<0.999?' · air '+Math.round(S.air*100)+'%':'')+(u?'':' · Shift to dive');};
 
