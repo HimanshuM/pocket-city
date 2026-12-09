@@ -123,7 +123,7 @@ function buildMarina(){const M=MARINA,P=new GB(),G=new GB(),r=rng(4417),zc=M.zc,
   makeBoat('jet',0xe8c23d,XE-1.5,zc-31.0,H);makeBoat('jet',0x23a39a,XE-1.5,zc+31.0,H);}
 // the sign at the walkway's start: a thing to read (js/v2things.js)
 SIGNS.marina=['Sunset Cay Marina','<h3>Sunset Cay Marina</h3><p>Speedboats, jet skis and rowing boats: help yourself, and bring them back!</p><p>E by a boat to get in. W to go, S to slow down and go astern, A and D to steer. E to get out: onto a pontoon or the shore if you\'re beside one, otherwise over the side for a swim.</p><p>The reef is round the south of the island, off the hotel\'s beach. Mind the ferries.</p>'];
-{const x=13664,z=MARINA.zc-3.4;THINGS.push({kind:'sign',id:'marina',x,z,y:Math.max(v2H(x,z),-0.6),r:2.2,h:-Math.PI/2,name:'read the sign',use:()=>readSign('marina'),draw:drawSign,title:'SUNSET CAY MARINA'});}
+{const x=13664,z=MARINA.zc-3.4;THINGS.push({kind:'sign',id:'marina',tile:Math.floor(x/80)+','+Math.floor(z/80),x,z,y:Math.max(v2H(x,z),-0.6),r:2.2,h:-Math.PI/2,name:'read the sign',use:()=>readSign('marina'),draw:drawSign,title:'SUNSET CAY MARINA'});}
 
 /* you, at the helm */
 function nearBoat(){const p=player;if(p.boat||p.car||p.heli||p.inside||p.bus||p.train||p.taxi||p.ship||p.plane||p.deck||p.board||p.sit||p.fall)return null;

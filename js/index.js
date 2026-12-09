@@ -87,6 +87,7 @@ export * from './v2castle.js';
 export * from './v2sea.js';
 export * from './v2things.js';
 export * from './v2boats.js';
+export * from './v2beach.js';
 export * from './ferry.js';
 export * from './main.js';
 import './globals.js';

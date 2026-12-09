@@ -21,7 +21,7 @@ import {TF} from './v2folk.js';
 import {HOTEL,htW,yf} from './v2hotel.js';
 import {CA_THINGS} from './v2castle.js';
 import {SEA_FINDS,SEA_FOUND} from './v2sea.js';
-import {JETTIES,ferryNext} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {BEACH,JETTIES,ferryNext} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Plan foundation 8 (docs/world-v2-plan.md): one list of things you can use, each with an E prompt and a panel on
 // the tickets card (TK_AT 'panel': the game pauses, E or Esc closes it, number keys pick a row; the card's #tkBody
 // holds a page: a newspaper, a computer's screen, a sign's text, someone talking).
@@ -161,12 +161,15 @@ function placePeople(){const p=player,out=[];
   if(HOTEL.built&&Math.hypot(HOTEL.x-p.x,HOTEL.z-p.z)<60)for(const q of HOTEL.ppl){const [x,z]=htW(q.u,q.v),y=q.pose==='sit'?q.y-0.45:q.y,g=Math.abs(y-yf(0))<0.3;
     const low=y<yf(0)-1;  // (under the lobby: the cinema's desk and its audience, js/v2hotelb.js)
     out.push({x,z,y,where:'hotel',role:low?(q.uni?'cinema':'viewer'):!q.uni?'guest':g?(q.v>3?'reception':'bar'):'roofbar'});}
+  // the beach's still people (js/v2beach.js): the bar's staff, the lifeguard, everyone lying, sitting or at the bar
+  if(BEACH.on)for(const q of BEACH.ppl){if(!q.vis||!q.placed||!q.beach.near)continue;const g=q.man.g.position;if(Math.abs(g.x-p.x)>25||Math.abs(g.z-p.z)>25)continue;
+    out.push({x:q.kind==='sun'?g.x+Math.sin(q.h)*(q.back?0.85:-0.85):g.x,z:q.kind==='sun'?g.z+Math.cos(q.h)*(q.back?0.85:-0.85):g.z,y:q.y,where:'beach',q,role:q.kind==='staff'?'beachbar':q.kind==='guard'?'lifeguard':'beachgoer'});}
   return out;}
 function staffNear(){const p=player;if(p.car||p.swim||p.sit||p.bus||p.ship||p.taxi)return null;let best=null,bd=1e9;
-  for(const o of placePeople()){const d=Math.hypot(o.x-p.x,o.z-p.z),reach=o.role==='guest'||o.role==='customer'||o.role==='viewer'?1.6:2.7;if(d<reach&&Math.abs(o.y-p.y)<1.2&&d<bd){bd=d;best=o;}}return best;}
-const ROLE_AT={cinema:'at the cinema\'s desk',viewer:'',reception:'at reception',bar:'at the bar',roofbar:'at the rooftop bar',staff:'',customer:'',guest:''};
+  for(const o of placePeople()){const d=Math.hypot(o.x-p.x,o.z-p.z),reach=o.role==='guest'||o.role==='customer'||o.role==='viewer'||o.role==='beachgoer'?1.6:o.role==='lifeguard'?3.2:2.7;if(d<reach&&Math.abs(o.y-p.y)<1.2&&d<bd){bd=d;best=o;}}return best;}
+const ROLE_AT={beachbar:'at the beach bar',lifeguard:'the lifeguard',beachgoer:'',cinema:'at the cinema\'s desk',viewer:'',reception:'at reception',bar:'at the bar',roofbar:'at the rooftop bar',staff:'',customer:'',guest:''};
 function staffHint(tp){const o=staffNear();if(!o)return null;return tp+' to talk to '+nameAt(o.x,o.z)+(ROLE_AT[o.role]?' '+ROLE_AT[o.role]:'');}
-function staffTalk(o){if(o.role==='staff')return shopTalk(o.B);if(o.role==='customer')return customerTalk(o);if(o.role==='reception')return receptionTalk(o);if(o.role==='guest')return guestTalk(o);if(o.role==='cinema')return cinemaTalk(o);if(o.role==='viewer')return viewerTalk(o);return barTalk(o);}
+function staffTalk(o){if(o.role==='staff')return shopTalk(o.B);if(o.role==='customer')return customerTalk(o);if(o.role==='reception')return receptionTalk(o);if(o.role==='guest')return guestTalk(o);if(o.role==='cinema')return cinemaTalk(o);if(o.role==='lifeguard')return lifeguardTalk(o);if(o.role==='beachgoer')return beachTalk(o);if(o.role==='viewer')return viewerTalk(o);return barTalk(o);}
 const byeRow=nm=>['Bye!','',()=>panel(nm,'','<div class="say">'+pick(['See you!','Bye now!','Take care!','Come back soon!'],R0)+'</div>',[['Walk on','',close]])];
 // a shop's staff (also E at its counter): buy from the menu, a recommendation you can buy there and then, how business is, tips
 function shopTalk(B,said){const st=B.ppl.find(q=>q[5]),[sx,sz]=st?shopW(B,st[0],st[1]):[B.x,B.z],nm=nameAt(sx,sz)+' · '+shopTitle(B),def=SHOP_DEF[B.shop[0]];
@@ -192,9 +195,9 @@ function receptionTalk(o,said){const nm=nameAt(o.x,o.z)+' · Reception',room=300
     [['A room for the night, please','',book],['What is there to do here?','',()=>receptionTalk(o,'There\'s the pool on the terrace, the bar just there, and the roof terrace with a pool and a bar of its own. And the reef\'s just off our beach!')],
       ['Where\'s the lift?','',()=>receptionTalk(o,'The glass one, on the sea side behind you. Press E at its doors on any floor.')],byeRow(nm)]);}
 // a bar: a drinks menu, a chat
-function barTalk(o,said){const nm=nameAt(o.x,o.z)+(o.role==='roofbar'?' · Rooftop bar':' · Lobby bar');
+function barTalk(o,said){const nm=nameAt(o.x,o.z)+(o.role==='roofbar'?' · Rooftop bar':o.role==='beachbar'?' · Beach bar':' · Lobby bar'),menu=o.role==='beachbar'?BEACH_DRINKS:HOTEL_DRINKS;
   panel(nm,'You have '+money(WALLET.cash)+'.','<div class="say">'+(said||pick(['What can I get you?','Hi! What are you having?','Evening! Or is it afternoon? What can I get you?'],R0))+'</div>',
-    [...HOTEL_DRINKS.map(d=>[d[0],money(d[1]),()=>{if(shopBuy(d))barTalk(o,pick(['Coming right up!','There you go. Cheers!','Enjoy!'],R0));}]),
+    [...menu.map(d=>[d[0],money(d[1]),()=>{if(shopBuy(d))barTalk(o,pick(['Coming right up!','There you go. Cheers!','Enjoy!'],R0));}]),
       ['How long have you worked here?','',()=>barTalk(o,pick(['Six summers! I came for one and never left.','Since the hotel opened. I\'ve seen the lift break down twice.','Two years. Best view of any bar on the island.'],R0))],byeRow(nm)]);}
 // the hotel's cinema: tickets are free for guests and visitors alike; snacks to buy; the film
 const CINEMA_SNACKS=[['Popcorn',4,'A tub of warm salted popcorn.'],['Lemonade',3,'A cold lemonade with a straw.'],['Choc ice',2.5,'A choc ice, already melting.']];
@@ -204,6 +207,17 @@ function cinemaTalk(o,said){const nm=nameAt(o.x,o.z)+' · Cinema';
       ['What\'s the film about?','',()=>cinemaTalk(o,pick(['A pearl diver, a storm and a lost ship. No spoilers!','Sunsets, the sea, a ship. It\'s very relaxing. Some people fall asleep.','It\'s about this island, long ago. Some say it\'s more true than it looks.'],R0))],byeRow(nm)]);}
 function viewerTalk(o){const nm=nameAt(o.x,o.z);
   panel(nm,'','<div class="say">'+pick(['Shh! It\'s just getting good.','Shhh!','(whispering) I\'ve seen it three times. Watch the ship.','Could you sit down? I can\'t see.'],R0)+'</div>',[['Sorry!','',close]]);}
+// the beach: the bar's menu, the lifeguard, people lying in the sun
+const BEACH_DRINKS=[['Ice cream',3,'A double scoop of mango ice cream, dripping already.'],['Fresh coconut',4,'A coconut with a straw in it.'],['Lemonade',2.5,'An ice-cold lemonade.'],['Island ale',5,'A bottle of the island ale, cold from the cooler.']];
+function lifeguardTalk(o,said){const nm=nameAt(o.x,o.z)+' · Lifeguard',w=weatherNow();
+  panel(nm,'','<div class="say">'+(said||(w==='storm'?'Everyone out of the water! Not with lightning about.':w==='rain'?'Quiet today. Nobody wants a swim in the rain.':pick(['All calm out there. Swim between the flags, please!','Hello! Nice day for it. Watch out for the jet skis.','Hi! Keep an eye on the little ones near the water.'],R0)))+'</div>',
+    [['Where\'s good for a swim?','',()=>lifeguardTalk(o,pick(['The reef off Cove Beach, below the hotel. Fish everywhere, and an old wreck further out.','Right here, it\'s shallow a long way out. For the reef, go round to the hotel\'s beach.'],R0))],
+     ['Any tips for diving?','',()=>lifeguardTalk(o,pick(['Shift to dive, Space to come up. And watch your air, it goes faster than you think.','Divers say there are pearls in some of the oysters on the reef. Never found one myself!'],R0))],
+     ['Can I take a boat out?','',()=>lifeguardTalk(o,'The marina by the ferry jetty lends them out. Speedboats, jet skis, rowing boats. Mind the swimmers!')],byeRow(nm)]);}
+function beachTalk(o,said){const nm=nameAt(o.x,o.z),k=o.q.kind;
+  const hello=said||pick(k==='sun'?['Mmm? Oh, hello. Just catching some sun.','Shh, I\'m nearly asleep. Hi!','Is it lunchtime yet? I\'ve lost track.']:k==='kid'?['Look at my castle! It\'s got four towers.','Do you want to help? We need more sand.','The sea keeps eating the moat!']:
+    k==='cust'?['Best ice cream on the island, this.','Cheers! Lovely spot, isn\'t it?','I could sit here all day. I might!']:['Hello! Isn\'t the water lovely?','We come every year. Never gets old.','Hi! Have you been out on the boats?'],R0);
+  panel(nm,'','<div class="say">'+hello+'</div>',[['Anything to do round here?','',()=>beachTalk(o,pick(tipList(shopNames()),R0))],byeRow(nm)]);}
 // a night in the hotel: the screen fades, you wake at 07:00 (or after three hours by day)
 function hotelSleep(room){if(fading)return;setFading(true);fadeEl.classList.add('on');
   setTimeout(()=>{const h=dayT*24;setDayT(h>=19||h<6?7/24:(dayT+3/24)%1);
@@ -233,4 +247,4 @@ function thingNear(){const p=player;if(p.car||p.swim||p.inside||p.sit||p.bus||p.
 function thingHint(tp){const t=thingNear();if(t)return tp+' to '+t.name;const q=talkNear();if(q)return tp+' to talk';return staffHint(tp);}
 function thingUse(){const t=thingNear();if(t){t.use();return true;}const q=talkNear();if(q){talk(q);return true;}const o=staffNear();if(o){staffTalk(o);return true;}return false;}
 export {tap,panel,close,nextFerry,ferryTimes,pearls,pearlN,partOfDay,weatherWords,shopNames,gazette,readPaper,computer,SIGNS,
-  readSign,gy,THINGS,tipList,nameAt,HOTEL_DRINKS,placePeople,staffNear,ROLE_AT,staffHint,staffTalk,byeRow,shopTalk,customerTalk,guestTalk,receptionTalk,barTalk,CINEMA_SNACKS,cinemaTalk,viewerTalk,hotelSleep,drawPaperBox,drawSign,thingsDraw,NAMES,TALK,talkNear,talk,showPhone,updateThings,thingNear,thingHint,thingUse};
+  readSign,gy,THINGS,tipList,nameAt,HOTEL_DRINKS,placePeople,staffNear,ROLE_AT,staffHint,staffTalk,byeRow,shopTalk,customerTalk,guestTalk,receptionTalk,barTalk,BEACH_DRINKS,lifeguardTalk,beachTalk,CINEMA_SNACKS,cinemaTalk,viewerTalk,hotelSleep,drawPaperBox,drawSign,thingsDraw,NAMES,TALK,talkNear,talk,showPhone,updateThings,thingNear,thingHint,thingUse};
