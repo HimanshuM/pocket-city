@@ -118,7 +118,7 @@ function hotelBuild(){
     for(const s of [-1,1])sol(s*2-0.15,ST.va,s*2+0.15,D2,y+3,y-0.1);
     const pu=8,pv=-3,pw=10,pd=6;P.box(pu,y,pv,pw+0.6,0.6,pd+0.6,0xf4f1ea);P.box(pu,y+0.5,pv,pw,0.06,pd,0x3fb6c8);sol(pu-pw/2-0.3,pv-pd/2-0.3,pu+pw/2+0.3,pv+pd/2+0.3,y+0.6,y-0.1);
     for(let i=0;i<4;i++){const u=-14+i*3.2,v=-6;P.box(u,y,v,0.8,0.35,1.9,0xf4f1ea);P.box(u,y+0.35,v-0.75,0.8,0.4,0.4,HACC);sol(u-0.4,v-0.95,u+0.4,v+0.95,y+0.4,y-0.1);
-      if(i<2)man(u,v+0.2,y+0.35,0,-1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,HT_TOP);}
+      if(i<2)man(u,v+0.2,y+0.35,0,1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,HT_TOP);}
     P.box(-12,y,4.5,5,1.1,0.8,HWOOD);P.box(-12,y+1.1,4.5,5.2,0.06,1,0xf4f1ea);sol(-14.5,4.1,-9.5,4.9,y+1.15,y-0.1);man(-12,5.5,y,0,-1,'stand',HACC);
     for(const s of [-1,1]){P.cyl(-16+s*0.2,y,1,0.05,2.4,HDARK,6);P.cyl(-16,y+2.4,1,1.6,0.08,HACC,10,0.2);}
     for(const s of [-1,1])P.box(0,y+1.1,s*(D2-0.12),10.8,1.1,0.1,0x2b2d33);  // (the name's backing boards, so from the roof it isn't backwards)
@@ -174,13 +174,13 @@ function hotelBuild(){
       g.box(u1-0.4,y,-4.6,0.6,0.75,1.4,HWOOD);g.box(u1-0.9,y+0.42,-4.6,0.45,0.06,0.45,HDARK);
       g.box(uc+0.8,y,-D2+1.2,0.8,0.42,0.8,0x6b7f9a);g.box(uc+0.8,y+0.42,-D2+1.55,0.8,0.45,0.12,0x6b7f9a);
       if(k===3){sol(u0,-D2,u0+0.06,-cw,y+HT_H,y-0.1);sol(u1-0.06,-D2,u1,-cw,y+HT_H,y-0.1);sol(uc+0.05,-cw-2.5,uc+1.95,-cw-0.1,y+HT_H,y-0.1);
-        sol(u0+0.1,-7.2,u0+2.1,-5.4,y+0.6,y-0.1);sol(u1-0.7,-5.3,u1-0.1,-3.9,y+0.8,y-0.1);seatAt(u0+1.1,-5.6,y+0.6,1,0,f);seatAt(uc+0.8,-D2+1.2,y+0.44,0,1,f);}
+        sol(u0+0.1,-7.2,u0+2.1,-5.4,y+0.6,y-0.1);sol(u1-0.7,-5.3,u1-0.1,-3.9,y+0.8,y-0.1);seatAt(u0+1.1,-5.75,y+0.6,0,1,f);seatAt(uc+0.8,-D2+1.2,y+0.44,0,-1,f);}
       if(f%2&&k===6)man(u0+1.1,-5.7,y+0.6,0,1,'sit');}}
   // the pool terrace
   {const y=yf(0),tv=-D2-HT_TER/2;
     const pu=10,pv=tv-1.5,pw=12,pd=6;P.box(pu,y-0.3,pv,pw+0.8,0.75,pd+0.8,0xf4f1ea);P.box(pu,y+0.39,pv,pw,0.03,pd,0x3fb6c8);sol(pu-pw/2-0.4,pv-pd/2-0.4,pu+pw/2+0.4,pv+pd/2+0.4,y+0.45,y-0.1);
     for(let i=0;i<5;i++){const u=-15+i*3.4,v=tv-1;P.box(u,y,v,0.8,0.35,1.9,0xf4f1ea);P.box(u,y+0.35,v-0.75,0.8,0.4,0.4,HACC);sol(u-0.4,v-0.95,u+0.4,v+0.95,y+0.4,y-0.1);
-      if(i%2)man(u,v+0.2,y+0.35,0,-1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,0);if(i%2===0){P.cyl(u+1.3,y,v,0.05,2.4,HDARK,6);P.cyl(u+1.3,y+2.4,v,1.5,0.08,i%4?0xf4f1ea:HACC,10,0.15);}}
+      if(i%2)man(u,v+0.2,y+0.35,0,1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,0);if(i%2===0){P.cyl(u+1.3,y,v,0.05,2.4,HDARK,6);P.cyl(u+1.3,y+2.4,v,1.5,0.08,i%4?0xf4f1ea:HACC,10,0.15);}}
     for(const s of [-1,1]){P.box(s*(W2+5.8),y,tv,0.2,1,HT_TER,0xf4f1ea);sol(s*(W2+5.8)-0.1,-D2-HT_TER,s*(W2+5.8)+0.1,-D2,y+1,y-0.1);}
     P.box(0,y,-D2-HT_TER+0.1,HT_W+11.8,1,0.2,0xf4f1ea);sol(-W2-6,-D2-HT_TER,W2+6,-D2-HT_TER+0.2,y+1,y-0.1);
     for(const u of [-18,0,18])lamp(u,y+3,tv,10,0.35,0);}
