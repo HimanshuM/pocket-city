@@ -21,7 +21,7 @@ import {F_CORAL} from './index.js';  // (files loaded later: index.js runs every
 // lamps near the jetty. You can drive them; traffic comes next (docs/world-v2-plan.md, step 3).
 const RD_HW=3.6,RD_FLAT=6,RD_GRADE=0.08,RD_STEP=2,RD_LOOP=140;  // half width, level verge, steepest grade, sample spacing, coast road inland
 const RB_RO=20,RB_RI=11.5,RD_JT=6.5,RD_RT=11;  // the roundabout's outer and island radius; how far back from a junction's middle its roads stop; a turning circle's radius
-const RD_Y=0.08;  // the asphalt above the levelled ground
+const RD_Y=0.12;  // the asphalt above the levelled ground (a margin: the ground's 5 m grid can rise a centimetre or two near a junction)
 const RD_ASPH=0x4a4d52,RD_LINE=0xeeeeea;
 // a smooth line through points (Catmull-Rom; closed: a loop), resampled every RD_STEP m
 function rdSpline(cp,closed){
@@ -72,9 +72,10 @@ for(const E of RD_EDGES){const P=E.pts,n=P.length;let y=P.map(([x,z])=>Math.max(
   for(let i=0;i<n;i++)y[i]=i<=ia?E.a.y:i>=ib?E.b.y:clamp(y[i],Math.max(lo(i),y[i-1]-g),Math.min(hi(i),y[i-1]+g));
   E.y=y;
   E.nrm=P.map((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;return [-dz/l,dx/l];});}  // (the right of the way it runs)
-// level pads (the car hire lot and its driveway): x0, z0, x1, z1, their height from the road beside them; one with a name
+// pads beside a road (the car hire lot and its driveway): x0, z0, x1, z1; each point is as high as the road nearest it
+// (padY: its own road's, `road`), so a pad slopes with the road beside it and the ground meets both at the same height; one with a name
 // gets bays, a kiosk with the name in lights and cars to hire
-const RD_PADS=[{x0:13700,z0:-1740,x1:13748,z1:-1712,name:'CAY CAR HIRE'},{x0:13717,z0:-1713,x1:13727,z1:-1703}];  // (the lot, and its driveway to the road)  // (their heights: after the index, below)
+const RD_PADS=[{x0:13700,z0:-1740,x1:13748,z1:-1712,road:'Jetty Road',name:'CAY CAR HIRE'},{x0:13717,z0:-1713,x1:13727,z1:-1703,road:'Jetty Road'}];  // (the lot, and its driveway to the road)
 
 /* finding the nearest road: a grid of 32 m cells, each listing the pieces of road whose levelling can reach it */
 const RD_CELL=32,RD_REACH=RD_HW+RD_FLAT+40,RD_GRID=new Map();
@@ -88,10 +89,14 @@ function rdNearRaw(x,z){
   if(L)for(const [E,i] of L){const [ax,az]=E.pts[i],[bx,bz]=E.pts[i+1],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1),d=Math.hypot(ax+dx*t-x,az+dz*t-z);
     if(d<bd){bd=d;best={d,y:E.y[i]+(E.y[i+1]-E.y[i])*t,E,i,t,s:(i+t)*RD_STEP};}}
   for(const N of Object.values(RD_NODES)){const r=N.kind==='rb'?RB_RO-RD_HW:N.kind==='turn'?RD_RT-RD_HW:N.kind==='x'?RD_JT-RD_HW:0,d=Math.max(0,Math.hypot(x-N.x,z-N.z)-r);if(d<bd){bd=d;best={d,y:N.y,N};}}
-  for(const D of RD_PADS)if(D.y!==undefined){const d=Math.hypot(Math.max(D.x0-x,0,x-D.x1),Math.max(D.z0-z,0,z-D.z1));if(d<bd){bd=d;best={d,y:D.y,D};}}
+  for(const D of RD_PADS){const d=Math.hypot(Math.max(D.x0-x,0,x-D.x1),Math.max(D.z0-z,0,z-D.z1));if(d<bd){bd=d;best={d,y:padY(D,x,z),D};}}
   return best;}
 rdIndex();
-for(const D of RD_PADS){const r=rdNearRaw((D.x0+D.x1)/2,D.z1+4);D.y=r?r.y:0.6;}
+// the height of the middle of the road nearest (x, z) (roads only), and of a pad at (x, z): the road nearest the point of it there
+function rdEdgeY(x,z,name){let bd=1e9,y=0.6;const L=RD_GRID.get(Math.floor(x/RD_CELL)+','+Math.floor(z/RD_CELL));
+  if(L)for(const [E,i] of L){if(name&&E.name!==name)continue;const [ax,az]=E.pts[i],[bx,bz]=E.pts[i+1],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1),d=Math.hypot(ax+dx*t-x,az+dz*t-z);
+    if(d<bd){bd=d;y=E.y[i]+(E.y[i+1]-E.y[i])*t;}}return y;}
+const padY=(D,x,z)=>rdEdgeY(clamp(x,D.x0,D.x1),clamp(z,D.z0,D.z1),D.road);
 const rdNear=(x,z)=>{[x,z]=v2Wrap(x,z);return rdNearRaw(x,z);};
 // the ground levelled to the roads: flat RD_FLAT beyond the road's edge, then a bank back to the natural ground h
 function v2Flatten(x,z,h){const r=rdNear(x,z);if(!r)return h;const f=RD_HW+RD_FLAT;if(r.d<=f)return r.y;const w=Math.max(4,Math.abs(h-r.y)*2.2);
@@ -146,9 +151,14 @@ function rdDraw(k,cx,cz){
       const hx=x-nx*side*1.6,hz=z-nz*side*1.6;k.hlamps.push(hx,y+5.8,hz,16,0.5);k.glows.push(hx,y+5.8,hz,1.6,1,0.93,0.75);k.boxes.push([x-0.2,z-0.2,x+0.2,z+0.2,y+6.2,y-1]);}}
   // pads: the car hire lot (asphalt, bay lines, a kiosk with a lit sign, cars you can drive away)
   for(const D of RD_PADS){if(Math.floor((D.x0+D.x1)/2/CH)+','+Math.floor((D.z0+D.z1)/2/CH)!==key)continue;
-    const [a0,,b0]=v(D.x0,0,D.z0),[a1,,b1]=v(D.x1,0,D.z1),y=D.y+RD_Y;P.box((a0+a1)/2,D.y-0.3,(b0+b1)/2,a1-a0,0.3+RD_Y,b1-b0,RD_ASPH);if(!D.name)continue;
-    for(let x=a0+4;x<=a1-4+0.01;x+=3.2)P.box(x,y,b0+3.5,0.12,0.012,6,RD_LINE);
-    P.box(a1-3,y,b0+1.5,4,2.6,2.6,0xf4f4f0);P.box(a1-3,y+2.6,b0+1.5,4.6,0.2,3.2,F_CORAL);solidUp(k,a1-3,b0+1.5,2,1.3,y+2.8,y-0.5);
+    // its surface in 2 m cells following padY, bay lines on it
+    const Y=(x,z)=>padY(D,x,z)+RD_Y,nx=Math.ceil((D.x1-D.x0)/2),nz=Math.ceil((D.z1-D.z0)/2);
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const x0=D.x0+(D.x1-D.x0)*i/nx,x1=D.x0+(D.x1-D.x0)*(i+1)/nx,z0=D.z0+(D.z1-D.z0)*j/nz,z1=D.z0+(D.z1-D.z0)*(j+1)/nz;
+      fq([v(x0,Y(x0,z0),z0),v(x1,Y(x1,z0),z0),v(x1,Y(x1,z1),z1),v(x0,Y(x0,z1),z1)],RD_ASPH);}
+    if(!D.name)continue;
+    const [a0,,b0]=v(D.x0,0,D.z0),[a1]=v(D.x1,0,D.z0),y=Y(D.x1-3,D.z0+1.5);
+    for(let x=D.x0+4;x<=D.x1-4+0.01;x+=3.2)fq([v(x-0.06,Y(x,D.z0+0.5)+0.012,D.z0+0.5),v(x+0.06,Y(x,D.z0+0.5)+0.012,D.z0+0.5),v(x+0.06,Y(x,D.z0+6.5)+0.012,D.z0+6.5),v(x-0.06,Y(x,D.z0+6.5)+0.012,D.z0+6.5)],RD_LINE);
+    P.box(a1-3,y-0.4,b0+1.5,4,3.0,2.6,0xf4f4f0);P.box(a1-3,y+2.6,b0+1.5,4.6,0.2,3.2,F_CORAL);solidUp(k,a1-3,b0+1.5,2,1.3,y+2.8,y-0.5);
     signText(G,D.name,a1-3,y+2.85,b0+2.85,0.07,0xfff1cc,'+z');k.hlamps.push(D.x1-3,y+2.4,D.z0+4,9,0.4);
     const r=rng(hash2(cx,cz)+11);for(let i=0;i<4;i++){const x=D.x0+4+1.6+3.2*i*2,z=D.z0+3.5;  // (every other bay)
       const c=makeCar(pick(CAR_COLS,r),pickCarType(r));placeCar(c,x,z,0);k.cars.push(c);}}}
@@ -162,7 +172,7 @@ function rdOnMap(g,ox,oz){const s=BM.s*BM.dpr;g.strokeStyle='rgba(255,255,255,.9
     const [x,z]=E.pts[E.pts.length-1];g.lineTo(bmX(x+ox),bmZ(z+oz));g.stroke();}}
 export {RD_HW,RD_FLAT,RD_GRADE,RD_STEP,RD_LOOP,RB_RO,RB_RI,RD_Y,RD_ASPH,RD_LINE,rdSpline,RD_RING,ringAt,RD_NODES,
   RD_EDGES,RD_PADS,RD_CELL,RD_REACH,RD_GRID,rdIndex,rdNearRaw,rdNear,v2Flatten,rdSurf,rdClear,RD_TILES,rdDraw,rdOnMini,
-  rdOnMap,RD_JT,RD_RING_CP,rdCheck,RD_RT,rdClass};
+  rdOnMap,RD_JT,RD_RING_CP,rdCheck,RD_RT,rdClass,rdEdgeY,padY};
 // the console's check after changing the roads: each road's tightest bend (radius, m, and where), steepest grade (%)
 // and how near it comes to the sea (m)
 function rdCheck(){return RD_EDGES.map(E=>{const P=E.pts;let mn=1e9,at=null,g=0,sea=1e9;
