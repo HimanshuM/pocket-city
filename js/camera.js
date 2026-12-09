@@ -12,10 +12,11 @@ import {busCamera} from './bus.js';
 import {terH} from './terrain.js';
 import {MR_TH,mtnInTunnel} from './mountains.js';
 import {cam,player} from './player.js';
-import {castleUnder,heliCamera,hotelUnder,intCeil,planeCamera,tunIn,twUnder,v2Ceil,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {boatCamera,castleUnder,heliCamera,hotelUnder,intCeil,planeCamera,tunIn,twUnder,v2Ceil,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 const camDir=new THREE.Vector3(),_camTgt=new THREE.Vector3();
 function look(mx,my){cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4,1.25);cam.lastLook=performance.now();}
 function updateCamera(dt,F,now){
+  if(player.boat){boatCamera(dt,now);return;}  // at the helm of a boat (js/v2boats.js)
   if(player.heli){heliCamera(dt,now);return;}  // flying a helicopter (js/helicopter.js)
   if(player.ship){shipCamera(dt);return;}
   if(player.plane){planeCamera(dt);return;}  // on a flight (js/flights.js)  // aboard a cruise ship (js/cruise.js)

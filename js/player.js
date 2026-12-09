@@ -20,11 +20,11 @@ import {boardBus,boardableBus,busExit,takeBus} from './bus.js';
 import {boardTaxi,boardableTaxi,taxiExit} from './taxi.js';
 import {interBoardNo,nearDepotCounter,showBusTickets} from './intercity.js';
 import {terH} from './terrain.js';
-import {BAIL_V,airFolkPush,bailOut,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boardPlane,boardablePlane,buyFlight,
-  canBoard,carDentWall,carThud,castleFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,
-  heliEnter,heliExit,intBlocked,intBoxes,intFloor,liftDown,liftUp,liftUse,nearBed,nearCheckIn,nearCounter,nearDoor,
-  nearExit,nearHeli,nearLift,nearSeat,noFlight,npcBusy,planeExit,playing,seaUse,shopTalk,sitDown,sleep,standUp,
-  swimStep,thingUse,toast,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {BAIL_V,airFolkPush,bailOut,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boardPlane,boardablePlane,boatEnter,
+  boatExit,buyFlight,canBoard,carDentWall,carThud,castleFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,
+  exitInterior,fading,heliEnter,heliExit,intBlocked,intBoxes,intFloor,liftDown,liftUp,liftUse,nearBed,nearBoat,
+  nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,noFlight,npcBusy,planeExit,playing,seaUse,
+  shopTalk,sitDown,sleep,standUp,swimStep,thingUse,toast,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14)};
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
@@ -110,6 +110,8 @@ function drive(dt,inp){
 function interact(){
   if(!playing()||fading)return;const p=player;
   if(p.fall||p.board)return;
+  if(p.boat){boatExit();return;}  // at the helm of a boat (js/v2boats.js)
+  {const B=nearBoat();if(B){boatEnter(B);return;}}
   if(p.heli){heliExit();return;}  // flying a helicopter (js/helicopter.js)
   {const H=nearHeli();if(H){heliEnter(H);return;}}  // (down on the ground after falling off a bike: js/bikefall.js; getting in or out: js/carboard.js)
   if(p.sit){standUp();return;}  // sitting on a bench (js/seats.js)

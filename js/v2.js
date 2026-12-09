@@ -13,9 +13,9 @@ import {MAP_COLS} from './hud.js';
 import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
 import {RD_FLAT,castleClear,castleDown,castleFloor,castleHole,castleLevel,castleOnMap,castleOnMini,evenLight,hbDown,
-  hotelClear,hotelFloor,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,seaDraw,
-  seaShells,thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twFloor,twOnMap,twOnMini,
-  twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
+  hotelClear,hotelFloor,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,marinaOnMap,marinaOnMini,rdClear,rdDraw,rdOnMap,
+  rdOnMini,rdSurf,seaDraw,seaShells,thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,
+  twFloor,twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -129,10 +129,10 @@ function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   return g;}
 // the big map: the island's outline, filled as land
 function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;g.beginPath();V2_SEG.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();
-  rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
+  rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
   bmLabel(g,V2_ISLAND.name,bmX(14800+ox),bmZ(-2000+oz),16,'800','rgba(20,23,31,.6)');}
 // the minimap: the island's land over its tiles' sea
-function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();rdOnMini(mg);tunOnMini(mg);twOnMini(mg);hotelOnMini(mg);castleOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
+function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();rdOnMini(mg);tunOnMini(mg);twOnMini(mg);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
 // where the game starts while World v2 is being built (js/main.js): on foot at the car hire lot by Sunset Cay's
 // jetty, your car in a free bay beside you (the lot's own hire cars take every other bay from its west end)
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};

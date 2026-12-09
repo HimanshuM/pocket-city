@@ -174,7 +174,7 @@ function buildJetty(J){
   box(R1,JT.L1,-DW,DW,FY-0.3,0.3,WOOD);flat(R1,JT.L1,-DW,DW,FY);railU(R1,JT.L1,-DW,FY);railU(R1,JT.L1,DW,FY);
   for(let a=R1+4;a<JT.L1;a+=10)for(const v of [-1.7,1.7]){const [x,z]=W(a,v);P.cyl(x,SEA_Y-4,z,0.22,FY-0.3-(SEA_Y-4),0x5c4a38,8);}
   // the pontoon: floats, a deck, a rail all round (open to the jetty and at the ferry's gate), mooring bollards
-  box(JT.P0,JT.P1,-PW,PW,SEA_Y-0.6,FY-0.3-(SEA_Y-0.6),0x6e7378);box(JT.P0,JT.P1,-PW,PW,FY-0.3,0.3,0xa58a63);flat(JT.P0,JT.P1,-PW,PW,FY);
+  box(JT.P0,JT.P1,-PW,PW,SEA_Y-0.6,FY-0.3-(SEA_Y-0.6),0x6e7378);sol(JT.P0,JT.P1,-PW,PW,SEA_Y+0.3,SEA_Y-1.5);  // (its floats: solid for boats and swimmers, below your feet on the deck: js/v2boats.js)box(JT.P0,JT.P1,-PW,PW,FY-0.3,0.3,0xa58a63);flat(JT.P0,JT.P1,-PW,PW,FY);
   const nv=-d*PW,sv=d*PW;  // (the north edge, where the ferry lies, and the south)
   railU(JT.P0,JT.P1,sv,FY);railU(JT.P0,FBERTH_U-2.2,nv,FY);railU(FBERTH_U+2.2,JT.P1,nv,FY);railV(JT.P1,-PW,PW,FY);railV(JT.P0,-PW,-DW,FY);railV(JT.P0,DW,PW,FY);
   for(const a of [JT.P0+4,FBERTH_U-8,FBERTH_U+8,JT.P1-4]){const [x,z]=W(a,nv*0.92);P.cyl(x,FY,z,0.2,0.5,0x2e3136,8);}
