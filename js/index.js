@@ -78,6 +78,7 @@ export * from './v2roads.js';
 export * from './v2tunnel.js';
 export * from './v2town.js';
 export * from './v2shops.js';
+export * from './v2upstairs.js';
 export * from './v2traffic.js';
 export * from './v2folk.js';
 export * from './v2hotel.js';

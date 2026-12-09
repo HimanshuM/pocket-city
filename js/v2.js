@@ -66,7 +66,14 @@ function v2Hn0(x,z){const d=v2Dist(x,z);
 const V2_RIDGE={x:15255,z:-2090,a:130,b:390,h:56};
 function v2Ridge(x,z){const R=V2_RIDGE,u=(x-R.x)/R.a,w=(z-R.z)/R.b,r2=u*u+w*w;if(r2>=1)return 0;const t=1-r2;
   return R.h*t*t*(0.88+0.24*terVN(x/45+7.7,z/45+2.2));}
-const v2Hn=(x,z)=>v2Hn0(x,z)+v2Ridge(x,z);
+// the sea cliff on the north coast (V2_CLIFF: round a point on the coast, fading out between R and R2): a strip of shingle
+// at its foot, a steep rock face from 7 to 14 m inland up to a plateau H high, which fades back into the downs from
+// 70 to 120 m inland (so the coast road, ~140 m in, isn't touched). The castle's ruins stand on it (js/v2castle.js)
+const V2_CLIFF={x:14900,z:-2990,R:170,R2:300,H:24};
+function v2Cliff(x,z,h){const C=V2_CLIFF,w=1-clamp((Math.hypot(x-C.x,z-C.z)-C.R)/(C.R2-C.R),0,1);if(w<=0)return h;const d=v2Dist(x,z);if(d<0)return h;
+  const b7=SEA_Y+(0.6-SEA_Y)*(7/40)**0.8,t=clamp((d-7)/7,0,1),face=b7+(C.H-b7)*t*t*(3-2*t),top=C.H+1.4*terVN(x/35+1.7,z/35+4.4);
+  const c=d<7?h:d<14?face:d<70?top:top+(h-top)*clamp((d-70)/50,0,1);return h+(Math.max(c,d<7?-9:c)-h)*w;}
+const v2Hn=(x,z)=>v2Cliff(x,z,v2Hn0(x,z)+v2Ridge(x,z));
 function v2Color(h,d,ny){
   if(d<0||h<SEA_Y+0.15)return [0.74,0.7,0.56];  // wet sand under the water
   const sand=[0.86,0.79,0.6],grass=[0.5,0.7,0.37],t=clamp((d-30)/18,0,1),dry=clamp((1-ny)*5,0,0.35);
@@ -114,7 +121,7 @@ function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   {const t=tunAt(x,z,y);if(t!==null)g=t;}  // (in the tunnel, or on the apron at a mouth: js/v2tunnel.js)
   {const rs=rdSurf(x,z);if(rs!==null&&rs>g)g=rs;}  // (on the asphalt: js/v2roads.js)
   {const pv=twPave(x,z);if(pv!==null&&pv>g)g=pv;}  // (on a pavement: js/v2town.js)
-  {const fl=twFloor(x,z);if(fl!==null)g=fl;}
+  {const fl=twFloor(x,z,y);if(fl!==null)g=fl;}
   {const hf=hotelFloor(x,z,y);if(hf!==null&&(hf>g||hbDown(x,z,hf)))g=hf;}  // (the hotel's floors, stairs and lift: js/v2hotel.js)  // (in a shop: its floor, js/v2shops.js; the ground under it is cut lower)
   {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
   return g;}
@@ -131,4 +138,4 @@ const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
 const V2_ISLAND={id:'v2',name:'Sunset Cay'};
 const v2Island=(cx,cz)=>v2Tile(cx,cz)?V2_ISLAND:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
 export {V2_CP,V2_SEG,V2_BOX,v2Tile,v2Wrap,v2Inside,V2_NEAR,_v2Near,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,
-  v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,V2_RIDGE,v2Ridge,V2_START};
+  v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_START};

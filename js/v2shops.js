@@ -11,7 +11,7 @@ import {toast} from './save.js';
 import {seat} from './seats.js';
 import {tunCeil,tunIn} from './v2tunnel.js';
 import {TW_BLD} from './v2town.js';
-import {hotelCeil,hotelIndoor} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {hotelCeil,hotelIndoor,upFloor} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Every shop in the harbour town (js/v2town.js, B.shop) has a real ground floor you walk into: no door to press E
 // at, no fade. It's built with the rest of its tile (in the building's own frame, front +z: shopDraw), so it's there
 // from afar and costs no extra draw calls beyond the tile's indoor mesh (k.I: no shadows fall on it, so a room
@@ -49,10 +49,17 @@ const GOODS=[0xd94141,0x3f7fd9,0xf2b33d,0x3fae6a,0x8a5cd6,0xe86f2d,0xf4f1ea,0x2b
 const SH_WALL_IN=0xf1ebdf,SH_WOOD=0x8a6440,SH_DARK=0x3e444c;
 const shops=()=>TW_BLD.filter(B=>B.shop);
 // a shop's layout in its own frame (u across, v from the back (-d/2) to the front (+d/2)), worked out once
+// st: the stairs up (and down to a cellar, B.bs), a strip along the side wall away from the door: u0..u1 across, a flight
+// from the front (vB, a floor's height) to the back (vT, the next floor's); the floor above has a hole over its back
+// part (vT..vH), where the flight below comes within head height (js/v2upstairs.js)
+const BSMT_SHOPS=['TAVERN','BOOKS','DELI','HARDWARE','BAKERY','GIFTS','GROCER','CHEMIST'];
 function shopPlan(B){if(B.plan)return B.plan;const def=SHOP_DEF[B.shop[0]]||SHOP_DEF.GIFTS,iw=B.w/2-SH_WALL,id=B.d/2-SH_WALL,dx=clamp(B.door,-B.w/2+1.2,B.w/2-1.2);
-  const L=Math.min(B.w-2.6,4.6),uc=clamp(-dx*0.3,-iw+L/2+0.3,iw-L/2-0.3),vc=-id+1.75;  // (the counter, a little to the side away from the door)
-  const browse=[];for(const s of [-1,1])if(iw>2.2)browse.push({u:s*(iw-1.1),v:(vc+0.8+id)/2,fu:s,fv:0});
-  B.plan={def,iw,id,dx,L,uc,vc,spot:{u:uc,v:vc+1.2},staff:{u:uc,v:vc-0.85},browse,mid:{u:dx*0.4,v:vc+2.2},door:{u:dx,v:id-0.6}};return B.plan;}
+  let st=null;if(B.d>=7.6&&B.w>=5.8){const sg=dx>0.3?-1:1,vB=id-1.0,vT=vB-5.4;st={sg,u0:sg>0?iw-1.05:-iw,u1:sg>0?iw:-iw+1.05,vB,vT,vH:vB-0.4*(vB-vT)};}
+  B.st=st;B.bs=!!st&&BSMT_SHOPS.includes(B.shop[0])&&Math.abs(Math.floor(B.x*3+B.z*7))%20<3;  // (a few: about one in eight of those)
+  const L=Math.min(B.w-2.6-(st?1.3:0),4.6);let uc=clamp(-dx*0.3,-iw+L/2+0.3,iw-L/2-0.3);const vc=-id+1.75;  // (the counter, a little to the side away from the door, clear of the stairs)
+  if(st)uc=st.sg>0?Math.min(uc,st.u0-0.25-L/2):Math.max(uc,st.u1+0.25+L/2);
+  const browse=[];for(const s of [-1,1])if(iw>2.2&&!(st&&s===st.sg))browse.push({u:s*(iw-1.1),v:(vc+0.8+id)/2,fu:s,fv:0});
+  B.plan={st,def,iw,id,dx,L,uc,vc,spot:{u:uc,v:vc+1.2},staff:{u:uc,v:vc-0.85},browse,mid:{u:dx*0.4,v:vc+2.2},door:{u:dx,v:id-0.6}};return B.plan;}
 // building point (u, v) -> world [x, z]
 const shopW=(B,u,v)=>[B.x+u*B.c+v*B.s,B.z-u*B.s+v*B.c];
 const shopL=(B,x,z)=>{const dx=x-B.x,dz=z-B.z;return [dx*B.c-dz*B.s,dx*B.s+dz*B.c];};
@@ -62,10 +69,11 @@ const shopH=(B,fu,fv)=>{const x=fu*B.c+fv*B.s,z=-fu*B.s+fv*B.c;return Math.atan2
 function shopAt(x,z,m=0){for(const B of TW_BLD){if(!B.shop)continue;const dx=x-B.x,dz=z-B.z;if(dx*dx+dz*dz>200)continue;
   const [u,v]=shopL(B,x,z);if(Math.abs(u)<B.w/2-SH_WALL+m&&Math.abs(v)<B.d/2-SH_WALL+m)return B;}return null;}
 // the floor's height in a shop (v2Ground), and is (x, z) indoors (no rain: js/weather.js)
-function twFloor(x,z){const B=shopAt(x,z,0.15);return B?B.y0+SH_FLOOR:null;}
+function twFloor(x,z,y){const B=shopAt(x,z,0.15);if(!B)return null;shopPlan(B);return B.st?upFloor(B,x,z,y):B.y0+SH_FLOOR;}  // (with stairs: the floor you're on, js/v2upstairs.js)
 const v2Indoor=(x,z)=>!!shopAt(x,z,0.1)||hotelIndoor(x,z)||tunIn(x,z,player.y);  // (and the hotel: js/v2hotel.js; the tunnel: js/v2tunnel.js)
 // the ceiling over (x, z) for someone on the floor at y (the camera stays under it: js/camera.js), or null
-function v2Ceil(x,z,y){{const t=tunCeil(x,z,y);if(t!==null)return t;}const B=shopAt(x,z,0.3);if(B&&y<B.y0+1)return B.y0+SH_CEIL;return hotelCeil(x,z,y);}
+function v2Ceil(x,z,y){{const t=tunCeil(x,z,y);if(t!==null)return t;}const B=shopAt(x,z,0.3);if(B){const f=Math.floor((y-B.y0+0.3)/3.5);return B.y0+3.5*(f+1)-0.2;}  // (the floor you're on: upstairs and cellars too)
+  return hotelCeil(x,z,y);}
 // the ground cut down round each shop's floor (it's a 5 m grid, so a margin of a cell, then sloping back up)
 const _cutCells=new Map();  // (40 m cells -> the shops near enough to cut the ground there)
 function twCut(x,z,h){const key=Math.floor(x/40)+','+Math.floor(z/40);let L=_cutCells.get(key);
@@ -75,7 +83,8 @@ function twCut(x,z,h){const key=Math.floor(x/40)+','+Math.floor(z/40);let L=_cut
   return h;}
 // draw shop B's ground floor in its own frame (inside twFrame(), js/v2town.js); returns its solid parts and seats
 function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{w,d,y0,col}=B,r=rng(hash2(B.x*7|0,B.z*7|0)),y1=y0+3.5,yc=y0+SH_CEIL,yf=y0+SH_FLOOR;
-  const sol=[],seats=[],ppl=[];const S=(u0,v0,u1,v1,top,bot=y0-0.5)=>sol.push([Math.min(u0,u1),Math.min(v0,v1),Math.max(u0,u1),Math.max(v0,v1),top,bot]);
+  const st=pl.st,onStrip=(u0,v0,u1,v1)=>!!st&&u1>st.u0-0.15&&u0<st.u1+0.15&&v1>st.vT-0.3&&v0<id+0.1;let keepOff=false;  // (keepOff: while the middle's filled, nothing on the stairs)
+  const sol=[],seats=[],ppl=[];const S=(u0,v0,u1,v1,top,bot=y0-0.5)=>{if(keepOff&&onStrip(Math.min(u0,u1),Math.min(v0,v1),Math.max(u0,u1),Math.max(v0,v1)))return;sol.push([Math.min(u0,u1),Math.min(v0,v1),Math.max(u0,u1),Math.max(v0,v1),top,bot]);};
   // an inside face (on I, lit as if facing n): corners a, b ([u, v]) from y a to y b, a centimetre off the wall (or the two flicker)
   const face=(a,b,ya,yb,n,c)=>{a=[a[0]+n[0]*0.012,a[1]+n[1]*0.012];b=[b[0]+n[0]*0.012,b[1]+n[1]*0.012];let p=a,q=b;if(-(q[1]-p[1])*n[0]+(q[0]-p[0])*n[1]<0)[p,q]=[q,p];I.quad([[p[0],ya,p[1]],[q[0],ya,q[1]],[q[0],yb,q[1]],[p[0],yb,p[1]]],[n[0]*0.45,0.89,n[1]*0.45],c);};  // (lit mostly as if facing up: a room's light is even, whichever way its walls face)
   const wallC=shade(SH_WALL_IN,0.96+r()*0.06),fr=d/2-SH_WALL;
@@ -95,18 +104,26 @@ function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{
   for(const s of [-1,1]){P.box(dx+s*(SH_DOOR/2+0.04),y0,fr+SH_WALL/2,0.08,2.5,SH_WALL+0.04,SH_DARK);face([dx+s*SH_DOOR/2,fr],[dx+s*SH_DOOR/2,d/2],yf,y0+2.5,[-s,0],wallC);}
   I.box(dx,y0,d/2-0.02,SH_DOOR,0.03,0.5,0x5a4a3a);  // (a doormat across the threshold)
   // the floor, the ceiling (seen from below, lit as if facing up), lights in it
-  I.box(0,y0,0,2*iw,SH_FLOOR,2*id,def.floor);
-  I.quad([[-iw,yc,-id],[iw,yc,-id],[iw,yc,id],[-iw,yc,id]],[0,1,0],0xf4f1ea);
-  for(let u=-iw+1.6;u<iw-0.8;u+=3.2)for(let v=-id+1.6;v<id-0.8;v+=3.2){I.box(u,yc-0.05,v,1.2,0.05,0.55,0xdfe0e2);G.box(u,yc-0.07,v,1.1,0.02,0.45,0xfff4e0);}
+  // (with stairs: a hole in the ceiling over them, and in the floor too over a cellar)
+  const [ru0,ru1]=st?st.sg>0?[-iw,st.u0]:[st.u1,iw]:[-iw,iw];
+  if(!st)I.box(0,y0,0,2*iw,SH_FLOOR,2*id,def.floor);else{I.box((ru0+ru1)/2,y0,0,ru1-ru0,SH_FLOOR,2*id,def.floor);
+    for(const [a,b] of B.bs?[[st.vB,id]]:[[-id,id]])I.box((st.u0+st.u1)/2,y0,(a+b)/2,st.u1-st.u0,SH_FLOOR,b-a,def.floor);}
+  for(const [u0,v0,u1,v1] of st?[[ru0,-id,ru1,id],[st.u0,-id,st.u1,st.vT],[st.u0,st.vH,st.u1,id]]:[[-iw,-id,iw,id]])I.quad([[u0,yc,v0],[u1,yc,v0],[u1,yc,v1],[u0,yc,v1]],[0,1,0],0xf4f1ea);
+  for(let u=-iw+1.6;u<iw-0.8;u+=3.2)for(let v=-id+1.6;v<id-0.8;v+=3.2){if(st&&u>st.u0-0.7&&u<st.u1+0.7)continue;I.box(u,yc-0.05,v,1.2,0.05,0.55,0xdfe0e2);G.box(u,yc-0.07,v,1.1,0.02,0.45,0xfff4e0);}
   k.hlamps.push(...(()=>{const [x,z]=shopW(B,0,0);return [x,yc-0.3,z,Math.max(w,d)*0.75,0.35];})());
   // the counter, the staff behind it, shelves on the back wall
   const wood=shade(SH_WOOD,0.8+r()*0.4),acc=B.shop[1];
   I.box(uc,y0,vc,L,1.0,0.7,wood);I.box(uc,y0+1.0,vc,L+0.1,0.05,0.8,shade(wood,1.25));I.box(uc,y0+0.02,vc+0.351,L-0.2,0.9,0.01,shade(acc,0.8));
   I.box(uc+L/2-0.5,y0+1.05,vc-0.1,0.4,0.3,0.35,0x2b2d33);S(uc-L/2,vc-0.35,uc+L/2,vc+0.4,y0+1.05);  // (a till)
   ppl.push([uc,pl.staff.v,0,1,'stand',acc]);  // (the staff, and seated customers: drawn as a crowd near you, updateShopFolk)
+  keepOff=true;const nP=ppl.length,nS=seats.length,M0={box:I.box,cyl:I.cyl,blob:I.blob,tube:I.tube};
+  if(st){I.box=function(x,y,z,sx,sy,sz,...a){if(onStrip(x-sx/2,z-sz/2,x+sx/2,z+sz/2))return;return M0.box.call(this,x,y,z,sx,sy,sz,...a);};
+    I.cyl=function(x,y,z,r0,...a){if(onStrip(x-r0,z-r0,x+r0,z+r0))return;return M0.cyl.call(this,x,y,z,r0,...a);};
+    I.blob=function(x,y,z,sx,sy,sz,...a){if(onStrip(x-sx/2,z-sz/2,x+sx/2,z+sz/2))return;return M0.blob.call(this,x,y,z,sx,sy,sz,...a);};
+    I.tube=function(ax,ay,az,bx,by,bz,...a){if(onStrip(Math.min(ax,bx)-0.3,Math.min(az,bz)-0.3,Math.max(ax,bx)+0.3,Math.max(az,bz)+0.3))return;return M0.tube.call(this,ax,ay,az,bx,by,bz,...a);};}
   I.box(uc,y0,-id+0.25,Math.min(2*iw-0.4,L+1.4),2.2,0.4,shade(wood,0.9));for(let s=0;s<3;s++)for(let u=uc-L/2-0.3;u<uc+L/2+0.4;u+=0.55)I.box(u,y0+0.5+s*0.6,-id+0.3,0.45,0.3,0.25,pick(GOODS,r));
   I.box(uc,y0+2.35,-id+0.05,Math.min(L,3),0.7,0.06,0x24272d);signText(G,B.shop[0].length<=10?B.shop[0]:'MENU',uc,y0+2.5,-id+0.1,0.06,0xfff4dc,'+z');
-  // what fills the middle
+  // what fills the middle (kept off the stairs: the builder's shapes on the strip are left out meanwhile)
   const zone0=vc+2.1,zone1=id-1.4;
   if(def.kind==='cafe'){
     for(let u=-iw+1.3;u<iw-1.0;u+=2.6)for(let v=zone0+0.5;v<zone1;v+=2.4){if(Math.abs(u-dx)<1.3&&v>zone1-1.6)continue;  // (the way in kept clear)
@@ -130,6 +147,8 @@ function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{
       for(const o of [-0.52,0.52]){I.tube(u-0.03,y0+0.34,v+o,u+0.03,y0+0.34,v+o,0.33,0.33,0x24272d,12);}
       I.tube(u,y0+0.34,v-0.52,u,y0+0.85,v,0.03,0.03,c,5);I.tube(u,y0+0.85,v,u,y0+0.34,v+0.52,0.03,0.03,c,5);I.tube(u,y0+0.85,v-0.1,u,y0+0.85,v+0.45,0.03,0.03,c,5);
       S(u-0.2,v-0.85,u+0.2,v+0.85,y0+1.0);}}
+  keepOff=false;if(st){delete I.box;delete I.cyl;delete I.blob;delete I.tube;}  // (back to the builder's own)
+  const keep=q=>!onStrip(q[0]-0.3,q[1]-0.3,q[0]+0.3,q[1]+0.3);const pk=ppl.slice(nP).filter(keep),sk=seats.slice(nS).filter(keep);ppl.length=nP;ppl.push(...pk);seats.length=nS;seats.push(...sk);
   B.ppl=ppl;return {sol,seats};}
 // its solid parts as turned boxes, and its seats, into the tile (world coordinates)
 function shopSolids(k,B,out){for(const [u0,v0,u1,v1,top,bot] of out.sol){const [x,z]=shopW(B,(u0+u1)/2,(v0+v1)/2);k.boxes.push(oBoxMake(x,z,B.h,(u1-u0)/2,(v1-v0)/2,top,bot));}
@@ -175,4 +194,4 @@ function showShop(B){setTK_AT('shop');const el=$('tickets');el.classList.remove(
     b.addEventListener('click',()=>{if(shopBuy([name,price,msg]))note();});
     rows.appendChild(b);});}
 export {SH_WALL,SH_CEIL,SH_FLOOR,SH_DOOR,SHOP_DEF,GOODS,SH_WALL_IN,SH_WOOD,SH_DARK,shops,shopPlan,shopW,shopL,shopH,shopAt,
-  twFloor,v2Indoor,v2Ceil,_cutCells,twCut,shopDraw,evenLight,SF_MAX,SF_SEE,SF,SH_SEE,updateShopFolk,shopSolids,WALLET_KEY,WALLET,walletSave,money,nearCounter,counterHint,showShop,shopTitle,shopBuy};
+  twFloor,v2Indoor,v2Ceil,_cutCells,twCut,shopDraw,evenLight,SF_MAX,SF_SEE,SF,SH_SEE,updateShopFolk,shopSolids,WALLET_KEY,WALLET,walletSave,money,nearCounter,counterHint,showShop,shopTitle,shopBuy,BSMT_SHOPS};
