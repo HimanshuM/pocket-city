@@ -1,4 +1,4 @@
-/* ---------- world v2: the test island ---------- */
+/* ---------- world v2: Sunset Cay ---------- */
 import * as THREE from 'three';
 import {CH,GREENS,HALF,clamp,hash2,pick,rng} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
@@ -9,7 +9,7 @@ import {chunks,leafTree,meshOf,pineTree,solidUp,surfH} from './world.js';
 import {SEA_Y} from './coast.js';
 import {terMat,terVN} from './terrain.js';
 import {MAP_COLS} from './hud.js';
-import {BM_COL,bmX,bmZ} from './worldmap.js';
+import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
@@ -19,7 +19,8 @@ import {AO} from './contact.js';
 // angle (V2_CP, smoothed), and the ground is a terrain mesh that slopes under the sea along it, so the sea plane
 // (SEA_Y) shows the shoreline wherever the ground dips below it.
 // For now: just the island's ground, beaches and trees, to see how little of the old world needs to know about it.
-// pocketCity.v2() jumps there.
+// Sunset Cay is meant to stay a small resort island (a harbour town, a hotel, a tunnel through its hill, a reef).
+// pocketCity.sunsetCay() (or v2()) jumps there.
 const V2_CP=[  // the coast's control points, world metres, clockwise seen from above (a closed Catmull-Rom loop)
   [14000,-2900],[14500,-3050],[15100,-2950],[15650,-2700],[15900,-2250],[15850,-1700],[15550,-1250],
   [15250,-1300],[15050,-1500],[14800,-1350],[14650,-1000],[14250,-900],[13850,-1150],[13650,-1650],[13700,-2350]];
@@ -32,7 +33,7 @@ const V2_SEG=(()=>{const n=V2_CP.length,out=[];
   return out;})();
 const V2_BOX=(()=>{let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const [x,z] of V2_SEG){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
   const M=2;return [Math.floor(x0/CH)-M,Math.floor(z0/CH)-M,Math.floor(x1/CH)+M,Math.floor(z1/CH)+M];})();  // its tiles, in blocks (2 of sea round the coast)
-// is block (cx, cz) one of the new island's tiles (land or the sea round it)?
+// is block (cx, cz) one of the island's tiles (land or the sea round it)?
 const v2Tile=(cx,cz)=>{cx=wrapCX(cx);cz=wrapCZ(cz);return cx>=V2_BOX[0]&&cx<=V2_BOX[2]&&cz>=V2_BOX[1]&&cz<=V2_BOX[3];};
 const v2Wrap=(x,z)=>[x+(wrapCX(Math.floor(x/CH))-Math.floor(x/CH))*CH,z+(wrapCZ(Math.floor(z/CH))-Math.floor(z/CH))*CH];
 function v2Inside(x,z){let c=false;const n=V2_SEG.length;  // (a ray to the east crosses the outline an odd number of times)
@@ -61,7 +62,7 @@ function v2Color(h,d,ny){
   const sand=[0.86,0.79,0.6],grass=[0.5,0.7,0.37],t=clamp((d-30)/18,0,1),dry=clamp((1-ny)*5,0,0.35);
   return [0,1,2].map(i=>(sand[i]*(1-t)+grass[i]*t)*(1-dry)+[0.55,0.5,0.4][i]*dry);}
 const V2_N=16;  // ground cells across a tile (5 m)
-// a tile of the new island: its own little builder, then the same chunk record makeChunk keeps
+// a tile of the island: its own little builder, then the same chunk record makeChunk keeps
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
@@ -87,17 +88,18 @@ function v2Chunk(cx,cz){
 function v2Grid(hs,lx,lz){const N=V2_N,S=CH/N,u=clamp((lx+HALF)/S,0,N-1e-6),v=clamp((lz+HALF)/S,0,N-1e-6),i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j,
     h=(a,b)=>hs[(j+b)*(N+1)+i+a];
   return fz>fx?h(0,0)+fz*(h(0,1)-h(0,0))+fx*(h(1,1)-h(0,1)):h(0,0)+fx*(h(1,0)-h(0,0))+fz*(h(1,1)-h(1,0));}
-// groundY on the new island: the ground mesh (worked out if its tile isn't built), and anything raised on it
+// groundY on the island: the ground mesh (worked out if its tile isn't built), and anything raised on it
 function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   let g=ch&&ch.v2h?v2Grid(ch.v2h,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);
   if(ch){const lim=y===undefined?1.5:y+0.5;for(const s of ch.raised){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
   return g;}
 // the big map: the island's outline, filled as land
-function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;g.beginPath();V2_SEG.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();}
+function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;g.beginPath();V2_SEG.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();
+  bmLabel(g,V2_ISLAND.name,bmX(14800+ox),bmZ(-2000+oz),16,'800','rgba(20,23,31,.6)');}
 // the minimap: the island's land over its tiles' sea
 function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}
-// the HUD badge's name for the new island (islandAt doesn't know it)
-const V2_ISLAND={id:'v2',name:'New Island'};
+// the HUD badge's name for the island (islandAt doesn't know it)
+const V2_ISLAND={id:'v2',name:'Sunset Cay'};
 const v2Island=(cx,cz)=>v2Tile(cx,cz)&&v2Dist((cx+0.5)*CH,(cz+0.5)*CH)>-CH?V2_ISLAND:null;
 export {V2_CP,V2_SEG,V2_BOX,v2Tile,v2Wrap,v2Inside,V2_NEAR,_v2Near,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,
   v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island};

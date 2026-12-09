@@ -15,13 +15,19 @@ separate room. That makes it hard to have:
 - an underground (metro tunnels and stations, road tunnels) and an underwater world, reached without a fade;
 - everyday things to use: phones, computers, newspapers, people to talk to.
 
-So the world gets new foundations. They're built on **a new island** east of Pocket Island, beside the old world,
-which keeps working untouched. Once the new system can do everything the old one does, Pocket Island moves over to
+So the world gets new foundations. They're built on **Sunset Cay**, a small island east of Pocket Island, beside
+the old world, which keeps working untouched. Once the new system can do everything the old one does, Pocket Island moves over to
 it piece by piece, and the old grid code is deleted as each part goes.
+
+**Sunset Cay stays small** (about 2.4 km across): a finished resort island, not a test patch. It holds what fits a
+small place: curved streets, a roundabout and a coast road with traffic, a harbour town with walk-in shops, cafés and
+restaurants, a resort hotel with a lift, a road tunnel through its hill, a reef offshore. The big-city parts (an
+underground metro with several stations, highways, towers) are built when Pocket City moves over, or on a bigger
+island later.
 
 ## How the two systems live together
 
-The new island isn't in `ISLANDS`, so every old system sees only sea there and leaves it alone: no grid streets,
+Sunset Cay isn't in `ISLANDS`, so every old system sees only sea there and leaves it alone: no grid streets,
 coast road, traffic, people or painted roads. A few **switch points** hand its tiles to the new code
 (`v2Tile(cx, cz)` in `js/v2.js`). So far:
 
@@ -40,11 +46,11 @@ benches, street clutter).
 
 **Linking the islands:** the hand-over already exists. A highway starts at a grid junction and becomes a curved
 road (a link). A bridge or causeway from Pocket Island works the same way: a grid street ends in a curved road on
-the new island's network, and traffic drives across. Ferries and planes can call there too.
+the cay's network, and traffic drives across. Ferries and planes can call there too.
 
 ## Foundations
 
-1. **Tiles, not blocks.** Streaming keeps the 80 m squares, but on the new island they're only for loading. Nothing
+1. **Tiles, not blocks.** Streaming keeps the 80 m squares, but on Sunset Cay they're only for loading. Nothing
    follows their edges: roads, buildings and coastlines cross them freely, and each tile draws its share of whatever
    reaches into it.
 2. **Coast as an outline.** The island's shape is a smooth loop of points (`V2_CP`) at any angle. The ground slopes
@@ -77,13 +83,14 @@ the new island's network, and traffic drives across. Ferries and planes can call
 
 ## Steps
 
-0. **The test island** (done, 2026-12-09): `js/v2.js`. A 2.4 km island about 4.5 km east of Pocket Island with a
-   curved coastline, beaches sloping under the sea, downs and woods; the five switch points above;
-   `pocketCity.v2()` jumps there.
+0. **The island** (done, 2026-12-09): `js/v2.js`. Sunset Cay, a 2.4 km island about 4.5 km east of Pocket Island,
+   with a curved coastline, beaches sloping under the sea, downs and woods; the five switch points above;
+   `pocketCity.sunsetCay()` jumps there.
 1. **Finish the basics:** the island visible from afar (the distant skyline and far hills), a limit on walking out
    to sea, better sand colours, no tile lines on the minimap.
 2. **Road network, drawn and drivable:** the network as data, road and junction surfaces, markings, lamps, the
-   maps, and driving on it. A causeway from Pocket Island's east coast, joined to a grid street.
+   maps, and driving on it. A link from Pocket Island's east coast, joined to a grid street (the cay is 4.5 km out:
+   a long bridge, a causeway, or a ferry; to decide).
 3. **Traffic on the network:** cars choosing routes through any junction, giving way, traffic lights and
    roundabouts, lane changes; traffic crossing the causeway in both directions.
 4. **Plots and buildings:** blocks of any shape between the roads, houses, shops and towers along curved streets.
@@ -92,12 +99,13 @@ the new island's network, and traffic drives across. Ferries and planes can call
    The first of the "things to use".
 6. **Floors and lifts:** the space system, stairs, multi-storey buildings, walk-in lifts that ride between floors
    (the arrival floor is built during the ride), glass lifts.
-7. **Underground:** holes in the terrain, underground spaces (no rain or sun, their own light), an underground
-   metro station with lifts and stairs, a tunnel and trains, then a road tunnel.
-8. **Underwater:** diving, underwater light and fog, the sea floor and things to find there.
+7. **Underground:** holes in the terrain, underground spaces (no rain or sun, their own light), a road tunnel
+   through the cay's hill. The underground metro (stations with lifts and stairs, tunnels, trains) comes with
+   Pocket City in step 10.
+8. **Underwater:** diving, underwater light and fog, the cay's reef and the sea floor, things to find there.
 9. **Everyday things:** a phone, computers, newspapers and signs to read, conversations with people.
-10. **Moving Pocket Island over:** one system at a time (streets, highways, rivers, railways, metro, landmarks,
-    airports), deleting the old grid code as each part moves. The other islands follow.
+10. **Moving Pocket Island over:** one system at a time (streets, highways, rivers, railways, metro (and the
+    underground metro), landmarks, airports), deleting the old grid code as each part moves. The other islands follow.
 
 Before each step, the details are agreed with the owner.
 
@@ -105,4 +113,5 @@ Before each step, the details are agreed with the owner.
 
 - ~~Code tidy-up first?~~ Done on 2026-12-09: the code is ES modules run by Vite, with Three.js r128 from npm (see
   "Current tech" in CLAUDE.md).
-- **Where the causeway lands** on Pocket Island, and the new island's name.
+- ~~The island's name~~: Sunset Cay, staying small (2026-12-09).
+- **How the cay links to Pocket Island** (a bridge, a causeway or a ferry) and where it lands. Decide before step 2.
