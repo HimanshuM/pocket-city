@@ -13,7 +13,7 @@ import {player} from './player.js';
 import {dayLit,dayT,night} from './daynight.js';
 import {thunder} from './audio.js';
 import {haloMat,nlU} from './nightlights.js';
-import {curInt,toast,tunDim,tunIn,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {curInt,seaFx,seaUnder,toast,tunDim,tunIn,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 // rain (0..1) is how hard it's raining now; it eases toward rainTarget over ~20 s. Showers come and go by themselves
 // (dry spells of 4-10 min, showers of 2-5 min), and R switches it by hand. wet (0..1) is how wet the ground is: it
 // soaks up quickly once it rains and dries slowly afterwards.
@@ -202,6 +202,7 @@ function updateWeather(dt){
   if(storm*rain>0.001)stormFx(dt,storm*rain);else{boltMesh.visible=false;LT.f=0;}
   nlU.nlSky.value.copy(scene.fog.color);
   tunDim(dt);  // (the camera deep in Sunset Cay's tunnel: less sun, js/v2tunnel.js)
+  seaFx();  // (the camera under the sea round Sunset Cay: its own fog and light, js/v2sea.js)
 }
 // the fog's look (k: how thick): see mist above
 function mistFx(k){const u=skyMat.uniforms;
@@ -223,7 +224,7 @@ function rainFx(dt){const u=skyMat.uniforms,k=rain;
   // the drops: a little lighter than the haze, so they show against it day and night
   rainTime+=dt;const m=rainMat.uniforms;m.t.value=rainTime;m.camP.value.copy(camera.position);
   m.col.value.copy(scene.fog.color).multiplyScalar(1.5).addScalar(0.1);m.alpha.value=0.45*k;
-  const roof=!player.car&&rainIndoor(player.x,player.z)||tunIn(camera.position.x,camera.position.z,camera.position.y);  // (or the camera in Sunset Cay's tunnel)
+  const roof=!player.car&&rainIndoor(player.x,player.z)||tunIn(camera.position.x,camera.position.z,camera.position.y)||seaUnder();  // (or the camera in Sunset Cay's tunnel)
   rainLines.visible=!(player.bus&&player.bus.view==="in")&&!(player.train&&player.train.view==="in")&&!roof&&!(player.plane&&player.plane.view==="in");  // (no rain inside the bus, a terminal or a station hall)
   rainGeo.setDrawRange(0,Math.round((OPT.weather?RAIN_N:RAIN_N*0.45)*(0.35+0.65*k))*2);
   splashes.visible=!roof;  // (nor splashes on its floor)

@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import {R0,clamp,lerp,wrapA} from './util.js';
 import {camera} from './renderer.js';
+import {groundY} from './world.js';
+import {SEA_Y} from './coast.js';
 import {wheelCamera} from './pier.js';
 import {shipCamera} from './cruise.js';
 import {rideCamera} from './trains.js';
@@ -31,7 +33,7 @@ function updateCamera(dt,F,now){
   // pitch > 0 orbits the camera above the player, looking down at them. pitch < 0 looks up: the camera stays
   // behind the player, drops and moves in a little, and tilts its view up by `up`, so the player slides down the screen.
   const up=Math.max(0,-cam.pitch),p=Math.max(0,cam.pitch),ku=Math.min(1,up/1.2);
-  const ins=player.inside||player.deck,shop=!c&&!player.inside&&v2Indoor(F.x,F.z),dist=(c?9.5+c.T.cam+Math.abs(c.v)*0.08:player.inside||shop?4:5.5)*(1-0.35*ku),ty=F.y+(c?1.6:1.7);  // (in a shop on Sunset Cay: closer, js/v2shops.js)
+  const ins=player.inside||player.deck,shop=!c&&!player.inside&&v2Indoor(F.x,F.z),dist=(c?9.5+c.T.cam+Math.abs(c.v)*0.08:player.inside||shop||player.swim?4:5.5)*(1-0.35*ku),ty=F.y+(c?1.6:1.7);  // (in a shop on Sunset Cay: closer, js/v2shops.js)
   camDir.set(Math.sin(cam.yaw)*Math.cos(p),Math.sin(p),Math.cos(cam.yaw)*Math.cos(p));
   const boxes=player.inside?player.inside.boxes:ins?ins.boxes:gatherBoxes(F.x,F.z);let d=dist;
   const step=player.inside||shop?0.25:0.6;
@@ -43,7 +45,8 @@ function updateCamera(dt,F,now){
   // indoors, when a wall gets in the way the camera jumps in at once, so it never glides through a wall corner
   const camTun=!player.inside&&mtnInTunnel(F.x,F.z)&&F.y<terH(F.x,F.z)-4;  // down in a railway tunnel (js/mountains.js): under its roof
   const k=(player.inside||shop||tunIn(F.x,F.z,F.y))&&d<camera.position.distanceTo(_camTgt.set(F.x,ty,F.z))-0.05?1:1-Math.exp(-dt*12);
-  camera.position.set(lerp(camera.position.x,tx,k),Math.max(0.6,lerp(camera.position.y,tyy,k),camTun?0:terH(camera.position.x,camera.position.z)+1.3),lerp(camera.position.z,tz,k));
+  camera.position.set(lerp(camera.position.x,tx,k),Math.max(player.swim?-60:0.6,lerp(camera.position.y,tyy,k),camTun||player.swim?-60:terH(camera.position.x,camera.position.z)+1.3),lerp(camera.position.z,tz,k));
+  if(player.swim&&!c){const g=groundY(camera.position.x,camera.position.z)+0.4,u=player.y+1.8<SEA_Y;camera.position.y=Math.max(g,u?Math.min(camera.position.y,SEA_Y-0.2):Math.max(camera.position.y,SEA_Y+0.35));}  // (swimming: above the sea floor, and on your head's side of the surface: js/v2sea.js)
   if(player.inside)camera.position.y=Math.min(camera.position.y,intCeil(ins,camera.position.x,camera.position.z,F.y)-0.35);
   else{const cy=v2Ceil(camera.position.x,camera.position.z,F.y);if(cy!==null)camera.position.y=Math.min(camera.position.y,cy-0.3);}  // (a shop, the hotel or the tunnel on Sunset Cay)
   if(camTun)camera.position.y=Math.min(camera.position.y,MR_TH-0.8);  // stay under the ceiling of your floor

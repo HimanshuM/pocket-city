@@ -13,8 +13,8 @@ import {MAP_COLS} from './hud.js';
 import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
 import {RD_FLAT,evenLight,hotelClear,hotelFloor,hotelLevel,hotelOnMap,hotelOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,
-  rdSurf,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twFloor,twOnMap,twOnMini,twPave,
-  v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
+  rdSurf,seaDraw,seaShells,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twFloor,twOnMap,
+  twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -68,7 +68,7 @@ function v2Ridge(x,z){const R=V2_RIDGE,u=(x-R.x)/R.a,w=(z-R.z)/R.b,r2=u*u+w*w;if
   return R.h*t*t*(0.88+0.24*terVN(x/45+7.7,z/45+2.2));}
 const v2Hn=(x,z)=>v2Hn0(x,z)+v2Ridge(x,z);
 function v2Color(h,d,ny){
-  if(d<0||h<SEA_Y+0.15)return [0.62,0.58,0.45];  // wet sand under the water
+  if(d<0||h<SEA_Y+0.15)return [0.74,0.7,0.56];  // wet sand under the water
   const sand=[0.86,0.79,0.6],grass=[0.5,0.7,0.37],t=clamp((d-30)/18,0,1),dry=clamp((1-ny)*5,0,0.35);
   return [0,1,2].map(i=>(sand[i]*(1-t)+grass[i]*t)*(1-dry)+[0.55,0.5,0.4][i]*dry);}
 // the ground as built: the natural ground levelled under the roads (js/v2roads.js)
@@ -80,7 +80,7 @@ function v2Chunk(cx,cz){
   const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),I:new GB(),GL:new GB(),U:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
   const N=V2_N,S=CH/N,T=k.T,hs=new Float32Array((N+1)*(N+1));let top=-1e9;
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const lx=-HALF+i*S,lz=-HALF+j*S,x=ox+lx,z=oz+lz,h=v2H(x,z);hs[j*(N+1)+i]=h;top=Math.max(top,h);}
-  if(top>-6){const b=T.p.length/3,H=(i,j)=>hs[clamp(j,0,N)*(N+1)+clamp(i,0,N)];
+  {const b=T.p.length/3,H=(i,j)=>hs[clamp(j,0,N)*(N+1)+clamp(i,0,N)];
     for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const h=H(i,j),gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz),n=[-gx/l,1/l,-gz/l];
       T.p.push(-HALF+i*S,h,-HALF+j*S);T.n.push(...n);T.c.push(...v2Color(h,v2Dist(ox-HALF+i*S,oz-HALF+j*S),n[1]));T.uv.push(0.02,0.48);}
     for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(tunHole(ox-HALF+i*S,oz-HALF+j*S))continue;const a=b+j*(N+1)+i,c=a+N+1;T.i.push(a,c,c+1,a,c+1,a+1);}}  // (holes in front of the tunnel's mouths: js/v2tunnel.js)
@@ -92,6 +92,7 @@ function v2Chunk(cx,cz){
   rdDraw(k,cx,cz);  // the roads, junctions, lamps and the car hire lot (js/v2roads.js)
   twDraw(k,cx,cz);  // the harbour town's pavements and buildings (js/v2town.js)
   tunDraw(k,cx,cz);  // the Ridge Tunnel (js/v2tunnel.js)
+  seaDraw(k,cx,cz,Y);seaShells(k,cx,cz);  // the reef, the wreck and the oysters (js/v2sea.js)
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   evenLight(k.I);const mI=meshOf(k.I,propMat,true),mGL=meshOf(k.GL,airGlassMat,false);if(mI)mI.receiveShadow=false;if(mGL)mGL.renderOrder=3;  // (the shops' insides: no shadows on them; their glass)
   const mU=meshOf(k.U,tunMat,false);if(mU)mU.receiveShadow=false;  // (underground: its own light baked in)

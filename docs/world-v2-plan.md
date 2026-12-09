@@ -105,7 +105,7 @@ the cay's network, and traffic drives across. Ferries and planes can call there 
 7. **Underground** (first pass done, 2026-12-09: Sunset Ridge and the Ridge Tunnel, `js/v2tunnel.js`: holes in the ground at its mouths, a lit tube with its own baked light, no rain or sun inside, the camera kept under its roof; not yet: underground spaces you walk into from a building, lifts down to them, sound inside): holes in the terrain, underground spaces (no rain or sun, their own light), a road tunnel
    through the cay's hill. The underground metro (stations with lifts and stairs, tunnels, trains) comes with
    Pocket City in step 10.
-8. **Underwater:** diving, underwater light and fog, the cay's reef and the sea floor, things to find there.
+8. **Underwater** (first pass done, 2026-12-09: `js/v2sea.js`: swimming and diving round Sunset Cay with air, the underwater look, the reef off the hotel's cove with fish, pearls to find and a wreck with a chest; not yet: seeing into the water from above, light patterns on the sea floor, sound under water, swimming round the old islands): diving, underwater light and fog, the cay's reef and the sea floor, things to find there.
 9. **Everyday things:** a phone, computers, newspapers and signs to read, conversations with people.
 10. **Moving Pocket Island over:** one system at a time (streets, highways, rivers, railways, metro (and the
     underground metro), landmarks, airports), deleting the old grid code as each part moves. The other islands follow.
