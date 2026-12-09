@@ -12,7 +12,7 @@ import {busCamera} from './bus.js';
 import {terH} from './terrain.js';
 import {MR_TH,mtnInTunnel} from './mountains.js';
 import {cam,player} from './player.js';
-import {heliCamera,intCeil,planeCamera,tunIn,v2Ceil,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {castleUnder,heliCamera,hotelUnder,intCeil,planeCamera,tunIn,twUnder,v2Ceil,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 const camDir=new THREE.Vector3(),_camTgt=new THREE.Vector3();
 function look(mx,my){cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4,1.25);cam.lastLook=performance.now();}
 function updateCamera(dt,F,now){
@@ -36,15 +36,16 @@ function updateCamera(dt,F,now){
   const ins=player.inside||player.deck,shop=!c&&!player.inside&&v2Indoor(F.x,F.z),dist=(c?9.5+c.T.cam+Math.abs(c.v)*0.08:player.inside||shop||player.swim?4:5.5)*(1-0.35*ku),ty=F.y+(c?1.6:1.7);  // (in a shop on Sunset Cay: closer, js/v2shops.js)
   camDir.set(Math.sin(cam.yaw)*Math.cos(p),Math.sin(p),Math.cos(cam.yaw)*Math.cos(p));
   const boxes=player.inside?player.inside.boxes:ins?ins.boxes:gatherBoxes(F.x,F.z);let d=dist;
-  const step=player.inside||shop?0.25:0.6;
-  for(let s=player.inside||shop?0.3:1;s<=dist;s+=step){const x=F.x+camDir.x*s,y=ty+camDir.y*s,z=F.z+camDir.z*s;
-    if(boxes.some(b=>y<b[4]&&!(y<b[5])&&boxNear(b,x,z,0.3))){d=player.inside||shop?Math.max(0.3,s-0.3):Math.max(1.2,s-0.6);break;}}
+  const und=!player.inside&&(hotelUnder(F.x,F.z,F.y)||twUnder(F.x,F.z,F.y)||castleUnder(F.x,F.z,F.y));  // (under the ground on Sunset Cay: a car park, a cellar, passages)
+  const step=player.inside||shop||und?0.25:0.6;
+  for(let s=player.inside||shop||und?0.3:1;s<=dist;s+=step){const x=F.x+camDir.x*s,y=ty+camDir.y*s,z=F.z+camDir.z*s;
+    if(boxes.some(b=>y<b[4]&&!(y<b[5])&&boxNear(b,x,z,0.3))){d=player.inside||shop||und?Math.max(0.3,s-0.3):Math.max(1.2,s-0.6);break;}}  // (underground, in a car too: right up to the wall, never through it)
   if(player.inside)player.man.g.visible=d>0.9;
   else if(shop){player.man.g.visible=d>0.9;cam.shopHid=d<=0.9;}else if(cam.shopHid){player.man.g.visible=true;cam.shopHid=false;}  // (hidden only by this, in a shop)  // in a tight spot indoors, look over your shoulder instead of through yourself
   const tx=F.x+camDir.x*d,tyy=ty+camDir.y*d-0.8*ku,tz=F.z+camDir.z*d;
   // indoors, when a wall gets in the way the camera jumps in at once, so it never glides through a wall corner
   const camTun=!player.inside&&mtnInTunnel(F.x,F.z)&&F.y<terH(F.x,F.z)-4;  // down in a railway tunnel (js/mountains.js): under its roof
-  const k=(player.inside||shop||tunIn(F.x,F.z,F.y))&&d<camera.position.distanceTo(_camTgt.set(F.x,ty,F.z))-0.05?1:1-Math.exp(-dt*12);
+  const k=(player.inside||shop||und||tunIn(F.x,F.z,F.y))&&d<camera.position.distanceTo(_camTgt.set(F.x,ty,F.z))-0.05?1:1-Math.exp(-dt*12);
   camera.position.set(lerp(camera.position.x,tx,k),Math.max(player.swim?-60:0.6,lerp(camera.position.y,tyy,k),camTun||player.swim?-60:terH(camera.position.x,camera.position.z)+1.3),lerp(camera.position.z,tz,k));
   if(player.swim&&!c){const g=groundY(camera.position.x,camera.position.z)+0.4,u=player.y+1.8<SEA_Y;camera.position.y=Math.max(g,u?Math.min(camera.position.y,SEA_Y-0.2):Math.max(camera.position.y,SEA_Y+0.35));}  // (swimming: above the sea floor, and on your head's side of the surface: js/v2sea.js)
   if(player.inside)camera.position.y=Math.min(camera.position.y,intCeil(ins,camera.position.x,camera.position.z,F.y)-0.35);

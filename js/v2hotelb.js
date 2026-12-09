@@ -21,7 +21,7 @@ import {D2,HOTEL,HT_FC,HT_SURF,LIFT,ST,htL,yf} from './v2hotel.js';
 // Walls come from a scan of which room each half-metre cell is in (hbScan): a wall wherever two cells differ (but
 // not between the car park and its ramp, or into the lift's shaft, or through the cinema's door).
 const HB={B1:yf(-1),B2:yf(-2),TOP:yf(0)-0.45};
-const HB_PARK=[[-4,-10,-2,18],[2,-10,18.4,18],[-2,-10,2,ST.va],[-2,D2,2,18],[-24,-22,24,-10],[-24,10,-4,18],[18.4,-10,24,-3]];  // (B1, round the stair bay)
+const HB_PARK=[[-4,-10,-2,18],[2,-10,18,18],[-2,-10,2,ST.va],[-2,D2,2,18],[-24,-22,24,-10],[-24,10,-4,18],[18,-10,24,-3]];  // (B1, round the stair bay)
 const HB_BAY=[-2,ST.va,2,D2],HB_CIN=[-24,-10,-4,10],HB_FOY=[-4,-10,4,-2],HB_COR=[-2,-2,2,D2],HB_DOOR=[-8,-6];  // (B2; the cinema's door in its east wall, v from..to)
 const HB_RAMP={u0:18.6,u1:23.4,top:21,bot:-3};
 const inR=(r,u,v)=>u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3];
@@ -52,10 +52,11 @@ function hotelBasement(K){const {P,boxes,lamps,seats,ppl,sol,man}=K,U=new GB(),C
   wq(U,[[-24,HB.B2+0.005,-5],[-4,HB.B2+0.005,-5],[-4,HB.B2+3.305,8.5],[-24,HB.B2+3.305,8.5]],[0,1,0],0x4a2a2e,0.7);
   // the walls: scan which room each half-metre cell is in, a wall where they differ
   const shaft=(u,v)=>Math.abs(u)<LIFT.u&&v>LIFT.v0&&v<LIFT.v1;
-  const id1=(u,v)=>shaft(u,v)?9:u>HB_RAMP.u0&&u<HB_RAMP.u1&&v>HB_RAMP.bot&&v<HB_RAMP.top?4:HB_PARK.some(q=>inR(q,u,v))||inR(HB_BAY,u,v)?1:0;
+  const id1=(u,v)=>shaft(u,v)?9:u>HB_RAMP.u0&&u<HB_RAMP.u1&&v>HB_RAMP.bot&&v<HB_RAMP.top?4:inR(HB_BAY,u,v)?5:HB_PARK.some(q=>inR(q,u,v))?1:0;  // (5: the stairwell, walled off from the car park but for its south end)
   const id2=(u,v)=>shaft(u,v)?9:inR(HB_CIN,u,v)?2:inR(HB_FOY,u,v)||inR(HB_COR,u,v)?3:0;
   const span={1:[HB.B1,HB.TOP],2:[HB.B2,HB.TOP],3:[HB.B2,HB.B1-0.4]},col={1:0xb8b4aa,2:0x5a1f2a,3:0xc9a98a};
-  const skip=(a,b,u,v,ax)=>a===b||a===9||b===9||a===4||b===4||(a===2&&b===3||a===3&&b===2)&&ax==='u'&&v>HB_DOOR[0]&&v<HB_DOOR[1];
+  const skip=(a,b,u,v,ax)=>a===b||a===9||b===9||(a===5||b===5)&&(a+b!==6||ax==='v'&&Math.abs(v-ST.va)<0.3)||(a===4||b===4)&&(a+b!==5||ax==='v'&&Math.abs(v-HB_RAMP.bot)<0.3)||  // (the ramp: open only at its foot, the portal; walled off from the car park beside it)
+    (a===2&&b===3||a===3&&b===2)&&ax==='u'&&v>HB_DOOR[0]&&v<HB_DOOR[1];
   const emit=(ax,w)=>{const sp=[w.a,w.b].filter(x=>span[x]),lo=Math.min(...sp.map(x=>span[x][0])),hi=Math.max(...sp.map(x=>span[x][1]));
     for(const [id,sg] of [[w.a,-1],[w.b,1]]){if(!span[id])continue;const o=w.b0+sg*0.1,[y0,y1]=span[id],n=ax==='u'?[sg,0,0]:[0,0,sg];  // (each face 10 cm into its own room, facing into it)
       const at=(oo,ya,yb)=>ax==='u'?[[oo,ya,w.s],[oo,ya,w.e],[oo,yb,w.e],[oo,yb,w.s]]:[[w.s,ya,oo],[w.e,ya,oo],[w.e,yb,oo],[w.s,yb,oo]];
