@@ -92,8 +92,10 @@ the cay's network, and traffic drives across. Ferries and planes can call there 
    round the island, the jetty road, a hill road with a crossroads, two lanes to the coast road, a roundabout by the
    jetty; ground levelled under the roads; markings, lamps, the maps; a car hire lot by the jetty. You get there by the ferry from East
    Point and drive a hired car.
-3. **Traffic on the network:** cars choosing routes through any junction, giving way, traffic lights and
-   roundabouts, lane changes; traffic crossing the causeway in both directions.
+3. **Traffic on the network** (done, 2026-12-09, `js/v2traffic.js`): cars choosing their way at every junction,
+   giving way (minor roads, the coast road's T-junctions, the roundabout), following each other, slowing for bends,
+   a turning circle at the jetty. Not yet: traffic lights (the cay has no busy junction that needs them), lane
+   changes (one lane each way), recovering into the network after a crash.
 4. **Plots and buildings:** blocks of any shape between the roads, houses, shops and towers along curved streets.
    Pavements, pedestrians walking them, and crossings.
 5. **Walk-in shops and restaurants:** insides built in place, real doorways, staff and customers, things to buy.

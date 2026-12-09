@@ -14,9 +14,9 @@ import {MT_ST} from './metro.js';
 import {obbDist} from './collision.js';
 import {AMBER,CAR_FADE,CSHADOW_SEE,LR,carFadeMat,carGlassMat,carGrille,carParts,carShadowAdd,carShadowDone,lampRole,
   lampUnit,sideSeam,updateCarLamps,wheelModel,wheelModelLo} from './carparts.js';
-import {BIKE_MIX,BIKE_SHARE,BIKE_STAND,BUSES,DAMAGED,TAXI_COL,bikeLean,bikeRider,busChooseNext,busDrive,carHorn,dmgGeo,
-  dmgRepair,hasSignals,helmDone,helmOn,helmPut,lookScenes,lookSlow,peds,player,signalAt,taxiChooseNext,taxiCityAt,
-  taxiDrive,updateKnocked,wheelieFront} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {BIKE_MIX,BIKE_SHARE,BIKE_STAND,BUSES,CAYT,DAMAGED,TAXI_COL,bikeLean,bikeRider,busChooseNext,busDrive,carHorn,
+  dmgGeo,dmgRepair,hasSignals,helmDone,helmOn,helmPut,lookScenes,lookSlow,peds,player,signalAt,taxiChooseNext,
+  taxiCityAt,taxiDrive,updateKnocked,wheelieFront} from './index.js';  // (files loaded later: index.js runs every module in order)
 const traffic=[],freeCars=[];  // (how many traffic cars: OPT.traffic, the 'Traffic' setting)
 /* car types. Models face -z, y is the bottom of each box. hw/hl = half width/length (collisions), wr = wheel
    radius, wx/wz = wheel positions, top = top speed in m/s (x 3.6 = km/h), accel/steer/grip = handling,
@@ -431,12 +431,12 @@ function firstHit(c,near,ppl){
   return [1e9,null,null];
 }
 function updateTraffic(dt,F){
-  if(traffic.length-BUSES.length<OPT.traffic)spawnTraffic(null,F,false);  // (buses don't count)
+  if(traffic.length-BUSES.length-CAYT.length<OPT.traffic)spawnTraffic(null,F,false);  // (buses don't count, nor Sunset Cay's cars: js/v2traffic.js)
   updateKnocked(dt);lookScenes();const pc=player.car;
   // people out on a zebra crossing (walking across, or turning back once they've stepped off the kerb)
   _cross.length=0;for(const p of peds)if(p.ok&&p.cr&&(p.cr.go||p.cr.back&&p.cr.u>1.5))_cross.push(p.man.g.position);
   for(const c of traffic){
-    if(c.sched||c.knock)continue;  // (a car knocked by a crash slides to a stop first: js/crash.js)  // (an intercity coach away from you keeps to its timetable instead: js/intercity.js)
+    if(c.sched||c.knock||c.cay)continue;  // (on Sunset Cay's roads: js/v2traffic.js)  // (a car knocked by a crash slides to a stop first: js/crash.js)  // (an intercity coach away from you keeps to its timetable instead: js/intercity.js)
     const q=c.obj.position;
     // look along the path we're about to drive (including the curve through the next junction) for the first thing
     // in the way: 'you' (you or your car), 'parked' (a car left in the road) or a traffic car. gap = free road ahead
