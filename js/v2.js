@@ -13,9 +13,9 @@ import {MAP_COLS} from './hud.js';
 import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
 import {RD_FLAT,beachDraw,castleClear,castleDown,castleFloor,castleHole,castleLevel,castleOnMap,castleOnMini,evenLight,
-  hbDown,hotelClear,hotelFloor,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,marinaOnMap,marinaOnMini,rdClear,rdDraw,
-  rdOnMap,rdOnMini,rdSurf,seaDraw,seaShells,thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,
-  twDraw,twFloor,twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
+  hbDown,hotelClear,hotelFloor,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightFloor,lightOnMap,
+  lightOnMini,marinaOnMap,marinaOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,seaDraw,seaShells,thingsDraw,tunAt,
+  tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twFloor,twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -74,7 +74,11 @@ const V2_CLIFF={x:14900,z:-2990,R:170,R2:300,H:24};
 function v2Cliff(x,z,h){const C=V2_CLIFF,w=1-clamp((Math.hypot(x-C.x,z-C.z)-C.R)/(C.R2-C.R),0,1);if(w<=0)return h;const d=v2Dist(x,z);if(d<0)return h;
   const b7=SEA_Y+(0.6-SEA_Y)*(7/40)**0.8,t=clamp((d-7)/7,0,1),face=b7+(C.H-b7)*t*t*(3-2*t),top=C.H+1.4*terVN(x/35+1.7,z/35+4.4);
   const c=d<7?h:d<14?face:d<70?top:top+(h-top)*clamp((d-70)/50,0,1);return h+(Math.max(c,d<7?-9:c)-h)*w;}
-const v2Hn=(x,z)=>v2Cliff(x,z,v2Hn0(x,z)+v2Ridge(x,z));
+// the knoll at the island's eastern tip the lighthouse stands on (js/v2light.js): a flat top r across, H high, falling away
+// to R; it fades out within 12 m of the coast, so its seaward side is a steep bank down to the shore
+const V2_KNOLL={x:15873,z:-2080,R:55,r:20,H:9};
+function v2Knoll(x,z){const K=V2_KNOLL,dd=Math.hypot(x-K.x,z-K.z);if(dd>=K.R)return 0;const t=clamp((K.R-dd)/(K.R-K.r),0,1);return K.H*t*t*(3-2*t)*clamp(v2Dist(x,z)/12,0,1);}
+const v2Hn=(x,z)=>v2Cliff(x,z,v2Hn0(x,z)+v2Ridge(x,z)+v2Knoll(x,z));
 function v2Color(h,d,ny){
   if(d<0||h<SEA_Y+0.15)return [0.74,0.7,0.56];  // wet sand under the water
   const sand=[0.86,0.79,0.6],grass=[0.5,0.7,0.37],t=clamp((d-30)/18,0,1),dry=clamp((1-ny)*5,0,0.35);
@@ -95,7 +99,7 @@ function v2Chunk(cx,cz){
   const Y=(lx,lz)=>v2Grid(hs,lx,lz);
   const wood=terVN(ox/400+3.1,oz/400+9.4),nt=Math.round(2+30*clamp((wood-0.45)/0.3,0,1));  // trees: woods in some parts, a few lone ones elsewhere
   for(let i=0;i<nt;i++){const x=(r()-0.5)*76,z=(r()-0.5)*76,s=0.9+r()*0.6,g=pick(GREENS,r),y=Y(x,z)-0.15;
-    if(v2Dist(ox+x,oz+z)<55||!rdClear(ox+x,oz+z,RD_FLAT+2)||!twClear(ox+x,oz+z,2)||!hotelClear(ox+x,oz+z)||!castleClear(ox+x,oz+z))continue;
+    if(v2Dist(ox+x,oz+z)<55||!rdClear(ox+x,oz+z,RD_FLAT+2)||!twClear(ox+x,oz+z,2)||!hotelClear(ox+x,oz+z)||!castleClear(ox+x,oz+z)||!lightClear(ox+x,oz+z))continue;
     if(r()<0.25)pineTree(T,x,y,z,s);else leafTree(T,x,y,z,s,g);solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
   rdDraw(k,cx,cz);  // the roads, junctions, lamps and the car hire lot (js/v2roads.js)
   twDraw(k,cx,cz);  // the harbour town's pavements and buildings (js/v2town.js)
@@ -124,15 +128,16 @@ function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   {const pv=twPave(x,z);if(pv!==null&&pv>g)g=pv;}  // (on a pavement: js/v2town.js)
   {const fl=twFloor(x,z,y);if(fl!==null)g=fl;}
   {const cf=castleFloor(x,z,y);if(cf!==null&&(cf>g||castleDown(x,z,cf,y)))g=cf;}  // (the castle's tower and what's under it: js/v2castle.js)
+  {const lf=lightFloor(x,z,y);if(lf!==null&&lf>g)g=lf;}  // (the lighthouse: its plinth, stairs, lantern and gallery, js/v2light.js)
   {const hf=hotelFloor(x,z,y);if(hf!==null&&(hf>g||hbDown(x,z,hf)))g=hf;}  // (the hotel's floors, stairs and lift: js/v2hotel.js)  // (in a shop: its floor, js/v2shops.js; the ground under it is cut lower)
   {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
   return g;}
 // the big map: the island's outline, filled as land
 function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;g.beginPath();V2_SEG.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();
-  rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
+  rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);lightOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
   bmLabel(g,V2_ISLAND.name,bmX(14800+ox),bmZ(-2000+oz),16,'800','rgba(20,23,31,.6)');}
 // the minimap: the island's land over its tiles' sea
-function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();rdOnMini(mg);tunOnMini(mg);twOnMini(mg);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
+function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();rdOnMini(mg);tunOnMini(mg);twOnMini(mg);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
 // where the game starts while World v2 is being built (js/main.js): on foot at the car hire lot by Sunset Cay's
 // jetty, your car in a free bay beside you (the lot's own hire cars take every other bay from its west end)
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
@@ -140,4 +145,4 @@ const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
 const V2_ISLAND={id:'v2',name:'Sunset Cay'};
 const v2Island=(cx,cz)=>v2Tile(cx,cz)?V2_ISLAND:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
 export {V2_CP,V2_SEG,V2_BOX,v2Tile,v2Wrap,v2Inside,V2_NEAR,_v2Near,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,
-  v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_START};
+  v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START};
