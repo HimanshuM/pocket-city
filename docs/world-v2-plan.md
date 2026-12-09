@@ -90,8 +90,8 @@ the cay's network, and traffic drives across. Ferries and planes can call there 
    to sea, better sand colours, no tile lines on the minimap.
 2. **Road network, drawn and drivable** (done, 2026-12-09, `js/v2roads.js`): nodes and curved roads, a coast road
    round the island, the jetty road, a hill road with a crossroads, two lanes to the coast road, a roundabout by the
-   jetty; ground levelled under the roads; markings, lamps, the maps; a car hire lot by the jetty. (The cay is reached by the ferry from East Point; cars on the cay
-   come from somewhere on the island until a car ferry is added.)
+   jetty; ground levelled under the roads; markings, lamps, the maps; a car hire lot by the jetty. You get there by the ferry from East
+   Point and drive a hired car.
 3. **Traffic on the network:** cars choosing routes through any junction, giving way, traffic lights and
    roundabouts, lane changes; traffic crossing the causeway in both directions.
 4. **Plots and buildings:** blocks of any shape between the roads, houses, shops and towers along curved streets.
