@@ -1,5 +1,6 @@
 // npm run imports -- js/a.js js/b.js ...: rewrites those files' import lines from what they actually use, and makes
-// sure every top-level name of every module is in its export list (so a new function is importable straight away).
+// every module's export list match its top-level names (a new function is importable straight away; a removed one
+// drops out).
 // Names from a file listed earlier in js/index.js come from that file; names from a later one come from ./index.js
 // (so importing never changes the order modules run in).
 import fs from 'node:fs';
@@ -24,8 +25,9 @@ for (const f of files) {
   for (const n of names) owner[n] = f;
   const ex = ast.body.find(n => n.type === 'ExportNamedDeclaration' && !n.declaration && !n.source);
   const have = new Set(ex ? ex.specifiers.map(s => s.exported.name) : []);
-  if (names.some(n => !have.has(n))) {
-    const list = wrap('export {', [...have, ...names.filter(n => !have.has(n))], '};');
+  const keep = [...have].filter(n => names.includes(n));  // (names no longer declared drop out)
+  if (names.some(n => !have.has(n)) || keep.length < have.size) {
+    const list = wrap('export {', [...keep, ...names.filter(n => !have.has(n))], '};');
     src = ex ? src.slice(0, ex.range[0]) + list + src.slice(ex.range[1]) : src.replace(/\s*$/, '\n') + list + '\n';
     fs.writeFileSync(ROOT + f, src); console.log('exports updated:', f);
   }

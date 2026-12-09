@@ -88,8 +88,9 @@ the cay's network, and traffic drives across. Ferries and planes can call there 
    `pocketCity.sunsetCay()` jumps there.
 1. **Finish the basics:** the island visible from afar (the distant skyline and far hills), a limit on walking out
    to sea, better sand colours, no tile lines on the minimap.
-2. **Road network, drawn and drivable:** the network as data, road and junction surfaces, markings, lamps, the
-   maps, and driving on it. (The cay is reached by the ferry from East Point; cars on the cay
+2. **Road network, drawn and drivable** (done, 2026-12-09, `js/v2roads.js`): nodes and curved roads, a coast road
+   round the island, the jetty road, a hill road with a crossroads, two lanes to the coast road, a roundabout by the
+   jetty; ground levelled under the roads; markings, lamps, the maps; a car hire lot by the jetty. (The cay is reached by the ferry from East Point; cars on the cay
    come from somewhere on the island until a car ferry is added.)
 3. **Traffic on the network:** cars choosing routes through any junction, giving way, traffic lights and
    roundabouts, lane changes; traffic crossing the causeway in both directions.

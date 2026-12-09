@@ -11,6 +11,7 @@ import {terMat,terVN} from './terrain.js';
 import {MAP_COLS} from './hud.js';
 import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
+import {RD_FLAT,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -51,8 +52,8 @@ function v2Dist(x,z){[x,z]=v2Wrap(x,z);const S=v2Segs(Math.floor(x/CH),Math.floo
   for(const i of S){const [ax,az]=V2_SEG[i],[bx,bz]=V2_SEG[(i+1)%n],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1),
     px=ax+dx*t-x,pz=az+dz*t-z,d=px*px+pz*pz;if(d<best){best=d;side=dx*(z-az)-dz*(x-ax);}}
   const d=Math.min(Math.sqrt(best),V2_NEAR);return side>0?d:-d;}  // (clockwise outline: inland is to the right of each piece)
-// the ground's height: the sea floor shelving up to the waterline on the outline, a beach, then gentle downs inland
-function v2H(x,z){const d=v2Dist(x,z);
+// the natural ground's height: the sea floor shelving up to the waterline on the outline, a beach, then gentle downs inland
+function v2Hn(x,z){const d=v2Dist(x,z);
   if(d<0)return Math.max(SEA_Y+d*0.05,-9);
   if(d<40)return SEA_Y+(0.6-SEA_Y)*(d/40)**0.8;
   const t=clamp((d-40)/220,0,1),hill=terVN(x/260+31.7,z/260+5.3);
@@ -61,11 +62,13 @@ function v2Color(h,d,ny){
   if(d<0||h<SEA_Y+0.15)return [0.62,0.58,0.45];  // wet sand under the water
   const sand=[0.86,0.79,0.6],grass=[0.5,0.7,0.37],t=clamp((d-30)/18,0,1),dry=clamp((1-ny)*5,0,0.35);
   return [0,1,2].map(i=>(sand[i]*(1-t)+grass[i]*t)*(1-dry)+[0.55,0.5,0.4][i]*dry);}
+// the ground as built: the natural ground levelled under the roads (js/v2roads.js)
+const v2H=(x,z)=>v2Flatten(x,z,v2Hn(x,z));
 const V2_N=16;  // ground cells across a tile (5 m)
 // a tile of the island: its own little builder, then the same chunk record makeChunk keeps
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
+  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
   const N=V2_N,S=CH/N,T=k.T,hs=new Float32Array((N+1)*(N+1));let top=-1e9;
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const lx=-HALF+i*S,lz=-HALF+j*S,x=ox+lx,z=oz+lz,h=v2H(x,z);hs[j*(N+1)+i]=h;top=Math.max(top,h);}
   if(top>-6){const b=T.p.length/3,H=(i,j)=>hs[clamp(j,0,N)*(N+1)+clamp(i,0,N)];
@@ -75,13 +78,15 @@ function v2Chunk(cx,cz){
   const Y=(lx,lz)=>v2Grid(hs,lx,lz);
   const wood=terVN(ox/400+3.1,oz/400+9.4),nt=Math.round(2+30*clamp((wood-0.45)/0.3,0,1));  // trees: woods in some parts, a few lone ones elsewhere
   for(let i=0;i<nt;i++){const x=(r()-0.5)*76,z=(r()-0.5)*76,s=0.9+r()*0.6,g=pick(GREENS,r),y=Y(x,z)-0.15;
-    if(v2Dist(ox+x,oz+z)<55)continue;
+    if(v2Dist(ox+x,oz+z)<55||!rdClear(ox+x,oz+z,RD_FLAT+2))continue;
     if(r()<0.25)pineTree(T,x,y,z,s);else leafTree(T,x,y,z,s,g);solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
+  rdDraw(k,cx,cz);  // the roads, junctions, lamps and the car hire lot (js/v2roads.js)
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   const mP=meshOf(k.P,propMat,true),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(T,terMat,true),meshOf(k.G,glowMat,false)].filter(Boolean);
   meshes.forEach(m=>{if(m.material!==propMat)m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
-  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:[],lamps:k.lamps,hlamps:k.hlamps,lanes:[],doors:[],raised:k.raised,rails:[],paved:[],glows:[],
+  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:k.cars,signals:[],lamps:k.lamps,hlamps:k.hlamps,lanes:[],doors:[],raised:k.raised,rails:[],paved:[],glows:k.glows,
     type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs};
+  for(const c of k.cars)c.src=ch;
   ch.ao=new Float32Array(k.ao);AO.v++;
   chunks.set(key,ch);}
 // the height of a tile's ground mesh at (lx, lz) round its middle, on the same triangles it's drawn with
@@ -92,15 +97,17 @@ function v2Grid(hs,lx,lz){const N=V2_N,S=CH/N,u=clamp((lx+HALF)/S,0,N-1e-6),v=cl
 // tiles', and structures': the ferry jetty)
 function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   let g=ch&&ch.v2h?v2Grid(ch.v2h,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);
+  {const rs=rdSurf(x,z);if(rs!==null&&rs>g)g=rs;}  // (on the asphalt: js/v2roads.js)
   {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
   return g;}
 // the big map: the island's outline, filled as land
 function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;g.beginPath();V2_SEG.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();
+  rdOnMap(g,ox,oz);  // its roads (js/v2roads.js)
   bmLabel(g,V2_ISLAND.name,bmX(14800+ox),bmZ(-2000+oz),16,'800','rgba(20,23,31,.6)');}
 // the minimap: the island's land over its tiles' sea
-function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}
+function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();rdOnMini(mg);}  // (and its roads: js/v2roads.js)
 // the HUD badge's name for the island (islandAt doesn't know it)
 const V2_ISLAND={id:'v2',name:'Sunset Cay'};
 const v2Island=(cx,cz)=>v2Tile(cx,cz)?V2_ISLAND:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
 export {V2_CP,V2_SEG,V2_BOX,v2Tile,v2Wrap,v2Inside,V2_NEAR,_v2Near,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,
-  v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island};
+  v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn};
