@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {HAIRS,R0,SKINS,clamp,lerp,wrapA} from './util.js';
 import {camera,scene} from './renderer.js';
 import {chunks,groundY} from './world.js';
-import {gatherBoxes} from './collision.js';
+import {boxNear,gatherBoxes} from './collision.js';
 import {DRV_S,carDriveOff,carDriveOn,drvPose} from './carparts.js';
 import {carGeo,detach,freeCars,traffic} from './cars.js';
 import {animPerson,peds,setPose,standPose} from './people.js';
@@ -83,7 +83,7 @@ function boardIn(c,o={}){const p=player,m=p.man,T=c.T;
   m.g.visible=true;p.board=b;p.vy=0;}
 function boardOut(c=player.car,o={}){const p=player,T=c.T,pos=c.obj.position,co=Math.cos(c.h),s=Math.sin(c.h),out=T.hw+(T.bike?0.35:0.5);
   let side=1;if(!o.pass)for(const sd of [-1,1]){const x=pos.x+sd*co*(out+0.3),z=pos.z-sd*s*(out+0.3);  // the driver's side unless something's there
-    if(!gatherBoxes(x,z).some(b=>x>b[0]-0.4&&x<b[2]+0.4&&z>b[1]-0.4&&z<b[3]+0.4)){side=sd;break;}}
+    if(!gatherBoxes(x,z).some(b=>boxNear(b,x,z,0.4))){side=sd;break;}}
   if(!o.pass){c.v=c.vl=c.wy=0;c.steer=c.wsteer=0;c.sy=c.svy=c.pa=c.pw=0;c.brk=c.rev=false;c.ign=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);
     c.src='free';freeCars.push(c);p.car=null;}
   const m=p.man;m.g.visible=true;const b=boardMake(c,m,{out:true,side,pass:o.pass,rear:o.pass,done:o.done});p.board=b;bStep(b,0);

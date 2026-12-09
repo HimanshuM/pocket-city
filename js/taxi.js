@@ -6,7 +6,7 @@ import {camera} from './renderer.js';
 import {chunks,groundY,makeChunk} from './world.js';
 import {roadOpen} from './parkway.js';
 import {linkAt} from './highway.js';
-import {gatherBoxes,obbDist} from './collision.js';
+import {boxNear,gatherBoxes,obbDist} from './collision.js';
 import {CAR_TYPES,chooseNext,freeCars,legLen,makeCar,roadPt,spawnTraffic,tPose,traffic,turnGeom} from './cars.js';
 import {STOP_LANDMARKS,busStopNear,smooth01} from './bus.js';
 import {BM,actx,bmX,bmZ,boardIn,boardOut,cam,canBoard,carHorn,carThud,dayT,fadeSwap,fading,master,muted,player,playing,
@@ -184,7 +184,7 @@ function leaveTaxi(){const c=player.taxi.c,T=c.taxi;
   if(canBoard(c)){if(T){if(T.ph==='go')T.lane=true;T.ph='arrived';}player.taxi=null;
     boardOut(c,{pass:true,done:()=>{TAXI.c=null;TAXI.pick=null;taxiDone(c);}});return;}
   fadeSwap(()=>{const c=player.taxi.c,q=c.obj.position,p=player,rx=Math.cos(c.h),rz=-Math.sin(c.h);  // out on the kerb side (the right)
-    const free=o=>!gatherBoxes(q.x+rx*o,q.z+rz*o).some(b=>q.x+rx*o>b[0]-0.4&&q.x+rx*o<b[2]+0.4&&q.z+rz*o>b[1]-0.4&&q.z+rz*o<b[3]+0.4);
+    const free=o=>!gatherBoxes(q.x+rx*o,q.z+rz*o).some(b=>boxNear(b,q.x+rx*o,q.z+rz*o,0.4));
     // (onto the pavement if there's room: stopped in the lane at a light, the kerb is a bit further)
     const o=[3.4,2.6].find(free)||2.6;p.x=q.x+rx*o;p.z=q.z+rz*o;p.y=groundY(p.x,p.z,q.y+0.5);p.vy=0;p.h=c.h;p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);
     cam.yaw=c.h;cam.pitch=0.25;p.taxi=null;TAXI.c=null;TAXI.pick=null;taxiDone(c);carThud(0.12);});}

@@ -5,7 +5,7 @@ import {camera} from './renderer.js';
 import {wheelCamera} from './pier.js';
 import {shipCamera} from './cruise.js';
 import {rideCamera} from './trains.js';
-import {gatherBoxes} from './collision.js';
+import {boxNear,gatherBoxes} from './collision.js';
 import {busCamera} from './bus.js';
 import {terH} from './terrain.js';
 import {MR_TH,mtnInTunnel} from './mountains.js';
@@ -36,7 +36,7 @@ function updateCamera(dt,F,now){
   const boxes=player.inside?player.inside.boxes:ins?ins.boxes:gatherBoxes(F.x,F.z);let d=dist;
   const step=player.inside?0.25:0.6;
   for(let s=player.inside?0.3:1;s<=dist;s+=step){const x=F.x+camDir.x*s,y=ty+camDir.y*s,z=F.z+camDir.z*s;
-    if(boxes.some(b=>y<b[4]&&!(y<b[5])&&x>b[0]-0.3&&x<b[2]+0.3&&z>b[1]-0.3&&z<b[3]+0.3)){d=player.inside?Math.max(0.3,s-0.3):Math.max(1.2,s-0.6);break;}}
+    if(boxes.some(b=>y<b[4]&&!(y<b[5])&&boxNear(b,x,z,0.3))){d=player.inside?Math.max(0.3,s-0.3):Math.max(1.2,s-0.6);break;}}
   if(player.inside)player.man.g.visible=d>0.9;  // in a tight spot indoors, look over your shoulder instead of through yourself
   const tx=F.x+camDir.x*d,tyy=ty+camDir.y*d-0.8*ku,tz=F.z+camDir.z*d;
   // indoors, when a wall gets in the way the camera jumps in at once, so it never glides through a wall corner

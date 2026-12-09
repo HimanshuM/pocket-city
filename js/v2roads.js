@@ -42,7 +42,8 @@ const RD_RING=rdSpline(RD_RING_CP,true);
 const ringAt=(x,z)=>{let bi=0,bd=1e18;RD_RING.forEach(([a,b],i)=>{const d=(a-x)**2+(b-z)**2;if(d<bd){bd=d;bi=i;}});return bi;};
 // the nodes: kind 'rb' (roundabout), 'x' (a junction), 'turn' (a turning circle at a road's end); on the coast road where noted
 const RD_NODES={jt:{x:13692,z:-1700,kind:'turn'},w:{ring:[13830,-1700],kind:'rb'},j:{x:14800,z:-2100,kind:'x'},
-  e:{ring:[15720,-2050],kind:'x'},n:{ring:[14750,-2900],kind:'x'},s:{ring:[14960,-1650],kind:'x'}};
+  e:{ring:[15720,-2050],kind:'x'},n:{ring:[14750,-2900],kind:'x'},s:{ring:[14960,-1650],kind:'x'},
+  a:{x:13990,z:-1760,kind:'x'},b:{ring:[13795,-1960],kind:'x'},c:{ring:[13850,-1460],kind:'x'}};  // (a, b, c: the harbour town's crossroads and the ends of its streets on the coast road)
 for(const [id,N] of Object.entries(RD_NODES)){N.id=id;if(N.ring){N.ri=ringAt(...N.ring);[N.x,N.z]=RD_RING[N.ri];}
   N.y=0;let k=0;for(let a=0;a<8;a++)for(const r of [0,8,16]){N.y+=v2Hn(N.x+Math.cos(a)*r,N.z+Math.sin(a)*r);k++;}N.y=Math.max(0.5,N.y/k);}
 // the roads: [from, to, points between, minor (give way at its ends)]; the coast road is cut at its nodes
@@ -52,7 +53,8 @@ const RD_EDGES=[];
   const N=RD_NODES,road=(a,b,via,minor,name)=>RD_EDGES.push({a:N[a],b:N[b],pts:rdSpline([[N[a].x,N[a].z],...via,[N[b].x,N[b].z]],false),minor,name});
   road('jt','w',[[13750,-1702]],false,'Jetty Road');
   for(const E of RD_EDGES)E.ring=E.name==='Coast Road';
-  road('w','j',[[14150,-1820],[14480,-2050]],false,'Hill Road');road('j','e',[[15150,-1980],[15450,-2080]],false,'Hill Road');
+  road('w','a',[],false,'Hill Road');road('a','j',[[14150,-1820],[14480,-2050]],false,'Hill Road');
+  road('a','b',[[13955,-1855],[13880,-1945]],true,'Market Street');road('c','a',[[13940,-1490],[14010,-1580],[14025,-1665]],true,'Harbour Lane');road('j','e',[[15150,-1980],[15450,-2080]],false,'Hill Road');
   road('j','n',[[14760,-2450]],true,'North Lane');road('j','s',[[14880,-1880]],true,'Cove Lane');}
 // the roads meeting at each node, and who gives way there: at a junction, a minor road, or (where the coast road
 // runs through) any road that isn't the coast road (class 0 gives way to class 1); at a roundabout or turning circle,

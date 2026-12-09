@@ -10,7 +10,7 @@ import {nearRailCounter} from './terminus.js';
 import {nearStationTickets} from './mltrack.js';
 import {boardTrain,boardableTrain,trainExit} from './trains.js';
 import {boardMetro,boardableMetro} from './metro.js';
-import {gatherBoxes,nearCars,obbDist,pushBoxes,pushCarOBB} from './collision.js';
+import {boxNear,gatherBoxes,nearCars,obbDist,pushBoxes,pushCarOBB} from './collision.js';
 import {carDriveOff,carDriveOn} from './carparts.js';
 import {carGeo,detach,freeCars,layTyreMarks} from './cars.js';
 import {animPerson,makePerson,peds} from './people.js';
@@ -136,7 +136,7 @@ function interact(){
   if(p.car&&canBoard(p.car)){if(Math.abs(p.car.v)>BAIL_V)bailOut();else boardOut();return;}  // (climbing out, or at speed diving out: js/carboard.js)
   if(p.car){const c=p.car,pos=c.obj.position,co=Math.cos(c.h),s=Math.sin(c.h);
     for(const side of [-1,1]){const t={x:pos.x+side*co*(c.T.hw+1.2),z:pos.z-side*s*(c.T.hw+1.2)};
-      const blocked=gatherBoxes(t.x,t.z).some(b=>t.x>b[0]-0.4&&t.x<b[2]+0.4&&t.z>b[1]-0.4&&t.z<b[3]+0.4);
+      const blocked=gatherBoxes(t.x,t.z).some(b=>boxNear(b,t.x,t.z,0.4));
       if(!blocked||side===1){p.x=t.x;p.z=t.z;break;}}
     c.v=c.vl=c.wy=0;c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);if(c.T.bike)rideOff(c);else carDriveOff(c);c.src='free';freeCars.push(c);
     carThud(0.12);p.car=null;p.h=c.h;p.y=groundY(p.x,p.z,c.obj.position.y);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);return;}

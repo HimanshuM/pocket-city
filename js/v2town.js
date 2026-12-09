@@ -1,0 +1,177 @@
+/* ---------- world v2: Sunset Cay's harbour town ---------- */
+import {CH,clamp,hash2,pick,rng,shade} from './util.js';
+import {wrapCX,wrapCZ} from './worldplan.js';
+import {shopAwning} from './world.js';
+import {oBoxMake} from './collision.js';
+import {signText} from './depots.js';
+import {BM,bmX,bmZ} from './worldmap.js';
+import {v2Dist,v2H,v2Wrap} from './v2.js';
+import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_STEP,RD_Y,rdNear} from './v2roads.js';
+// The harbour town round the roundabout by the jetty: the streets within TW_R of TW_C get pavements, and plots along
+// them get buildings. Nothing here follows the 80 m grid (tiles only say which one draws what).
+//   - Pavements (TW_TRI, triangles in world coordinates; TW_KERB, their kerb faces): a strip PV_W wide each side of
+//     a street (from its edge out), PV_H above the asphalt, ending at a junction's mouth, where a corner piece joins
+//     it to the next street's (the inner edge exactly the junction's asphalt edge), and round the roundabout an
+//     annulus between its streets' mouths (a strip's inner edge follows the ring where it comes in). twPave is the
+//     pavement's height at a point (v2Ground uses it, so you walk on it); a strip ends where the town does.
+//   - Buildings (TW_BLD): plots along each street side, frontage TW_FRONT from the middle, turned to face the street
+//     wherever it runs (built in their own frame, front +z, then turned: frame), kept off other streets, junctions,
+//     pads, the beach and each other; a plinth down to the ground where it falls away. Ground-floor shops (more near
+//     the middle) have a shopfront: windows, a door, an awning and a lit name. Solid as turned boxes (oBoxMake).
+const PV_W=2.6,PV_H=0.15,TW_C=[13900,-1720],TW_R=330,TW_FRONT=RD_HW+PV_W+0.4;
+const PV_COL=0xbdb8ad,KERB_COL=0xd6d2c8;
+const twIn=(x,z)=>Math.hypot(x-TW_C[0],z-TW_C[1])<TW_R;
+// a road's point at distance s along it: middle, right normal, height
+function edgeAt(E,s){const n=E.pts.length,f=clamp(s/RD_STEP,0,n-1),i=Math.min(Math.floor(f),n-2),t=f-i,a=E.pts[i],b=E.pts[i+1],na=E.nrm[i],nb=E.nrm[i+1];
+  let nx=na[0]+(nb[0]-na[0])*t,nz=na[1]+(nb[1]-na[1])*t;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;
+  return {x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,y:E.y[i]+(E.y[i+1]-E.y[i])*t,nx,nz};}
+const sideOK=(E,sg)=>!(E.name==='Jetty Road'&&sg<0);  // (the car hire lot is on the jetty road's left)
+const circR=N=>N.kind==='rb'?RB_RO:N.kind==='turn'?11:0;
+
+/* pavements */
+const TW_TRI=[],TW_KERB=[];
+const tri=(a,b,c)=>TW_TRI.push([a,b,c]);
+// a vertical face from a to b ([x, z]), top ya/yb, bottom ba/bb, facing n
+const kerb=(a,b,ya,yb,ba,bb,n)=>TW_KERB.push({a,b,ya,yb,ba,bb,n});
+for(const E of RD_EDGES)for(const sg of [1,-1]){if(!sideOK(E,sg))continue;
+  const L=RD_HW+PV_W;
+  // where it starts and ends: a junction's mouth corner (its sample, like the asphalt polygon), or where its outer edge meets a ring
+  const endS=(N,first)=>{if(N.kind==='x')return Math.round((first?E.t0:E.t1)/RD_STEP)*RD_STEP;const R=circR(N);
+    const out=s=>{const p=edgeAt(E,s);return Math.hypot(p.x+sg*p.nx*L-N.x,p.z+sg*p.nz*L-N.z)-R;};
+    let lo=first?0:E.len-R-10,hi=first?R+10:E.len;if(!first)[lo,hi]=[hi,lo];
+    for(let k=0;k<30;k++){const m=(lo+hi)/2;if(out(m)<0)lo=m;else hi=m;}return (lo+hi)/2;};
+  const sA=endS(E.a,true),sB=endS(E.b,false);if(sB<=sA)continue;
+  const ss=[sA];for(let s=Math.ceil(sA/RD_STEP+1e-6)*RD_STEP;s<sB-1e-6;s+=RD_STEP)ss.push(s);ss.push(sB);
+  // each section: inner and outer points; the inner edge follows a ring where it comes in
+  const sec=s=>{const p=edgeAt(E,s);let li=RD_HW;
+    for(const N of [E.a,E.b]){const R=circR(N);if(!R)continue;const qx=p.x-N.x,qz=p.z-N.z,qn=(qx*p.nx+qz*p.nz)*sg,disc=qn*qn-(qx*qx+qz*qz)+R*R;
+      if(disc>0)li=Math.max(li,Math.min(L,-qn+Math.sqrt(disc)));}
+    const y=p.y+RD_Y+PV_H;
+    return {s,y,yr:p.y+RD_Y,i:[p.x+sg*p.nx*li,y,p.z+sg*p.nz*li],o:[p.x+sg*p.nx*L,y,p.z+sg*p.nz*L],n:[sg*p.nx,sg*p.nz],g:p.y,inn:twIn(p.x,p.z)};};
+  const S=ss.map(sec);
+  for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1];if(!a.inn||!b.inn)continue;
+    tri(a.i,a.o,b.o);tri(a.i,b.o,b.i);
+    kerb([a.i[0],a.i[2]],[b.i[0],b.i[2]],a.y,b.y,a.yr,b.yr,[-a.n[0],-a.n[1]]);
+    kerb([a.o[0],a.o[2]],[b.o[0],b.o[2]],a.y,b.y,a.g-0.3,b.g-0.3,a.n);
+    // a strip's end where the town ends: a face across it
+    for(const [c,d,sgn] of [[a,S[k-1],-1],[b,S[k+2],1]])if(!d||!d.inn){const tx=(b.i[0]-a.i[0]),tz=(b.i[2]-a.i[2]),l=Math.hypot(tx,tz)||1;
+      if((sgn<0&&k===0)||(sgn>0&&k+2===S.length))continue;
+      kerb([c.i[0],c.i[2]],[c.o[0],c.o[2]],c.y,c.y,c.g-0.3,c.g-0.3,[sgn*tx/l,sgn*tz/l]);}}}
+// the arms at a node: outward direction's angle, the road and which end, their mouth point
+function arms(N){const A=[];for(const E of N.edges)for(const first of [true,false]){if((first?E.a:E.b)!==N)continue;
+  const s=N.kind==='x'?Math.round((first?E.t0:E.t1)/RD_STEP)*RD_STEP:first?E.t0:E.t1,p=edgeAt(E,s);
+  A.push({E,first,p,th:Math.atan2(p.z-N.z,p.x-N.x)});}
+  return A.sort((a,b)=>a.th-b.th);}
+// the side of arm A facing the next arm round (increasing angle), and the side of B facing the one before
+const sgNext=A=>A.first?1:-1,sgPrev=A=>A.first?-1:1;
+for(const N of Object.values(RD_NODES)){if(!twIn(N.x,N.z)||N.kind==='turn')continue;const A=arms(N),y=N.y+RD_Y+PV_H,L=RD_HW+PV_W;
+  for(let k=0;k<A.length;k++){const a=A[k],b=A[(k+1)%A.length],sa=sgNext(a),sb=sgPrev(b);
+    const pa=sideOK(a.E,sa),pb=sideOK(b.E,sb);
+    if(N.kind==='x'){if(!pa||!pb)continue;
+      const P=(m,sg,l)=>[m.p.x+sg*m.p.nx*l,y,m.p.z+sg*m.p.nz*l],ai=P(a,sa,RD_HW),ao=P(a,sa,L),bi=P(b,sb,RD_HW),bo=P(b,sb,L);
+      const mx=(ai[0]+bi[0])/2,mz=(ai[2]+bi[2])/2;let ox=mx-N.x,oz=mz-N.z;const ol=Math.hypot(ox,oz)||1;ox/=ol;oz/=ol;
+      const mi=[mx,y,mz],mo=[mx+ox*PV_W,y,mz+oz*PV_W];
+      tri(mi,ai,ao);tri(mi,ao,mo);tri(mi,mo,bo);tri(mi,bo,bi);
+      kerb([ai[0],ai[2]],[bi[0],bi[2]],y,y,N.y+RD_Y,N.y+RD_Y,[-ox,-oz]);
+      for(const [p,q] of [[ao,mo],[mo,bo]]){const dx=q[0]-p[0],dz=q[2]-p[2],l=Math.hypot(dx,dz)||1;let nx=dz/l,nz=-dx/l;if(nx*ox+nz*oz<0){nx=-nx;nz=-nz;}
+        kerb([p[0],p[2]],[q[0],q[2]],y,y,N.y-0.3,N.y-0.3,[nx,nz]);}}
+    else{// the roundabout: an annulus from one street's mouth to the next's (out to its pavement's outer edge, if it has one)
+      const R0=RB_RO,R1=RB_RO+PV_W,la=pa?L:RD_HW,lb=pb?L:RD_HW;let tb=b.th;if(tb<=a.th)tb+=Math.PI*2;
+      const a0=a.th+Math.asin(la/R0),a1=a.th+Math.asin(la/R1),b0=tb-Math.asin(lb/R0),b1=tb-Math.asin(lb/R1);if(b0<=a0)continue;
+      const n=Math.max(2,Math.ceil((b0-a0)*R1/2)),pt=(r,t)=>[N.x+Math.cos(t)*r,y,N.z+Math.sin(t)*r];
+      for(let i=0;i<n;i++){const ti0=a0+(b0-a0)*i/n,ti1=a0+(b0-a0)*(i+1)/n,to0=a1+(b1-a1)*i/n,to1=a1+(b1-a1)*(i+1)/n;
+        const p0=pt(R0,ti0),p1=pt(R0,ti1),q0=pt(R1,to0),q1=pt(R1,to1);tri(p0,q0,q1);tri(p0,q1,p1);
+        const tm=(ti0+ti1)/2,tn=(to0+to1)/2;
+        kerb([p0[0],p0[2]],[p1[0],p1[2]],y,y,N.y+RD_Y,N.y+RD_Y,[-Math.cos(tm),-Math.sin(tm)]);
+        kerb([q0[0],q0[2]],[q1[0],q1[2]],y,y,N.y-0.3,N.y-0.3,[Math.cos(tn),Math.sin(tn)]);}
+      // where a street without a pavement on that side comes in, the annulus's end faces it
+      for(const [t0,t1,on,e] of [[a0,a1,pa,-1],[b0,b1,pb,1]])if(!on){const p=pt(R0,t0),q=pt(R1,t1),tm=(t0+t1)/2;
+        kerb([p[0],p[2]],[q[0],q[2]],y,y,N.y-0.3,N.y-0.3,[-e*Math.sin(tm),e*Math.cos(tm)]);}}}}
+// finding a pavement triangle: a grid of 16 m cells
+const TW_CELL=16,TW_GRID=new Map();
+TW_TRI.forEach((t,ti)=>{const xs=t.map(p=>p[0]),zs=t.map(p=>p[2]);
+  for(let gx=Math.floor(Math.min(...xs)/TW_CELL);gx<=Math.floor(Math.max(...xs)/TW_CELL);gx++)for(let gz=Math.floor(Math.min(...zs)/TW_CELL);gz<=Math.floor(Math.max(...zs)/TW_CELL);gz++){
+    const k=gx+','+gz;let L=TW_GRID.get(k);if(!L)TW_GRID.set(k,L=[]);L.push(ti);}});
+// the pavement's height at (x, z), or null
+function twPave(x,z){[x,z]=v2Wrap(x,z);const L=TW_GRID.get(Math.floor(x/TW_CELL)+','+Math.floor(z/TW_CELL));if(!L)return null;
+  for(const ti of L){const [a,b,c]=TW_TRI[ti],d=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2]);if(Math.abs(d)<1e-9)continue;
+    const u=((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/d,v=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/d,w=1-u-v;
+    if(u>=-1e-6&&v>=-1e-6&&w>=-1e-6)return a[1]*u+b[1]*v+c[1]*w;}
+  return null;}
+
+/* buildings */
+const TW_PAL=[0xf2c6a0,0xece4cc,0xa9d4cc,0xf0d68a,0xe8a598,0xb8cde8,0xf4f1ea,0xd7c1e0,0xc9dfb0],TW_ROOF=[0xb5553a,0xa34a32,0xc06a45,0x5a6470,0x8a4a3a];
+const TW_SHOPS=[['CAFE',0x7a4a2a],['BAKERY',0xd08a3a],['FISH BAR',0x2a6fa8],['SURF SHOP',0x23a39a],['GIFTS',0xd9558a],['ICE CREAM',0xe86fa0],
+  ['DELI',0x3f8a4a],['BOOKS',0x6a4aa8],['CHEMIST',0x2e9e5a],['GROCER',0x4f9a3a],['BOUTIQUE',0xb04a7a],['TAVERN',0x8a3a2a],['PIZZA',0xd94141],
+  ['BIKES',0x2b5d9a],['FLORIST',0xc85a8a],['HARDWARE',0x8a6a3a]];
+const TW_BLD=[];
+// do two buildings' footprints (with margin m) overlap? (separating axes)
+function bOverlap(A,B,m){for(const Q of [A,B]){for(const [ax,az] of [[Q.c,-Q.s],[Q.s,Q.c]]){
+  const pr=P=>Math.abs(ax*P.c-az*P.s)*P.w/2+Math.abs(ax*P.s+az*P.c)*P.d/2;
+  const dist=Math.abs((B.x-A.x)*ax+(B.z-A.z)*az);if(dist>pr(A)+pr(B)+m)return false;}}return true;}
+// the footprint's points to test: corners, along the edges every 2 m, the middle
+function bPts(B){const pts=[];const at=(u,v)=>[B.x+u*B.c+v*B.s,B.z-u*B.s+v*B.c];
+  const nu=Math.ceil(B.w/2),nv=Math.ceil(B.d/2);
+  for(let i=0;i<=nu;i++)for(const v of [-B.d/2,B.d/2])pts.push(at(-B.w/2+B.w*i/nu,v));
+  for(let j=1;j<nv;j++)for(const u of [-B.w/2,B.w/2])pts.push(at(u,-B.d/2+B.d*j/nv));
+  pts.push(at(0,0));return pts;}
+for(const E of RD_EDGES)for(const sg of [1,-1]){
+  const r=rng(hash2(E.pts[0][0]|0,E.pts[0][1]|0)+(sg>0?7:13));let s=8;
+  while(s<E.len-8){const w=7+r()*7,d=9+r()*5,gap=r()<0.15?5+r()*4:0.8+r()*1.6,fl=2+(r()<0.55?1:0)+(r()<0.2?1:0),u=r(),col=pick(TW_PAL,r),rc=pick(TW_ROOF,r),flat=r()<0.22,shopR=r(),sh=pick(TW_SHOPS,r);
+    const sm=s+w/2,p=edgeAt(E,sm);s+=w+gap;
+    if(!twIn(p.x,p.z)||!sideOK(E,sg)||twPave(p.x+sg*p.nx*(RD_HW+PV_W/2),p.z+sg*p.nz*(RD_HW+PV_W/2))===null)continue;
+    // facing the street: its own +z toward the road
+    const fx=-sg*p.nx,fz=-sg*p.nz,h=Math.atan2(fx,fz);
+    for(const dd of [d,d*0.7]){const lat=TW_FRONT+dd/2,B={x:p.x+sg*p.nx*lat,z:p.z+sg*p.nz*lat,h,c:Math.cos(h),s:Math.sin(h),w,d:dd};
+      const pts=bPts(B);
+      if(pts.some(([x,z])=>{const q=rdNear(x,z);return (q&&q.d<TW_FRONT-0.1)||v2Dist(x,z)<22;}))continue;
+      if(TW_BLD.some(o=>bOverlap(o,B,0.6)))continue;
+      const gs=pts.map(([x,z])=>v2H(x,z)),y0=p.y+RD_Y+PV_H+0.02;if(Math.max(...gs)>y0+3)continue;
+      Object.assign(B,{y0,yb:Math.min(y0,...gs)-0.6,fl:clamp(fl-(Math.hypot(B.x-TW_C[0],B.z-TW_C[1])>220?1:0),2,4),col,rc,flat:flat&&fl>=3,
+        shop:shopR<(Math.hypot(B.x-TW_C[0],B.z-TW_C[1])<170?0.7:0.25)?sh:null,door:(u-0.5)*(w-3),road:E.name,
+        key:Math.floor(B.x/CH)+','+Math.floor(B.z/CH)});
+      TW_BLD.push(B);break;}}}
+// clear of the buildings (for trees): (x, z) at least m outside every footprint
+function twClear(x,z,m){[x,z]=v2Wrap(x,z);for(const B of TW_BLD){const dx=x-B.x,dz=z-B.z;if(dx*dx+dz*dz>900)continue;
+  if(Math.abs(dx*B.c-dz*B.s)<B.w/2+m&&Math.abs(dx*B.s+dz*B.c)<B.d/2+m)return false;}return twPave(x,z)===null;}
+
+/* drawing: each tile draws the pavement triangles and kerbs whose middle is in it, and the buildings whose middle is */
+const keyOf=(x,z)=>Math.floor(x/CH)+','+Math.floor(z/CH);
+const TW_TILES=new Map(),tileL=k=>{let T=TW_TILES.get(k);if(!T)TW_TILES.set(k,T={tri:[],kerb:[],bld:[]});return T;};
+for(const t of TW_TRI)tileL(keyOf((t[0][0]+t[1][0]+t[2][0])/3,(t[0][2]+t[1][2]+t[2][2])/3)).tri.push(t);
+for(const q of TW_KERB)tileL(keyOf((q.a[0]+q.b[0])/2,(q.a[1]+q.b[1])/2)).kerb.push(q);
+for(const B of TW_BLD)tileL(B.key).bld.push(B);
+// build f's shapes on the builders gbs round (0, 0), front +z, then turn them by h and move them to (x, z)
+function frame(gbs,x,z,h,f){const st=gbs.map(g=>g.p.length),ao=gbs.map(g=>g.ao);gbs.forEach(g=>g.ao=null);f();gbs.forEach((g,j)=>g.ao=ao[j]);
+  const c=Math.cos(h),s=Math.sin(h);
+  gbs.forEach((g,j)=>{for(let i=st[j];i<g.p.length;i+=3){const u=g.p[i],w=g.p[i+2];g.p[i]=x+u*c+w*s;g.p[i+2]=z-u*s+w*c;const nu=g.n[i],nw=g.n[i+2];g.n[i]=nu*c+nw*s;g.n[i+2]=-nu*s+nw*c;}});}
+function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)return;
+  const P=k.P,G=k.G,X=k.ox+(wrapCX(cx)-cx)*CH,Z=k.oz+(wrapCZ(cz)-cz)*CH,v=p=>[p[0]-X,p[1],p[2]-Z];
+  for(const [a,b,c] of T.tri){const A=v(a),B=v(b),C=v(c),cr=(B[0]-A[0])*(C[2]-A[2])-(B[2]-A[2])*(C[0]-A[0]);P.quad(cr>0?[A,C,B,B]:[A,B,C,C],[0,1,0],PV_COL);}
+  for(const q of T.kerb){let a=q.a,b=q.b,ya=q.ya,yb=q.yb,ba=q.ba,bb=q.bb;const dx=b[0]-a[0],dz=b[1]-a[1];
+    if(-dz*q.n[0]+dx*q.n[1]<0){[a,b]=[b,a];[ya,yb]=[yb,ya];[ba,bb]=[bb,ba];}
+    P.quad([[a[0]-X,ba,a[1]-Z],[b[0]-X,bb,b[1]-Z],[b[0]-X,yb,b[1]-Z],[a[0]-X,ya,a[1]-Z]],[q.n[0],0,q.n[1]],KERB_COL);}
+  const kk={P,G};
+  for(const B of T.bld){const {w,d,y0,yb,fl,col}=B,top=y0+fl*3.5,front=d/2;
+    frame([k.B,P,G],B.x-X,B.z-Z,B.h,()=>{
+      if(y0-yb>0.05)P.box(0,yb,0,w+0.1,y0-yb,d+0.1,0x9a958a);  // a stone plinth where the ground falls away
+      if(B.shop){const [name,sc]=B.shop;
+        P.box(0,y0,0,w,3.5,d,col);k.B.box(0,y0+3.5,0,w,(fl-1)*3.5,d,col,'classic');
+        // the shopfront: a door and windows either side (lit at night), a fascia with the name in lights, an awning
+        const dx=clamp(B.door,-w/2+1.2,w/2-1.2);P.box(dx,y0,front+0.02,1.3,2.4,0.08,0x2b3340);
+        for(const [a,b] of [[-w/2+0.5,dx-0.85],[dx+0.85,w/2-0.5]])if(b-a>0.6){P.box((a+b)/2,y0+0.5,front+0.02,b-a,0.12,0.1,shade(col,0.75));G.box((a+b)/2,y0+0.62,front+0.03,b-a-0.1,2.05,0.04,0xffe9c8);}
+        P.box(0,y0+2.75,front+0.08,w-0.3,0.75,0.16,shade(sc,0.55));
+        const cs=Math.min(0.11,(w-1.4)/(name.length*4-1));signText(G,name,0,y0+2.86,front+0.17,cs,0xfff4dc,'+z');
+        shopAwning(kk,0,front,0,1,w-0.6,y0+2.55,sc);}
+      else{k.B.box(0,y0,0,w,fl*3.5,d,col,'house');const dx=clamp(B.door,-w/2+1,w/2-1);P.box(dx,y0,front+0.02,1.1,2.3,0.08,shade(col,0.45));P.box(dx,y0+2.3,front+0.06,1.5,0.14,0.2,0xf4f1ea);}
+      if(B.flat){P.box(0,top,0,w+0.2,0.25,d+0.2,shade(col,0.85));for(const [x,z,sx,sz] of [[0,d/2,w+0.2,0.25],[0,-d/2,w+0.2,0.25],[w/2,0,0.25,d],[-w/2,0,0.25,d]])P.box(x,top+0.25,z,sx,0.6,sz,shade(col,0.85));}
+      else{P.box(0,top-0.05,0,w+0.3,0.2,d+0.3,0xf4f1ea);P.roof(0,top+0.15,0,w+0.5,Math.min(4,d*0.32),d+0.7,B.rc,true,col);}});
+    k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),yb-1));}}
+// the maps: buildings as footprints (the minimap in world metres; the big map through bmX/bmZ when zoomed in)
+function twOnMini(mg){mg.fillStyle='#bdb8ad';mg.beginPath();for(const [a,b,c] of TW_TRI){mg.moveTo(a[0],a[2]);mg.lineTo(b[0],b[2]);mg.lineTo(c[0],c[2]);mg.closePath();}mg.fill();
+  mg.fillStyle='#867a6b';mg.beginPath();for(const B of TW_BLD){[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([u,v],i)=>{const x=u*B.w/2,z=v*B.d/2;mg[i?'lineTo':'moveTo'](B.x+x*B.c+z*B.s,B.z-x*B.s+z*B.c);});mg.closePath();}mg.fill();}
+function twOnMap(g,ox,oz){if(BM.s<0.5)return;g.fillStyle='#c9bfae';
+  for(const B of TW_BLD){g.beginPath();for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=u*B.w/2,z=v*B.d/2;g.lineTo(bmX(B.x+x*B.c+z*B.s+ox),bmZ(B.z-x*B.s+z*B.c+oz));}g.fill();}}
+export {PV_W,PV_H,TW_C,TW_R,TW_FRONT,PV_COL,KERB_COL,twIn,edgeAt,sideOK,circR,TW_TRI,TW_KERB,tri,kerb,arms,sgNext,sgPrev,
+  TW_CELL,TW_GRID,twPave,TW_PAL,TW_ROOF,TW_SHOPS,TW_BLD,bOverlap,bPts,twClear,keyOf,TW_TILES,tileL,frame,twDraw,twOnMini,
+  twOnMap};

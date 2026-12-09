@@ -8,7 +8,7 @@ import {GB} from './geometry.js';
 import {CUSTOM,bench,groundY,lamp,solid,tree} from './world.js';
 import {SEA_Y} from './coast.js';
 import {bakePerson} from './cruise.js';
-import {gatherBoxes,pushBoxes} from './collision.js';
+import {boxNear,gatherBoxes,pushBoxes} from './collision.js';
 import {signText} from './depots.js';
 import {cam,player} from './player.js';
 import {playing} from './input.js';
@@ -73,7 +73,7 @@ function makeHeli(liv,x,z,h,y){const M=HELI_GEO[liv]||(HELI_GEO[liv]=heliModel(l
   H.y=y??heliGround(H,x,z,50);heliPose(H);HELIS.push(H);return H;}
 // the highest thing under the skids at most a step above them: the ground (and highways, raised areas), a roof
 function heliGround(H,x,z,y){let g=Math.max(groundY(x,z,y),isLand(Math.floor(x/CH),Math.floor(z/CH))?-1:SEA_Y+0.3);
-  for(const b of gatherBoxes(x,z)){if(b[4]>y+0.6||b===H.box0||b===H.box1)continue;if(x>b[0]-0.6&&x<b[2]+0.6&&z>b[1]-0.6&&z<b[3]+0.6)g=Math.max(g,b[4]);}
+  for(const b of gatherBoxes(x,z)){if(b[4]>y+0.6||b===H.box0||b===H.box1)continue;if(boxNear(b,x,z,0.6))g=Math.max(g,b[4]);}
   return g;}
 function heliPose(H){H.g.position.set(H.x,H.y,H.z);H.g.rotation.set(H.pitch,H.h,H.roll);
   H.rotor.rotation.y=H.spin;H.trot.rotation.x=H.spin*1.7;H.disc.visible=H.rs>0.55;H.pilot.visible=H.crew;}

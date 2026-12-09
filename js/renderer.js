@@ -184,7 +184,7 @@ vec3 reflAt(vec3 P,vec3 r,float b){return mix(textureCube(reflPrev,reflBoxDir(P,
 `;
 function reflBox(p,floorY){let e=REFL_OPEN,w=REFL_OPEN,s=REFL_OPEN,n=REFL_OPEN;const B=REFL_BAND,R2=(REFL_OPEN+CH)**2;
   for(const ch of chunks.values()){const dx=(ch.cx+0.5)*CH-p.x,dz=(ch.cz+0.5)*CH-p.z;if(dx*dx+dz*dz>R2)continue;
-    for(const b of ch.boxes){if(b[4]-(b[5]||0)<4||(b[5]||0)>3)continue;  // (buildings: tall, standing on the ground)
+    for(const b of ch.boxes){if(b[4]-(b[5]||0)<4||(b[5]||0)>3||b.o)continue;  // (buildings: tall, standing on the ground)
       if(b[1]<p.z+B&&b[3]>p.z-B){if(b[0]>p.x)e=Math.min(e,b[0]-p.x);else if(b[2]<p.x)w=Math.min(w,p.x-b[2]);}
       if(b[0]<p.x+B&&b[2]>p.x-B){if(b[1]>p.z)s=Math.min(s,b[1]-p.z);else if(b[3]<p.z)n=Math.min(n,p.z-b[3]);}}}
   REFL.bmin.set(p.x-Math.max(w,3),Math.min(floorY,p.y-0.5),p.z-Math.max(n,3));REFL.bmax.set(p.x+Math.max(e,3),p.y+250,p.z+Math.max(s,3));}
@@ -233,7 +233,7 @@ const _mirS=new THREE.Vector2(),_mirC=new THREE.Color();
 function mirWall(){const p=player,y0=p.y+0.3,y1=p.y+1.6;let best=null;
   const put=(nx,nz,k,d)=>{if(d>=0&&d<MIR_FAR&&(!best||d<best.d))best={nx,nz,k,d};};
   for(const ch of chunks.values()){if(Math.abs((ch.cx+0.5)*CH-p.x)>CH||Math.abs((ch.cz+0.5)*CH-p.z)>CH)continue;
-    for(const b of ch.boxes){if(b[4]<y1||(b[5]||0)>y0||b[4]-(b[5]||0)<3)continue;
+    for(const b of ch.boxes){if(b[4]<y1||(b[5]||0)>y0||b[4]-(b[5]||0)<3||b.o)continue;  // (turned boxes aren't walls square to the grid)
       if(p.z>b[1]+0.3&&p.z<b[3]-0.3){if(p.x<b[0])put(-1,0,-b[0],b[0]-p.x);else if(p.x>b[2])put(1,0,b[2],p.x-b[2]);}
       if(p.x>b[0]+0.3&&p.x<b[2]-0.3){if(p.z<b[1])put(0,-1,-b[1],b[1]-p.z);else if(p.z>b[3])put(0,1,b[3],p.z-b[3]);}}}
   return best;}
