@@ -19,7 +19,7 @@ import {SH_CEIL,shopDraw,shopSolids,upShell} from './index.js';  // (files loade
 //     wherever it runs (built in their own frame, front +z, then turned: twFrame), kept off other streets, junctions,
 //     pads, the beach and each other; a plinth down to the ground where it falls away. Ground-floor shops (more near
 //     the middle) have a shopfront: windows, a door, an awning and a lit name. Solid as turned boxes (oBoxMake).
-const PV_W=3,PV_H=0.15,TW_C=[13900,-1720],TW_R=330,TW_FRONT=RD_HW+PV_W+0.05;  // (buildings stand at the pavement's back edge)
+const PV_W=3,PV_H=0.15,TW_C=[13990,-1720],TW_R=470,TW_FRONT=RD_HW+PV_W+0.05;  // (buildings stand at the pavement's back edge)
 const PV_COL=0xbdb8ad,KERB_COL=0xd6d2c8;
 const twIn=(x,z)=>Math.hypot(x-TW_C[0],z-TW_C[1])<TW_R;
 // a road's point at distance s along it: middle, right normal, height
