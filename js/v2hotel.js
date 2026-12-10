@@ -39,7 +39,7 @@ import {hbDown,hbRampY,hotelBasement,hotelFilm,hotelUnder} from './index.js';  /
 // It's a STRUCTS entry (js/pier.js) for its solid boxes (turned: oBoxMake), seats and lights; v2Ground asks
 // hotelFloor for its surfaces, v2H levels the ground under it (hotelLevel), the maps draw it.
 const HT_W=36,HT_D=20,HT_H=3.5,HT_FC=12,HT_TER=14,HT_BUILD=800,HT_TOP=6,HT_LOW=-2;  // (HT_LOW: two levels under the lobby: the car park, the cinema: js/v2hotelb.js)
-const HOTEL=(()=>{const E=RD_EDGES.find(e=>e.name==='Coast Road'&&e.a.id==='s'&&e.b.id==='c'),p=edgeAt(E,430),nx=-p.nx,nz=-p.nz,off=RD_HW+HT_FC+HT_D/2;
+const HOTEL=(()=>{const E=RD_EDGES.find(e=>e.name==='Coast Road'&&e.a.id==='s'),p=edgeAt(E,430),nx=-p.nx,nz=-p.nz,off=RD_HW+HT_FC+HT_D/2;
   const h=Math.atan2(p.nx,p.nz);  // (its front, +v, faces the road)
   return {x:p.x+nx*off,z:p.z+nz*off,h,c:Math.cos(h),s:Math.sin(h),HY:p.y+RD_Y+0.03,grp:null,I:[],built:false,cab:null,S:null,fl:0,crowd:null};})();
 const yf=f=>HOTEL.HY+f*HT_H;

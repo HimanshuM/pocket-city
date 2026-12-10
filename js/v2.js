@@ -53,8 +53,11 @@ const V2_ISLES=[
   {id:'wild',name:'Wildwood Island',cp:[[16600,-2700],[17300,-3000],[18100,-2950],[18800,-2500],[19050,-1800],[18800,-1000],[18100,-620],[17300,-650],[16700,-900],[16420,-1500],[16450,-2200]],label:[17700,-1800],hill:30,hs:420}].map(v2Isle);
 const V2_ISLAND=V2_ISLES[0],V2_SEG=V2_ISLAND.seg,V2_BOX=V2_ISLAND.box;  // (Sunset Cay's own, as before)
 const inBox=(I,cx,cz)=>cx>=I.box[0]&&cx<=I.box[2]&&cz>=I.box[1]&&cz<=I.box[3];
-// is block (cx, cz) one of the islands' tiles (land or the sea round it)?
-const v2Tile=(cx,cz)=>{cx=wrapCX(cx);cz=wrapCZ(cz);for(const I of V2_ISLES)if(inBox(I,cx,cz))return true;return false;};
+// the whole group's tiles: every block in the rectangle round all of them (V2_CLUSTER), sea between them included, so
+// the bridges and the sea between the islands are theirs too (the old world never sees any of it)
+const V2_CLUSTER=[Math.min(...V2_ISLES.map(I=>I.box[0])),Math.min(...V2_ISLES.map(I=>I.box[1])),Math.max(...V2_ISLES.map(I=>I.box[2])),Math.max(...V2_ISLES.map(I=>I.box[3]))];
+// is block (cx, cz) one of the islands' tiles (land or the sea round and between them)?
+const v2Tile=(cx,cz)=>{cx=wrapCX(cx);cz=wrapCZ(cz);const b=V2_CLUSTER;return cx>=b[0]&&cx<=b[2]&&cz>=b[1]&&cz<=b[3];};
 const v2Wrap=(x,z)=>[x+(wrapCX(Math.floor(x/CH))-Math.floor(x/CH))*CH,z+(wrapCZ(Math.floor(z/CH))-Math.floor(z/CH))*CH];
 function v2Inside(x,z,seg=V2_SEG){let c=false;const n=seg.length;  // (a ray to the east crosses the outline an odd number of times)
   for(let i=0,j=n-1;i<n;j=i++){const [xi,zi]=seg[i],[xj,zj]=seg[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;}
@@ -154,7 +157,7 @@ function v2Grid(hs,lx,lz){const N=V2_N,S=CH/N,u=clamp((lx+HALF)/S,0,N-1e-6),v=cl
 function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   let g=ch&&ch.v2h?v2Grid(ch.v2h,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);
   {const t=tunAt(x,z,y);if(t!==null)g=t;}  // (in the tunnel, or on the apron at a mouth: js/v2tunnel.js)
-  {const rs=rdSurf(x,z);if(rs!==null&&rs>g)g=rs;}  // (on the asphalt: js/v2roads.js)
+  {const rs=rdSurf(x,z,y);if(rs!==null&&rs>g)g=rs;}  // (on the asphalt: js/v2roads.js)
   {const pv=twPave(x,z);if(pv!==null&&pv>g)g=pv;}  // (on a pavement: js/v2town.js)
   g=spaceFloor(x,z,y,g);  // (the floors of every place you go into: shops, the hotel, the castle, the lighthouse; js/v2space.js)
   {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
@@ -170,6 +173,6 @@ function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){mg.
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
 // the HUD badge's name for the island (islandAt doesn't know it)
 const v2Island=(cx,cz)=>v2Tile(cx,cz)?v2IsleAt((cx+0.5)*CH,(cz+0.5)*CH)[1]:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
-export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,V2_NEAR,
+export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,V2_CLUSTER,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,V2_NEAR,
   v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,V2_RIDGE,
   v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET};

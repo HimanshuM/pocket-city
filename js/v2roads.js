@@ -2,10 +2,12 @@
 import {CAR_COLS,CH,GREENS,clamp,hash2,pick,rng} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {leafTree,solidUp} from './world.js';
+import {SEA_Y} from './coast.js';
+import {oBoxMake} from './collision.js';
 import {makeCar,pickCarType,placeCar} from './cars.js';
 import {signText} from './depots.js';
 import {BM,bmX,bmZ} from './worldmap.js';
-import {v2Dist,v2Hn,v2Hn0,v2Wrap} from './v2.js';
+import {v2Dist,v2H,v2Hn,v2Hn0,v2Wrap} from './v2.js';
 import {F_CORAL,TW_ZEB,tunFlat,tunStrip} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The cay's roads are a network, not a grid: nodes (a roundabout, junctions, road ends) joined by curved roads
 // (RD_EDGES, each a list of points every RD_STEP m along its middle, with a height at each). So far:
@@ -23,6 +25,7 @@ const RD_HW=3.6,RD_FLAT=6,RD_GRADE=0.08,RD_STEP=2,RD_LOOP=140;  // half width, l
 const RB_RO=20,RB_RI=11.5,RD_JT=6.5,RD_RT=11;  // the roundabout's outer and island radius; how far back from a junction's middle its roads stop; a turning circle's radius
 const RD_Y=0.12;  // the asphalt above the levelled ground (a margin: the ground's 5 m grid can rise a centimetre or two near a junction)
 const RD_ASPH=0x4a4d52,RD_LINE=0xeeeeea;
+const BR_Y=6.7,BR_GRADE=0.06,BR_SHORE=6,BR_W=RD_HW+1.5,BR_FILL=[8,33];  // (a bridge's deck: its height (7.5 m over the sea), ramps, how far ashore it stays up, half width (a walkway each side), where the embankment under its ramps begins and is full (m from the coast))
 // a smooth line through points (Catmull-Rom; closed: a loop), resampled every RD_STEP m
 function rdSpline(cp,closed){
   const n=cp.length,P=i=>closed?cp[(i+n)%n]:cp[clamp(i,0,n-1)],raw=[];
@@ -43,7 +46,9 @@ const ringAt=(x,z)=>{let bi=0,bd=1e18;RD_RING.forEach(([a,b],i)=>{const d=(a-x)*
 // the nodes: kind 'rb' (roundabout), 'x' (a junction), 'turn' (a turning circle at a road's end); on the coast road where noted
 const RD_NODES={jt:{x:13692,z:-1700,kind:'turn'},w:{ring:[13830,-1700],kind:'rb'},j:{x:14800,z:-2100,kind:'x'},
   e:{ring:[15720,-2050],kind:'x'},n:{ring:[14750,-2900],kind:'x'},s:{ring:[14960,-1650],kind:'x'},
-  a:{x:13990,z:-1760,kind:'x'},b:{ring:[13795,-1960],kind:'x'},c:{ring:[13850,-1460],kind:'x'}};  // (a, b, c: the harbour town's crossroads and the ends of its streets on the coast road)
+  a:{x:13990,z:-1760,kind:'x'},b:{ring:[13795,-1960],kind:'x'},c:{ring:[13850,-1460],kind:'x'},
+  cb:{ring:[14560,-1150],kind:'x'},ab:{ring:[14100,-2780],kind:'x'},wb:{ring:[15715,-1730],kind:'x'},  // (where the bridges to the other Sunset Islands leave the coast road)
+  ck:{x:14850,z:-380,kind:'turn'},az:{x:14000,z:-3700,kind:'turn'},wd:{x:16700,z:-1500,kind:'turn'}};  // (and where they end for now, on Coral Key, Azure Isle and Wildwood Island)  // (a, b, c: the harbour town's crossroads and the ends of its streets on the coast road)
 for(const [id,N] of Object.entries(RD_NODES)){N.id=id;if(N.ring){N.ri=ringAt(...N.ring);[N.x,N.z]=RD_RING[N.ri];}
   N.y=0;let k=0;for(let a=0;a<8;a++)for(const r of [0,8,16]){N.y+=v2Hn(N.x+Math.cos(a)*r,N.z+Math.sin(a)*r);k++;}N.y=Math.max(0.5,N.y/k);}
 // the roads: [from, to, points between, minor (give way at its ends)]; the coast road is cut at its nodes
@@ -55,7 +60,10 @@ const RD_EDGES=[];
   for(const E of RD_EDGES)E.ring=E.name==='Coast Road';
   road('w','a',[],false,'Hill Road');road('a','j',[[14150,-1820],[14480,-2050]],false,'Hill Road');
   road('a','b',[[13955,-1855],[13880,-1945]],true,'Market Street');road('c','a',[[13940,-1490],[14010,-1580],[14025,-1665]],true,'Harbour Lane');road('j','e',[[14950,-2070],[15100,-2070],[15250,-2070],[15400,-2070],[15550,-2070]],false,'Hill Road');RD_EDGES[RD_EDGES.length-1].tun=true;  // (straight through Sunset Ridge in the Ridge Tunnel: js/v2tunnel.js)
-  road('j','n',[[14760,-2450]],true,'North Lane');road('j','s',[[14880,-1880]],true,'Cove Lane');}
+  road('j','n',[[14760,-2450]],true,'North Lane');road('j','s',[[14880,-1880]],true,'Cove Lane');
+  // the bridges to the other islands (BR_Y over the water, js/v2roads.js below)
+  for(const [a,b,via,name] of [['cb','ck',[[14600,-950],[14700,-650]],'Coral Bridge'],['ab','az',[[14060,-3000],[14020,-3300]],'Azure Bridge'],['wb','wd',[[15900,-1700],[16200,-1620]],'Wildwood Bridge']]){
+    road(a,b,via,false,name);RD_EDGES[RD_EDGES.length-1].bridge=true;}}
 // the roads meeting at each node, and who gives way there: at a junction, a minor road, or (where the coast road
 // runs through) any road that isn't the coast road (class 0 gives way to class 1); at a roundabout or turning circle,
 // everyone coming in gives way to those already going round
@@ -72,6 +80,12 @@ for(const E of RD_EDGES){const P=E.pts,n=P.length;let y=P.map(([x,z])=>Math.max(
   // held to the grade: inside the band it can reach both ends from (lo/hi), never steeper than RD_GRADE from one point to the next
   const g=RD_GRADE*RD_STEP,lo=i=>Math.max(E.a.y-g*(i-ia),E.b.y-g*(ib-i)),hi=i=>Math.min(E.a.y+g*(i-ia),E.b.y+g*(ib-i));
   for(let i=0;i<n;i++)y[i]=i<=ia?E.a.y:i>=ib?E.b.y:clamp(y[i],Math.max(lo(i),y[i-1]-g),Math.min(hi(i),y[i-1]+g));
+  // a bridge: over the water (and BR_SHORE m either side) its deck is at BR_Y, ramps at BR_GRADE down to the road as it
+  // was; E.deck[i]: the road is up on the deck there (well above the natural ground or over the sea)
+  if(E.bridge){const over=P.map(([x,z])=>v2Dist(x,z)<BR_SHORE);let last=-1e9;const sd=new Array(n).fill(1e9);
+    for(let i=0;i<n;i++){if(over[i])last=i;sd[i]=(i-last)*RD_STEP;}last=1e9;for(let i=n-1;i>=0;i--){if(over[i])last=i;sd[i]=Math.min(sd[i],(last-i)*RD_STEP);}
+    for(let i=0;i<n;i++)y[i]=Math.max(y[i],BR_Y-BR_GRADE*sd[i]);
+    E.deck=P.map(([x,z],i)=>over[i]||y[i]-Math.max(v2Hn(x,z),SEA_Y)>1.2);}
   E.y=y;
   E.nrm=P.map((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;return [-dz/l,dx/l];});}  // (the right of the way it runs)
 // pads beside a road (the car hire lot and its driveway): x0, z0, x1, z1; each point is as high as the road nearest it
@@ -102,12 +116,15 @@ const padY=(D,x,z)=>rdEdgeY(clamp(x,D.x0,D.x1),clamp(z,D.z0,D.z1),D.road);
 const rdNear=(x,z)=>{[x,z]=v2Wrap(x,z);return rdNearRaw(x,z);};
 // the ground levelled to the roads: flat RD_FLAT beyond the road's edge, then a bank back to the natural ground h
 // (over the tunnel: the hill, js/v2tunnel.js)
-function v2Flatten(x,z,h){const r=rdNear(x,z);if(!r)return h;if(r.E&&r.E.tun){const t=tunFlat(r,h);if(t!==null)return t;}const f=RD_HW+RD_FLAT;if(r.d<=f)return r.y;const w=Math.max(4,Math.abs(h-r.y)*2.2);
-  return r.d>=f+w?h:r.y+(h-r.y)*(r.d-f)/w;}
+function v2Flatten(x,z,h){const r=rdNear(x,z);if(!r)return h;if(r.E&&r.E.tun){const t=tunFlat(r,h);if(t!==null)return t;}const f=RD_HW+RD_FLAT,w=Math.max(4,Math.abs(h-r.y)*2.2);
+  const g=r.d<=f?r.y:r.d>=f+w?h:r.y+(h-r.y)*(r.d-f)/w;
+  if(r.E&&r.E.bridge&&g>h){const k=clamp((v2Dist(x,z)-BR_FILL[0])/(BR_FILL[1]-BR_FILL[0]),0,1);return h+(g-h)*k;}  // (under a bridge's ramps the embankment stops short of the shore: the deck goes on over it, js/v2roads.js)
+  return g;}
 // the asphalt's height at (x, z) if it's on a road, a junction, the roundabout's ring or a pad, else null
-function rdSurf(x,z){const r=rdNear(x,z);if(!r)return null;
+function rdSurf(x,z,y){const r=rdNear(x,z);if(!r)return null;
   if(r.N&&r.N.kind==='rb'){const d=Math.hypot(x-r.N.x,z-r.N.z);return d<RB_RI?null:d<RB_RO?r.y+RD_Y:null;}
-  return r.d<(r.E?RD_HW+0.3:r.N?RD_HW:0.01)?r.y+RD_Y:null;}  // (a junction or turning circle: out to its edge)
+  const dk=r.E&&r.E.deck&&r.E.deck[r.i];if(dk&&y!==undefined&&r.y+RD_Y>y+1.2)return null;  // (under a bridge's deck: not on it)
+  return r.d<(r.E?(dk?BR_W-0.15:RD_HW+0.3):r.N?RD_HW:0.01)?r.y+RD_Y:null;}  // (a junction or turning circle: out to its edge; a bridge's deck: its walkways too)  // (a junction or turning circle: out to its edge)
 const rdClear=(x,z,m)=>{const r=rdNear(x,z);return !r||r.d>RD_HW+m;};  // (for trees and the like)
 
 /* drawing: each tile draws the stretches whose middle is in it, the nodes in it, and pads */
@@ -124,6 +141,7 @@ function rdDraw(k,cx,cz){
     for(let i=S.i0;i<=S.i1;i++){const s=i*RD_STEP;if(s+RD_STEP<=E.t0||s>=E.t1)continue;
       if(E.tun&&tunStrip(E,i))continue;  // (in the tunnel its own floor is drawn: js/v2tunnel.js)
       strip(E,i,RD_HW,-RD_HW,RD_Y,RD_ASPH);
+      if(E.deck&&(E.deck[i]||E.deck[i+1]))brDeck(k,E,i,v,fq,strip);  // (up on a bridge: its deck, walkways, parapets, piers, lamps)
       // (no lines across a zebra crossing: js/v2town.js)
       if(s>E.t0+3&&s<E.t1-3&&!TW_ZEB.some(Z=>Z.E===E&&Math.abs(Z.s-s-RD_STEP/2)<2.6)){strip(E,i,RD_HW-0.25,RD_HW-0.4,RD_Y+0.012,RD_LINE);strip(E,i,-RD_HW+0.4,-RD_HW+0.25,RD_Y+0.012,RD_LINE);
         if(s%9<3)strip(E,i,0.07,-0.07,RD_Y+0.012,RD_LINE);}
@@ -167,6 +185,29 @@ function rdDraw(k,cx,cz){
     signText(G,D.name,a1-3,y+2.85,b0+2.85,0.07,0xfff1cc,'+z');k.hlamps.push(D.x1-3,y+2.4,D.z0+4,9,0.4);
     const r=rng(hash2(cx,cz)+11);for(let i=0;i<4;i++){const x=D.x0+4+1.6+3.2*i*2,z=D.z0+3.5;  // (every other bay)
       const c=makeCar(pick(CAR_COLS,r),pickCarType(r));placeCar(c,x,z,0);k.cars.push(c);}}}
+// one 2 m stretch of a bridge's deck (rdDraw): walkways either side of the road, the deck's sides and underside, a
+// parapet each side (solid in 8 m pieces), and every 30 m a pier of two columns down to the sea bed (solid, so boats
+// and swimmers bump them) and a lamp on alternate sides
+const BR_CON=0xc9c6be,BR_DARK=0x8f8c86;
+function brDeck(k,E,i,v,fq,strip){const P=k.P,G=k.G,[ax,az]=E.pts[i],[bx,bz]=E.pts[i+1],[na,ma]=E.nrm[i],[nb,mb]=E.nrm[i+1],ya=E.y[i],yb=E.y[i+1],top=RD_Y+1.05;
+  const wq=(q,n,col)=>{const e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
+    if((e1[1]*e2[2]-e1[2]*e2[1])*n[0]+(e1[2]*e2[0]-e1[0]*e2[2])*n[1]+(e1[0]*e2[1]-e1[1]*e2[0])*n[2]<0)q=[q[0],q[3],q[2],q[1]];P.quad(q,n,col);};
+  const at=(o,dy,b)=>b?v(bx+nb*o,yb+dy,bz+mb*o):v(ax+na*o,ya+dy,az+ma*o);
+  strip(E,i,BR_W-0.25,RD_HW,RD_Y+0.004,0x9c9a94);strip(E,i,-RD_HW,-BR_W+0.25,RD_Y+0.004,0x9c9a94);  // (the walkways)
+  for(const sg of [-1,1]){const n=[na*sg,0,ma*sg],o=sg*BR_W,oi=sg*(BR_W-0.25);
+    wq([at(o,-1.0,0),at(o,-1.0,1),at(o,top,1),at(o,top,0)],n,BR_CON);  // (the side, up to the parapet's top)
+    wq([at(oi,RD_Y,0),at(oi,RD_Y,1),at(oi,top,1),at(oi,top,0)],[-n[0],0,-n[2]],BR_CON);  // (the parapet's inner face)
+    wq([at(oi,top,0),at(oi,top,1),at(o,top,1),at(o,top,0)],[0,1,0],0xd8d5cd);}
+  wq([at(-BR_W,-1.0,0),at(BR_W,-1.0,0),at(BR_W,-1.0,1),at(-BR_W,-1.0,1)],[0,-1,0],BR_DARK);  // (underneath)
+  const s=i*RD_STEP,lp=E.pts.length-1;
+  if(i%4===0){const j=Math.min(i+4,lp),[cx,cz]=E.pts[j];if(E.deck[i]||E.deck[j]){const dx=cx-ax,dz=cz-az,L=Math.hypot(dx,dz)||1,h=Math.atan2(-dz,dx),y0=Math.min(ya,E.y[j]),y1=Math.max(ya,E.y[j]);
+    for(const sg of [-1,1]){const o=sg*(BR_W-0.12),mx=(ax+cx)/2+(na+E.nrm[j][0])/2*o,mz=(az+cz)/2+(ma+E.nrm[j][1])/2*o;k.boxes.push(oBoxMake(mx,mz,h,L/2+0.1,0.14,y1+top,y0-1.0));}}}
+  if(s%30===0&&E.deck[i]){const ground=Math.min(v2H(ax,az),SEA_Y)-0.6;
+    if(ya-1.0-ground>1.5)for(const sg of [-1,1]){const x=ax+na*sg*(RD_HW-0.7),z=az+ma*sg*(RD_HW-0.7),[lx,,lz]=v(x,0,z);P.cyl(lx,ground,lz,0.6,ya-1.0-ground,BR_CON,10);k.boxes.push([x-0.6,z-0.6,x+0.6,z+0.6,ya-1.0,ground]);}
+    if(ya-1.0-ground>1.5){const p0=v(ax-na*(RD_HW+0.3),0,az-ma*(RD_HW+0.3)),p1=v(ax+na*(RD_HW+0.3),0,az+ma*(RD_HW+0.3));P.tube(p0[0],ya-1.35,p0[2],p1[0],ya-1.35,p1[2],0.42,0.42,BR_CON,8);}
+    const side=(s/30)%2?1:-1,x=ax+na*side*(BR_W-0.12),z=az+ma*side*(BR_W-0.12),[lx,,lz]=v(x,0,z),y=ya+top;  // (a lamp on the parapet, leaning over the road)
+    P.cyl(lx,y,lz,0.09,5.0,0x3e444c,8,0.07,{top:false});P.tube(lx,y+5,lz,lx-na*side*1.4,y+5.2,lz-ma*side*1.4,0.06,0.06,0x3e444c,6);
+    const hx=x-na*side*1.4,hz=z-ma*side*1.4,[gx,,gz]=v(hx,0,hz);G.box(gx,y+4.95,gz,0.45,0.15,0.45,0xfff1cc);k.hlamps.push(hx,y+4.9,hz,16,0.5);k.glows.push(hx,y+4.9,hz,1.6,1,0.93,0.75);}}
 // on the maps: the roads as lines (the minimap draws in world metres; the big map through bmX/bmZ)
 function rdOnMini(mg){mg.strokeStyle='#2f3238';mg.lineWidth=RD_HW*2;mg.lineCap='round';mg.lineJoin='round';
   for(const E of RD_EDGES){mg.beginPath();E.pts.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}
@@ -177,7 +218,7 @@ function rdOnMap(g,ox,oz){const s=BM.s*BM.dpr;g.strokeStyle='rgba(255,255,255,.9
     const [x,z]=E.pts[E.pts.length-1];g.lineTo(bmX(x+ox),bmZ(z+oz));g.stroke();}}
 export {RD_HW,RD_FLAT,RD_GRADE,RD_STEP,RD_LOOP,RB_RO,RB_RI,RD_Y,RD_ASPH,RD_LINE,rdSpline,RD_RING,ringAt,RD_NODES,
   RD_EDGES,RD_PADS,RD_CELL,RD_REACH,RD_GRID,rdIndex,rdNearRaw,rdNear,v2Flatten,rdSurf,rdClear,RD_TILES,rdDraw,rdOnMini,
-  rdOnMap,RD_JT,RD_RING_CP,rdCheck,RD_RT,rdClass,rdEdgeY,padY};
+  rdOnMap,RD_JT,BR_Y,BR_GRADE,BR_SHORE,BR_W,BR_FILL,BR_CON,BR_DARK,brDeck,RD_RING_CP,rdCheck,RD_RT,rdClass,rdEdgeY,padY};
 // the console's check after changing the roads: each road's tightest bend (radius, m, and where), steepest grade (%)
 // and how near it comes to the sea (m)
 function rdCheck(){return RD_EDGES.map(E=>{const P=E.pts;let mn=1e9,at=null,g=0,sea=1e9;

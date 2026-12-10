@@ -11,7 +11,7 @@ import {terVN} from './terrain.js';
 import {cam,player} from './player.js';
 import {dayLit} from './daynight.js';
 import {toast} from './save.js';
-import {V2_ISLES,v2Dist,v2H} from './v2.js';
+import {V2_CLUSTER,v2Dist,v2H} from './v2.js';
 import {spaceUnder} from './v2space.js';
 import {WALLET,walletSave} from './v2shops.js';
 import {HOTEL} from './v2hotel.js';
@@ -33,7 +33,7 @@ import {HOTEL} from './v2hotel.js';
 //     you've found in localStorage, so they stay found).
 // Only round the cay (seaHere: its tiles less a ring at the edge): elsewhere the old world's sea is unchanged.
 const SW_DEEP=1.3,SW_TOP=SEA_Y-1.72,SW_AIR=45;
-const seaHere=(x,z)=>{const cx=wrapCX(Math.floor(x/CH)),cz=wrapCZ(Math.floor(z/CH));for(const I of V2_ISLES){const b=I.box;if(cx>b[0]&&cx<b[2]&&cz>b[1]&&cz<b[3])return true;}return false;};  // (any of the islands' tiles but the outer ring)
+const seaHere=(x,z)=>{const cx=wrapCX(Math.floor(x/CH)),cz=wrapCZ(Math.floor(z/CH)),b=V2_CLUSTER;return cx>b[0]&&cx<b[2]&&cz>b[1]&&cz<b[3];};  // (the islands' tiles but the outer ring: js/v2.js)
 
 /* swimming */
 function swimStep(dt,inp){const p=player;
