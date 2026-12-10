@@ -65,7 +65,12 @@ const shopL=(B,x,z)=>{const dx=x-B.x,dz=z-B.z;return [dx*B.c-dz*B.s,dx*B.s+dz*B.
 // a person's heading to face local direction (fu, fv)
 const shopH=(B,fu,fv)=>{const x=fu*B.c+fv*B.s,z=-fu*B.s+fv*B.c;return Math.atan2(-x,-z);};
 // the shop (B) whose room (x, z) is in, or null
-function shopAt(x,z,m=0){for(const B of TW_BLD){if(!B.shop)continue;const dx=x-B.x,dz=z-B.z;if(dx*dx+dz*dz>200)continue;
+// (the shops by 16 m grid square, SHOP_GRID: each in every square within 15 m of its middle, made the first time; so a
+// lookup checks only the one or two shops there, not every shop on the islands)
+const SHOP_GRID=new Map(),SG=16;
+function shopGrid(){for(const B of TW_BLD){if(!B.shop)continue;for(let i=Math.floor((B.x-15)/SG);i<=Math.floor((B.x+15)/SG);i++)for(let j=Math.floor((B.z-15)/SG);j<=Math.floor((B.z+15)/SG);j++){const k=i+','+j;let L=SHOP_GRID.get(k);if(!L)SHOP_GRID.set(k,L=[]);L.push(B);}}SHOP_GRID.done=TW_BLD.length;}
+function shopAt(x,z,m=0){if(SHOP_GRID.done!==TW_BLD.length){SHOP_GRID.clear();shopGrid();}const L=SHOP_GRID.get(Math.floor(x/SG)+','+Math.floor(z/SG));if(!L)return null;
+  for(const B of L){const dx=x-B.x,dz=z-B.z;if(dx*dx+dz*dz>200)continue;
   const [u,v]=shopL(B,x,z);if(Math.abs(u)<B.w/2-SH_WALL+m&&Math.abs(v)<B.d/2-SH_WALL+m)return B;}return null;}
 // the floor's height in a shop (v2Ground), and is (x, z) indoors (no rain: js/weather.js)
 function twFloor(x,z,y){const B=shopAt(x,z,0.15);if(!B)return null;shopPlan(B);return B.st?upFloor(B,x,z,y):B.y0+SH_FLOOR;}  // (with stairs: the floor you're on, js/v2upstairs.js)
@@ -193,5 +198,5 @@ function showShop(B){setTK_AT('shop');const el=$('tickets');el.classList.remove(
     b.innerHTML='<span class="tkn">'+(i+1)+'</span><span><b>'+name+'</b><small>'+msg+'</small></span><span class="tkt">'+money(price)+'</span>';
     b.addEventListener('click',()=>{if(shopBuy([name,price,msg]))note();});
     rows.appendChild(b);});}
-export {SH_WALL,SH_CEIL,SH_FLOOR,SH_DOOR,SHOP_DEF,GOODS,SH_WALL_IN,SH_WOOD,SH_DARK,shops,shopPlan,shopW,shopL,shopH,shopAt,
+export {SHOP_GRID,SG,shopGrid,SH_WALL,SH_CEIL,SH_FLOOR,SH_DOOR,SHOP_DEF,GOODS,SH_WALL_IN,SH_WOOD,SH_DARK,shops,shopPlan,shopW,shopL,shopH,shopAt,
   twFloor,_cutCells,twCut,shopDraw,evenLight,SF_MAX,SF_SEE,SF,SH_SEE,updateShopFolk,shopSolids,WALLET_KEY,WALLET,walletSave,money,nearCounter,counterHint,showShop,shopTitle,shopBuy,BSMT_SHOPS,shopCeil};

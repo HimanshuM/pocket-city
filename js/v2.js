@@ -29,40 +29,54 @@ import {RD_FLAT,beachDraw,castleClear,castleHole,castleLevel,castleOnMap,castleO
 const V2_CP=[  // the coast's control points, world metres, clockwise seen from above (a closed Catmull-Rom loop)
   [14000,-2900],[14500,-3050],[15100,-2950],[15650,-2700],[15900,-2250],[15850,-1700],[15550,-1250],
   [15250,-1300],[15050,-1500],[14800,-1350],[14650,-1000],[14250,-900],[13850,-1150],[13650,-1650],[13700,-2350]];
-const V2_SEG=(()=>{const n=V2_CP.length,out=[];
-  for(let i=0;i<n;i++){const p0=V2_CP[(i+n-1)%n],p1=V2_CP[i],p2=V2_CP[(i+1)%n],p3=V2_CP[(i+2)%n];
+// The islands built this way, the Sunset Islands (V2_ISLES): each its coast's control points (cp, world metres,
+// clockwise seen from above, a closed Catmull-Rom loop), its name (the HUD badge, the big map at label), how high its
+// downs rise (hill, m) and their noise's scale (hs, m). v2Isle smooths its outline (seg), finds its tiles (box: in
+// blocks, 2 of sea round the coast) and keeps a cache of the outline near each tile (near). Everything that asks
+// "is this the islands' land or sea?" goes through v2Dist (the nearest coast of any of them) or v2IsleAt.
+function v2Smooth(cp){const n=cp.length,out=[];
+  for(let i=0;i<n;i++){const p0=cp[(i+n-1)%n],p1=cp[i],p2=cp[(i+1)%n],p3=cp[(i+2)%n];
     const L=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),m=Math.max(4,Math.ceil(L/12));
     for(let j=0;j<m;j++){const t=j/m,t2=t*t,t3=t2*t;
       const f=(a,b,c,d)=>0.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);
       out.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])]);}}
-  return out;})();
-const V2_BOX=(()=>{let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const [x,z] of V2_SEG){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
-  const M=2;return [Math.floor(x0/CH)-M,Math.floor(z0/CH)-M,Math.floor(x1/CH)+M,Math.floor(z1/CH)+M];})();  // its tiles, in blocks (2 of sea round the coast)
-// is block (cx, cz) one of the island's tiles (land or the sea round it)?
-const v2Tile=(cx,cz)=>{cx=wrapCX(cx);cz=wrapCZ(cz);return cx>=V2_BOX[0]&&cx<=V2_BOX[2]&&cz>=V2_BOX[1]&&cz<=V2_BOX[3];};
+  return out;}
+function v2Isle(I){I.seg=v2Smooth(I.cp);let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const [x,z] of I.seg){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
+  const M=2;I.box=[Math.floor(x0/CH)-M,Math.floor(z0/CH)-M,Math.floor(x1/CH)+M,Math.floor(z1/CH)+M];I.near=new Map();return I;}
+const V2_ISLES=[
+  {id:'v2',name:'Sunset Cay',cp:V2_CP,label:[14800,-2000],hill:22,hs:260}].map(v2Isle);
+const V2_ISLAND=V2_ISLES[0],V2_SEG=V2_ISLAND.seg,V2_BOX=V2_ISLAND.box;  // (Sunset Cay's own, as before)
+const inBox=(I,cx,cz)=>cx>=I.box[0]&&cx<=I.box[2]&&cz>=I.box[1]&&cz<=I.box[3];
+// is block (cx, cz) one of the islands' tiles (land or the sea round it)?
+const v2Tile=(cx,cz)=>{cx=wrapCX(cx);cz=wrapCZ(cz);for(const I of V2_ISLES)if(inBox(I,cx,cz))return true;return false;};
 const v2Wrap=(x,z)=>[x+(wrapCX(Math.floor(x/CH))-Math.floor(x/CH))*CH,z+(wrapCZ(Math.floor(z/CH))-Math.floor(z/CH))*CH];
-function v2Inside(x,z){let c=false;const n=V2_SEG.length;  // (a ray to the east crosses the outline an odd number of times)
-  for(let i=0,j=n-1;i<n;j=i++){const [xi,zi]=V2_SEG[i],[xj,zj]=V2_SEG[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;}
-// the pieces of outline within V2_NEAR of a tile (cached), so the distance to the coast is cheap
-const V2_NEAR=320,_v2Near=new Map();
-function v2Segs(cx,cz){const key=cx+','+cz;let s=_v2Near.get(key);if(s)return s;s=[];
-  const x0=cx*CH-V2_NEAR,x1=(cx+1)*CH+V2_NEAR,z0=cz*CH-V2_NEAR,z1=(cz+1)*CH+V2_NEAR,n=V2_SEG.length;
-  for(let i=0;i<n;i++){const a=V2_SEG[i],b=V2_SEG[(i+1)%n];if(Math.max(a[0],b[0])>x0&&Math.min(a[0],b[0])<x1&&Math.max(a[1],b[1])>z0&&Math.min(a[1],b[1])<z1)s.push(i);}
-  s.inside=v2Inside((cx+0.5)*CH,(cz+0.5)*CH);_v2Near.set(key,s);return s;}
-// signed distance to the coast: + inland, - out at sea (capped at V2_NEAR)
-function v2Dist(x,z){[x,z]=v2Wrap(x,z);const S=v2Segs(Math.floor(x/CH),Math.floor(z/CH)),n=V2_SEG.length;
-  if(!S.length)return S.inside?V2_NEAR:-V2_NEAR;
+function v2Inside(x,z,seg=V2_SEG){let c=false;const n=seg.length;  // (a ray to the east crosses the outline an odd number of times)
+  for(let i=0,j=n-1;i<n;j=i++){const [xi,zi]=seg[i],[xj,zj]=seg[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;}
+// the pieces of an island's outline within V2_NEAR of a tile (cached), so the distance to the coast is cheap
+const V2_NEAR=320;
+function v2Segs(I,cx,cz){const key=cx+','+cz;let s=I.near.get(key);if(s)return s;s=[];const seg=I.seg;
+  const x0=cx*CH-V2_NEAR,x1=(cx+1)*CH+V2_NEAR,z0=cz*CH-V2_NEAR,z1=(cz+1)*CH+V2_NEAR,n=seg.length;
+  for(let i=0;i<n;i++){const a=seg[i],b=seg[(i+1)%n];if(Math.max(a[0],b[0])>x0&&Math.min(a[0],b[0])<x1&&Math.max(a[1],b[1])>z0&&Math.min(a[1],b[1])<z1)s.push(i);}
+  s.inside=v2Inside((cx+0.5)*CH,(cz+0.5)*CH,seg);I.near.set(key,s);return s;}
+// one island's signed distance to its coast: + inland, - out at sea (capped at V2_NEAR)
+function v2DistI(I,x,z,cx,cz){const S=v2Segs(I,cx,cz),seg=I.seg,n=seg.length;if(!S.length)return S.inside?V2_NEAR:-V2_NEAR;
   let best=1e9,side=0;
-  for(const i of S){const [ax,az]=V2_SEG[i],[bx,bz]=V2_SEG[(i+1)%n],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1),
+  for(const i of S){const [ax,az]=seg[i],[bx,bz]=seg[(i+1)%n],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1),
     px=ax+dx*t-x,pz=az+dz*t-z,d=px*px+pz*pz;if(d<best){best=d;side=dx*(z-az)-dz*(x-ax);}}
   const d=Math.min(Math.sqrt(best),V2_NEAR);return side>0?d:-d;}  // (clockwise outline: inland is to the right of each piece)
+// the island (x, z) is on or nearest to, and the signed distance to its coast: [d, I] (I null far out at sea)
+const _v2At=[0,null];
+function v2IsleAt(x,z){[x,z]=v2Wrap(x,z);const cx=Math.floor(x/CH),cz=Math.floor(z/CH);let d=-V2_NEAR,J=null;
+  for(const I of V2_ISLES){if(!inBox(I,cx,cz))continue;const e=v2DistI(I,x,z,cx,cz);if(J===null||e>d){d=e;J=I;}}_v2At[0]=d;_v2At[1]=J;return _v2At;}
+// signed distance to the nearest of the islands' coasts: + inland, - out at sea
+const v2Dist=(x,z)=>v2IsleAt(x,z)[0];
 // the natural ground's height: the sea floor shelving up to the waterline on the outline, a beach, then gentle downs
 // inland (v2Hn0), and Sunset Ridge in the east (v2Ridge), which the Hill Road goes under in a tunnel (js/v2tunnel.js)
-function v2Hn0(x,z){const d=v2Dist(x,z);
+function v2Hn0(x,z){const [d,I]=v2IsleAt(x,z),H=I?I.hill:22,hs=I?I.hs:260;
   if(d<0)return Math.max(SEA_Y+d*0.05,-9);
   if(d<40)return SEA_Y+(0.6-SEA_Y)*(d/40)**0.8;
-  const t=clamp((d-40)/220,0,1),hill=terVN(x/260+31.7,z/260+5.3);
-  return 0.6+t*t*(3-2*t)*(hill*hill*22+terVN(x/70,z/70)*2);}
+  const t=clamp((d-40)/220,0,1),hill=terVN(x/hs+31.7,z/hs+5.3);
+  return 0.6+t*t*(3-2*t)*(hill*hill*H+terVN(x/70,z/70)*2);}
 // the ridge: a long hump running north-south (an ellipse a across, b along, h high), rougher toward its top
 const V2_RIDGE={x:15255,z:-2090,a:130,b:390,h:56};
 function v2Ridge(x,z){const R=V2_RIDGE,u=(x-R.x)/R.a,w=(z-R.z)/R.b,r2=u*u+w*w;if(r2>=1)return 0;const t=1-r2;
@@ -130,16 +144,15 @@ function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
   return g;}
 // the big map: the island's outline, filled as land
-function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;g.beginPath();V2_SEG.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();
+function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;for(const I of V2_ISLES){g.beginPath();I.seg.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();}
   rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);lightOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
-  bmLabel(g,V2_ISLAND.name,bmX(14800+ox),bmZ(-2000+oz),16,'800','rgba(20,23,31,.6)');}
+  for(const I of V2_ISLES)bmLabel(g,I.name,bmX(I.label[0]+ox),bmZ(I.label[1]+oz),I===V2_ISLAND?16:13,'800','rgba(20,23,31,.6)');}
 // the minimap: the island's land over its tiles' sea
-function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;mg.beginPath();V2_SEG.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();rdOnMini(mg);tunOnMini(mg);twOnMini(mg);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
+function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}rdOnMini(mg);tunOnMini(mg);twOnMini(mg);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
 // where the game starts while World v2 is being built (js/main.js): on foot at the car hire lot by Sunset Cay's
 // jetty, your car in a free bay beside you (the lot's own hire cars take every other bay from its west end)
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
 // the HUD badge's name for the island (islandAt doesn't know it)
-const V2_ISLAND={id:'v2',name:'Sunset Cay'};
-const v2Island=(cx,cz)=>v2Tile(cx,cz)?V2_ISLAND:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
-export {V2_CP,V2_SEG,V2_BOX,v2Tile,v2Wrap,v2Inside,V2_NEAR,_v2Near,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,
+const v2Island=(cx,cz)=>v2Tile(cx,cz)?v2IsleAt((cx+0.5)*CH,(cz+0.5)*CH)[1]:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
+export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,V2_NEAR,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,
   v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START};

@@ -113,6 +113,27 @@ the cay's network, and traffic drives across. Ferries and planes can call there 
 
 Before each step, the details are agreed with the owner.
 
+## The Sunset Islands (agreed 2026-12-10)
+
+Sunset Cay grows into a cluster of four islands joined by bridges, a proving ground for what Pocket Island will need
+(several islands as data, bridges on the road network, plots of any shape, traffic lights, taxis, buildings with
+floors as a kit) before step 10:
+
+- **Sunset Cay**, the hub: the ferry still comes here; a bigger town with more streets and junctions, a modest amount
+  of traffic with traffic lights at the busiest junctions, tourists and taxis; the hotel, castle and lighthouse; a
+  **hiking trail through thick jungle** (there's no jungle anywhere in the world yet: it needs its own dense
+  undergrowth, tall trees, vines and ferns, kept within the draw-call budget).
+- **Coral Key** (small, close by over a short bridge): gated estates of different sizes and styles, like Goldcrest.
+- **Azure Isle**: a few upscale resorts (beaches, pools, villas, a restaurant each) and a helipad.
+- **Wildwood Island** (the biggest): a large wildlife park on the scale of the film's park (no dinosaurs, our own look):
+  a visitor centre and gates, big paddocks and enclosures, animals that move, a safari ride round it, paths and
+  viewpoints.
+
+Steps: 1. groundwork: islands as data (`V2_ISLES`), lookups by grid square (done, 2026-12-10); 2. the three new
+islands as land; 3. the bridges, drivable, with traffic; 4. the bigger town, traffic lights, taxis; 5. Coral Key's
+estates; 6. Azure Isle's resorts and helipad; 7. Wildwood Island's park (several steps); 8. the jungle and the hiking
+trail.
+
 ## Still to decide
 
 - ~~Code tidy-up first?~~ Done on 2026-12-09: the code is ES modules run by Vite, with Three.js r128 from npm (see
