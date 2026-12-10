@@ -56,7 +56,7 @@ import {updateHeliTraffic} from './helitraffic.js';
 import {loadGame,saveGame} from './save.js';
 import {sitStep} from './seats.js';
 import {tickFps} from './settings.js';
-import {V2_START} from './v2.js';
+import {V2_ISLES,V2_START} from './v2.js';
 import {TUN} from './v2tunnel.js';
 import {updateUpstairs} from './v2upstairs.js';
 import {updateCayTraffic} from './v2traffic.js';
@@ -86,7 +86,8 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{setD
   hotel(){return this.goTo(...htW(-7,D2+7));},  // in front of the Sunset Cay Hotel (js/v2hotel.js)
   tunnel(){return this.goTo(TUN.P0-30,TUN.zc+5);},
   ruins(){return this.goTo(...caW(0,-34));},  // outside the castle ruins' gate on the sea cliff (js/v2castle.js)
-  lighthouse(){return this.goTo(LIGHT.x-24,LIGHT.z+2);},  // by the lighthouse's sign on Sunset Cay's eastern tip (js/v2light.js)
+  lighthouse(){return this.goTo(LIGHT.x-24,LIGHT.z+2);},
+  isle(id){const I=V2_ISLES.find(I=>I.id===id);return I&&this.goTo(I.label[0],I.label[1]);},  // the middle of one of the Sunset Islands ('coral', 'azure', 'wild': js/v2.js)  // by the lighthouse's sign on Sunset Cay's eastern tip (js/v2light.js)
   marina(){return this.goTo(13668,MARINA.zc-2.5);},  // at the start of Sunset Cay Marina's walkway (js/v2boats.js)
   reef(){const r=this.goTo(REEF.x,REEF.z);if(r==='ok')player.y=SW_TOP;return r;},  // swimming over the reef off the hotel's cove (js/v2sea.js)  // by the Ridge Tunnel's west mouth (js/v2tunnel.js)
   goldcrest(){return this.goTo(GC_X+9,GC_A[1]*CH-12);},  // by the Goldcrest Bridge's city end (js/estate.js)

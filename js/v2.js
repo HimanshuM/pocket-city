@@ -44,7 +44,13 @@ function v2Smooth(cp){const n=cp.length,out=[];
 function v2Isle(I){I.seg=v2Smooth(I.cp);let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const [x,z] of I.seg){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
   const M=2;I.box=[Math.floor(x0/CH)-M,Math.floor(z0/CH)-M,Math.floor(x1/CH)+M,Math.floor(z1/CH)+M];I.near=new Map();return I;}
 const V2_ISLES=[
-  {id:'v2',name:'Sunset Cay',cp:V2_CP,label:[14800,-2000],hill:22,hs:260}].map(v2Isle);
+  {id:'v2',name:'Sunset Cay',cp:V2_CP,label:[14800,-2000],hill:22,hs:260},
+  // Coral Key: small and low, ~350 m south of the cay over a short bridge: gated estates (like Goldcrest)
+  {id:'coral',name:'Coral Key',cp:[[14650,-600],[15000,-660],[15400,-580],[15580,-350],[15500,-100],[15150,-30],[14800,-60],[14560,-250]],label:[15070,-330],hill:12,hs:180},
+  // Azure Isle: ~600 m north, over a long bridge: a few upscale resorts and a helipad
+  {id:'azure',name:'Azure Isle',cp:[[13400,-4150],[13800,-4320],[14300,-4280],[14680,-4050],[14720,-3750],[14450,-3520],[14000,-3480],[13600,-3560],[13330,-3820]],label:[14020,-3900],hill:16,hs:220},
+  // Wildwood Island: the biggest, ~550 m east: the wildlife park
+  {id:'wild',name:'Wildwood Island',cp:[[16600,-2700],[17300,-3000],[18100,-2950],[18800,-2500],[19050,-1800],[18800,-1000],[18100,-620],[17300,-650],[16700,-900],[16420,-1500],[16450,-2200]],label:[17700,-1800],hill:30,hs:420}].map(v2Isle);
 const V2_ISLAND=V2_ISLES[0],V2_SEG=V2_ISLAND.seg,V2_BOX=V2_ISLAND.box;  // (Sunset Cay's own, as before)
 const inBox=(I,cx,cz)=>cx>=I.box[0]&&cx<=I.box[2]&&cz>=I.box[1]&&cz<=I.box[3];
 // is block (cx, cz) one of the islands' tiles (land or the sea round it)?
@@ -129,6 +135,16 @@ function v2Chunk(cx,cz){
   for(const c of k.cars)c.src=ch;
   ch.ao=new Float32Array(k.ao);AO.v++;
   chunks.set(key,ch);}
+// The islands from afar: beyond the loaded tiles, each tile's ground in 20 m cells joins the far hills' mesh
+// (terFarBlock, updateFarTerrain in js/terrain.js), out to V2_FAR blocks, so you see the other islands across the
+// water; woods darker; a tile that's all sea has none (null)
+const V2_FAR=24,V2_FAR_BUDGET={n:0};  // (V2_FAR_BUDGET: tiles worked out this frame, at most 20: the rest the next, so arriving doesn't stall)
+function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>=20)return undefined;V2_FAR_BUDGET.n++;const N=4,S=CH/N,hs=[],p=[],n=[],c=[];let land=false;
+  for(let j=0;j<=N+2;j++)for(let i=0;i<=N+2;i++)hs.push(v2H(cx*CH+(i-1)*S,cz*CH+(j-1)*S));const H=(i,j)=>hs[(j+1)*(N+3)+i+1];
+  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=cx*CH+i*S,z=cz*CH+j*S,h=H(i,j),gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz),d=v2Dist(x,z);
+    if(h>SEA_Y-0.3)land=true;p.push(x,h-0.4,z);n.push(-gx/l,1/l,-gz/l);let col=v2Color(h,d,1/l);
+    const wood=clamp((terVN(x/400+3.1,z/400+9.4)-0.45)/0.3,0,1)*clamp((d-55)/30,0,1);col=col.map((v,k)=>v*(1-0.55*wood)+[0.16,0.3,0.14][k]*0.55*wood);c.push(...col);}
+  return land?{p,n,c}:null;}
 // the height of a tile's ground mesh at (lx, lz) round its middle, on the same triangles it's drawn with
 function v2Grid(hs,lx,lz){const N=V2_N,S=CH/N,u=clamp((lx+HALF)/S,0,N-1e-6),v=clamp((lz+HALF)/S,0,N-1e-6),i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j,
     h=(a,b)=>hs[(j+b)*(N+1)+i+a];
@@ -154,5 +170,6 @@ function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){mg.
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
 // the HUD badge's name for the island (islandAt doesn't know it)
 const v2Island=(cx,cz)=>v2Tile(cx,cz)?v2IsleAt((cx+0.5)*CH,(cz+0.5)*CH)[1]:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
-export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,V2_NEAR,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,
-  v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START};
+export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,V2_NEAR,
+  v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,V2_RIDGE,
+  v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET};
