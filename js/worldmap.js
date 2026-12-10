@@ -113,7 +113,7 @@ function bmLabel(g,t,x,y,size,weight,col,align='center'){const d=BM.dpr;g.font=`
 // you (an arrow pointing the way you face, or your car's way), home, and your car if it's somewhere else
 function drawBigMarkers(g){
   const d=BM.dpr,F=focus(),pin=(x,z,col,r)=>{g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2*d;g.beginPath();g.arc(bmX(x),bmZ(z),r*d,0,7);g.fill();g.stroke();};
-  {const hd=player.home==='coral'&&homeSpot()?homeSpot():HOME.door;pin(hd[0],hd[1],'#3f6fd9',5);}  // (home: your flat, or your house on Coral Key)
+  pin(HOME.door[0],HOME.door[1],'#3f6fd9',5);if(homeSpot())pin(homeSpot()[0],homeSpot()[1],'#3f6fd9',5);  // (both homes: your flat, your house on Coral Key)
   taxiMapMarkers(g);  // (the city's edge and the destination while you pick a taxi ride; your called cab: js/taxi.js)
   const mc=player.myCar;if(mc&&mc!==player.car&&mc.obj.parent)pin(mc.obj.position.x,mc.obj.position.z,'#19b3a6',4.5);
   const h=player.car?player.car.h:player.h,px=bmX(F.x),pz=bmZ(F.z),t=performance.now()/1000;

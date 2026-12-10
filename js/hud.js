@@ -26,7 +26,8 @@ import {dayT} from './daynight.js';
 import {keys,playing,runBtn} from './input.js';
 import {TF,boardablePlane,boatHint,boatMode,checkInHint,cityName,counterHint,curInt,ferryHint,ferryOnMini,flightMode,
   flightName,flightTicket,focus,heliMode,homeSpot,liftHint,nearBed,nearBoat,nearCheckIn,nearCounter,nearDoor,nearExit,
-  nearHeli,nearLift,nearSeat,oth,planesOnMap,seaHint,serviceHint,swimMode,thingHint,v2Island,v2OnMini,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+  nearHeli,nearLift,nearSeat,oth,planesOnMap,seaHint,serviceHint,swimMode,thingHint,v2Island,v2OnMini,v2Tile,
+  validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const map=$('map'),mg=map.getContext('2d');
 const MAP_COLS={boulevard:'#d8cdb8',estate:'#c9dfae',causeway:'#9cc27a',country:'#9cc27a',hills:'#93b86f',oldtown:'#e3c29b',park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',terminus:'#b9b1a2',airport:'#86b86a',railland:'#8fbf72',riverside:'#cfc6b4',castle:'#93c47a',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
@@ -82,8 +83,9 @@ function drawMap(F){
   mg.fillStyle='#19b3a6';for(const c of freeCars){mg.beginPath();mg.arc(c.obj.position.x,c.obj.position.z,4,0,7);mg.fill();}
   if(TAXI.c&&!player.taxi){const q=TAXI.c.obj.position;mg.fillStyle='#f2c12e';mg.strokeStyle='#14171f';mg.lineWidth=1.5;mg.beginPath();mg.arc(q.x,q.z,5,0,7);mg.fill();mg.stroke();}  // (the taxi you called: js/taxi.js)
   // home: a blue house marker, kept on the map's rim when it's further away, so you can always find your way back
-  {const hd=player.home==='coral'&&homeSpot()?homeSpot():HOME.door;let hx=hd[0]-F.x,hz=hd[1]-F.z;const d=Math.hypot(hx,hz);if(d>104){hx*=104/d;hz*=104/d;}
-   mg.save();mg.translate(F.x+hx,F.z+hz);mg.rotate(-cam.yaw);mg.fillStyle='#3f6fd9';mg.strokeStyle='#fff6ea';mg.lineWidth=1.5;
+  {const hd=homeSpot()&&(player.home==='coral'||v2Tile(Math.floor(F.x/CH),Math.floor(F.z/CH)))?homeSpot():HOME.door;  // (on the Sunset Islands, or once you've slept there: your house on Coral Key, js/v2coral.js)
+  let hx=hd[0]-F.x,hz=hd[1]-F.z;const d=Math.hypot(hx,hz);if(d>98){hx*=98/d;hz*=98/d;}
+   mg.save();mg.translate(F.x+hx,F.z+hz);mg.rotate(-cam.yaw);mg.scale(1.8,1.8);  // (big enough to see at a glance)mg.fillStyle='#3f6fd9';mg.strokeStyle='#fff6ea';mg.lineWidth=1.5;
    mg.beginPath();mg.arc(0,0,7,0,7);mg.fill();mg.stroke();mg.fillStyle='#fff6ea';
    mg.beginPath();mg.moveTo(0,-4.2);mg.lineTo(4,-0.6);mg.lineTo(2.6,-0.6);mg.lineTo(2.6,3.4);mg.lineTo(-2.6,3.4);mg.lineTo(-2.6,-0.6);mg.lineTo(-4,-0.6);mg.closePath();mg.fill();mg.restore();}
   const h=player.car?player.car.h:player.h;mg.translate(F.x,F.z);mg.rotate(-h);
