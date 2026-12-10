@@ -54,10 +54,22 @@ function lightFloor(x,z,y){const L=LIGHT;if(!L.built)return null;const dx=x-L.x,
   if(r<R_GAL&&!(r<R_ST+0.1&&inHole(a)))up(L.Yw);
   return g;}
 const lightIn=(x,z,y)=>{const L=LIGHT;if(!L.built)return false;const [,r]=polar(x,z);return r<rInn(0.1)&&y<L.Yw+3&&y>L.y0-0.5&&(y<L.Yw-0.3||r<R_GLASS);};
-// the camera's ceiling: the turn of the stairs above (its underside), the lantern's floor, the lantern's roof
-function lightCeil(x,z,y){const L=LIGHT;if(!L.built)return null;const [a,r]=polar(x,z);if(r>rInn(0.05)||y<L.y0-0.5||y>L.Yw+3)return null;
-  if(y>L.Yw-0.4)return r<R_GLASS?L.Yw+2.45:null;
-  let c=L.Yw-0.4;if(r<R_ST+0.2){const h=helixAt(a,y+0.55);const nx=h===null?L.Ys+frac(a)*PITCH:h+PITCH;if(nx<c)c=nx-0.25;}return c;}
+// the camera's ceiling: under the lantern's floor while your head is below it, then under the lantern's roof (out on
+// the gallery too, so it never goes up over the roof); the turns of the stairs are lightCamBlock's
+function lightCeil(x,z,y){const L=LIGHT;if(!L.built)return null;const [,r]=polar(x,z);if(r>R_GAL+2.5||y<L.y0-0.5||y>L.Yw+3)return null;
+  if(y>L.Yw-1.8)return L.Yw+2.45;
+  return r<rInn(0.05)?L.Yw-0.4:null;}
+// a point the camera can't be at (camera.js tests every point along its line back from your head): the steps of the
+// stairs (each turn), the middle column, the tower's wall, the lantern's floor (not over the stairs) and its roof
+function lightCamBlock(x,y,z){const L=LIGHT;if(!L.built||y<L.y0-0.5||y>L.Yw+4.2)return false;const [a,r]=polar(x,z);if(r>rOut(0)+0.3)return false;
+  if(r<2.8&&y>L.Yw+2.3)return true;
+  if(r<R_GAL+0.1&&y>L.Yw-0.5&&y<L.Yw+0.15&&!(r<R_ST+0.1&&inHole(a)))return true;
+  if(y>L.Yw-0.4)return false;
+  const t=clamp((y-L.y0)/LH_HT,0,1);if(r>rInn(t)-0.15)return !(angIn(a,A_DOOR,DOOR_W)&&y<L.y0+2.3)&&r<rOut(t)+0.15;
+  if(r<R_IN+0.15)return true;
+  if(r<R_ST+0.15){const f=frac(a),T=(L.Yw-L.Ys)/PITCH,u=(y-L.Ys)/PITCH-f;
+    for(let k=Math.floor(u)-1;k<=Math.floor(u)+1;k++){const tt=k+f;if(tt<0||tt>T)continue;const h=L.Ys+tt*PITCH;if(y>h-0.45&&y<h+0.15)return true;}}
+  return false;}
 
 /* building it */
 function lightBuild(){const L=LIGHT,P=new GB(),I=new GB(),G=new GB(),GLs=new GB(),r=rng(9311),cx=L.x,cz=L.z;
@@ -109,7 +121,7 @@ function lightBuild(){const L=LIGHT,P=new GB(),I=new GB(),G=new GB(),GLs=new GB(
   const dr=a=>angIn(a,A_DOOR,DOOR_W);
   ring(y0+3,y0-0.5,rInn(0.08)+0.12,0.12,dr);ring(Yw-0.3,y0+3,rInn(0.6)+0.1,0.12);ring(y0+3,y0-0.5,rOut(0)+0.05,0.12,dr);
   for(const s of [-1,1]){const a=A_DOOR+s*(DOOR_W+0.02),p=at(a,(rInn(0)+rOut(0))/2,0);L.boxes.push(oBoxMake(p[0],p[2],-a,0.35,0.08,y0+2.6,y0-0.5));}
-  ring(Yw+2.6,Yw+0.05,R_GLASS,0.06,a=>angIn(a,A_GAL,GAL_W));ring(Yw+1.1,Yw-0.2,R_RAIL,0.05);
+  {const n0=L.boxes.length;ring(Yw+2.6,Yw+0.05,R_GLASS,0.06,a=>angIn(a,A_GAL,GAL_W));for(let i=n0;i<L.boxes.length;i++)L.boxes[i].noCam=true;}ring(Yw+1.1,Yw-0.2,R_RAIL,0.05);
   L.boxes.push([cx-0.42,cz-0.42,cx+0.42,cz+0.42,Yw+2.2,Yw-0.2],[cx-0.32,cz-0.32,cx+0.32,cz+0.32,Yw-0.3,y0-0.5]);
   // the keeper's cottage (west), its lamp, a bench, the keeper; boulders round the knoll's edge; the path down
   {const hx=cx-15,hz=cz+2,y=v2H(hx,hz);P.box(hx,y-0.6,hz,7.2,3.4,5.2,0xf1ece0);P.roof(hx,y+2.8,hz,7.6,1.9,5.6,0x8a3a2a,true,0xf1ece0);
@@ -159,4 +171,4 @@ function lightOnMap(g,ox,oz){const L=LIGHT;g.fillStyle='#f4f1ea';g.strokeStyle='
   if(BM.s>0.3)bmLabel(g,'Lighthouse',bmX(L.x+ox),bmZ(L.z+oz)-14,12,'700','rgba(20,23,31,.75)');}
 function lightOnMini(mg){const L=LIGHT;mg.fillStyle='#f4f1ea';mg.beginPath();mg.arc(L.x,L.z,4,0,6.283);mg.fill();mg.fillStyle='#c8322b';mg.beginPath();mg.arc(L.x,L.z,2,0,6.283);mg.fill();}
 export {LIGHT,LIGHT_BUILD,LH_HT,PITCH,R_IN,R_ST,R_GLASS,R_GAL,R_RAIL,R_PLINTH,BEAM_T,A_DOOR,A_GAL,A0,DOOR_W,GAL_W,LH_WH,LH_RED,LH_DARK,LH_STONE,LH_STEP,
-  rOut,rInn,angIn,Q,polar,frac,helixAt,inHole,lightFloor,lightIn,lightCeil,lightBuild,lightClear,updateLight,lightKeeper,lightOnMap,lightOnMini};
+  rOut,rInn,angIn,Q,polar,frac,helixAt,inHole,lightFloor,lightIn,lightCeil,lightCamBlock,lightBuild,lightClear,updateLight,lightKeeper,lightOnMap,lightOnMini};
