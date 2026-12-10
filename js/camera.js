@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import {R0,clamp,lerp,wrapA} from './util.js';
 import {camera} from './renderer.js';
 import {groundY} from './world.js';
-import {SEA_Y} from './coast.js';
 import {wheelCamera} from './pier.js';
 import {shipCamera} from './cruise.js';
 import {rideCamera} from './trains.js';
@@ -67,7 +66,7 @@ function camMain(dt,F,now){
   const k=(player.inside||shop||und||lh||tunIn(F.x,F.z,F.y))&&d<camera.position.distanceTo(_camTgt.set(F.x,ty,F.z))-0.05?1:1-Math.exp(-dt*12);
   camera.position.set(lerp(camera.position.x,tx,k),Math.max(player.swim?-60:0.6,lerp(camera.position.y,tyy,k),camTun||player.swim?-60:terH(camera.position.x,camera.position.z)+1.3),lerp(camera.position.z,tz,k));
   if(lh&&spaceCam(camera.position.x,camera.position.y,camera.position.z))camera.position.set(tx,tyy,tz);  // (gliding out round a space's odd shapes, the lighthouse's spiral stairs: never through a step)
-  if(player.swim&&!c){const g=groundY(camera.position.x,camera.position.z)+0.4,u=player.y+1.8<SEA_Y;camera.position.y=Math.max(g,u?Math.min(camera.position.y,SEA_Y-0.2):Math.max(camera.position.y,SEA_Y+0.35));}  // (swimming: above the sea floor, and on your head's side of the surface: js/v2sea.js)
+  if(player.swim&&!c){const W=player.swim.wl,g=groundY(camera.position.x,camera.position.z)+0.4,u=player.y+1.8<W;camera.position.y=Math.max(g,u?Math.min(camera.position.y,W-0.2):Math.max(camera.position.y,W+0.35));}  // (swimming: above the sea floor, and on your head's side of the surface: js/v2sea.js)
   if(player.inside)camera.position.y=Math.min(camera.position.y,intCeil(ins,camera.position.x,camera.position.z,F.y)-0.35);
   else{const cy=v2Ceil(camera.position.x,camera.position.z,F.y);if(cy!==null)camera.position.y=Math.min(camera.position.y,cy-0.3);}  // (a shop, the hotel or the tunnel on Sunset Cay)
   if(camTun)camera.position.y=Math.min(camera.position.y,MR_TH-0.8);  // stay under the ceiling of your floor

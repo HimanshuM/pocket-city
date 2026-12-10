@@ -10,6 +10,7 @@ import {animPerson,drawCrowd,makeCrowd,makePed,setPose,sitPose,standPose} from '
 import {signText} from './depots.js';
 import {dayT} from './daynight.js';
 import {BM,bmLabel,bmX,bmZ} from './worldmap.js';
+import {poolAdd,poolBasin} from './pools.js';
 import {rain} from './weather.js';
 import {makeHeli} from './helicopter.js';
 import {seat} from './seats.js';
@@ -90,7 +91,9 @@ function azKit(k,S,r,site=S){const K=ckKit(k,S,r);K.site=site;  // (S: the frame
   K.person=(u,v,fu,fv,pose,crew)=>K.man(u,v,fu,fv,crew,pose);
   K.who=(u,v,role)=>azPeople(site,u,v,role,S);  // (someone you can talk to here)
   // someone standing in a pool, in to the waist (a baked person stands on the site's level otherwise)
-  K.swimmer=(u,v,fu,fv)=>bakePerson(k.P,u,S.Y-0.95,v,fu,fv,'stand',r);
+  K.swimmer=(u,v,fu,fv)=>bakePerson(k.PL,u,S.Y-1.4,v,fu,fv,'stand',r);  // (on the basin's builder: the deck over a pool is cut away round them)
+  // a swimming pool you can swim in (js/pools.js): a rectangle (u, v, half sizes hu, hv) or a disc (hv < 0, radius hu), its rim y above the level
+  K.pool=(u,v,hu,hv,y,depth,o)=>{const [x,z]=azW(S,u,v);poolAdd(hv<0?{x,z,r:hu,top:S.Y+y,depth}:{x,z,h:S.h,hu,hv,top:S.Y+y,depth});poolBasin(k.PL,k.PW,u,v,hu,hv,S.Y+y,depth,o);};
   return K;}
 // role: 'azdesk' (reception), 'azbar' (the pool bar), 'azwaiter' (the restaurant), 'azguest'; at: the hint's words
 const AZ_AT={azdesk:S=>'at reception',azbar:S=>'at the pool bar',azwaiter:S=>'at '+S.rest,azguest:S=>''};
@@ -195,7 +198,7 @@ function azVilla(K,S,u,v,o={}){const {r,k}=K,st=S.style,g0=AZ_VG,H=AZ_VH,col=st=
   I(2.8,0,3.0,1.6,0.75,0.6,0x8a6240);I(2.8,0,2.35,0.45,0.45,0.45,0x2f3640);K.sol(u+2.8,v+3.0,1.6,0.6,g0+0.8);
   I(-3.6,0,2.95,1.3,2.1,0.6,0xe2ddd2);K.sol(u-3.6,v+2.95,1.3,0.6,g0+2.1);
   // the terrace: its deck, a plunge pool, two loungers; a lantern by the door
-  K.b(u,-0.1,v-5.5,AZ_VW,0.18,4,st==='tropic'?AZ_WOOD:ESTONE);K.b(u+1.8,0.09,v-5.7,3.6,0.02,2.4,EWATER);
+  K.b(u,-0.1,v-5.5,AZ_VW,0.18,4,st==='tropic'?AZ_WOOD:ESTONE);K.pool(u+1.8,v-5.7,1.8,1.2,0.08,o.water?1.4:1.6);
   for(const a of [-3.4,-2.2])azLounger(K,u+a,v-5.6,1);
   K.lamp(u+1.0,2.3,v+AZ_VD/2+0.12,0.22);
   if(!o.water&&r()<0.6)K.palm(u+(r()<0.5?-8:8),v-1);}  // (clear of the roof: its fronds reach 3 m or more)
@@ -305,7 +308,7 @@ function azPlanBay(S,nav){const D=S.D,{vb,vf0}=azCommon(S,nav,{lawn:0x6f9a4a,gap
   for(const d of ang)for(const sd of [-1,1]){const id='r'+sd*d;nav.n(id,...at(RING,sd*d));nav.link(prev[sd],id);prev[sd]=id;
     const [vu,vv]=at(R,sd*d);azVillaAt(S,nav,'b'+sd*d,vu,vv,-ph(sd*d),id);azSeg(S,at(RING,sd*d),at(R-AZ_VD/2-0.6,sd*d),1.6,AZ_PAVE,1);}
   // the infinity pool along the back, its glass edge to the sea, the deck, loungers facing the sea, the pool bar at its east end
-  azPiece(S,6,-50,K=>{const {r}=K;K.b(6,-0.15,-50,67,0.24,12,ESTONE);K.b(6,0.09,-50,64,0.02,9,EWATER);K.b(6,0.09,-54.7,64,0.03,0.4,0x2a6fa8);
+  azPiece(S,6,-50,K=>{const {r}=K;K.b(6,-0.15,-50,67,0.24,12,ESTONE);K.pool(6,-50,32,4.5,0.09,1.8);
     K.b(6,0.09,-56.1,67,1.0,0.05,0xcfe6f0,K.k.GL);K.b(6,1.08,-56.1,67,0.05,0.08,0x2b2d33);K.sol(6,-56.1,67,0.2,1.1);
     for(let i=0;i<6;i++)K.swimmer(-20+r()*52,-50+(r()-0.5)*5,r()-0.5,r()-0.5);});
   azPiece(S,9,-40,K=>{K.b(9,-0.1,-40,78,0.18,8,AZ_WOOD);for(const a of [-28,-8,12,32])K.post(a,-36.6);for(const a of [-30,48])K.palm(a,-34);});
@@ -325,7 +328,7 @@ function azPlanLagoon(S,nav){const D=S.D,{vb,vf0}=azCommon(S,nav,{lawn:0x86a85a,
   azPiece(S,0,(vf0+D/2)/2,K=>{K.b(0,-0.1,(vf0+D/2)/2,30,0.17,D/2-vf0,AZ_SAND);azCars(K,vf0);for(const s of [-1,1])for(const dv of [4,11,18])K.palm(s*19,vf0+dv);});
   // the lagoon: overlapping pools on sandy edges, rocks; swimmers
   const DISC=[[-22,4,8],[-8,-2,8.5],[7,2,7],[18,-8,7.5],[4,-12,6]];
-  azPiece(S,0,-2,K=>{const {r}=K;DISC.forEach(([a,b,q],i)=>K.cyl(a,-0.12+i*0.004,b,q+1.4,0.22,AZ_SAND,26));DISC.forEach(([a,b,q],i)=>K.cyl(a,0.1+i*0.003,b,q,0.02,0x3fb8c0,26));
+  azPiece(S,0,-2,K=>{const {r}=K;DISC.forEach(([a,b,q],i)=>K.cyl(a,-0.12+i*0.004,b,q+1.4,0.22,AZ_SAND,26));DISC.forEach(([a,b,q],i)=>K.pool(a,b,q,-1,0.1,1.7,{dy:i*0.01,skip:(x,z)=>DISC.some(([c,d,w],j)=>j!==i&&Math.hypot(x-c,z-d)<w-0.05)}));
     for(let i=0;i<14;i++){const [a,b,q]=DISC[i%5],t=r()*6.28;K.k.P.blob(a+Math.cos(t)*(q+1.2),S.Y,b+Math.sin(t)*(q+1.2),0.9,0.6,0.8,0x8a8478,{seg:6,rings:3});}
     for(let i=0;i<7;i++){const [a,b,q]=DISC[i%5];K.swimmer(a+(r()-0.5)*q,b+(r()-0.5)*q,r()-0.5,r()-0.5);}});
   azBarAt(S,nav,30,-10,'bv');
@@ -381,7 +384,7 @@ function azPlanCove(S,nav){const D=S.D,{vb,vf0}=azCommon(S,nav,{lawn:0x8f9e62,ga
   nav.n('g1',0,10.5);nav.n('gw',-4.5,10.5);nav.n('gs',-4.5,1.5);nav.n('g2',0,1.5);nav.n('l0',0,-2);nav.n('lw',-16,-2);nav.n('le',16,-2);
   nav.chain('lb','g1','gw','gs','g2','l0');nav.link('lw','l0');nav.link('l0','le');
   // the pool, loungers on its garden side facing the sea, lemon trees in pots along its far side, the bar
-  azPiece(S,0,-13,K=>{const {r,k}=K;K.b(0,-0.15,-13,29,0.24,12,ESTONE);K.b(0,0.09,-13,26,0.02,9,EWATER);
+  azPiece(S,0,-13,K=>{const {r,k}=K;K.b(0,-0.15,-13,29,0.24,12,ESTONE);K.pool(0,-13,13,4.5,0.09,1.8);
     for(let a=-12;a<=12.1;a+=4){K.cyl(a,0,-21,0.45,0.6,0xb5563a,10);k.P.blob(a,K.Y+0.6,-21,1.1,1.3,1.1,0x3f7a3a,{seg:7,rings:4});K.sol(a,-21,0.9,0.9,1.6);}
     for(let i=0;i<4;i++)K.swimmer((r()-0.5)*20,-13+(r()-0.5)*5,r()-0.5,r()-0.5);});
   nav.n('pbw',-16,-13);nav.n('pbe',16,-13);nav.link('lw','pbw');nav.link('le','pbe');
@@ -424,7 +427,7 @@ addSpace({name:'Azure Isle resorts',floor:azFloor,ceil:azCeil,indoor:azIn});
 // a tile's share (from v2Chunk): its pieces, each in its site's frame, and the lamps along the island's roads
 const AZ={heli:null};
 function azDraw(k,cx,cz){const key=wrapCX(cx)+','+wrapCZ(cz),X=k.ox+(wrapCX(cx)-cx)*CH,Z=k.oz+(wrapCZ(cz)-cz)*CH;
-  for(const P of AZ_TILES.get(key)||[]){const F=P.F,K=azKit(k,F,rng(P.seed),P.S);twFrame([k.B,k.P,k.G,k.I,k.GL],F.x-X,F.z-Z,F.h,()=>P.f(K));}
+  for(const P of AZ_TILES.get(key)||[]){const F=P.F,K=azKit(k,F,rng(P.seed),P.S);twFrame([k.B,k.P,k.G,k.I,k.GL,k.PL,k.PW],F.x-X,F.z-Z,F.h,()=>P.f(K));}
   // walkways and decks above the ground (The Lagoon's boardwalk): every tile they reach lists them (raisedAt asks the tile a point's in)
   const x0=k.ox-CH/2,z0=k.oz-CH/2;for(const S of AZ_SITES)for(const f of S.raised||[])if(f.x1>x0-1&&f.x0<x0+CH+1&&f.z1>z0-1&&f.z0<z0+CH+1)k.raised.push(f);
   // the helicopter on its pad: made the first time its tile is built (the tile isn't in `chunks` yet to measure)
@@ -505,7 +508,7 @@ function updateAzureFolk(dt){const c=camera.position;let S=null,bd=1e9;
     if(p.st==='do'&&o){if(o.kind==='chair'){sitPose(m);y=S.Y+0.45-0.74;sp=0;}
       else if(o.kind==='lounger'||o.kind==='vlounge'){setPose(m,1.35,-0.1,0.25,0.5);g.rotation.x=0.45;y=(o.Y??S.Y)+0.42-0.62;sp=0;}
       else if(o.kind==='bar'){m.armR.rotation.x=0.6;sp=0;}
-      else if(p.sw){y=S.Y-0.95;m.armL.rotation.z=0.5;m.armR.rotation.z=-0.5;}}
+      else if(p.sw){y=S.Y-1.4;m.armL.rotation.z=0.5;m.armR.rotation.z=-0.5;}}
     g.position.set(p.x,y,p.z);if(!(p.st==='do'&&o&&(o.kind==='chair'||o.kind==='lounger'||o.kind==='vlounge')))animPerson(m,sp,dt);g.position.y=y+(m.bob||0);g.visible=true;list.push(p);});
   drawCrowd(AZF.crowd,list);for(const o of Object.values(AZF.crowd))o.visible=o.count>0;}
 // you can't walk through them

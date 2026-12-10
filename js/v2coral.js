@@ -12,6 +12,7 @@ import {animPerson,drawCrowd,makeCrowd,makePed,standPose} from './people.js';
 import {signText} from './depots.js';
 import {dayT} from './daynight.js';
 import {BM,bmX,bmZ} from './worldmap.js';
+import {poolAdd,poolBasin} from './pools.js';
 import {rain} from './weather.js';
 import {seat} from './seats.js';
 import {V2_ISLES,v2Dist,v2H,v2Hn,v2IsleAt,v2Wrap} from './v2.js';
@@ -106,7 +107,7 @@ function ckPicket(K,u0,u1,v,gaps){let s=u0;for(const [g0,g1] of gaps.concat([[u1
     if(l>0.3){K.b((s+e)/2,0.35,v,l,0.08,0.06,0xf6f6f2);K.b((s+e)/2,0.75,v,l,0.08,0.06,0xf6f6f2);for(let p=s;p<=e;p+=0.32)K.b(p,0,v,0.07,1.05,0.04,0xf8f8f4);K.sol((s+e)/2,v,l,0.2,1.1);}
     s=Math.max(s,g1);}}
 // a pool: paving round the water, loungers along one side, a parasol
-function ckPool(K,u,v,pu,pv){const {r}=K;K.b(u,-0.2,v,pu+3,0.27,pv+3,ESTONE);K.b(u,0.07,v,pu,0.02,pv,EWATER);
+function ckPool(K,u,v,pu,pv){const {r,P,k}=K;K.b(u,-0.2,v,pu+3,0.27,pv+3,ESTONE);{const [x,z]=ckW(P,u,v);poolAdd({x,z,h:P.h,hu:pu/2,hv:pv/2,top:K.Y+0.07,depth:1.7});poolBasin(k.PL,k.PW,u,v,pu/2,pv/2,K.Y+0.07,1.7);}  // (one you can swim in: js/pools.js)
   for(let i=0;i<3;i++)K.b(u-pu/2+1+i*1.4,0.07,v+pv/2+1.0,0.75,0.32,1.9,0xf4f1ea);
   K.b(u+pu/2+0.9,0.07,v,0.08,2.3,0.08,0x777777);K.b(u+pu/2+0.9,2.37,v,2.4,0.12,2.4,pick([0xf2f2f2,0x2a6f9a,0xe8d6a8,0xc8322b],r));}
 // a fountain in a round basin (solid)
@@ -193,7 +194,7 @@ function ckCottagePlot(K){const {P,r}=K,W=P.W,D=P.D,side=P.gs,du=P.gate[0];
   return P.gate;}
 // one plot, built in its frame and turned into place
 function ckPlot(k,P,X,Z){const r=rng(P.seed),K=ckKit(k,P,r);let gate;
-  twFrame([k.B,k.P,k.G,k.I,k.GL],P.x-X,P.z-Z,P.h,()=>{gate=P.home?ckHomePlot(K):P.kind==='grand'?ckGrand(K):P.kind==='villa'?ckVilla(K):ckCottagePlot(K);});
+  twFrame([k.B,k.P,k.G,k.I,k.GL,k.PL,k.PW],P.x-X,P.z-Z,P.h,()=>{gate=P.home?ckHomePlot(K):P.kind==='grand'?ckGrand(K):P.kind==='villa'?ckVilla(K):ckCottagePlot(K);});
   // the drive across the verge from the road to the gate: level with the road over its verge, then up the bank to the plot
   const [gu,gw]=gate,v0=P.D/2,v1=v0+CK_FB,v2=v1+RD_FLAT,ry=(rdNear(...ckW(P,gu,v2))||{y:P.Y}).y;
   const pt=(u,v,y)=>{const [x,z]=ckW(P,u,v);return [x-X,y,z-Z];},q=(a,b,ya,yb)=>{const Q=[pt(gu-gw/2,a,ya),pt(gu+gw/2,a,ya),pt(gu+gw/2,b,yb),pt(gu-gw/2,b,yb)];

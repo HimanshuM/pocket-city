@@ -10,6 +10,7 @@ import {gatherBoxes,pushBoxes} from './collision.js';
 import {terVN} from './terrain.js';
 import {cam,player} from './player.js';
 import {dayLit} from './daynight.js';
+import {poolAt} from './pools.js';
 import {toast} from './save.js';
 import {V2_CLUSTER,v2Dist,v2H} from './v2.js';
 import {spaceUnder} from './v2space.js';
@@ -38,24 +39,32 @@ const seaHere=(x,z)=>{const cx=wrapCX(Math.floor(x/CH)),cz=wrapCZ(Math.floor(z/C
 /* swimming */
 function swimStep(dt,inp){const p=player;
   if(p.inside||p.deck||p.car||p.sit)return false;
-  if(!p.swim){if(!seaHere(p.x,p.z)||v2Dist(p.x,p.z)>4)return false;  // (only in the sea, never down a level under the island)
-   const g=groundY(p.x,p.z,p.y);if(!(g<SEA_Y-SW_DEEP&&p.y<SEA_Y-SW_DEEP+0.4))return false;
-    p.swim={air:1,t:0,low:false};p.vy=Math.min(0,p.vy);p.man.g.rotation.order='YXZ';}
-  const S=p.swim,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),under=p.y<SW_TOP-0.3;S.t+=dt;
+  if(!p.swim){const P=poolAt(p.x,p.z),wl=P?P.top-0.12:SEA_Y;  // (a swimming pool's water, js/pools.js; else the sea's)
+    if(!P&&(!seaHere(p.x,p.z)||v2Dist(p.x,p.z)>4))return false;  // (only in the sea, never down a level under the island)
+    const g=groundY(p.x,p.z,p.y);if(!(g<wl-SW_DEEP&&p.y<wl-SW_DEEP+0.4))return false;
+    p.swim={air:1,t:0,low:false,pool:P,wl};p.vy=Math.min(0,p.vy);p.man.g.rotation.order='YXZ';}
+  const S=p.swim,top=S.wl-1.72,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),under=p.y<top-0.3;S.t+=dt;  // (top: your feet's height floating at the surface)
   let mx=-sy*inp.y+cy*inp.x,mz=-cy*inp.y-sy*inp.x;const m=Math.hypot(mx,mz),sp=(under?2.6:1.9)*Math.min(1,m);
   if(m>0.01){mx/=m;mz/=m;p.h+=Math.atan2(Math.sin(Math.atan2(-mx,-mz)-p.h),Math.cos(Math.atan2(-mx,-mz)-p.h))*(1-Math.exp(-dt*6));}
-  const t={x:p.x+mx*sp*dt,z:p.z+mz*sp*dt};if(!seaHere(t.x,t.z)){t.x=p.x;t.z=p.z;}
+  const t={x:p.x+mx*sp*dt,z:p.z+mz*sp*dt};
+  if(S.pool){const Q=poolAt(t.x,t.z,-0.3);
+    if(Q)S.pool=Q;  // (on into another part of the same water: The Lagoon's pools run into each other)
+    else{const g2=groundY(t.x+mx*0.4,t.z+mz*0.4,S.wl);
+      if(p.y>top-0.4&&m>0.3&&g2<=S.wl+0.7&&!poolAt(t.x+mx*0.4,t.z+mz*0.4)){p.x=t.x+mx*0.4;p.z=t.z+mz*0.4;p.y=g2;p.vy=0;p.swim=null;const M=p.man;M.g.rotation.x=0;M.armL.rotation.z=M.armR.rotation.z=0;return false;}  // (at the side, at the surface: you climb out)
+      t.x=p.x;t.z=p.z;}}  // (the pool's wall)
+  else if(!seaHere(t.x,t.z)){t.x=p.x;t.z=p.z;}
   pushBoxes(t,0.4,gatherBoxes(t.x,t.z),p.y+1.3);  // (the jetty's piles, the ferry: at your body's height)
   const moved=Math.hypot(t.x-p.x,t.z-p.z)/Math.max(dt,1e-4);p.x=t.x;p.z=t.z;
   // up and down: Shift dives, Space rises, else a gentle drift up; with no air left you're carried up
   const want=S.air<=0?1.8:inp.run?-1.8:inp.jump?1.8:under?0.3:0;p.vy+=(want-p.vy)*(1-Math.exp(-dt*4));p.y+=p.vy*dt;
-  const g=groundY(p.x,p.z,p.y);p.y=clamp(p.y,g-0.9,SW_TOP);if(p.y>=SW_TOP&&p.vy>0)p.vy=0;
+  const g=groundY(p.x,p.z,p.y);p.y=clamp(p.y,g-0.9,top);if(p.y>=top&&p.vy>0)p.vy=0;
+  if(S.pool)p.y=Math.max(p.y,S.pool.bot-0.2);  // (not through a pool's floor)
   // air: running down with your head under, filling again at the surface
-  const headUnder=p.y+1.8<SEA_Y;
+  const headUnder=p.y+1.8<S.wl;
   if(headUnder){S.air=Math.max(0,S.air-dt/SW_AIR);if(S.air<0.25&&!S.low){S.low=true;toast('Running out of air: swim up!');}}
   else{S.air=Math.min(1,S.air+dt/3);if(S.air>0.6)S.low=false;}
   // back on your feet where it's shallow
-  if(g>SEA_Y-SW_DEEP+0.1&&!headUnder){p.swim=null;p.y=g;p.vy=0;const M=p.man;M.g.rotation.x=0;M.armL.rotation.z=M.armR.rotation.z=0;return false;}
+  if(g>S.wl-SW_DEEP+0.1&&!headUnder){p.swim=null;p.y=g;p.vy=0;const M=p.man;M.g.rotation.x=0;M.armL.rotation.z=M.armR.rotation.z=0;return false;}
   // the pose: a front crawl while you're moving (flat and face down, the arms turning over in turn: reach ahead, pull
   // under you, swing back over the water; a quick flutter kick), treading water while you're not (upright with your
   // head out at the surface, level under it; hands sculling, a slow kick). The model is turned about its feet, so it's
@@ -72,7 +81,7 @@ function swimStep(dt,inp){const p=player;
   else{const q=Math.sin(S.ph*1.5);M.armL.rotation.x=M.armR.rotation.x=0.35+0.25*q;M.armL.rotation.z=-1.25-0.15*q;M.armR.rotation.z=1.25+0.15*q;M.armL.low.rotation.x=M.armR.low.rotation.x=0.5;
     const e=Math.sin(S.ph*1.2);M.legL.rotation.x=0.15+e*0.15;M.legR.rotation.x=0.15-e*0.15;M.legL.low.rotation.x=-0.45;M.legR.low.rotation.x=-0.45;}  // (hovering under water: hands sculling out to the sides)
   return true;}
-const swimMode=()=>{const S=player.swim,u=player.y+1.8<SEA_Y;return (u?'Diving':'Swimming')+(S.air<0.999?' · air '+Math.round(S.air*100)+'%':'')+(u?'':' · Shift to dive');};
+const swimMode=()=>{const S=player.swim,u=player.y+1.8<S.wl;return (u?'Diving':'Swimming')+(S.air<0.999?' · air '+Math.round(S.air*100)+'%':'')+(u?'':' · Shift to dive');};
 
 /* dry places: where the sea plane (one flat surface over the whole island, hidden under its ground) mustn't be
    drawn although the floor goes below sea level: the hotel's car park and cinema, the castle's passage (js/v2castle.js).
@@ -91,7 +100,7 @@ addDry(HOTEL.x,HOTEL.z,HOTEL.h,31,25);  // (the hotel, its ramp, car park and ci
 const UNDER=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshBasicMaterial({color:0x5fb8c4,transparent:true,opacity:0.85,depthWrite:false}));
 UNDER.rotation.x=Math.PI/2;UNDER.visible=false;scene.add(UNDER);  // (facing down: the surface from below)
 const SEA_FOG=new THREE.Color(0x167884),_sf=new THREE.Color();
-const seaUnder=()=>{const c=camera.position;return c.y<SEA_Y-0.02&&seaHere(c.x,c.z)&&v2Dist(c.x,c.z)<4&&!dryAt(c.x,c.z);};
+const seaUnder=()=>{const c=camera.position;return c.y<SEA_Y-0.02&&seaHere(c.x,c.z)&&v2Dist(c.x,c.z)<4&&!dryAt(c.x,c.z)&&!poolAt(c.x,c.z);};
 // after the weather has set the fog and light: under the surface, the sea's own
 // underground (the camera in the hotel's car park or cinema, the tunnel, the castle's passage): no sea at all. It can't be
 // seen from there, and with the camera near sea level its plane, seen edge-on, came through the walls

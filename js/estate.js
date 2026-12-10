@@ -3,7 +3,7 @@ import {CH,HALF,HOUSE_PAL,LOT,ROOF_PAL,clamp,pick} from './util.js';
 import {cityAt,isLand,roadKey} from './worldplan.js';
 import {door,lamp,raised,solid,tree} from './world.js';
 import {palm} from './coast.js';
-import {HW_LINKS,HW_TOP,hwKey,hwRegister,makeCar,mkLink,placeCar,signText} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {HW_LINKS,HW_TOP,hwKey,hwRegister,makeCar,mkLink,placeCar,poolAdd,poolBasin,signText} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The island off Pocket City's south-east (ISLANDS 'gc' in js/worldplan.js), joined to the city by the Goldcrest Bridge.
 // The whole island is one city with estate: true (CITIES), so every land block on it is districtAt 'estate' and built
 // here. Its streets are wider: a block's raised lot ends at ±ELOT (30) instead of ±LOT (34), so 20 m of the ground
@@ -42,7 +42,7 @@ function eWall(F,a0,a1,at,alongU,gaps=[],h=1.6){let s=a0;
     s=Math.max(s,g1);}}
 // a swimming pool: stone paving, the water, two loungers and a parasol (cars and people go round the paving's rim)
 function ePool(F,u,v,pu,pv){const {r}=F.k;
-  F.box(u,0.2,v,pu+3,0.1,pv+3,ESTONE);F.box(u,0.3,v,pu,0.03,pv,EWATER);
+  F.box(u,0.2,v,pu+3,0.1,pv+3,ESTONE);{const [x,z]=F.pt(u,v),A=F.fx!==0,a=A?pv:pu,b=A?pu:pv;poolAdd({x:F.k.ox+x,z:F.k.oz+z,hu:a/2,hv:b/2,top:0.3,depth:1.8});poolBasin(F.k.PL,F.k.PW,x,z,a/2,b/2,0.3,1.8);}  // (one you can swim in: js/pools.js)
   const lu=pu/2+1;for(const s of [-1,1]){F.box(u+lu,0.3,v+s*1.6,0.8,0.35,2,0xf4f1ea);}
   F.box(u-lu,0.3,v,0.08,2.3,0.08,0x777777);F.box(u-lu,2.4,v,2.4,0.12,2.4,pick([0xf2f2f2,0x2a6f9a,0xe8d6a8],r));}
 // a tennis court along u, its middle at (u, v): a red surround, green court, white lines, the net, fences on its sides

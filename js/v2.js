@@ -12,6 +12,7 @@ import {terMat,terVN} from './terrain.js';
 import {MAP_COLS} from './hud.js';
 import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
+import {poolFloor,poolMeshes} from './pools.js';
 import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,cartStopDraw,castleClear,castleHole,
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,hotelClear,
   hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,marinaOnMap,marinaOnMini,rdClear,
@@ -113,7 +114,7 @@ const V2_N=16;  // ground cells across a tile (5 m)
 // a tile of the island: its own little builder, then the same chunk record makeChunk keeps
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),I:new GB(),GL:new GB(),U:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
+  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),I:new GB(),GL:new GB(),U:new GB(),PL:new GB(),PW:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
   const N=V2_N,S=CH/N,T=k.T,hs=new Float32Array((N+1)*(N+1));let top=-1e9;
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const lx=-HALF+i*S,lz=-HALF+j*S,x=ox+lx,z=oz+lz,h=v2H(x,z);hs[j*(N+1)+i]=h;top=Math.max(top,h);}
   {const b=T.p.length/3,H=(i,j)=>hs[clamp(j,0,N)*(N+1)+clamp(i,0,N)],
@@ -149,8 +150,8 @@ function v2Chunk(cx,cz){
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   evenLight(k.I);const mI=meshOf(k.I,propMat,true),mGL=meshOf(k.GL,airGlassMat,false);if(mI)mI.receiveShadow=false;if(mGL)mGL.renderOrder=3;  // (the shops' insides: no shadows on them; their glass)
   const mU=meshOf(k.U,tunMat,false);if(mU)mU.receiveShadow=false;  // (underground: its own light baked in)
-  const mP=meshOf(k.P,propMat,true),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(T,terMat,true),meshOf(k.G,glowMat,false),mI,mGL,mU].filter(Boolean);
-  meshes.forEach(m=>{if(m.material!==propMat&&m!==mGL&&m!==mU)m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
+  const mP=meshOf(k.P,propMat,true),mPL=poolMeshes(k.PL,k.PW,meshOf),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(T,terMat,true),meshOf(k.G,glowMat,false),mI,mGL,mU,...mPL].filter(Boolean);  // (mPL: swimming pools' basins, js/pools.js)
+  meshes.forEach(m=>{if(m.material!==propMat&&m!==mGL&&m!==mU&&!mPL.includes(m))m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:k.cars,signals:[],lamps:k.lamps,hlamps:k.hlamps,lanes:[],doors:[],raised:k.raised,rails:[],paved:[],glows:k.glows,
     type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs,inner:mI};  // (inner: the shops' insides, drawn only near: updateShopFolk in js/v2shops.js)
   for(const c of k.cars)c.src=ch;
@@ -179,6 +180,7 @@ function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   {const pv=twPave(x,z);if(pv!==null&&pv>g)g=pv;}  // (on a pavement: js/v2town.js)
   g=spaceFloor(x,z,y,g);  // (the floors of every place you go into: shops, the hotel, the castle, the lighthouse; js/v2space.js)
   {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
+  {const pf=poolFloor(x,z,g);if(pf!==null)g=pf;}  // (down in a swimming pool: js/pools.js)
   return g;}
 // the big map: the island's outline, filled as land
 function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;for(const I of V2_ISLES){g.beginPath();I.seg.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();}

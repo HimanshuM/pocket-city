@@ -13,6 +13,7 @@ import {airGlassMat} from './airport.js';
 import {player} from './player.js';
 import {keys} from './input.js';
 import {BM,bmLabel,bmX,bmZ} from './worldmap.js';
+import {poolAdd,poolBasin,poolMeshes} from './pools.js';
 import {setTK_AT} from './flights.js';
 import {toast} from './save.js';
 import {addSpace} from './v2space.js';
@@ -46,7 +47,7 @@ const yf=f=>HOTEL.HY+f*HT_H;
 const htW=(u,v)=>[HOTEL.x+u*HOTEL.c+v*HOTEL.s,HOTEL.z-u*HOTEL.s+v*HOTEL.c];
 const htL=(x,z)=>{const dx=x-HOTEL.x,dz=z-HOTEL.z;return [dx*HOTEL.c-dz*HOTEL.s,dx*HOTEL.s+dz*HOTEL.c];};
 const htHead=(fu,fv)=>{const x=fu*HOTEL.c+fv*HOTEL.s,z=-fu*HOTEL.s+fv*HOTEL.c;return Math.atan2(-x,-z);};
-const W2=HT_W/2,D2=HT_D/2,SLOT=4;
+const W2=HT_W/2,D2=HT_D/2,SLOT=4,HT_PD=1.55;  // (HT_PD: the roof pool's deck, above the roof)
 // the stairs (road side, middle bay): flight A up along +v on the left, a landing, flight B back along -v on the right
 const ST={u0:-2,u1:2,va:2.6,vb:7.0,vl:D2-0.3};
 // the lift: its shaft outside the sea wall, the cabin's floor inside it
@@ -57,6 +58,8 @@ const HT_SURF=[];
 {const R=(u0,v0,u1,v1,y)=>HT_SURF.push([u0,v0,u1,v1,y]);
   R(-W2-6,-D2-HT_TER,W2+6,-D2,yf(0));R(-W2-6,D2,18.3,D2+HT_FC,yf(0));R(23.7,-D2,31.2,D2+HT_FC,yf(0));R(18.3,-D2,23.7,-3.4,yf(0));R(-W2-6,-D2,-W2,D2,yf(0));  // (the pool terrace, the forecourt either side of the car park's ramp)
   for(let f=0;f<=HT_TOP;f++){R(-W2,-D2,ST.u0,D2,yf(f));R(ST.u1,-D2,W2,D2,yf(f));R(ST.u0,-D2,ST.u1,ST.va,yf(f));}
+  // the roof's pool stands on a raised deck (its basin can't go down into the rooms below), steps up to it
+  R(2,-7,14,1,yf(HT_TOP)+HT_PD);HT_SURF.push({u0:5.8,v0:1,u1:8.2,v1:3.6,vb:3.6,vt:1,y0:yf(HT_TOP),y1:yf(HT_TOP)+HT_PD});
   for(let f=HT_LOW;f<HT_TOP;f++){const y=yf(f);HT_SURF.push({u0:-1.9,u1:-0.1,v0:ST.va,v1:ST.vb,vb:ST.va,vt:ST.vb,y0:y,y1:y+HT_H/2});
     R(-1.9,ST.vb,1.9,ST.vl,y+HT_H/2);HT_SURF.push({u0:0.1,u1:1.9,v0:ST.va,v1:ST.vb,vb:ST.vb,vt:ST.va,y0:y+HT_H/2,y1:y+HT_H});}}
 const surfY=(s,u,v)=>{if(Array.isArray(s))return u>=s[0]&&u<=s[2]&&v>=s[1]&&v<=s[3]?s[4]:null;
@@ -90,7 +93,7 @@ function hotelCeil(x,z,y){const dx=x-HOTEL.x,dz=z-HOTEL.z;if(dx*dx+dz*dz>3600)re
 /* building it */
 const HCOL=0xf3ead8,HACC=0xe8826a,HWOOD=0x8a6440,HCARPET=0x4f6680,HDARK=0x3e444c;
 function hotelBuild(){
-  const P=new GB(),B=new GB(),G=new GB(),GL=new GB(),I=[...Array(HT_TOP-HT_LOW)].map(()=>new GB()),r=rng(90210),boxes=[],lamps=[],seats=[],ppl=[];
+  const P=new GB(),B=new GB(),G=new GB(),GL=new GB(),PL=new GB(),PW=new GB(),I=[...Array(HT_TOP-HT_LOW)].map(()=>new GB()),r=rng(90210),boxes=[],lamps=[],seats=[],ppl=[];
   const sol=(u0,v0,u1,v1,top,bot)=>{const [x,z]=htW((u0+u1)/2,(v0+v1)/2);boxes.push(oBoxMake(x,z,HOTEL.h,Math.abs(u1-u0)/2,Math.abs(v1-v0)/2,top,bot));};
   const lamp=(u,y,v,reach,str,f)=>{const [x,z]=htW(u,v);lamps.push({f,l:[x,y,z,reach,str]});};
   const seatAt=(u,v,y,fu,fv,f)=>{const [ax,az]=htW(u-fv*0.25,v+fu*0.25),[bx,bz]=htW(u+fv*0.25,v-fu*0.25),[x,z]=[fu*HOTEL.c+fv*HOTEL.s,-fu*HOTEL.s+fv*HOTEL.c];seats.push({ax,az,bx,bz,y,fx:x,fz:z});};
@@ -126,7 +129,10 @@ function hotelBuild(){
     for(const [u0,v0,u1,v1] of [[-W2,D2-0.25,W2,D2],[-W2,-D2,-0.75,-D2+0.25],[0.75,-D2,W2,-D2+0.25],[-W2,-D2,-W2+0.25,D2],[W2-0.25,-D2,W2,D2]]){P.box((u0+u1)/2,y,(v0+v1)/2,u1-u0,1.1,v1-v0,HCOL);sol(u0,v0,u1,v1,y+1.1,y-0.1);}
     for(const s of [-1,1])P.box(s*2.1,y,(ST.va+D2)/2,0.2,3,D2-ST.va,HCOL);P.box(0,y+3,(ST.va+D2)/2,4.6,0.2,D2-ST.va+0.3,0xf4f1ea);flat(P,-2,ST.va,2,D2,y+2.99,0xf4f1ea,true);  // (the stair hut: open toward the middle)
     for(const s of [-1,1])sol(s*2-0.15,ST.va,s*2+0.15,D2,y+3,y-0.1);
-    const pu=8,pv=-3,pw=10,pd=6;P.box(pu,y,pv,pw+0.6,0.6,pd+0.6,0xf4f1ea);P.box(pu,y+0.5,pv,pw,0.06,pd,0x3fb6c8);sol(pu-pw/2-0.3,pv-pd/2-0.3,pu+pw/2+0.3,pv+pd/2+0.3,y+0.6,y-0.1);
+    const pu=8,pv=-3,pw=10,pd=6,yd=y+HT_PD;P.box(pu,y,pv,12,HT_PD,8,0xb89a74);P.box(pu,yd-0.04,pv,12.2,0.06,8.2,0xf4f1ea);sol(2,-7,14,1,yd,y-0.1);
+    {const [x,z]=htW(pu,pv);poolAdd({x,z,h:HOTEL.h,hu:pw/2,hv:pd/2,top:yd+0.03,depth:1.45,cut:0.12});poolBasin(PL,PW,pu,pv,pw/2,pd/2,yd+0.03,1.45);}  // (a raised deck with the pool in it, one you can swim in: js/pools.js)
+    for(let i=0;i<8;i++){const t=(i+1)/8;P.box(7,y,1+2.6*(1-(i+0.5)/8),2.4,HT_PD*t,2.6/8+0.01,0xb89a74);}  // (the steps up)
+    for(const [u0,v0,u1,v1] of [[2,-7,14,-6.95],[2,-7,2.05,1],[13.95,-7,14,1],[2,0.95,5.8,1],[8.2,0.95,14,1]]){GL.box((u0+u1)/2,yd,(v0+v1)/2,u1-u0,1.0,v1-v0,0xcfe6f0);sol(u0,v0,u1,v1,yd+1.0,yd-0.1);}
     for(let i=0;i<4;i++){const u=-14+i*3.2,v=-6;P.box(u,y,v,0.8,0.35,1.9,0xf4f1ea);P.box(u,y+0.35,v-0.75,0.8,0.4,0.4,HACC);sol(u-0.4,v-0.95,u+0.4,v+0.95,y+0.4,y-0.1);
       if(i<2)man(u,v+0.2,y+0.35,0,1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,HT_TOP);}
     P.box(-12,y,4.5,5,1.1,0.8,HWOOD);P.box(-12,y+1.1,4.5,5.2,0.06,1,0xf4f1ea);sol(-14.5,4.1,-9.5,4.9,y+1.15,y-0.1);man(-12,5.5,y,0,-1,'stand',HACC);
@@ -192,7 +198,7 @@ function hotelBuild(){
       if(f%2&&k===6)man(u0+1.1,-5.7,y+0.6,0,1,'sit');}}
   // the pool terrace
   {const y=yf(0),tv=-D2-HT_TER/2;
-    const pu=10,pv=tv-1.5,pw=12,pd=6;P.box(pu,y-0.3,pv,pw+0.8,0.75,pd+0.8,0xf4f1ea);P.box(pu,y+0.39,pv,pw,0.03,pd,0x3fb6c8);sol(pu-pw/2-0.4,pv-pd/2-0.4,pu+pw/2+0.4,pv+pd/2+0.4,y+0.45,y-0.1);
+    const pu=10,pv=tv-1.5,pw=12,pd=6;P.box(pu,y-0.3,pv,pw+0.8,0.33,pd+0.8,0xf4f1ea);{const [x,z]=htW(pu,pv);poolAdd({x,z,h:HOTEL.h,hu:pw/2,hv:pd/2,top:y+0.03,depth:1.7,cut:0.3});poolBasin(PL,PW,pu,pv,pw/2,pd/2,y+0.03,1.7);}  // (sunk into the terrace: js/pools.js)
     for(let i=0;i<5;i++){const u=-15+i*3.4,v=tv-1;P.box(u,y,v,0.8,0.35,1.9,0xf4f1ea);P.box(u,y+0.35,v-0.75,0.8,0.4,0.4,HACC);sol(u-0.4,v-0.95,u+0.4,v+0.95,y+0.4,y-0.1);
       if(i%2)man(u,v+0.2,y+0.35,0,1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,0);if(i%2===0){P.cyl(u+1.3,y,v,0.05,2.4,HDARK,6);P.cyl(u+1.3,y+2.4,v,1.5,0.08,i%4?0xf4f1ea:HACC,10,0.15);}}
     for(const s of [-1,1]){P.box(s*(W2+5.8),y,tv,0.2,1,HT_TER,0xf4f1ea);sol(s*(W2+5.8)-0.1,-D2-HT_TER,s*(W2+5.8)+0.1,-D2,y+1,y-0.1);}
@@ -212,6 +218,7 @@ function hotelBuild(){
   const grp=new THREE.Group();grp.position.set(HOTEL.x,0,HOTEL.z);grp.rotation.y=HOTEL.h;
   for(const m of [meshOf(P,propMat,true),meshOf(B,facadeMat,true),meshOf(G,glowMat,false)])if(m)grp.add(m);
   {const m=meshOf(GL,airGlassMat,false);if(m){m.renderOrder=3;grp.add(m);}}
+  for(const m of poolMeshes(PL,PW,meshOf))grp.add(m);  // (the pools' basins and water)
   for(const m of bm)grp.add(m);
   HOTEL.I=I.map(g=>{evenLight(g);const m=meshOf(g,propMat,true);if(m){m.receiveShadow=false;grp.add(m);}return m;});
   // the cabin: floor, frame, glass, a lit ceiling, the door leaves (moved as it opens), a panel
