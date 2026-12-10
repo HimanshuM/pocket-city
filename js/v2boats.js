@@ -43,7 +43,7 @@ MARINA.near=(x,z)=>x>13520&&x<13720&&z>MARINA.zc-60&&z<MARINA.zc+60;STRUCTS.push
 const BOAT_SEE=900,BOATS=[];
 const BOAT_T={
   speed:{name:'speedboat',hl:3.1,hw:1.15,top:22,acc:4.5,rev:3.5,turn:0.8,draft:0.45,cam:10,camY:3,seat:[-0.42,0.66,0.45],ride:'wheel',plane:1},
-  jet:{name:'jet ski',hl:1.55,hw:0.58,top:18,acc:7,rev:2.5,turn:1.5,draft:0.2,cam:7,camY:2.2,seat:[0,0.86,0.35],ride:'jet',plane:0.6},
+  jet:{name:'jet ski',hl:1.55,hw:0.58,top:42,acc:16,rev:2.5,turn:1.5,draft:0.2,cam:7,camY:2.2,seat:[0,0.86,0.35],ride:'jet',plane:0.6},  // (top 42 m/s for now, ~150 km/h, to get round the islands quickly while testing: it was 18)
   row:{name:'rowing boat',hl:1.9,hw:0.74,top:2.3,acc:1.1,rev:1.4,turn:0.65,draft:0.2,cam:7,camY:2.4,seat:[0,0.66,0.2],ride:'row',plane:0}};
 const BOAT_GEO={};
 const B_WH=0xf4f1ea,B_DARK=0x2b2f36,B_GLASS=0x22364a,B_WOOD=0x9a6a44,B_TEAK=0xa8815a;
@@ -167,7 +167,7 @@ function boatStep(dt,inp){const B=player.boat,T=B.T,p=player;
   B.h+=rate*dt;B.vl+=-rate*B.v*0.22*dt;B.vl*=Math.exp(-dt*2.2);
   const fx=-Math.sin(B.h),fz=-Math.cos(B.h),rx=Math.cos(B.h),rz=-Math.sin(B.h);
   B.vx=fx*B.v+rx*B.vl;B.vz=fz*B.v+rz*B.vl;
-  boatMove(B,dt,true);
+  {const n=Math.min(8,Math.ceil(Math.hypot(B.vx,B.vz)*dt/0.5)||1);for(let i=0;i<n;i++)boatMove(B,dt/n,true);}  // (in steps of at most half a metre, so a fast one can't slip through a pier)
   // the swell, the bow lifting with speed (a speedboat climbs onto the plane), banking into turns
   B.t+=dt;const sp=clamp(B.v/T.top,-1,1),plane=T.plane*(0.09*Math.sin(clamp(sp,0,1)*Math.PI)+0.035*clamp(sp*2-0.6,0,1));
   B.pitch+=((plane+0.025*Math.sin(B.t*1.7)*(1-0.6*Math.abs(sp)))-B.pitch)*(1-Math.exp(-dt*3));
