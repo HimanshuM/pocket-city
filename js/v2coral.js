@@ -18,7 +18,7 @@ import {V2_ISLES,v2Dist,v2H,v2Hn,v2IsleAt,v2Wrap} from './v2.js';
 import {addSpace} from './v2space.js';
 import {CK_O,RD_EDGES,RD_FLAT,RD_HW,RD_STEP,RD_TILES,RD_Y,rdNear} from './v2roads.js';
 import {twFrame} from './v2town.js';
-import {inView} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {crowdK,inView} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Coral Key (the second of the Sunset Islands, js/v2.js) is a gated island of private estates. The Coral Bridge comes
 // in through a gate (CK_GATE: stone pillars with lanterns, walls with the name in lights, a guard in a booth, the
 // barriers up) to Coral Drive, a ring road round the island's middle (js/v2roads.js: ck, cs, Point Road to cp).
@@ -264,7 +264,7 @@ function ckOnMap(g,ox,oz){if(BM.s<0.25)return;g.fillStyle='rgba(214,206,186,.85)
 const CKF_MAX=40,CKF_SEE=230,CKF={on:false,crowd:null,ppl:null,t:0};
 function ckfMake(){const r=rng(5521),roads=RD_EDGES.filter(e=>e.name==='Coral Drive'||e.name==='Point Road'),tot=roads.reduce((a,e)=>a+e.len,0),L=[];
   const man=()=>makePed(pick(SHIRTS,r),pick(PANTS,r),pick(SKINS,r),pick(HAIRS,r));
-  for(let i=0;i<32;i++){let q=r()*tot,E=roads[0];for(const e of roads){if(q<e.len){E=e;break;}q-=e.len;}const jog=r()<0.3,m=man();if(jog)m.jog=true;
+  for(let i=0;i<56;i++){let q=r()*tot,E=roads[0];for(const e of roads){if(q<e.len){E=e;break;}q-=e.len;}const jog=r()<0.3,m=man();if(jog)m.jog=true;
     L.push({kind:'verge',E,s:clamp(q,E.t0+8,E.t1-8),dir:r()<0.5?1:-1,side:r()<0.5?-1:1,lo:(r()-0.5)*1.1,v:jog?2.6+r()*0.5:1.05+r()*0.35,jog,th:r(),man:m,pause:0});}
   for(const P of CK_PLOTS){if(r()>0.4||P.home)continue;const g0=P.gate[0]-P.gate[1]/2-1.2,g1=P.gate[0]+P.gate[1]/2+1.2,a=-P.W/2+2.2,b=P.W/2-2.2;
     const [u0,u1]=g0-a>b-g1?[a,g0]:[g1,b];if(u1-u0<6)continue;  // (the longer stretch of lawn beside the drive)
@@ -276,7 +276,7 @@ function ckfVerge(p){const E=p.E,t=clamp(p.s/RD_STEP,0,E.pts.length-1.001),i=Mat
 function updateCoralFolk(dt){const c=camera.position,dc=Math.hypot(c.x-CK_O[0],c.z-CK_O[1]);
   if(dc>CK_O[2]+CKF_SEE){if(CKF.on){CKF.on=false;for(const o of Object.values(CKF.crowd))o.visible=false;}return;}
   if(!CKF.ppl)CKF.ppl=ckfMake();if(!CKF.crowd)CKF.crowd=makeCrowd(CKF_MAX);const fresh=!CKF.on;CKF.on=true;
-  const h=dayT*24,act=(h>7&&h<20?0.85:h>6&&h<22.5?0.35:0.06)*(rain>0.3?0.25:1);CKF.t-=dt;const decide=fresh||CKF.t<=0;if(decide)CKF.t=1;
+  const h=dayT*24,act=(h>7&&h<20?0.85:h>6&&h<22.5?0.35:0.06)*(rain>0.3?0.25:1)*crowdK();CKF.t-=dt;const decide=fresh||CKF.t<=0;if(decide)CKF.t=1;
   const list=[];
   for(const p of CKF.ppl){const m=p.man,g=m.g;
     // where they are now

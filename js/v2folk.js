@@ -1,5 +1,5 @@
 /* ---------- world v2: people in Sunset Cay's harbour town ---------- */
-import {HAIRS,PANTS,R0,SHIRTS,SKINS,pick} from './util.js';
+import {HAIRS,OPT,PANTS,R0,SHIRTS,SKINS,clamp,pick} from './util.js';
 import {camera} from './renderer.js';
 import {drawCrowd,makeCrowd,makePed,standPose} from './people.js';
 import {player} from './player.js';
@@ -10,14 +10,16 @@ import {PV_H,TW_BLD,TW_C,TW_R,TW_ZEB,arms,edgeAt,onZeb,sgNext,sgPrev,sideOK,twIn
 import {cayWalkAt} from './v2lights.js';
 import {SH_FLOOR,shopH,shopPlan,shopW,updateShopFolk} from './v2shops.js';
 import {CAYT,cayAhead} from './v2traffic.js';
-import {focus} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {focus,inView} from './index.js';  // (files loaded later: index.js runs every module in order)
 // People walk the town's pavements (js/v2town.js) on a map of them (tfMap: folkGraph from js/airfolk.js): a line
 // TF_W from each street's middle, round every junction's corner and the roundabout, over the zebra crossings, and to
 // every building's door and every shop's windows. Each comes out of a door, walks to a few places (the shortest way:
 // tfPath), looks in shop windows, and goes in at another door. At a zebra they wait at the kerb until no car would
 // have to stop hard for them (tfZebOk), then claim it (Z.busy: the cay's traffic stops for it) until they're over.
 // Their own instanced crowd (8 draw calls), only while you're near the town; you can't walk through them.
-const TF_MAX=56,TF_W=RD_HW+1.6,TF_DAY=44,TF_NIGHT=12;
+const TF_MAX=280,TF_W=RD_HW+1.6,TF_DAY=220,TF_NIGHT=60,TF_DRAW=180;  // (TF_DRAW: only those this near the camera are drawn)
+// the Crowd setting scales the Sunset Islands' crowds too: all of them on High (72), fewer on lower presets
+const crowdK=()=>clamp(OPT.crowd/72,0.3,1);
 const TF={on:false,people:[],G:null,crowd:null,tNew:0};
 // the map: nodes [x, z, y] with a sideways direction each (G.side: people keep to their own offset along it)
 function tfMap(){const G=folkGraph();let n=0;G.side=[];G.zb=[];G.doors=[];G.shops=[];G.wins=[];G.walk=[];
@@ -99,12 +101,17 @@ function tfNew(x,z,y,from,door){if(TF.people.length>=TF_MAX)return null;
   p.man=makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0));p.gen=tfWalker(p,from,door);TF.people.push(p);return p;}
 const tfNear=F=>Math.hypot(F.x-TW_C[0],F.z-TW_C[1])<TW_R+220;
 function tfClear(){for(const Z of TW_ZEB)Z.busy=0;TF.people.length=0;}
-const tfWant=()=>Math.round(TF_DAY+(TF_NIGHT-TF_DAY)*night);
+const tfWant=()=>Math.round((TF_DAY+(TF_NIGHT-TF_DAY)*night)*crowdK());
 // arriving: people already about (somewhere along their way), then a minute of comings and goings
-function tfPopulate(){const G=TF.G;for(let i=0;i<tfWant();i++){const id=G.id[pick(G.walk,R0)],[x,z,y]=G.nodes[id];tfNew(x,z,y,id,null);}
+// most of them near you (TF_NEAR of the camera): the town is big, and they'd be thin on the ground spread right across it
+const TF_NEAR=280,TF_FAR=380;
+const tfNearPick=(L,at)=>{const c=camera.position;if(R0()<0.8){const N=L.filter(o=>{const [x,z]=at(o);return Math.abs(x-c.x)<TF_NEAR&&Math.abs(z-c.z)<TF_NEAR;});if(N.length)return pick(N,R0);}return pick(L,R0);};
+function tfPopulate(){const G=TF.G;for(let i=0;i<tfWant();i++){const id=G.id[tfNearPick(G.walk,w=>G.nodes[G.id[w]])],[x,z,y]=G.nodes[id];tfNew(x,z,y,id,null);}
   for(let i=0;i<240;i++)tfTick(0.25);}
 function tfTick(dt){const G=TF.G;TF.tNew-=dt;
-  if(TF.tNew<=0){TF.tNew=1.5+R0()*2.5;if(TF.people.length<tfWant()&&G.doors.length){const d=pick(G.doors,R0),[x,z,y]=d.in;tfNew(x,z,y,G.id[d.node],d.node);}}
+  if(TF.tNew<=0){const short=TF.people.length<tfWant();TF.tNew=short?0.3+R0()*0.5:1.5+R0()*2.5;if(short&&G.doors.length){const d=tfNearPick(G.doors,o=>o.in),[x,z,y]=d.in;tfNew(x,z,y,G.id[d.node],d.node);}}  // (coming out of a door, most near you)
+  // someone who's wandered far off, out of view, goes in (not on a crossing or talking): someone nearer comes out instead
+  TF.tFar=(TF.tFar||0)-dt;if(TF.tFar<=0){TF.tFar=1;const c=camera.position;for(const p of TF.people)if(!p.zb&&!p.talk&&!p.hidden&&Math.hypot(p.x-c.x,p.z-c.z)>TF_FAR&&!inView(p.x,p.z))p.gone=true;}
   for(const p of TF.people){if(p.talk)continue;folkStep(p,dt);tfDodge(p);}  // (someone talking to you stays put: js/v2things.js)
   if(TF.people.some(p=>p.gone))TF.people=TF.people.filter(p=>{if(p.gone&&p.zb)p.zb.busy=Math.max(0,p.zb.busy-1);return !p.gone;});}
 // a car coming at someone (yours, or one sliding after a crash): they jump aside, out of its way
@@ -117,10 +124,10 @@ function updateTownFolk(dt){const F=focus(),on=tfNear(F);
   if(!TF.crowd)TF.crowd=makeCrowd(TF_MAX);
   if(on!==TF.on){TF.on=on;tfClear();if(on){if(!TF.G)TF.G=tfMap();tfPopulate();}}
   if(on)tfTick(Math.min(dt,0.1));
-  for(const p of TF.people){const m=p.man;m.g.position.set(p.x,p.y,p.z);m.g.rotation.y=p.h;m.g.visible=!p.hidden;if(p.pose!=='walk')standPose(m);}
+  const c=camera.position;for(const p of TF.people){const m=p.man;m.g.position.set(p.x,p.y,p.z);m.g.rotation.y=p.h;m.g.visible=!p.hidden&&Math.abs(p.x-c.x)<TF_DRAW&&Math.abs(p.z-c.z)<TF_DRAW;if(p.pose!=='walk')standPose(m);}
   drawCrowd(TF.crowd,TF.people);for(const o of Object.values(TF.crowd))o.visible=o.count>0;}
 // you can't walk through them (js/player.js)
 function townFolkPush(t,y){if(!TF.on)return;for(const q of TF.people){if(q.hidden||Math.abs(q.y-y)>1.5)continue;const dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);
   if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}}
-export {TF_MAX,TF_W,TF_DAY,TF_NIGHT,TF,tfMap,tfPath,tfZebOk,_tz,tfGo,tfWalker,tfNew,tfNear,tfClear,tfWant,tfPopulate,tfTick,
-  updateTownFolk,townFolkPush,tfDodge};
+export {TF_MAX,TF_W,TF_DAY,TF_NIGHT,TF_DRAW,crowdK,TF,tfMap,tfPath,tfZebOk,_tz,tfGo,tfWalker,tfNew,tfNear,tfClear,
+  tfWant,tfPopulate,tfTick,updateTownFolk,townFolkPush,tfDodge,TF_NEAR,TF_FAR,tfNearPick};

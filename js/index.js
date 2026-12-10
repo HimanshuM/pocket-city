@@ -94,6 +94,7 @@ export * from './v2doors.js';
 export * from './v2boats.js';
 export * from './v2beach.js';
 export * from './v2light.js';
+export * from './v2tourists.js';
 export * from './v2taxi.js';
 export * from './ferry.js';
 export * from './main.js';
