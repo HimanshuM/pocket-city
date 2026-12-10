@@ -122,8 +122,10 @@ function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{
   I.box(uc,y0+2.35,-id+0.05,Math.min(L,3),0.7,0.06,0x24272d);signText(G,B.shop[0].length<=10?B.shop[0]:'MENU',uc,y0+2.5,-id+0.1,0.06,0xfff4dc,'+z');
   // what fills the middle (kept off the stairs: the builder's shapes on the strip are left out meanwhile)
   const zone0=vc+2.1,zone1=id-1.4;
+  const tabs=[];
   if(def.kind==='cafe'){
     for(let u=-iw+1.3;u<iw-1.0;u+=2.6)for(let v=zone0+0.5;v<zone1;v+=2.4){if(Math.abs(u-dx)<1.3&&v>zone1-1.6)continue;  // (the way in kept clear)
+      tabs.push([u,v]);  // (its tables, for the waiter: js/v2service.js)
       I.cyl(u,y0,v,0.08,0.72,SH_DARK,6);I.cyl(u,y0+0.72,v,0.45,0.04,0xf4f1ea,10);S(u-0.45,v-0.45,u+0.45,v+0.45,y0+0.76);
       for(const s of [-1,1]){const cu=u+s*0.78;I.box(cu,y0+0.42,v,0.44,0.05,0.44,shade(acc,0.85));I.box(cu+s*0.2,y0+0.42,v,0.05,0.5,0.44,shade(acc,0.85));
         for(const [lu,lv] of [[-0.18,-0.18],[0.18,-0.18],[-0.18,0.18],[0.18,0.18]])I.box(cu+lu,y0,v+lv,0.04,0.42,0.04,SH_DARK);
@@ -146,6 +148,7 @@ function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{
       S(u-0.2,v-0.85,u+0.2,v+0.85,y0+1.0);}}
   keepOff=false;if(st){delete I.box;delete I.cyl;delete I.blob;delete I.tube;}  // (back to the builder's own)
   const keep=q=>!onStrip(q[0]-0.3,q[1]-0.3,q[0]+0.3,q[1]+0.3);const pk=ppl.slice(nP).filter(keep),sk=seats.slice(nS).filter(keep);ppl.length=nP;ppl.push(...pk);seats.length=nS;seats.push(...sk);
+  B.tables=tabs.filter(t=>!onStrip(t[0]-0.5,t[1]-0.5,t[0]+0.5,t[1]+0.5));
   B.ppl=ppl;return {sol,seats};}
 // its solid parts as turned boxes, and its seats, into the tile (world coordinates)
 function shopSolids(k,B,out){for(const [u0,v0,u1,v1,top,bot] of out.sol){const [x,z]=shopW(B,(u0+u1)/2,(v0+v1)/2);k.boxes.push(oBoxMake(x,z,B.h,(u1-u0)/2,(v1-v0)/2,top,bot));}
