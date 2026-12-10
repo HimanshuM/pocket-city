@@ -15,10 +15,11 @@ import {keys} from './input.js';
 import {BM,bmLabel,bmX,bmZ} from './worldmap.js';
 import {setTK_AT} from './flights.js';
 import {toast} from './save.js';
+import {addSpace} from './v2space.js';
 import {RD_EDGES,RD_HW,RD_Y} from './v2roads.js';
 import {edgeAt} from './v2town.js';
 import {evenLight} from './v2shops.js';
-import {hbRampY,hotelBasement,hotelFilm,hotelUnder} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {hbDown,hbRampY,hotelBasement,hotelFilm,hotelUnder} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A resort hotel on the coast road above the cove: the first building with floors. Everything is real geometry in
 // the world, built once when you come within HT_BUILD (like the pier): no fades anywhere.
 //   - Its own frame: u along the road, v from the sea (-) to the road (+), floor f's top at yf(f) (HY + f·HT_H): 0 the
@@ -77,7 +78,7 @@ function hotelHole(x0,z0){const x=x0+2.5,z=z0+2.5,dx=x-HOTEL.x,dz=z-HOTEL.z;if(d
   return u>-W2-6+3.6&&u<31.2-3.6&&v>-D2-HT_TER+3.6&&v<21.8;}
 const hotelClear=(x,z)=>{const [u,v]=htL(x,z);return Math.abs(u)>W2+10||v<-D2-HT_TER-4||v>D2+HT_FC+2;};
 // indoors (no rain): under its roof
-const hotelIndoor=(x,z)=>{const [u,v]=htL(x,z);return Math.abs(u)<W2&&v>-D2-(Math.abs(u)<LIFT.u?2.9:0)&&v<D2&&player.y<yf(HT_TOP)-0.5||hotelUnder(x,z,player.y);};  // (or down in its car park or cinema: js/v2hotelb.js)
+const hotelIndoor=(x,z,y=player.y)=>{const [u,v]=htL(x,z);return Math.abs(u)<W2&&v>-D2-(Math.abs(u)<LIFT.u?2.9:0)&&v<D2&&y<yf(HT_TOP)-0.5||hotelUnder(x,z,y);};  // (or down in its car park or cinema: js/v2hotelb.js)
 const hotelFloorOf=y=>clamp(Math.round((y-yf(0))/HT_H),HT_LOW,HT_TOP);
 // the ceiling over (x, z) for someone whose feet are at y (the camera stays under it), or null: the underside of
 // the lowest floor, landing or flight above their head; in the stairwell's hole at most a little over the floor above
@@ -289,6 +290,7 @@ function hotelOnMini(mg){mg.fillStyle='#d8cfbe';mg.beginPath();hotelPoly(-W2-6,-
   mg.fillStyle='#e8826a';mg.beginPath();hotelPoly(-W2,-D2,W2,D2).forEach(([x,z],i)=>mg[i?'lineTo':'moveTo'](x,z));mg.fill();}
 function hotelOnMap(g,ox,oz){g.fillStyle='#e8826a';g.beginPath();hotelPoly(-W2,-D2,W2,D2).forEach(([x,z],i)=>g[i?'lineTo':'moveTo'](bmX(x+ox),bmZ(z+oz)));g.fill();
   if(BM.s>0.4)bmLabel(g,'Sunset Cay Hotel',bmX(HOTEL.x+ox),bmZ(HOTEL.z+oz)-14,12,'700','rgba(20,23,31,.75)');}
+addSpace({name:'hotel',floor:hotelFloor,down:(x,z,f)=>hbDown(x,z,f),ceil:hotelCeil,indoor:hotelIndoor,under:(x,z,y)=>hotelUnder(x,z,y)});  // (and its car park and cinema: js/v2hotelb.js)
 export {HT_W,hotelHole,HT_D,HT_H,HT_FC,HT_TER,HT_BUILD,HT_TOP,HT_LOW,HOTEL,yf,htW,htL,htHead,W2,D2,SLOT,ST,LIFT,HT_SURF,surfY,inCab,hotelFloor,
   hotelLevel,hotelClear,hotelIndoor,hotelFloorOf,hotelCeil,HCOL,HACC,HWOOD,HCARPET,HDARK,hotelBuild,liftPose,liftGo,playerInCab,
   liftStep,liftHint,FLOOR_NAMES,liftUse,showLift,updateHotel,hotelPoly,hotelOnMini,hotelOnMap};

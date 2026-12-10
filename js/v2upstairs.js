@@ -8,8 +8,9 @@ import {meshOf} from './world.js';
 import {STRUCTS} from './pier.js';
 import {oBoxMake} from './collision.js';
 import {player} from './player.js';
+import {addSpace} from './v2space.js';
 import {tunMat} from './v2tunnel.js';
-import {GOODS,SH_FLOOR,evenLight,shopAt,shopL,shopPlan,shopW} from './v2shops.js';
+import {GOODS,SH_FLOOR,evenLight,shopAt,shopCeil,shopL,shopPlan,shopW,twFloor} from './v2shops.js';
 // Every shop deep and wide enough (shopPlan's st) has stairs up from its shop floor through every floor of its
 // building, and a few (B.bs: the tavern, the bookshop, some others) down to a cellar. The stairs are a strip along the
 // side wall away from the door: each flight climbs from the front (st.vB) to the back (st.vT), one above the other;
@@ -95,4 +96,6 @@ function upDrop(e){scene.remove(e.grp);e.grp.traverse(o=>{if(o.geometry)o.geomet
 function updateUpstairs(){const p=player;if(p.car){for(const e of UP.built.values())if(Math.hypot(p.x-e.B.x,p.z-e.B.z)>45){upDrop(e);UP.built.delete(e.B);}return;}
   const B=shopAt(p.x,p.z,2.5)||null;if(B){shopPlan(B);if(B.st&&!UP.built.has(B))UP.built.set(B,upBuild(B));}
   for(const [K,e] of UP.built)if(K!==B&&(UP.built.size>2||Math.hypot(p.x-K.x,p.z-K.z)>45)){upDrop(e);UP.built.delete(K);}}
+// the shops' buildings as one space (js/v2space.js): the shop floor, upstairs and cellars
+addSpace({name:'shops',floor:twFloor,down:()=>true,ceil:shopCeil,indoor:(x,z)=>!!shopAt(x,z,0.1),under:twUnder});
 export {UP_H,fy,upSurf,upSurfY,upFloor,twUnder,upShell,UP,upBuild,upDrop,updateUpstairs};

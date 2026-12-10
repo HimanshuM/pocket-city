@@ -12,10 +12,10 @@ import {terMat,terVN} from './terrain.js';
 import {MAP_COLS} from './hud.js';
 import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
-import {RD_FLAT,beachDraw,castleClear,castleDown,castleFloor,castleHole,castleLevel,castleOnMap,castleOnMini,evenLight,
-  hbDown,hotelClear,hotelFloor,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightFloor,lightOnMap,
-  lightOnMini,marinaOnMap,marinaOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,seaDraw,seaShells,thingsDraw,tunAt,
-  tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twFloor,twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {RD_FLAT,beachDraw,castleClear,castleHole,castleLevel,castleOnMap,castleOnMini,evenLight,hotelClear,hotelHole,
+  hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,marinaOnMap,marinaOnMini,rdClear,rdDraw,rdOnMap,
+  rdOnMini,rdSurf,seaDraw,seaShells,spaceFloor,thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,
+  twCut,twDraw,twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -126,10 +126,7 @@ function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
   {const t=tunAt(x,z,y);if(t!==null)g=t;}  // (in the tunnel, or on the apron at a mouth: js/v2tunnel.js)
   {const rs=rdSurf(x,z);if(rs!==null&&rs>g)g=rs;}  // (on the asphalt: js/v2roads.js)
   {const pv=twPave(x,z);if(pv!==null&&pv>g)g=pv;}  // (on a pavement: js/v2town.js)
-  {const fl=twFloor(x,z,y);if(fl!==null)g=fl;}
-  {const cf=castleFloor(x,z,y);if(cf!==null&&(cf>g||castleDown(x,z,cf,y)))g=cf;}  // (the castle's tower and what's under it: js/v2castle.js)
-  {const lf=lightFloor(x,z,y);if(lf!==null&&lf>g)g=lf;}  // (the lighthouse: its plinth, stairs, lantern and gallery, js/v2light.js)
-  {const hf=hotelFloor(x,z,y);if(hf!==null&&(hf>g||hbDown(x,z,hf)))g=hf;}  // (the hotel's floors, stairs and lift: js/v2hotel.js)  // (in a shop: its floor, js/v2shops.js; the ground under it is cut lower)
+  g=spaceFloor(x,z,y,g);  // (the floors of every place you go into: shops, the hotel, the castle, the lighthouse; js/v2space.js)
   {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
   return g;}
 // the big map: the island's outline, filled as land

@@ -13,6 +13,7 @@ import {night} from './daynight.js';
 import {BM,bmLabel,bmX,bmZ} from './worldmap.js';
 import {toast} from './save.js';
 import {V2_CLIFF,v2Dist,v2H,v2Hn} from './v2.js';
+import {addSpace} from './v2space.js';
 import {tunMat} from './v2tunnel.js';
 import {WALLET,walletSave} from './v2shops.js';
 import {close,panel} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -209,6 +210,7 @@ function castlePoly(u0,v0,u1,v1){return [[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([
 function castleOnMini(mg){mg.fillStyle='#9a9080';mg.beginPath();castlePoly(-28,-24,28,20).forEach(([x,z],i)=>mg[i?'lineTo':'moveTo'](x,z));mg.closePath();mg.fill();}
 function castleOnMap(g,ox,oz){g.fillStyle='#8e8676';g.beginPath();castlePoly(-28,-24,28,20).forEach(([x,z],i)=>g[i?'lineTo':'moveTo'](bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();
   if(BM.s>0.4)bmLabel(g,'Castle ruins',bmX(CA.x+ox),bmZ(CA.z+oz)-14,12,'700','rgba(20,23,31,.75)');}
+addSpace({name:'castle',floor:castleFloor,down:castleDown,ceil:castleCeil,indoor:castleUnder,under:castleUnder});  // (the tower's floors and what's under the keep)
 export {CA,caW,caL,caHead,footV,CA_UG,SEA_LO,TRAP,ugAt,ugCeil,CA_KEY,CA_GOT,towerFloor,castleFloor,castleDown,
   castleUnder,castleCeil,castleLevel,KEEP_PAVE,castleHole,castleClear,PAGES,CA_FIND,readPage,CA_THINGS,castleBuild,
   updateCastle,castlePoly,castleOnMini,castleOnMap,CAH,caIn,caGot,caGain,CA_TW};

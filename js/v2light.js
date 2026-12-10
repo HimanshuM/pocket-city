@@ -13,6 +13,7 @@ import {BM,bmLabel,bmX,bmZ} from './worldmap.js';
 import {mist,rain} from './weather.js';
 import {seat} from './seats.js';
 import {V2_KNOLL,v2H} from './v2.js';
+import {addSpace} from './v2space.js';
 import {RD_HW,rdNear} from './v2roads.js';
 import {evenLight} from './v2shops.js';
 import {SIGNS,THINGS,drawSign,readSign} from './v2things.js';
@@ -172,5 +173,6 @@ const lightKeeper=()=>LIGHT.built?LIGHT.keeper:null;
 function lightOnMap(g,ox,oz){const L=LIGHT;g.fillStyle='#f4f1ea';g.strokeStyle='#c8322b';g.lineWidth=2;g.beginPath();g.arc(bmX(L.x+ox),bmZ(L.z+oz),Math.max(3,4*BM.s),0,6.283);g.fill();g.stroke();
   if(BM.s>0.3)bmLabel(g,'Lighthouse',bmX(L.x+ox),bmZ(L.z+oz)-14,12,'700','rgba(20,23,31,.75)');}
 function lightOnMini(mg){const L=LIGHT;mg.fillStyle='#f4f1ea';mg.beginPath();mg.arc(L.x,L.z,4,0,6.283);mg.fill();mg.fillStyle='#c8322b';mg.beginPath();mg.arc(L.x,L.z,2,0,6.283);mg.fill();}
+addSpace({name:'lighthouse',floor:lightFloor,ceil:lightCeil,indoor:lightIn,tight:(x,z,y)=>lightCeil(x,z,y)!==null,cam:lightCamBlock});
 export {LIGHT,LIGHT_BUILD,LH_HT,PITCH,R_IN,R_ST,R_GLASS,R_GAL,R_RAIL,R_PLINTH,BEAM_T,A_DOOR,A_GAL,A0,DOOR_W,GAL_W,LH_WH,LH_RED,LH_DARK,LH_STONE,LH_STEP,
   rOut,rInn,angIn,Q,polar,frac,helixAt,inHole,lightFloor,lightIn,lightCeil,lightCamBlock,lightBuild,lightClear,updateLight,lightKeeper,lightOnMap,lightOnMini};

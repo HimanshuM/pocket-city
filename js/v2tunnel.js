@@ -5,8 +5,8 @@ import {wrapCX,wrapCZ} from './worldplan.js';
 import {camera,hemi,sun} from './renderer.js';
 import {BM,bmLabel,bmX,bmZ} from './worldmap.js';
 import {v2H,v2Hn} from './v2.js';
+import {addSpace,spaceUnder} from './v2space.js';
 import {RD_ASPH,RD_EDGES,RD_HW,RD_LINE,RD_Y} from './v2roads.js';
-import {castleUnder,hotelUnder,twUnder} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The Hill Road's east half runs straight along x (z = TUN.zc, on the ground's 5 m grid) under Sunset Ridge
 // (V2_RIDGE in js/v2.js). Its heights come from the ground without the ridge (v2Hn0), so where the ridge stands more
 // than TN_MIN over the road it's a tunnel, from portal TUN.P0 (west) to TUN.P1 (east), both on 5 m grid lines:
@@ -112,11 +112,12 @@ function tunDraw(k,cx,cz){const T=TUN;if(wrapCZ(cz)!==Math.floor(T.zc/CH))return
     const xm=Math.min(xf,xb),xM=Math.max(xf,xb);
     k.boxes.push([xm,zc-W,xM,zc-TN_W,top,ry-1],[xm,zc+TN_W,xM,zc+W,top,ry-1],[xm,zc-TN_W,xM,zc+TN_W,top,ry+TN_TH-0.3]);}}
 // the camera deep in the tube: the sun's and sky's light turned down (from updateWeather, after everything else sets them)
-function tunDim(dt){const c=camera.position,inn=tunIn(c.x,c.z,c.y),d=inn?Math.min(c.x-TUN.P0,TUN.P1-c.x):hotelUnder(c.x,c.z,c.y)||twUnder(c.x,c.z,c.y)||castleUnder(c.x,c.z,c.y)?20:0;  // (and under the hotel: js/v2hotelb.js)
+function tunDim(dt){const c=camera.position,inn=tunIn(c.x,c.z,c.y),d=inn?Math.min(c.x-TUN.P0,TUN.P1-c.x):spaceUnder(c.x,c.z,c.y)?20:0;  // (and under the hotel: js/v2hotelb.js)
   TUN.dim+=(clamp((d-4)/14,0,1)-TUN.dim)*(1-Math.exp(-dt*2.5));if(TUN.dim<0.002)return;
   sun.intensity*=1-0.8*TUN.dim;hemi.intensity*=1-0.55*TUN.dim;}
 // the maps: the tunnel's stretch of road dashed, its name on the big map
 function tunOnMini(mg){mg.strokeStyle='#8a8f96';mg.lineWidth=RD_HW*2+2;mg.setLineDash([6,5]);mg.beginPath();mg.moveTo(TUN.P0,TUN.zc);mg.lineTo(TUN.P1,TUN.zc);mg.stroke();mg.setLineDash([]);}
 function tunOnMap(g,ox,oz){g.strokeStyle='rgba(120,126,134,.95)';g.lineWidth=Math.max(2,RD_HW*2*BM.s*BM.dpr+1);g.setLineDash([5*BM.dpr,4*BM.dpr]);g.beginPath();g.moveTo(bmX(TUN.P0+ox),bmZ(TUN.zc+oz));g.lineTo(bmX(TUN.P1+ox),bmZ(TUN.zc+oz));g.stroke();g.setLineDash([]);
   if(BM.s>0.25)bmLabel(g,TUN.name,bmX((TUN.P0+TUN.P1)/2+ox),bmZ(TUN.zc+oz)-12,11,'700','rgba(20,23,31,.7)');}
+addSpace({name:'tunnel',ceil:tunCeil,indoor:tunIn,under:tunIn});  // (its floor is the road: tunAt in v2Ground)
 export {TN_W,TN_WH,TN_TH,TN_FP,TN_MIN,TN_COVER,TN_HW,tunMat,TUN,tunStrip,tunFlat,tunHole,tunVault,tunIn,tunAt,tunCeil,tunLamps,tunLight,tunDraw,tunDim,tunOnMini,tunOnMap};

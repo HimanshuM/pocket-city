@@ -9,9 +9,8 @@ import {keys} from './input.js';
 import {setTK_AT} from './flights.js';
 import {toast} from './save.js';
 import {seat} from './seats.js';
-import {tunCeil,tunIn} from './v2tunnel.js';
 import {TW_BLD} from './v2town.js';
-import {castleCeil,hotelCeil,hotelIndoor,lightCeil,lightIn,upFloor} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {upFloor} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Every shop in the harbour town (js/v2town.js, B.shop) has a real ground floor you walk into: no door to press E
 // at, no fade. It's built with the rest of its tile (in the building's own frame, front +z: shopDraw), so it's there
 // from afar and costs no extra draw calls beyond the tile's indoor mesh (k.I: no shadows fall on it, so a room
@@ -70,10 +69,8 @@ function shopAt(x,z,m=0){for(const B of TW_BLD){if(!B.shop)continue;const dx=x-B
   const [u,v]=shopL(B,x,z);if(Math.abs(u)<B.w/2-SH_WALL+m&&Math.abs(v)<B.d/2-SH_WALL+m)return B;}return null;}
 // the floor's height in a shop (v2Ground), and is (x, z) indoors (no rain: js/weather.js)
 function twFloor(x,z,y){const B=shopAt(x,z,0.15);if(!B)return null;shopPlan(B);return B.st?upFloor(B,x,z,y):B.y0+SH_FLOOR;}  // (with stairs: the floor you're on, js/v2upstairs.js)
-const v2Indoor=(x,z)=>!!shopAt(x,z,0.1)||hotelIndoor(x,z)||tunIn(x,z,player.y)||lightIn(x,z,player.y);  // (and the hotel: js/v2hotel.js; the tunnel: js/v2tunnel.js)
-// the ceiling over (x, z) for someone on the floor at y (the camera stays under it: js/camera.js), or null
-function v2Ceil(x,z,y){{const t=tunCeil(x,z,y);if(t!==null)return t;}{const l=lightCeil(x,z,y);if(l!==null)return l;}{const c=castleCeil(x,z,y);if(c!==null)return c;}const B=shopAt(x,z,0.3);if(B){const f=Math.floor((y-B.y0+0.3)/3.5);return B.y0+3.5*(f+1)-0.2;}  // (the floor you're on: upstairs and cellars too)
-  return hotelCeil(x,z,y);}
+// the ceiling of the floor you're on in a shop's building (upstairs and cellars too)
+function shopCeil(x,z,y){const B=shopAt(x,z,0.3);if(!B)return null;const f=Math.floor((y-B.y0+0.3)/3.5);return B.y0+3.5*(f+1)-0.2;}
 // the ground cut down round each shop's floor (it's a 5 m grid, so a margin of a cell, then sloping back up)
 const _cutCells=new Map();  // (40 m cells -> the shops near enough to cut the ground there)
 function twCut(x,z,h){const key=Math.floor(x/40)+','+Math.floor(z/40);let L=_cutCells.get(key);
@@ -194,4 +191,4 @@ function showShop(B){setTK_AT('shop');const el=$('tickets');el.classList.remove(
     b.addEventListener('click',()=>{if(shopBuy([name,price,msg]))note();});
     rows.appendChild(b);});}
 export {SH_WALL,SH_CEIL,SH_FLOOR,SH_DOOR,SHOP_DEF,GOODS,SH_WALL_IN,SH_WOOD,SH_DARK,shops,shopPlan,shopW,shopL,shopH,shopAt,
-  twFloor,v2Indoor,v2Ceil,_cutCells,twCut,shopDraw,evenLight,SF_MAX,SF_SEE,SF,SH_SEE,updateShopFolk,shopSolids,WALLET_KEY,WALLET,walletSave,money,nearCounter,counterHint,showShop,shopTitle,shopBuy,BSMT_SHOPS};
+  twFloor,_cutCells,twCut,shopDraw,evenLight,SF_MAX,SF_SEE,SF,SH_SEE,updateShopFolk,shopSolids,WALLET_KEY,WALLET,walletSave,money,nearCounter,counterHint,showShop,shopTitle,shopBuy,BSMT_SHOPS,shopCeil};

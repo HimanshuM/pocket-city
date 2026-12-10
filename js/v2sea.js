@@ -12,12 +12,9 @@ import {cam,player} from './player.js';
 import {dayLit} from './daynight.js';
 import {toast} from './save.js';
 import {V2_BOX,v2Dist,v2H} from './v2.js';
-import {tunIn} from './v2tunnel.js';
+import {spaceUnder} from './v2space.js';
 import {WALLET,walletSave} from './v2shops.js';
-import {twUnder} from './v2upstairs.js';
 import {HOTEL} from './v2hotel.js';
-import {hotelUnder} from './v2hotelb.js';
-import {castleUnder} from './v2castle.js';
 // The sea round Sunset Cay is a place you go into, not just a flat plane:
 //   - Swimming: walk into water deeper than SW_DEEP and you swim at the surface (swimStep, from walk() in
 //     js/player.js; player.swim = {air, t}); Shift dives, Space rises, otherwise you drift gently up. player.y is
@@ -98,7 +95,7 @@ const seaUnder=()=>{const c=camera.position;return c.y<SEA_Y-0.02&&seaHere(c.x,c
 // after the weather has set the fog and light: under the surface, the sea's own
 // underground (the camera in the hotel's car park or cinema, the tunnel, the castle's passage): no sea at all. It can't be
 // seen from there, and with the camera near sea level its plane, seen edge-on, came through the walls
-const camUnderground=()=>{const c=camera.position;return hotelUnder(c.x,c.z,c.y)||tunIn(c.x,c.z,c.y)||twUnder(c.x,c.z,c.y)||castleUnder(c.x,c.z,c.y);};
+const camUnderground=()=>{const c=camera.position;return spaceUnder(c.x,c.z,c.y);};
 function seaFx(){const u=seaUnder();water.visible=!camUnderground();sky.visible=!u;UNDER.visible=u;if(!u){scene.background=null;return;}
   const c=camera.position,k=clamp((SEA_Y-c.y)/10,0,1),l=0.12+0.88*dayLit;
   _sf.copy(SEA_FOG).multiplyScalar(l*(1-0.5*k));scene.fog.color.copy(_sf);scene.fog.near=0.5;scene.fog.far=lerp(36,22,k);scene.background=_sf;
