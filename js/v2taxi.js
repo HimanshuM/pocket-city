@@ -8,7 +8,7 @@ import {fadeSwap} from './interiors.js';
 import {showTickets} from './flights.js';
 import {toast} from './save.js';
 import {v2Tile} from './v2.js';
-import {RD_EDGES,RD_NODES,RD_STEP} from './v2roads.js';
+import {RD_EDGES,RD_NODES,RD_STEP,ckE} from './v2roads.js';
 import {WALLET,money,walletSave} from './v2shops.js';
 import {CAYT,CAY_BRAKE,cayChoose,cayLane,cayP,cayPose,cayS0,cayS1,caySpawn,cayTo,turnPath} from './v2traffic.js';
 import {HOTEL} from './v2hotel.js';
@@ -32,7 +32,7 @@ const ctGoal=(R,name)=>{const dir=R.side,s=dir>0?R.s:R.E.len-R.s;return {E:R.E,d
 // the places a cab takes you
 const CT_PLACES=[['The ferry jetty',()=>[RD_NODES.jt.x+40,RD_NODES.jt.z]],['The town centre',()=>[RD_NODES.a.x+30,RD_NODES.a.z-20]],['Church Street',()=>[RD_NODES.f.x-90,RD_NODES.f.z+10]],
   ['The marina',()=>[13780,-1850]],['The Sunset Cay Hotel',()=>[HOTEL.x,HOTEL.z]],['The castle ruins',()=>[CA.x,CA.z]],['Sunset Point Lighthouse',()=>[LIGHT.x-40,LIGHT.z]],
-  ['Coral Key',()=>[RD_NODES.ck.x,RD_NODES.ck.z-30]],['Azure Isle',()=>[RD_NODES.az.x,RD_NODES.az.z+30]],['Wildwood Island',()=>[RD_NODES.wd.x-30,RD_NODES.wd.z]]];
+  ['Coral Key',()=>ckE(255)],['Azure Isle',()=>[RD_NODES.az.x,RD_NODES.az.z+30]],['Wildwood Island',()=>[RD_NODES.wd.x-30,RD_NODES.wd.z]]];
 // the way from node N (arriving on road `from`) to going along road G.E the way G.dir: a list of {E, dir}
 function ctRoute(N0,from,G){const start=G.dir>0?G.E.a:G.E.b,key=(N,E)=>N.id+'|'+(E?RD_EDGES.indexOf(E):-1),dist=new Map(),prev=new Map(),open=[[0,N0,from]];dist.set(key(N0,from),0);let end=null;
   while(open.length){open.sort((a,b)=>a[0]-b[0]);const [d,N,E]=open.shift();if(d>dist.get(key(N,E)))continue;if(N===start&&(E!==G.E||N.kind!=='x')){end=key(N,E);break;}

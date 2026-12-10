@@ -47,12 +47,16 @@ const RD_RING_CP=[[14100,-2780],[14520,-2905],[15060,-2810],[15540,-2610],[15760
 const RD_RING=rdSpline(RD_RING_CP,true);
 const ringAt=(x,z)=>{let bi=0,bd=1e18;RD_RING.forEach(([a,b],i)=>{const d=(a-x)**2+(b-z)**2;if(d<bd){bd=d;bi=i;}});return bi;};
 // the nodes: kind 'rb' (roundabout), 'x' (a junction), 'turn' (a turning circle at a road's end); on the coast road where noted
+// Coral Key's ring road (Coral Drive) is an oval round the island's middle: centre, half widths x and z; ckE(angle)
+// a point on it (angle in degrees: 270 its north side, 90 its south)
+const CK_O=[15070,-340,370,185],ckE=a=>[CK_O[0]+CK_O[2]*Math.cos(a*Math.PI/180),CK_O[1]+CK_O[3]*Math.sin(a*Math.PI/180)];
+const CK_CS=ckE(43),CK_CP=(()=>{const t=43*Math.PI/180,nx=Math.cos(t)/CK_O[2],nz=Math.sin(t)/CK_O[3],l=Math.hypot(nx,nz);return [CK_CS[0]+nx/l*80,CK_CS[1]+nz/l*80];})();
 const RD_NODES={jt:{x:13692,z:-1700,kind:'turn'},w:{ring:[13830,-1700],kind:'rb'},j:{x:14800,z:-2100,kind:'x'},
   e:{ring:[15720,-2050],kind:'x'},n:{ring:[14750,-2900],kind:'x'},s:{ring:[14960,-1650],kind:'x'},
   a:{x:13990,z:-1760,kind:'x',sig:true},b:{ring:[13795,-1960],kind:'x'},c:{ring:[13850,-1460],kind:'x'},
   cb:{ring:[14560,-1150],kind:'x',sig:true},ab:{ring:[14100,-2780],kind:'x'},wb:{ring:[15715,-1730],kind:'x'},  // (where the bridges to the other Sunset Islands leave the coast road)
   d:{x:14150,z:-1820,kind:'x',sig:true},f:{x:14130,z:-2010,kind:'x'},g:{x:14130,z:-1580,kind:'x'},h:{ring:[13960,-1250],kind:'x'},k:{ring:[13818,-2130],kind:'x'},  // (the town's new streets east of a: d on the Hill Road, f to the north, g to the south)
-  ck:{x:14850,z:-380,kind:'turn'},az:{x:14000,z:-3700,kind:'turn'},wd:{x:16700,z:-1500,kind:'turn'}};  // (and where they end for now, on Coral Key, Azure Isle and Wildwood Island)  // (a, b, c: the harbour town's crossroads and the ends of its streets on the coast road)
+  ck:{x:ckE(223)[0],z:ckE(223)[1],kind:'x'},cs:{x:CK_CS[0],z:CK_CS[1],kind:'x'},cp:{x:CK_CP[0],z:CK_CP[1],kind:'turn'},az:{x:14000,z:-3700,kind:'turn'},wd:{x:16700,z:-1500,kind:'turn'}};  // (and where they end for now: on Coral Key the ring road (ck, where the bridge meets it; cs, Point Road out to the turning circle cp), on Azure Isle and Wildwood Island)  // (a, b, c: the harbour town's crossroads and the ends of its streets on the coast road)
 for(const [id,N] of Object.entries(RD_NODES)){N.id=id;if(N.ring){N.ri=ringAt(...N.ring);[N.x,N.z]=RD_RING[N.ri];}
   N.y=0;let k=0;for(let a=0;a<8;a++)for(const r of [0,8,16]){N.y+=v2Hn(N.x+Math.cos(a)*r,N.z+Math.sin(a)*r);k++;}N.y=Math.max(0.5,N.y/k);}
 // the roads: [from, to, points between, minor (give way at its ends)]; the coast road is cut at its nodes
@@ -71,7 +75,10 @@ const RD_EDGES=[];
   road('f','ab',[[14140,-2350],[14120,-2600]],false,'Azure Road');road('g','h',[[14060,-1400]],false,'Sea View Road');road('g','cb',[[14300,-1450],[14450,-1300]],false,'Garden Road');
   // the bridges to the other islands (BR_Y over the water, js/v2roads.js below)
   for(const [a,b,via,name] of [['cb','ck',[[14600,-950],[14700,-650]],'Coral Bridge'],['ab','az',[[14060,-3000],[14020,-3300]],'Azure Bridge'],['wb','wd',[[15900,-1700],[16200,-1620]],'Wildwood Bridge']]){
-    road(a,b,via,false,name);RD_EDGES[RD_EDGES.length-1].bridge=true;}}
+    road(a,b,via,false,name);RD_EDGES[RD_EDGES.length-1].bridge=true;}
+  // Coral Key: Coral Drive round the island in two halves (north and south of ck - cs), Point Road out to the point
+  const arc=(a0,a1)=>{const o=[];for(let a=a0+15;a<a1-7;a+=15)o.push(ckE(a));return o;};
+  road('ck','cs',arc(223,403),false,'Coral Drive');road('cs','ck',arc(43,223),false,'Coral Drive');road('cs','cp',[],false,'Point Road');}
 // the roads meeting at each node, and who gives way there: at a junction, a minor road, or (where the coast road
 // runs through) any road that isn't the coast road (class 0 gives way to class 1); at a roundabout or turning circle,
 // everyone coming in gives way to those already going round
@@ -254,7 +261,7 @@ function rdOnMap(g,ox,oz){const s=BM.s*BM.dpr;g.strokeStyle='rgba(255,255,255,.9
 export {RD_HW,RD_FLAT,RD_GRADE,RD_STEP,RD_LOOP,RB_RO,RB_RI,RD_Y,RD_ASPH,RD_LINE,rdSpline,RD_RING,ringAt,RD_NODES,
   RD_EDGES,RD_PADS,RD_CELL,RD_REACH,RD_GRID,rdIndex,rdNearRaw,rdNear,v2Flatten,rdSurf,rdClear,RD_TILES,rdDraw,rdOnMini,
   rdOnMap,RD_JT,BR_Y,BR_GRADE,BR_SHORE,BR_W,BR_FILL,BR_CON,BR_DARK,brDeck,RD_RING_CP,rdCheck,RD_RT,rdClass,rdEdgeY,
-  padY,brFarGeo,BR_FAR,brFarBuild};
+  padY,brFarGeo,BR_FAR,brFarBuild,CK_O,ckE,CK_CS,CK_CP};
 // the console's check after changing the roads: each road's tightest bend (radius, m, and where), steepest grade (%)
 // and how near it comes to the sea (m)
 function rdCheck(){return RD_EDGES.map(E=>{const P=E.pts;let mn=1e9,at=null,g=0,sea=1e9;
