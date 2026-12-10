@@ -129,7 +129,7 @@ function castleBuild(){const P=new GB(),G=new GB(),U=new GB(),UC=new GB(),r=rng(
   for(let i=0;i<60;i++)P.box(KEEP_PAVE[0]+1+r()*28,CAH+0.025,KEEP_PAVE[1]+1+r()*22,0.9+r()*0.6,0.01,0.6+r()*0.5,shade(0x8a8274,0.85+r()*0.25));
   wallRun(-10,-8,10,-8,8.5);wallRun(-10,6,-2,6,7);wallRun(2,6,10,6,6);wallRun(-10,-8,-10,6,8,[[10,12]]);wallRun(10,-8,10,6,7.5,[[4,7]]);
   P.box(-5.5,CAH,-7.5,2.6,2.2,0.8,0x6a6258);P.box(-5.5,CAH+0.05,-7.3,1.6,1.4,0.6,0x2a2622);P.box(-5.5,CAH+2.2,-7.4,3.0,0.3,1.0,0x7a7266);sol(-6.8,-8,-4.2,-7.1,CAH+2.4,CAH-1);
-  for(const [u,v] of [[-6,-1],[6,-1],[6,3]]){const h=1+r()*3;P.cyl(u,CAH,v,0.45,h,stone(),8);sol(u-0.45,v-0.45,u+0.45,v+0.45,CAH+h,CAH-1);}rubble(3,-3,7,4);rubble(-7,3,4,2);
+  for(const [u,v] of [[-6,-1],[6,-1],[6,3]]){const h=1+r()*3;P.cyl(u,CAH,v,0.45,h,stone(),8);sol(u-0.45,v-0.45,u+0.45,v+0.45,CAH+h,CAH-0.05);}  // (solid from the paving up: one stands over the steps below)rubble(3,-3,7,4);rubble(-7,3,4,2);
   const slab=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.1,3.9),new THREE.MeshLambertMaterial({color:0x7a7266}));slab.position.set(-5.5+(caGot('trap')?1.7:0),CAH+0.05,-4.1);CA.slab=slab;
   // the courtyard: the well, the carved stone by the gate
   P.cyl(-2,CAH,11,1.2,0.85,stone(),12);P.cyl(-2,CAH+0.8,11,0.95,0.06,0x1a1816,12);sol(-3.2,9.8,-0.8,12.2,CAH+0.85,CAH-1);for(const s of [-1,1])P.box(-2+s*1.05,CAH+0.85,11,0.15,1.6,0.15,0x5a4632);P.box(-2,CAH+2.4,11,2.3,0.14,0.14,0x5a4632);
@@ -141,7 +141,7 @@ function castleBuild(){const P=new GB(),G=new GB(),U=new GB(),UC=new GB(),r=rng(
       if(door){for(const [p,q] of [[a,-0.7],[0.7,c]]){P.box(u+(p+q)/2,CAH-0.3,v+(b+d)/2,q-p,top+1.2-CAH+0.3,d-b,stone());sol(u+p,v+b,u+q,v+d,top+1.2,CAH-1);}P.box(u,CAH+2.3,v+(b+d)/2,1.4,top+1.2-CAH-2.3,d-b,stone());}
       else{P.box(u+(a+c)/2,CAH-0.3,v+(b+d)/2,c-a,top+1.2-CAH+0.3,d-b,stone());sol(u+a,v+b,u+c,v+d,top+1.2,CAH-1);}}
     for(let f=1;f<=CA_TW.n;f++){const y=CAH+3.5*f;for(const [a,b,c,d] of [[-hw,-hw,st.u0,hw],[st.u0,st.vH,st.u1,hw],[st.u0,-hw,st.u1,st.vT]])P.box(u+(a+c)/2,y-0.25,v+(b+d)/2,c-a,0.25,d-b,0x6a6258);
-      P.box(u+(st.u0-0.05),y,v+(st.vT+1+st.vH)/2,0.08,1.0,st.vH-st.vT-1,0x5a4632);sol(u+st.u0-0.1,v+st.vT+1,u+st.u0,v+st.vH,y+1,y-0.1);P.box(u+(st.u0+st.u1)/2,y,v+st.vH,st.u1-st.u0,1,0.08,0x5a4632);sol(u+st.u0,v+st.vH-0.05,u+st.u1,v+st.vH+0.05,y+1,y-0.1);}
+      P.box(u+(st.u0-0.05),y,v+(st.vT+1+st.vH)/2,0.08,1.0,st.vH-st.vT-1,0x5a4632);sol(u+st.u0-0.1,v+st.vT+1,u+st.u0,v+st.vH,y+1,y+0.2);P.box(u+(st.u0+st.u1)/2,y,v+st.vH,st.u1-st.u0,1,0.08,0x5a4632);sol(u+st.u0,v+st.vH-0.05,u+st.u1,v+st.vH+0.05,y+1,y+0.2);}  // (the railings round the stairwell: solid only from just above their floor, so your head clears them on the flight below)
     for(let f=0;f<CA_TW.n;f++){const y=CAH+3.5*f,n=12,dv=(st.vB-st.vT)/n;for(let i=0;i<n;i++)P.box(u+(st.u0+st.u1)/2,y+3.5*(i+1)/n-0.3,v+st.vB-dv*(i+0.5),st.u1-st.u0,0.3,dv+0.01,0x8a8274);}
     for(let i=-3;i<=3;i++)for(const [a,b] of [[i*0.9,-hw-0.3],[i*0.9,hw+0.3],[-hw-0.3,i*0.9],[hw+0.3,i*0.9]])if(i%2===0)P.box(u+a,top+1.2,v+b,0.6,0.6,0.6,stone());
     P.box(u-1,top,v-1,0.3,0.5,0.3,0x2b2620);G.box(u-1,top+0.5,v-1,0.22,0.32,0.22,0xffb050);P.box(u-1,top+0.82,v-1,0.3,0.06,0.3,0x2b2620);
