@@ -129,7 +129,7 @@ function castleBuild(){const P=new GB(),G=new GB(),U=new GB(),UC=new GB(),r=rng(
   for(let i=0;i<60;i++)P.box(KEEP_PAVE[0]+1+r()*28,CAH+0.025,KEEP_PAVE[1]+1+r()*22,0.9+r()*0.6,0.01,0.6+r()*0.5,shade(0x8a8274,0.85+r()*0.25));
   wallRun(-10,-8,10,-8,8.5);wallRun(-10,6,-2,6,7);wallRun(2,6,10,6,6);wallRun(-10,-8,-10,6,8,[[10,12]]);wallRun(10,-8,10,6,7.5,[[4,7]]);
   P.box(-5.5,CAH,-7.5,2.6,2.2,0.8,0x6a6258);P.box(-5.5,CAH+0.05,-7.3,1.6,1.4,0.6,0x2a2622);P.box(-5.5,CAH+2.2,-7.4,3.0,0.3,1.0,0x7a7266);sol(-6.8,-8,-4.2,-7.1,CAH+2.4,CAH-1);
-  for(const [u,v] of [[-6,-1],[6,-1],[6,3]]){const h=1+r()*3;P.cyl(u,CAH,v,0.45,h,stone(),8);sol(u-0.45,v-0.45,u+0.45,v+0.45,CAH+h,CAH-0.05);}  // (solid from the paving up: one stands over the steps below)rubble(3,-3,7,4);rubble(-7,3,4,2);
+  for(const [u,v] of [[-6,-1],[6,-1],[6,3]]){const h=1+r()*3;P.cyl(u,CAH,v,0.45,h,stone(),8);sol(u-0.45,v-0.45,u+0.45,v+0.45,CAH+h,CAH-0.05);}rubble(3,-3,7,4);rubble(-7,3,4,2);  // (the columns solid from the paving up: one stands over the steps below)
   const slab=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.1,3.9),new THREE.MeshLambertMaterial({color:0x7a7266}));slab.position.set(-5.5+(caGot('trap')?1.7:0),CAH+0.05,-4.1);CA.slab=slab;
   // the courtyard: the well, the carved stone by the gate
   P.cyl(-2,CAH,11,1.2,0.85,stone(),12);P.cyl(-2,CAH+0.8,11,0.95,0.06,0x1a1816,12);sol(-3.2,9.8,-0.8,12.2,CAH+0.85,CAH-1);for(const s of [-1,1])P.box(-2+s*1.05,CAH+0.85,11,0.15,1.6,0.15,0x5a4632);P.box(-2,CAH+2.4,11,2.3,0.14,0.14,0x5a4632);
