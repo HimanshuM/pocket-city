@@ -13,7 +13,7 @@ import {signText} from './depots.js';
 import {cam,player} from './player.js';
 import {playing} from './input.js';
 import {actx,carThud,master,noiseBuf} from './audio.js';
-import {toast} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {toast,v2Dist,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A helicopter you can fly, parked at Pocket City Heliport (block HELIPORT, next to the town square), and the same
 // model for the ones that fly round the city by themselves (js/helitraffic.js).
 // The model (heliModel, facing -z, skids at y 0, ~12 m long, rotor 11 m across): a rounded cabin with a glass nose,
@@ -30,7 +30,8 @@ import {toast} from './index.js';  // (files loaded later: index.js runs every m
 const HELI_LIV={
   tour:{body:0xc8322b,trim:0xf4f1ea,text:'POCKET HELI',tcol:0xf4f1ea},
   police:{body:0x1f3a6b,trim:0xf4f1ea,text:'POLICE',tcol:0xf4f1ea},
-  news:{body:0xf4f1ea,trim:0xf28a1e,text:'NEWS 7',tcol:0xf28a1e}};
+  news:{body:0xf4f1ea,trim:0xf28a1e,text:'NEWS 7',tcol:0xf28a1e},
+  azure:{body:0x1f6fb2,trim:0xf4f1ea,text:'AZURE AIR',tcol:0xf4f1ea}};  // (on Azure Isle's helipad: js/v2azure.js)
 const HELI_MAXV=50,HELI_R=2.3,HELI_CEIL=900,HELIS=[];
 const HELI_GLASS=0x1d2a3a,HELI_DARK=0x2b2f36;
 function heliModel(liv){const L=HELI_LIV[liv],B=new GB(),G=new GB(),C=L.body,T=L.trim;
@@ -90,7 +91,7 @@ function heliEnter(H){const p=player;p.heli=H;H.crew=true;p.man.g.visible=false;
 // getting out: only standing on the ground (not a roof, not the sea)
 function heliExit(){const p=player,H=p.heli;
   if(!H.ground||Math.hypot(H.vx,H.vz)>1){toast('Land first, then press E to get out');return;}
-  if(H.y>groundY(H.x,H.z)+1||!isLand(Math.floor(H.x/CH),Math.floor(H.z/CH))){toast('Land on the ground to get out');return;}
+  if(H.y>groundY(H.x,H.z)+1||!(isLand(Math.floor(H.x/CH),Math.floor(H.z/CH))||v2Dist(H.x,H.z)>0&&v2Tile(Math.floor(H.x/CH),Math.floor(H.z/CH)))){toast('Land on the ground to get out');return;}
   const rx=Math.cos(H.h),rz=-Math.sin(H.h);p.x=H.x-rx*2.4;p.z=H.z-rz*2.4;p.y=groundY(p.x,p.z);p.h=H.h;p.vy=0;
   H.crew=false;p.heli=null;p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);carThud(0.1);}
 function heliStep(dt,inp){const H=player.heli,fx=-Math.sin(H.h),fz=-Math.cos(H.h);

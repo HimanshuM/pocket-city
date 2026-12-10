@@ -56,7 +56,7 @@ const RD_NODES={jt:{x:13692,z:-1700,kind:'turn'},w:{ring:[13830,-1700],kind:'rb'
   a:{x:13990,z:-1760,kind:'x',sig:true},b:{ring:[13795,-1960],kind:'x'},c:{ring:[13850,-1460],kind:'x'},
   cb:{ring:[14560,-1150],kind:'x',sig:true},ab:{ring:[14100,-2780],kind:'x'},wb:{ring:[15715,-1730],kind:'x'},  // (where the bridges to the other Sunset Islands leave the coast road)
   d:{x:14150,z:-1820,kind:'x',sig:true},f:{x:14130,z:-2010,kind:'x'},g:{x:14130,z:-1580,kind:'x'},h:{ring:[13960,-1250],kind:'x'},k:{ring:[13818,-2130],kind:'x'},  // (the town's new streets east of a: d on the Hill Road, f to the north, g to the south)
-  ck:{x:ckE(223)[0],z:ckE(223)[1],kind:'x'},cs:{x:CK_CS[0],z:CK_CS[1],kind:'x'},cp:{x:CK_CP[0],z:CK_CP[1],kind:'turn'},az:{x:14000,z:-3700,kind:'turn'},wd:{x:16700,z:-1500,kind:'turn'}};  // (and where they end for now: on Coral Key the ring road (ck, where the bridge meets it; cs, Point Road out to the turning circle cp), on Azure Isle and Wildwood Island)  // (a, b, c: the harbour town's crossroads and the ends of its streets on the coast road)
+  ck:{x:ckE(223)[0],z:ckE(223)[1],kind:'x'},cs:{x:CK_CS[0],z:CK_CS[1],kind:'x'},cp:{x:CK_CP[0],z:CK_CP[1],kind:'turn'},az:{x:14000,z:-3700,kind:'x'},aw:{x:13580,z:-3825,kind:'turn'},an:{x:14060,z:-4095,kind:'turn'},ae:{x:14300,z:-3665,kind:'turn'},wd:{x:16700,z:-1500,kind:'turn'}};  // (and where they end for now: on Coral Key the ring road (ck, where the bridge meets it; cs, Point Road out to the turning circle cp), on Azure Isle and Wildwood Island)  // (a, b, c: the harbour town's crossroads and the ends of its streets on the coast road)
 for(const [id,N] of Object.entries(RD_NODES)){N.id=id;if(N.ring){N.ri=ringAt(...N.ring);[N.x,N.z]=RD_RING[N.ri];}
   N.y=0;let k=0;for(let a=0;a<8;a++)for(const r of [0,8,16]){N.y+=v2Hn(N.x+Math.cos(a)*r,N.z+Math.sin(a)*r);k++;}N.y=Math.max(0.5,N.y/k);}
 // the roads: [from, to, points between, minor (give way at its ends)]; the coast road is cut at its nodes
@@ -78,7 +78,9 @@ const RD_EDGES=[];
     road(a,b,via,false,name);RD_EDGES[RD_EDGES.length-1].bridge=true;}
   // Coral Key: Coral Drive round the island in two halves (north and south of ck - cs), Point Road out to the point
   const arc=(a0,a1)=>{const o=[];for(let a=a0+15;a<a1-7;a+=15)o.push(ckE(a));return o;};
-  road('ck','cs',arc(223,403),false,'Coral Drive');road('cs','ck',arc(43,223),false,'Coral Drive');road('cs','cp',[],false,'Point Road');}
+  road('ck','cs',arc(223,403),false,'Coral Drive');road('cs','ck',arc(43,223),false,'Coral Drive');road('cs','cp',[],false,'Point Road');
+  // Azure Isle: the bridge ends at a crossroads (az); a road to each resort's gate (js/v2azure.js), Bay Road past the helipad
+  road('az','aw',[[13800,-3745]],true,'Lagoon Road');road('az','an',[[14025,-3900]],false,'Bay Road');road('az','ae',[[14150,-3700]],true,'Cove Road');}
 // the roads meeting at each node, and who gives way there: at a junction, a minor road, or (where the coast road
 // runs through) any road that isn't the coast road (class 0 gives way to class 1); at a roundabout or turning circle,
 // everyone coming in gives way to those already going round

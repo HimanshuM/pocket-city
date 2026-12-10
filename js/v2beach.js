@@ -16,6 +16,7 @@ import {seat} from './seats.js';
 import {v2Dist,v2H} from './v2.js';
 import {rdClear} from './v2roads.js';
 import {twClear,twFrame} from './v2town.js';
+import {AZ_SITES,azClear,azW} from './v2azure.js';
 import {hotelClear,htW} from './v2hotel.js';
 import {THINGS} from './v2things.js';
 import {MARINA} from './v2boats.js';
@@ -39,7 +40,9 @@ const BEACH_SEE=260,BEACH_MAX=80;
 const BEACH={crowd:null,ball:null,ppl:[],on:false,t:0,items:[],tiles:new Map(),bars:[],guards:[],laid:false};
 const BEACHES=[
   {id:'town',name:'Town Beach',a:()=>[13652,-1992],b:()=>[13652,-1748],seed:7101},
-  {id:'cove',name:'Cove Beach',a:()=>htW(-72,-96),b:()=>htW(72,-96),seed:7102}];
+  {id:'cove',name:'Cove Beach',a:()=>htW(-72,-96),b:()=>htW(72,-96),seed:7102},
+  // each of Azure Isle's resorts has its own beach below it (js/v2azure.js)
+  ...AZ_SITES.filter(S=>S.kind==='resort').map((S,i)=>({id:'az-'+S.id,name:S.title+' beach',a:()=>azW(S,-S.W/2+8,-S.D/2-30),b:()=>azW(S,S.W/2-8,-S.D/2-30),seed:7110+i}))];
 const SWIM=[0x2b6fb3,0xd94141,0x23a39a,0xf2b33d,0x8a5cd6,0xe8483c,0x111111,0xff7aa8],TOWEL=[0xe8483c,0x3f7fd9,0xf2b33d,0x23a39a,0xffffff,0xff7aa8,0x8a5cd6,0x7cb85a];
 const SAND=0xe2cf9c,STRAW=0xc9a96a;
 // points on the waterline from near a to near b, every step metres, each with the way inland (n) and its distance
@@ -56,7 +59,7 @@ const faceSea=q=>Math.atan2(q.nx,q.nz);  // (a heading looking out to sea: model
 // the way along a beach's waterline at s (dir 1: the way s grows)
 function tangent(Bc,s,dir){const a=along(Bc.P,s-0.5,0),b=along(Bc.P,s+0.5,0),l=Math.hypot(b.x-a.x,b.z-a.z)||1;return [(b.x-a.x)/l*dir,(b.z-a.z)/l*dir];}
 // somewhere free for a thing on the sand: off the roads and town, clear of the marina, the signs, other things
-function beachFree(x,z,r,Bc){if(!rdClear(x,z,r+2)||!twClear(x,z,r+1)||!hotelClear(x,z))return false;
+function beachFree(x,z,r,Bc){if(!rdClear(x,z,r+2)||!twClear(x,z,r+1)||!hotelClear(x,z)||!azClear(x,z,r+1))return false;
   if(Bc.id==='town'&&Math.abs(z-MARINA.zc)<r+6&&x<13700)return false;
   for(const t of THINGS)if(Math.hypot(t.x-x,t.z-z)<r+2.5)return false;
   for(const it of BEACH.items)if(Math.hypot(it.x-x,it.z-z)<r+it.r)return false;return true;}

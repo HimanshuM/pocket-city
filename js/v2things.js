@@ -17,6 +17,7 @@ import {RD_HW,RD_NODES,rdSurf} from './v2roads.js';
 import {TUN} from './v2tunnel.js';
 import {PV_W,TW_BLD,TW_ZEB,edgeAt,twFrame,twPave} from './v2town.js';
 import {CK_HOME} from './v2coral.js';
+import {AZ_PPL,azMenu} from './v2azure.js';
 import {SHOP_DEF,WALLET,money,shopBuy,shopPlan,shopTitle,shopW,showShop} from './v2shops.js';
 import {TF} from './v2folk.js';
 import {HOTEL,htW,yf} from './v2hotel.js';
@@ -168,12 +169,14 @@ function placePeople(){const p=player,out=[];
   // the beach's still people (js/v2beach.js): the bar's staff, the lifeguard, everyone lying, sitting or at the bar
   if(BEACH.on)for(const q of BEACH.ppl){if(!q.vis||!q.placed||!q.beach.near)continue;const g=q.man.g.position;if(Math.abs(g.x-p.x)>25||Math.abs(g.z-p.z)>25)continue;
     out.push({x:q.kind==='sun'?g.x+Math.sin(q.h)*(q.back?0.85:-0.85):g.x,z:q.kind==='sun'?g.z+Math.cos(q.h)*(q.back?0.85:-0.85):g.z,y:q.y,where:'beach',q,role:q.kind==='staff'?'beachbar':q.kind==='guard'?'lifeguard':'beachgoer'});}
+  // Azure Isle's resorts (js/v2azure.js): reception, the pool bars' barmen, the restaurants' waiters, guests
+  for(const o of AZ_PPL)if(Math.abs(o.x-p.x)<25&&Math.abs(o.z-p.z)<25)out.push(o);
   return out;}
 function staffNear(){const p=player;if(p.car||p.swim||p.sit||p.bus||p.ship||p.taxi)return null;let best=null,bd=1e9;
-  for(const o of placePeople()){const d=Math.hypot(o.x-p.x,o.z-p.z),reach=o.role==='guest'||o.role==='customer'||o.role==='viewer'||o.role==='beachgoer'?1.6:o.role==='lifeguard'?3.2:2.7;if(d<reach&&Math.abs(o.y-p.y)<1.2&&d<bd){bd=d;best=o;}}return best;}
+  for(const o of placePeople()){const d=Math.hypot(o.x-p.x,o.z-p.z),reach=o.role==='guest'||o.role==='azguest'||o.role==='customer'||o.role==='viewer'||o.role==='beachgoer'?1.6:o.role==='lifeguard'?3.2:2.7;if(d<reach&&Math.abs(o.y-p.y)<1.2&&d<bd){bd=d;best=o;}}return best;}
 const ROLE_AT={keeper:'the lighthouse keeper',beachbar:'at the beach bar',lifeguard:'the lifeguard',beachgoer:'',cinema:'at the cinema\'s desk',viewer:'',reception:'at reception',bar:'at the bar',roofbar:'at the rooftop bar',staff:'',customer:'',guest:''};
-function staffHint(tp){const o=staffNear();if(!o)return null;return tp+' to talk to '+nameAt(o.x,o.z)+(ROLE_AT[o.role]?' '+ROLE_AT[o.role]:'');}
-function staffTalk(o){if(o.role==='staff')return shopTalk(o.B);if(o.role==='customer')return customerTalk(o);if(o.role==='reception')return receptionTalk(o);if(o.role==='guest')return guestTalk(o);if(o.role==='cinema')return cinemaTalk(o);if(o.role==='lifeguard')return lifeguardTalk(o);if(o.role==='keeper')return keeperTalk(o);if(o.role==='beachgoer')return beachTalk(o);if(o.role==='viewer')return viewerTalk(o);return barTalk(o);}
+function staffHint(tp){const o=staffNear();if(!o)return null;const at=o.at??ROLE_AT[o.role];return tp+' to talk to '+nameAt(o.x,o.z)+(at?' '+at:'');}
+function staffTalk(o){if(o.where==='resort')return o.role==='azguest'?resortGuestTalk(o):o.role==='azdesk'?resortDesk(o):resortTalk(o);if(o.role==='staff')return shopTalk(o.B);if(o.role==='customer')return customerTalk(o);if(o.role==='reception')return receptionTalk(o);if(o.role==='guest')return guestTalk(o);if(o.role==='cinema')return cinemaTalk(o);if(o.role==='lifeguard')return lifeguardTalk(o);if(o.role==='keeper')return keeperTalk(o);if(o.role==='beachgoer')return beachTalk(o);if(o.role==='viewer')return viewerTalk(o);return barTalk(o);}
 const byeRow=nm=>['Bye!','',()=>panel(nm,'','<div class="say">'+pick(['See you!','Bye now!','Take care!','Come back soon!'],R0)+'</div>',[['Walk on','',close]])];
 // a shop's staff (also E at its counter): buy from the menu, a recommendation you can buy there and then, how business is, tips
 function shopTalk(B,said){const st=B.ppl.find(q=>q[5]),[sx,sz]=st?shopW(B,st[0],st[1]):[B.x,B.z],nm=nameAt(sx,sz)+' · '+shopTitle(B),def=SHOP_DEF[B.shop[0]];
@@ -203,6 +206,18 @@ function barTalk(o,said){const nm=nameAt(o.x,o.z)+(o.role==='roofbar'?' · Rooft
   panel(nm,'You have '+money(WALLET.cash)+'.','<div class="say">'+(said||pick(['What can I get you?','Hi! What are you having?','Evening! Or is it afternoon? What can I get you?'],R0))+'</div>',
     [...menu.map(d=>[d[0],money(d[1]),()=>{if(shopBuy(d))barTalk(o,pick(['Coming right up!','There you go. Cheers!','Enjoy!'],R0));}]),
       ['How long have you worked here?','',()=>barTalk(o,pick(['Six summers! I came for one and never left.','Since the hotel opened. I\'ve seen the lift break down twice.','Two years. Best view of any bar on the island.'],R0))],byeRow(nm)]);}
+// Azure Isle's resorts: the menu at a restaurant or pool bar, a villa for the night at reception (you sleep till morning), guests
+function resortTalk(o,said){const S=o.S,bar=o.role==='azbar',nm=nameAt(o.x,o.z)+' · '+(bar?S.title+' pool bar':S.rest);
+  panel(nm,'You have '+money(WALLET.cash)+'.','<div class="say">'+(said||pick(bar?['What can I get you?','Hi! Something cold?','Nice day for the pool, isn\'t it?']:['Welcome to '+S.rest+'! What would you like?','Hello! Table by the sea? Sit anywhere you like.','Hi there! The fish came in this morning.'],R0))+'</div>',
+    [...azMenu(o).map(d=>[d[0],money(d[1]),()=>{if(shopBuy(d))resortTalk(o,pick(['Coming right up!','Enjoy!','Excellent choice.','There you go!'],R0));}]),
+      ['Can I stay here tonight?','',()=>resortDesk(o,'We have a villa free! By the sea, with its own plunge pool: '+money(80)+' a night, breakfast included.')],byeRow(nm)]);}
+function resortDesk(o,said){const S=o.S,nm=nameAt(o.x,o.z)+' · '+S.title,n=1+Math.floor(R0()*12);
+  panel(nm,'You have '+money(WALLET.cash)+'.','<div class="say">'+(said||pick(['Welcome to '+S.title+'! How can I help?','Hello, and welcome! How can I help you?'],R0))+'</div>',
+    [['A villa for the night, please',money(80),()=>{if(shopBuy(['Villa key',80,'Villa '+n+' at '+S.title+', with its own plunge pool.'])){close();hotelSleep('villa '+n+' at '+S.title);}}],
+      ['What is there to do here?','',()=>resortDesk(o,'The pool and the bar are just behind me, '+S.rest+' is down by the beach, and the beach is all ours. There\'s a helicopter up by Bay Road, if you fly!')],byeRow(nm)]);}
+function resortGuestTalk(o,said){const S=o.S,nm=nameAt(o.x,o.z);
+  panel(nm,S.title+' guest','<div class="say">'+(said||pick(['This is the life. I\'m not moving all day.','Have you eaten at '+S.rest+'? Get the fish.','We come back every year. The sunsets here!','Shh, I\'m on holiday. Only joking! Hello.','The water\'s lovely. Go on, jump in!'],R0))+'</div>',
+    [['Anything to do round here?','',()=>resortGuestTalk(o,pick(tipList(shopNames()),R0))],byeRow(nm)]);}
 // the hotel's cinema: tickets are free for guests and visitors alike; snacks to buy; the film
 const CINEMA_SNACKS=[['Popcorn',4,'A tub of warm salted popcorn.'],['Lemonade',3,'A cold lemonade with a straw.'],['Choc ice',2.5,'A choc ice, already melting.']];
 function cinemaTalk(o,said){const nm=nameAt(o.x,o.z)+' · Cinema';
@@ -232,7 +247,7 @@ function keeperTalk(o,said){const nm=nameAt(o.x,o.z)+' · Lighthouse keeper',w=w
 // a night in the hotel: the screen fades, you wake at 07:00 (or after three hours by day)
 function hotelSleep(room){if(fading)return;setFading(true);fadeEl.classList.add('on');
   setTimeout(()=>{const h=dayT*24;setDayT(h>=19||h<6?7/24:(dayT+3/24)%1);
-    setTimeout(()=>{fadeEl.classList.remove('on');setTimeout(()=>setFading(false),350);toast('You slept well in room '+room+'. It\'s '+clockStr(dayT*1440)+'.');},900);},400);}
+    setTimeout(()=>{fadeEl.classList.remove('on');setTimeout(()=>setFading(false),350);toast('You slept well in '+(typeof room==='string'?room:'room '+room)+'. It\'s '+clockStr(dayT*1440)+'.');},900);},400);}
 
 /* the phone (P): anywhere, any time */
 function showPhone(page){const p=player;if(!page){panel('Phone',clockStr(dayT*1440)+' · '+weatherWords(),'',[
@@ -257,5 +272,8 @@ function thingNear(){const p=player;if(p.car||p.swim||p.inside||p.sit||p.bus||p.
   for(const t of THINGS){if(t.off&&t.off())continue;const d=Math.hypot(t.x-p.x,t.z-p.z);if(d<t.r&&Math.abs(t.y-p.y)<1.5&&d<bd){bd=d;best=t;}}return best;}
 function thingHint(tp){const t=thingNear();if(t)return tp+' to '+t.name;const q=talkNear();if(q)return tp+' to talk';return staffHint(tp);}
 function thingUse(){const t=thingNear();if(t){t.use();return true;}const q=talkNear();if(q){talk(q);return true;}const o=staffNear();if(o){staffTalk(o);return true;}return false;}
-export {tap,panel,close,nextFerry,ferryTimes,pearls,pearlN,partOfDay,weatherWords,shopNames,gazette,readPaper,computer,SIGNS,
-  readSign,gy,THINGS,tipList,nameAt,HOTEL_DRINKS,placePeople,staffNear,ROLE_AT,staffHint,staffTalk,byeRow,shopTalk,customerTalk,guestTalk,receptionTalk,barTalk,keeperTalk,BEACH_DRINKS,lifeguardTalk,beachTalk,CINEMA_SNACKS,cinemaTalk,viewerTalk,hotelSleep,drawPaperBox,drawSign,thingsDraw,NAMES,TALK,talkNear,talk,showPhone,updateThings,thingNear,thingHint,thingUse};
+export {tap,panel,close,nextFerry,ferryTimes,pearls,pearlN,partOfDay,weatherWords,shopNames,gazette,readPaper,computer,
+  SIGNS,readSign,gy,THINGS,tipList,nameAt,HOTEL_DRINKS,placePeople,staffNear,ROLE_AT,staffHint,staffTalk,byeRow,
+  shopTalk,customerTalk,guestTalk,receptionTalk,barTalk,keeperTalk,BEACH_DRINKS,lifeguardTalk,beachTalk,CINEMA_SNACKS,
+  cinemaTalk,viewerTalk,hotelSleep,drawPaperBox,drawSign,thingsDraw,NAMES,TALK,talkNear,talk,showPhone,updateThings,
+  thingNear,thingHint,thingUse,resortTalk,resortDesk,resortGuestTalk};
