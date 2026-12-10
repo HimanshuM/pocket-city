@@ -1,11 +1,14 @@
 /* ---------- world v2: Sunset Cay's roads ---------- */
+import * as THREE from 'three';
 import {CAR_COLS,CH,GREENS,clamp,hash2,pick,rng} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
+import {REFL_LAYER} from './renderer.js';
 import {leafTree,solidUp} from './world.js';
 import {SEA_Y} from './coast.js';
 import {oBoxMake} from './collision.js';
 import {makeCar,pickCarType,placeCar} from './cars.js';
 import {signText} from './depots.js';
+import {terFar,terFarMat} from './terrain.js';
 import {BM,bmX,bmZ} from './worldmap.js';
 import {MINI_R,v2Dist,v2H,v2Hn,v2Hn0,v2Wrap} from './v2.js';
 import {F_CORAL,TW_ZEB,tunFlat,tunStrip} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -213,6 +216,32 @@ function brDeck(k,E,i,v,fq,strip){const P=k.P,G=k.G,[ax,az]=E.pts[i],[bx,bz]=E.p
     const side=(s/30)%2?1:-1,x=ax+na*side*(BR_W-0.12),z=az+ma*side*(BR_W-0.12),[lx,,lz]=v(x,0,z),y=ya+top;  // (a lamp on the parapet, leaning over the road)
     P.cyl(lx,y,lz,0.09,5.0,0x3e444c,8,0.07,{top:false});P.tube(lx,y+5,lz,lx-na*side*1.4,y+5.2,lz-ma*side*1.4,0.06,0.06,0x3e444c,6);
     const hx=x-na*side*1.4,hz=z-ma*side*1.4,[gx,,gz]=v(hx,0,hz);G.box(gx,y+4.95,gz,0.45,0.15,0.45,0xfff1cc);k.hlamps.push(hx,y+4.9,hz,16,0.5);k.glows.push(hx,y+4.9,hz,1.6,1,0.93,0.75);}}
+// the bridges from afar: loaded tiles draw them only near you, so each bridge's deck, parapets and piers are also a
+// plain shape in 8 m pieces on the far hills' material (hazy, js/terrain.js), a child of terFar (shown and hidden with
+// it); every part lies just inside the real one, so where the tile is drawn the real bridge covers it
+function brFarGeo(){const p=[],n=[],c=[],idx=[],col=[0xc9/255,0xc6/255,0xbe/255];
+  const quad=(q,nm)=>{const e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
+    if((e1[1]*e2[2]-e1[2]*e2[1])*nm[0]+(e1[2]*e2[0]-e1[0]*e2[2])*nm[1]+(e1[0]*e2[1]-e1[1]*e2[0])*nm[2]<0)q=[q[0],q[3],q[2],q[1]];
+    const b=p.length/3;for(const v of q){p.push(...v);n.push(...nm);c.push(...col);}idx.push(b,b+1,b+2,b,b+2,b+3);};
+  for(const E of RD_EDGES){if(!E.bridge)continue;const lp=E.pts.length-1;
+    for(let i=0;i<lp;i+=4){const j=Math.min(i+4,lp);if(!E.deck[i]&&!E.deck[j])continue;
+      const at=(k,o,dy)=>[E.pts[k][0]+E.nrm[k][0]*o,E.y[k]+dy,E.pts[k][1]+E.nrm[k][1]*o],up=[0,1,0];
+      // (a band between two offsets across, at two heights: a face up or down, or a side)
+      const band=(o0,o1,y0,y1,nm)=>quad([at(i,o0,y0),at(j,o0,y0),at(j,o1,y1),at(i,o1,y1)],nm);
+      const W=BR_W-0.05,yt=RD_Y-0.05,yb=-0.95,top=RD_Y+1.0;
+      band(-W,W,yt,yt,up);band(-W,W,yb,yb,[0,-1,0]);
+      for(const sg of [-1,1]){const nm=[E.nrm[i][0]*sg,0,E.nrm[i][1]*sg],im=[-nm[0],0,-nm[2]];
+        band(sg*W,sg*W,yb,yt,nm);  // (the deck's side)
+        band(sg*(BR_W-0.04),sg*(BR_W-0.04),yt,top,nm);band(sg*(BR_W-0.21),sg*(BR_W-0.21),yt,top,im);band(sg*(BR_W-0.21),sg*(BR_W-0.04),top,top,up);}  // (the parapet)
+      // the piers (every 30 m, as brDeck): a square column inside each round one
+      if(E.deck[i])for(let m=i;m<j;m++)if((m*RD_STEP)%30===0){const [ax,az]=E.pts[m],[na,ma]=E.nrm[m],ya=E.y[m],g=Math.min(v2H(ax,az),SEA_Y)-0.6;if(ya-1.0-g<=1.5)continue;
+        for(const sg of [-1,1]){const x=ax+na*sg*(RD_HW-0.7),z=az+ma*sg*(RD_HW-0.7),h=0.4,y1=ya-0.95;
+          for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const ex=dz,ez=-dx;quad([[x+dx*h+ex*h,g,z+dz*h+ez*h],[x+dx*h-ex*h,g,z+dz*h-ez*h],[x+dx*h-ex*h,y1,z+dz*h-ez*h],[x+dx*h+ex*h,y1,z+dz*h+ez*h]],[dx,0,dz]);}}}}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
+  g.setAttribute('col',new THREE.Float32BufferAttribute(c,3));g.setIndex(idx);g.computeBoundingSphere();return g;}
+// (built the first time the far hills are drawn, from updateFarTerrain: the piers need the ground, v2H, which needs files loaded later)
+const BR_FAR={m:null};
+function brFarBuild(){if(BR_FAR.m)return;BR_FAR.m=new THREE.Mesh(brFarGeo(),terFarMat);BR_FAR.m.layers.enable(REFL_LAYER);terFar.add(BR_FAR.m);}
 // on the maps: the roads as lines (the minimap draws in world metres; the big map through bmX/bmZ)
 function rdOnMini(mg,F){mg.strokeStyle='#2f3238';mg.lineWidth=RD_HW*2;mg.lineCap='round';mg.lineJoin='round';const R=MINI_R+RD_HW;
   for(const E of RD_EDGES){if(!E.mb){E.mb=[1e9,1e9,-1e9,-1e9];for(const [x,z] of E.pts){E.mb[0]=Math.min(E.mb[0],x);E.mb[1]=Math.min(E.mb[1],z);E.mb[2]=Math.max(E.mb[2],x);E.mb[3]=Math.max(E.mb[3],z);}}  // (its box, to skip it when it's off the minimap)
@@ -224,7 +253,8 @@ function rdOnMap(g,ox,oz){const s=BM.s*BM.dpr;g.strokeStyle='rgba(255,255,255,.9
     const [x,z]=E.pts[E.pts.length-1];g.lineTo(bmX(x+ox),bmZ(z+oz));g.stroke();}}
 export {RD_HW,RD_FLAT,RD_GRADE,RD_STEP,RD_LOOP,RB_RO,RB_RI,RD_Y,RD_ASPH,RD_LINE,rdSpline,RD_RING,ringAt,RD_NODES,
   RD_EDGES,RD_PADS,RD_CELL,RD_REACH,RD_GRID,rdIndex,rdNearRaw,rdNear,v2Flatten,rdSurf,rdClear,RD_TILES,rdDraw,rdOnMini,
-  rdOnMap,RD_JT,BR_Y,BR_GRADE,BR_SHORE,BR_W,BR_FILL,BR_CON,BR_DARK,brDeck,RD_RING_CP,rdCheck,RD_RT,rdClass,rdEdgeY,padY};
+  rdOnMap,RD_JT,BR_Y,BR_GRADE,BR_SHORE,BR_W,BR_FILL,BR_CON,BR_DARK,brDeck,RD_RING_CP,rdCheck,RD_RT,rdClass,rdEdgeY,
+  padY,brFarGeo,BR_FAR,brFarBuild};
 // the console's check after changing the roads: each road's tightest bend (radius, m, and where), steepest grade (%)
 // and how near it comes to the sea (m)
 function rdCheck(){return RD_EDGES.map(E=>{const P=E.pts;let mn=1e9,at=null,g=0,sea=1e9;

@@ -12,8 +12,8 @@ import {castleTouch} from './castle.js';
 import {gptAt} from './terminus.js';
 import {ML_STB,ML_TB,mlDist,mlRail} from './mltrack.js';
 import {airportAt} from './airport.js';
-import {MPR,MPR_W,MR_W,MTN_BOX,MTN_RAIL,MTN_STREAMS,V2_FAR,V2_FAR_BUDGET,mprCut,mprDist,mrKey,mtnFlights,mtnH,
-  mtnRailCut,mtnRailOnly,mtnRailSetup,mtnStreamDist,mtnTube,murk,player,rain,v2FarBlock,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {MPR,MPR_W,MR_W,MTN_BOX,MTN_RAIL,MTN_STREAMS,V2_FAR,V2_FAR_BUDGET,brFarBuild,mprCut,mprDist,mrKey,mtnFlights,
+  mtnH,mtnRailCut,mtnRailOnly,mtnRailSetup,mtnStreamDist,mtnTube,murk,player,rain,seaUnder,v2FarBlock,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Everything built in the world sits on flat ground at y = 0 (0.2 on lots and grass), so the hills rise only in the
 // countryside where nothing is: no road on any side, no river, highway, main line, airport, castle, coast or town
 // (terFreeBlock). Each grid corner (a "node") knows how far it is from the nearest block that isn't free (TER_D, in
@@ -151,9 +151,10 @@ function terFarBlock(cx,cz){const key=cx+','+cz;let B=_terFarCache.get(key);if(B
     B={p,n,c};}
   if(_terFarCache.size>6000)_terFarCache.clear();_terFarCache.set(key,B);return B;}
 let terFarKey='',terFarWait=0;
-function updateFarTerrain(F){terFar.visible=OPT.skyline&&!player.inside;if(!terFar.visible)return;
+function updateFarTerrain(F){terFar.visible=OPT.skyline&&!player.inside&&!seaUnder();  // (not under the sea: its fog closes in at ~30 m, js/v2sea.js)
+ if(!terFar.visible)return;
   const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH),key=pcx+','+pcz+','+R;
-  V2_FAR_BUDGET.n=0;V2_FAR_BUDGET.t=performance.now();
+  V2_FAR_BUDGET.n=0;V2_FAR_BUDGET.t=performance.now();brFarBuild();  // (the Sunset Islands' bridges from afar: js/v2roads.js)
   if(key!==terFarKey){const L=[];let later=false;
     for(let i=-V2_FAR;i<=V2_FAR;i++)for(let j=-V2_FAR;j<=V2_FAR;j++){const ring=Math.max(Math.abs(i),Math.abs(j));if(ring<=R)continue;  // (the loaded blocks draw their own)
       if(ring>TER_FAR&&!v2Tile(pcx+i,pcz+j))continue;  // (the Sunset Islands are seen further off: js/v2.js)
