@@ -106,8 +106,10 @@ function lightBuild(){const L=LIGHT,P=new GB(),I=new GB(),G=new GB(),GLs=new GB(
     Q(P,[at(a0,R_GLASS,Yw),at(a0,R_GAL,Yw),at(a1,R_GAL,Yw),at(a1,R_GLASS,Yw)],[0,1,0],0x8f8a82);
     Q(P,[at(a0,R_GAL,Yw-0.35),at(a1,R_GAL,Yw-0.35),at(a1,R_GAL,Yw),at(a0,R_GAL,Yw)],[Math.cos(am),0,Math.sin(am)],LH_DARK);
     Q(P,[at(a0,rOut(1),Yw-0.35),at(a1,rOut(1),Yw-0.35),at(a1,R_GAL,Yw-0.35),at(a0,R_GAL,Yw-0.35)],[0,-1,0],LH_DARK);
-    if(!hole)Q(I,[at(a0,0,Yw),at(a0,R_GLASS,Yw),at(a1,R_GLASS,Yw),at(a1,0,Yw)],[0,1,0],0x9a948a);
-    Q(I,[at(a0,0,Yw-0.4),at(a1,0,Yw-0.4),at(a1,rInn(1),Yw-0.4),at(a0,rInn(1),Yw-0.4)],[0,-1,0],0xd8d2c4);
+    {const ri=hole?R_ST+0.1:0;Q(I,[at(a0,ri,Yw),at(a0,R_GLASS,Yw),at(a1,R_GLASS,Yw),at(a1,ri,Yw)],[0,1,0],0x9a948a);  // (over the stairs the floor is open only as far out as the stairs: lightFloor's hole)
+      Q(I,[at(a0,ri,Yw-0.4),at(a1,ri,Yw-0.4),at(a1,rInn(1),Yw-0.4),at(a0,rInn(1),Yw-0.4)],[0,-1,0],0xd8d2c4);
+      if(hole)Q(I,[at(a0,ri,Yw-0.4),at(a1,ri,Yw-0.4),at(a1,ri,Yw),at(a0,ri,Yw)],[-Math.cos(am),0,-Math.sin(am)],0xc8c2b4);
+      for(const [ae,sg] of [[a0,1],[a1,-1]])if(hole!==inHole(ae+(sg>0?-dA/2:dA/2))&&hole)Q(I,[at(ae,R_IN,Yw-0.4),at(ae,ri,Yw-0.4),at(ae,ri,Yw),at(ae,R_IN,Yw)],[-sg*Math.sin(ae),0,sg*Math.cos(ae)],0xc8c2b4);}  // (the hole's edges: round its outside and across each end)
     if(!angIn(am,A_GAL,GAL_W))Q(GLs,[at(a0,R_GLASS,Yw+0.1),at(a1,R_GLASS,Yw+0.1),at(a1,R_GLASS,Yw+2.5),at(a0,R_GLASS,Yw+2.5)],[Math.cos(am),0,Math.sin(am)],0xcfe6f0);
     {const p=at(a0,R_GLASS,Yw);P.tube(p[0],Yw,p[2],p[0],Yw+2.5,p[2],0.045,0.045,LH_DARK,5);}
     const q0=at(a0,R_RAIL,0),q1=at(a1,R_RAIL,0);for(const hy of [0.5,1.05])P.tube(q0[0],Yw+hy,q0[2],q1[0],Yw+hy,q1[2],0.03,0.03,LH_DARK,5);
