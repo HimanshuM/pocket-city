@@ -48,7 +48,7 @@ const RD_NODES={jt:{x:13692,z:-1700,kind:'turn'},w:{ring:[13830,-1700],kind:'rb'
   e:{ring:[15720,-2050],kind:'x'},n:{ring:[14750,-2900],kind:'x'},s:{ring:[14960,-1650],kind:'x'},
   a:{x:13990,z:-1760,kind:'x',sig:true},b:{ring:[13795,-1960],kind:'x'},c:{ring:[13850,-1460],kind:'x'},
   cb:{ring:[14560,-1150],kind:'x',sig:true},ab:{ring:[14100,-2780],kind:'x'},wb:{ring:[15715,-1730],kind:'x'},  // (where the bridges to the other Sunset Islands leave the coast road)
-  d:{x:14150,z:-1820,kind:'x',sig:true},f:{x:14130,z:-2010,kind:'x'},g:{x:14130,z:-1580,kind:'x'},h:{ring:[13960,-1250],kind:'x'},  // (the town's new streets east of a: d on the Hill Road, f to the north, g to the south)
+  d:{x:14150,z:-1820,kind:'x',sig:true},f:{x:14130,z:-2010,kind:'x'},g:{x:14130,z:-1580,kind:'x'},h:{ring:[13960,-1250],kind:'x'},k:{ring:[13818,-2130],kind:'x'},  // (the town's new streets east of a: d on the Hill Road, f to the north, g to the south)
   ck:{x:14850,z:-380,kind:'turn'},az:{x:14000,z:-3700,kind:'turn'},wd:{x:16700,z:-1500,kind:'turn'}};  // (and where they end for now, on Coral Key, Azure Isle and Wildwood Island)  // (a, b, c: the harbour town's crossroads and the ends of its streets on the coast road)
 for(const [id,N] of Object.entries(RD_NODES)){N.id=id;if(N.ring){N.ri=ringAt(...N.ring);[N.x,N.z]=RD_RING[N.ri];}
   N.y=0;let k=0;for(let a=0;a<8;a++)for(const r of [0,8,16]){N.y+=v2Hn(N.x+Math.cos(a)*r,N.z+Math.sin(a)*r);k++;}N.y=Math.max(0.5,N.y/k);}
@@ -62,9 +62,9 @@ const RD_EDGES=[];
   road('w','a',[],false,'Hill Road');road('a','d',[],false,'Hill Road');road('d','j',[[14480,-2050]],false,'Hill Road');
   road('a','b',[[13955,-1855],[13880,-1945]],true,'Market Street');road('c','a',[[13940,-1490],[14010,-1580],[14025,-1665]],true,'Harbour Lane');road('j','e',[[14950,-2070],[15100,-2070],[15250,-2070],[15400,-2070],[15550,-2070]],false,'Hill Road');RD_EDGES[RD_EDGES.length-1].tun=true;  // (straight through Sunset Ridge in the Ridge Tunnel: js/v2tunnel.js)
   road('j','n',[[14760,-2450]],true,'North Lane');road('j','s',[[14880,-1880]],true,'Cove Lane');
-  // the town's new streets: North Road and Palm Avenue across the Hill Road at d; Church Street west from f to the coast road
+  // the town's new streets: North Road and Palm Avenue across the Hill Road at d; Church Street west from f to the coast road at k (square on: from b it left beside Market Street in a narrow wedge)
   // and Azure Road north to the Azure Bridge; Sea View Road from g to the coast road and Garden Road to the Coral Bridge
-  road('d','f',[],false,'North Road');road('d','g',[[14140,-1700]],false,'Palm Avenue');road('b','f',[[13960,-1995]],false,'Church Street');
+  road('d','f',[],false,'North Road');road('d','g',[[14140,-1700]],false,'Palm Avenue');road('k','f',[[13960,-2085]],false,'Church Street');
   road('f','ab',[[14140,-2350],[14120,-2600]],false,'Azure Road');road('g','h',[[14060,-1400]],false,'Sea View Road');road('g','cb',[[14300,-1450],[14450,-1300]],false,'Garden Road');
   // the bridges to the other islands (BR_Y over the water, js/v2roads.js below)
   for(const [a,b,via,name] of [['cb','ck',[[14600,-950],[14700,-650]],'Coral Bridge'],['ab','az',[[14060,-3000],[14020,-3300]],'Azure Bridge'],['wb','wd',[[15900,-1700],[16200,-1620]],'Wildwood Bridge']]){
