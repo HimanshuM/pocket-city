@@ -14,9 +14,9 @@ import {dayT} from './daynight.js';
 import {BM,bmX,bmZ} from './worldmap.js';
 import {rain} from './weather.js';
 import {seat} from './seats.js';
-import {V2_ISLES,v2Dist,v2Hn,v2IsleAt,v2Wrap} from './v2.js';
+import {V2_ISLES,v2Dist,v2H,v2Hn,v2IsleAt,v2Wrap} from './v2.js';
 import {addSpace} from './v2space.js';
-import {CK_O,RD_EDGES,RD_FLAT,RD_HW,RD_STEP,RD_Y,rdNear} from './v2roads.js';
+import {CK_O,RD_EDGES,RD_FLAT,RD_HW,RD_STEP,RD_TILES,RD_Y,rdNear} from './v2roads.js';
 import {twFrame} from './v2town.js';
 import {inView} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Coral Key (the second of the Sunset Islands, js/v2.js) is a gated island of private estates. The Coral Bridge comes
@@ -31,7 +31,10 @@ import {inView} from './index.js';  // (files loaded later: index.js runs every 
 // (ckLevel in v2H), trees keep off (ckClear), and each is baked into the tile its middle is in (ckDraw from v2Chunk),
 // turned into place by twFrame; solid as turned boxes.
 const CK_ISLE=V2_ISLES.find(I=>I.id==='coral');
-const CK_SET=RD_HW+RD_FLAT+1.5,CK_FB=CK_SET-RD_HW-RD_FLAT,CK_BANK=10;  // (a plot's front from the road's middle (the road's level verge, then a bank CK_FB wide up to it); the bank round its other sides)
+const CK_SET=RD_HW+RD_FLAT+5.4,CK_FB=CK_SET-RD_HW-RD_FLAT,CK_BANK=10;  // (a plot's front from the road's middle (the road's level verge, then a bank CK_FB wide up to it); the bank round its other sides)
+// the walking track along both sides of Coral Drive and Point Road: its middle from the road's middle, its width (a
+// green verge with the lamps between it and the road, a wider green between it and the plots)
+const CK_WALK=7.7,CK_WW=2.2;
 // the kinds of plot, biggest first: frontage and depth ranges
 const CK_KINDS=[['grand',[62,74],[50,60]],['villa',[36,44],[36,44]],['cottage',[22,28],[24,30]]];
 const CK_PLASTER=[0xf6efe2,0xf3e3c8,0xe9d6c0,0xf7f3ea,0xead9c4,0xf2d7c6,0xe9e0c4,0xdfe6ef],CK_TERRA=[0xb5563a,0xc0683f,0xa44c33],CK_SLATE=[0x4b5560,0x5a6470,0x3f4650],
@@ -159,7 +162,7 @@ function ckGrand(K){const {P,r}=K,W=P.W,D=P.D;
   const t=r(),Hw=Math.min(W-26,28+r()*3),Hd=14+r()*2,vb=-D/2+21+Hd/2;
   const vf=t<0.55?ckMansion(K,0,vb,Hw,Hd,r()<0.6?3:2,Math.min(8,(W-Hw)/2-6)):t<0.8?ckMedi(K,0,vb,Hw,Hd):ckModern(K,0,vb,Hw,Hd,r()<0.5?-1:1);
   // the drive: a forecourt round a fountain in front of the house, out to the gate
-  const fc=(vf+D/2)/2,fl=D/2-vf;K.b(0,-0.1,(vf+D/2)/2,Math.min(26,W-12),0.17,fl,EGRAVEL);if(fl>11)ckFountain(K,0,fc+1);
+  const fc=(vf+D/2)/2,fl=D/2-vf;K.b(0,-0.1,(vf+D/2)/2,Math.min(26,W-12),0.17,fl,EGRAVEL);if(fl>16)ckFountain(K,0,fc);  // (only with room to drive round it: well back from the gate)
   for(const s of [-1,1]){K.b(s*(Math.min(26,W-12)/2+3),-0.1,fc,3,0.25,Math.max(2,fl-4),pick([0xb84a6a,0xe0a33a,0x9b5fc0,0xd9574a],r));K.palm(s*(W/2-4),D/2-4);K.tree(s*(W/2-5),-D/2+19,0.9+r()*0.3);}
   if(r()<0.85)K.car(-7,fc+(fl>11?-1:0),0,1);if(r()<0.5)K.car(7,fc,0,-1);
   // behind: a pool, and a tennis court if there's room
@@ -195,7 +198,8 @@ function ckPlot(k,P,X,Z){const r=rng(P.seed),K=ckKit(k,P,r);let gate;
   const [gu,gw]=gate,v0=P.D/2,v1=v0+CK_FB,v2=v1+RD_FLAT,ry=(rdNear(...ckW(P,gu,v2))||{y:P.Y}).y;
   const pt=(u,v,y)=>{const [x,z]=ckW(P,u,v);return [x-X,y,z-Z];},q=(a,b,ya,yb)=>{const Q=[pt(gu-gw/2,a,ya),pt(gu+gw/2,a,ya),pt(gu+gw/2,b,yb),pt(gu-gw/2,b,yb)];
     const cr=(Q[1][0]-Q[0][0])*(Q[2][2]-Q[0][2])-(Q[1][2]-Q[0][2])*(Q[2][0]-Q[0][0]);k.P.quad(cr>0?Q.reverse():Q,[0,1,0],EGRAVEL);};
-  q(v0-0.2,v1,P.Y+0.07,ry+0.07);q(v1,v2+0.3,ry+0.07,ry+RD_Y-0.01);}
+  const w0=v2+RD_HW-CK_WALK-CK_WW/2,w1=w0+CK_WW;  // (the walking track across it: drawn by ckWalk)
+  q(v0-0.2,v1,P.Y+0.07,ry+0.07);q(v1,w0,ry+0.07,ry+0.07);q(w1,v2+0.3,ry+0.07,ry+RD_Y-0.01);}
 // the gate where the Coral Bridge comes in: pillars with lanterns either side of the road, walls with the island's
 // name in lights, a guard in a booth on the right, both barriers up
 function ckGateDraw(k,X,Z){const G=CK_GATE,K=ckKit(k,{x:G.x,z:G.z,h:G.h,c:G.c,s:G.s,Y:G.y},rng(7781)),o=RD_HW+1.4;
@@ -222,11 +226,33 @@ function ckLamps(k,key,X,Z){for(const E of RD_EDGES){if(E.name!=='Coral Drive'&&
     if(i<0||Math.floor(x/CH)+','+Math.floor(z/CH)!==key)continue;const y=E.y[i]+RD_Y-0.1,lx=x-X,lz=z-Z;
     k.P.cyl(lx,y,lz,0.14,0.4,0x22262c,8,0.1);k.P.cyl(lx,y+0.4,lz,0.07,3.6,0x22262c,8,0.05,{top:false});k.P.box(lx,y+3.95,lz,0.42,0.12,0.42,0x22262c);k.G.box(lx,y+4.07,lz,0.32,0.42,0.32,0xffe7b0);k.P.box(lx,y+4.49,lz,0.5,0.1,0.5,0x22262c);
     k.hlamps.push(x,y+4.2,z,13,0.45);k.glows.push(x,y+4.25,z,1.2,1,0.9,0.7);k.boxes.push([x-0.18,z-0.18,x+0.18,z+0.18,y+4.6,y-1]);}}}
+// the walking track: compacted gravel between timber edgings, CK_WALK out from the middle of Coral Drive and Point Road
+// on both sides (each tile draws the stretches of road whose middle is in it), stopping short of any other road or a
+// junction; benches every ~90 m on the green beyond it, facing the track, clear of the drives (seats)
+const CK_TRACK=0xcbb48c,CK_EDGE=0x7a6448;
+function ckWalk(k,cx,cz,key,X,Z){const P=k.P,v=(x,y,z)=>[x-X,y,z-Z];
+  // the ground as the 5 m grid draws it (corners cached): the track lies just on it, so it's never buried
+  const C=new Map(),cH=(i,j)=>{const q=i+','+j;let h=C.get(q);if(h===undefined)C.set(q,h=v2H(i*5,j*5));return h;},
+    gY=(x,z)=>{const i=Math.floor(x/5),j=Math.floor(z/5),fx=x/5-i,fz=z/5-j,h=(a,b)=>cH(i+a,j+b);return fz>fx?h(0,0)+fz*(h(0,1)-h(0,0))+fx*(h(1,1)-h(0,1)):h(0,0)+fx*(h(1,0)-h(0,0))+fz*(h(1,1)-h(1,0));};
+  const fq=(q,col)=>{let a=0;for(let i=0;i<4;i++){const p=q[i],n=q[(i+1)%4];a+=p[0]*n[2]-n[0]*p[2];}P.quad(a>0?q.reverse():q,[0,1,0],col);};
+  const free=(E,x,z)=>{const r=rdNear(x,z);return !r||(r.E===E||(r.E&&r.d>RD_HW+1.5)||(!r.E&&r.d>1.5));};
+  for(const S of RD_TILES.get(key)||[]){const E=S.E;if(E.name!=='Coral Drive'&&E.name!=='Point Road')continue;
+    for(let i=S.i0;i<=S.i1;i++){const [ax,az]=E.pts[i],[bx,bz]=E.pts[i+1],[na,ma]=E.nrm[i],[nb,mb]=E.nrm[i+1],ya=E.y[i]+0.05,yb=E.y[i+1]+0.05;
+      for(const sg of [-1,1]){const o=sg*CK_WALK,pa=[ax+na*o,az+ma*o],pb=[bx+nb*o,bz+mb*o];if(!free(E,...pa)||!free(E,...pb))continue;
+        const pt=(px,pz,dy)=>v(px,gY(px,pz)+0.06+dy,pz);
+        const st=(o0,o1,dy,col)=>fq([pt(ax+na*(o+o0),az+ma*(o+o0),dy),pt(ax+na*(o+o1),az+ma*(o+o1),dy),pt(bx+nb*(o+o1),bz+mb*(o+o1),dy),pt(bx+nb*(o+o0),bz+mb*(o+o0),dy)],col);
+        st(-CK_WW/2+0.12,CK_WW/2-0.12,0,CK_TRACK);st(-CK_WW/2,-CK_WW/2+0.12,0.03,CK_EDGE);st(CK_WW/2-0.12,CK_WW/2,0.03,CK_EDGE);
+        // a bench now and then on the far side, facing the track
+        const s=i*RD_STEP;if(s%90===(sg>0?30:74)&&s>E.t0+10&&s<E.t1-10){const ob=sg*(CK_WALK+CK_WW/2+1.0),x=ax+na*ob,z=az+ma*ob;
+          if(!ckOnDrive(x,z,1.5)&&free(E,x,z)){const h=Math.atan2(sg*na,sg*ma),[lx,,lz]=v(x,0,z);  // (its back away from the road; it faces -n·sg, toward the track)
+            twFrame([P],lx,lz,h,()=>{for(const e of [-0.75,0.75]){P.box(e,ya-0.05,0,0.08,0.45,0.42,0x3e444c);}for(let j=0;j<3;j++)P.box(0,ya+0.4,-0.14+j*0.14,1.7,0.05,0.12,0x9a6a44);
+              P.box(0,ya+0.5,0.2,1.7,0.4,0.05,0x9a6a44);});
+            const fx=-sg*na,fz=-sg*ma,tx=ma,tz=-na;seat(k,x-tx*0.7,z-tz*0.7,x+tx*0.7,z+tz*0.7,ya+0.45,fx,fz);}}}}}}
 // a tile's share: its plots, the gate, the lamps (from v2Chunk)
 function ckDraw(k,cx,cz){const key=wrapCX(cx)+','+wrapCZ(cz),X=k.ox+(wrapCX(cx)-cx)*CH,Z=k.oz+(wrapCZ(cz)-cz)*CH;
   for(const P of CK_TILES.get(key)||[])ckPlot(k,P,X,Z);
   if(Math.floor(CK_GATE.x/CH)+','+Math.floor(CK_GATE.z/CH)===key)ckGateDraw(k,X,Z);
-  ckLamps(k,key,X,Z);}
+  ckLamps(k,key,X,Z);ckWalk(k,cx,cz,key,X,Z);}
 // the big map: the plots, pale over the land, once zoomed in
 function ckOnMap(g,ox,oz){if(BM.s<0.25)return;g.fillStyle='rgba(214,206,186,.85)';
   for(const P of CK_PLOTS){g.beginPath();for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const [x,z]=ckW(P,a*P.W/2,b*P.D/2);g.lineTo(bmX(x+ox),bmZ(z+oz));}g.fill();}}
@@ -239,13 +265,13 @@ const CKF_MAX=40,CKF_SEE=230,CKF={on:false,crowd:null,ppl:null,t:0};
 function ckfMake(){const r=rng(5521),roads=RD_EDGES.filter(e=>e.name==='Coral Drive'||e.name==='Point Road'),tot=roads.reduce((a,e)=>a+e.len,0),L=[];
   const man=()=>makePed(pick(SHIRTS,r),pick(PANTS,r),pick(SKINS,r),pick(HAIRS,r));
   for(let i=0;i<32;i++){let q=r()*tot,E=roads[0];for(const e of roads){if(q<e.len){E=e;break;}q-=e.len;}const jog=r()<0.3,m=man();if(jog)m.jog=true;
-    L.push({kind:'verge',E,s:clamp(q,E.t0+8,E.t1-8),dir:r()<0.5?1:-1,side:r()<0.5?-1:1,v:jog?2.6+r()*0.5:1.05+r()*0.35,jog,th:r(),man:m,pause:0});}
+    L.push({kind:'verge',E,s:clamp(q,E.t0+8,E.t1-8),dir:r()<0.5?1:-1,side:r()<0.5?-1:1,lo:(r()-0.5)*1.1,v:jog?2.6+r()*0.5:1.05+r()*0.35,jog,th:r(),man:m,pause:0});}
   for(const P of CK_PLOTS){if(r()>0.4||P.home)continue;const g0=P.gate[0]-P.gate[1]/2-1.2,g1=P.gate[0]+P.gate[1]/2+1.2,a=-P.W/2+2.2,b=P.W/2-2.2;
     const [u0,u1]=g0-a>b-g1?[a,g0]:[g1,b];if(u1-u0<6)continue;  // (the longer stretch of lawn beside the drive)
     L.push({kind:'garden',P,u0,u1,u:u0+r()*(u1-u0),dir:r()<0.5?1:-1,v:0.8+r()*0.3,th:r()*0.8,man:man(),pause:0});}
   return L;}
 // where a verge walker is: s along its road, on its side's verge
-function ckfVerge(p){const E=p.E,t=clamp(p.s/RD_STEP,0,E.pts.length-1.001),i=Math.floor(t),f=t-i,a=E.pts[i],b=E.pts[i+1],n=E.nrm[i],o=p.side*(RD_HW+2.4);
+function ckfVerge(p){const E=p.E,t=clamp(p.s/RD_STEP,0,E.pts.length-1.001),i=Math.floor(t),f=t-i,a=E.pts[i],b=E.pts[i+1],n=E.nrm[i],o=p.side*(CK_WALK+p.lo);
   return [a[0]+(b[0]-a[0])*f+n[0]*o,a[1]+(b[1]-a[1])*f+n[1]*o];}
 function updateCoralFolk(dt){const c=camera.position,dc=Math.hypot(c.x-CK_O[0],c.z-CK_O[1]);
   if(dc>CK_O[2]+CKF_SEE){if(CKF.on){CKF.on=false;for(const o of Object.values(CKF.crowd))o.visible=false;}return;}
@@ -384,6 +410,6 @@ const homeSpot=()=>CK_HOME?CK_HOME.door:null;
 addSpace({name:'your house on Coral Key',floor:homeFloor,ceil:homeCeil,indoor:homeIn});
 export {CK_ISLE,CK_SET,CK_FB,CK_BANK,CK_KINDS,CK_PLASTER,CK_TERRA,CK_SLATE,CK_TIMBER,ckW,ckL,CK_GATE,CK_PLOTS,CK_CELL,
   CK_GRID,CK_TILES,CK_BB,ckLevel,ckClear,ckKit,ckWall,ckPicket,ckPool,ckFountain,ckMansion,ckMedi,ckModern,ckCottage,
-  ckGrand,eCourtAt,ckVilla,ckCottagePlot,ckPlot,ckGateDraw,ckLamps,ckDraw,ckOnMap,ckOnDrive,CKF_MAX,CKF_SEE,CKF,
+  ckGrand,eCourtAt,ckVilla,ckCottagePlot,ckPlot,ckGateDraw,ckLamps,CK_WALK,CK_WW,CK_TRACK,CK_EDGE,ckWalk,ckDraw,ckOnMap,ckOnDrive,CKF_MAX,CKF_SEE,CKF,
   ckfMake,ckfVerge,updateCoralFolk,ckFolkPush,HM,CK_HOME,stH,homeHole,homeAB,homeFloor,homeCeil,homeIn,ckHomePlot,
   ckHouse,homeSpot};
