@@ -52,6 +52,8 @@ const CK_PLOTS=[],CK_CELL=32,CK_GRID=new Map(),CK_TILES=new Map(),CK_BB=CK_ISLE.
         const i=clamp(Math.round((s+W/2)/RD_STEP),0,E.pts.length-1),[px,pz]=E.pts[i],nx=E.nrm[i][0]*side,nz=E.nrm[i][1]*side,h=Math.atan2(-nx,-nz);
         const P={kind,W,D,h,c:Math.cos(h),s:Math.sin(h),x:px+nx*(CK_SET+D/2),z:pz+nz*(CK_SET+D/2),seed:(r()*1e9)|0};
         if(!fits(P))continue;
+        // its gate (the middle of its drive across, and its width): known now, so lamps and the like keep off the drive
+        P.gs=r()<0.5?-1:1;P.gate=kind==='grand'?[0,6]:kind==='villa'?[P.gs*(W/2-5),4.4]:[P.gs*(W/2-3.5),3];
         // its level: the road's along its front, a little above
         let y=0,n=0;for(const a of [-0.5,0,0.5]){const [x,z]=ckW(P,a*W,D/2+CK_FB+RD_FLAT);const R=rdNear(x,z);if(R){y+=R.y;n++;}}P.Y=(n?y/n:E.y[i])+0.12;
         CK_PLOTS.push(P);done=P;}
@@ -156,10 +158,10 @@ function ckGrand(K){const {P,r}=K,W=P.W,D=P.D;
   // behind: a pool, and a tennis court if there's room
   if(W>=66){ckPool(K,-W/2+14,-D/2+9,13,5.5);eCourtAt(K,W/2-15,-D/2+9);}else ckPool(K,0,-D/2+9,14,6);
   if(r()<0.45)K.man(-W/2+6,-D/2+18,1,0,[0x5a7a3a,0x3a3a30,0x2b1d14]);
-  return [0,6];}
+  return P.gate;}
 // Goldcrest's tennis court (js/estate.js) in this plot's frame: eCourt draws through an eFrame-like kit
 function eCourtAt(K,u,v){eCourt({box:(a,y,b,su,h,sv,col)=>K.b(a,y-0.1,b,su,h,sv,col),sol:(a,b,su,sv,h)=>K.sol(a,b,su,sv,h-0.1)},u,v);}
-function ckVilla(K){const {P,r}=K,W=P.W,D=P.D,side=r()<0.5?-1:1,du=side*(W/2-5),dw=5;
+function ckVilla(K){const {P,r}=K,W=P.W,D=P.D,side=P.gs,du=P.gate[0],dw=5;
   K.b(0,-0.15,0,W,0.2,D,ELAWN);ckWall(K,-W/2,W/2,D/2,[[du-dw/2,du+dw/2]],1.3);
   K.hedge(-W/2+0.5,0,1,D-1,1.6);K.hedge(W/2-0.5,0,1,D-1,1.6);K.hedge(0,-D/2+0.5,W-2,1,1.6);
   const gd=6.5,gv=-D/2+12;K.b(du,-0.1,(D/2+gv+gd/2)/2,dw-0.6,0.17,D/2-gv-gd/2,EGRAVEL);
@@ -168,9 +170,9 @@ function ckVilla(K){const {P,r}=K,W=P.W,D=P.D,side=r()<0.5?-1:1,du=side*(W/2-5),
   const Hw=Math.min(18+r()*3,W-dw-14),Hd=10+r()*2,hu=-side*(W/2-Hw/2-4),vb=-D/2+Hd/2+5,t=r();
   const vf=t<0.45?ckModern(K,hu,vb,Hw,Hd,side):t<0.75?ckMedi(K,hu,vb,Hw,Hd):ckMansion(K,hu,vb,Hw,Hd,2,0);
   ckPool(K,hu,Math.min(D/2-6,vf+5),Math.min(Hw-4,11),4.5);
-  for(const s of [-1,1])if(r()<0.8)K.palm(s*(W/2-3),D/2-3);if(r()<0.6)K.tree(-side*(W/2-4),-D/2+4,0.8+r()*0.3);
-  return [du,dw-0.6];}
-function ckCottagePlot(K){const {P,r}=K,W=P.W,D=P.D,side=r()<0.5?-1:1,du=side*(W/2-3.5);
+  if(r()<0.8)K.palm(-side*(W/2-3),D/2-3);if(r()<0.6)K.tree(-side*(W/2-4),-D/2+4,0.8+r()*0.3);  // (a palm on the side away from the drive)
+  return P.gate;}
+function ckCottagePlot(K){const {P,r}=K,W=P.W,D=P.D,side=P.gs,du=P.gate[0];
   K.b(0,-0.15,0,W,0.2,D,ELAWN);ckPicket(K,-W/2,W/2,D/2,[[du-1.8,du+1.8]]);
   K.hedge(-W/2+0.4,0,0.8,D-1,1.2);K.hedge(W/2-0.4,0,0.8,D-1,1.2);K.hedge(0,-D/2+0.4,W-2,0.8,1.2);
   const Hw=Math.min(12+r()*3,W-9),Hd=8+r()*1.5,hu=-side*(W/2-Hw/2-2),vb=-D/2+Hd/2+4;
@@ -178,7 +180,7 @@ function ckCottagePlot(K){const {P,r}=K,W=P.W,D=P.D,side=r()<0.5?-1:1,du=side*(W
   K.b(du,-0.1,(vf+D/2)/2,3,0.17,D/2-vf+3,EGRAVEL);if(r()<0.55)K.car(du,(vf+D/2)/2,0,1);
   for(let i=0;i<4;i++)K.b(hu-Hw/2+1+i*(Hw-2)/3,-0.05,vf+5,1.4,0.35,1,pick([0xe8483c,0xf2b33d,0xd96aa0,0xf4f1ea],r));
   if(r()<0.7)K.palm(-side*(W/2-2.5),D/2-2.5);if(r()<0.5)K.tree(side*(W/2-3),-D/2+3,0.8);
-  return [du,3];}
+  return P.gate;}
 // one plot, built in its frame and turned into place
 function ckPlot(k,P,X,Z){const r=rng(P.seed),K=ckKit(k,P,r);let gate;
   twFrame([k.B,k.P,k.G],P.x-X,P.z-Z,P.h,()=>{gate=P.kind==='grand'?ckGrand(K):P.kind==='villa'?ckVilla(K):ckCottagePlot(K);});
@@ -203,10 +205,14 @@ function ckGateDraw(k,X,Z){const G=CK_GATE,K=ckKit(k,{x:G.x,z:G.z,h:G.h,c:G.c,s:
     K.man(bu+0.6,bv,1,0,[0x2c3e57,0x1d2233,0x1a1a1a]);
     // the barriers, raised: a post and a striped arm standing up, each on its lane's right
     for(const [u,v] of [[-(RD_HW+0.5),2],[RD_HW+0.5,7]]){K.b(u,0,v,0.5,1.1,0.5,0xe8b830);for(let i=0;i<7;i++)K.b(u,1.1+i*0.5,v,0.14,0.5,0.14,i%2?0xc8322b:0xf6f6f2);}});}
-// lamps along Coral Drive and Point Road: every 44 m on alternate sides, clear of the drives (the verges are level)
+// is (x, z) on (or within m of) a plot's drive, from the road's edge to its gate and a little in?
+function ckOnDrive(x,z,m){const L=CK_GRID.get(Math.floor(x/CK_CELL)+','+Math.floor(z/CK_CELL));if(!L)return false;
+  for(const P of L){const [u,v]=ckL(P,x,z);if(Math.abs(u-P.gate[0])<P.gate[1]/2+m&&v>P.D/2-2&&v<P.D/2+CK_FB+RD_FLAT+m)return true;}return false;}
+// lamps along Coral Drive and Point Road: every 44 m on alternate sides, moved along a little to keep off the drives (the verges are level)
 function ckLamps(k,key,X,Z){for(const E of RD_EDGES){if(E.name!=='Coral Drive'&&E.name!=='Point Road')continue;
-  for(let i=0;i<E.pts.length;i++){const s=i*RD_STEP;if(s%44!==0||s<E.t0+8||s>E.t1-8)continue;const side=(s/44)%2?1:-1,[px,pz]=E.pts[i],[nx,nz]=E.nrm[i],x=px+nx*side*(RD_HW+1.2),z=pz+nz*side*(RD_HW+1.2);
-    if(Math.floor(x/CH)+','+Math.floor(z/CH)!==key)continue;const y=E.y[i]+RD_Y-0.1,lx=x-X,lz=z-Z;
+  for(let i0=0;i0<E.pts.length;i0++){const s=i0*RD_STEP;if(s%44!==0||s<E.t0+8||s>E.t1-8)continue;const side=(s/44)%2?1:-1;
+    let i=-1,x=0,z=0;for(const d of [0,3,-3,6,-6,9,-9]){const j=i0+d;if(j<1||j>=E.pts.length-1)continue;const a=E.pts[j][0]+E.nrm[j][0]*side*(RD_HW+1.2),b=E.pts[j][1]+E.nrm[j][1]*side*(RD_HW+1.2);if(!ckOnDrive(a,b,1.2)){i=j;x=a;z=b;break;}}
+    if(i<0||Math.floor(x/CH)+','+Math.floor(z/CH)!==key)continue;const y=E.y[i]+RD_Y-0.1,lx=x-X,lz=z-Z;
     k.P.cyl(lx,y,lz,0.14,0.4,0x22262c,8,0.1);k.P.cyl(lx,y+0.4,lz,0.07,3.6,0x22262c,8,0.05,{top:false});k.P.box(lx,y+3.95,lz,0.42,0.12,0.42,0x22262c);k.G.box(lx,y+4.07,lz,0.32,0.42,0.32,0xffe7b0);k.P.box(lx,y+4.49,lz,0.5,0.1,0.5,0x22262c);
     k.hlamps.push(x,y+4.2,z,13,0.45);k.glows.push(x,y+4.25,z,1.2,1,0.9,0.7);k.boxes.push([x-0.18,z-0.18,x+0.18,z+0.18,y+4.6,y-1]);}}}
 // a tile's share: its plots, the gate, the lamps (from v2Chunk)
@@ -219,4 +225,4 @@ function ckOnMap(g,ox,oz){if(BM.s<0.25)return;g.fillStyle='rgba(214,206,186,.85)
   for(const P of CK_PLOTS){g.beginPath();for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const [x,z]=ckW(P,a*P.W/2,b*P.D/2);g.lineTo(bmX(x+ox),bmZ(z+oz));}g.fill();}}
 export {CK_ISLE,CK_SET,CK_FB,CK_BANK,CK_KINDS,CK_PLASTER,CK_TERRA,CK_SLATE,CK_TIMBER,ckW,ckL,CK_GATE,CK_PLOTS,CK_CELL,
   CK_GRID,CK_TILES,CK_BB,ckLevel,ckClear,ckKit,ckWall,ckPicket,ckPool,ckFountain,ckMansion,ckMedi,ckModern,ckCottage,
-  ckGrand,eCourtAt,ckVilla,ckCottagePlot,ckPlot,ckGateDraw,ckLamps,ckDraw,ckOnMap};
+  ckGrand,eCourtAt,ckVilla,ckCottagePlot,ckPlot,ckGateDraw,ckLamps,ckDraw,ckOnMap,ckOnDrive};
