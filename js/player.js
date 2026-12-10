@@ -21,11 +21,11 @@ import {boardTaxi,boardableTaxi,taxiExit} from './taxi.js';
 import {interBoardNo,nearDepotCounter,showBusTickets} from './intercity.js';
 import {terH} from './terrain.js';
 import {BAIL_V,airFolkPush,azFolkPush,bailOut,beachFolkPush,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boardPlane,
-  boardablePlane,boatEnter,boatExit,buyFlight,canBoard,carDentWall,carThud,castleFolkPush,ckFolkPush,crashPlayer,
-  dmgPull,engineStep,enterInterior,exitInterior,fading,heliEnter,heliExit,intBlocked,intBoxes,intFloor,liftDown,liftUp,
-  liftUse,nearBed,nearBoat,nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,noFlight,npcBusy,
-  planeExit,playing,seaUse,serviceUse,shopTalk,sitDown,sleep,standUp,swimStep,thingUse,toast,touristPush,townFolkPush,
-  validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+  boardablePlane,boatEnter,boatExit,buyFlight,canBoard,carDentWall,carThud,cartBoard,cartExit,castleFolkPush,
+  ckFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,heliEnter,heliExit,intBlocked,intBoxes,
+  intFloor,liftDown,liftUp,liftUse,nearBed,nearBoat,nearCart,nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,
+  nearLift,nearSeat,noFlight,npcBusy,planeExit,playing,seaUse,serviceUse,shopTalk,sitDown,sleep,standUp,swimStep,
+  thingUse,toast,touristPush,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14,true)};
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
@@ -113,6 +113,8 @@ function interact(){
   if(p.fall||p.board)return;
   if(p.boat){boatExit();return;}  // at the helm of a boat (js/v2boats.js)
   {const B=nearBoat();if(B){boatEnter(B);return;}}
+  if(p.cart){cartExit();return;}  // riding Azure Isle's shuttle (js/v2cart.js)
+  {const C=nearCart();if(C){cartBoard(C);return;}}
   if(p.heli){heliExit();return;}  // flying a helicopter (js/helicopter.js)
   {const H=nearHeli();if(H){heliEnter(H);return;}}  // (down on the ground after falling off a bike: js/bikefall.js; getting in or out: js/carboard.js)
   if(serviceUse())return;  // at a café's table with the waiter there: the menu (js/v2service.js)

@@ -131,7 +131,7 @@ floors as a kit) before step 10:
 
 Steps: 1. groundwork: islands as data (`V2_ISLES`), lookups by grid square (done, 2026-12-10); 2. the three new
 islands as land (done, 2026-12-10: seen from afar too); 3. the bridges, drivable, with traffic (done, 2026-12-10); 4. the bigger town, traffic lights, taxis (done, 2026-12-10); 5. Coral Key's
-estates (first pass done, 2026-12-10, `js/v2coral.js`: the gate, Coral Drive round the island, 75 estates in three sizes and four styles; residents walking the verges and their gardens; your house to walk into, where you sleep and save); 6. Azure Isle's resorts and helipad (first pass done, 2026-12-10, `js/v2azure.js`: a crossroads at the bridge's end, three resorts (main building, pool, pool bar, villas, a restaurant you can eat at, their own beach) and a helipad with a helicopter to fly; then walk-in villas and lobbies, and guests who move about); 7. Wildwood Island's park (several steps); 8. the jungle and the hiking
+estates (first pass done, 2026-12-10, `js/v2coral.js`: the gate, Coral Drive round the island, 75 estates in three sizes and four styles; residents walking the verges and their gardens; your house to walk into, where you sleep and save); 6. Azure Isle's resorts and helipad (first pass done, 2026-12-10, `js/v2azure.js`: a crossroads at the bridge's end, three resorts (main building, pool, pool bar, villas, a restaurant you can eat at, their own beach) and a helipad with a helicopter to fly; then walk-in villas and lobbies, and guests who move about; a golf-cart shuttle between the resorts you can ride, `js/v2cart.js`); 7. Wildwood Island's park (several steps); 8. the jungle and the hiking
 trail.
 
 ## Still to decide

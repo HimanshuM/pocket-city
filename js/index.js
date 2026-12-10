@@ -80,6 +80,7 @@ export * from './v2tunnel.js';
 export * from './v2town.js';
 export * from './v2coral.js';
 export * from './v2azure.js';
+export * from './v2cart.js';
 export * from './v2lights.js';
 export * from './v2shops.js';
 export * from './v2upstairs.js';

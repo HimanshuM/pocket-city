@@ -24,10 +24,10 @@ import {npcBusy} from './carboard.js';
 import {engineText} from './damage.js';
 import {dayT} from './daynight.js';
 import {keys,playing,runBtn} from './input.js';
-import {TF,boardablePlane,boatHint,boatMode,checkInHint,cityName,counterHint,curInt,ferryHint,ferryOnMini,flightMode,
-  flightName,flightTicket,focus,heliMode,homeSpot,liftHint,nearBed,nearBoat,nearCheckIn,nearCounter,nearDoor,nearExit,
-  nearHeli,nearLift,nearSeat,oth,planesOnMap,seaHint,serviceHint,swimMode,thingHint,v2Island,v2OnMini,v2Tile,
-  validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {TF,boardablePlane,boatHint,boatMode,cartHint,cartMode,cartStopped,checkInHint,cityName,counterHint,curInt,
+  ferryHint,ferryOnMini,flightMode,flightName,flightTicket,focus,heliMode,homeSpot,liftHint,nearBed,nearBoat,
+  nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,oth,planesOnMap,seaHint,serviceHint,swimMode,
+  thingHint,v2Island,v2OnMini,v2Tile,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const map=$('map'),mg=map.getContext('2d');
 const MAP_COLS={boulevard:'#d8cdb8',estate:'#c9dfae',causeway:'#9cc27a',country:'#9cc27a',hills:'#93b86f',oldtown:'#e3c29b',park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',terminus:'#b9b1a2',airport:'#86b86a',railland:'#8fbf72',riverside:'#cfc6b4',castle:'#93c47a',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
@@ -85,7 +85,7 @@ function drawMap(F){
   // home: a blue house marker, kept on the map's rim when it's further away, so you can always find your way back
   {const hd=homeSpot()&&(player.home==='coral'||v2Tile(Math.floor(F.x/CH),Math.floor(F.z/CH)))?homeSpot():HOME.door;  // (on the Sunset Islands, or once you've slept there: your house on Coral Key, js/v2coral.js)
   let hx=hd[0]-F.x,hz=hd[1]-F.z;const d=Math.hypot(hx,hz);if(d>98){hx*=98/d;hz*=98/d;}
-   mg.save();mg.translate(F.x+hx,F.z+hz);mg.rotate(-cam.yaw);mg.scale(1.8,1.8);  // (big enough to see at a glance)mg.fillStyle='#3f6fd9';mg.strokeStyle='#fff6ea';mg.lineWidth=1.5;
+   mg.save();mg.translate(F.x+hx,F.z+hz);mg.rotate(-cam.yaw);mg.scale(1.8,1.8);mg.fillStyle='#3f6fd9';mg.strokeStyle='#fff6ea';mg.lineWidth=1.5;  // (big enough to see at a glance)
    mg.beginPath();mg.arc(0,0,7,0,7);mg.fill();mg.stroke();mg.fillStyle='#fff6ea';
    mg.beginPath();mg.moveTo(0,-4.2);mg.lineTo(4,-0.6);mg.lineTo(2.6,-0.6);mg.lineTo(2.6,3.4);mg.lineTo(-2.6,3.4);mg.lineTo(-2.6,-0.6);mg.lineTo(-4,-0.6);mg.closePath();mg.fill();mg.restore();}
   const h=player.car?player.car.h:player.h;mg.translate(F.x,F.z);mg.rotate(-h);
@@ -99,12 +99,14 @@ function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
   {const F=focus(),bx=Math.floor(F.x/CH),bz=Math.floor(F.z/CH),C=cityAt(bx,bz),I=islandAt(bx,bz)||v2Island(bx,bz),Ap=!C&&airportAt(bx,bz),nm=Ap?Ap.name:C?C.name:I&&I.name;if(nm&&$('brand').textContent!==nm)$('brand').textContent=nm;}  // the city you're in (or an airport out of town), or the island (at sea: the last one)
-  $('mode').textContent=player.boat?boatMode():player.heli?heliMode():player.train?trainMode():player.plane?flightMode():player.ship?(S=>S.name+' · '+(S.dock?'at '+S.dock.name+' · sails '+clockStr(S.depart):'to '+S.to.name+' · arrives '+clockStr(S.arrive)))(player.ship.S):player.taxi?taxiMode():player.bus?(player.bus.c.bus.line.inter?'Coach ':'Bus ')+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.ind?(player.car.ind===-1?' ◀':player.car.ind===1?' ▶':' ◀▶'):'')+(player.car.dmg>0.02?' · damage '+Math.round(player.car.dmg*100)+'%':'')+engineText(player.car)+(player.car.whT>0.3?' · wheelie '+player.car.whT.toFixed(1)+' s':'')+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(player.swim?swimMode():keys.ShiftLeft||keys.ShiftRight?'Running':'On foot')+(player.ticket?' · ticket: '+player.ticket.to+' '+clockStr(player.ticket.sail):'')+flightTicket()+railTicketText()+busTicketText()+taxiWaitText();
+  $('mode').textContent=player.cart?cartMode():player.boat?boatMode():player.heli?heliMode():player.train?trainMode():player.plane?flightMode():player.ship?(S=>S.name+' · '+(S.dock?'at '+S.dock.name+' · sails '+clockStr(S.depart):'to '+S.to.name+' · arrives '+clockStr(S.arrive)))(player.ship.S):player.taxi?taxiMode():player.bus?(player.bus.c.bus.line.inter?'Coach ':'Bus ')+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.ind?(player.car.ind===-1?' ◀':player.car.ind===1?' ▶':' ◀▶'):'')+(player.car.dmg>0.02?' · damage '+Math.round(player.car.dmg*100)+'%':'')+engineText(player.car)+(player.car.whT>0.3?' · wheelie '+player.car.whT.toFixed(1)+' s':'')+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(player.swim?swimMode():keys.ShiftLeft||keys.ShiftRight?'Running':'On foot')+(player.ticket?' · ticket: '+player.ticket.to+' '+clockStr(player.ticket.sail):'')+flightTicket()+railTicketText()+busTicketText()+taxiWaitText();
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length+TF.people.length} people`;  // (and the people in Sunset Cay's town: js/v2folk.js)
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';
   const bp=boardablePlane(),ci=nearCheckIn();
   if(player.board){}  // (getting in or out: no hint meanwhile, js/carboard.js)
   else if(player.boat||nearBoat()){const t=boatHint(coarse?'Tap Car':'Press E');near=!!t;text=t||'';}  // (a boat at Sunset Cay's marina: js/v2boats.js)
+  else if(player.cart){near=cartStopped();text=coarse?'Tap Car to get off':'Press E to get off';}  // (Azure Isle's shuttle: js/v2cart.js)
+  else if(cartHint('E')){near=true;text=cartHint(coarse?'Tap Car':'Press E');}
   else if(player.heli){near=player.heli.ground;text=coarse?'Tap Car to get out':'Press E to get out';}  // (js/helicopter.js)
   else if(nearHeli()){near=true;text=coarse?'Tap Car to fly the helicopter':'Press E to fly the helicopter';}
   else if(serviceHint(coarse?'Tap Car':'Press E')){near=true;text=serviceHint(coarse?'Tap Car':'Press E');}  // (at a café's table: js/v2service.js)
