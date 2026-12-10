@@ -130,7 +130,7 @@ floors as a kit) before step 10:
   viewpoints.
 
 Steps: 1. groundwork: islands as data (`V2_ISLES`), lookups by grid square (done, 2026-12-10); 2. the three new
-islands as land (done, 2026-12-10: seen from afar too); 3. the bridges, drivable, with traffic (done, 2026-12-10); 4. the bigger town, traffic lights, taxis; 5. Coral Key's
+islands as land (done, 2026-12-10: seen from afar too); 3. the bridges, drivable, with traffic (done, 2026-12-10); 4. the bigger town, traffic lights, taxis (done, 2026-12-10); 5. Coral Key's
 estates; 6. Azure Isle's resorts and helipad; 7. Wildwood Island's park (several steps); 8. the jungle and the hiking
 trail.
 

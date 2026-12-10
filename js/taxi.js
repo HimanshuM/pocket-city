@@ -9,8 +9,8 @@ import {linkAt} from './highway.js';
 import {boxNear,gatherBoxes,obbDist} from './collision.js';
 import {CAR_TYPES,chooseNext,freeCars,legLen,makeCar,roadPt,spawnTraffic,tPose,traffic,turnGeom} from './cars.js';
 import {STOP_LANDMARKS,busStopNear,smooth01} from './bus.js';
-import {BM,actx,bmX,bmZ,boardIn,boardOut,cam,canBoard,carHorn,carThud,dayT,fadeSwap,fading,master,muted,player,playing,
-  setDayT,showBigMap,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {BM,actx,bmX,bmZ,boardIn,boardOut,cam,canBoard,carHorn,carThud,cayHail,cayTaxiHere,ctMenu,dayT,fadeSwap,fading,
+  master,muted,player,playing,setDayT,showBigMap,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Yellow cabs drive round the five cities (Pocket City, Port Amber, Kingsford, Linden, Brightwater) as ordinary
 // traffic. C (or the Taxi button) on foot in a city calls one: the nearest free cab drives to the street beside you
 // (or a new one comes from out of sight) and pulls in to the kerb. E beside it gets you in, and the big map opens to
@@ -103,6 +103,7 @@ const taxiFree=(c,C)=>c.type==='taxi'&&!c.taxi&&!c.bus&&!c.link&&!(c.mode==='tur
 function hailTaxi(){
   if(!playing()||fading)return;const p=player;
   if(TAXI.c&&!p.taxi){taxiDone(TAXI.c);TAXI.c=null;toast('Taxi cancelled');return;}
+  if(cayTaxiHere(p.x,p.z)&&!(p.car||p.taxi||p.bus||p.train||p.ship||p.plane||p.wheel||p.inside||p.deck||p.boat||p.heli||p.swim)){cayHail();return;}  // (on the Sunset Islands, at any height: js/v2taxi.js)
   if(p.car||p.taxi||p.bus||p.train||p.ship||p.plane||p.wheel||p.inside||p.deck||p.y>3){toast('You can call a taxi on foot, out in the street');return;}
   const C=taxiCityAt(p.x,p.z);if(!C){toast('Taxis only run in the cities: there are none out here');return;}
   const st=taxiStreetNear(C,p.x,p.z);if(!st||st.dist>30){toast('Walk to a street to call a taxi');return;}
@@ -156,7 +157,7 @@ function updateTaxi(dt){
   if(!T||!traffic.includes(c)){TAXI.c=null;if(player.taxi)player.taxi=null;return;}  // (taken over or gone)
   if(player.taxi)return;
   const d=Math.hypot(c.obj.position.x-player.x,c.obj.position.z-player.z);
-  if(T.job==='come'&&(T.t>150||d>R*CH+40||player.car||player.inside||player.bus||player.train)){T.wt=(T.wt||0)+dt;
+  if(T.job==='come'&&(T.t>(T.cay?240:150)||d>(T.cay?1200:R*CH+40)||player.car||player.inside||player.bus||player.train)){T.wt=(T.wt||0)+dt;
     if(T.wt>(player.car||player.inside||player.bus||player.train?20:3)){taxiDone(c);TAXI.c=null;toast('Your taxi gave up waiting and drove off');}}
   else if(T.ph==='wait'&&d>60){T.wt=(T.wt||0)+dt;if(T.wt>15){taxiDone(c);TAXI.c=null;toast('Your taxi gave up waiting and drove off');}}
   else T.wt=0;}
@@ -165,8 +166,8 @@ function updateTaxi(dt){
 // a cab you can get into: the one you called, waiting at the kerb or standing still on its way (at a light, in a queue),
 // or any free cab standing still in the street beside you
 const taxiStill=c=>c.mode==='road'&&!c.link&&Math.abs(c.v)<0.5;
-const boardableTaxi=()=>{const p=player;if(p.car||p.taxi||p.y>=3)return null;
-  const c=TAXI.c;if(c&&c.taxi&&(c.taxi.ph==='wait'||c.taxi.job==='come'&&taxiStill(c)))return obbDist(p.x,p.z,c)<2.2?c:null;
+const boardableTaxi=()=>{const p=player;if(p.car||p.taxi||p.y>=3&&!(TAXI.c&&TAXI.c.taxi&&TAXI.c.taxi.cay))return null;
+  const c=TAXI.c;if(c&&c.taxi&&(c.taxi.ph==='wait'||c.taxi.job==='come'&&taxiStill(c)))return obbDist(p.x,p.z,c)<(c.taxi.cay?3.2:2.2)?c:null;  // (an islands' cab: from the pavement's edge too)
   const C=taxiCityAt(p.x,p.z);if(!C)return null;
   for(const o of traffic)if(taxiFree(o,C)&&taxiStill(o)&&obbDist(p.x,p.z,o)<2.2)return o;return null;};
 function boardTaxi(c){
@@ -175,7 +176,7 @@ function boardTaxi(c){
   const T=c.taxi;T.lane=T.ph!=='wait';T.job='ride';T.ph='arrived';T.goal=null;
   // (you walk round to the back door on the kerb side and climb in: js/carboard.js)
   if(!canBoard(c))return;boardIn(c,{pass:true,done:()=>{const p=player;p.taxi={c};p.man.g.visible=false;cam.lastLook=0;taxiStep();
-    setTimeout(()=>{if(player.taxi&&player.taxi.c===c)showBigMap(true);},450);}});}
+    setTimeout(()=>{if(player.taxi&&player.taxi.c===c){if(!ctMenu())showBigMap(true);}},450);}});}
 // where you sit: in the cab, moving with it
 function taxiStep(){const c=player.taxi.c,q=c.obj.position;player.x=q.x;player.z=q.z;player.y=q.y;player.h=c.h;player.man.g.position.set(q.x,q.y,q.z);}
 function taxiExit(){const c=player.taxi.c;if(Math.abs(c.v)>0.5){toast('Wait until the taxi stops');return;}leaveTaxi();}
@@ -190,7 +191,7 @@ function leaveTaxi(){const c=player.taxi.c,T=c.taxi;
     cam.yaw=c.h;cam.pitch=0.25;p.taxi=null;TAXI.c=null;TAXI.pick=null;taxiDone(c);carThud(0.12);});}
 
 /* ---- choosing where to go on the big map (js/worldmap.js): pick mode while you're in a cab ---- */
-const taxiPicking=()=>!!(player.taxi&&BM.open);
+const taxiPicking=()=>!!(player.taxi&&BM.open&&!(player.taxi.c.taxi&&player.taxi.c.taxi.cay));
 // fit the cab's city in view when the map opens
 function taxiMapView(){const C=player.taxi.c.taxi.city,r=C.rects[0],c=$('bigmapC');
   BM.x=(r[0]+r[2]+1)/2*CH;BM.z=(r[1]+r[3]+1)/2*CH;BM.s=clamp(Math.min(c.clientWidth/((r[2]-r[0]+1)*CH),(c.clientHeight-150)/((r[3]-r[1]+1)*CH))*0.92,0.05,0.6);BM.dirty=true;taxiBar();}
@@ -246,7 +247,7 @@ function taxiKey(e){if(!taxiPicking())return false;if(e.code==='Digit1'||e.code=
 // on the big map: the city's edge, the chosen spot and the cab you've called
 function taxiMapMarkers(g){
   const d=BM.dpr,c=TAXI.c;if(!c)return;
-  if(player.taxi){const C=c.taxi.city;g.strokeStyle='#f2c12e';g.lineWidth=3*d;g.setLineDash([8*d,6*d]);
+  if(player.taxi){if(!c.taxi||c.taxi.cay)return;const C=c.taxi.city;g.strokeStyle='#f2c12e';g.lineWidth=3*d;g.setLineDash([8*d,6*d]);
     for(const r of C.rects)g.strokeRect(bmX(r[0]*CH),bmZ(r[1]*CH),(r[2]-r[0]+1)*CH*BM.s*d,(r[3]-r[1]+1)*CH*BM.s*d);g.setLineDash([]);
     const T=c.taxi,G=TAXI.pick||(T.goal&&T.ph==='go'?roadPt(T.goal.node,T.goal.d,T.goal.s,0,{}):null);
     if(G){const x=bmX(G.x),y=bmZ(G.z);g.fillStyle='#f2c12e';g.strokeStyle='#14171f';g.lineWidth=2*d;g.beginPath();g.moveTo(x,y);g.arc(x,y-16*d,8*d,Math.PI*0.8,Math.PI*2.2);g.closePath();g.fill();g.stroke();
@@ -260,7 +261,7 @@ const taxiWaitText=()=>TAXI.c&&!player.taxi&&TAXI.c.taxi?(TAXI.c.taxi.ph==='wait
 /* ---- holding T in a cab: the clock runs 40x, so the cab does too. It leaves the traffic (c.sched, which updateTraffic
    skips) and runs along its route at the pace its time estimate uses (taxiSecs: TAXI_V x 0.55), through junctions
    on its route, until it's at the kerb at your destination; let go of T and it drives on as traffic from there. ---- */
-function taxiFast(c,secs){const T=c.taxi;if(!T||T.ph!=='go'||!T.goal)return;const G=T.goal;T.from=null;let dist=secs*TAXI_V*0.55;
+function taxiFast(c,secs){const T=c.taxi;if(!T||T.cay||T.ph!=='go'||!T.goal)return;const G=T.goal;T.from=null;let dist=secs*TAXI_V*0.55;
   if(c.mode==='turn'){c.d=c.nd;c.mode='road';c.s=0;c.link=null;chooseNext(c);}  // (finish the turn it's in)
   for(let n=0;n<400&&dist>0;n++){
     const onGoal=c.node[0]===G.node[0]&&c.node[1]===G.node[1]&&c.d[0]===G.d[0]&&c.d[1]===G.d[1];

@@ -1,12 +1,15 @@
 /* ---------- world v2: traffic on Sunset Cay ---------- */
-import {CAR_COLS,OPT,R0,clamp,pick,wrapA} from './util.js';
+import {CAR_COLS,CH,OPT,R0,clamp,pick,wrapA} from './util.js';
 import {obbDist} from './collision.js';
 import {disposeCar,freeCars,makeCar,pickCarType,traffic} from './cars.js';
+import {TAXI_COL} from './taxi.js';
 import {player} from './player.js';
 import {carHorn} from './audio.js';
+import {v2Tile} from './v2.js';
 import {RB_RI,RB_RO,RD_EDGES,RD_RT,RD_STEP,RD_Y,rdClass} from './v2roads.js';
 import {TW_ZEB,onZeb} from './v2town.js';
 import {SG_BACK,sigFor} from './v2lights.js';
+import {CT_SHARE,ctDrive,ctNext} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Cars drive the cay's road network (js/v2roads.js) on the right, CAY_LANE m from the middle. A car is on a road
 // (c.cay: edge E, direction dir (+1 from E.a to E.b), s: metres along it from where it set off) or in a junction
 // (mode 'turn': following a path T from one road's lane to the next one's; T is a polyline, turnPath). Every time it
@@ -53,7 +56,8 @@ function cayOnPath(T,u,o){const s=T.s;u=clamp(u,0,T.len);let lo=0,hi=s.length-1;
   const A=T.pts[lo],B=T.pts[hi],f=(u-s[lo])/Math.max(1e-6,s[hi]-s[lo]),tl=Math.hypot(B[0]-A[0],B[1]-A[1])||1;
   o.x=A[0]+(B[0]-A[0])*f;o.z=A[1]+(B[1]-A[1])*f;o.y=T.y;o.tx=(B[0]-A[0])/tl;o.tz=(B[1]-A[1])/tl;o.g=0;o.vl=T.vl;return o;}
 // where to go at the end of a road: any other road from that node (back the way it came only at a turning circle)
-function cayChoose(E,dir){const N=cayTo(E,dir),opts=N.edges.filter(e=>e!==E).map(e=>({E:e,dir:e.a===N?1:-1}));
+function cayChoose(E,dir,c){if(c&&c.taxi&&c.taxi.cay){const n=ctNext(c,E,dir);if(n)return n;}  // (a cab on a job follows its route: js/v2taxi.js)
+  const N=cayTo(E,dir),opts=N.edges.filter(e=>e!==E).map(e=>({E:e,dir:e.a===N?1:-1}));
   return opts.length?pick(opts,R0):{E,dir:-dir};}
 // d metres along a car's way ahead: the rest of its road, the junction, the next road (or, in a junction, the rest of it and the road after)
 function cayAhead(c,d,o){const C=c.cay;
@@ -79,25 +83,26 @@ function cayCanGo(c){const C=c.cay,N=cayTo(C.E,C.dir),rem=cayS1(C.E,C.dir)-C.s;
     if(first&&cayClash(mine,cayTimes(o,N,o.v)))return false;}
   return true;}
 // a new car somewhere on the network, out of your way (at least `away` m from you and 30 m along from other cars)
-function caySpawn(F,away){
+function caySpawn(F,away,cab,far){
   const tot=RD_EDGES.reduce((a,E)=>a+E.len,0);
-  for(let tries=0;tries<12;tries++){let r=R0()*tot,E=RD_EDGES[0];for(const e of RD_EDGES){if(r<e.len){E=e;break;}r-=e.len;}
+  for(let tries=0;tries<(far?60:12);tries++){let r=R0()*tot,E=RD_EDGES[0];for(const e of RD_EDGES){if(r<e.len){E=e;break;}r-=e.len;}
     const dir=R0()<0.5?1:-1,s0=cayS0(E,dir),s1=cayS1(E,dir);if(s1-s0<30)continue;const s=s0+10+R0()*(s1-s0-20),p=cayLane(E,cayP(E,dir,s),dir,{});
-    if(Math.hypot(p.x-F.x,p.z-F.z)<away||Math.hypot(p.x-player.x,p.z-player.z)<away)continue;
+    if(Math.hypot(p.x-F.x,p.z-F.z)<away||Math.hypot(p.x-player.x,p.z-player.z)<away||far&&Math.hypot(p.x-F.x,p.z-F.z)>far)continue;  // (far: no further than that)
     if(CAYT.some(o=>Math.hypot(o.obj.position.x-p.x,o.obj.position.z-p.z)<30))continue;
-    const c=makeCar(pick(CAR_COLS,R0),pickCarType(R0),true);c.src='traffic';traffic.push(c);c.obj.rotation.order='YXZ';
+    const c=cab||R0()<CT_SHARE?makeCar(TAXI_COL,'taxi',true):makeCar(pick(CAR_COLS,R0),pickCarType(R0),true);c.src='traffic';traffic.push(c);c.obj.rotation.order='YXZ';  // (some are cabs: js/v2taxi.js)
     const nx=cayChoose(E,dir);c.cay={id:cayN++,mode:'road',E,dir,s,nx,T:turnPath(E,dir,nx.E,nx.dir),u:0,go:false,wait:0,honk:0};c.v=Math.min(E.vl[Math.round(cayP(E,dir,s)/RD_STEP)]||8,8);c.acc=0;
     cayPose(c,p);CAYT.push(c);return c;}
   return null;}
-function cayPose(c,p){const h=Math.atan2(-p.tx,-p.tz),o=c.obj;
+function cayPose(c,p){const lo=c.cay.lo;if(lo){p.x-=p.tz*lo;p.z+=p.tx*lo;}  // (a cab pulled in to the kerb)
+  const h=Math.atan2(-p.tx,-p.tz),o=c.obj;
   if(c.cay.h!==undefined){const dh=wrapA(h-c.cay.h);c.wsteer=clamp(dh/Math.max(0.016,c.cay.dt||0.016)*c.T.hl*2/Math.max(c.v,1),-0.5,0.5);}
   c.cay.h=h;c.h=h;o.position.set(p.x,p.y,p.z);o.rotation.y=h;o.rotation.x=Math.atan(p.g||0);}
 // put every cay car away (you've gone far from the island)
 function cayClear(){for(const c of CAYT){const i=traffic.indexOf(c);if(i>=0){traffic.splice(i,1);disposeCar(c);}}CAYT.length=0;}
 const _ca={},_cb={};
 function updateCayTraffic(dt,F){
-  const near=Math.hypot(F.x-CAY_MID[0],F.z-CAY_MID[1])<CAY_SEE;
-  if(!near){if(CAYT.length&&Math.hypot(F.x-CAY_MID[0],F.z-CAY_MID[1])>CAY_SEE+200)cayClear();return;}
+  const bx=Math.floor(F.x/CH),bz=Math.floor(F.z/CH),near=v2Tile(bx,bz);  // (anywhere among the Sunset Islands: js/v2.js)
+  if(!near){if(CAYT.length&&![-3,3].some(i=>[-3,3].some(j=>v2Tile(bx+i,bz+j))))cayClear();return;}
   // cars that crashed, were taken, or recycled stop being cay traffic
   for(let i=CAYT.length-1;i>=0;i--){const c=CAYT[i];if(c.knock||c.src!=='traffic'||!c.cay){if(c.cay)c.cay=null;CAYT.splice(i,1);}}
   if(CAYT.length<cayCount())caySpawn(F,CAYT.length?160:70);
@@ -107,7 +112,7 @@ function updateCayTraffic(dt,F){
   for(const c of CAYT){const C=c.cay;C.dt=dt;const q=c.obj.position;
     // the first thing in the way along where it's going: any car close to its lane, you on foot, or a zebra crossing in use
     const ob=[];for(const o of others)if(o!==c&&Math.abs(o.obj.position.x-q.x)<50&&Math.abs(o.obj.position.z-q.z)<50&&Math.abs(o.obj.position.y-q.y)<3)ob.push(o);
-    const foot=!pc&&!player.inside&&!player.ship&&Math.abs(player.x-q.x)<50&&Math.abs(player.z-q.z)<50&&Math.abs(player.y-q.y)<3;
+    const foot=!pc&&!player.inside&&!player.ship&&!player.taxi&&!player.bus&&!player.board&&!player.boat&&!player.heli&&!player.train&&!player.plane&&Math.abs(player.x-q.x)<50&&Math.abs(player.z-q.z)<50&&Math.abs(player.y-q.y)<3;
     let gap=1e9,blk=null;
     for(let k=1;k<=30&&gap>1e8;k++){const d=k*1.5;cayAhead(c,d,_ca);
       for(const o of ob)if(obbDist(_ca.x,_ca.z,o)<c.T.hw*0.85){gap=d-c.T.hl;blk=o;break;}
@@ -116,6 +121,7 @@ function updateCayTraffic(dt,F){
     // how fast it may go: the limits along the way ahead (it can brake for them), the gap, the junction's line
     let vt=1e9;for(let d=0;d<=60;d+=4){cayAhead(c,d,_cb);vt=Math.min(vt,Math.sqrt(_cb.vl*_cb.vl+2*CAY_BRAKE*0.6*d));}
     vt=Math.min(vt,gap<3?0:Math.sqrt(2*CAY_BRAKE*0.6*(gap-3)));
+    if(c.taxi&&c.taxi.cay)vt=Math.min(vt,ctDrive(c,dt));else if(C.lo)C.lo=Math.max(0,C.lo-dt*0.8);  // (a cab on a job: to its spot at the kerb, js/v2taxi.js)
     if(C.mode==='road'){const rem=cayS1(C.E,C.dir)-C.s;
       const sg=cayTo(C.E,C.dir).sig;  // (a crossroads with lights: decide further out, wait at the stop line behind the zebra, never give up on a red)
       if(!C.go&&rem<(sg?40:CAY_DECIDE)){C.go=cayCanGo(c)||C.wait>(sg?90:12);if(!C.go){vt=Math.min(vt,Math.sqrt(2*CAY_BRAKE*Math.max(0,rem-(sg?SG_BACK+c.T.hl:1.2))));if(c.v<0.5)C.wait+=dt;}}}
@@ -126,7 +132,7 @@ function updateCayTraffic(dt,F){
     if(C.mode==='road'){C.s+=c.v*dt;const end=cayS1(C.E,C.dir);
       if(C.s>=end){if(!C.go){C.s=end;c.v=0;}else{C.mode='turn';C.u=C.s-end;C.E=C.nx.E;C.dir=C.nx.dir;C.go=false;C.wait=0;}}}
     else{C.u+=c.v*dt;
-      if(C.u>=C.T.len){C.mode='road';C.s=cayS0(C.E,C.dir)+(C.u-C.T.len);C.nx=cayChoose(C.E,C.dir);C.T=turnPath(C.E,C.dir,C.nx.E,C.nx.dir);}}
+      if(C.u>=C.T.len){C.mode='road';C.s=cayS0(C.E,C.dir)+(C.u-C.T.len);C.nx=cayChoose(C.E,C.dir,c);C.T=turnPath(C.E,C.dir,C.nx.E,C.nx.dir);}}
     cayPose(c,C.mode==='road'?cayLane(C.E,cayP(C.E,C.dir,C.s),C.dir,_ca):cayOnPath(C.T,C.u,_ca));}}
 export {CAY_LANE,CAY_SEE,CAY_DECIDE,CAY_ACC,CAY_BRAKE,CAY_MID,CAY_V,CAYT,cayN,cayCount,cayLane,cayS0,cayS1,cayP,cayTo,
   turnPath,cayOnPath,cayChoose,cayAhead,cayTimes,cayClash,cayCanGo,caySpawn,cayPose,cayClear,_ca,_cb,updateCayTraffic};
