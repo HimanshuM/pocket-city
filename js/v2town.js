@@ -105,11 +105,11 @@ function twPave(x,z){[x,z]=v2Wrap(x,z);const L=TW_GRID.get(Math.floor(x/TW_CELL)
    for it: js/v2traffic.js; people wait at the kerb until the cars can stop: js/v2folk.js) */
 const ZB_HALF=1.5,TW_ZEB=[];
 for(const E of RD_EDGES){if(!sideOK(E,1)||!sideOK(E,-1))continue;const at=[];
-  for(const [N,first] of [[E.a,true],[E.b,false]])if(twIn(N.x,N.z)&&N.kind!=='turn'){const off=N.kind==='rb'?5.5:4.5;at.push(first?E.t0+off:E.t1-off);}
+  const nodeOf=new Map();for(const [N,first] of [[E.a,true],[E.b,false]])if(twIn(N.x,N.z)&&N.kind!=='turn'){const off=N.kind==='rb'?5.5:4.5,s=first?E.t0+off:E.t1-off;at.push(s);nodeOf.set(s,N);}
   const ends=[E.t0,...at,E.t1].sort((a,b)=>a-b);for(let i=0;i+1<ends.length;i++)if(ends[i+1]-ends[i]>170)at.push((ends[i]+ends[i+1])/2);
   for(const s of at){const p=edgeAt(E,s),L=RD_HW+PV_W/2;if(!twIn(p.x,p.z))continue;
     if(twPave(p.x+p.nx*L,p.z+p.nz*L)===null||twPave(p.x-p.nx*L,p.z-p.nz*L)===null)continue;
-    TW_ZEB.push({E,s,x:p.x,z:p.z,y:p.y,nx:p.nx,nz:p.nz,tx:p.nz,tz:-p.nx,busy:0});}}
+    TW_ZEB.push({E,s,N:nodeOf.get(s),x:p.x,z:p.z,y:p.y,nx:p.nx,nz:p.nz,tx:p.nz,tz:-p.nx,busy:0});}}  // (N: the junction it's beside, if any: js/v2lights.js)
 // is (x, z) on a crossing's stripes (with margin m)?
 const onZeb=(Z,x,z,m)=>Math.abs((x-Z.x)*Z.tx+(z-Z.z)*Z.tz)<ZB_HALF+m&&Math.abs((x-Z.x)*Z.nx+(z-Z.z)*Z.nz)<RD_HW+m;
 

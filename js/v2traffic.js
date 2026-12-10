@@ -6,6 +6,7 @@ import {player} from './player.js';
 import {carHorn} from './audio.js';
 import {RB_RI,RB_RO,RD_EDGES,RD_RT,RD_STEP,RD_Y,rdClass} from './v2roads.js';
 import {TW_ZEB,onZeb} from './v2town.js';
+import {SG_BACK,sigFor} from './v2lights.js';
 // Cars drive the cay's road network (js/v2roads.js) on the right, CAY_LANE m from the middle. A car is on a road
 // (c.cay: edge E, direction dir (+1 from E.a to E.b), s: metres along it from where it set off) or in a junction
 // (mode 'turn': following a path T from one road's lane to the next one's; T is a polyline, turnPath). Every time it
@@ -25,7 +26,7 @@ import {TW_ZEB,onZeb} from './v2town.js';
 const CAY_LANE=1.8,CAY_SEE=1500,CAY_DECIDE=16,CAY_ACC=2.2,CAY_BRAKE=4.5,CAY_MID=[14750,-2050];
 const CAY_V={'Coast Road':13.5,'Hill Road':12.5,'North Lane':9,'Cove Lane':9,'Jetty Road':8};
 const CAYT=[];let cayN=0;
-const cayCount=()=>Math.min(16,Math.round(OPT.traffic*0.35));
+const cayCount=()=>Math.min(30,Math.round(OPT.traffic*0.5));
 // each road's speed limit at every point: its cruising speed, slower round bends (sideways 2.2 m/s²)
 for(const E of RD_EDGES){const P=E.pts,n=P.length,v=CAY_V[E.name]||10;
   E.vl=P.map((b,i)=>{const a=P[Math.max(0,i-4)],c=P[Math.min(n-1,i+4)],s=Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]));
@@ -66,11 +67,14 @@ function cayTimes(c,N,v){const C=c.cay,out=[];v=Math.max(v,3);
   return out;}
 const cayClash=(A,B)=>A.some(([x,z,t])=>B.some(([x2,z2,t2])=>Math.abs(t-t2)<2.2&&Math.abs(x-x2)<3.2&&Math.abs(z-z2)<3.2));
 // may car c go into the junction it's coming up to?
-function cayCanGo(c){const C=c.cay,N=cayTo(C.E,C.dir),mine=cayTimes(c,N,Math.max(c.v,4)),cl=rdClass(C.E,N),rem=cayS1(C.E,C.dir)-C.s,eta=rem/Math.max(c.v,4);
+function cayCanGo(c){const C=c.cay,N=cayTo(C.E,C.dir),rem=cayS1(C.E,C.dir)-C.s;
+  if(N.sig){const st=sigFor(N,C.E);if(st==='r')return false;if(st==='y'&&c.v*c.v/(2*CAY_BRAKE)<rem-SG_BACK-c.T.hl)return false;}  // (traffic lights: stop on red, and on amber if it can: js/v2lights.js)
+  const mine=cayTimes(c,N,Math.max(c.v,4)),cl=N.sig?1:rdClass(C.E,N),eta=rem/Math.max(c.v,4);
   for(const o of CAYT){if(o===c||!o.cay)continue;const O=o.cay;
     if(O.mode==='turn'){if(O.T.N===N&&cayClash(mine,cayTimes(o,N,o.v)))return false;continue;}
     if(cayTo(O.E,O.dir)!==N)continue;const orem=cayS1(O.E,O.dir)-O.s;if(orem>45)continue;
-    const ocl=rdClass(O.E,N),oeta=orem/Math.max(o.v,3);
+    if(N.sig&&sigFor(N,O.E)==='r')continue;  // (those held by a red light don't count)
+    const ocl=N.sig?1:rdClass(O.E,N),oeta=orem/Math.max(o.v,3);
     const first=ocl>cl||ocl===cl&&(O.go||oeta<eta-0.3||Math.abs(oeta-eta)<=0.3&&O.id<C.id);
     if(first&&cayClash(mine,cayTimes(o,N,o.v)))return false;}
   return true;}
@@ -113,7 +117,8 @@ function updateCayTraffic(dt,F){
     let vt=1e9;for(let d=0;d<=60;d+=4){cayAhead(c,d,_cb);vt=Math.min(vt,Math.sqrt(_cb.vl*_cb.vl+2*CAY_BRAKE*0.6*d));}
     vt=Math.min(vt,gap<3?0:Math.sqrt(2*CAY_BRAKE*0.6*(gap-3)));
     if(C.mode==='road'){const rem=cayS1(C.E,C.dir)-C.s;
-      if(!C.go&&rem<CAY_DECIDE){C.go=cayCanGo(c)||C.wait>12;if(!C.go){vt=Math.min(vt,Math.sqrt(2*CAY_BRAKE*Math.max(0,rem-1.2)));if(c.v<0.5)C.wait+=dt;}}}
+      const sg=cayTo(C.E,C.dir).sig;  // (a crossroads with lights: decide further out, wait at the stop line behind the zebra, never give up on a red)
+      if(!C.go&&rem<(sg?40:CAY_DECIDE)){C.go=cayCanGo(c)||C.wait>(sg?90:12);if(!C.go){vt=Math.min(vt,Math.sqrt(2*CAY_BRAKE*Math.max(0,rem-(sg?SG_BACK+c.T.hl:1.2))));if(c.v<0.5)C.wait+=dt;}}}
     // held up by you or a car left in the road: honk now and then
     if(c.v<0.3&&gap<12&&(blk==='you'||blk===pc||blk&&blk.src==='free')){C.honk+=dt;if(C.honk>3.5){C.honk=-3-R0()*4;carHorn(q,c.T.pitch,R0()<0.5);}}else if(C.honk>0)C.honk=0;
     const v0=c.v;c.v=c.v<vt?Math.min(vt,c.v+CAY_ACC*dt):Math.max(vt,c.v-(c.v-vt>3?8:CAY_BRAKE)*dt);c.v=Math.max(0,c.v);c.acc=(c.v-v0)/Math.max(dt,1e-3);

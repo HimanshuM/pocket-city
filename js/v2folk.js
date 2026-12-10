@@ -7,6 +7,7 @@ import {night} from './daynight.js';
 import {folkGraph,folkStep} from './airfolk.js';
 import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_Y} from './v2roads.js';
 import {PV_H,TW_BLD,TW_C,TW_R,TW_ZEB,arms,edgeAt,onZeb,sgNext,sgPrev,sideOK,twIn,twPave} from './v2town.js';
+import {cayWalkAt} from './v2lights.js';
 import {SH_FLOOR,shopH,shopPlan,shopW,updateShopFolk} from './v2shops.js';
 import {CAYT,cayAhead} from './v2traffic.js';
 import {focus} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -65,6 +66,7 @@ function tfPath(G,a,b){const n=G.nodes.length,d=new Float64Array(n).fill(1e18),p
   const out=[];for(let v=b;v!==a&&v>=0;v=prev[v])out.push(v);return out.reverse();}
 // may someone step onto crossing Z? Only if no car would reach it before it could stop comfortably
 function tfZebOk(Z){
+  if(Z.sigN&&cayWalkAt(Z.sigN,Z.arm)!=='w')return false;  // (at traffic lights: only on the walk signal, js/v2lights.js)
   for(const c of CAYT){if(!c.cay)continue;const q=c.obj.position;if(Math.abs(q.x-Z.x)>60||Math.abs(q.z-Z.z)>60)continue;
     if(onZeb(Z,q.x,q.z,c.T.hl+0.5))return false;if(c.v<0.5)continue;
     const sd=c.v*c.v/(2*3.2)+c.T.hl+2;for(let d=0;d<=sd;d+=1.5){cayAhead(c,d,_tz);if(onZeb(Z,_tz.x,_tz.z,0.8))return false;}}
@@ -77,7 +79,7 @@ function* tfGo(p,a,b){const G=TF.G,ids=tfPath(G,a,b);let seg=[];
   const pt=id=>{const q=G.nodes[id],[sx,sz]=G.side[id];return [q[0]+sx*p.lo,q[1]+sz*p.lo,q[2]];};
   for(const id of ids){const Z=G.zb[id];
     if(Z&&!p.zb){if(seg.length)yield {walk:seg};seg=[];const t0=performance.now(),q=G.nodes[id];  // (at the kerb, facing the road, till it's safe; after 25 s they go anyway)
-      yield {until:()=>{if(tfZebOk(Z)||performance.now()-t0>25000){Z.busy++;p.zb=Z;return true;}return false;},h:Math.atan2(-(q[0]-p.x),-(q[1]-p.z))};}
+      yield {until:()=>{if(tfZebOk(Z)||performance.now()-t0>(Z.sigN?90000:25000)){Z.busy++;p.zb=Z;return true;}return false;},h:Math.atan2(-(q[0]-p.x),-(q[1]-p.z))};}
     seg.push(pt(id));
     if(!Z&&p.zb){yield {walk:seg};seg=[];p.zb.busy=Math.max(0,p.zb.busy-1);p.zb=null;}}
   if(seg.length)yield {walk:seg};}

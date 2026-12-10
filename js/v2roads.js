@@ -46,9 +46,9 @@ const ringAt=(x,z)=>{let bi=0,bd=1e18;RD_RING.forEach(([a,b],i)=>{const d=(a-x)*
 // the nodes: kind 'rb' (roundabout), 'x' (a junction), 'turn' (a turning circle at a road's end); on the coast road where noted
 const RD_NODES={jt:{x:13692,z:-1700,kind:'turn'},w:{ring:[13830,-1700],kind:'rb'},j:{x:14800,z:-2100,kind:'x'},
   e:{ring:[15720,-2050],kind:'x'},n:{ring:[14750,-2900],kind:'x'},s:{ring:[14960,-1650],kind:'x'},
-  a:{x:13990,z:-1760,kind:'x'},b:{ring:[13795,-1960],kind:'x'},c:{ring:[13850,-1460],kind:'x'},
-  cb:{ring:[14560,-1150],kind:'x'},ab:{ring:[14100,-2780],kind:'x'},wb:{ring:[15715,-1730],kind:'x'},  // (where the bridges to the other Sunset Islands leave the coast road)
-  d:{x:14150,z:-1820,kind:'x'},f:{x:14130,z:-2010,kind:'x'},g:{x:14130,z:-1580,kind:'x'},h:{ring:[13960,-1250],kind:'x'},  // (the town's new streets east of a: d on the Hill Road, f to the north, g to the south)
+  a:{x:13990,z:-1760,kind:'x',sig:true},b:{ring:[13795,-1960],kind:'x'},c:{ring:[13850,-1460],kind:'x'},
+  cb:{ring:[14560,-1150],kind:'x',sig:true},ab:{ring:[14100,-2780],kind:'x'},wb:{ring:[15715,-1730],kind:'x'},  // (where the bridges to the other Sunset Islands leave the coast road)
+  d:{x:14150,z:-1820,kind:'x',sig:true},f:{x:14130,z:-2010,kind:'x'},g:{x:14130,z:-1580,kind:'x'},h:{ring:[13960,-1250],kind:'x'},  // (the town's new streets east of a: d on the Hill Road, f to the north, g to the south)
   ck:{x:14850,z:-380,kind:'turn'},az:{x:14000,z:-3700,kind:'turn'},wd:{x:16700,z:-1500,kind:'turn'}};  // (and where they end for now, on Coral Key, Azure Isle and Wildwood Island)  // (a, b, c: the harbour town's crossroads and the ends of its streets on the coast road)
 for(const [id,N] of Object.entries(RD_NODES)){N.id=id;if(N.ring){N.ri=ringAt(...N.ring);[N.x,N.z]=RD_RING[N.ri];}
   N.y=0;let k=0;for(let a=0;a<8;a++)for(const r of [0,8,16]){N.y+=v2Hn(N.x+Math.cos(a)*r,N.z+Math.sin(a)*r);k++;}N.y=Math.max(0.5,N.y/k);}
@@ -151,7 +151,7 @@ function rdDraw(k,cx,cz){
       if(s>E.t0+3&&s<E.t1-3&&!TW_ZEB.some(Z=>Z.E===E&&Math.abs(Z.s-s-RD_STEP/2)<2.6)){strip(E,i,RD_HW-0.25,RD_HW-0.4,RD_Y+0.012,RD_LINE);strip(E,i,-RD_HW+0.4,-RD_HW+0.25,RD_Y+0.012,RD_LINE);
         if(s%9<3)strip(E,i,0.07,-0.07,RD_Y+0.012,RD_LINE);}
       // give way: a dashed double line across the lane coming in, where this road gives way (rdClass) or meets a roundabout
-      for(const [t,dir,N,side] of [[E.t0,1,E.a,-1],[E.t1,-1,E.b,1]])if((N.kind==='rb'||N.kind==='x'&&!rdClass(E,N))&&Math.abs(s+RD_STEP/2-t-dir*1.2)<RD_STEP/2){
+      for(const [t,dir,N,side] of [[E.t0,1,E.a,-1],[E.t1,-1,E.b,1]])if((N.kind==='rb'||N.kind==='x'&&!N.sig&&!rdClass(E,N))&&Math.abs(s+RD_STEP/2-t-dir*1.2)<RD_STEP/2){
         const j=i,[px,pz]=E.pts[j],[nx,nz]=E.nrm[j],dx=E.pts[j+1][0]-px,dz=E.pts[j+1][1]-pz,l=Math.hypot(dx,dz),y=E.y[j]+RD_Y+0.014;
         for(let a=side>0?0.2:-RD_HW+0.4;a<(side>0?RD_HW-0.4:-0.2);a+=0.9)for(const off of [0,0.45]){const cx0=px+nx*a+dx/l*off*dir,cz0=pz+nz*a+dz/l*off*dir;
           fq([v(cx0,y,cz0),v(cx0+nx*0.5,y,cz0+nz*0.5),v(cx0+nx*0.5+dx/l*0.2,y,cz0+nz*0.5+dz/l*0.2),v(cx0+dx/l*0.2,y,cz0+dz/l*0.2)],RD_LINE);}}}}

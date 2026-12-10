@@ -14,8 +14,8 @@ import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
 import {RD_FLAT,beachDraw,castleClear,castleHole,castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,evenLight,
   hotelClear,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,marinaOnMap,marinaOnMini,
-  rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,seaDraw,seaShells,spaceFloor,thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,
-  tunOnMini,twClear,twCut,twDraw,twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
+  rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,seaDraw,seaShells,sigDraw,spaceFloor,thingsDraw,tunAt,tunDraw,tunHole,tunMat,
+  tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,twOnMini,twPave,v2Flatten} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -140,6 +140,7 @@ function v2Chunk(cx,cz){
     if(r()<0.25)pineTree(T,x,y,z,s);else leafTree(T,x,y,z,s,g);solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
   rdDraw(k,cx,cz);  // the roads, junctions, lamps and the car hire lot (js/v2roads.js)
   twDraw(k,cx,cz);  // the harbour town's pavements and buildings (js/v2town.js)
+  sigDraw(k,cx,cz);  // traffic lights' poles and stop lines (js/v2lights.js)
   tunDraw(k,cx,cz);  // the Ridge Tunnel (js/v2tunnel.js)
   seaDraw(k,cx,cz,Y);seaShells(k,cx,cz);thingsDraw(k,cx,cz);beachDraw(k,cx,cz,Y);  // the reef, the wreck and the oysters (js/v2sea.js)
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
