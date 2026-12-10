@@ -5,7 +5,7 @@ import {shopAwning} from './world.js';
 import {oBoxMake} from './collision.js';
 import {signText} from './depots.js';
 import {BM,bmX,bmZ} from './worldmap.js';
-import {v2Dist,v2Hn,v2Wrap} from './v2.js';
+import {MINI_R,v2Dist,v2Hn,v2Wrap} from './v2.js';
 import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_STEP,RD_Y,rdNear,v2Flatten} from './v2roads.js';
 import {SH_CEIL,shopDraw,shopSolids,upShell} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The harbour town round the roundabout by the jetty: the streets within TW_R of TW_C get pavements, and plots along
@@ -185,10 +185,14 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
     if(inside){shopSolids(k,B,inside);if(B.st)k.boxes.push(...upShell(B,top));else k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),y0+SH_CEIL+0.1));}  // (with stairs: only its outer walls, roof and cellar walls, js/v2upstairs.js)  // (its walls and fittings; the floors above, solid only from its ceiling up)
     else k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),yb-1));}}
 // the maps: buildings as footprints (the minimap in world metres; the big map through bmX/bmZ when zoomed in)
-function twOnMini(mg){mg.fillStyle='#bdb8ad';mg.beginPath();for(const [a,b,c] of TW_TRI){mg.moveTo(a[0],a[2]);mg.lineTo(b[0],b[2]);mg.lineTo(c[0],c[2]);mg.closePath();}mg.fill();
-  mg.fillStyle='#867a6b';mg.beginPath();for(const B of TW_BLD){[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([u,v],i)=>{const x=u*B.w/2,z=v*B.d/2;mg[i?'lineTo':'moveTo'](B.x+x*B.c+z*B.s,B.z-x*B.s+z*B.c);});mg.closePath();}mg.fill();}
+const TW_MINI={seen:null,stamp:0};  // (pavement triangles already drawn this time: one may be in several cells)
+function twOnMini(mg,F){const R=MINI_R,g0=Math.floor((F.x-R)/TW_CELL),g1=Math.floor((F.x+R)/TW_CELL),h0=Math.floor((F.z-R)/TW_CELL),h1=Math.floor((F.z+R)/TW_CELL);
+  if(!TW_MINI.seen||TW_MINI.seen.length<TW_TRI.length)TW_MINI.seen=new Int32Array(TW_TRI.length);const st=++TW_MINI.stamp,S=TW_MINI.seen;
+  mg.fillStyle='#bdb8ad';mg.beginPath();for(let gx=g0;gx<=g1;gx++)for(let gz=h0;gz<=h1;gz++){const L=TW_GRID.get(gx+','+gz);if(!L)continue;
+    for(const ti of L){if(S[ti]===st)continue;S[ti]=st;const [a,b,c]=TW_TRI[ti];mg.moveTo(a[0],a[2]);mg.lineTo(b[0],b[2]);mg.lineTo(c[0],c[2]);mg.closePath();}}mg.fill();
+  mg.fillStyle='#867a6b';mg.beginPath();for(const B of TW_BLD){if(Math.abs(B.x-F.x)>R+30||Math.abs(B.z-F.z)>R+30)continue;[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([u,v],i)=>{const x=u*B.w/2,z=v*B.d/2;mg[i?'lineTo':'moveTo'](B.x+x*B.c+z*B.s,B.z-x*B.s+z*B.c);});mg.closePath();}mg.fill();}
 function twOnMap(g,ox,oz){if(BM.s<0.5)return;g.fillStyle='#c9bfae';
   for(const B of TW_BLD){g.beginPath();for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=u*B.w/2,z=v*B.d/2;g.lineTo(bmX(B.x+x*B.c+z*B.s+ox),bmZ(B.z-x*B.s+z*B.c+oz));}g.fill();}}
 export {PV_W,PV_H,TW_C,TW_R,TW_FRONT,PV_COL,KERB_COL,twIn,edgeAt,sideOK,circR,TW_TRI,TW_KERB,tri,kerb,arms,sgNext,
   sgPrev,TW_CELL,TW_GRID,twPave,TW_PAL,TW_ROOF,TW_SHOPS,TW_BLD,bOverlap,bPts,twClear,keyOf,TW_TILES,tileL,twFrame,twDraw,
-  twOnMini,twOnMap,ZB_HALF,TW_ZEB,onZeb};
+  TW_MINI,twOnMini,twOnMap,ZB_HALF,TW_ZEB,onZeb};

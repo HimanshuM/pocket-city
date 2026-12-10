@@ -7,7 +7,7 @@ import {oBoxMake} from './collision.js';
 import {makeCar,pickCarType,placeCar} from './cars.js';
 import {signText} from './depots.js';
 import {BM,bmX,bmZ} from './worldmap.js';
-import {v2Dist,v2H,v2Hn,v2Hn0,v2Wrap} from './v2.js';
+import {MINI_R,v2Dist,v2H,v2Hn,v2Hn0,v2Wrap} from './v2.js';
 import {F_CORAL,TW_ZEB,tunFlat,tunStrip} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The cay's roads are a network, not a grid: nodes (a roundabout, junctions, road ends) joined by curved roads
 // (RD_EDGES, each a list of points every RD_STEP m along its middle, with a height at each). So far:
@@ -214,8 +214,9 @@ function brDeck(k,E,i,v,fq,strip){const P=k.P,G=k.G,[ax,az]=E.pts[i],[bx,bz]=E.p
     P.cyl(lx,y,lz,0.09,5.0,0x3e444c,8,0.07,{top:false});P.tube(lx,y+5,lz,lx-na*side*1.4,y+5.2,lz-ma*side*1.4,0.06,0.06,0x3e444c,6);
     const hx=x-na*side*1.4,hz=z-ma*side*1.4,[gx,,gz]=v(hx,0,hz);G.box(gx,y+4.95,gz,0.45,0.15,0.45,0xfff1cc);k.hlamps.push(hx,y+4.9,hz,16,0.5);k.glows.push(hx,y+4.9,hz,1.6,1,0.93,0.75);}}
 // on the maps: the roads as lines (the minimap draws in world metres; the big map through bmX/bmZ)
-function rdOnMini(mg){mg.strokeStyle='#2f3238';mg.lineWidth=RD_HW*2;mg.lineCap='round';mg.lineJoin='round';
-  for(const E of RD_EDGES){mg.beginPath();E.pts.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}
+function rdOnMini(mg,F){mg.strokeStyle='#2f3238';mg.lineWidth=RD_HW*2;mg.lineCap='round';mg.lineJoin='round';const R=MINI_R+RD_HW;
+  for(const E of RD_EDGES){if(!E.mb){E.mb=[1e9,1e9,-1e9,-1e9];for(const [x,z] of E.pts){E.mb[0]=Math.min(E.mb[0],x);E.mb[1]=Math.min(E.mb[1],z);E.mb[2]=Math.max(E.mb[2],x);E.mb[3]=Math.max(E.mb[3],z);}}  // (its box, to skip it when it's off the minimap)
+    if(F.x<E.mb[0]-R||F.x>E.mb[2]+R||F.z<E.mb[1]-R||F.z>E.mb[3]+R)continue;mg.beginPath();E.pts.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}
   for(const N of Object.values(RD_NODES))if(N.kind==='rb'){mg.lineWidth=RB_RO-RB_RI;mg.beginPath();mg.arc(N.x,N.z,(RB_RO+RB_RI)/2,0,Math.PI*2);mg.stroke();}
   mg.fillStyle='#2f3238';for(const D of RD_PADS)mg.fillRect(D.x0,D.z0,D.x1-D.x0,D.z1-D.z0);}
 function rdOnMap(g,ox,oz){const s=BM.s*BM.dpr;g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=Math.max(1.2*BM.dpr,RD_HW*2*s);g.lineCap='round';g.lineJoin='round';

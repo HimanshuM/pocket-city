@@ -57,7 +57,7 @@ function drawMap(F){
     if(ch.rails.length){mg.strokeStyle='#6b6f78';mg.lineWidth=1.6;mg.lineCap='butt';for(const l of ch.rails){mg.beginPath();l.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}}  // yard tracks
     mg.fillStyle='#867a6b';for(const b of ch.boxes)if(b[4]>6){if(!b.o){mg.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);continue;}
       const [x,z,c,s,hu,hv]=b.o;mg.beginPath();for(const [u,v] of [[-hu,-hv],[hu,-hv],[hu,hv],[-hu,hv]])mg.lineTo(x+u*c+v*s,z-u*s+v*c);mg.fill();}}  // (a turned box: World v2)
-  if(v2m)v2OnMini(mg);  // (js/v2.js)
+  if(v2m)v2OnMini(mg,F);  // (js/v2.js)
   // rivers, and the streets that bridge them (js/river.js)
   mg.strokeStyle=SEA_COL;mg.lineCap='round';mg.lineJoin='round';
   for(const ch of chunks.values())for(const l of ch.river){if(!l.p)continue;mg.lineWidth=l.w;mg.beginPath();l.p.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}

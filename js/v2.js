@@ -156,8 +156,8 @@ function v2Chunk(cx,cz){
 // The islands from afar: beyond the loaded tiles, each tile's ground in 20 m cells joins the far hills' mesh
 // (terFarBlock, updateFarTerrain in js/terrain.js), out to V2_FAR blocks, so you see the other islands across the
 // water; woods darker; a tile that's all sea has none (null)
-const V2_FAR=24,V2_FAR_BUDGET={n:0};  // (V2_FAR_BUDGET: tiles worked out this frame, at most 20: the rest the next, so arriving doesn't stall)
-function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>=20)return undefined;V2_FAR_BUDGET.n++;const N=4,S=CH/N,hs=[],p=[],n=[],c=[];let land=false;
+const V2_FAR=24,V2_FAR_BUDGET={n:0,t:0};  // (V2_FAR_BUDGET: tiles worked out this frame and when it began: at most 2 ms of them a frame, the rest the next, so arriving doesn't stall)
+function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>0&&performance.now()-V2_FAR_BUDGET.t>2)return undefined;V2_FAR_BUDGET.n++;const N=4,S=CH/N,hs=[],p=[],n=[],c=[];let land=false;
   for(let j=0;j<=N+2;j++)for(let i=0;i<=N+2;i++)hs.push(v2H(cx*CH+(i-1)*S,cz*CH+(j-1)*S));const H=(i,j)=>hs[(j+1)*(N+3)+i+1];
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=cx*CH+i*S,z=cz*CH+j*S,h=H(i,j),gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz),d=v2Dist(x,z);
     if(h>SEA_Y-0.3)land=true;p.push(x,h-0.4,z);n.push(-gx/l,1/l,-gz/l);let col=v2Color(h,d,1/l);
@@ -182,7 +182,9 @@ function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;for(const I of V2_ISLES){g.beg
   rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);lightOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
   for(const I of V2_ISLES)bmLabel(g,I.name,bmX(I.label[0]+ox),bmZ(I.label[1]+oz),I===V2_ISLAND?16:13,'800','rgba(20,23,31,.6)');}
 // the minimap: the island's land over its tiles' sea
-function v2OnMini(mg){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}rdOnMini(mg);tunOnMini(mg);twOnMini(mg);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
+// (only what's within MINI_R of the minimap's middle: the whole town is thousands of shapes)
+const MINI_R=180;
+function v2OnMini(mg,F){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){const [a,b,c,d]=I.box,m=MINI_R/CH;if(F.x/CH<a-m||F.x/CH>c+1+m||F.z/CH<b-m||F.z/CH>d+1+m)continue;mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}rdOnMini(mg,F);tunOnMini(mg);twOnMini(mg,F);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
 // where the game starts while World v2 is being built (js/main.js): on foot at the car hire lot by Sunset Cay's
 // jetty, your car in a free bay beside you (the lot's own hire cars take every other bay from its west end)
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
@@ -190,4 +192,4 @@ const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
 const v2Island=(cx,cz)=>v2Tile(cx,cz)?v2IsleAt((cx+0.5)*CH,(cz+0.5)*CH)[1]:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
 export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,V2_CLUSTER,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,V2_NEAR,
   v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,V2_RIDGE,
-  v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET};
+  v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET,MINI_R};

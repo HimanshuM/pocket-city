@@ -150,17 +150,22 @@ function terFarBlock(cx,cz){const key=cx+','+cz;let B=_terFarCache.get(key);if(B
     for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=cx*CH+i*S,z=cz*CH+j*S,h=terH(x,z),nn=terNormal(x,z,8);p.push(x,h-0.4,z);n.push(...nn);c.push(...terColor(x,z,h,nn[1]));}
     B={p,n,c};}
   if(_terFarCache.size>6000)_terFarCache.clear();_terFarCache.set(key,B);return B;}
-let terFarKey='';
+let terFarKey='',terFarWait=0;
 function updateFarTerrain(F){terFar.visible=OPT.skyline&&!player.inside;if(!terFar.visible)return;
   const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH),key=pcx+','+pcz+','+R;
-  V2_FAR_BUDGET.n=0;let later=false;
-  if(key!==terFarKey){terFarKey=key;const pos=[],nor=[],col=[],idx=[],N=4;
+  V2_FAR_BUDGET.n=0;V2_FAR_BUDGET.t=performance.now();
+  if(key!==terFarKey){const L=[];let later=false;
     for(let i=-V2_FAR;i<=V2_FAR;i++)for(let j=-V2_FAR;j<=V2_FAR;j++){const ring=Math.max(Math.abs(i),Math.abs(j));if(ring<=R)continue;  // (the loaded blocks draw their own)
       if(ring>TER_FAR&&!v2Tile(pcx+i,pcz+j))continue;  // (the Sunset Islands are seen further off: js/v2.js)
-      const B=terFarBlock(pcx+i,pcz+j);if(B===undefined)later=true;if(!B)continue;const b=pos.length/3;pos.push(...B.p);nor.push(...B.n);col.push(...B.c);
-      for(let v=0;v<N;v++)for(let u=0;u<N;u++){const a=b+v*(N+1)+u,c=a+N+1;idx.push(a,c,c+1,a,c+1,a+1);}}
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
-    g.setAttribute('col',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);terFar.geometry.dispose();terFar.geometry=g;if(later)terFarKey='';}  // (some of the islands' tiles still to work out: again next frame)
+      const B=terFarBlock(pcx+i,pcz+j);if(B===undefined)later=true;else if(B)L.push(B);}
+    // some of the islands' tiles still to work out (a few each frame): the old mesh stays meanwhile, and it's built
+    // again once they're all in (every 30 frames while they come in, so arriving you see them appear)
+    if(!later||++terFarWait>=30){terFarWait=0;if(!later)terFarKey=key;
+      const N=4,nv=(N+1)*(N+1),pos=new Float32Array(L.length*nv*3),nor=new Float32Array(L.length*nv*3),col=new Float32Array(L.length*nv*3),idx=new Uint32Array(L.length*N*N*6);
+      let q=0;L.forEach((B,k)=>{pos.set(B.p,k*nv*3);nor.set(B.n,k*nv*3);col.set(B.c,k*nv*3);const b=k*nv;
+        for(let v=0;v<N;v++)for(let u=0;u<N;u++){const a=b+v*(N+1)+u,c=a+N+1;idx[q++]=a;idx[q++]=c;idx[q++]=c+1;idx[q++]=a;idx[q++]=c+1;idx[q++]=a+1;}});
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+      g.setAttribute('col',new THREE.BufferAttribute(col,3));g.setIndex(new THREE.BufferAttribute(idx,1));terFar.geometry.dispose();terFar.geometry=g;}}
   terFarUniforms(terFarMat,0);TER_HAZE.value=0.45+0.5*rain;}
 // the big map's shading: two pixels a block, lit from the north-west, made the first time the map is opened
 function terMapImage(){if(TER_IMG||!TER_D)return TER_IMG;const s=2,W=TER_W*s,H=TER_HT*s,cv=document.createElement('canvas');cv.width=W;cv.height=H;
@@ -177,5 +182,5 @@ function terGridH(x,z){const S=5,i=Math.floor(x/S),j=Math.floor(z/S),u=x/S-i,v=z
   return v>=u?h00+(h11-terH(X,Z+S))*u+(terH(X,Z+S)-h00)*v:h00+(terH(X+S,Z)-h00)*u+(h11-terH(X+S,Z))*v;}
 export {TER_W,TER_HT,TER_MAX,TER_D,TER_FREE,TER_CAP,TER_IMG,TER_GREEN,TER_HAZE,TER_HZ_GLSL,terMat,_terHash,terVN,
   _terCR,terDist,terH,terCap,setupTerCap,terFreeBlock,setupTerrain,terBlock,terNormal,_sstep,terColor,terGround,hills,
-  TER_FAR,_terFarCache,TER_FAR_GLSL,terFarMat,terFarUniforms,terFar,terFarBlock,terFarKey,updateFarTerrain,terMapImage,
+  TER_FAR,_terFarCache,TER_FAR_GLSL,terFarMat,terFarUniforms,terFar,terFarBlock,terFarKey,terFarWait,updateFarTerrain,terMapImage,
   terGridH};
