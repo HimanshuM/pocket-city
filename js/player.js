@@ -20,11 +20,12 @@ import {boardBus,boardableBus,busExit,takeBus} from './bus.js';
 import {boardTaxi,boardableTaxi,taxiExit} from './taxi.js';
 import {interBoardNo,nearDepotCounter,showBusTickets} from './intercity.js';
 import {terH} from './terrain.js';
-import {BAIL_V,airFolkPush,bailOut,beachFolkPush,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boardPlane,boardablePlane,
-  boatEnter,boatExit,buyFlight,canBoard,carDentWall,carThud,castleFolkPush,ckFolkPush,crashPlayer,dmgPull,engineStep,
-  enterInterior,exitInterior,fading,heliEnter,heliExit,intBlocked,intBoxes,intFloor,liftDown,liftUp,liftUse,nearBed,
-  nearBoat,nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,noFlight,npcBusy,planeExit,playing,
-  seaUse,serviceUse,shopTalk,sitDown,sleep,standUp,swimStep,thingUse,toast,touristPush,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {BAIL_V,airFolkPush,azFolkPush,bailOut,beachFolkPush,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boardPlane,
+  boardablePlane,boatEnter,boatExit,buyFlight,canBoard,carDentWall,carThud,castleFolkPush,ckFolkPush,crashPlayer,
+  dmgPull,engineStep,enterInterior,exitInterior,fading,heliEnter,heliExit,intBlocked,intBoxes,intFloor,liftDown,liftUp,
+  liftUse,nearBed,nearBoat,nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,noFlight,npcBusy,
+  planeExit,playing,seaUse,serviceUse,shopTalk,sitDown,sleep,standUp,swimStep,thingUse,toast,touristPush,townFolkPush,
+  validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14,true)};
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
@@ -39,7 +40,7 @@ function walk(dt,inp){
   if(p.inside&&intBlocked(p.inside,t.x,t.z,p.y)){  // the side of a staircase or the edge of a floor: slide along it, or stop
     if(!intBlocked(p.inside,t.x,p.z,p.y))t.z=p.z;else if(!intBlocked(p.inside,p.x,t.z,p.y))t.x=p.x;else{t.x=p.x;t.z=p.z;}}if(!ins)for(const c of nearCars(t.x,t.z,6))if(Math.abs(c.obj.position.y-p.y)<2)pushCarOBB(t,0.4,c);  // (not a car on the street below a platform)
   if(!ins)for(const q of peds)if(q.ok&&Math.abs(q.man.g.position.y-p.y)<2){const g=q.man.g.position,dx=t.x-g.x,dz=t.z-g.z,d=Math.hypot(dx,dz);if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}  // people are solid
-  if(!ins){airFolkPush(t,p.y);castleFolkPush(t,p.y);townFolkPush(t,p.y);beachFolkPush(t,p.y);ckFolkPush(t,p.y);touristPush(t,p.y);}  // (and the people at the airports: js/airfolk.js, at the castle: js/castlefolk.js, in Sunset Cay's town: js/v2folk.js)
+  if(!ins){airFolkPush(t,p.y);castleFolkPush(t,p.y);townFolkPush(t,p.y);beachFolkPush(t,p.y);ckFolkPush(t,p.y);azFolkPush(t,p.y);touristPush(t,p.y);}  // (and the people at the airports: js/airfolk.js, at the castle: js/castlefolk.js, in Sunset Cay's town: js/v2folk.js)
   const moved=Math.hypot(t.x-p.x,t.z-p.z)/Math.max(dt,1e-4);p.x=t.x;p.z=t.z;
   const gy=p.inside?intFloor(p.inside,p.x,p.z,p.y):p.deck?p.deck.y:groundY(p.x,p.z,p.y);if(inp.jump&&p.y<=gy+0.01)p.vy=6.5;
   p.vy-=20*dt;p.y+=p.vy*dt;if(p.y<=gy||(p.vy<=0&&p.y-gy<0.45)){p.y=gy;p.vy=0;}  // (you walk down stairs and kerbs instead of hopping)

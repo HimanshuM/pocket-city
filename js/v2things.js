@@ -17,7 +17,7 @@ import {RD_HW,RD_NODES,rdSurf} from './v2roads.js';
 import {TUN} from './v2tunnel.js';
 import {PV_W,TW_BLD,TW_ZEB,edgeAt,twFrame,twPave} from './v2town.js';
 import {CK_HOME} from './v2coral.js';
-import {AZ_PPL,azMenu} from './v2azure.js';
+import {AZ_PPL,azMenu,azfStill} from './v2azure.js';
 import {SHOP_DEF,WALLET,money,shopBuy,shopPlan,shopTitle,shopW,showShop} from './v2shops.js';
 import {TF} from './v2folk.js';
 import {HOTEL,htW,yf} from './v2hotel.js';
@@ -170,7 +170,7 @@ function placePeople(){const p=player,out=[];
   if(BEACH.on)for(const q of BEACH.ppl){if(!q.vis||!q.placed||!q.beach.near)continue;const g=q.man.g.position;if(Math.abs(g.x-p.x)>25||Math.abs(g.z-p.z)>25)continue;
     out.push({x:q.kind==='sun'?g.x+Math.sin(q.h)*(q.back?0.85:-0.85):g.x,z:q.kind==='sun'?g.z+Math.cos(q.h)*(q.back?0.85:-0.85):g.z,y:q.y,where:'beach',q,role:q.kind==='staff'?'beachbar':q.kind==='guard'?'lifeguard':'beachgoer'});}
   // Azure Isle's resorts (js/v2azure.js): reception, the pool bars' barmen, the restaurants' waiters, guests
-  for(const o of AZ_PPL)if(Math.abs(o.x-p.x)<25&&Math.abs(o.z-p.z)<25)out.push(o);
+  for(const o of AZ_PPL.concat(azfStill()))if(Math.abs(o.x-p.x)<25&&Math.abs(o.z-p.z)<25)out.push(o);
   return out;}
 function staffNear(){const p=player;if(p.car||p.swim||p.sit||p.bus||p.ship||p.taxi)return null;let best=null,bd=1e9;
   for(const o of placePeople()){const d=Math.hypot(o.x-p.x,o.z-p.z),reach=o.role==='guest'||o.role==='azguest'||o.role==='customer'||o.role==='viewer'||o.role==='beachgoer'?1.6:o.role==='lifeguard'?3.2:2.7;if(d<reach&&Math.abs(o.y-p.y)<1.2&&d<bd){bd=d;best=o;}}return best;}
