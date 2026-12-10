@@ -38,13 +38,14 @@ function ppHand(B,x,y,z,a,c){const [dy,dz]=ppDir(a),d=FA+0.07;B.blob(x,y+dy*d-0.
 // a whole leg or arm in one go (still people): the upper part at a, the lower at a + the knee's or elbow's bend
 function ppLeg(B,x,y,z,a,knee,c){const [dy,dz]=ppDir(a);ppThigh(B,x,y,z,a,c);ppShin(B,x,y+dy*TH,z+dz*TH,a+knee,c);}
 function ppArm(B,x,y,z,a,elbow,c,skin){const [dy,dz]=ppDir(a),e=[x,y+dy*UA,z+dz*UA];ppUpper(B,x,y,z,a,c);ppFore(B,...e,a+elbow,c);if(skin!==undefined)ppHand(B,...e,a+elbow,skin);}
-function makePerson(shirt,pants,skin,hair){
-  const g=new THREE.Group(),B=new GB();ppTorso(B,shirt);ppHead(B,skin);ppHair(B,hair);
+function makePerson(shirt,pants,skin,hair,split){  // (split: the head and hair a mesh of their own, m.head: yours, for first person)
+  const g=new THREE.Group(),B=new GB(),H=split?new GB():B;ppTorso(B,shirt);ppHead(H,skin);ppHair(H,hair);
   const body=new THREE.Mesh(B.build(),propMat);body.castShadow=true;g.add(body);
+  let head=null;if(split){head=new THREE.Mesh(H.build(),propMat);head.castShadow=true;g.add(head);}
   const part=(f,parent,x,y)=>{const L=new GB();f(L);const m=new THREE.Mesh(L.build(),propMat);m.castShadow=true;m.position.set(x,y,0);parent.add(m);return m;};
   const leg=x=>{const t=part(L=>ppThigh(L,0,0,0,0,pants),g,x,PP.hip[1]);t.low=part(L=>ppShin(L,0,0,0,0,pants),t,0,-TH);return t;};
   const arm=x=>{const u=part(L=>ppUpper(L,0,0,0,0,shirt),g,x,PP.sh[1]);u.low=part(L=>{ppFore(L,0,0,0,0,shirt);ppHand(L,0,0,0,0,skin);},u,0,-UA);return u;};
-  const m={g,legL:leg(-PP.hip[0]),legR:leg(PP.hip[0]),armL:arm(-PP.sh[0]),armR:arm(PP.sh[0]),phase:0,bob:0,solid:true};  // (solid: a real model, animPerson moves it itself)
+  const m={g,legL:leg(-PP.hip[0]),legR:leg(PP.hip[0]),armL:arm(-PP.sh[0]),armR:arm(PP.sh[0]),head,phase:0,bob:0,solid:true};  // (solid: a real model, animPerson moves it itself)
   scene.add(g);return m;}
 // walking or running: the legs swing, each knee bending as its leg swings through; the arms swing the other way
 // with a little bend at the elbows (more when running). The steps keep pace with the ground: while a foot is down it

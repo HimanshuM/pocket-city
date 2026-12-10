@@ -7,9 +7,9 @@ import {GB} from './geometry.js';
 import {groundY,solid} from './world.js';
 import {SEA_Y,walkway} from './coast.js';
 import {STRUCTS,beam,oQuad} from './pier.js';
-import {PP,SHORE_LINES,actx,animPerson,cam,carThud,dayT,downQuad,drawCrowd,fadeSwap,fading,ferryExitMsg,glassMat,
-  hornVoice,intCeil,leanPose,makeCrowd,makePed,peds,player,ppArm,ppHair,ppHead,ppLeg,ppTorso,seat,sitPose,sitStep,
-  standPose,toast,walk} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {FP_IN,FP_OUT,PP,SHORE_LINES,actx,animPerson,cam,carThud,dayT,downQuad,drawCrowd,fadeSwap,fading,ferryExitMsg,
+  fpLook,glassMat,hornVoice,intCeil,leanPose,makeCrowd,makePed,peds,player,ppArm,ppHair,ppHead,ppLeg,ppTorso,seat,
+  sitPose,sitStep,standPose,toast,walk} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Two cruise ships sail a loop between the two cities on a fixed timetable that follows the game clock: each one
 // leaves a city, crosses in SAIL.cross seconds (game minutes), stands at the other city's terminal for SAIL.dwell
 // while people get off and on, and comes back. They're half a loop apart, so each city has a sailing every 6 hours
@@ -420,7 +420,8 @@ function shipCamera(dt){
   const loc=(wx,wz)=>[(wx-S.x)*c-(wz-S.z)*s,(wx-S.x)*s+(wz-S.z)*c],indoor=intCeil(S.int,P.lx,P.lz,p.y)<p.y+5,dist=indoor?3.6:5.5;let d=dist;
   for(let k=0.4;k<=dist;k+=0.2){const [lx,lz]=loc(p.x+dx*k,p.z+dz*k),y=ty+dy*k;
     if(S.int.boxes.some(b=>y<b[4]+0.2&&y>b[5]-0.2&&lx>b[0]-0.25&&lx<b[2]+0.25&&lz>b[1]-0.25&&lz<b[3]+0.25)||y>intCeil(S.int,lx,lz,p.y)-0.3){d=Math.max(0.3,k-0.3);break;}}
-  camera.position.set(p.x+dx*d,Math.max(p.y+0.4,ty+dy*d),p.z+dz*d);camera.lookAt(_scv.set(p.x,ty,p.z));p.man.g.visible=d>0.9;}
+  cam.fp=cam.fp?d<FP_OUT:d<FP_IN;if(cam.fp&&!p.sit){fpLook(p.x,p.y,p.z,true);return;}  // (a tight spot: first person, js/camera.js)
+  camera.position.set(p.x+dx*d,Math.max(p.y+0.4,ty+dy*d),p.z+dz*d);camera.lookAt(_scv.set(p.x,ty,p.z));p.man.g.visible=true;}
 
 /* ---- tickets ---- */
 // the free window at the ticket desk (v 22): E there buys a ticket for the next sailing from this terminal. The

@@ -16,7 +16,24 @@ import {boatCamera,castleUnder,heliCamera,hotelUnder,intCeil,lightCamBlock,light
   v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 const camDir=new THREE.Vector3(),_camTgt=new THREE.Vector3();
 function look(mx,my){cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4,1.25);cam.lastLook=performance.now();}
-function updateCamera(dt,F,now){
+// The camera's near plane: 0.3 m, or 8 cm looking out from your own eyes (first person, a seat on a train, the metro,
+// a bus, a plane or the big wheel), so the seat and table beside you aren't cut away
+function camNear(n){if(camera.near!==n){camera.near=n;camera.updateProjectionMatrix();}}
+// First person in a tight spot (on foot, where the camera would come within FP_IN of you: indoors, a shop, under the
+// ground, the lighthouse, a ship's cabins): the camera at your eyes looking where you look, your body turned that way
+// (so looking down you see yourself) and your head drawn only into the shadows (fpHead); back to the usual camera
+// once there's FP_OUT behind you
+const FP_IN=1.0,FP_OUT=1.5,_fpNo=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+function fpHead(show){const h=player.man.head;if(!h)return;const m=show?h.userData.mat:_fpNo;if(h.material!==m){if(!h.userData.mat)h.userData.mat=h.material;h.material=show?h.userData.mat:_fpNo;}}
+function fpLook(x,y,z,turn){const p=clamp(cam.pitch,-1.3,1.35),sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
+  if(turn){player.h=cam.yaw;player.man.g.rotation.y=cam.yaw;}player.man.g.visible=true;fpHead(false);cam.fpOn=true;
+  camera.position.set(x-sy*0.16,y+1.72,z-cy*0.16);camera.lookAt(camera.position.x-sy*Math.cos(p),camera.position.y-Math.sin(p),camera.position.z-cy*Math.cos(p));
+  if(Math.abs(camera.fov-70)>0.05){camera.fov=lerp(camera.fov,70,0.2);camera.updateProjectionMatrix();}}
+function updateCamera(dt,F,now){cam.fpOn=false;camMain(dt,F,now);
+  if(!cam.fpOn){cam.fp=false;fpHead(true);}
+  const P=player,seat=P.train&&P.train.view==='in'||P.plane&&P.plane.view==='in'||P.bus&&P.bus.view==='in'||P.wheel&&P.wheel.view==='in';
+  camNear(cam.fpOn||seat?0.08:0.3);}
+function camMain(dt,F,now){
   if(player.boat){boatCamera(dt,now);return;}  // at the helm of a boat (js/v2boats.js)
   if(player.heli){heliCamera(dt,now);return;}  // flying a helicopter (js/helicopter.js)
   if(player.ship){shipCamera(dt);return;}
@@ -43,8 +60,8 @@ function updateCamera(dt,F,now){
   const step=player.inside||shop||und||lh?0.25:0.6;
   for(let s=player.inside||shop||und||lh?0.3:1;s<=dist;s+=step){const x=F.x+camDir.x*s,y=ty+camDir.y*s,z=F.z+camDir.z*s;
     if(boxes.some(b=>!b.noCam&&y<b[4]&&!(y<b[5])&&boxNear(b,x,z,0.3))||lightCamBlock(x,y,z)){d=player.inside||shop||und||lh?Math.max(0.3,s-0.3):Math.max(1.2,s-0.6);break;}}  // (underground, in a car too: right up to the wall, never through it)
-  if(player.inside)player.man.g.visible=d>0.9;
-  else if(shop){player.man.g.visible=d>0.9;cam.shopHid=d<=0.9;}else if(cam.shopHid){player.man.g.visible=true;cam.shopHid=false;}  // (hidden only by this, in a shop)  // in a tight spot indoors, look over your shoulder instead of through yourself
+  if(!c&&!player.swim&&!player.sit&&(player.inside||shop||und||lh)){cam.fp=cam.fp?d<FP_OUT:d<FP_IN;if(cam.fp){fpLook(F.x,F.y,F.z,true);return;}}  // (a tight spot: first person)
+  if(cam.shopHid){player.man.g.visible=true;cam.shopHid=false;}
   const tx=F.x+camDir.x*d,tyy=ty+camDir.y*d-0.8*ku,tz=F.z+camDir.z*d;
   // indoors, when a wall gets in the way the camera jumps in at once, so it never glides through a wall corner
   const camTun=!player.inside&&mtnInTunnel(F.x,F.z)&&F.y<terH(F.x,F.z)-4;  // down in a railway tunnel (js/mountains.js): under its roof
@@ -62,4 +79,4 @@ function updateCamera(dt,F,now){
   else camera.lookAt(F.x,ty,F.z);
   const fov=62+(c?clamp(Math.abs(c.v)/34,0,1)*10:0);if(Math.abs(camera.fov-fov)>0.05){camera.fov=lerp(camera.fov,fov,0.1);camera.updateProjectionMatrix();}
 }
-export {camDir,_camTgt,look,updateCamera};
+export {camDir,_camTgt,look,updateCamera,camNear,FP_IN,FP_OUT,_fpNo,fpHead,fpLook,camMain};
