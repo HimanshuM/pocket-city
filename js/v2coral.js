@@ -1,17 +1,22 @@
 /* ---------- world v2: Coral Key's estates ---------- */
-import {CH,GREENS,clamp,pick,rng} from './util.js';
+import {CH,GREENS,HAIRS,PANTS,SHIRTS,SKINS,clamp,pick,rng} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
-import {leafTree} from './world.js';
+import {camera} from './renderer.js';
+import {groundY,leafTree} from './world.js';
 import {palm} from './coast.js';
 import {bakePerson} from './cruise.js';
 import {ECOL,EGRAVEL,ELAWN,ESTONE,ESTONE2,EWATER,eCourt,luxCar} from './estate.js';
 import {oBoxMake} from './collision.js';
 import {placeCar} from './cars.js';
+import {animPerson,drawCrowd,makeCrowd,makePed,standPose} from './people.js';
 import {signText} from './depots.js';
+import {dayT} from './daynight.js';
 import {BM,bmX,bmZ} from './worldmap.js';
+import {rain} from './weather.js';
 import {V2_ISLES,v2Dist,v2Hn,v2IsleAt,v2Wrap} from './v2.js';
-import {RD_EDGES,RD_FLAT,RD_HW,RD_STEP,RD_Y,rdNear} from './v2roads.js';
+import {CK_O,RD_EDGES,RD_FLAT,RD_HW,RD_STEP,RD_Y,rdNear} from './v2roads.js';
 import {twFrame} from './v2town.js';
+import {inView} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Coral Key (the second of the Sunset Islands, js/v2.js) is a gated island of private estates. The Coral Bridge comes
 // in through a gate (CK_GATE: stone pillars with lanterns, walls with the name in lights, a guard in a booth, the
 // barriers up) to Coral Drive, a ring road round the island's middle (js/v2roads.js: ck, cs, Point Road to cp).
@@ -225,4 +230,44 @@ function ckOnMap(g,ox,oz){if(BM.s<0.25)return;g.fillStyle='rgba(214,206,186,.85)
   for(const P of CK_PLOTS){g.beginPath();for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const [x,z]=ckW(P,a*P.W/2,b*P.D/2);g.lineTo(bmX(x+ox),bmZ(z+oz));}g.fill();}}
 export {CK_ISLE,CK_SET,CK_FB,CK_BANK,CK_KINDS,CK_PLASTER,CK_TERRA,CK_SLATE,CK_TIMBER,ckW,ckL,CK_GATE,CK_PLOTS,CK_CELL,
   CK_GRID,CK_TILES,CK_BB,ckLevel,ckClear,ckKit,ckWall,ckPicket,ckPool,ckFountain,ckMansion,ckMedi,ckModern,ckCottage,
-  ckGrand,eCourtAt,ckVilla,ckCottagePlot,ckPlot,ckGateDraw,ckLamps,ckDraw,ckOnMap,ckOnDrive};
+  ckGrand,eCourtAt,ckVilla,ckCottagePlot,ckPlot,ckGateDraw,ckLamps,ckDraw,ckOnMap,ckOnDrive,CKF_MAX,CKF_SEE,CKF,
+  ckfMake,ckfVerge,updateCoralFolk,ckFolkPush};
+
+/* residents: walkers and joggers on the verges of Coral Drive (turning back before a junction, so they never cross
+   the road), and people strolling up and down inside their front walls; more by day, few at night or in the rain;
+   they come and go only out of view. Their own instanced crowd (8 draw calls), only while the camera's on or near
+   the island; you can't walk through them (ckFolkPush) */
+const CKF_MAX=40,CKF_SEE=230,CKF={on:false,crowd:null,ppl:null,t:0};
+function ckfMake(){const r=rng(5521),roads=RD_EDGES.filter(e=>e.name==='Coral Drive'||e.name==='Point Road'),tot=roads.reduce((a,e)=>a+e.len,0),L=[];
+  const man=()=>makePed(pick(SHIRTS,r),pick(PANTS,r),pick(SKINS,r),pick(HAIRS,r));
+  for(let i=0;i<32;i++){let q=r()*tot,E=roads[0];for(const e of roads){if(q<e.len){E=e;break;}q-=e.len;}const jog=r()<0.3,m=man();if(jog)m.jog=true;
+    L.push({kind:'verge',E,s:clamp(q,E.t0+8,E.t1-8),dir:r()<0.5?1:-1,side:r()<0.5?-1:1,v:jog?2.6+r()*0.5:1.05+r()*0.35,jog,th:r(),man:m,pause:0});}
+  for(const P of CK_PLOTS){if(r()>0.4)continue;const g0=P.gate[0]-P.gate[1]/2-1.2,g1=P.gate[0]+P.gate[1]/2+1.2,a=-P.W/2+2.2,b=P.W/2-2.2;
+    const [u0,u1]=g0-a>b-g1?[a,g0]:[g1,b];if(u1-u0<6)continue;  // (the longer stretch of lawn beside the drive)
+    L.push({kind:'garden',P,u0,u1,u:u0+r()*(u1-u0),dir:r()<0.5?1:-1,v:0.8+r()*0.3,th:r()*0.8,man:man(),pause:0});}
+  return L;}
+// where a verge walker is: s along its road, on its side's verge
+function ckfVerge(p){const E=p.E,t=clamp(p.s/RD_STEP,0,E.pts.length-1.001),i=Math.floor(t),f=t-i,a=E.pts[i],b=E.pts[i+1],n=E.nrm[i],o=p.side*(RD_HW+2.4);
+  return [a[0]+(b[0]-a[0])*f+n[0]*o,a[1]+(b[1]-a[1])*f+n[1]*o];}
+function updateCoralFolk(dt){const c=camera.position,dc=Math.hypot(c.x-CK_O[0],c.z-CK_O[1]);
+  if(dc>CK_O[2]+CKF_SEE){if(CKF.on){CKF.on=false;for(const o of Object.values(CKF.crowd))o.visible=false;}return;}
+  if(!CKF.ppl)CKF.ppl=ckfMake();if(!CKF.crowd)CKF.crowd=makeCrowd(CKF_MAX);const fresh=!CKF.on;CKF.on=true;
+  const h=dayT*24,act=(h>7&&h<20?0.85:h>6&&h<22.5?0.35:0.06)*(rain>0.3?0.25:1);CKF.t-=dt;const decide=fresh||CKF.t<=0;if(decide)CKF.t=1;
+  const list=[];
+  for(const p of CKF.ppl){const m=p.man,g=m.g;
+    // where they are now
+    let x,z,hd;if(p.kind==='verge')[x,z]=ckfVerge(p);else[x,z]=ckW(p.P,p.u,p.P.D/2-1.4);
+    const far=Math.hypot(x-c.x,z-c.z)>CKF_SEE;
+    if(decide){const want=p.th<act&&!far;if(want!==!!p.vis&&(fresh||far||!inView(x,z)))p.vis=want;}
+    if(!p.vis||far||list.length>=CKF_MAX){g.visible=false;continue;}
+    let sp=0;if(p.pause>0)p.pause-=dt;
+    else if(p.kind==='verge'){sp=p.v;p.s+=p.dir*sp*dt;if(p.s<p.E.t0+6||p.s>p.E.t1-6){p.dir*=-1;p.s=clamp(p.s,p.E.t0+6,p.E.t1-6);}else if(!p.jog&&Math.random()<dt/40)p.pause=2+Math.random()*4;
+      const [nx,nz]=ckfVerge(p);hd=Math.atan2(-(nx-x),-(nz-z));x=nx;z=nz;}
+    else{sp=p.v;p.u+=p.dir*sp*dt;if(p.u<p.u0||p.u>p.u1){p.dir*=-1;p.u=clamp(p.u,p.u0,p.u1);p.pause=3+Math.random()*6;}
+      const [nx,nz]=ckW(p.P,p.u,p.P.D/2-1.4);hd=Math.atan2(-(nx-x),-(nz-z));x=nx;z=nz;}
+    if(hd!==undefined&&sp>0)p.h=hd;else if(p.h===undefined)p.h=0;
+    const y=groundY(x,z);standPose(m);g.position.set(x,y,z);g.rotation.set(0,p.h,0);animPerson(m,sp,dt);g.position.y=y+m.bob;g.visible=true;list.push(p);}
+  drawCrowd(CKF.crowd,list);for(const o of Object.values(CKF.crowd))o.visible=o.count>0;}
+// you can't walk through them
+function ckFolkPush(t,y){if(!CKF.on||!CKF.ppl)return;for(const p of CKF.ppl){const g=p.man.g;if(!g.visible)continue;const q=g.position,dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);
+  if(Math.abs(q.y-y)>1.6)continue;if(d<0.6&&d>1e-4){t.x+=dx/d*(0.6-d);t.z+=dz/d*(0.6-d);}}}
