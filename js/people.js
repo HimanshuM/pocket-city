@@ -68,7 +68,7 @@ function animPerson(m,speed,dt){const run=Math.max(clamp((speed-3)/3,0,1),m.jog&
   m.armL.rotation.x=-s*0.9;m.armR.rotation.x=s*0.9;m.armL.low.rotation.x=m.armR.low.rotation.x=0.12+a*0.35+run*0.9;}
 // still poses for anyone made by makePerson or makePed: sitting (thighs on the seat, shins down, hands in the lap),
 // standing, and leaning on something in front (a rail, a counter)
-function setPose(m,leg,knee,arm,elbow){m.bob=0;for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;}}
+function setPose(m,leg,knee,arm,elbow){m.bob=0;for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;L.rotation.z=0;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;A.rotation.z=0;}}
 const sitPose=m=>setPose(m,1.5,-1.5,0.3,0.85),standPose=m=>setPose(m,0,0,0,0.1),leanPose=m=>setPose(m,0,0,0.95,0.5);
 const peds=[],MAXP=72,MAXKIDS=24,MAXPLAY=15;  // (and the children playing in the parks: js/parklife.js)  // (the children walking with a parent are drawn in the crowd too: js/pedkinds.js)
 /* the crowd is drawn with instancing: every pedestrian's torso, head, hair, thighs, shins, upper arms, forearms and

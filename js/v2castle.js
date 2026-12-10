@@ -25,7 +25,7 @@ import {close,panel} from './index.js';  // (files loaded later: index.js runs e
 // there and up above is in CA_FIND (things to use: CA_THINGS, added to js/v2things.js's list), and what you've found
 // is kept (localStorage 'pocketCity.castle').
 //   - Ground: levelled under the ruins (castleLevel, in v2H); the keep's paving is drawn, the ground's cells under it
-//     left out (castleHole), and round the passage's way out at the shore too.
+//     left out (castleHole); over the cave at the shore the ground is a rock buttress in fine cells (caveCell, caveSkinH).
 //   - Floors underground (castleFloor, in v2Ground: castleDown), the ceiling for the camera (castleCeil), indoors
 //     and no sun or sea while the camera's down there (castleUnder).
 const CA=(()=>{const C=V2_CLIFF,g=(x,z)=>[(v2Dist(x+1,z)-v2Dist(x-1,z))/2,(v2Dist(x,z+1)-v2Dist(x,z-1))/2];let [gx,gz]=g(C.x,C.z);const l=Math.hypot(gx,gz)||1;gx/=l;gz/=l;
@@ -86,7 +86,17 @@ const KEEP_PAVE=[-15,-13,15,11];
 // ground cells left out: under the keep's paving (its slab opens over the stair), over the passage's way out
 function castleHole(x0,z0){const x=x0+2.5,z=z0+2.5,dx=x-CA.x,dz=z-CA.z;if(dx*dx+dz*dz>62500)return false;const [u,v]=caL(x,z);
   if(u>KEEP_PAVE[0]+2.6&&u<KEEP_PAVE[2]-2.6&&v>KEEP_PAVE[1]+2.6&&v<KEEP_PAVE[3]-2.6)return true;
-  return u>-192&&u<-178&&v>CA_UG.vM-6&&v<CA_UG.vM+2&&v2H(x,z)>CA_UG.yb+0.4;}
+  return false;}
+// the cliff over the cave: these ground cells (caveCell) are drawn in fine cells instead (in v2Chunk, heights from
+// caveSkinH): a buttress of rock over the cave's and the mouth's roofs, falling steeply to the ground round them, with
+// the way out cut through its front (the ground as it is in front of the mouth)
+const caveCell=(x0,z0)=>{const x=x0+2.5,z=z0+2.5,dx=x-CA.x,dz=z-CA.z;if(dx*dx+dz*dz>62500)return false;const [u,v]=caL(x,z);return u>-197&&u<-173&&v>CA_UG.vM-7&&v<CA_UG.vM+9;};
+const CV_ROOF=[[-190,-8.5,-180,0,4.4],[-187,-0.5,-183,3,3.9]];  // (u0, v0, u1, v1 from vM; the roof's top over yb)
+function caveHump(u,v){const vM=CA_UG.vM;let h=-1e9;for(const [a,b,c,d,t] of CV_ROOF){const e=Math.hypot(Math.max(0,a-u,u-c),Math.max(0,b+vM-v,v-d-vM));
+    h=Math.max(h,CA_UG.yb+t+0.35*Math.sin(u*1.3+v*0.7)*Math.sin(v*1.1-u*0.5)-2.5*e);}return h;}
+// the height there and what it is: 0 the ground, 1 rock raised over it, 2 the way out in front of the mouth, 3 the roof over the mouth
+function caveSkinH(x,z,g){const [u,v]=caL(x,z),vM=CA_UG.vM,mid=Math.abs(u+185)<2;if(mid&&v>vM+3)return [g,2];const h=caveHump(u,v);
+  if(mid&&v>vM-0.5)return [Math.max(g,h),3];return h>g?[h,1]:[g,0];}
 const castleClear=(x,z)=>{const dx=x-CA.x,dz=z-CA.z;if(dx*dx+dz*dz>62500)return true;const [u,v]=caL(x,z);return Math.abs(u)>40||v<-38||v>30;};
 
 /* what's there to find (their place, height, words; CA_THINGS for js/v2things.js) */
@@ -169,7 +179,8 @@ function castleBuild(){const P=new GB(),G=new GB(),U=new GB(),UC=new GB(),r=rng(
     if(!(q.p.k==='stair'&&caIn(TRAP,a+C/2,b+C/2))){const cf=[[a,b],[a+C,b],[a+C,b+C],[a,b+C]].map(([x,y])=>cAt(x,y));
       q4(g,[[a,cf[0],b],[a+C,cf[1],b],[a+C,cf[2],b+C],[a,cf[3],b+C]],[0,-1,0],[[a,b],[a+C,b],[a+C,b+C],[a,b+C]].map(([x,y],k)=>vc(0x4e463e,x,y,cf[k])));}
     // walls toward rock
-    for(const [du,dv,n] of [[-1,0,[1,0,0]],[1,0,[-1,0,0]],[0,-1,[0,0,1]],[0,1,[0,0,-1]]]){const nb=ugAt(a+C/2+du*C,b+C/2+dv*C);if(nb)continue;
+    for(const [du,dv,n] of [[-1,0,[1,0,0]],[1,0,[-1,0,0]],[0,-1,[0,0,1]],[0,1,[0,0,-1]]]){const nb=ugAt(a+C/2+du*C,b+C/2+dv*C);if(nb||q.p.id==='mouth'&&dv>0)continue;  // (the mouth open to the shore)
+      
       const e=du?[[a+(du>0?C:0),b],[a+(du>0?C:0),b+C]]:[[a,b+(dv>0?C:0)],[a+C,b+(dv>0?C:0)]],ys=e.map(([x,y])=>{const f=fl(x,y);return f===null?q.y:f;}),yt=e.map(([x,y])=>q.p.k==='stair'&&caIn(TRAP,a+C/2,b+C/2)?CAH:cAt(x,y)+0.03);
       const w=Math.sin(a*3.1+b*1.7)>0?0x7a6e5e:0x71665a;if(yt[0]-ys[0]<0.05)continue;
       q4(g,[[e[0][0],ys[0],e[0][1]],[e[1][0],ys[1],e[1][1]],[e[1][0],yt[1],e[1][1]],[e[0][0],yt[0],e[0][1]]],n,[vc(w,e[0][0],e[0][1],ys[0]),vc(w,e[1][0],e[1][1],ys[1]),vc(w,e[1][0],e[1][1],yt[1]),vc(w,e[0][0],e[0][1],yt[0])]);
@@ -187,12 +198,11 @@ function castleBuild(){const P=new GB(),G=new GB(),U=new GB(),UC=new GB(),r=rng(
   {const q=ugAt(-181.2,CA_UG.vM-6);if(!caGot('page3'))UC.cyl(-181.2,q.y,CA_UG.vM-6,0.08,0.32,0x3f8a6a,6,0.05);if(!caGot('key'))UC.box(-188.6,CA_UG.yb+0.9,CA_UG.vM-7.4,0.25,0.04,0.08,0x8a5a3a);
     UC.box(-188.6,CA_UG.yb,CA_UG.vM-7.4,1.0,0.9,0.6,0x5a5248);}
   {const q=ugAt(-63,7.6);U.box(-63,q.y+1.2,7.06,2.2,0.6,0.02,0x9a8e7a);signText(U,'FROM FIRE TO SEA',-63,q.y+1.42,7.09,0.03,0x3a3228,'+z');}
-  // the way out at the shore: boulders round the mouth (the cliff's ground cells over it are left out)
-  for(let i=0;i<16;i++){const a=i/15*Math.PI,uu=-185+Math.cos(a)*4.2,yy=CA_UG.yb+Math.sin(a)*4.2;P.blob(uu,yy-1.2,CA_UG.vM+0.3+(r()-0.5),2.2+r(),2.4+r(),2.4+r(),shade(0x7a6e5e,0.8+r()*0.3),{seg:7,rings:4,lump:0.35});}
-  // (and over and beside the cave, where the cliff's ground is left out: it reads as rock from the shore)
-  for(let i=0;i<18;i++){const top=i<10,uu=top?-191+r()*12:(i%2?-192.6:-177.4),vv=CA_UG.vM-7.5+r()*7.5,yy=top?CA_UG.yb+3.5+r()*2.5:CA_UG.yb-0.5+r()*3;
-    P.blob(uu,yy,vv,2.6+r()*1.4,2.2+r()*1.6,2.6+r()*1.4,shade(0x7a6e5e,0.8+r()*0.3),{seg:7,rings:4,lump:0.35});}
-  for(let i=0;i<10;i++)P.blob(-185+(r()-0.5)*16,CA_UG.yb-0.6,CA_UG.vM+2+r()*6,1.2+r()*1.5,0.9+r(),1.2+r()*1.5,shade(0x7a6e5e,0.8+r()*0.3),{seg:6,rings:3,lump:0.35});
+  // the way out at the shore: rocks framing the mouth in the buttress's face, a lintel over it, boulders on the shingle; the buttress solid
+  {const vM=CA_UG.vM,yb=CA_UG.yb;P.box(-185,yb+2.85,vM+3,4.6,1.5,0.7,0x6e6252);
+    for(let i=0;i<14;i++){const a=i/13*Math.PI,s=1.9+r()*0.8;P.blob(-185+Math.cos(a)*3.5,yb+Math.sin(a)*4.2-s/2,vM+3.2+(r()-0.5)*0.4,s,s*(0.9+r()*0.2),s,shade(0x7a6e5e,0.8+r()*0.3),{seg:7,rings:4,lump:0.35});}
+    for(let i=0;i<10;i++){const uu=-185+(i%2?1:-1)*(3.5+r()*6),s=1.2+r()*1.5;P.blob(uu,yb-0.6,vM+2+r()*6,s,0.9+r(),s,shade(0x7a6e5e,0.8+r()*0.3),{seg:6,rings:3,lump:0.35});}
+    sol(-191.8,vM+0.15,-187.15,vM+3.6,yb+4.5,yb-1);sol(-182.85,vM+0.15,-178.2,vM+3.6,yb+4.5,yb-1);}
   // the group, turned like the ruins
   const grp=new THREE.Group();grp.position.set(CA.x,0,CA.z);grp.rotation.y=CA.h;
   const mP=meshOf(P,propMat,true),mG=meshOf(G,glowMat,false),mU=meshOf(U,tunMat,false),ucMat=tunMat.clone();ucMat.side=THREE.DoubleSide;const mUC=meshOf(UC,ucMat,false);
@@ -212,5 +222,5 @@ function castleOnMap(g,ox,oz){g.fillStyle='#8e8676';g.beginPath();castlePoly(-28
   if(BM.s>0.4)bmLabel(g,'Castle ruins',bmX(CA.x+ox),bmZ(CA.z+oz)-14,12,'700','rgba(20,23,31,.75)');}
 addSpace({name:'castle',floor:castleFloor,down:castleDown,ceil:castleCeil,indoor:castleUnder,under:castleUnder});  // (the tower's floors and what's under the keep)
 export {CA,caW,caL,caHead,footV,CA_UG,SEA_LO,TRAP,ugAt,ugCeil,CA_KEY,CA_GOT,towerFloor,castleFloor,castleDown,
-  castleUnder,castleCeil,castleLevel,KEEP_PAVE,castleHole,castleClear,PAGES,CA_FIND,readPage,CA_THINGS,castleBuild,
+  castleUnder,castleCeil,castleLevel,KEEP_PAVE,castleHole,caveCell,CV_ROOF,caveHump,caveSkinH,castleClear,PAGES,CA_FIND,readPage,CA_THINGS,castleBuild,
   updateCastle,castlePoly,castleOnMini,castleOnMap,CAH,caIn,caGot,caGain,CA_TW};
