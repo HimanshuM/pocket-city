@@ -88,6 +88,7 @@ export * from './v2castle.js';
 export * from './v2sea.js';
 export * from './v2things.js';
 export * from './v2service.js';
+export * from './v2doors.js';
 export * from './v2boats.js';
 export * from './v2beach.js';
 export * from './v2light.js';
