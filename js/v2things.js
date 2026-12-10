@@ -11,11 +11,12 @@ import {showBigMap} from './worldmap.js';
 import {rain,storm,weatherNow} from './weather.js';
 import {fadeEl,fading,setFading} from './interiors.js';
 import {TK_AT,setTK_AT,showTickets} from './flights.js';
-import {toast} from './save.js';
+import {sleep,toast} from './save.js';
 import {v2Dist,v2H} from './v2.js';
 import {RD_HW,RD_NODES,rdSurf} from './v2roads.js';
 import {TUN} from './v2tunnel.js';
 import {PV_W,TW_BLD,TW_ZEB,edgeAt,twFrame,twPave} from './v2town.js';
+import {CK_HOME} from './v2coral.js';
 import {SHOP_DEF,WALLET,money,shopBuy,shopPlan,shopTitle,shopW,showShop} from './v2shops.js';
 import {TF} from './v2folk.js';
 import {HOTEL,htW,yf} from './v2hotel.js';
@@ -114,6 +115,8 @@ const THINGS=(()=>{const T=[];
     T.push({kind:'sign',id:'reef',x,z,y:gy(x,z),r:2.2,h:HOTEL.h,name:'read the sign',use:()=>readSign('reef'),draw:drawSign,title:'SUNSET REEF'});}
   T.push(...CA_THINGS);  // (and what there is to find at the castle's ruins: js/v2castle.js)
   for(const t of T)t.tile=Math.floor(t.x/80)+','+Math.floor(t.z/80);
+  // your bed on Coral Key: sleep and save (js/v2coral.js, js/save.js)
+  if(CK_HOME)T.push({kind:'bed',x:CK_HOME.bed[0],z:CK_HOME.bed[1],y:CK_HOME.bed[2],r:1.8,h:0,name:'sleep and save the game',use:()=>sleep('coral')});
   return T;})();
 // built in a thing's own frame (front +z): a newspaper box; a board on two posts with its name in lights
 function drawPaperBox(t,k){const P=k.P,G=k.G,y=t.y;

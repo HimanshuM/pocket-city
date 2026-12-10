@@ -20,7 +20,7 @@ import {TER_HT,TER_W,terMapImage} from './terrain.js';
 import {MPR} from './mountains.js';
 import {player} from './player.js';
 import {keys,started} from './input.js';
-import {ferryOnMap,focus,v2OnMap} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ferryOnMap,focus,homeSpot,v2OnMap} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A full-screen map of the whole world, drawn from the world plan (not from the loaded blocks), so it shows places
 // you haven't been to yet: the islands and the sea, cities and towns, the roads (every street when you zoom in),
 // highways, railways and stations, airports, landmarks and where you are. North is up. Drag to move, scroll (or
@@ -113,7 +113,7 @@ function bmLabel(g,t,x,y,size,weight,col,align='center'){const d=BM.dpr;g.font=`
 // you (an arrow pointing the way you face, or your car's way), home, and your car if it's somewhere else
 function drawBigMarkers(g){
   const d=BM.dpr,F=focus(),pin=(x,z,col,r)=>{g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2*d;g.beginPath();g.arc(bmX(x),bmZ(z),r*d,0,7);g.fill();g.stroke();};
-  pin(HOME.door[0],HOME.door[1],'#3f6fd9',5);
+  {const hd=player.home==='coral'&&homeSpot()?homeSpot():HOME.door;pin(hd[0],hd[1],'#3f6fd9',5);}  // (home: your flat, or your house on Coral Key)
   taxiMapMarkers(g);  // (the city's edge and the destination while you pick a taxi ride; your called cab: js/taxi.js)
   const mc=player.myCar;if(mc&&mc!==player.car&&mc.obj.parent)pin(mc.obj.position.x,mc.obj.position.z,'#19b3a6',4.5);
   const h=player.car?player.car.h:player.h,px=bmX(F.x),pz=bmZ(F.z),t=performance.now()/1000;

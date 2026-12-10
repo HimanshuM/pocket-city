@@ -58,7 +58,7 @@ import {sitStep} from './seats.js';
 import {tickFps} from './settings.js';
 import {V2_ISLES,V2_START} from './v2.js';
 import {TUN} from './v2tunnel.js';
-import {updateCoralFolk} from './v2coral.js';
+import {CK_HOME,updateCoralFolk} from './v2coral.js';
 import {updateCayLights} from './v2lights.js';
 import {updateUpstairs} from './v2upstairs.js';
 import {updateCayTraffic} from './v2traffic.js';
@@ -117,15 +117,18 @@ const BOOT=[
   ['Planning the coach routes',1,setupIntercity],
   ['Planning the metro',0.3,setupMetro],
   // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
-  ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){setDayT(saved.t);player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
+  ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){setDayT(saved.t);if(saved.home==='coral'&&CK_HOME){player.home='coral';return;}player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
     $('introNote').textContent="Welcome back! You're outside your home, and your car is waiting in your yellow parking bay.";}}],
   // for now the game starts on Sunset Cay, by the car hire lot at the ferry jetty (V2_START in js/v2.js), with your car there
-  ['Sailing to Sunset Cay',0.1,()=>{if(!V2_START.on)return;player.x=V2_START.x;player.z=V2_START.z;player.h=V2_START.h;player.y=groundY(player.x,player.z)+0.01;
+  ['Sailing to Sunset Cay',0.1,()=>{
+    if(player.home==='coral'){player.x=CK_HOME.door[0];player.z=CK_HOME.door[1];player.h=CK_HOME.h;player.y=groundY(player.x,player.z)+0.01;  // (saved at your house on Coral Key: js/v2coral.js)
+      $('introNote').textContent="Welcome back! You're outside your house on Coral Key, and your car is on the drive.";return;}
+    if(!V2_START.on)return;player.x=V2_START.x;player.z=V2_START.z;player.h=V2_START.h;player.y=groundY(player.x,player.z)+0.01;
     $('introNote').textContent="You're on Sunset Cay, by the car hire lot at the ferry jetty. Your car is in the bay in front of you"+(saved?" (your home is back in Pocket City: take the ferry).":".");}],
   ...Array.from({length:R+1},(_,rr)=>['Building the streets around you',0.2+rr*0.2,()=>bootRing(rr)]),
   ['Filling the streets with cars and people',0.5,()=>{
     {const sc=saved&&saved.car,c=sc?makeCar(sc.col,sc.type):makeCar(0x19b3a6);
-      if(V2_START.on){placeCar(c,...V2_START.car);player.myCar=c;}else if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,75,62,Math.PI);c.src='free';freeCars.push(c);}
+      if(player.home==='coral'){placeCar(c,...CK_HOME.car);player.myCar=c;}else if(V2_START.on){placeCar(c,...V2_START.car);player.myCar=c;}else if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,75,62,Math.PI);c.src='free';freeCars.push(c);}
     for(let i=0;i<OPT.traffic;i++)spawnTraffic(null,focus(),true);
     for(let i=0;i<OPT.crowd;i++)addPed();
     initBuses();
