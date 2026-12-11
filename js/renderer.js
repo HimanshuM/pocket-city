@@ -315,4 +315,4 @@ export {renderer,canvas,scene,camera,hemi,sun,SUN_NEAR,sunNear,skyMat,sky,starMa
   brightMat,gaussMat,copyMat,shaftRT,shaftMask,shaftMat,blurMat,blurScene,blurCam,_bs,_cv,fsQuad,fsPass,bloomAmt,
   bloomThr,renderBloom,_sd,_cd,renderShafts,REFL_LAYER,REFL_FAR,REFL,reflSetup,_rp,REFL_BAND,REFL_OPEN,REFL_GLSL,
   reflBox,reflUpdate,MIR_LAYER,MIR_NEAR,MIR_FAR,MIR,_mirS,_mirC,mirWall,mirCar,mirDraw,mirUpdate,renderFrame,
-  setBloomAmt,setBloomThr,REFL_PASS};
+  setBloomAmt,setBloomThr,REFL_PASS,LC_GLSL};

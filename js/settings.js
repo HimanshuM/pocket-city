@@ -5,6 +5,7 @@ import {FAC_U,facadeMat,groundMat,propMat} from './textures.js';
 import {disposeCar,traffic} from './cars.js';
 import {addPed,crowdMat,peds} from './people.js';
 import {BUSES} from './bus.js';
+import {CAM_MODES,camMode,setCam} from './camera.js';
 import {keys,playing} from './input.js';
 import {SD_U} from './surface.js';
 import {grassMat} from './grass.js';
@@ -29,6 +30,7 @@ const SET_ROWS=[
   ['plants','Plants','Leaves on the trees and bushes; tufts of grass and wild flowers near you on open ground.',[[0,'Plain'],[1,'Some'],[2,'Lush']]],
   ['film','Film look','Colours like a camera: soft highlights, richer colour. Costs one extra step a frame.',[[false,'Off'],[true,'On']]],
   ['skyline','Distant skyline','The far-off city beyond the streets around you.',[[false,'Off'],[true,'On']]],
+  ['cam','Camera','How closely the camera follows you, on foot and in a car. V switches too.',[[0,'Close'],[1,'Medium'],[2,'Far']]],
   ['fps','Show FPS','Frames per second, top left. About 30 or more feels smooth.',[[false,'Off'],[true,'On']]]];
 const PRESET_NAMES={low:'Low',medium:'Medium',high:'High',custom:'Custom'};
 
@@ -53,10 +55,13 @@ function applyWorld(){
   while(traffic.length-BUSES.length-CAYT.length>OPT.traffic){const i=traffic.findLastIndex(c=>!c.bus&&!c.cay);disposeCar(traffic[i]);traffic.splice(i,1);}  // (buses stay)
   while(peds.length>OPT.crowd)peds.pop();while(peds.length<OPT.crowd)addPed();
 }
-function setOpt(key,val){OPT[key]=val;OPT.preset=matchPreset();applyRender();applyWorld();saveSettings();drawSettings();}
+function setOpt(key,val){if(key==='cam')setCam(val);else OPT[key]=val;OPT.preset=matchPreset();applyRender();applyWorld();saveSettings();drawSettings();}
 function setPreset(name){Object.assign(OPT,PRESETS[name]);OPT.preset=name;applyRender();applyWorld();saveSettings();drawSettings();}
 // G: Low -> Medium -> High -> Low
 function cyclePreset(){const order=['low','medium','high'],i=order.indexOf(OPT.preset);setPreset(order[(i+1)%3]);toast('Graphics: '+PRESET_NAMES[OPT.preset]+' (O for settings)');}
+
+// V (on foot or in a car): Close -> Medium -> Far -> Close
+function cycleCam(){setCam(((OPT.cam|0)+1)%CAM_MODES.length);saveSettings();if(!$('settings').classList.contains('hidden'))drawSettings();toast('Camera: '+camMode().name+' (V to change)');}
 
 // the screen: a row of preset buttons, then one row per setting with a button for each choice
 function drawSettings(){
@@ -87,4 +92,4 @@ function tickFps(rawDt){
 }
 applyRender();
 export {SET_ROWS,PRESET_NAMES,matchPreset,saveSettings,_shadowSize,applyRender,applyWorld,setOpt,setPreset,cyclePreset,
-  drawSettings,showSettings,_fpsN,_fpsT,fpsNow,_slowT,_slowTold,tickFps};
+  cycleCam,drawSettings,showSettings,_fpsN,_fpsT,fpsNow,_slowT,_slowTold,tickFps};

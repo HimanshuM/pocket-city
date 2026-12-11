@@ -10,8 +10,8 @@ import {hailTaxi,taxiKey} from './taxi.js';
 import {interSkip,onCoach} from './intercity.js';
 import {interact,player} from './player.js';
 import {look} from './camera.js';
-import {BM,TK_AT,ctMenu,cyclePreset,cycleWeather,initAudio,muted,setMuted,showBigMap,showPhone,showSettings,ticketKey,
-  togglePlaneView} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {BM,TK_AT,ctMenu,cycleCam,cyclePreset,cycleWeather,initAudio,muted,setMuted,showBigMap,showPhone,showSettings,
+  ticketKey,togglePlaneView} from './index.js';  // (files loaded later: index.js runs every module in order)
 const keys={};let started=false,dragging=false,hold=false;
 const playing=()=>started&&$('intro').classList.contains('hidden')&&$('settings').classList.contains('hidden')&&!BM.open&&!TK_AT;  // (not with the big map or the flight tickets open)
 const PREVENT=new Set(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
@@ -21,7 +21,7 @@ addEventListener('keydown',e=>{if(PREVENT.has(e.code))e.preventDefault();keys[e.
   if(e.code==='KeyC')hailTaxi();
   if(player.car&&playing()&&!e.repeat&&(e.code==='KeyZ'||e.code==='KeyX'||e.code==='KeyB'))setIndicator(player.car,e.code==='KeyZ'?-1:e.code==='KeyX'?1:2);  // indicators (js/carparts.js)
   if(e.code==='KeyF')interSkip();  // (on an intercity coach: skip to the next stop, js/intercity.js)
-  if(e.code==='KeyE')interact();if(e.code==='KeyG'&&playing())cyclePreset();if(e.code==='KeyO'&&started)showSettings($('settings').classList.contains('hidden'));if(e.code==='KeyH'&&started)showIntro(!playing());if(e.code==='KeyM')setMuted(!muted);if(e.code==='KeyN'&&started&&$('intro').classList.contains('hidden')){if(!ctMenu())showBigMap(!BM.open);}if(e.code==='Escape'&&BM.open)showBigMap(false);if(e.code==='KeyV'&&playing()){if(player.train)toggleTrainView();else if(player.ship)toggleShipView();else if(player.plane)togglePlaneView();else if(player.bus)toggleBusView();else if(player.wheel)toggleWheelView();}if(e.code==='KeyR'&&playing())cycleWeather();if(e.code==='KeyP'&&playing())showPhone();initAudio();});
+  if(e.code==='KeyE')interact();if(e.code==='KeyG'&&playing())cyclePreset();if(e.code==='KeyO'&&started)showSettings($('settings').classList.contains('hidden'));if(e.code==='KeyH'&&started)showIntro(!playing());if(e.code==='KeyM')setMuted(!muted);if(e.code==='KeyN'&&started&&$('intro').classList.contains('hidden')){if(!ctMenu())showBigMap(!BM.open);}if(e.code==='Escape'&&BM.open)showBigMap(false);if(e.code==='KeyV'&&playing()){if(player.train)toggleTrainView();else if(player.ship)toggleShipView();else if(player.plane)togglePlaneView();else if(player.bus)toggleBusView();else if(player.wheel)toggleWheelView();else if(!player.boat&&!player.heli)cycleCam();}if(e.code==='KeyR'&&playing())cycleWeather();if(e.code==='KeyP'&&playing())showPhone();initAudio();});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;hold=false;});
 canvas.addEventListener('mousedown',()=>{dragging=true;if(playing()&&!coarse&&document.pointerLockElement!==canvas){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(err){}}});
