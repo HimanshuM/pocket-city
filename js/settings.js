@@ -1,7 +1,7 @@
 /* ---------- settings: tune the detail so the game runs smoothly ---------- */
 import {$,OPT,PRESETS,SETTINGS_KEY,setR} from './util.js';
 import {renderer,sun,sunNear} from './renderer.js';
-import {facadeMat,groundMat,propMat} from './textures.js';
+import {FAC_U,facadeMat,groundMat,propMat} from './textures.js';
 import {disposeCar,traffic} from './cars.js';
 import {addPed,crowdMat,peds} from './people.js';
 import {BUSES} from './bus.js';
@@ -24,7 +24,7 @@ const SET_ROWS=[
   ['traffic','Traffic','How many cars drive around.',[[14,'Light'],[22,'Normal'],[30,'Busy']]],
   ['crowd','Pedestrians','How many people walk around.',[[30,'Few'],[48,'Some'],[72,'Many']]],
   ['refl','Reflections','Cars mirror the street, the buildings and the sky around them.',[[0,'Off'],[1,'Low'],[2,'High']]],
-  ['detail','Surface detail','Grain, cracks and paving joints on roads and pavements; patchy grass, grainy sand.',[[false,'Off'],[true,'On']]],
+  ['detail','Surface detail','Grain and cracks on roads, paving joints, patchy grass; windows with depth and rooms behind them.',[[false,'Off'],[true,'On']]],
   ['film','Film look','Colours like a camera: soft highlights, richer colour. Costs one extra step a frame.',[[false,'Off'],[true,'On']]],
   ['skyline','Distant skyline','The far-off city beyond the streets around you.',[[false,'Off'],[true,'On']]],
   ['fps','Show FPS','Frames per second, top left. About 30 or more feels smooth.',[[false,'Off'],[true,'On']]]];
@@ -42,7 +42,7 @@ function applyRender(){
   if(on&&size!==_shadowSize){sun.shadow.mapSize.set(size,size);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}_shadowSize=size;}
   sunNear.castShadow=on&&OPT.shadows>1;
   if(renderer.shadowMap.enabled!==on){renderer.shadowMap.enabled=on;sun.castShadow=on;[facadeMat,propMat,groundMat,crowdMat].forEach(m=>m.needsUpdate=true);}
-  SD_U.sdOn.value=OPT.detail?1:0;
+  SD_U.sdOn.value=FAC_U.fwOn.value=OPT.detail?1:0;
   $('fps').style.display=OPT.fps?'':'none';
 }
 // the world: draw distance (the streaming fills in or drops blocks by itself), how many cars and people

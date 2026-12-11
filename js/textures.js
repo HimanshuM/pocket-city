@@ -1,41 +1,103 @@
 /* ---------- textures ---------- */
 import * as THREE from 'three';
-import {CH,rng} from './util.js';
+import {CH,OPT,rng} from './util.js';
 import {MIR,REFL,REFL_GLSL,REFL_LAYER,renderer,scene,skyMat} from './renderer.js';
 import {CAB,CABIN_AMB,CABIN_U,CAB_MAX,CAR_ATLAS,CAR_TINT} from './index.js';  // (files loaded later: index.js runs every module in order)
 function canvasTex(c){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;}
-/* Facade atlas: one 1024x512 image holding 8 window styles in a 4x2 grid, so every building in a block can
-   pick its own style and the block still draws with one material. Each tile is 4 x 4 window bays (64 px each);
-   one bay is 4 m wide and one floor (3.5 m) tall. A second image of the same layout holds the lit windows for night,
-   and in its alpha which parts are window glass (lit or not: lit() marks every pane), for facadeMat's reflections. */
+/* Facade atlas: one image holding 8 wall styles in a 4x2 grid, so every building in a block can pick its own style
+   and the block still draws with one material. Each tile is 4 x 4 window bays; one bay is 4 m wide and one floor
+   (3.5 m) tall. Painters work in units of 64 to a bay (FAC_Q pixels a unit: 2048 x 1024 in all, 3 cm a pixel). A
+   second image of the same layout holds, in its alpha, which parts are window glass (FAC_WIN: each style's openings
+   in a bay), for facadeMat's windows and reflections. Up close the windows aren't the painted ones: facadeMat's
+   shader draws each opening itself (FAC_GLSL, below), so what's painted in an opening is only how it looks from afar
+   (dark glass, a frame): keep the two alike. */
 const FACADES=['classic','glass','brick','ribbon','deco','house','ashlar','stone'];  // (ashlar and stone: castle walls, plain and with arrow slits)
+const FAC_Q=2;
+// each style's window openings in a bay [x0, y0, x1, y1] (units, y down from the top of the floor), and how its
+// windows are made [how far back the glass sits (m), bars up and down, bars across, kind: 0 a home's (light frames,
+// curtains), 1 an office's (dark frames, blinds, cool light), 2 an arrow slit (a deep dark hole)]
+const FAC_WIN={classic:[[12,12,52,50]],glass:[[4,6,60,52]],brick:[[18,14,46,50]],ribbon:[[0,16,64,44]],deco:[[14,6,28,56],[36,6,50,56]],house:[[20,16,44,44]],ashlar:[],stone:[[28,14,36,44]]};
+const FAC_SET={classic:[0.16,1,1,0],glass:[0.07,1,0,1],brick:[0.2,1,1,0],ribbon:[0.08,0,0,1],deco:[0.18,0,2,0],house:[0.09,1,1,0],stone:[0.5,0,0,2]};
 function makeFacade(){
-  const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
-  const c=mk(1024,512),e=mk(1024,512),g=c.getContext('2d'),ge=e.getContext('2d'),r=rng(99);
-  ge.clearRect(0,0,1024,512);  // (alpha 0: wall)
-  const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h);};
-  const lit=(x,y,w,h,p)=>{ge.fillStyle='#000';ge.fillRect(x,y,w,h);if(r()<p){ge.fillStyle=r()<0.75?'#ffcf73':'#bfe0ff';ge.fillRect(x,y,w,h);}};  // (a pane: glass, alpha 1; lit at night with chance p)
-  const paint={  // each paints one bay at (x, y); walls stay light so the building colour tints them
-    classic(x,y){R(x,y+57,64,7,'#ddd6cc');R(x+12,y+12,40,38,'#3d4b5c');R(x+12,y+12,40,9,'#62758b');R(x+31,y+12,2,38,'#e9e4dc');lit(x+12,y+12,40,38,0.42);},
-    glass(x,y){R(x,y+50,64,14,'#a3afbb');R(x+4,y+2,56,46,'#5b7690');R(x+4,y+2,56,12,'#7f9ab3');R(x+31,y+2,2,46,'#d5dde5');lit(x+4,y+2,56,46,0.35);},
-    brick(x,y){for(let b=0;b<64;b+=6){R(x,y+b,64,1,'#d6ccc0');for(let j=((b/6)%2)*7;j<64;j+=14)R(x+j,y+b,1,6,'#d6ccc0');}
-      R(x+16,y+10,32,4,'#f4efe6');R(x+18,y+14,28,36,'#38434f');R(x+18,y+14,28,8,'#55667a');R(x+31,y+14,2,36,'#efe9e2');R(x+15,y+50,34,4,'#f6f2ea');lit(x+18,y+14,28,36,0.4);},
-    ribbon(x,y){R(x,y+14,64,32,'#9aa4ae');R(x,y+16,64,28,'#34404d');R(x,y+16,64,7,'#506275');for(let m=0;m<64;m+=16)R(x+m,y+16,2,28,'#9aa4ae');lit(x,y+16,32,28,0.45);lit(x+32,y+16,32,28,0.45);},
-    deco(x,y){R(x,y,6,64,'#faf5ea');R(x+6,y,1,64,'#d6ccba');R(x+58,y,6,64,'#faf5ea');R(x+14,y+56,36,8,'#cbbfa9');
-      for(const wx of [14,36]){R(x+wx,y+6,14,50,'#36414d');R(x+wx,y+6,14,10,'#566a7e');lit(x+wx,y+6,14,50,0.4);}},
-    house(x,y){for(let b=3;b<64;b+=5)R(x,y+b,64,1,'#e3ded4');R(x+11,y+16,6,28,'#9aa38c');R(x+47,y+16,6,28,'#9aa38c');
-      R(x+17,y+13,30,34,'#ffffff');R(x+20,y+16,24,28,'#3c4a58');R(x+20,y+16,24,8,'#5a6e82');R(x+31,y+16,2,28,'#ffffff');R(x+20,y+29,24,2,'#ffffff');lit(x+20,y+16,24,28,0.5);},
-    ashlar(x,y){for(let b=0;b<64;b+=8){R(x,y+b,64,1,'#cfc6b6');for(let j=((b/8)%2)*10;j<64;j+=20)R(x+j,y+b,1,8,'#cfc6b6');}
-      for(let n=0;n<6;n++)R(x+(r()*58|0),y+(r()*58|0),6,4,'#e4ddd0');},
-    stone(x,y){paint.ashlar(x,y);if(((x>>6)+(y>>6))%2===0){R(x+28,y+14,8,30,'#2e2a24');R(x+26,y+12,12,3,'#bdb3a1');lit(x+28,y+14,8,30,0.3);}},
+  const Q=FAC_Q,mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+  const c=mk(1024*Q,512*Q),e=mk(1024*Q,512*Q),g=c.getContext('2d'),ge=e.getContext('2d'),r=rng(99);
+  ge.clearRect(0,0,1024*Q,512*Q);  // (alpha 0: wall)
+  const px=v=>Math.round(v*Q),R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(px(x),px(y),px(x+w)-px(x),px(y+h)-px(y));};
+  const dark=(x,y,w,h,a)=>R(x,y,w,h,`rgba(40,36,30,${a})`),light=(x,y,w,h,a)=>R(x,y,w,h,`rgba(255,255,255,${a})`);
+  const grey=(v,k)=>{const n=Math.round(v*k);return `rgb(${n},${Math.round(n*0.98)},${Math.round(n*0.95)})`;};
+  // an opening as it looks from afar: a frame, dark glass, its bars; and its glass in the other image's alpha
+  const win=(x,y,name,frame,glass)=>{const S=FAC_SET[name];
+    for(const [x0,y0,x1,y1] of FAC_WIN[name]){const w=x1-x0,h=y1-y0;
+      R(x+x0,y+y0,w,h,frame);R(x+x0+1,y+y0+1,w-2,h-2,glass);
+      for(let i=1;i<=S[1];i++)R(x+x0+w*i/(S[1]+1)-0.5,y+y0,1,h,frame);
+      for(let i=1;i<=S[2];i++)R(x+x0,y+y0+h*i/(S[2]+1)-0.5,w,1,frame);
+      dark(x+x0+1,y+y0+1,w-2,2.5,0.3);  // (the head's shadow across the top of the glass)
+      ge.fillStyle='#000';ge.fillRect(px(x+x0),px(y+y0),px(x+x1)-px(x+x0),px(y+y1)-px(y+y0));}};
+  const sill=(x,y,x0,x1,yb)=>{R(x+x0-2,y+yb,x1-x0+4,2.5,'#f7f4ee');dark(x+x0-2,y+yb+2.5,x1-x0+4,1,0.28);dark(x+x0-1,y+yb+3.5,x1-x0+2,1.5,0.1);};
+  const speck=(tx,ty,n,a)=>{for(let i=0;i<n;i++){const v=r()<0.5;g.fillStyle=v?`rgba(255,255,255,${a})`:`rgba(60,54,46,${a})`;g.fillRect(px(tx)+(r()*256*Q|0),px(ty)+(r()*256*Q|0),1+(r()*2|0),1+(r()*2|0));}};
+  // the wall itself, a whole tile at once (walls stay light: the building's colour tints them)
+  const wall={
+    classic(tx,ty){R(tx,ty,256,256,'#f1ece4');speck(tx,ty,5000,0.05);},
+    glass(tx,ty){R(tx,ty,256,256,'#b3bdc7');},
+    brick(tx,ty){R(tx,ty,256,256,'#b9b0a4');  // (the mortar; then each brick, a little lighter or darker than the next)
+      for(let j=0;j<128;j++)for(let i=-1;i<64;i++){const k=r(),v=k<0.08?0.8:0.88+r()*0.12;g.fillStyle=grey(244,v);
+        const x0=Math.max(0,i*4+(j%2)*2),x1=Math.min(256,i*4+(j%2)*2+4);g.fillRect(px(tx+x0),px(ty+j*2),px(tx+x1)-px(tx+x0)-1,px(ty+j*2+2)-px(ty+j*2)-1);}},
+    ribbon(tx,ty){R(tx,ty,256,256,'#e9e6e0');speck(tx,ty,2500,0.04);},
+    deco(tx,ty){R(tx,ty,256,256,'#f1ece4');speck(tx,ty,3000,0.04);},
+    house(tx,ty){R(tx,ty,256,256,'#f4f1ea');for(let b=0;b<256;b+=4){dark(tx,ty+b+3.5,256,0.5,0.22);light(tx,ty+b,256,0.5,0.5);}},  // (boards)
+    ashlar(tx,ty){R(tx,ty,256,256,'#c9c0b0');  // (the joints; then each block)
+      for(let j=0;j<32;j++)for(let i=-1;i<16;i++){const v=0.9+r()*0.1,x0=Math.max(0,i*16+(j%2)*8),x1=Math.min(256,i*16+(j%2)*8+16);g.fillStyle=grey(240,v);
+        g.fillRect(px(tx+x0),px(ty+j*8),px(tx+x1)-px(tx+x0)-1,px(ty+j*8+8)-px(ty+j*8)-1);}
+      speck(tx,ty,4000,0.06);},
+    stone(tx,ty){wall.ashlar(tx,ty);},
+  };
+  const paint={  // each paints one bay at (x, y)
+    classic(x,y){R(x,y+57,64,7,'#ddd6cc');light(x,y+57,64,1,0.5);dark(x,y+63,64,1,0.2);  // (a band at each floor)
+      R(x+10,y+10,44,42,'#faf7f1');dark(x+10,y+9.5,44,0.5,0.15);win(x,y,'classic','#ecebe6','#2c3642');sill(x,y,12,52,50);},
+    glass(x,y){R(x,y,4,64,'#cdd5dd');R(x+60,y,4,64,'#cdd5dd');dark(x+3.5,y,0.5,64,0.25);dark(x+60,y,0.5,64,0.25);  // (the uprights)
+      R(x+4,y+52,56,12,'#98a5b2');R(x+4,y,56,6,'#98a5b2');dark(x+4,y+52,56,0.5,0.3);light(x+4,y+63.5,56,0.5,0.25);win(x,y,'glass','#3a4148','#33414e');},
+    brick(x,y){R(x+16,y+9,32,5,'#f4efe6');for(let i=0;i<32;i+=2)dark(x+16+i,y+9,0.5,5,0.14);  // (a soldier course over the window)
+      win(x,y,'brick','#ecebe6','#2c3642');sill(x,y,18,46,50);},
+    ribbon(x,y){R(x,y+14,64,2,'#9aa4ae');R(x,y+44,64,2,'#9aa4ae');dark(x,y+46,64,1,0.2);dark(x+31.75,y,0.5,14,0.12);dark(x+31.75,y+46,0.5,18,0.12);dark(x,y+63.5,64,0.5,0.12);
+      win(x,y,'ribbon','#3a4148','#303c48');for(let m=0;m<64;m+=16)R(x+m-0.5,y+16,1,28,'#3a4148');},
+    deco(x,y){R(x,y,6,64,'#faf5ea');R(x+58,y,6,64,'#faf5ea');for(const q of [1.5,3.5])dark(x+q,y,0.5,64,0.1),dark(x+58+q,y,0.5,64,0.1);dark(x+6,y,1,64,0.16);dark(x+57,y,1,64,0.1);
+      R(x+14,y+56,36,8,'#cbbfa9');for(let q=0;q<36;q+=6){dark(x+14+q,y+58,3,1,0.2);dark(x+17+q,y+60,3,1,0.2);}R(x+28,y+6,8,50,'#e4dccb');
+      win(x,y,'deco','#4a4034','#2c3642');},
+    house(x,y){for(const q of [11,47]){R(x+q,y+16,6,28,'#9aa38c');for(let b=17;b<44;b+=2)dark(x+q+0.5,y+b,5,0.5,0.22);}
+      R(x+17,y+13,30,34,'#ffffff');dark(x+17,y+47,30,0.5,0.25);win(x,y,'house','#ffffff','#2c3642');},
+    ashlar(){},
+    stone(x,y){if(((x>>6)+(y>>6))%2===0){R(x+26,y+12,12,34,'#d8d0c0');win(x,y,'stone','#2e2a24','#2e2a24');}},
   };
   FACADES.forEach((name,idx)=>{
     const tx=(idx%4)*256,ty=(1-Math.floor(idx/4))*256;  // the image is flipped when uploaded, so row 0 is the bottom half
-    R(tx,ty,256,256,name==='glass'?'#d5dde5':name==='ribbon'?'#e9e6e0':name==='house'?'#f4f1ea':name==='ashlar'||name==='stone'?'#ebe4d8':'#f1ece4');
+    wall[name](tx,ty);
     for(let i=0;i<4;i++)for(let j=0;j<4;j++)paint[name](tx+i*64,ty+j*64);
   });
   return [canvasTex(c),canvasTex(e)];
 }
+/* The windows up close (facadeMat's shader, where a bay is more than ~15 pixels wide; further off it fades to the painted
+   look above). For a point on a wall the shader knows its style, bay and floor from the wall's UVs, so its opening
+   (facWin: FAC_WIN, FAC_SET). Inside an opening it works out, along the line of sight:
+   - the reveal: the glass sits back from the wall's face, so from the side you see the opening's own side, from below
+     its head (dark), from above its sill; and the sun casts the opening's shadow onto the frame and blinds;
+   - the frame and glazing bars, drawn on the glass's plane (crisp however close you are);
+   - behind the glass, by a hash of the window: blinds part of the way down, curtains at the sides (homes), or the room:
+     a box a bay wide and 4.6 m deep whose back wall (a door, a sofa or desk, a picture), side walls, floor and ceiling
+     are found by following the line of sight in (so the room shifts as you walk past: 'interior mapping');
+   - by day rooms are dim (daylight through the window), under the glass's reflection as before;
+   - at night each window has a light or not by its own hash against fwLit (home, office: how many are lit at this hour,
+     from updateSky, so they come on one by one at dusk and go out through the night), in its own colour (warm, whiter,
+     an office's cool white) and brightness; a lit room shows its walls and its lamp, lit blinds and curtains glow.
+   No draw calls. fwOn (the Surface detail setting) 0: the painted look everywhere, with the lights still per window. */
+const FAC_U={fwLit:{value:new THREE.Vector2(0.5,0.4)},fwOn:{value:OPT.detail===false?0:1}};
+const FAC_DERIV=renderer.capabilities.isWebGL2||!!renderer.extensions.get('OES_standard_derivatives');
+const FAC_GLSL=(()=>{const f=v=>(+v).toFixed(5),rect=([x0,y0,x1,y1])=>`vec4(${f(x0/64)},${f(1-y1/64)},${f(x1/64)},${f(1-y0/64)})`;
+  let s='bool facWin(float st,vec2 bi,vec2 bf,out vec4 r,out vec4 s){\n';
+  FACADES.forEach((name,i)=>{const W=FAC_WIN[name],S=FAC_SET[name];s+=`  if(st<${i}.5){`;
+    if(!W.length)s+='return false;}\n';
+    else{if(name==='stone')s+='if(mod(bi.x+bi.y,2.0)<0.5)return false;';
+      s+=`r=${name==='ribbon'?`vec4(-9.0,${f(1-W[0][3]/64)},9.0,${f(1-W[0][1]/64)})`:W.length>1?`bf.x<0.5?${rect(W[0])}:${rect(W[1])}`:rect(W[0])};s=vec4(${S.map(f).join(',')});return true;}\n`;}});
+  return s+'  return false;}\n';})();
 function makeGround(){
   const S=1024,k=S/CH,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),r=rng(7);
   g.fillStyle='#3b3e45';g.fillRect(0,0,S,S);
@@ -57,35 +119,99 @@ facadeMat.onBeforeCompile=sh=>{
   sh.fragmentShader=sh.fragmentShader
     .replace('void main() {',`vec4 facadeTex(sampler2D s){
   vec2 u=vUv;float idx=floor(u.x/64.0);u.x-=idx*64.0;
-  vec2 a=(vec2(mod(idx,4.0),floor(idx/4.0))+fract(u))/vec2(4.0,2.0);
-  ${grad?'vec2 g=u/vec2(4.0,2.0);return textureGrad(s,a,dFdx(g),dFdy(g));':'return texture2D(s,a);'}
+  // (kept a little inside its own tile, more the further off it is: blurring across a tile's edge pulled the next
+  // style's colours in as a thin line every 16 m of wall)
+  ${grad?'vec2 dx=dFdx(u),dy=dFdy(u),ed=min(vec2(0.45),max(abs(dx),abs(dy))*0.5+vec2(1.0/'+(256*FAC_Q)+'.0));':'vec2 ed=vec2(1.0/'+(256*FAC_Q)+'.0);'}
+  vec2 a=(vec2(mod(idx,4.0),floor(idx/4.0))+clamp(fract(u),ed,1.0-ed))/vec2(4.0,2.0);
+  ${grad?'return textureGrad(s,a,dx/vec2(4.0,2.0),dy/vec2(4.0,2.0));':'return texture2D(s,a);'}
 }
 void main() {`)
     .replace('#include <map_fragment>',THREE.ShaderChunk.map_fragment.replace('texture2D( map, vUv )','facadeTex( map )'))
-    .replace('#include <emissivemap_fragment>',THREE.ShaderChunk.emissivemap_fragment.replace('texture2D( emissiveMap, vUv )','facadeTex( emissiveMap )'))
-  /* window glass (the night image's alpha) reflects: the snapshot round you within FACADE_SNAP (REFL in js/renderer.js,
-     box projected, so a pane mirrors the facade opposite), the sky's colours beyond it and with Reflections off, more
-     at a glancing angle (so a street's far facades turn to sheets of sky), a sun glint; each pane tilted and toned a
-     little its own way (a hash of its bay), so the grid doesn't look stamped; lit windows at night stay lit.
-     vNlW/vNlN come from the night-lights patch. */
+    .replace('#include <emissivemap_fragment>','vec4 emissiveColor=facadeTex(emissiveMap);totalEmissiveRadiance=vec3(0.0);')  // (its alpha: glass; the lights are worked out below)
+  /* windows (see FAC_GLSL above), then what glass reflects: the snapshot round you within FACADE_SNAP (REFL in
+     js/renderer.js, box projected, so a pane mirrors the facade opposite), the sky's colours beyond it and with
+     Reflections off, more at a glancing angle (so a street's far facades turn to sheets of sky), a sun glint; each pane
+     tilted and toned a little its own way (a hash of its bay), so the grid doesn't look stamped; lit windows at night
+     stay lit. vNlW/vNlN come from the night-lights patch. */
     .replace('#include <envmap_fragment>',`{float gm=emissiveColor.a;vec3 n=normalize(vNlN);
-  vec2 fu=vUv;float fi=floor(fu.x/64.0);fu.x-=fi*64.0;vec2 cell=floor(fu*4.0)+vec2(fi*17.0,0.0);
-  float h1=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453),h2=fract(sin(dot(cell,vec2(39.35,11.13)))*24634.63);
-  vec3 tg=normalize(cross(vec3(0.0,1.0,0.0),n)+vec3(1e-4,0.0,0.0));n=normalize(n+tg*(h1-0.5)*0.06+vec3(0.0,(h2-0.5)*0.05,0.0));
-  vec3 cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,n);float fr=pow(1.0-max(dot(n,cv),0.0),4.0);
+  vec2 fu=vUv;float fi=floor(fu.x/64.0);fu.x-=fi*64.0;vec2 bay=fu*4.0,bi=floor(bay),bf=bay-bi;
+  float ws=mod(floor(dot(n.xz,vNlW.xz)*2.0+0.137),61.0);vec2 cell=bi+vec2(fi*17.0+ws*3.0,ws);  // (ws: this wall's own number, so walls don't all share a pattern)
+  float h1=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453),h2=fract(sin(dot(cell,vec2(39.35,11.13)))*24634.63),h3=fract(sin(dot(cell,vec2(7.77,57.31)))*15731.74);
+  vec4 wr,wq;bool hasW=facWin(fi,bi,bf,wr,wq);float office=step(0.5,wq.w)*step(wq.w,1.5),slit=step(1.5,wq.w);
+  // this window's light tonight
+  float lit=step(h1,mix(fwLit.x,fwLit.y,office)*(1.0-0.5*slit))*min(emissive.r,1.0),lb=0.5+0.5*h3;
+  vec3 lc=mix(mix(vec3(1.0,0.74,0.44),vec3(1.0,0.87,0.66),step(0.45,h2)),vec3(0.84,0.93,1.0),max(office*step(0.25,h2),step(0.93,h2)));
+  lc=mix(lc,vec3(1.0,0.55,0.2),slit);
+  vec3 tg=normalize(cross(vec3(0.0,1.0,0.0),n)+vec3(1e-4,0.0,0.0)),nr=normalize(n+tg*(h1-0.5)*0.06+vec3(0.0,(h2-0.5)*0.05,0.0));
+  vec3 cv=normalize(cameraPosition-vNlW),rf=reflect(-cv,nr),S=normalize(fSunDir);float fr=pow(1.0-max(dot(nr,cv),0.0),4.0);
+  // from afar: the painted window, its glass lit or not
+  vec3 col=outgoingLight+gm*lit*lc*lb*0.85;float pane=gm,sun=1.0;
+  ${FAC_DERIV?`vec2 fwb=fwidth(bay);float sg=sign(dot(dFdx(vNlW),tg)*dFdx(vUv.x)+dot(dFdy(vNlW),tg)*dFdy(vUv.x)+1e-9);`
+    :`vec2 fwb=vec2(distance(vNlW,cameraPosition)*0.0017/max(dot(cv,n),0.15))/vec2(4.0,3.5);float sg=1.0;`}
+  float lod=fwOn<0.5||abs(n.y)>0.3?1.0:smoothstep(0.045,0.09,max(fwb.x,fwb.y));
+  if(lod<0.999){  // up close
+    float mpp=max(fwb.x*4.0,fwb.y*3.5);  // (metres a pixel)
+    vec3 nc=outgoingLight;float np=0.0;
+    float eo=hasW?min(min(bf.x-wr.x,wr.z-bf.x)*4.0,min(bf.y-wr.y,wr.w-bf.y)*3.5):-1.0,inO=clamp(eo/mpp+0.5,0.0,1.0);
+    if(inO>0.0){
+      tg*=sg;vec3 V=-cv;float vn=max(-dot(V,n),0.03);
+      vec3 Li=reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(0.03)),Ld=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(0.03));  // (the light on the wall here)
+      vec2 q=bf+vec2(dot(V,tg)*0.25,V.y/3.5)*(wq.x/vn);  // where the line of sight meets the glass's plane
+      vec3 wc=vColor.rgb*0.94,gc;float gl=0.0;
+      if(q.x<wr.x||q.x>wr.z||q.y<wr.y||q.y>wr.w){float f=q.y>wr.w?0.5:q.y<wr.y?1.05:0.78;gc=wc*(Li*f+Ld*f*0.55);}  // the reveal: head, sill, side
+      else if(slit>0.5){gc=wc*Li*0.07+lc*lit*0.6;}
+      else{
+        vec2 sz=(wr.zw-wr.xy)*vec2(4.0,3.5),pm=(q-wr.xy)*vec2(4.0,3.5);
+        if(wr.x<-1.0){sz.x=1e3;pm.x=q.x*4.0+400.0;}  // (a ribbon of glass: no ends)
+        vec2 pp=wr.x<-1.0?vec2(fract(q.x),pm.y/sz.y):pm/sz;
+        // the opening's shadow on the glass's plane
+        float sn=dot(S,n);if(sn>0.02){vec2 sq=q+vec2(dot(S,tg)*0.25,S.y/3.5)*(wq.x/sn);
+          sun=smoothstep(-0.01,0.025,min(min(sq.x-wr.x,wr.z-sq.x)*4.0,min(sq.y-wr.y,wr.w-sq.y)*3.5));}
+        // frame and bars
+        float fe=min(min(pm.x,sz.x-pm.x),min(pm.y,sz.y-pm.y))-0.055;
+        if(wr.x<-1.0)fe=min(fe,abs(fract(pm.x+0.5)-0.5)-0.03);
+        else if(wq.y>0.5){float cw=sz.x/(wq.y+1.0);fe=min(fe,abs(fract(pm.x/cw+0.5)-0.5)*cw-0.022);}
+        if(wq.z>0.5){float chh=sz.y/(wq.z+1.0);fe=min(fe,abs(fract(pm.y/chh+0.5)-0.5)*chh-0.022);}
+        float fm=(1.0-smoothstep(-mpp*0.6,mpp*0.6,fe))*clamp(0.09/mpp,0.0,1.0);
+        vec3 frameC=mix(vec3(0.9,0.89,0.86),vec3(0.2,0.21,0.23),office)*(Li+Ld*sun);
+        // behind the glass: blinds, curtains or the room
+        float hb=fract(h3*7.13+h1*3.7),bl=hb<mix(0.3,0.5,office)?0.2+0.6*fract(hb*37.0):0.0,hc=fract(h2*5.31+h3*2.9),cw2=0.12+0.14*fract(hc*23.0);
+        vec3 inC,inE;
+        if(pp.y>1.0-bl){vec3 bc=mix(vec3(0.86,0.84,0.78),vec3(0.76,0.79,0.82),office)*mix(1.0,0.86+0.14*step(0.5,fract(pm.y/0.05)),clamp(0.02/mpp,0.0,1.0));
+          inC=bc*(Li*0.85+Ld*sun*0.8);inE=bc*0.5;}
+        else if(office<0.5&&hc<0.4&&(pp.x<cw2||pp.x>1.0-cw2)){vec3 cc=mix(mix(vec3(0.85,0.8,0.68),vec3(0.62,0.28,0.24),step(0.14,hc)),mix(vec3(0.36,0.46,0.58),vec3(0.42,0.52,0.4),step(0.33,hc)),step(0.26,hc));
+          cc*=0.82+0.18*sin(pm.x*42.0);inC=cc*(Li*0.75+Ld*sun*0.65);inE=cc*0.42;}
+        else{
+          const float D=1.15;vec3 dd=vec3(dot(V,tg)*0.25,V.y/3.5,vn*0.25),ro=vec3(fract(q.x),q.y,0.0);
+          vec3 tt=vec3(dd.x>0.0?(1.0-ro.x)/dd.x:-ro.x/min(dd.x,-1e-5),dd.y>0.0?(1.0-ro.y)/dd.y:-ro.y/min(dd.y,-1e-5),D/dd.z);
+          float t=min(tt.x,min(tt.y,tt.z));vec3 hp=ro+dd*t,ra;float lamp=0.0;
+          vec3 wcol=mix(mix(vec3(0.86,0.82,0.74),vec3(0.72,0.79,0.84),step(0.6,h2)),vec3(0.84,0.74,0.66),step(0.85,h2));wcol=mix(wcol,vec3(0.8,0.82,0.84),office);
+          if(t==tt.z){ra=wcol;float dx0=0.1+0.55*h3,fx0=fract(h1*5.3)*0.62;
+            if(hp.x>dx0&&hp.x<dx0+0.22&&hp.y<0.6)ra=mix(vec3(0.42,0.3,0.2),vec3(0.55,0.56,0.58),office);  // a door
+            if(hp.x>fx0&&hp.x<fx0+0.32&&hp.y<0.25)ra=mix(vec3(0.34,0.24,0.2),vec3(0.22,0.3,0.4),step(0.5,h3));  // a sofa, a desk
+            if(abs(hp.x-fract(dx0+0.5))<0.07&&abs(hp.y-0.56)<0.075)ra=mix(vec3(0.3,0.36,0.46),vec3(0.62,0.5,0.3),step(0.5,h1));}  // a picture
+          else if(t==tt.y){if(dd.y>0.0){ra=vec3(0.93);lamp=office>0.5?step(fract(hp.z*2.6+0.2),0.22)*step(abs(fract(hp.x*2.0)-0.5),0.4):1.0-smoothstep(0.04,0.1,length(hp.xz-vec2(0.5,D*0.5)));}
+            else ra=mix(vec3(0.45,0.34,0.24),vec3(0.38,0.4,0.43),office);}
+          else ra=wcol*0.88;
+          float ld=length(hp-vec3(0.5,1.0,D*0.5));
+          inC=ra*(1.0-0.45*hp.z/D)*Li*0.6;inE=ra*(0.4+0.8/(1.0+ld*ld*3.0))+lamp*1.6;}
+        vec3 pc=inC*vec3(0.8,0.88,0.9)+inE*lc*lb*lit;
+        gc=mix(pc,frameC,fm);gl=1.0-fm;}
+      nc=mix(outgoingLight,gc,inO);np=gl*inO;}
+    col=mix(nc,col,lod);pane=mix(np,pane,lod);sun=mix(sun,1.0,lod);}
   vec3 sky=mix(fHor*0.4,mix(fHor,fTop,smoothstep(0.0,0.6,rf.y)),smoothstep(-0.12,0.04,rf.y));
   float rw=reflAmt*(1.0-smoothstep(${(FACADE_SNAP*0.5).toFixed(1)},${FACADE_SNAP.toFixed(1)},distance(vNlW,reflPos)));
   vec3 env=mix(sky,reflAt(vNlW,rf,0.6),rw*0.75)*(0.9+0.2*h2);  // (a little sky sheen stays: shaded streets reflect very dark)
-  float lit=clamp(dot(totalEmissiveRadiance,vec3(1.5)),0.0,1.0);
-  float k=(0.16+0.6*fr)*gm*(1.0-0.9*lit);
-  outgoingLight=mix(outgoingLight,env,k)+fGlow*pow(max(dot(rf,normalize(fSunDir)),0.0),300.0)*1.6*gm*(1.0-lit);
+  float k=(0.16+0.6*fr)*pane*(1.0-0.88*lit);
+  outgoingLight=mix(col,env,k)+fGlow*pow(max(dot(rf,S),0.0),300.0)*1.6*pane*(1.0-lit)*sun;
   // (you, mirrored in glass on the wall you're next to: MIR in js/renderer.js)
-  float mo=mirOn*gm*(1.0-lit)*(1.0-step(0.4,abs(dot(mirN.xy,vNlW.xz)-mirN.z)))*step(0.7,dot(normalize(vNlN).xz,mirN.xy))*(1.0-step(8.0,distance(vNlW.xz,mirC.xz)));
+  float mo=mirOn*pane*(1.0-lit)*(1.0-step(0.4,abs(dot(mirN.xy,vNlW.xz)-mirN.z)))*step(0.7,dot(normalize(vNlN).xz,mirN.xy))*(1.0-step(8.0,distance(vNlW.xz,mirC.xz)));
   vec4 mr=texture2D(mirTex,gl_FragCoord.xy/mirRes);outgoingLight=mix(outgoingLight,mr.rgb,mr.a*mo*(0.5+0.4*fr));}
 #include <envmap_fragment>`);
-  const u=skyMat.uniforms;Object.assign(sh.uniforms,{fTop:u.top,fHor:u.hor,fSunDir:u.sunDir,fGlow:u.glow},REFL.u,MIR.u);
-  sh.fragmentShader='uniform vec3 fTop,fHor,fSunDir,fGlow,mirN,mirC;uniform sampler2D mirTex;uniform float mirOn;uniform vec2 mirRes;\n'+REFL_GLSL+sh.fragmentShader;
+  const u=skyMat.uniforms;Object.assign(sh.uniforms,{fTop:u.top,fHor:u.hor,fSunDir:u.sunDir,fGlow:u.glow},REFL.u,MIR.u,FAC_U);
+  sh.fragmentShader='uniform vec3 fTop,fHor,fSunDir,fGlow,mirN,mirC;uniform sampler2D mirTex;uniform float mirOn,fwOn;uniform vec2 mirRes,fwLit;\n'+REFL_GLSL+FAC_GLSL+sh.fragmentShader;
 };
+if(!renderer.capabilities.isWebGL2&&FAC_DERIV)facadeMat.extensions=Object.assign(facadeMat.extensions||{},{derivatives:true});
 const FACADE_SNAP=140;  // (m from where the snapshot was taken: windows nearer reflect it, fading out from half this)
 const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
 /* car bodies: like propMat, plus a reflection of the sky (strongest at a glancing angle, the ground's darkness below
@@ -155,4 +281,4 @@ const groundMat=new THREE.MeshPhongMaterial({map:groundTex,specular:0x111111,shi
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(CH*20,CH*20),groundMat);
 ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; ground.layers.enable(REFL_LAYER); scene.add(ground);
 export {canvasTex,FACADES,makeFacade,makeGround,facadeTex,facadeEm,facadeMat,FACADE_SNAP,propMat,carMat,glowMat,
-  carLightMat,groundTex,groundMat,ground};
+  carLightMat,groundTex,groundMat,ground,FAC_Q,FAC_WIN,FAC_SET,FAC_U,FAC_DERIV,FAC_GLSL};

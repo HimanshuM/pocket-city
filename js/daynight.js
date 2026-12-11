@@ -1,8 +1,8 @@
 /* ---------- day and night ---------- */
 import * as THREE from 'three';
 import {DAY_LEN,lerp,smooth} from './util.js';
-import {SUN_NEAR,bloomAmt,bloomThr,camera,hemi,scene,setBloomAmt,setBloomThr,skyMat,starMat,sun,sunNear} from './renderer.js';
-import {carLightMat,facadeMat,glowMat} from './textures.js';
+import {SUN_NEAR,camera,hemi,scene,setBloomAmt,setBloomThr,skyMat,starMat,sun,sunNear} from './renderer.js';
+import {FAC_U,carLightMat,facadeMat,glowMat} from './textures.js';
 import {keys,murk,playing} from './index.js';  // (files loaded later: index.js runs every module in order)
 let dayT=10/24;  // time of day as 0..1 (0.5 = noon); start at 10:00
 const C={nTop:new THREE.Color(0x050a1f),dTop:new THREE.Color(0x4f9be8),duTop:new THREE.Color(0x6a5a9a),nHor:new THREE.Color(0x18203f),dHor:new THREE.Color(0xbfe3ff),duHor:new THREE.Color(0xff9a62),
@@ -17,6 +17,11 @@ const C_GOLD=new THREE.Color(1,0.66,0.36),C_SHADE=new THREE.Color(0.56,0.64,0.88
    eyes and cameras open up), so golden hour and dusk aren't dark. */
 const AMB_SKY=0.53,AMB_GREY=0.35,AMB_LOW=0.65,SUN_LOW=0.3,AMB_NIGHT=0.28,SUN_BOUNCE=0.7,G_ALB=new THREE.Color(0.40,0.37,0.31);
 const _skyA=new THREE.Color(),_bncA=new THREE.Color(),_gryA=new THREE.Color(),lumOf=c=>c.r*0.2126+c.g*0.7152+c.b*0.0722;
+// how many windows have a light on at each hour, homes and offices (facadeMat's shader lights each window whose own
+// number is under it: FAC_U.fwLit, js/textures.js), so they come on one by one at dusk and go out through the night
+const LIT_HOME=[[0,0.2],[1,0.1],[3,0.05],[5,0.07],[6,0.3],[7.5,0.34],[16,0.3],[18,0.5],[19.5,0.62],[22,0.55],[23.5,0.3],[24,0.2]];
+const LIT_OFFICE=[[0,0.13],[5,0.1],[6.5,0.35],[16,0.5],[18.5,0.55],[20,0.36],[22,0.2],[24,0.13]];
+const litAt=(T,h)=>{let i=1;while(i<T.length-1&&T[i][0]<h)i++;const a=T[i-1],b=T[i];return a[1]+(b[1]-a[1])*Math.min(1,Math.max(0,(h-a[0])/(b[0]-a[0])));};
 function updateSky(dt,F){
   dayT=(dayT+dt*(keys.KeyT&&playing()?40:1)/DAY_LEN)%1;
   const ang=(dayT-0.25)*Math.PI*2,el=Math.sin(ang),day=smooth(-0.1,0.35,el),dusk=1-smooth(0,0.3,Math.abs(el+0.03));
@@ -48,7 +53,7 @@ function updateSky(dt,F){
   // the light from below: the sun's (less under cloud) and the sky's, off the ground
   _bncA.copy(sun.color).multiplyScalar(isSun?sun.intensity*Math.max(el,0)*SUN_BOUNCE*(1-0.6*murk):0).add(_skyA).multiply(G_ALB);
   hemi.groundColor.copy(_bncA).multiplyScalar(1/hi);
-  facadeMat.emissiveIntensity=night*1.1;
+  facadeMat.emissiveIntensity=night*1.1;FAC_U.fwLit.value.set(litAt(LIT_HOME,dayT*24),litAt(LIT_OFFICE,dayT*24));
   glowMat.color.setRGB(lerp(0.55,1,night),lerp(0.53,0.93,night),lerp(0.47,0.7,night));
   carLightMat.color.setScalar(lerp(0.5,1,night));
   // bloom: by day only the brightest things glow (the sun, white walls in full light); at night lights bleed more
@@ -67,4 +72,4 @@ function nearShadowFollow(F,dx,dy,dz){if(!sunNear.castShadow)return;
   sunNear.target.position.set(cx,cy,cz);sunNear.position.set(cx+dx*160,cy+dy*160,cz+dz*160);}
 function setDayT(v){return dayT=v;}  // (other files can't assign an import: they call this)
 export {dayT,C,night,dayLit,goldH,C_GOLD,C_SHADE,updateSky,_nsD,nearShadowFollow,setDayT,AMB_SKY,AMB_GREY,AMB_LOW,
-  SUN_LOW,AMB_NIGHT,SUN_BOUNCE,G_ALB,_skyA,_bncA,_gryA,lumOf};
+  SUN_LOW,AMB_NIGHT,SUN_BOUNCE,G_ALB,_skyA,_bncA,_gryA,lumOf,LIT_HOME,LIT_OFFICE,litAt};

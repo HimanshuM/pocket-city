@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {OPT,rng} from './util.js';
 import {renderer} from './renderer.js';
-import {groundMat,propMat} from './textures.js';
+import {facadeMat,groundMat,propMat} from './textures.js';
 import {terMat} from './terrain.js';
 /* Roads, pavements, grass and sand were one flat colour each. Here every piece of ground gets fine detail from one small
    picture of noise (SD_TEX, made once at load, repeating, with blurred copies for far away so nothing shimmers), laid
@@ -93,7 +93,7 @@ function addSurface(mat,which){
   const key=mat.customProgramCacheKey;mat.customProgramCacheKey=()=>key.call(mat)+'+surf';
   if(!renderer.capabilities.isWebGL2&&SD_DERIV)mat.extensions=Object.assign(mat.extensions||{},{derivatives:true});
   mat.needsUpdate=true;}
-addSurface(groundMat,'all');addSurface(propMat,'prop');addSurface(terMat,'ter');
+addSurface(groundMat,'all');addSurface(propMat,'prop');addSurface(terMat,'ter');addSurface(facadeMat,'all');  // (buildings: their walls' grain and streaks, their roofs)
 // a builder's own shapes get the detail (not models copied in with GB.geo): before it's built into a mesh
 function surfMark(gb){const u=gb.uv;for(let i=1;i<u.length;i+=2)if(u[i]===0.48)u[i]=SD_UV;}
 export {SD_N,SD_UV,SD_SLAB,sdTexture,SD_U,SD_DERIV,SD_GLSL,addSurface,surfMark};
