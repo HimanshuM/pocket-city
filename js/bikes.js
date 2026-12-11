@@ -78,7 +78,7 @@ function riderPose(T){if(T._pose)return T._pose;const R=T.ride,lean=R.lean,sh=PP
   return T._pose={lean,leg:leg+lean,knee,arm:arm+lean,elbow};}
 // where a standing person's origin (the feet) goes so that their hips are on the seat, turned forward by lean
 const riderAt=(R,lean)=>[R.hy-PP.hip[1]*Math.cos(lean),R.hz+PP.hip[1]*Math.sin(lean)];
-function ppHelmet(B,c){B.blob(0,1.54,0.01,0.46,0.54,0.47,c,{seg:10,rings:5,n:2.2});B.blob(0,1.66,-0.2,0.34,0.15,0.1,0x1a1d22,{seg:8,rings:3,dark:1});}
+function ppHelmet(B,c){B.blob(0,1.535,0.012,0.3,0.35,0.34,c,{seg:10,rings:5,n:2.2});B.blob(0,1.64,-0.135,0.235,0.1,0.075,0x1a1d22,{seg:8,rings:3,dark:1});}
 // a rider baked into a traffic bike's model: clothes and skin picked from the bike's colour, a helmet
 function bikeRider(B,T,col){const P=riderPose(T),R=T.ride,G=new GB(),h=Math.imul(col+1,2654435761)>>>0;
   const top=RIDER_TOPS[h%RIDER_TOPS.length],legs=RIDER_LEGS[(h>>>5)%RIDER_LEGS.length],skin=SKINS[(h>>>9)%SKINS.length];

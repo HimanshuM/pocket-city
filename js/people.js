@@ -17,34 +17,83 @@ import {busPedStep,drawDogs,drawSticks,fallStep,focus,fwPose,fwStep,hornOn,kidLi
 /* the body, shared by you (makePerson), the crowds (makeCrowd) and the still people (bakePerson in js/cruise.js):
    rounded pieces standing on y 0, facing -z. The legs hang from the hips and the arms from the shoulders (PP: x out
    from the middle, y), so they can swing; dy/dz move the torso and head (sitting). */
-const PP={hip:[0.14,0.84],sh:[0.355,1.47],shoe:0x2b2b2e},LIMB=0.84;
-function ppTorso(B,c,dy=0,dz=0){B.blob(0,0.66+dy,dz,0.42,0.3,0.27,c,{seg:8,rings:4,n:2.4});B.blob(0,0.73+dy,dz,0.6,0.88,0.34,c,{seg:9,rings:6,n:3});}
+const PP={hip:[0.1,0.84],sh:[0.205,1.47],shoe:0x2b2b2e},LIMB=0.84;
+/* Proportions (2026-12-11): about 1.85 m tall with hair, the head a seventh of that, shoulders 0.55 m across, slim limbs
+   (the first body was 2.05 m with a head 0.42 m tall and limbs twice as thick: a toy's). The joints' heights and the
+   limbs' lengths (PP's y, TH, SH, UA, FA) are as they were, so every pose, seat and walk still fits. The pieces come
+   in two grades: the plain ones here for the crowds and still people (one colour a piece, tinted per person), and
+   finer ones with their own colours (ppFaceHi, ppClothesHi, hi in the limbs: a face, ears, a haircut, a collar, a
+   belt, cuffs, trainers, thumbs) for makePerson's few real models: you, people indoors, the waiter. */
+const ppShade=(c,k)=>(Math.min(255,((c>>16)&255)*k)<<16)|(Math.min(255,((c>>8)&255)*k)<<8)|Math.min(255,(c&255)*k);
+// a smooth shape through rounded cross-sections stacked up y: S = [[y, half width, half depth, z of its middle], ...]
+// from the bottom up, closed with a point at each end (n sides; e: how square the sections are, 2 an ellipse)
+function ppLoft(B,S,col,n=10,dy=0,dz=0,e=2.3){const V=[],I=[],m=S.length,pw=v=>Math.sign(v)*Math.pow(Math.abs(v),2/e),gr=v=>Math.sign(v)*Math.pow(Math.abs(v),e-1);
+  for(let i=0;i<m;i++){const [y,rx,rz,zc=0]=S[i],A=S[Math.max(0,i-1)],C=S[Math.min(m-1,i+1)],sl=(C[1]+C[2]-A[1]-A[2])/2/Math.max(1e-4,C[0]-A[0]);
+    for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,c=pw(Math.cos(a)),s=pw(Math.sin(a));let nx=gr(c)/rx,nz=gr(s)/rz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;const nl=Math.hypot(1,sl);
+      V.push(c*rx,y+dy,zc+dz+s*rz,nx/nl,-sl/nl,nz/nl,0.82+0.2*i/(m-1));}}
+  for(let i=0;i<m-1;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;I.push(b,b+1,a,b+1,a+1,a);}
+  const t=V.length/7;V.push(0,S[m-1][0]+dy,(S[m-1][3]||0)+dz,0,1,0,1.02,0,S[0][0]+dy,(S[0][3]||0)+dz,0,-1,0,0.8);
+  for(let j=0;j<n;j++){I.push(t,(m-1)*(n+1)+j+1,(m-1)*(n+1)+j,j,j+1,t+1);}
+  B._emit(V,I,col);}
+const PP_HIPS=[[0.7,0.07,0.06],[0.74,0.15,0.1],[0.8,0.172,0.112],[0.87,0.172,0.11],[0.9,0.165,0.105]];
+const PP_CHEST=[[0.88,0.176,0.115],[0.94,0.164,0.108],[1.02,0.153,0.101,-0.002],[1.14,0.165,0.108,-0.006],[1.27,0.188,0.12,-0.01],[1.38,0.2,0.118,-0.006],[1.45,0.212,0.105],[1.495,0.15,0.085,0.004],[1.52,0.075,0.062,0.006]];
+const PP_SKULL=[[1.568,0.035,0.04,-0.045],[1.6,0.07,0.085,-0.02],[1.64,0.086,0.105,-0.008],[1.69,0.094,0.115],[1.74,0.098,0.118,0.002],[1.79,0.09,0.11,0.006],[1.825,0.06,0.075,0.008]];
+// (pc: the hips too, in the trousers' colour: makePerson. Without it the body ends at the shirt's hem, and the hips are
+// the two rounds at the tops of the thighs, ppThigh: a crowd's torso is one colour, its shirt's)
+function ppTorso(B,c,dy=0,dz=0,pc=null,n=9){if(pc!==null)ppLoft(B,PP_HIPS,pc,n,dy,dz,2.5);ppLoft(B,PP_CHEST,c,n,dy,dz,2.5);}
 function ppHead(B,c,dy=0,dz=0){
-  B.cyl(0,1.5+dy,dz,0.075,0.14,c,6,0.07,{top:false});B.blob(0,1.58+dy,dz,0.36,0.42,0.38,c,{seg:9,rings:5,n:2.3,dark:0.85});
-  B.blob(0,1.69+dy,dz-0.2,0.06,0.09,0.06,c,{seg:5,rings:3});  // nose
-  for(const sx of [-1,1])B.blob(sx*0.075,1.74+dy,dz-0.185,0.06,0.07,0.04,0x1a1a1a,{seg:5,rings:3,dark:1});}  // eyes
-function ppHair(B,c,dy=0,dz=0){B.blob(0,1.73+dy,dz+0.015,0.39,0.32,0.41,c,{seg:9,rings:5,n:2.3});B.blob(0,1.6+dy,dz+0.1,0.35,0.34,0.2,c,{seg:6,rings:4});}
+  B.cyl(0,1.44+dy,dz+0.01,0.056,0.16,c,6,0.05,{top:false});ppLoft(B,PP_SKULL,c,8,dy,dz,2.2);
+  B.blob(0,1.652+dy,dz-0.122,0.03,0.055,0.04,c,{seg:5,rings:3});  // nose
+  for(const sx of [-1,1])B.blob(sx*0.04,1.704+dy,dz-0.108,0.034,0.028,0.02,0x1a1a1a,{seg:5,rings:3,dark:1});}  // eyes
+function ppHair(B,c,dy=0,dz=0){B.blob(0,1.7+dy,dz+0.016,0.216,0.157,0.258,c,{seg:9,rings:5,n:2.4});B.blob(0,1.585+dy,dz+0.062,0.208,0.24,0.132,c,{seg:6,rings:4,n:2.3});}
+// the finer head: a skull that narrows to a chin, ears, a nose, eyes with whites under brows, a mouth
+function ppFaceHi(B,c,dy=0,dz=0,hair=0x2b1d14){const y=dy,z=dz;
+  B.cyl(0,1.44+y,z+0.01,0.058,0.16,c,10,0.052,{top:false});ppLoft(B,PP_SKULL,c,16,dy,dz,2.2);
+  for(const sx of [-1,1]){B.blob(sx*0.098,1.655+y,z+0.012,0.022,0.06,0.04,ppShade(c,0.93),{seg:6,rings:4});
+    B.blob(sx*0.04,1.708+y,z-0.107,0.036,0.019,0.02,0xf2efe8,{seg:8,rings:4,dark:0.95});B.blob(sx*0.04,1.709+y,z-0.114,0.017,0.017,0.012,0x33241a,{seg:8,rings:4,dark:1});
+    B.blob(sx*0.041,1.733+y,z-0.111,0.048,0.011,0.02,ppShade(hair,0.8),{seg:6,rings:3,dark:1});}
+  B.blob(0,1.654+y,z-0.12,0.026,0.05,0.036,c,{seg:8,rings:5,dark:0.93});
+  B.blob(0,1.612+y,z-0.105,0.05,0.011,0.016,0x9a5a4e,{seg:8,rings:3,dark:0.9});}
+// the finer hair: a short cut, fuller on top, a fringe swept to one side
+function ppHairHi(B,c,dy=0,dz=0){const y=dy,z=dz;
+  B.blob(0,1.7+y,z+0.016,0.216,0.157,0.258,c,{seg:14,rings:7,n:2.4});B.blob(0,1.585+y,z+0.062,0.208,0.24,0.132,c,{seg:10,rings:5,n:2.3});
+  B.blob(0.02,1.765+y,z-0.085,0.18,0.058,0.09,c,{seg:9,rings:4,n:2.2});B.blob(-0.045,1.8+y,z-0.02,0.11,0.058,0.19,ppShade(c,1.12),{seg:8,rings:4});
+  for(const sx of [-1,1])B.blob(sx*0.097,1.69+y,z+0.004,0.02,0.06,0.05,c,{seg:6,rings:4});}
+// the finer clothes on the body: a jacket's collar and hem, a belt with its buckle, back pockets
+function ppClothesHi(B,shirt,pants){
+  B.blob(0,1.452,0.01,0.17,0.07,0.17,ppShade(shirt,0.86),{seg:12,rings:4,n:2.2});  // collar
+  B.blob(0,0.888,0,0.366,0.04,0.244,ppShade(shirt,0.86),{seg:14,rings:3,n:2.5});  // the jacket's hem
+  B.blob(0,0.838,0,0.36,0.05,0.238,0x2a2420,{seg:14,rings:3,n:2.5});B.box(0,0.846,-0.122,0.04,0.032,0.012,0xc9b27a);  // belt, buckle
+  for(const sx of [-1,1])B.box(sx*0.075,0.745,0.106,0.085,0.075,0.012,ppShade(pants,0.86));}  // back pockets
 // the limbs come in two parts each, so knees and elbows bend: TH the thigh, SH the shin, UA the upper arm, FA the
 // forearm. Each part hangs from its joint at (x, y, z), swung forward by a (radians); a lower part's angle is its own
 // plus the joint above's (the crowd's parts are placed joint by joint: drawCrowd)
 const TH=0.42,SH=0.38,UA=0.3,FA=0.28,ppDir=a=>[-Math.cos(a),-Math.sin(a)];
-function ppThigh(B,x,y,z,a,c){const [dy,dz]=ppDir(a);B.tube(x,y+dy*TH,z+dz*TH,x,y,z,0.1,0.12,c,7,{top:false});B.blob(x,y+dy*TH-0.1,z+dz*TH,0.2,0.2,0.2,c,{seg:6,rings:3});}
-function ppShin(B,x,y,z,a,c){const [dy,dz]=ppDir(a);B.tube(x,y+dy*SH,z+dz*SH,x,y,z,0.08,0.095,c,7,{top:false});
-  B.blob(x,y+dy*SH-0.06,z+dz*SH-0.06,0.17,0.13,0.3,PP.shoe,{seg:6,rings:3,dark:0.8});}  // (the shoe stays flat)
-function ppUpper(B,x,y,z,a,c){const [dy,dz]=ppDir(a);B.blob(x,y-0.11,z,0.21,0.2,0.21,c,{seg:6,rings:3});
-  B.tube(x,y+dy*UA,z+dz*UA,x,y,z,0.066,0.075,c,7,{top:false});B.blob(x,y+dy*UA-0.07,z+dz*UA,0.14,0.14,0.14,c,{seg:6,rings:3});}
-function ppFore(B,x,y,z,a,c){const [dy,dz]=ppDir(a);B.tube(x,y+dy*FA,z+dz*FA,x,y,z,0.058,0.066,c,7,{top:false});}
-function ppHand(B,x,y,z,a,c){const [dy,dz]=ppDir(a),d=FA+0.07;B.blob(x,y+dy*d-0.08,z+dz*d,0.13,0.16,0.13,c,{seg:5,rings:3});}
+// (the round at its top is half the hips: as deep as it's tall, so it looks the same however the leg swings)
+function ppThigh(B,x,y,z,a,c){const [dy,dz]=ppDir(a);B.blob(x,y-0.105,z,0.2,0.21,0.21,c,{seg:7,rings:4,dark:0.95});B.tube(x,y+dy*TH,z+dz*TH,x,y,z,0.068,0.095,c,8,{top:false});B.blob(x,y+dy*TH-0.07,z+dz*TH,0.14,0.14,0.14,c,{seg:7,rings:4});}
+function ppShin(B,x,y,z,a,c,hi){const [dy,dz]=ppDir(a),fy=y+dy*SH,fz=z+dz*SH;B.tube(x,fy,fz,x,y,z,0.048,0.064,c,8,{top:false});
+  if(!hi){B.blob(x,fy-0.06,fz-0.05,0.105,0.1,0.27,PP.shoe,{seg:6,rings:3,dark:0.8});return;}  // (the shoe stays flat)
+  B.tube(x,fy+0.01,fz,x,fy+0.06,fz,0.058,0.057,ppShade(c,0.86),8,{top:false});  // the trouser leg's hem
+  B.blob(x,fy-0.062,fz-0.052,0.112,0.038,0.29,0xe9e6df,{seg:10,rings:3,n:2.6});  // a trainer: its sole,
+  B.blob(x,fy-0.04,fz-0.048,0.1,0.092,0.268,0x3b4252,{seg:10,rings:5,n:2.3,dark:0.85});B.blob(x,fy-0.036,fz-0.15,0.09,0.05,0.07,0xdad6cc,{seg:7,rings:3});}  // upper and toe cap
+function ppUpper(B,x,y,z,a,c){const [dy,dz]=ppDir(a);B.blob(x,y-0.14,z,0.118,0.145,0.13,c,{seg:8,rings:6,dark:0.93});
+  B.tube(x,y+dy*UA,z+dz*UA,x,y,z,0.043,0.052,c,7,{top:false});B.blob(x,y+dy*UA-0.047,z+dz*UA,0.094,0.094,0.094,c,{seg:6,rings:3,dark:0.93});}
+function ppFore(B,x,y,z,a,c,hi){const [dy,dz]=ppDir(a);B.tube(x,y+dy*FA,z+dz*FA,x,y,z,0.033,0.043,c,7,{top:false});
+  if(hi)B.tube(x,y+dy*(FA-0.005),z+dz*(FA-0.005),x,y+dy*(FA-0.05),z+dz*(FA-0.05),0.041,0.043,ppShade(c,0.82),8,{top:false});}  // a cuff
+function ppHand(B,x,y,z,a,c,hi){const [dy,dz]=ppDir(a),d=FA+0.07,hy=y+dy*d,hz=z+dz*d;
+  if(!hi){B.blob(x,hy-0.085,hz,0.045,0.17,0.09,c,{seg:5,rings:3});return;}
+  B.blob(x,hy-0.1,hz+0.002,0.036,0.175,0.082,c,{seg:8,rings:6,n:2.5,dark:0.9});  // palm and fingers
+  B.blob(x,hy-0.058,hz-0.044,0.028,0.085,0.03,c,{seg:5,rings:4,dark:0.9});}  // thumb (forward)
 // a whole leg or arm in one go (still people): the upper part at a, the lower at a + the knee's or elbow's bend
 function ppLeg(B,x,y,z,a,knee,c){const [dy,dz]=ppDir(a);ppThigh(B,x,y,z,a,c);ppShin(B,x,y+dy*TH,z+dz*TH,a+knee,c);}
 function ppArm(B,x,y,z,a,elbow,c,skin){const [dy,dz]=ppDir(a),e=[x,y+dy*UA,z+dz*UA];ppUpper(B,x,y,z,a,c);ppFore(B,...e,a+elbow,c);if(skin!==undefined)ppHand(B,...e,a+elbow,skin);}
 function makePerson(shirt,pants,skin,hair,split){  // (split: the head and hair a mesh of their own, m.head: yours, for first person)
-  const g=new THREE.Group(),B=new GB(),H=split?new GB():B;ppTorso(B,shirt);ppHead(H,skin);ppHair(H,hair);
+  const g=new THREE.Group(),B=new GB(),H=split?new GB():B;ppTorso(B,shirt,0,0,pants);ppClothesHi(B,shirt,pants);ppFaceHi(H,skin,0,0,hair);ppHairHi(H,hair);
   const body=new THREE.Mesh(B.build(),propMat);body.castShadow=true;g.add(body);
   let head=null;if(split){head=new THREE.Mesh(H.build(),propMat);head.castShadow=true;g.add(head);}
   const part=(f,parent,x,y)=>{const L=new GB();f(L);const m=new THREE.Mesh(L.build(),propMat);m.castShadow=true;m.position.set(x,y,0);parent.add(m);return m;};
-  const leg=x=>{const t=part(L=>ppThigh(L,0,0,0,0,pants),g,x,PP.hip[1]);t.low=part(L=>ppShin(L,0,0,0,0,pants),t,0,-TH);return t;};
-  const arm=x=>{const u=part(L=>ppUpper(L,0,0,0,0,shirt),g,x,PP.sh[1]);u.low=part(L=>{ppFore(L,0,0,0,0,shirt);ppHand(L,0,0,0,0,skin);},u,0,-UA);return u;};
+  const leg=x=>{const t=part(L=>ppThigh(L,0,0,0,0,pants),g,x,PP.hip[1]);t.low=part(L=>ppShin(L,0,0,0,0,pants,true),t,0,-TH);return t;};
+  const arm=x=>{const u=part(L=>ppUpper(L,0,0,0,0,shirt),g,x,PP.sh[1]);u.low=part(L=>{ppFore(L,0,0,0,0,shirt,true);ppHand(L,0,0,0,0,skin,true);},u,0,-UA);return u;};
   const m={g,legL:leg(-PP.hip[0]),legR:leg(PP.hip[0]),armL:arm(-PP.sh[0]),armR:arm(PP.sh[0]),head,phase:0,bob:0,solid:true};  // (solid: a real model, animPerson moves it itself)
   scene.add(g);return m;}
 // walking or running: the legs swing, each knee bending as its leg swings through; the arms swing the other way
@@ -256,4 +305,5 @@ function updatePeds(dt,F){
 export {PP,LIMB,ppTorso,ppHead,ppHair,TH,SH,UA,FA,ppDir,ppThigh,ppShin,ppUpper,ppFore,ppHand,ppLeg,ppArm,makePerson,
   LEGL,TRI_K,TRI_N,animPerson,setPose,sitPose,standPose,leanPose,peds,MAXP,MAXKIDS,MAXPLAY,crowdMat,crowdPart,
   makeCrowd,CROWD,makePed,_pm,_pl,_crowdList,addPed,drawPeds,drawCrowd,pathAt,pathOut,pedWeight,SHORE_LINES,lineOk,
-  spawnPed,pPos,pOut,_pc,pedSpotFree,CORNERS,cornerIdx,startCross,crossStep,updatePeds};
+  spawnPed,pPos,pOut,_pc,pedSpotFree,CORNERS,cornerIdx,startCross,crossStep,updatePeds,ppShade,ppFaceHi,ppHairHi,
+  ppClothesHi,ppLoft,PP_HIPS,PP_CHEST,PP_SKULL};
