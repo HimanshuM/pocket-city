@@ -61,7 +61,7 @@ const SD_DERIV=renderer.capabilities.isWebGL2||!!renderer.extensions.get('OES_st
               GB's uvy; everything bright on the old cities' road plane)
      concrete chewing gum spots, the odd cracked slab
      walls    dirty streaks running down, in patches */
-const SD_PAINT=0.96,SD_ROAD=[0.74,0.86],SD_IN=0.88,SD_RAIL=[0.5,0.58];
+const SD_PAINT=0.96,SD_ROAD=[0.74,0.86],SD_IN=0.88,SD_RAIL=[0.5,0.58],SD_PAVE=[0.62,0.72];
 /* Railings (balconies: js/trim.js). A railing is one flat face; the shader leaves out the gaps between its bars. Its
    uv.y runs from SD_RAIL[0] at its foot to SD_RAIL[1] at the handrail (1 m), its uv.x along it in units of about a
    metre (a post at each whole number) plus 100 x its kind: 0 upright bars (eight a unit, on a bottom rail), 1 posts
@@ -86,8 +86,10 @@ const SD_GLSL=`uniform sampler2D sdTex;uniform float sdOn,sdFol;
 float sdH(vec2 i){return fract(sin(dot(mod(i,vec2(512.0)),vec2(12.9898,78.233)))*43758.5453);}
 vec3 surfDetail(vec3 c,float m){
   vec3 n=normalize(vNlN);bool in_=m>0.87&&m<0.89;
-  // (indoors, evenLight in js/v2shops.js has tilted the walls' normals up: a floor's or ceiling's is still straight up)
-  if(abs(n.y)<0.5||in_&&n.y<0.95){  // a wall: grain, soft stains, streaks running down it, dirtier streaks in patches (outdoors)
+  // (indoors, evenLight in js/v2shops.js has tilted the walls' normals up, the shops' linings twice over: which way
+  // a face really looks comes from the face itself there)
+  ${SD_DERIV?'if(in_)n=normalize(cross(dFdx(vNlW),dFdy(vNlW)));':''}
+  if(abs(n.y)<0.5||in_&&${SD_DERIV?'abs(n.y)<0.7':'n.y<0.95'}){  // a wall: grain, soft stains, streaks running down it, dirtier streaks in patches (outdoors)
     vec2 q=abs(n.x)>abs(n.z)?vNlW.zy:vNlW.xy;
     float g=texture2D(sdTex,q*0.31).r-0.5,b=texture2D(sdTex,q*0.091).g-0.5,s=texture2D(sdTex,vec2(q.x*0.83,q.y*0.11)).a-0.5;
     if(in_)return c*(1.0+g*0.07+b*0.06);
@@ -139,11 +141,20 @@ vec3 surfDetail(vec3 c,float m){
   if(wC>0.01&&lvl>0.5&&pnt<0.5){  // concrete: chewing gum
     vec2 gc=p/0.83,gi=floor(gc);float gh=sdH(gi+7.7);
     if(gh<0.16){float rr=0.022+gh*0.15;c*=1.0-wC*0.3*(1.0-smoothstep(rr*0.6,rr,length((gc-gi-(vec2(sdH(gi+13.0),sdH(gi+29.0))*0.7+0.15))*0.83)))*min(1.0,rr/max(px,0.001)*0.8);}}
-  // paving joints at street level (the old cities' lots and pavements are square to the world): a slab each metre
-  if(wC>0.01&&vNlW.y>0.1&&vNlW.y<0.45&&lvl>0.5&&pnt<0.5){
-    vec2 e=(0.5-abs(fract(p/${SD_SLAB.toFixed(1)})-0.5))*${SD_SLAB.toFixed(1)},w=max(vec2(0.011),fw);
+  // paving joints: a slab each metre. At street level by the world's axes (the old cities' lots and pavements are
+  // square to the world); a pavement at any angle says where each of its points is, along it and in from its kerb
+  // (SD_PAVE, sdPave below: the Sunset Islands'), and its slabs are laid in rows along it, each row half a slab on
+  vec2 sq=p,sw=fw;
+#ifdef SD_PROP
+  bool pv=m>${(SD_PAVE[0]-0.005).toFixed(3)}&&m<${(SD_PAVE[1]+0.005).toFixed(3)};
+  if(pv){sq=vec2(vSdU,(m-${SD_PAVE[0].toFixed(2)})*100.0-2.0);${SD_DERIV?'sw=fwidth(sq);':''}sq.x+=0.5*mod(floor(sq.y/${SD_SLAB.toFixed(1)}),2.0);}
+#else
+  bool pv=false;
+#endif
+  if(wC>0.01&&(pv||vNlW.y>0.1&&vNlW.y<0.45)&&lvl>0.5&&pnt<0.5){
+    vec2 e=(0.5-abs(fract(sq/${SD_SLAB.toFixed(1)})-0.5))*${SD_SLAB.toFixed(1)},w=max(vec2(0.011),sw);
     vec2 ln=(1.0-smoothstep(vec2(0.0),w,e))*min(vec2(1.0),0.011/w*1.6);
-    vec2 id=floor(p/${SD_SLAB.toFixed(1)});float h=sdH(id);
+    vec2 id=floor(sq/${SD_SLAB.toFixed(1)});float h=sdH(id);
     c*=1.0-wC*(0.3*max(ln.x,ln.y)+(h-0.5)*0.07*(1.0-smoothstep(25.0,70.0,dist))+step(sdH(id+19.0),0.07)*0.32*t2.b);}  // (and the odd cracked slab)
   return c;}
 /* Trees (the sixth step: plants; setting OPT.plants, sdFol). A tree's crown is a few lumpy blobs or cones: here each
@@ -171,13 +182,16 @@ function addSurface(mat,which,ground){
     // (this goes in straight after begin_vertex, so before the wind bends a tree: js/clouds.js)
     if(tr)sh.vertexShader='varying float vSd,vSdU;varying vec3 vSdP;\n'+sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvSdU=uv.x;vSd=uv.x<-9.5?(uv.y<0.4?-1.0:-0.5):'+(which==='prop'?'uv.y':'0.9')+';vSdP=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader=sh.fragmentShader.replace('void main() {',(tr?'varying float vSd,vSdU;varying vec3 vSdP;\n'+(which==='prop'?RAIL_GLSL:''):'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+'#define SD_LEAF 0.085\n'+SD_GLSL+'void main() {')
-      .replace('#include <color_fragment>','#include <color_fragment>\n  '+(which==='prop'?'if(vSd>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vSd<'+(SD_RAIL[1]+0.005).toFixed(3)+'){if(railGap(vSdU,vSd))discard;}else ':'')+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.7)diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);'
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {',(tr?'varying float vSd,vSdU;varying vec3 vSdP;\n'+(which==='prop'?RAIL_GLSL:''):'')+(which==='prop'?'#define SD_PROP\n':'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+'#define SD_LEAF 0.085\n'+SD_GLSL+'void main() {')
+      .replace('#include <color_fragment>','#include <color_fragment>\n  '+(which==='prop'?'if(vSd>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vSd<'+(SD_RAIL[1]+0.005).toFixed(3)+'){if(railGap(vSdU,vSd))discard;}else ':'')+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.61)diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);'
         :'if(sdOn>0.5)diffuseColor.rgb=surfDetail(diffuseColor.rgb,0.9);'));};
   const key=mat.customProgramCacheKey;mat.customProgramCacheKey=()=>key.call(mat)+'+surf';
   if(!renderer.capabilities.isWebGL2&&SD_DERIV)mat.extensions=Object.assign(mat.extensions||{},{derivatives:true});
   mat.needsUpdate=true;}
 addSurface(groundMat,'all',true);addSurface(propMat,'prop');addSurface(terMat,'ter');addSurface(facadeMat,'all');  // (buildings: their walls' grain and streaks, their roofs)
+// the face just added to the builder P (GB.quad) is paving laid along a street: c its four corners' [along, across]
+// in metres (across: in from the kerb, -2..8), which the shader lays slabs by (SD_PAVE above)
+function sdPave(P,c){const u=P.uv,n=u.length-8;for(let i=0;i<4;i++){u[n+i*2]=64+c[i][0];u[n+i*2+1]=SD_PAVE[0]+(Math.max(-1.9,Math.min(7.9,c[i][1]))+2)*0.01;}}
 // the props' shadows: a railing's has its gaps too
 {const m=propDepthMat,prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);
   sh.vertexShader='varying vec2 vRl;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRl=uv;');
@@ -187,4 +201,4 @@ addSurface(groundMat,'all',true);addSurface(propMat,'prop');addSurface(terMat,'t
 // a builder's own shapes get the detail (not models copied in with GB.geo): before it's built into a mesh
 // (a builder of insides, marked by evenLight in js/v2shops.js, gets SD_IN: plain grain, no weather or wear)
 function surfMark(gb){const u=gb.uv,v=gb.indoor?SD_IN:SD_UV;for(let i=1;i<u.length;i+=2)if(u[i]===0.48)u[i]=v;}
-export {SD_N,SD_UV,SD_SLAB,sdTexture,SD_U,SD_DERIV,SD_PAINT,SD_ROAD,SD_IN,SD_RAIL,RAIL_GLSL,SD_GLSL,addSurface,surfMark};
+export {SD_N,SD_UV,SD_SLAB,sdTexture,SD_U,SD_DERIV,SD_PAINT,SD_ROAD,SD_IN,SD_RAIL,RAIL_GLSL,SD_PAVE,sdPave,SD_GLSL,addSurface,surfMark};

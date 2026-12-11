@@ -11,7 +11,7 @@ import {makeCar,pickCarType,placeCar} from './cars.js';
 import {signText} from './depots.js';
 import {terFar,terFarMat} from './terrain.js';
 import {BM,bmX,bmZ} from './worldmap.js';
-import {SD_PAINT,SD_ROAD} from './surface.js';
+import {SD_PAINT,SD_ROAD,sdPave} from './surface.js';
 import {MINI_R,v2Dist,v2H,v2Hn,v2Hn0,v2Wrap} from './v2.js';
 import {F_CORAL,TW_C,TW_R,TW_ZEB,tunFlat,tunStrip} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The cay's roads are a network, not a grid: nodes (a roundabout, junctions, road ends) joined by curved roads
@@ -154,10 +154,11 @@ function rdDraw(k,cx,cz){
   const P=k.P,G=k.G,X=k.ox,Z=k.oz,key=wrapCX(cx)+','+wrapCZ(cz),wx=(wrapCX(cx)-cx)*CH,wz=(wrapCZ(cz)-cz)*CH;  // (wx, wz: this copy of the world)
   const v=(x,y,z)=>[x-wx-X,y,z-wz-Z];
   // (m: each corner's mark for the surface detail, js/surface.js: where across the road it is; lines are marked as paint)
-  const fq=(q,col,m)=>{let a=0;for(let i=0;i<4;i++){const p=q[i],n=q[(i+1)%4];a+=p[0]*n[2]-n[0]*p[2];}if(col===RD_LINE)P.uvy=SD_PAINT;P.quad(a>0?q.reverse():q,[0,1,0],col);P.uvy=undefined;
-    if(m){const u=P.uv,n=u.length;if(a>0)m.reverse();for(let i=0;i<4;i++)u[n-7+i*2]=m[i];}};  // (faces up: corners anticlockwise seen from above)
-  const strip=(E,i,o0,o1,y,col,m0,m1)=>{const [ax,az]=E.pts[i],[bx,bz]=E.pts[i+1],[na,ma]=E.nrm[i],[nb,mb]=E.nrm[i+1],ya=E.y[i]+y,yb=E.y[i+1]+y;
-    fq([v(ax+na*o0,ya,az+ma*o0),v(ax+na*o1,ya,az+ma*o1),v(bx+nb*o1,yb,bz+mb*o1),v(bx+nb*o0,yb,bz+mb*o0)],col,m0&&[m0,m1,m1,m0]);};
+  const fq=(q,col,m,pv)=>{let a=0;for(let i=0;i<4;i++){const p=q[i],n=q[(i+1)%4];a+=p[0]*n[2]-n[0]*p[2];}if(col===RD_LINE)P.uvy=SD_PAINT;P.quad(a>0?q.reverse():q,[0,1,0],col);P.uvy=undefined;
+    if(m){const u=P.uv,n=u.length;if(a>0)m.reverse();for(let i=0;i<4;i++)u[n-7+i*2]=m[i];}
+    if(pv){if(a>0)pv.reverse();sdPave(P,pv);}};  // (pv: paving, each corner's place along and across it)  // (faces up: corners anticlockwise seen from above)
+  const strip=(E,i,o0,o1,y,col,m0,m1,pv)=>{const [ax,az]=E.pts[i],[bx,bz]=E.pts[i+1],[na,ma]=E.nrm[i],[nb,mb]=E.nrm[i+1],ya=E.y[i]+y,yb=E.y[i+1]+y;
+    fq([v(ax+na*o0,ya,az+ma*o0),v(ax+na*o1,ya,az+ma*o1),v(bx+nb*o1,yb,bz+mb*o1),v(bx+nb*o0,yb,bz+mb*o0)],col,m0&&[m0,m1,m1,m0],pv&&[[i*RD_STEP,0.04],[i*RD_STEP,0.96],[(i+1)*RD_STEP,0.96],[(i+1)*RD_STEP,0.04]]);};
   for(const S of RD_TILES.get(key)||[]){const E=S.E;
     for(let i=S.i0;i<=S.i1;i++){const s=i*RD_STEP;if(s+RD_STEP<=E.t0||s>=E.t1)continue;
       if(E.tun&&tunStrip(E,i))continue;  // (in the tunnel its own floor is drawn: js/v2tunnel.js)
@@ -219,7 +220,7 @@ function brDeck(k,E,i,v,fq,strip){const P=k.P,G=k.G,[ax,az]=E.pts[i],[bx,bz]=E.p
   const wq=(q,n,col)=>{const e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
     if((e1[1]*e2[2]-e1[2]*e2[1])*n[0]+(e1[2]*e2[0]-e1[0]*e2[2])*n[1]+(e1[0]*e2[1]-e1[1]*e2[0])*n[2]<0)q=[q[0],q[3],q[2],q[1]];P.quad(q,n,col);};
   const at=(o,dy,b)=>b?v(bx+nb*o,yb+dy,bz+mb*o):v(ax+na*o,ya+dy,az+ma*o);
-  strip(E,i,BR_W-0.25,RD_HW,RD_Y+0.004,0x9c9a94);strip(E,i,-RD_HW,-BR_W+0.25,RD_Y+0.004,0x9c9a94);  // (the walkways)
+  strip(E,i,BR_W-0.25,RD_HW,RD_Y+0.004,0x9c9a94,0,0,true);strip(E,i,-RD_HW,-BR_W+0.25,RD_Y+0.004,0x9c9a94,0,0,true);  // (the walkways: concrete slabs, a joint across every metre)
   for(const sg of [-1,1]){const n=[na*sg,0,ma*sg],o=sg*BR_W,oi=sg*(BR_W-0.25);
     wq([at(o,-1.0,0),at(o,-1.0,1),at(o,top,1),at(o,top,0)],n,BR_CON);  // (the side, up to the parapet's top)
     wq([at(oi,RD_Y,0),at(oi,RD_Y,1),at(oi,top,1),at(oi,top,0)],[-n[0],0,-n[2]],BR_CON);  // (the parapet's inner face)

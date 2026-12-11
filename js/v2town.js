@@ -5,7 +5,7 @@ import {shopAwning} from './world.js';
 import {oBoxMake} from './collision.js';
 import {signText} from './depots.js';
 import {BM,bmX,bmZ} from './worldmap.js';
-import {SD_PAINT} from './surface.js';
+import {SD_PAINT,sdPave} from './surface.js';
 import {bldTrim} from './trim.js';
 import {MINI_R,v2Dist,v2Hn,v2Wrap} from './v2.js';
 import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_STEP,RD_Y,rdNear,v2Flatten} from './v2roads.js';
@@ -50,7 +50,7 @@ for(const E of RD_EDGES)for(const sg of [1,-1]){if(!sideOK(E,sg))continue;
     for(const N of [E.a,E.b]){const R=circR(N);if(!R)continue;const qx=p.x-N.x,qz=p.z-N.z,qn=(qx*p.nx+qz*p.nz)*sg,disc=qn*qn-(qx*qx+qz*qz)+R*R;
       if(disc>0)li=Math.max(li,Math.min(L,-qn+Math.sqrt(disc)));}
     const y=p.y+RD_Y+PV_H;
-    return {s,y,yr:p.y+RD_Y,i:[p.x+sg*p.nx*li,y,p.z+sg*p.nz*li],o:[p.x+sg*p.nx*L,y,p.z+sg*p.nz*L],n:[sg*p.nx,sg*p.nz],g:p.y,inn:twIn(p.x,p.z)};};
+    return {s,y,yr:p.y+RD_Y,i:[p.x+sg*p.nx*li,y,p.z+sg*p.nz*li,s,li-RD_HW],o:[p.x+sg*p.nx*L,y,p.z+sg*p.nz*L,s,PV_W],n:[sg*p.nx,sg*p.nz],g:p.y,inn:twIn(p.x,p.z)};};
   const S=ss.map(sec);
   for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1];if(!a.inn||!b.inn)continue;
     tri(a.i,a.o,b.o);tri(a.i,b.o,b.i);
@@ -63,7 +63,7 @@ for(const E of RD_EDGES)for(const sg of [1,-1]){if(!sideOK(E,sg))continue;
 // the arms at a node: outward direction's angle, the road and which end, their mouth point
 function arms(N){const A=[];for(const E of N.edges)for(const first of [true,false]){if((first?E.a:E.b)!==N)continue;
   const s=N.kind==='x'?Math.round((first?E.t0:E.t1)/RD_STEP)*RD_STEP:first?E.t0:E.t1,p=edgeAt(E,s);
-  A.push({E,first,p,th:Math.atan2(p.z-N.z,p.x-N.x)});}
+  A.push({E,first,p,s,th:Math.atan2(p.z-N.z,p.x-N.x)});}
   return A.sort((a,b)=>a.th-b.th);}
 // the side of arm A facing the next arm round (increasing angle), and the side of B facing the one before
 const sgNext=A=>A.first?1:-1,sgPrev=A=>A.first?-1:1;
@@ -74,14 +74,16 @@ for(const N of Object.values(RD_NODES)){if(!twIn(N.x,N.z)||N.kind==='turn')conti
       const P=(m,sg,l)=>[m.p.x+sg*m.p.nx*l,y,m.p.z+sg*m.p.nz*l],ai=P(a,sa,RD_HW),ao=P(a,sa,L),bi=P(b,sb,RD_HW),bo=P(b,sb,L);
       const mx=(ai[0]+bi[0])/2,mz=(ai[2]+bi[2])/2;let ox=mx-N.x,oz=mz-N.z;const ol=Math.hypot(ox,oz)||1;ox/=ol;oz/=ol;
       const mi=[mx,y,mz],mo=[mx+ox*PV_W,y,mz+oz*PV_W];
-      tri(mi,ai,ao);tri(mi,ao,mo);tri(mi,mo,bo);tri(mi,bo,bi);
+      // (each half is laid like the street beside it: a point's place along that street and in from its kerb; the two meet along the corner's middle)
+      const fr=(m,sg)=>q=>[q[0],q[1],q[2],m.s+(q[0]-m.p.x)*m.p.nz-(q[2]-m.p.z)*m.p.nx,sg*((q[0]-m.p.x)*m.p.nx+(q[2]-m.p.z)*m.p.nz)-RD_HW],fa=fr(a,sa),fb=fr(b,sb);
+      tri(fa(mi),fa(ai),fa(ao));tri(fa(mi),fa(ao),fa(mo));tri(fb(mi),fb(mo),fb(bo));tri(fb(mi),fb(bo),fb(bi));
       kerb([ai[0],ai[2]],[bi[0],bi[2]],y,y,N.y+RD_Y,N.y+RD_Y,[-ox,-oz]);
       for(const [p,q] of [[ao,mo],[mo,bo]]){const dx=q[0]-p[0],dz=q[2]-p[2],l=Math.hypot(dx,dz)||1;let nx=dz/l,nz=-dx/l;if(nx*ox+nz*oz<0){nx=-nx;nz=-nz;}
         kerb([p[0],p[2]],[q[0],q[2]],y,y,N.y-0.3,N.y-0.3,[nx,nz]);}}
     else{// the roundabout: an annulus from one street's mouth to the next's (out to its pavement's outer edge, if it has one)
       const R0=RB_RO,R1=RB_RO+PV_W,la=pa?L:RD_HW,lb=pb?L:RD_HW;let tb=b.th;if(tb<=a.th)tb+=Math.PI*2;
       const a0=a.th+Math.asin(la/R0),a1=a.th+Math.asin(la/R1),b0=tb-Math.asin(lb/R0),b1=tb-Math.asin(lb/R1);if(b0<=a0)continue;
-      const n=Math.max(2,Math.ceil((b0-a0)*R1/2)),pt=(r,t)=>[N.x+Math.cos(t)*r,y,N.z+Math.sin(t)*r];
+      const n=Math.max(2,Math.ceil((b0-a0)*R1/2)),pt=(r,t)=>[N.x+Math.cos(t)*r,y,N.z+Math.sin(t)*r,(t+7)*(R0+PV_W/2),r-R0];  // (and where it is round the ring and out from its kerb, for the slabs)
       for(let i=0;i<n;i++){const ti0=a0+(b0-a0)*i/n,ti1=a0+(b0-a0)*(i+1)/n,to0=a1+(b1-a1)*i/n,to1=a1+(b1-a1)*(i+1)/n;
         const p0=pt(R0,ti0),p1=pt(R0,ti1),q0=pt(R1,to0),q1=pt(R1,to1);tri(p0,q0,q1);tri(p0,q1,p1);
         const tm=(ti0+ti1)/2,tn=(to0+to1)/2;
@@ -164,7 +166,8 @@ function twFrame(gbs,x,z,h,f){const st=gbs.map(g=>g.p.length),ao=gbs.map(g=>g.ao
   gbs.forEach((g,j)=>{for(let i=st[j];i<g.p.length;i+=3){const u=g.p[i],w=g.p[i+2];g.p[i]=x+u*c+w*s;g.p[i+2]=z-u*s+w*c;const nu=g.n[i],nw=g.n[i+2];g.n[i]=nu*c+nw*s;g.n[i+2]=-nu*s+nw*c;}});}
 function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)return;
   const P=k.P,G=k.G,X=k.ox+(wrapCX(cx)-cx)*CH,Z=k.oz+(wrapCZ(cz)-cz)*CH,v=p=>[p[0]-X,p[1],p[2]-Z];
-  for(const [a,b,c] of T.tri){const A=v(a),B=v(b),C=v(c),cr=(B[0]-A[0])*(C[2]-A[2])-(B[2]-A[2])*(C[0]-A[0]);P.quad(cr>0?[A,C,B,B]:[A,B,C,C],[0,1,0],PV_COL);}
+  for(const [a,b,c] of T.tri){const A=v(a),B=v(b),C=v(c),cr=(B[0]-A[0])*(C[2]-A[2])-(B[2]-A[2])*(C[0]-A[0]);P.quad(cr>0?[A,C,B,B]:[A,B,C,C],[0,1,0],PV_COL);
+    sdPave(P,(cr>0?[a,c,b,b]:[a,b,c,c]).map(q=>[q[3],q[4]]));}  // (slabs laid along the street: js/surface.js)
   for(const q of T.kerb){let a=q.a,b=q.b,ya=q.ya,yb=q.yb,ba=q.ba,bb=q.bb;const dx=b[0]-a[0],dz=b[1]-a[1];
     if(-dz*q.n[0]+dx*q.n[1]<0){[a,b]=[b,a];[ya,yb]=[yb,ya];[ba,bb]=[bb,ba];}
     P.quad([[a[0]-X,ba,a[1]-Z],[b[0]-X,bb,b[1]-Z],[b[0]-X,yb,b[1]-Z],[a[0]-X,ya,a[1]-Z]],[q.n[0],0,q.n[1]],KERB_COL);}
