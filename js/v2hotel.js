@@ -298,6 +298,7 @@ function hotelOnMini(mg){mg.fillStyle='#d8cfbe';mg.beginPath();hotelPoly(-W2-6,-
 function hotelOnMap(g,ox,oz){g.fillStyle='#e8826a';g.beginPath();hotelPoly(-W2,-D2,W2,D2).forEach(([x,z],i)=>g[i?'lineTo':'moveTo'](bmX(x+ox),bmZ(z+oz)));g.fill();
   if(BM.s>0.4)bmLabel(g,'Sunset Cay Hotel',bmX(HOTEL.x+ox),bmZ(HOTEL.z+oz)-14,12,'700','rgba(20,23,31,.75)');}
 addSpace({name:'hotel',floor:hotelFloor,down:(x,z,f)=>hbDown(x,z,f),ceil:hotelCeil,indoor:hotelIndoor,under:(x,z,y)=>hotelUnder(x,z,y)});  // (and its car park and cinema: js/v2hotelb.js)
-export {HT_W,hotelHole,HT_D,HT_H,HT_FC,HT_TER,HT_BUILD,HT_TOP,HT_LOW,HOTEL,yf,htW,htL,htHead,W2,D2,SLOT,ST,LIFT,HT_SURF,surfY,inCab,hotelFloor,
-  hotelLevel,hotelClear,hotelIndoor,hotelFloorOf,hotelCeil,HCOL,HACC,HWOOD,HCARPET,HDARK,hotelBuild,liftPose,liftGo,playerInCab,
-  liftStep,liftHint,FLOOR_NAMES,liftUse,showLift,updateHotel,hotelPoly,hotelOnMini,hotelOnMap};
+export {HT_W,hotelHole,HT_D,HT_H,HT_FC,HT_TER,HT_BUILD,HT_TOP,HT_LOW,HOTEL,yf,htW,htL,htHead,W2,D2,SLOT,ST,LIFT,
+  HT_SURF,surfY,inCab,hotelFloor,hotelLevel,hotelClear,hotelIndoor,hotelFloorOf,hotelCeil,HCOL,HACC,HWOOD,HCARPET,
+  HDARK,hotelBuild,liftPose,liftGo,playerInCab,liftStep,liftHint,FLOOR_NAMES,liftUse,showLift,updateHotel,hotelPoly,
+  hotelOnMini,hotelOnMap,HT_PD};

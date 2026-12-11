@@ -27,7 +27,7 @@ import {keys,playing,runBtn} from './input.js';
 import {TF,boardablePlane,boatHint,boatMode,cartHint,cartMode,cartStopped,checkInHint,cityName,counterHint,curInt,
   ferryHint,ferryOnMini,flightMode,flightName,flightTicket,focus,heliMode,homeSpot,liftHint,nearBed,nearBoat,
   nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,oth,planesOnMap,seaHint,serviceHint,swimMode,
-  thingHint,v2Island,v2OnMini,v2Tile,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+  thingHint,v2Island,v2OnMini,v2Tile,validFlight,wildGateHint} from './index.js';  // (files loaded later: index.js runs every module in order)
 const map=$('map'),mg=map.getContext('2d');
 const MAP_COLS={boulevard:'#d8cdb8',estate:'#c9dfae',causeway:'#9cc27a',country:'#9cc27a',hills:'#93b86f',oldtown:'#e3c29b',park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',terminus:'#b9b1a2',airport:'#86b86a',railland:'#8fbf72',riverside:'#cfc6b4',castle:'#93c47a',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
@@ -119,6 +119,7 @@ function updateHud(){
   else if(boardableMetro()){near=true;text=mtBoardHint(boardableMetro(),coarse?'Tap Car':'Press E');}  // a metro train at your platform (js/metro.js)
   else if(nearRailCounter()||nearStationTickets()){near=true;text=(coarse?'Tap Car':'Press E')+' to buy a train ticket';}
   else if(nearGptGates()){near=true;text=player.railTicket?'Your ticket to '+player.railTicket.name+' opens the gates':'Ticket holders only beyond here: buy a ticket at the counters';}
+  else if(wildGateHint()){near=true;text=wildGateHint();}  // (the safari park's turnstiles: js/v2wild.js)
   else if(liftHint(coarse?'Tap Car':'Press E')){near=true;text=liftHint(coarse?'Tap Car':'Press E');}  // (the hotel's lift: js/v2hotel.js)
   else if(thingHint('x')){near=true;text=thingHint(coarse?'Tap Car':'Press E');}  // (something to read or use, someone to talk to: js/v2things.js)
   else if(seaHint('x')){near=true;text=seaHint(coarse?'Tap Car':'Press E');}  // (a pearl or the chest under the sea: js/v2sea.js)

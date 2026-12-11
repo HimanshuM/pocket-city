@@ -62,6 +62,7 @@ import {TUN} from './v2tunnel.js';
 import {CK_HOME,updateCoralFolk} from './v2coral.js';
 import {AZ_HELI,AZ_SITES,azW,updateAzureFolk} from './v2azure.js';
 import {cartStep,updateCarts} from './v2cart.js';
+import {wdSpot} from './v2wild.js';
 import {updateCayLights} from './v2lights.js';
 import {updateUpstairs} from './v2upstairs.js';
 import {updateCayTraffic} from './v2traffic.js';
@@ -95,6 +96,7 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{setD
   lighthouse(){return this.goTo(LIGHT.x-24,LIGHT.z+2);},
   resort(i=0){const S=AZ_SITES.filter(S=>S.kind==='resort')[i];return S&&this.goTo(...azW(S,4,S.D/2-12));},  // inside the gate of one of Azure Isle's resorts (0 Azure Bay, 1 The Lagoon, 2 Palm Cove: js/v2azure.js)
   helipad(){return this.goTo(...azW(AZ_HELI,AZ_HELI.gate[0],AZ_HELI.D/2-4));},  // on Azure Isle's helipad, by its helicopter
+  wildwood(){return this.goTo(...wdSpot());},  // on the plaza of Wildwood Safari Park, by the lodge (js/v2wild.js)
   isle(id){const I=V2_ISLES.find(I=>I.id===id);return I&&this.goTo(I.label[0],I.label[1]);},  // the middle of one of the Sunset Islands ('coral', 'azure', 'wild': js/v2.js)  // by the lighthouse's sign on Sunset Cay's eastern tip (js/v2light.js)
   marina(){return this.goTo(13668,MARINA.zc-2.5);},  // at the start of Sunset Cay Marina's walkway (js/v2boats.js)
   reef(){const r=this.goTo(REEF.x,REEF.z);if(r==='ok')player.y=SW_TOP;return r;},  // swimming over the reef off the hotel's cove (js/v2sea.js)  // by the Ridge Tunnel's west mouth (js/v2tunnel.js)

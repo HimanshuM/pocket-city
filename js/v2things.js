@@ -18,6 +18,7 @@ import {TUN} from './v2tunnel.js';
 import {PV_W,TW_BLD,TW_ZEB,edgeAt,twFrame,twPave} from './v2town.js';
 import {CK_HOME} from './v2coral.js';
 import {AZ_PPL,azMenu,azfStill} from './v2azure.js';
+import {WD_CAFE,WD_SHOP,WD_TICKET,wdBuyTicket,wdTicket} from './v2wild.js';
 import {SHOP_DEF,WALLET,money,shopBuy,shopPlan,shopTitle,shopW,showShop} from './v2shops.js';
 import {TF} from './v2folk.js';
 import {HOTEL,htW,yf} from './v2hotel.js';
@@ -173,10 +174,10 @@ function placePeople(){const p=player,out=[];
   for(const o of AZ_PPL.concat(azfStill()))if(Math.abs(o.x-p.x)<25&&Math.abs(o.z-p.z)<25)out.push(o);
   return out;}
 function staffNear(){const p=player;if(p.car||p.swim||p.sit||p.bus||p.ship||p.taxi)return null;let best=null,bd=1e9;
-  for(const o of placePeople()){const d=Math.hypot(o.x-p.x,o.z-p.z),reach=o.role==='guest'||o.role==='azguest'||o.role==='customer'||o.role==='viewer'||o.role==='beachgoer'?1.6:o.role==='lifeguard'?3.2:2.7;if(d<reach&&Math.abs(o.y-p.y)<1.2&&d<bd){bd=d;best=o;}}return best;}
+  for(const o of placePeople()){const d=Math.hypot(o.x-p.x,o.z-p.z),reach=o.role==='guest'||o.role==='azguest'||o.role==='wdvisitor'||o.role==='customer'||o.role==='viewer'||o.role==='beachgoer'?1.6:o.role==='lifeguard'?3.2:2.7;if(d<reach&&Math.abs(o.y-p.y)<1.2&&d<bd){bd=d;best=o;}}return best;}
 const ROLE_AT={keeper:'the lighthouse keeper',beachbar:'at the beach bar',lifeguard:'the lifeguard',beachgoer:'',cinema:'at the cinema\'s desk',viewer:'',reception:'at reception',bar:'at the bar',roofbar:'at the rooftop bar',staff:'',customer:'',guest:''};
 function staffHint(tp){const o=staffNear();if(!o)return null;const at=o.at??ROLE_AT[o.role];return tp+' to talk to '+nameAt(o.x,o.z)+(at?' '+at:'');}
-function staffTalk(o){if(o.where==='resort')return o.role==='azguest'?resortGuestTalk(o):o.role==='azdesk'?resortDesk(o):resortTalk(o);if(o.role==='staff')return shopTalk(o.B);if(o.role==='customer')return customerTalk(o);if(o.role==='reception')return receptionTalk(o);if(o.role==='guest')return guestTalk(o);if(o.role==='cinema')return cinemaTalk(o);if(o.role==='lifeguard')return lifeguardTalk(o);if(o.role==='keeper')return keeperTalk(o);if(o.role==='beachgoer')return beachTalk(o);if(o.role==='viewer')return viewerTalk(o);return barTalk(o);}
+function staffTalk(o){if(o.where==='park')return parkTalk(o);if(o.where==='resort')return o.role==='azguest'?resortGuestTalk(o):o.role==='azdesk'?resortDesk(o):resortTalk(o);if(o.role==='staff')return shopTalk(o.B);if(o.role==='customer')return customerTalk(o);if(o.role==='reception')return receptionTalk(o);if(o.role==='guest')return guestTalk(o);if(o.role==='cinema')return cinemaTalk(o);if(o.role==='lifeguard')return lifeguardTalk(o);if(o.role==='keeper')return keeperTalk(o);if(o.role==='beachgoer')return beachTalk(o);if(o.role==='viewer')return viewerTalk(o);return barTalk(o);}
 const byeRow=nm=>['Bye!','',()=>panel(nm,'','<div class="say">'+pick(['See you!','Bye now!','Take care!','Come back soon!'],R0)+'</div>',[['Walk on','',close]])];
 // a shop's staff (also E at its counter): buy from the menu, a recommendation you can buy there and then, how business is, tips
 function shopTalk(B,said){const st=B.ppl.find(q=>q[5]),[sx,sz]=st?shopW(B,st[0],st[1]):[B.x,B.z],nm=nameAt(sx,sz)+' · '+shopTitle(B),def=SHOP_DEF[B.shop[0]];
@@ -218,6 +219,19 @@ function resortDesk(o,said){const S=o.S,nm=nameAt(o.x,o.z)+' · '+S.title,n=1+Ma
 function resortGuestTalk(o,said){const S=o.S,nm=nameAt(o.x,o.z);
   panel(nm,S.title+' guest','<div class="say">'+(said||pick(['This is the life. I\'m not moving all day.','Have you eaten at '+S.rest+'? Get the fish.','We come back every year. The sunsets here!','Shh, I\'m on holiday. Only joking! Hello.','The water\'s lovely. Go on, jump in!'],R0))+'</div>',
     [['Anything to do round here?','',()=>resortGuestTalk(o,pick(tipList(shopNames()),R0))],byeRow(nm)]);}
+// Wildwood Safari Park (js/v2wild.js): the ticket desk (a day ticket opens the turnstiles), the Acacia Café, the gift shop, the gatekeeper, visitors
+function parkTalk(o,said){const nm=nameAt(o.x,o.z),r=o.role,ok=wdTicket();
+  if(r==='wdtix')return panel(nm+' · Tickets','You have '+money(WALLET.cash)+'.','<div class="say">'+(said||(ok?pick(['You\'re all set for today! The turnstiles are by the main gates.','Back again? Your ticket\'s good till midnight.'],R0):pick(['Welcome to Wildwood! A day ticket is '+money(WD_TICKET[1])+'.','Hello! One for the park? '+money(WD_TICKET[1])+' for the whole day.'],R0)))+'</div>',
+    [...(ok?[]:[['A day ticket, please',money(WD_TICKET[1]),()=>{if(shopBuy(WD_TICKET)){wdBuyTicket();parkTalk(o,'Here you are! Show it at the turnstiles by the main gates. Have a wild day!');}}]]),
+      ['When are you open?','',()=>parkTalk(o,'Nine in the morning till six in the evening, every day. The café shuts when we do.')],
+      ['What is there to see?','',()=>parkTalk(o,pick(['It\'s a big island! Paths, lookouts... and the animals, of course. Keep your eyes open.','Go through the gates and keep walking. You\'ll see.','Take the guidebook from the shop if you like to know what you\'re looking at.'],R0))],byeRow(nm)]);
+  if(r==='wdcafe'||r==='wdshop'){const menu=r==='wdcafe'?WD_CAFE:WD_SHOP,t=nm+(r==='wdcafe'?' · Acacia Café':' · Gift shop');
+    return panel(t,'You have '+money(WALLET.cash)+'.','<div class="say">'+(said||pick(r==='wdcafe'?['What can I get you?','Hungry? The burgers are big.','Hello! Something cold?']:['Have a look round!','The soft elephants are our best seller.','Hello! Everything\'s made on the islands.'],R0))+'</div>',
+      [...menu.map(d=>[d[0],money(d[1]),()=>{if(shopBuy(d))parkTalk(o,pick(['There you go!','Enjoy!','Thank you!'],R0));}]),byeRow(nm)]);}
+  if(r==='wdgate')return panel(nm+' · The gates','','<div class="say">'+(said||(ok?pick(['Ticket? Lovely. In you go, and stay on the paths!','Enjoy the park! Mind the animals.'],R0):pick(['You\'ll need a day ticket. The ticket desk is in the Wildwood Lodge, just there.','Tickets from the lodge, then come back to me.'],R0)))+'</div>',
+    [['Why are the big gates shut?','',()=>parkTalk(o,'They\'re for the park\'s own trucks. Visitors go through the turnstiles.')],byeRow(nm)]);
+  panel(nm,'Visitor','<div class="say">'+(said||pick(['We came all the way over the bridge for this!','The kids want to see the elephants. Well, so do I.','Have you been in yet? Is it worth it?','The burgers at the café are huge.'],R0))+'</div>',
+    [['Anything to do round here?','',()=>parkTalk(o,pick(tipList(shopNames()),R0))],byeRow(nm)]);}
 // the hotel's cinema: tickets are free for guests and visitors alike; snacks to buy; the film
 const CINEMA_SNACKS=[['Popcorn',4,'A tub of warm salted popcorn.'],['Lemonade',3,'A cold lemonade with a straw.'],['Choc ice',2.5,'A choc ice, already melting.']];
 function cinemaTalk(o,said){const nm=nameAt(o.x,o.z)+' · Cinema';
@@ -276,4 +290,4 @@ export {tap,panel,close,nextFerry,ferryTimes,pearls,pearlN,partOfDay,weatherWord
   SIGNS,readSign,gy,THINGS,tipList,nameAt,HOTEL_DRINKS,placePeople,staffNear,ROLE_AT,staffHint,staffTalk,byeRow,
   shopTalk,customerTalk,guestTalk,receptionTalk,barTalk,keeperTalk,BEACH_DRINKS,lifeguardTalk,beachTalk,CINEMA_SNACKS,
   cinemaTalk,viewerTalk,hotelSleep,drawPaperBox,drawSign,thingsDraw,NAMES,TALK,talkNear,talk,showPhone,updateThings,
-  thingNear,thingHint,thingUse,resortTalk,resortDesk,resortGuestTalk};
+  thingNear,thingHint,thingUse,resortTalk,resortDesk,resortGuestTalk,parkTalk};

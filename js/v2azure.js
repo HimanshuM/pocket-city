@@ -57,8 +57,10 @@ const AZ_HELI=(()=>{const E=RD_EDGES.find(e=>e.name==='Bay Road'),i=Math.round(E
   const x=px+nx*sd*(g+D/2),z=pz+nz*sd*(g+D/2),h=Math.atan2(-nx*sd,-nz*sd);
   const S={id:'heli',kind:'heli',title:'Azure Helipad',W,D,x,z,h,c:Math.cos(h),s:Math.sin(h),fb:AZ_FB,seed:9104,gate:[W/2-8,4]};S.Y=azSiteY(S,E.y[i]);AZ_SITES.push(S);return S;})();
 const AZ_CELL=32,AZ_GRID=new Map();
-for(const S of AZ_SITES){const m=AZ_BANK+2,Dh=Math.max(S.D/2,S.ext||0),ex=Math.abs(S.c)*S.W/2+Math.abs(S.s)*Dh+m,ez=Math.abs(S.s)*S.W/2+Math.abs(S.c)*Dh+m;  // (ext: how far out it reaches beyond its back: The Lagoon's boardwalk)
+// a site on the grid (another file's too: Wildwood's park, js/v2wild.js)
+function azGridAdd(S){const m=AZ_BANK+2,Dh=Math.max(S.D/2,S.ext||0),ex=Math.abs(S.c)*S.W/2+Math.abs(S.s)*Dh+m,ez=Math.abs(S.s)*S.W/2+Math.abs(S.c)*Dh+m;  // (ext: how far out it reaches beyond its back: The Lagoon's boardwalk)
   for(let gx=Math.floor((S.x-ex)/AZ_CELL);gx<=Math.floor((S.x+ex)/AZ_CELL);gx++)for(let gz=Math.floor((S.z-ez)/AZ_CELL);gz<=Math.floor((S.z+ez)/AZ_CELL);gz++){const k=gx+','+gz;let L=AZ_GRID.get(k);if(!L)AZ_GRID.set(k,L=[]);L.push(S);}}
+for(const S of AZ_SITES)azGridAdd(S);
 const azNear=(x,z)=>{let L=AZ_GRID.get(Math.floor(x/AZ_CELL)+','+Math.floor(z/AZ_CELL));if(!L){[x,z]=v2Wrap(x,z);L=AZ_GRID.get(Math.floor(x/AZ_CELL)+','+Math.floor(z/AZ_CELL));}return L?[L,x,z]:null;};
 // the ground levelled under the sites (in v2H): flat at the site's level, a bank AZ_BANK wide round its back and sides and fb in front
 function azLevel(x,z,h){const q=azNear(x,z);if(!q)return h;const [L,X,Z]=q;let best=0,Y=0;
@@ -89,7 +91,7 @@ function azKit(k,S,r,site=S){const K=ckKit(k,S,r);K.site=site;  // (S: the frame
   K.under=(u,v,su,sv,y,col)=>{const Y=S.Y+y,q=[[u-su/2,Y,v-sv/2],[u+su/2,Y,v-sv/2],[u+su/2,Y,v+sv/2],[u-su/2,Y,v+sv/2]];k.P.quad(q,[0,1,0],col);};
   K.post=(u,v)=>{K.b(u,0,v,0.12,1.5,0.12,0x2b2d33);K.lamp(u,1.5,v,0.26);K.sol(u,v,0.2,0.2,1.8);};
   K.person=(u,v,fu,fv,pose,crew)=>K.man(u,v,fu,fv,crew,pose);
-  K.who=(u,v,role)=>azPeople(site,u,v,role,S);  // (someone you can talk to here)
+  K.who=(u,v,role,y)=>azPeople(site,u,v,role,S,y);  // (someone you can talk to here)
   // someone standing in a pool, in to the waist (a baked person stands on the site's level otherwise)
   K.swimmer=(u,v,fu,fv)=>bakePerson(k.PL,u,S.Y-1.4,v,fu,fv,'stand',r);  // (on the basin's builder: the deck over a pool is cut away round them)
   // a swimming pool you can swim in (js/pools.js): a rectangle (u, v, half sizes hu, hv) or a disc (hv < 0, radius hu), its rim y above the level
@@ -98,7 +100,7 @@ function azKit(k,S,r,site=S){const K=ckKit(k,S,r);K.site=site;  // (S: the frame
 // role: 'azdesk' (reception), 'azbar' (the pool bar), 'azwaiter' (the restaurant), 'azguest'; at: the hint's words
 const AZ_AT={azdesk:S=>'at reception',azbar:S=>'at the pool bar',azwaiter:S=>'at '+S.rest,azguest:S=>''};
 const AZ_SEEN=new Set();  // (a tile built again draws its people again: each is listed once)
-const azPeople=(S,u,v,role,F=S)=>{const [x,z]=azW(F,u,v),key=S.id+':'+x.toFixed(2)+':'+z.toFixed(2);if(AZ_SEEN.has(key))return;AZ_SEEN.add(key);AZ_PPL.push({x,z,y:F.Y,role,S,where:'resort',at:AZ_AT[role](S)});};
+const azPeople=(S,u,v,role,F=S,y=0)=>{const [x,z]=azW(F,u,v),key=S.id+':'+x.toFixed(2)+':'+z.toFixed(2);if(AZ_SEEN.has(key))return;AZ_SEEN.add(key);AZ_PPL.push({x,z,y:F.Y+y,role,S,where:S.where||'resort',at:AZ_AT[role](S)});};  // (y: a floor above the site's level)
 
 // is a lounger or chair taken by one of the baked (still) guests? fixed by its place, so the moving guests know too
 const azOcc=(S,u,v,p)=>{const h=Math.sin(S.seed*12.9898+u*78.233+v*37.719)*43758.5453;return h-Math.floor(h)<p;};
@@ -109,7 +111,7 @@ const azOcc=(S,u,v,p)=>{const h=Math.sin(S.seed*12.9898+u*78.233+v*37.719)*43758
 function azShell(K,R){const {k}=K,{cu,cv,W,D,H,T,g0,col}=R,LIN=R.lin||0xf3f0ea,FR=0x2b2f36;
   const box=(G,a,y,b,sa,h,sb,c)=>K.b(cu+a,y,cv+b,sa,h,sb,c,G),I=(a,y,b,sa,h,sb,c)=>box(k.I,a,y,b,sa,h,sb,c),S=(a,b,sa,sb,top,bot)=>K.sol(cu+a,cv+b,sa,sb,top,bot);
   const walls=[{ax:'a',at:D/2-T/2,inn:-1,len:W/2,op:R.f||[]},{ax:'a',at:-D/2+T/2,inn:1,len:W/2,op:R.b||[]},{ax:'b',at:W/2-T/2,inn:-1,len:D/2,op:R.r||[]},{ax:'b',at:-W/2+T/2,inn:1,len:D/2,op:R.l||[]}];
-  for(const Wl of walls){const L=Wl.len,piece=(s0,s1,y0,y1)=>{if(s1-s0<0.01||y1-y0<0.01)return;const m=(s0+s1)/2,l=s1-s0,li=Wl.at+Wl.inn*(T/2+0.012);
+  for(const Wl of walls){const L=Wl.len,piece=(s0,s1,y0,y1)=>{if(s1-s0<0.01||y1-y0<0.01)return;const m=(s0+s1)/2,l=s1-s0,li=Wl.at+Wl.inn*(T/2+(R.lo||0.012));  // (lo: the lining's gap from the wall; more in a big room, where the wall showed through)
       if(Wl.ax==='a'){box(k.P,m,y0,Wl.at,l,y1-y0,T,col);if(y1>g0)I(m,Math.max(y0,g0),li,l,Math.min(y1,H)-Math.max(y0,g0),0.02,LIN);}
       else{box(k.P,Wl.at,y0,m,T,y1-y0,l,col);if(y1>g0)I(li,Math.max(y0,g0),m,0.02,Math.min(y1,H)-Math.max(y0,g0),l,LIN);}};
     const op=Wl.op.slice().sort((p,q)=>p[0]-q[0]),cuts=[-L,L];for(const o of op)cuts.push(o[0],o[1]);cuts.sort((p,q)=>p-q);
@@ -461,9 +463,9 @@ function azPath(nav,a,b){const N=nav.N,d={[a]:0},prev={},done=new Set();
   const out=[];for(let c=b;c!==undefined;c=prev[c]){out.unshift(N[c]);if(c===a)break;}return out;}
 // what a guest feels like doing now: a weighted pick by the hour and the weather
 function azChoose(S,p){const h=dayT*24,wet=rain>0.3,day=h>8&&h<19,eve=h>=19&&h<23,lunch=h>12&&h<15;
-  const W=wet?{villa:5,chair:3,bar:1}:day?{lounger:3,swim:2,bar:1,chair:lunch?3:0.6,villa:1,vlounge:1.2,beach:2.5,stroll:1}:eve?{chair:3,bar:2,villa:2,stroll:1,swim:0.3}:{villa:10,bar:0.6};
+  const W=S.wts?S.wts(h,wet):wet?{villa:5,chair:3,bar:1}:day?{lounger:3,swim:2,bar:1,chair:lunch?3:0.6,villa:1,vlounge:1.2,beach:2.5,stroll:1}:eve?{chair:3,bar:2,villa:2,stroll:1,swim:0.3}:{villa:10,bar:0.6};
   const nav=S.nav,opts=nav.SP.filter(o=>W[o.kind]&&(o.many||!o.who)&&(!o.villa||o.villa===p.villa)),strolls=W.stroll||0;
-  const wt=o=>W[o.kind]/(o.kind==='lounger'||o.kind==='chair'?nav.cnt[o.kind]/4:1);  // (so there being many loungers doesn't make the pool more likely)
+  const wt=o=>W[o.kind]/(S.wts||o.kind==='lounger'||o.kind==='chair'?nav.cnt[o.kind]/4:1);  // (so there being many loungers doesn't make the pool more likely)
   let tot=strolls;for(const o of opts)tot+=wt(o);
   let q=Math.random()*tot;if(q<strolls)return null;q-=strolls;
   for(const o of opts){q-=wt(o);if(q<=0)return o;}return opts[0]||null;}
@@ -479,12 +481,12 @@ function azLeave(S,p){const o=p.spot,way=[];if(o){for(let i=o.pre.length-1;i>=0;
 function azfMake(S){const r=rng(S.seed+77),L=[],V=S.nav.villas;
   S.nav.cnt={};for(const o of S.nav.SP)S.nav.cnt[o.kind]=(S.nav.cnt[o.kind]||0)+1;
   for(let i=0;i<AZF_N;i++){const m=makePed(pick(SHIRTS,r),pick(PANTS,r),pick(SKINS,r),pick(HAIRS,r));  // (two or three guests to a villa)
-    L.push({man:m,villa:V[Math.floor(i/2)%V.length],node:'lc',st:'new',x:S.x,z:S.z,h:0,v:0.9+r()*0.35});}
+    L.push({man:m,villa:V.length?V[Math.floor(i/2)%V.length]:null,node:S.nav.start||'lc',st:'new',x:S.x,z:S.z,h:0,v:0.9+r()*0.35});}
   return L;}
 // a guest starting where they'd be: straight into something, at its spot
 function azfPlace(S,p){azGo(S,p);const o=p.spot;if(o){const [x,z]=azW(S,o.u,o.v);p.x=x;p.z=z;p.wi=p.way.length;p.st='arrive';}else{const n=S.nav.N[p.node],[x,z]=azW(S,n.u,n.v);p.x=x;p.z=z;p.st='walk';p.wi=p.way.length;}}
 function updateAzureFolk(dt){const c=camera.position;let S=null,bd=1e9;
-  for(const R of AZ_SITES){if(R.kind!=='resort')continue;const d=Math.hypot(c.x-R.x,c.z-R.z)-Math.max(R.W,R.D)/2;if(d<AZF_SEE&&d<bd){bd=d;S=R;}}
+  for(const R of AZ_SITES){if(!R.nav)continue;const d=Math.hypot(c.x-R.x,c.z-R.z)-Math.max(R.W,R.D)/2;if(d<AZF_SEE&&d<bd){bd=d;S=R;}}
   if(AZF.S&&AZF.S!==S&&AZF.crowd)for(const o of Object.values(AZF.crowd))o.visible=false;
   const fresh=S&&AZF.S!==S;AZF.S=S;if(!S)return;
   if(!S.guests)S.guests=azfMake(S);if(!AZF.crowd)AZF.crowd=makeCrowd(AZF_MAX);
@@ -494,31 +496,31 @@ function updateAzureFolk(dt){const c=camera.position;let S=null,bd=1e9;
     let sp=0;const o=p.spot;
     if(p.st==='walk'||p.st==='leave'){const q=p.way[p.wi];if(!q){if(p.st==='leave'){azGo(S,p);}else p.st='arrive';}
       else{const dx=q[0]-p.x,dz=q[1]-p.z,d=Math.hypot(dx,dz),step=p.v*dt;sp=p.v;p.h=Math.atan2(-dx,-dz);if(d<=step){p.x=q[0];p.z=q[1];p.wi++;}else{p.x+=dx/d*step;p.z+=dz/d*step;}}}
-    if(p.st==='arrive'){const T=o?azTime[o.kind]:[4,12];p.t=T[0]+Math.random()*(T[1]-T[0]);p.st='do';p.hide=false;p.sw=null;
+    if(p.st==='arrive'){const T=o?o.T||azTime[o.kind]:[4,12];p.t=T[0]+Math.random()*(T[1]-T[0]);p.st='do';p.hide=false;p.sw=null;
       if(o&&o.fv!==undefined){const fx=o.fu*S.c+o.fv*S.s,fz=-o.fu*S.s+o.fv*S.c;p.h=Math.atan2(-fx,-fz);}
       if(o&&o.kind==='swim'){const P=o.pool,u=clamp(o.u,P.cu-P.hu,P.cu+P.hu),v=clamp(o.v,P.cv-P.hv,P.cv+P.hv);p.sw={u,v,tu:u,tv:v,P};}}
     if(p.st==='do'){p.t-=dt;
-      if(o&&(o.kind==='villa'||o.kind==='beach')&&!p.hide&&!inView(p.x,p.z))p.hide=true;
+      if(o&&(o.kind==='villa'||o.kind==='beach'||o.hide)&&!p.hide&&!inView(p.x,p.z))p.hide=true;
       if(p.sw){const w=p.sw,P=w.P,dx=w.tu-w.u,dv=w.tv-w.v,d=Math.hypot(dx,dv);if(d<0.2){w.tu=P.cu+(Math.random()*2-1)*P.hu;w.tv=P.cv+(Math.random()*2-1)*P.hv;}else{const st=0.45*dt;w.u+=dx/d*Math.min(st,d);w.v+=dv/d*Math.min(st,d);sp=0.45;
           const fx=dx*S.c+dv*S.s,fz=-dx*S.s+dv*S.c;p.h=Math.atan2(-fx,-fz);}
         [p.x,p.z]=azW(S,w.u,w.v);}
       if(p.t<=0&&(!p.hide||!inView(p.x,p.z))){if(p.sw){[p.x,p.z]=azW(S,o.u,o.v);p.sw=null;}p.hide=false;p.t=null;azLeave(S,p);}}
     if(p.hide||list.length>=AZF_MAX||Math.hypot(p.x-c.x,p.z-c.z)>AZF_SEE+40){g.visible=false;return;}
     let y=groundY(p.x,p.z,(o&&o.Y)??S.Y+0.5);g.rotation.set(0,p.h,0);standPose(m);
-    if(p.st==='do'&&o){if(o.kind==='chair'){sitPose(m);y=S.Y+0.45-0.74;sp=0;}
+    if(p.st==='do'&&o){if(o.kind==='chair'||o.sit){sitPose(m);y=(o.sy??S.Y+0.45)-0.74;sp=0;}  // (sy: the seat's height, if it isn't on the site's level)
       else if(o.kind==='lounger'||o.kind==='vlounge'){setPose(m,1.35,-0.1,0.25,0.5);g.rotation.x=0.45;y=(o.Y??S.Y)+0.42-0.62;sp=0;}
-      else if(o.kind==='bar'){m.armR.rotation.x=0.6;sp=0;}
+      else if(o.kind==='bar'||o.arm){m.armR.rotation.x=0.6;sp=0;}
       else if(p.sw){y=S.Y-1.4;m.armL.rotation.z=0.5;m.armR.rotation.z=-0.5;}}
-    g.position.set(p.x,y,p.z);if(!(p.st==='do'&&o&&(o.kind==='chair'||o.kind==='lounger'||o.kind==='vlounge')))animPerson(m,sp,dt);g.position.y=y+(m.bob||0);g.visible=true;list.push(p);});
+    g.position.set(p.x,y,p.z);if(!(p.st==='do'&&o&&(o.kind==='chair'||o.sit||o.kind==='lounger'||o.kind==='vlounge')))animPerson(m,sp,dt);g.position.y=y+(m.bob||0);g.visible=true;list.push(p);});
   drawCrowd(AZF.crowd,list);for(const o of Object.values(AZF.crowd))o.visible=o.count>0;}
 // you can't walk through them
 function azFolkPush(t,y){const S=AZF.S;if(!S||!S.guests)return;for(const p of S.guests){const g=p.man.g;if(!g.visible)continue;const q=g.position,dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);
   if(Math.abs(q.y-y)>1.6)continue;if(d<0.55&&d>1e-4){t.x+=dx/d*(0.55-d);t.z+=dz/d*(0.55-d);}}}
 // the guests sitting, lying or standing about, for a chat (js/v2things.js)
-const azfStill=()=>{const S=AZF.S;return S&&S.guests?S.guests.filter(p=>p.st==='do'&&p.man.g.visible&&!p.sw).map(p=>({x:p.x,z:p.z,y:p.spot&&p.spot.Y!==undefined?p.spot.Y:S.Y,role:'azguest',S,where:'resort',at:''})):[];};
+const azfStill=()=>{const S=AZF.S;return S&&S.guests?S.guests.filter(p=>p.st==='do'&&p.man.g.visible&&!p.sw).map(p=>({x:p.x,z:p.z,y:p.spot&&p.spot.Y!==undefined?p.spot.Y:S.Y,role:S.guestRole||'azguest',S,where:S.where||'resort',at:''})):[];};
 // the restaurant or bar you're by (for js/v2things.js): its menu
 const azMenu=o=>o.role==='azbar'?AZ_BAR:o.S.menu;
-export {AZ_GAP,AZ_FB,AZ_BANK,AZ_PAVE,AZ_WOOD,AZ_DARK,AZ_THATCH,AZ_LAWN,AZ_BLUE,AZ_RESORTS,AZ_BAR,azW,azL,azSiteY,AZ_SITES,AZ_HELI,
+export {azGridAdd,AZ_GAP,AZ_FB,AZ_BANK,AZ_PAVE,AZ_WOOD,AZ_DARK,AZ_THATCH,AZ_LAWN,AZ_BLUE,AZ_RESORTS,AZ_BAR,azW,azL,azSiteY,AZ_SITES,AZ_HELI,
   AZ_CELL,AZ_GRID,azNear,azLevel,azClear,AZ_PIECES,AZ_TILES,AZ_PPL,azRoom,azFloor,azCeil,azIn,AZF_N,AZF_MAX,AZF_SEE,AZF,azPath,azChoose,azTime,azGo,azLeave,azfMake,azfPlace,updateAzureFolk,azFolkPush,azfStill,azOcc,azShell,AZ_LW,AZ_LH,azBlock,azLobby,AZ_VW,AZ_VD,AZ_VH,AZ_VG,azPiece,azKit,AZ_AT,AZ_SEEN,azPeople,azMain,azPool,azLounger,azParasol,
   azVilla,azPoolBar,azRestaurant,azResortPlan,azHeliPlan,AZ_SAND,AZ_GRAVEL,azNavMake,azSeg,azWalk,azVillaAt,azLoungers,azBarAt,azRestAt,azSwim,azBeach,azFence,azCommon,azCars,azPlanBay,azPlanLagoon,azPlanCove,azSub,azTo,azDrivePiece,AZ,azDraw,AZ_ROADS,azLamps,azPoly,azOnMap,azOnMini,
   azMenu};
