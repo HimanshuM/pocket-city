@@ -92,7 +92,7 @@ function beach(k,nb){
   // sand: dry slope down to the waterline, then wet sand under the water out to the buoys
   P.quad([[-40,sandY(-6),-6],[40,sandY(-6),-6],[40,0.2,-28],[-40,0.2,-28]],[0,0.999,0.045],SAND);
   P.quad([[-40,sandY(8),8],[40,sandY(8),8],[40,sandY(-6),-6],[-40,sandY(-6),-6]],[0,0.996,0.078],WET);
-  P.box(0,SEA_Y-0.02,-5,80,0.05,1.6,0xeef6f8);  // foam at the waterline
+  // (foam at the waterline: the sea's own shader draws it now, js/shore.js)
   // a line of buoys marks how far you can wade
   for(let x=-38;x<=38;x+=4)P.box(x,SEA_Y-0.2,8,0.5,0.45,0.5,0xff7a1a);
   for(const [a,b] of k.pier?[[-40,-6],[6,40]]:[[-40,40]]){P.box((a+b)/2,SEA_Y+0.05,8,b-a,0.04,0.04,0xf4f4f0);solid(k,(a+b)/2,8,(b-a)/2,0.3,2);}

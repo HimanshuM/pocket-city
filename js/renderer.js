@@ -44,10 +44,12 @@ float sunShadow(){DirectionalLightShadow f=directionalLightShadows[0];
 /* sky dome with sun glow */
 // (skyAdd: the wide glows round the sun are added only as far as there's room below white, so the sky round a low sun
 // keeps its colour and its clouds instead of burning out to a flat white patch; only the sun's own disc goes to white)
+// (the moon: a disc in its own frame, mq, with darker seas from a little noise, darker toward its rim, and lit from moonPh, the
+// way the light falls across it: between gibbous and full, set in js/daynight.js)
 const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, fog:false,
-  uniforms:{top:{value:new THREE.Color()},hor:{value:new THREE.Color()},glow:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},moonDir:{value:new THREE.Vector3(0,1,0)},moonAmt:{value:0},mist:{value:0},gold:{value:0}},
+  uniforms:{top:{value:new THREE.Color()},hor:{value:new THREE.Color()},glow:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},moonDir:{value:new THREE.Vector3(0,1,0)},moonAmt:{value:0},moonPh:{value:new THREE.Vector3(0.3,0.1,1).normalize()},mist:{value:0},gold:{value:0}},
   vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:'uniform vec3 top,hor,glow,sunDir,moonDir;uniform float moonAmt,mist,gold;varying vec3 vP;vec3 skyAdd(vec3 c,vec3 g){return c+g*clamp(1.0-c/0.96,0.0,1.0);}void main(){float h=clamp(vP.y,0.0,1.0);vec3 c=mix(hor,top,pow(h,0.55));float s=max(dot(normalize(vP),normalize(sunDir)),0.0);c=skyAdd(c,glow*pow(s,8.0)*0.55);vec3 gdv=normalize(vP);float az=dot(normalize(gdv.xz+vec2(1e-5)),normalize(sunDir.xz+vec2(1e-5))),hb=pow(1.0-h,3.0);c=mix(c,glow*vec3(1.0,0.74,0.52)+hor*0.25,gold*hb*pow(0.5+0.5*az,2.5)*0.55);c+=vec3(0.2,0.09,0.17)*gold*hb*pow(0.5-0.5*az,2.0)*(0.3+dot(hor,vec3(0.4)));c=skyAdd(c,glow*pow(s,3.0)*0.3*gold);c+=glow*pow(s,700.0)*1.6;float m=max(dot(normalize(vP),moonDir),0.0);c+=vec3(0.86,0.9,1.0)*moonAmt*(smoothstep(0.99955,0.9997,m)*1.1+pow(m,400.0)*0.18+pow(m,30.0)*0.05);gl_FragColor=vec4(c,1.0);}'});
+  fragmentShader:'uniform vec3 top,hor,glow,sunDir,moonDir,moonPh;uniform float moonAmt,mist,gold;varying vec3 vP;float mnH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float mnN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mnH(i),mnH(i+vec2(1.0,0.0)),f.x),mix(mnH(i+vec2(0.0,1.0)),mnH(i+vec2(1.0,1.0)),f.x),f.y);}vec3 skyAdd(vec3 c,vec3 g){return c+g*clamp(1.0-c/0.96,0.0,1.0);}void main(){float h=clamp(vP.y,0.0,1.0);vec3 c=mix(hor,top,pow(h,0.55));float s=max(dot(normalize(vP),normalize(sunDir)),0.0);c=skyAdd(c,glow*pow(s,8.0)*0.55);vec3 gdv=normalize(vP);float az=dot(normalize(gdv.xz+vec2(1e-5)),normalize(sunDir.xz+vec2(1e-5))),hb=pow(1.0-h,3.0);c=mix(c,glow*vec3(1.0,0.74,0.52)+hor*0.25,gold*hb*pow(0.5+0.5*az,2.5)*0.55);c+=vec3(0.2,0.09,0.17)*gold*hb*pow(0.5-0.5*az,2.0)*(0.3+dot(hor,vec3(0.4)));c=skyAdd(c,glow*pow(s,3.0)*0.3*gold);c+=glow*pow(s,700.0)*1.6;float m=max(dot(gdv,moonDir),0.0);vec3 mr=normalize(cross(moonDir,vec3(0.0,1.0,0.0))),mu=cross(mr,moonDir);vec2 mq=vec2(dot(gdv,mr),dot(gdv,mu))/0.027;float md=dot(mq,mq),ml=0.0;vec3 mc=vec3(0.56,0.58,0.64);if(md<1.0&&m>0.0){vec3 mn=vec3(mq,sqrt(1.0-md));float mar=mnN(mq*2.1+vec2(3.7,1.9))*0.55+mnN(mq*4.7+vec2(8.3,5.1))*0.3+mnN(mq*10.0)*0.15;ml=(1.0-smoothstep(0.88,1.0,md))*smoothstep(-0.06,0.14,dot(mn,moonPh));mc*=(1.0-0.42*smoothstep(0.4,0.58,mar))*(0.78+0.22*mn.z);}c+=moonAmt*(mc*ml+vec3(0.86,0.9,1.0)*(pow(m,400.0)*0.16+pow(m,30.0)*0.05));gl_FragColor=vec4(c,1.0);}'});
 const sky = new THREE.Mesh(new THREE.SphereGeometry(500,24,12), skyMat); sky.renderOrder=-2; scene.add(sky);
 const starMat = new THREE.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false});
 {const sr=rng(5),sp=[];for(let i=0;i<700;i++){const y=0.08+sr()*0.92,a=sr()*Math.PI*2,q=Math.sqrt(1-y*y);sp.push(Math.cos(a)*q*450,y*450,Math.sin(a)*q*450);}
@@ -156,6 +158,9 @@ function renderShafts(w,h){const B=blurMat.uniforms;B.shAmt.value=0;
    other frame), 2 high (128 px, a picture a frame: a new snapshot ~10 times a second). reflAmt stays 0 until the
    first one is whole. */
 const REFL_LAYER=1,REFL_FAR=180;
+// (1 while a snapshot is being drawn: the sea is solid in it, js/shore.js: the snapshot doesn't see the props, so the sea bed
+// showing through the shallows would be a dark hole, mirrored far across the water)
+const REFL_PASS={value:0};
 const REFL={rt:[],cam:null,face:0,size:0,tick:0,n:0,pos:new THREE.Vector3(),bmin:new THREE.Vector3(),bmax:new THREE.Vector3(),
   u:{reflAmt:{value:0},reflMix:{value:1},
     reflCube:{value:null},reflPos:{value:new THREE.Vector3()},reflMin:{value:new THREE.Vector3()},reflMax:{value:new THREE.Vector3()},
@@ -205,7 +210,7 @@ function reflUpdate(){
   // (the shadow map was drawn for the main view; the scene's matrices were brought up to date last frame)
   const sm=renderer.shadowMap.autoUpdate,au=scene.autoUpdate;renderer.shadowMap.autoUpdate=false;scene.autoUpdate=false;
   const tgt=REFL.rt[2],i=REFL.face;tgt.texture.generateMipmaps=i===5;  // (the blurred copies: once, with the last picture)
-  const gn=glU.glN.value;glU.glN.value=0;renderer.setRenderTarget(tgt,i);renderer.render(scene,REFL.cam.children[i]);glU.glN.value=gn;  // (no car-light glints in the snapshot: seen from the hidden camera at your car, your own tail lights streaked forward, and the mirror carried that streak along with you)
+  const gn=glU.glN.value;glU.glN.value=0;REFL_PASS.value=1;renderer.setRenderTarget(tgt,i);renderer.render(scene,REFL.cam.children[i]);glU.glN.value=gn;REFL_PASS.value=0;  // (no car-light glints in the snapshot: seen from the hidden camera at your car, your own tail lights streaked forward, and the mirror carried that streak along with you)
   renderer.shadowMap.autoUpdate=sm;scene.autoUpdate=au;renderer.setRenderTarget(null);
   hid.forEach(g=>g.visible=true);
   if(++REFL.face<6){if(REFL.n>1)u.reflMix.value=REFL.face/6;return;}  // (until there are two, the older one was never drawn)
@@ -290,4 +295,4 @@ export {renderer,canvas,scene,camera,hemi,sun,SUN_NEAR,sunNear,skyMat,sky,starMa
   brightMat,gaussMat,copyMat,shaftRT,shaftMask,shaftMat,blurMat,blurScene,blurCam,_bs,_cv,fsQuad,fsPass,bloomAmt,
   bloomThr,renderBloom,_sd,_cd,renderShafts,REFL_LAYER,REFL_FAR,REFL,reflSetup,_rp,REFL_BAND,REFL_OPEN,REFL_GLSL,
   reflBox,reflUpdate,MIR_LAYER,MIR_NEAR,MIR_FAR,MIR,_mirS,_mirC,mirWall,mirCar,mirDraw,mirUpdate,renderFrame,
-  setBloomAmt,setBloomThr};
+  setBloomAmt,setBloomThr,REFL_PASS};

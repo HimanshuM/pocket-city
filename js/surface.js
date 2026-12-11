@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {OPT,rng} from './util.js';
 import {renderer} from './renderer.js';
 import {facadeMat,groundMat,propMat} from './textures.js';
+import {SEA_Y} from './coast.js';
 import {terMat} from './terrain.js';
 /* Roads, pavements, grass and sand were one flat colour each. Here every piece of ground gets fine detail from one small
    picture of noise (SD_TEX, made once at load, repeating, with blurred copies for far away so nothing shimmers), laid
@@ -92,7 +93,7 @@ vec3 surfDetail(vec3 c,float m){
   float d=1.0+wO*(gr*0.09+b1*0.08)+wA*(gr*0.4+b1*0.15+b2*0.1)+wC*(gr*0.14+b1*0.1+b2*0.07)
     +wS*(gr*0.16+b1*0.1+(t1.a-0.5)*0.06)+wG*(((t1.a-0.5)+bl)*0.2+(t3.a-0.5)*0.14+b1*0.13+b2*0.09);
   d*=1.0-(wA*0.42+wC*0.16)*lvl*t2.b*smoothstep(0.0,0.14,b2);  // cracks, in patches
-  c*=d;
+  c*=d*(1.0-wS*0.3*(1.0-smoothstep(${(SEA_Y+0.04).toFixed(2)},${(SEA_Y+0.4).toFixed(2)},vNlW.y+b1*0.2)));  // (sand: wet and darker just above the waterline)
   c=mix(c,c*mix(vec3(1.06,1.0,0.87),vec3(0.95,1.0,1.05),clamp(0.5+b1*1.3+b2*0.8,0.0,1.0)),wG);  // grass: yellower here, bluer there
   if(wA>0.01&&lvl>0.5){  // tarmac's wear
     // cracks sealed with tar

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {DAY_LEN,lerp,smooth} from './util.js';
 import {SUN_NEAR,camera,hemi,scene,setBloomAmt,setBloomThr,skyMat,starMat,sun,sunNear} from './renderer.js';
 import {FAC_U,carLightMat,facadeMat,glowMat} from './textures.js';
+import {trClock} from './trains.js';
 import {keys,murk,playing} from './index.js';  // (files loaded later: index.js runs every module in order)
 let dayT=10/24;  // time of day as 0..1 (0.5 = noon); start at 10:00
 const C={nTop:new THREE.Color(0x050a1f),dTop:new THREE.Color(0x4f9be8),duTop:new THREE.Color(0x6a5a9a),nHor:new THREE.Color(0x18203f),dHor:new THREE.Color(0xbfe3ff),duHor:new THREE.Color(0xff9a62),
@@ -39,6 +40,7 @@ function updateSky(dt,F){
   // reflection on the sea stretches toward the horizon like a moonlit path instead of a blob below you
   const hl=Math.hypot(Math.cos(ang),0.4),me=0.12+0.32*smooth(0,0.8,-el),mx=-Math.cos(ang)/hl*Math.cos(me),mz=0.4/hl*Math.cos(me),my=Math.sin(me);
   u.moonDir.value.set(mx,my,mz);u.moonAmt.value=night;
+  {const a=(trClock()/DAY_LEN/9+0.1)*Math.PI*2;u.moonPh.value.set(0.8*Math.sin(a),0.14,1).normalize();}  // (its phase: waxing to full to waning over nine days, never less than gibbous)
   const low=1-smooth(0.08,0.5,el),isSun=el>-0.05;  // (low: how low the light is, 1 from a little before sunset on)
   if(isSun){sun.color.copy(C.sunD).lerp(C.sunDu,dusk).lerp(C_GOLD,goldH*0.45);sun.intensity=0.62*(1+SUN_LOW*low)*Math.max(smooth(-0.05,0.15,el),smooth(-0.04,0.05,el)*goldH*1.15);}
   else{dx=mx;dy=my;dz=mz;sun.color.copy(C.moon);sun.intensity=0.22*smooth(0.05,0.3,-el);}
