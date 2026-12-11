@@ -5,6 +5,7 @@ import {shopAwning} from './world.js';
 import {oBoxMake} from './collision.js';
 import {signText} from './depots.js';
 import {BM,bmX,bmZ} from './worldmap.js';
+import {SD_PAINT} from './surface.js';
 import {MINI_R,v2Dist,v2Hn,v2Wrap} from './v2.js';
 import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_STEP,RD_Y,rdNear,v2Flatten} from './v2roads.js';
 import {SH_CEIL,shopDraw,shopSolids,upShell} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -167,7 +168,7 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
     if(-dz*q.n[0]+dx*q.n[1]<0){[a,b]=[b,a];[ya,yb]=[yb,ya];[ba,bb]=[bb,ba];}
     P.quad([[a[0]-X,ba,a[1]-Z],[b[0]-X,bb,b[1]-Z],[b[0]-X,yb,b[1]-Z],[a[0]-X,ya,a[1]-Z]],[q.n[0],0,q.n[1]],KERB_COL);}
   for(const C of T.zeb){const y=C.y+RD_Y+0.013,q=(a0,a1,l0,l1)=>{const c=(a,l)=>[C.x+C.tx*a+C.nx*l-X,y,C.z+C.tz*a+C.nz*l-Z];const Q=[c(a0,l0),c(a1,l0),c(a1,l1),c(a0,l1)];
-      const cr=(Q[1][0]-Q[0][0])*(Q[2][2]-Q[0][2])-(Q[1][2]-Q[0][2])*(Q[2][0]-Q[0][0]);P.quad(cr>0?Q.reverse():Q,[0,1,0],0xf2f2ee);};
+      const cr=(Q[1][0]-Q[0][0])*(Q[2][2]-Q[0][2])-(Q[1][2]-Q[0][2])*(Q[2][0]-Q[0][0]);P.uvy=SD_PAINT;P.quad(cr>0?Q.reverse():Q,[0,1,0],0xf2f2ee);P.uvy=undefined;};  // (paint: it wears, js/surface.js)
     for(let l=-RD_HW+0.35;l<RD_HW-0.3;l+=0.9)q(-ZB_HALF,ZB_HALF,l,l+0.5);}  // (the stripes along the road, across it in a row)
   const kk={P,G};
   for(const B of T.bld){const {w,d,y0,yb,fl,col}=B,top=y0+fl*3.5,front=d/2;let inside=null;

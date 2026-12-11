@@ -174,7 +174,7 @@ function updateShopFolk(dt,cx,cz){if(!SF.crowd)SF.crowd=makeCrowd(SF_MAX);SF.t-=
 
 // indoor light is even: every face of an indoor builder lit mostly as if it faced up (its own way a little), so a
 // room's walls and fittings aren't dark on the side away from the sun (the shops' k.I, the hotel's floors)
-function evenLight(g){const n=g.n;for(let i=0;i<n.length;i+=3){const x=n[i]*0.5,y=n[i+1]*0.5+0.85,z=n[i+2]*0.5,l=Math.hypot(x,y,z);n[i]=x/l;n[i+1]=y/l;n[i+2]=z/l;}}
+function evenLight(g){g.indoor=true;const n=g.n;for(let i=0;i<n.length;i+=3){const x=n[i]*0.5,y=n[i+1]*0.5+0.85,z=n[i+2]*0.5,l=Math.hypot(x,y,z);n[i]=x/l;n[i+1]=y/l;n[i+2]=z/l;}}
 
 /* buying */
 const WALLET_KEY='pocketCity.wallet';

@@ -14,8 +14,9 @@ import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCK
   drawPylons,estateBlock,fading,farDistrict,gcDraw,gcKeep,gcNear,gptAt,hwBillboard,hwGround,kerbX,laneDist,laneHouses,
   lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,oldTown,parkDrive,
   parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,propDepthMat,
-  pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roofKit,seat,shore,signalHead,
-  streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
+  pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,shore,
+  signalHead,streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,v2Chunk,v2Ground,v2Tile,
+  villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
@@ -78,7 +79,14 @@ function leafTree0(P,x,y,z,s,g){
   P.cyl(x,y,z,0.24*s,2.6*s,0x6b4a2f,6,0.14*s,{top:false});
   P.blob(x,y+1.9*s,z,3*s,2.5*s,3*s,g,{lump:0.12});
   P.blob(x+c*0.7*s,y+3*s,z+sn*0.7*s,2*s,1.9*s,2*s,shade(g,1.12),{seg:7,rings:4,lump:0.12});
-  P.blob(x-c*0.8*s,y+2.4*s,z-sn*0.8*s,1.7*s,1.5*s,1.7*s,shade(g,0.95),{seg:7,rings:4,lump:0.1});}
+  P.blob(x-c*0.8*s,y+2.4*s,z-sn*0.8*s,1.7*s,1.5*s,1.7*s,shade(g,0.95),{seg:7,rings:4,lump:0.1});
+  // (two small boughs sticking out, so the outline isn't three balls)
+  P.blob(x-sn*1.15*s,y+2.1*s,z+c*1.15*s,1.25*s,1.05*s,1.25*s,shade(g,1.04),{seg:6,rings:3,lump:0.14});
+  P.blob(x+sn*0.95*s+c*0.5*s,y+3.5*s,z-c*0.95*s+sn*0.5*s,1.15*s,1*s,1.15*s,shade(g,1.16),{seg:6,rings:3,lump:0.14});}
+// a bush about a metre high at s = 1: two lumpy blobs (leaves like a tree's crown: it's made inside swayed)
+function shrub(P,x,y,z,s,g){const a=posRand(x,z,3)*Math.PI*2,c=Math.cos(a),sn=Math.sin(a);
+  swayed(y,1.3*s,0.035*s,()=>{P.blob(x,y,z,1.5*s,1.05*s,1.4*s,g,{seg:7,rings:4,lump:0.2,dark:0.7});
+    P.blob(x+c*0.45*s,y+0.4*s,z+sn*0.45*s,0.95*s,0.8*s,0.95*s,shade(g,1.12),{seg:6,rings:3,lump:0.18});});}
 // a pine about 6.5 m tall at s = 1: a thin trunk and three cones
 function pineTree(P,x,y,z,s){swayed(y,6.5*s,0.07*s,()=>pineTree0(P,x,y,z,s));}
 function pineTree0(P,x,y,z,s){
@@ -321,11 +329,12 @@ function makeChunk(cx,cz){
   if(cty&&HW_BLOCKS.has(key)&&!RIV_BLOCKS.has(key)&&!mlRail(cx,cz)&&!terBlock(cx,cz))hwBillboard(k,cx,cz);  // (js/details.js)  // a winding road between the cities (js/highway.js)
   if(!coast&&!pw&&!yd&&!cty&&!es)for(const sx of [-1,1])for(const sz of [-1,1]){if(castleNode(cx+(sx>0?1:0),cz+(sz>0?1:0)))continue;brkOpen();lamp(k,sx*(kerbX(cx,cz,sx)-1.2),sz*(LOT-1.2));signalHead(k,cx,cz,sx,sz);brkClose('post');}  // (the boulevard's kerb is further back: js/boulevard.js)
   if(!coast&&!pw&&!yd&&!cty&&!es){brkOpen();drawStreetSigns(k,cx,cz);const sg=brkClose(null);if(BRK_REC)BRK_REC.signs=sg;}
-  if(!custom&&!coast&&!pw&&!yd&&!cty&&!es&&!bv&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz)&&!castleInner(cx,cz)&&!DEPOT_AT.has(key)&&dist!=='green')streetClutter(k,cx,cz,dist);  // hydrants, bins, post boxes... (js/details.js)  // the street name signs at a city's junctions (js/streets.js)
+  if(!custom&&!coast&&!pw&&!yd&&!cty&&!es&&!bv&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz)&&!castleInner(cx,cz)&&!DEPOT_AT.has(key)&&dist!=='green'){streetClutter(k,cx,cz,dist);roadCovers(k,cx,cz);}  // hydrants, bins, post boxes... (js/details.js)  // the street name signs at a city's junctions (js/streets.js)
   if(k.keep){k.keep=null;for(const g of [k.B,k.P,k.G,k.I,k.GL,k.T])g.keep=null;}
   mtDraw(k,key);  // the metro's viaduct (js/metro.js)
   gcDraw(k,cx,cz);  // the Goldcrest Bridge (js/estate.js)
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
+  k.I.indoor=true;  // (insides: plain grain, no wear, js/surface.js)
   const gl=meshOf(k.GL,airGlassMat,false),ins=meshOf(k.I,propMat,true);if(gl)gl.renderOrder=3;if(ins)ins.receiveShadow=false;  // (the airport's glass, and its insides: no shadows on them, so they're bright like a skylit hall)
   const mP=meshOf(P,propMat,true),mG=meshOf(k.G,glowMat,false),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(k.T,terMat,true),mG,gl,ins,meshOf(k.W,riverUnderMat,false),...poolMeshes(k.PL,k.PW,meshOf)].filter(Boolean);  // (k.W: the water under a river's bridges)
   meshes.forEach(m=>{if(m.material===facadeMat||m.material===glowMat||m.material===terMat)m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);  // (buildings, lights and hills are seen by the reflection snapshot, js/renderer.js; props are too small to be worth drawing again)
@@ -357,6 +366,6 @@ function updateStreaming(F){
   for(const ch of chunks.values())if(Math.max(Math.abs(ch.cx-pcx),Math.abs(ch.cz-pcz))>R+1)unloadChunk(ch);
 }
 export {CUSTOM,chunks,surfH,raisedAt,groundY,outBlocked,raised,stairsOut,solidUp,bollard,solid,tree,posRand,leafTree,
-  leafTree0,pineTree,pineTree0,lamp,door,SHOP_KINDS,SHOP_COLS,shopKind,shopSign,shopAwning,towerDoor,officeRoof,bench,
+  leafTree0,shrub,pineTree,pineTree0,lamp,door,SHOP_KINDS,SHOP_COLS,shopKind,shopSign,shopAwning,towerDoor,officeRoof,bench,
   pond,city,park,townSquare,cityHt,DCELL,isQuayCell,districtAt,residential,fence,industrial,meshOf,makeChunk,
   streamReady,unloadChunk,updateStreaming};

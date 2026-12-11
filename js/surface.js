@@ -47,53 +47,116 @@ function sdTexture(){
     let s=0;for(let k=-5;k<=5;k++)s+=W[((j+k+N)%N)*N+i]*(1-Math.abs(k)/6);d[q+3]=cl(0.5+(s/6-0.5)*2.4+(v5-0.5)*0.5);}
   const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.generateMipmaps=true;
   t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t;}
-const SD_U={sdTex:{value:sdTexture()},sdOn:{value:OPT.detail===false?0:1}};
+const SD_U={sdTex:{value:sdTexture()},sdOn:{value:OPT.detail===false?0:1},sdFol:{value:OPT.plants===0?0:1}};
 // (how much ground one pixel covers, for the joints: from the picture itself where the graphics card can say)
 const SD_DERIV=renderer.capabilities.isWebGL2||!!renderer.extensions.get('OES_standard_derivatives');
-const SD_GLSL=`uniform sampler2D sdTex;uniform float sdOn;
-vec3 surfDetail(vec3 c){
-  vec3 n=normalize(vNlN);
-  if(abs(n.y)<0.5){  // a wall: grain, soft stains, streaks running down it
+/* Wear (the fifth step toward a more realistic look, 2026-12-11), all in surfDetail, so it follows the same setting:
+     tarmac   cracks sealed with tar (wide dark lines, in some stretches), repair patches (a rectangle of newer or
+              older tarmac in some 7 m squares, a tar seam round it), oil drips; along a road whose strips say where
+              across it a point is (SD_ROAD: uv.y from one edge's value to the other's, js/v2roads.js): a dark line
+              of drips down the middle of each lane, paler wheel tracks, dust along the edges
+     paint    road markings worn through to the tarmac in patches and chipped (shapes marked SD_PAINT, e.g. with
+              GB's uvy; everything bright on the old cities' road plane)
+     concrete chewing gum spots, the odd cracked slab
+     walls    dirty streaks running down, in patches */
+const SD_PAINT=0.96,SD_ROAD=[0.74,0.86],SD_IN=0.88;
+const SD_GLSL=`uniform sampler2D sdTex;uniform float sdOn,sdFol;
+float sdH(vec2 i){return fract(sin(dot(mod(i,vec2(512.0)),vec2(12.9898,78.233)))*43758.5453);}
+vec3 surfDetail(vec3 c,float m){
+  vec3 n=normalize(vNlN);bool in_=m>0.87&&m<0.89;
+  // (indoors, evenLight in js/v2shops.js has tilted the walls' normals up: a floor's or ceiling's is still straight up)
+  if(abs(n.y)<0.5||in_&&n.y<0.95){  // a wall: grain, soft stains, streaks running down it, dirtier streaks in patches (outdoors)
     vec2 q=abs(n.x)>abs(n.z)?vNlW.zy:vNlW.xy;
     float g=texture2D(sdTex,q*0.31).r-0.5,b=texture2D(sdTex,q*0.091).g-0.5,s=texture2D(sdTex,vec2(q.x*0.83,q.y*0.11)).a-0.5;
-    return c*(1.0+g*0.09+b*0.09+s*0.08);}
-  vec2 p=vNlW.xz;
+    if(in_)return c*(1.0+g*0.07+b*0.06);
+    float st=texture2D(sdTex,vec2(q.x*0.06,q.y*0.007)+0.4).a,pa=texture2D(sdTex,q*0.019+0.7).g;
+    return c*(1.0+g*0.09+b*0.09+s*0.08)*(1.0-0.12*smoothstep(0.56,0.74,st)*smoothstep(0.42,0.64,pa));}
+  vec2 p=vNlW.xz;float dist=distance(vNlW,cameraPosition);
+  ${SD_DERIV?'vec2 fw=fwidth(p);':'vec2 fw=vec2(dist*dist*0.0017/max(abs(cameraPosition.y-vNlW.y),0.4));'}
+  float px=max(fw.x,fw.y);
   vec4 t1=texture2D(sdTex,p*0.73),t3=texture2D(sdTex,p*0.17),t2=texture2D(sdTex,p*0.091+0.37);
   float b2=texture2D(sdTex,p*0.0213+0.11).g-0.5,bl=texture2D(sdTex,p.yx*0.59+0.5).a-0.5;
   float gr=(t1.r-0.5)*0.55+(t3.r-0.5)*0.75,b1=t2.g-0.5;
+  if(in_)return c*(1.0+gr*0.12+b1*0.07);  // (a floor indoors: no cracks, oil or joints)
   float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),sat=mx-mn;
   float wG=smoothstep(1.02,1.16,c.g/max(c.r,0.01))*smoothstep(1.05,1.22,c.g/max(c.b,0.01));
   float wA=(1.0-smoothstep(0.34,0.44,mx))*(1.0-smoothstep(0.05,0.11,sat))*(1.0-wG);
   float wC=smoothstep(0.42,0.54,mx)*(1.0-smoothstep(0.09,0.17,sat))*(1.0-wG);
   float wS=smoothstep(0.08,0.18,c.r-c.b)*smoothstep(0.5,0.66,c.r)*step(c.g,c.r)*(1.0-wG)*(1.0-wC);
   float wO=clamp(1.0-wG-wA-wC-wS,0.0,1.0),lvl=smoothstep(0.93,0.98,n.y);
+#ifdef SD_GROUND
+  float pnt=smoothstep(0.5,0.7,mx);
+#else
+  float pnt=step(0.93,m);
+#endif
   float d=1.0+wO*(gr*0.09+b1*0.08)+wA*(gr*0.4+b1*0.15+b2*0.1)+wC*(gr*0.14+b1*0.1+b2*0.07)
     +wS*(gr*0.16+b1*0.1+(t1.a-0.5)*0.06)+wG*(((t1.a-0.5)+bl)*0.2+(t3.a-0.5)*0.14+b1*0.13+b2*0.09);
   d*=1.0-(wA*0.42+wC*0.16)*lvl*t2.b*smoothstep(0.0,0.14,b2);  // cracks, in patches
   c*=d;
   c=mix(c,c*mix(vec3(1.06,1.0,0.87),vec3(0.95,1.0,1.05),clamp(0.5+b1*1.3+b2*0.8,0.0,1.0)),wG);  // grass: yellower here, bluer there
+  if(wA>0.01&&lvl>0.5){  // tarmac's wear
+    // cracks sealed with tar
+    float w=1.0-0.3*texture2D(sdTex,p*0.031+0.63).b*smoothstep(0.03,0.17,texture2D(sdTex,p*0.0057+0.29).g-0.5);
+    // repair patches: most square to the world, some turned
+    vec2 pc=p/7.0,pi=floor(pc);float ph=sdH(pi+3.7);
+    if(ph<0.22){vec2 q=(pc-pi-(vec2(sdH(pi+11.3),sdH(pi+27.1))*0.4+0.3))*7.0;float a=ph<0.15?0.0:sdH(pi+5.9)*3.1416,ca=cos(a),sa=sin(a);
+      q=vec2(q.x*ca+q.y*sa,q.y*ca-q.x*sa);
+      float e=max(abs(q.x)-(0.5+sdH(pi+41.0)*1.1),abs(q.y)-(0.4+sdH(pi+53.0)*0.8))+b1*0.06,ew=max(0.012,px);
+      w*=mix(1.0,mix(0.8,1.13,step(0.55,sdH(pi+71.0))),1.0-smoothstep(-ew,ew,e));
+      w*=1.0-0.28*(1.0-smoothstep(0.0,0.03+px,abs(e)))*min(1.0,0.03/max(px,0.001));}
+    // oil drips
+    vec2 oc=p/2.3,oi=floor(oc);float oh=sdH(oi+91.0);
+    if(oh<0.3){float rr=0.1+oh*1.1;w*=1.0-0.3*(1.0-smoothstep(rr*0.25,rr,length((oc-oi-(vec2(sdH(oi+17.0),sdH(oi+33.0))*0.6+0.2))*2.3)+gr*0.06));}
+    // along a road: drips down each lane's middle, paler wheel tracks, dust at the edges
+    if(m>${(SD_ROAD[0]-0.005).toFixed(3)}&&m<${(SD_ROAD[1]+0.005).toFixed(3)}){float t=(m-${SD_ROAD[0].toFixed(2)})/${(SD_ROAD[1]-SD_ROAD[0]).toFixed(2)},u=abs(fract(t*2.0)-0.5)*3.6,e=min(t,1.0-t)*7.2;
+      w*=1.0-(0.1+b1*0.1)*(1.0-smoothstep(0.1,0.55,u));w*=1.0+0.07*(1.0-smoothstep(0.0,0.4,abs(u-0.85)));
+      c=mix(c,vec3(0.5,0.47,0.4),wA*0.32*(1.0-smoothstep(0.0,0.55,e+b1*0.5+gr*0.25)));}
+    c*=mix(1.0,w,wA);}
+  // paint worn through to the tarmac in patches, chipped all over
+  if(pnt>0.01)c=mix(c,SD_ASPH*(1.0+gr*0.4),pnt*lvl*min(0.7,smoothstep(0.56,0.8,0.5+b1*0.8+b2*0.9+(t3.r-0.5)*0.6)*0.6+smoothstep(0.7,0.92,t1.r)*0.16));
+  if(wC>0.01&&lvl>0.5&&pnt<0.5){  // concrete: chewing gum
+    vec2 gc=p/0.83,gi=floor(gc);float gh=sdH(gi+7.7);
+    if(gh<0.16){float rr=0.022+gh*0.15;c*=1.0-wC*0.3*(1.0-smoothstep(rr*0.6,rr,length((gc-gi-(vec2(sdH(gi+13.0),sdH(gi+29.0))*0.7+0.15))*0.83)))*min(1.0,rr/max(px,0.001)*0.8);}}
   // paving joints at street level (the old cities' lots and pavements are square to the world): a slab each metre
-  if(wC>0.01&&vNlW.y>0.1&&vNlW.y<0.45&&lvl>0.5){
-    float dist=distance(vNlW,cameraPosition);
-    ${SD_DERIV?'vec2 fw=fwidth(p);':'vec2 fw=vec2(dist*dist*0.0017/max(abs(cameraPosition.y-vNlW.y),0.4));'}
+  if(wC>0.01&&vNlW.y>0.1&&vNlW.y<0.45&&lvl>0.5&&pnt<0.5){
     vec2 e=(0.5-abs(fract(p/${SD_SLAB.toFixed(1)})-0.5))*${SD_SLAB.toFixed(1)},w=max(vec2(0.011),fw);
     vec2 ln=(1.0-smoothstep(vec2(0.0),w,e))*min(vec2(1.0),0.011/w*1.6);
-    vec2 id=floor(p/${SD_SLAB.toFixed(1)});float h=fract(sin(dot(mod(id,vec2(512.0)),vec2(12.9898,78.233)))*43758.5453);
-    c*=1.0-wC*(0.3*max(ln.x,ln.y)+(h-0.5)*0.07*(1.0-smoothstep(25.0,70.0,dist)));}
+    vec2 id=floor(p/${SD_SLAB.toFixed(1)});float h=sdH(id);
+    c*=1.0-wC*(0.3*max(ln.x,ln.y)+(h-0.5)*0.07*(1.0-smoothstep(25.0,70.0,dist))+step(sdH(id+19.0),0.07)*0.32*t2.b);}  // (and the odd cracked slab)
   return c;}
+/* Trees (the sixth step: plants; setting OPT.plants, sdFol). A tree's crown is a few lumpy blobs or cones: here each
+   gets leaves. Its colour is broken into clumps and single leaves (the noise picture looked up on two slanted planes
+   through the tree as it stands before the wind bends it, P, so the leaves ride with the branch), lighter and
+   yellower where a clump catches the light, darker in the gaps; and where the surface turns away from the eye (its
+   outline) pixels are left out by the same leaves, so a crown's edge is ragged like foliage instead of a smooth
+   curve. Trunks get bark: streaks running up. m: -1 a crown (a blob or cone made inside swayed: uv.y 0.3 from
+   GB's _emit), -0.5 the rest of a tree */
+vec3 folDetail(vec3 c,float m,vec3 P){
+  vec3 n=normalize(vNlN);
+  if(!(c.g>c.r*1.06&&c.g>c.b*1.1)){float s=texture2D(sdTex,vec2((P.x+P.z)*1.7,P.y*0.22)).a-0.5,g=texture2D(sdTex,vec2(P.x-P.z,P.y)*0.9).r-0.5;return c*(1.0+s*0.5+g*0.2);}
+  vec4 ta=texture2D(sdTex,vec2(P.x+P.z*0.62,P.y*1.1+P.z*0.31)*SD_LEAF),tb=texture2D(sdTex,vec2(P.z-P.x*0.55,P.y*1.1+P.x*0.27)*SD_LEAF+0.37);
+  vec4 t=mix(ta,tb,smoothstep(-0.35,0.35,abs(n.x)-abs(n.z)));float lf=t.r-0.5,cl=t.g-0.5;
+  if(m>-0.75)return c*(1.0+lf*0.35+cl*0.25);  // (fronds and strands: flat strips, no outline to break up)
+  float rim=1.0-abs(dot(n,normalize(cameraPosition-vNlW)));
+  if(rim+lf*0.55+cl*0.5>0.8)discard;
+  c*=1.0+lf*0.55+cl*0.6;
+  return mix(c,c*vec3(1.15,1.05,0.78),clamp(0.5+cl*2.0+lf,0.0,1.0)*0.6)*0.97;}
 `;
-// which: 'prop' (only marked shapes), 'ter' (all but trees), 'all'
-function addSurface(mat,which){
-  const prev=mat.onBeforeCompile;
+// which: 'prop' (only marked shapes), 'ter' (all but trees), 'all'; ground: the old cities' road plane (its paint is whatever is bright)
+function addSurface(mat,which,ground){
+  const prev=mat.onBeforeCompile,tr=which!=='all';
   mat.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);Object.assign(sh.uniforms,SD_U);
-    if(which!=='all')sh.vertexShader='varying float vSd;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvSd='+(which==='prop'?'step(0.7,uv.y)*':'')+'step(-9.5,uv.x);');
-    sh.fragmentShader=sh.fragmentShader.replace('void main() {',(which!=='all'?'varying float vSd;\n':'')+SD_GLSL+'void main() {')
-      .replace('#include <color_fragment>','#include <color_fragment>\n  if(sdOn>0.5'+(which!=='all'?'&&vSd>0.5':'')+')diffuseColor.rgb=surfDetail(diffuseColor.rgb);');};
+    // (this goes in straight after begin_vertex, so before the wind bends a tree: js/clouds.js)
+    if(tr)sh.vertexShader='varying float vSd;varying vec3 vSdP;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvSd=uv.x<-9.5?(uv.y<0.4?-1.0:-0.5):'+(which==='prop'?'uv.y':'0.9')+';vSdP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {',(tr?'varying float vSd;varying vec3 vSdP;\n':'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+'#define SD_LEAF 0.085\n'+SD_GLSL+'void main() {')
+      .replace('#include <color_fragment>','#include <color_fragment>\n  '+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.7)diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);'
+        :'if(sdOn>0.5)diffuseColor.rgb=surfDetail(diffuseColor.rgb,0.9);'));};
   const key=mat.customProgramCacheKey;mat.customProgramCacheKey=()=>key.call(mat)+'+surf';
   if(!renderer.capabilities.isWebGL2&&SD_DERIV)mat.extensions=Object.assign(mat.extensions||{},{derivatives:true});
   mat.needsUpdate=true;}
-addSurface(groundMat,'all');addSurface(propMat,'prop');addSurface(terMat,'ter');addSurface(facadeMat,'all');  // (buildings: their walls' grain and streaks, their roofs)
+addSurface(groundMat,'all',true);addSurface(propMat,'prop');addSurface(terMat,'ter');addSurface(facadeMat,'all');  // (buildings: their walls' grain and streaks, their roofs)
 // a builder's own shapes get the detail (not models copied in with GB.geo): before it's built into a mesh
-function surfMark(gb){const u=gb.uv;for(let i=1;i<u.length;i+=2)if(u[i]===0.48)u[i]=SD_UV;}
-export {SD_N,SD_UV,SD_SLAB,sdTexture,SD_U,SD_DERIV,SD_GLSL,addSurface,surfMark};
+// (a builder of insides, marked by evenLight in js/v2shops.js, gets SD_IN: plain grain, no weather or wear)
+function surfMark(gb){const u=gb.uv,v=gb.indoor?SD_IN:SD_UV;for(let i=1;i<u.length;i+=2)if(u[i]===0.48)u[i]=v;}
+export {SD_N,SD_UV,SD_SLAB,sdTexture,SD_U,SD_DERIV,SD_PAINT,SD_ROAD,SD_IN,SD_GLSL,addSurface,surfMark};

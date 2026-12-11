@@ -102,6 +102,9 @@ function makeGround(){
   const S=1024,k=S/CH,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),r=rng(7);
   g.fillStyle='#3b3e45';g.fillRect(0,0,S,S);
   for(let i=0;i<9000;i++){const v=48+r()*34|0;g.fillStyle=`rgba(${v},${v},${v+6},.4)`;g.fillRect(r()*S,r()*S,2,2);}
+  // wear: a dark line of drips down the middle of each lane (3 m in from each edge of the picture, both ways) and paler wheel tracks beside it
+  for(const c0 of [3,CH-3])for(const [o,w,col] of [[0,1,'rgba(0,0,0,.06)'],[0,0.5,'rgba(0,0,0,.08)'],[-0.85,0.4,'rgba(255,255,255,.035)'],[0.85,0.4,'rgba(255,255,255,.035)']]){
+    g.fillStyle=col;g.fillRect((c0+o-w/2)*k,0,w*k,S);g.fillRect(0,(c0+o-w/2)*k,S,w*k);}
   g.fillStyle='#f2c443'; const lw=0.16*k;
   for(let t=10;t<68;t+=6){g.fillRect(0,t*k,lw,3*k);g.fillRect(S-lw,t*k,lw,3*k);g.fillRect(t*k,0,3*k,lw);g.fillRect(t*k,S-lw,3*k,lw);}
   g.fillStyle='rgba(240,240,236,.92)';

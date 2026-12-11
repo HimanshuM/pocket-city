@@ -4,6 +4,7 @@ import {CH,hash2} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {scene} from './renderer.js';
 import {signalT} from './signals.js';
+import {SD_PAINT} from './surface.js';
 import {RD_HW,RD_NODES,RD_Y} from './v2roads.js';
 import {TW_ZEB,arms,twFrame} from './v2town.js';
 // The cay's busiest crossroads (RD_NODES with sig: the town's two on the Hill Road and the Coral Bridge's junction)
@@ -48,7 +49,7 @@ function sigDraw(k,cx,cz){const key=wrapCX(cx)+','+wrapCZ(cz),X=k.ox+(wrapCX(cx)
     // the stop line across the incoming lane
     const y=a.p.y+RD_Y+0.014,c=(along,across)=>[a.p.x+P.ox*along+P.rx*across-X,y,a.p.z+P.oz*along+P.rz*across-Z];
     const q=[c(SG_BACK-0.2,0.15),c(SG_BACK+0.2,0.15),c(SG_BACK+0.2,RD_HW-0.3),c(SG_BACK-0.2,RD_HW-0.3)],cr=(q[1][0]-q[0][0])*(q[2][2]-q[0][2])-(q[1][2]-q[0][2])*(q[2][0]-q[0][0]);
-    k.P.quad(cr>0?q.reverse():q,[0,1,0],0xf2f2ee);}}
+    k.P.uvy=SD_PAINT;k.P.quad(cr>0?q.reverse():q,[0,1,0],0xf2f2ee);k.P.uvy=undefined;}}
 // the lamps: one instanced mesh, each lamp lit in its own colour or dark
 const SG_COL={r:new THREE.Color(1,0.12,0.08),y:new THREE.Color(1,0.62,0.08),g:new THREE.Color(0.15,1,0.45),w:new THREE.Color(0.95,0.95,0.9),wr:new THREE.Color(1,0.3,0.1),off:new THREE.Color(0.08,0.08,0.09)};
 const SGL={mesh:null};

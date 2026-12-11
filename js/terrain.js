@@ -1,9 +1,9 @@
 /* ---------- terrain: hills in the open countryside ---------- */
 import * as THREE from 'three';
-import {CH,GREENS,HALF,OPT,R,clamp,pick,shade} from './util.js';
+import {CH,GREENS,HALF,OPT,R,clamp,hash2,pick,rng,shade} from './util.js';
 import {ISLANDS,WORLD_CH,WORLD_CW,WRAP_X0,WRAP_Z0,isCountry,isLand,wrapCX,wrapCZ} from './worldplan.js';
 import {REFL_LAYER,camera,scene} from './renderer.js';
-import {CUSTOM,leafTree,pineTree,solidUp} from './world.js';
+import {CUSTOM,leafTree,pineTree,shrub,solidUp} from './world.js';
 import {parkwayAt,pwCover} from './parkway.js';
 import {HW_BLOCKS} from './highway.js';
 import {HW_SIGNS} from './hwsigns.js';
@@ -115,6 +115,9 @@ function hills(k,cx,cz){const {r}=k,P=k.T,Y=(lx,lz)=>0.2+terH(k.ox+lx,k.oz+lz);k
     if(y>270+r()*40||!dry(x,z))continue;
     if(y>38||r()<0.2)pineTree(P,x,y,z,s);else leafTree(P,x,y,z,s,g);  // (js/world.js)
     solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
+  // bushes (their own random numbers: the block's layout stays as it was)
+  {const rb=rng(hash2(cx,cz)^0x51ed),nb=Math.round(4+18*clamp((wood-0.45)/0.3,0,1));
+    for(let i=0;i<nb;i++){const x=(rb()-0.5)*76,z=(rb()-0.5)*76,s=0.7+rb()*0.8,g=pick(GREENS,rb),y=Y(x,z);if(y<0.6||y>200||!dry(x,z))continue;shrub(P,x,y-0.12,z,s,shade(g,0.92));}}
   const rocks=1+(r()*4|0)+(terH(k.ox,k.oz)>30?3:0)+(mtn?6:0);
   for(let i=0;i<rocks;i++){const x=(r()-0.5)*72,z=(r()-0.5)*72,w=1.2+r()*2.6,d=1.2+r()*2.6,y=Math.min(Y(x-w/2,z-d/2),Y(x+w/2,z-d/2),Y(x-w/2,z+d/2),Y(x+w/2,z+d/2))-0.3,h=0.8+r()*1.6+Y(x,z)-y-0.5;  // (sunk to its lowest corner)
     if(!dry(x,z))continue;P.box(x,y,z,w,h,d,shade(0x8d8a80,0.85+r()*0.25));if(r()<0.5)P.box(x+(r()-0.5)*w*0.4,y+h-0.1,z+(r()-0.5)*d*0.4,w*0.6,h*0.45,d*0.6,0x9a978c);

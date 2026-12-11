@@ -1,0 +1,136 @@
+/* ---------- grass: tufts and wild flowers round the camera ---------- */
+import * as THREE from 'three';
+import {CH,HALF,OPT,clamp,hash2,rng} from './util.js';
+import {camera,scene} from './renderer.js';
+import {chunks} from './world.js';
+import {mlDist,mlRail} from './mltrack.js';
+import {terColor,terMat,terVN} from './terrain.js';
+import {MPR,MPR_W,MR_W,MTN_STREAMS,mprDist,mrKey,mtnStreamDist} from './mountains.js';
+import {addNightLights} from './nightlights.js';
+import {WIND_GLSL,WIND_U,addClouds} from './clouds.js';
+import {castleHole,caveCell,hotelHole,tunHole,v2Dist,v2Grid,v2IsleAt,v2Open} from './index.js';  // (files loaded later: index.js runs every module in order)
+/* Open ground was a flat sheet of green. Near the camera it now grows: tufts of grass (a few blades each, leaning
+   every way, darker at the foot) and here and there drifts of wild flowers, swaying in the wind (js/clouds.js).
+   The sixth step toward a more realistic look (2026-12-11); setting: Plants (OPT.plants: 0 off, 1 some, 2 lush).
+
+   Where they grow is worked out once per block or tile, the first time the camera comes near it, a little each
+   frame (GR_MS): in each of its 5 m ground cells GR_N x GR_N spots, each kept or not by a patchy noise (so meadows
+   have thick and thin parts) and only on open natural ground:
+     the Sunset Islands' tiles (grCellV2): inland of the sand, clear of roads, the town, plots, resorts, the park's
+       paths and everything else trees keep off (v2Open, js/v2.js), not in anything solid;
+     the old world's hill blocks (grCellHill): on the green of the hills, off streams, cuttings and the pass.
+   (Lawns, parks and the flat countryside don't have them yet: a new kind of ground needs its own grCell.)
+   Each spot keeps its place on the ground as its 5 m grid draws it, the slope there, a size, a colour (the ground's
+   own, a touch lighter or darker, some dry) and whether it flowers (ch.gr.a, GR_S numbers a tuft).
+
+   Drawing: two instanced meshes (GR.m the tufts, GR.f the flower heads: 2 draw calls, no shadows cast), filled from
+   the tufts within reach of the camera whenever it has moved GR_MOVE or more were worked out. Each tuft has its own
+   reach (most only show close by, a third as far as GR.R), and the shader shrinks it to nothing over the last part of
+   that, so nothing pops in. Their normals all point up, so they take the light exactly as the ground under them. */
+const GR_N=7,GR_S=11,GR_MOVE=3,GR_MS=1.4,GR_MAX=8000,GR_FMAX=800;
+const GR={R:34,k:1,m:null,f:null,x:1e9,z:1e9,dirty:false,n:0,nf:0,lvl:-1};
+const GR_FLOWERS=[[0.96,0.95,0.88],[0.97,0.82,0.2],[0.93,0.52,0.68],[0.62,0.5,0.86],[0.88,0.27,0.22]];
+const GR_U={grCam:{value:new THREE.Vector2()}};
+const grassMat=new THREE.MeshLambertMaterial({vertexColors:true});
+addNightLights(grassMat,0.55);addClouds(grassMat);
+{const prev=grassMat.onBeforeCompile;
+  grassMat.onBeforeCompile=(sh,r)=>{prev(sh,r);Object.assign(sh.uniforms,WIND_U,GR_U);
+    // each tuft: shrunk to nothing toward its own reach (gA), bent downwind from its foot (the same gusts as the trees)
+    sh.vertexShader='attribute float gA;uniform vec2 grCam;\n'+WIND_GLSL+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  {vec3 ip=(modelMatrix*vec4(instanceMatrix[3].xyz,1.0)).xyz;
+   transformed*=1.0-smoothstep(gA*0.7,gA,distance(ip.xz,grCam));
+   float ph=dot(ip.xz,wD)*0.06,g=0.55+0.45*sin(wT*0.55-ph*1.2)*sin(wT*0.21-ph*0.5+1.7);
+   float s=wK*g*(0.6+0.4*sin(wT*2.3-ph*4.0+ip.x*0.7+ip.z*0.9));
+   transformed+=(vec4(wD.x,0.0,wD.y,0.0)*instanceMatrix).xyz/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz)*s*position.y*position.y;}`);};
+  const key=grassMat.customProgramCacheKey;grassMat.customProgramCacheKey=()=>key.call(grassMat)+'+grass';}
+// a tuft: blades as single triangles (drawn from both sides), all with normals straight up; colour 0.7 at the foot to
+// 1.12 at the tip (times the tuft's own colour). A flower: five small heads, each a flat and an upright diamond
+function grGeo(flower){const p=[],c=[],r=rng(flower?977:311);
+  const tri=(a,b,d,ca,cb,cd)=>{for(const [v,col] of [[a,ca],[b,cb],[d,cd],[a,ca],[d,cd],[b,cb]]){p.push(...v);c.push(...col);}};
+  if(!flower)for(let i=0;i<10;i++){const a=i/10*Math.PI*2+r()*0.7,d=i?0.05+r()*0.17:0,h=0.14+r()*0.2,w=0.014+r()*0.011,ln=0.04+r()*0.17,ca=Math.cos(a),sa=Math.sin(a),
+      bx=ca*d,bz=sa*d,t=a+(r()-0.5)*1.6,F=[0.66,0.68,0.66],T=[1.14,1.12,0.95];
+    tri([bx-sa*w,0,bz+ca*w],[bx+sa*w,0,bz-ca*w],[bx+Math.cos(t)*ln,h,bz+Math.sin(t)*ln],F,F,T);}
+  else for(let i=0;i<5;i++){const a=i/5*Math.PI*2+r(),d=0.04+r()*0.14,x=Math.cos(a)*d,z=Math.sin(a)*d,y=0.2+r()*0.13,q=0.02+r()*0.012,W=[1,1,1],M=[0.8,0.78,0.66];
+    tri([x-q,y,z],[x,y,z+q],[x+q,y,z],W,W,W);tri([x+q,y,z],[x,y,z-q],[x-q,y,z],W,W,W);
+    tri([x-q,y-q*0.4,z],[x,y+q,z],[x+q,y-q*0.4,z],M,W,M);tri([x,y-q*0.4,z-q],[x,y+q,z],[x,y-q*0.4,z+q],M,W,M);}
+  const g=new THREE.BufferGeometry(),n=new Float32Array(p.length);for(let i=1;i<n.length;i+=3)n[i]=1;
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));return g;}
+function grMesh(flower,max){const g=grGeo(flower);g.setAttribute('gA',new THREE.InstancedBufferAttribute(new Float32Array(max),1));
+  const m=new THREE.InstancedMesh(g,grassMat,max);m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3),3);
+  m.count=0;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=false;m.visible=false;scene.add(m);return m;}
+GR.m=grMesh(false,GR_MAX);GR.f=grMesh(true,GR_FMAX);
+
+// --- where they grow
+// one spot's tuft: its size and reach by chance, its colour the ground's (col), dry here and there; flowers in drifts
+function grPut(L,r,x,y,z,nx,nz,col,dens){
+  const v=0.86+0.26*r(),dry=r()<0.12,fl=terVN(x/17+40.1,z/17+11.3)>0.6&&r()<0.4?1+Math.floor(terVN(x/70+5.3,z/70+9.1)*4.99):0;
+  L.push(x,y,z,0.65+0.4*r()+0.45*dens,r(),nx,nz,col[0]*v*(dry?1.14:1),col[1]*v*(dry?1.03:1),col[2]*v*(dry?0.8:1),fl);}
+// the solid things over a cell (a boulder, a wall, a hut): no grass inside them
+function grSolid(ch,x0,z0){const S=5,B=[];for(const b of ch.boxes)if(b[0]<x0+S&&b[2]>x0&&b[1]<z0+S&&b[3]>z0)B.push(b);
+  return B.length?(x,y,z)=>B.some(b=>x>b[0]-0.15&&x<b[2]+0.15&&z>b[1]-0.15&&z<b[3]+0.15&&(b[5]===undefined||b[5]<y+0.4)):null;}
+function grCellV2(ch,i,j,L,r,hs){const S=5,ox=(ch.cx+0.5)*CH,oz=(ch.cz+0.5)*CH,x0=ox-HALF+i*S,z0=oz-HALF+j*S,xm=x0+S/2,zm=z0+S/2;
+  if(tunHole(x0,z0)||castleHole(x0,z0)||hotelHole(x0,z0)||caveCell(x0,z0))return;
+  const [dm,I]=v2IsleAt(xm,zm);if(dm<42)return;  // (the beach)
+  const h=(a,b)=>hs[(j+b)*17+i+a],gx=((h(1,0)+h(1,1))-(h(0,0)+h(0,1)))/(2*S),gz=((h(0,1)+h(1,1))-(h(0,0)+h(1,0)))/(2*S),l=Math.hypot(gx,1,gz);
+  if(1/l<0.82)return;  // (too steep: bare)
+  // (Coral Key's verges, walking track and greens are mown right back to the plots)
+  const rm=I&&I.id==='coral'?11.5:0.7,open=(x,z,m)=>v2Open(x,z,rm+m,0.4+m,0.5+m,0.5+m,m-1.5);
+  const all=dm>58&&open(xm,zm,3.6),sol=grSolid(ch,x0,z0),dry=clamp((1-1/l)*5,0,0.35),col=[0.5,0.7,0.37].map((v,q)=>v*(1-dry)+[0.55,0.5,0.4][q]*dry);
+  for(let b=0;b<GR_N;b++)for(let a=0;a<GR_N;a++){const x=x0+(a+r())*S/GR_N,z=z0+(b+r())*S/GR_N,q=r(),q2=r(),dens=terVN(x/11+3.3,z/11+7.7);
+    if(q>0.2+1.2*dens)continue;
+    if(!all&&(v2Dist(x,z)<46+8*q2||!open(x,z,0)))continue;
+    const y=v2Grid(hs,x-ox,z-oz);if(sol&&sol(x,y,z))continue;
+    grPut(L,r,x,y,z,-gx/l,-gz/l,col,dens);}}
+// (a hill block's heights are read back from its ground mesh, hs: terH is far too slow to ask for every tuft)
+function grCellHill(ch,i,j,L,r,hs){const S=5,ox=(ch.cx+0.5)*CH,oz=(ch.cz+0.5)*CH,x0=ox-HALF+i*S,z0=oz-HALF+j*S,xm=x0+S/2,zm=z0+S/2;
+  const h=(a,b)=>hs[(j+b)*17+i+a],hm=(h(0,0)+h(1,0)+h(0,1)+h(1,1))/4-0.2;if(hm<0.5||hm>240)return;
+  const gx=((h(1,0)+h(1,1))-(h(0,0)+h(0,1)))/(2*S),gz=((h(0,1)+h(1,1))-(h(0,0)+h(1,0)))/(2*S),l=Math.hypot(gx,1,gz);if(1/l<0.84)return;
+  const key=ch.cx+','+ch.cz,wet=MTN_STREAMS.has(key),rl=mlRail(ch.cx,ch.cz),rd=MPR.blk.has(mrKey(ch.cx,ch.cz)),sol=grSolid(ch,x0,z0),col=terColor(xm,zm,hm,1/l);
+  for(let b=0;b<GR_N;b++)for(let a=0;a<GR_N;a++){const x=x0+(a+r())*S/GR_N,z=z0+(b+r())*S/GR_N,q=r(),dens=terVN(x/11+3.3,z/11+7.7);
+    if(q>0.2+1.2*dens)continue;
+    if(wet&&mtnStreamDist(x,z)<7.5||rl&&mlDist(x,z)<MR_W+2.5||rd&&mprDist(x,z)<MPR_W+3.5)continue;
+    const y=v2Grid(hs,x-ox,z-oz);if(y<0.5||sol&&sol(x,y,z))continue;
+    grPut(L,r,x,y,z,-gx/l,-gz/l,col,dens);}}
+const GR_KINDS={v2:grCellV2,hills:grCellHill};
+// work on a block's tufts until `until` (performance.now); true once they're all there
+function grBuild(ch,until){let g=ch.gr;const f=GR_KINDS[ch.type];
+  if(!g){g=ch.gr={c:0,L:[],off:new Uint32Array(257),a:null,r:rng(hash2(ch.cx,ch.cz)^0x2f6b),hs:ch.v2h};
+    // (the ground's heights at its 5 m grid's corners: a tile keeps them; a hill block's are its ground mesh's first 17 x 17 points, terGround)
+    if(!g.hs){const m=ch.meshes.find(m=>m.material===terMat),P=m&&m.geometry.attributes.position.array;g.hs=new Float32Array(289);if(P&&P.length>=867)for(let q=0;q<289;q++)g.hs[q]=P[q*3+1];}}
+  while(g.c<256){g.off[g.c]=g.L.length/GR_S;f(ch,g.c&15,g.c>>4,g.L,g.r,g.hs);g.c++;if(performance.now()>until)break;}
+  if(g.c<256)return false;
+  g.off[256]=g.L.length/GR_S;g.a=new Float32Array(g.L);g.L=g.r=g.hs=null;return true;}
+
+// --- drawing
+const _grNear=[];
+function grFill(cx,cz){const R=GR.R,k=GR.k,M=GR.m,F=GR.f,ma=M.instanceMatrix.array,mc=M.instanceColor.array,mg=M.geometry.attributes.gA.array,
+    fa=F.instanceMatrix.array,fc=F.instanceColor.array,fg=F.geometry.attributes.gA.array,reach=R+GR_MOVE+1;let n=0,nf=0;
+  const mat=(A,q,x,y,z,nx,nz,s)=>{const ny=Math.sqrt(Math.max(0.1,1-nx*nx-nz*nz)),t=(x*12.9898+z*78.233)%6.2832,c=Math.cos(t),sn=Math.sin(t);
+    // (its up is the slope's; turned its own way round that)
+    let ax=c,ay=-(c*nx+sn*nz)/ny,az=sn;const al=Math.hypot(ax,ay,az);ax/=al;ay/=al;az/=al;
+    A[q]=ax*s;A[q+1]=ay*s;A[q+2]=az*s;A[q+3]=0;A[q+4]=nx*s;A[q+5]=ny*s;A[q+6]=nz*s;A[q+7]=0;
+    A[q+8]=(ay*nz-az*ny)*s;A[q+9]=(az*nx-ax*nz)*s;A[q+10]=(ax*ny-ay*nx)*s;A[q+11]=0;A[q+12]=x-cx;A[q+13]=y;A[q+14]=z-cz;A[q+15]=1;};
+  for(const ch of _grNear){const g=ch.gr;if(!g||!g.a)continue;const a=g.a,x0=ch.cx*CH,z0=ch.cz*CH;
+    const i0=clamp(Math.floor((cx-reach-x0)/5),0,15),i1=clamp(Math.floor((cx+reach-x0)/5),0,15),j0=clamp(Math.floor((cz-reach-z0)/5),0,15),j1=clamp(Math.floor((cz+reach-z0)/5),0,15);
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)for(let t=g.off[j*16+i],e=g.off[j*16+i+1];t<e;t++){const q=t*GR_S,x=a[q],z=a[q+2],rk=a[q+4];
+      if(rk>k)continue;  // (fewer of them on the lower setting)
+      const rt=R*(1-0.66*rk/k),dx=x-cx,dz=z-cz;if(dx*dx+dz*dz>(rt+GR_MOVE+0.5)*(rt+GR_MOVE+0.5))continue;
+      if(n<GR_MAX){mat(ma,n*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3]);mc[n*3]=a[q+7];mc[n*3+1]=a[q+8];mc[n*3+2]=a[q+9];mg[n]=rt;n++;}
+      if(a[q+10]&&nf<GR_FMAX){const C=GR_FLOWERS[a[q+10]-1];mat(fa,nf*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3]);fc[nf*3]=C[0];fc[nf*3+1]=C[1];fc[nf*3+2]=C[2];fg[nf]=rt;nf++;}}}
+  for(const [m,c] of [[M,n],[F,nf]]){m.count=c;m.visible=c>0;m.position.set(cx,0,cz);m.updateMatrixWorld();
+    m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=m.geometry.attributes.gA.needsUpdate=true;}
+  GR.x=cx;GR.z=cz;GR.n=n;GR.nf=nf;GR.dirty=false;}
+// every frame (main loop, once the camera is placed)
+function updateGrass(){const lv=OPT.plants|0;
+  if(lv!==GR.lvl){GR.lvl=lv;GR.R=lv>1?34:22;GR.k=lv>1?1:0.55;GR.dirty=true;}
+  if(!lv){GR.m.visible=GR.f.visible=false;return;}
+  const c=camera.position,reach=GR.R+GR_MOVE+1,until=performance.now()+GR_MS;GR_U.grCam.value.set(c.x,c.z);
+  // the blocks within reach, nearest first: work out any that aren't done yet (a little a frame)
+  _grNear.length=0;
+  for(const ch of chunks.values()){if(!GR_KINDS[ch.type])continue;const dx=Math.max(ch.cx*CH-c.x,c.x-(ch.cx+1)*CH,0),dz=Math.max(ch.cz*CH-c.z,c.z-(ch.cz+1)*CH,0);
+    if(dx<reach+8&&dz<reach+8){ch._gd=dx*dx+dz*dz;_grNear.push(ch);}}
+  _grNear.sort((a,b)=>a._gd-b._gd);
+  for(const ch of _grNear)if(!(ch.gr&&ch.gr.a)){if(grBuild(ch,until))GR.dirty=true;if(performance.now()>until)break;}
+  if(GR.dirty||Math.hypot(c.x-GR.x,c.z-GR.z)>GR_MOVE)grFill(c.x,c.z);}
+export {GR_N,GR_S,GR_MOVE,GR_MS,GR_MAX,GR_FMAX,GR,GR_FLOWERS,GR_U,grassMat,grGeo,grMesh,grPut,grSolid,grCellV2,
+  grCellHill,GR_KINDS,grBuild,grFill,updateGrass,_grNear};

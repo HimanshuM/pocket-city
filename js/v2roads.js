@@ -3,15 +3,17 @@ import * as THREE from 'three';
 import {CAR_COLS,CH,GREENS,clamp,hash2,pick,rng} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {REFL_LAYER} from './renderer.js';
-import {leafTree,solidUp} from './world.js';
+import {leafTree,posRand,solidUp} from './world.js';
 import {SEA_Y} from './coast.js';
+import {drainGrate,manholeCover} from './details.js';
 import {oBoxMake} from './collision.js';
 import {makeCar,pickCarType,placeCar} from './cars.js';
 import {signText} from './depots.js';
 import {terFar,terFarMat} from './terrain.js';
 import {BM,bmX,bmZ} from './worldmap.js';
+import {SD_PAINT,SD_ROAD} from './surface.js';
 import {MINI_R,v2Dist,v2H,v2Hn,v2Hn0,v2Wrap} from './v2.js';
-import {F_CORAL,TW_ZEB,tunFlat,tunStrip} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {F_CORAL,TW_C,TW_R,TW_ZEB,tunFlat,tunStrip} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The cay's roads are a network, not a grid: nodes (a roundabout, junctions, road ends) joined by curved roads
 // (RD_EDGES, each a list of points every RD_STEP m along its middle, with a height at each). So far:
 //   - the coast road, all the way round about RD_LOOP m inland (the island's outline offset inward, smoothed),
@@ -151,13 +153,20 @@ for(const E of RD_EDGES){let cur=null;for(let i=0;i+1<E.pts.length;i++){const mx
 function rdDraw(k,cx,cz){
   const P=k.P,G=k.G,X=k.ox,Z=k.oz,key=wrapCX(cx)+','+wrapCZ(cz),wx=(wrapCX(cx)-cx)*CH,wz=(wrapCZ(cz)-cz)*CH;  // (wx, wz: this copy of the world)
   const v=(x,y,z)=>[x-wx-X,y,z-wz-Z];
-  const fq=(q,col)=>{let a=0;for(let i=0;i<4;i++){const p=q[i],n=q[(i+1)%4];a+=p[0]*n[2]-n[0]*p[2];}P.quad(a>0?q.reverse():q,[0,1,0],col);};  // (faces up: corners anticlockwise seen from above)
-  const strip=(E,i,o0,o1,y,col)=>{const [ax,az]=E.pts[i],[bx,bz]=E.pts[i+1],[na,ma]=E.nrm[i],[nb,mb]=E.nrm[i+1],ya=E.y[i]+y,yb=E.y[i+1]+y;
-    fq([v(ax+na*o0,ya,az+ma*o0),v(ax+na*o1,ya,az+ma*o1),v(bx+nb*o1,yb,bz+mb*o1),v(bx+nb*o0,yb,bz+mb*o0)],col);};
+  // (m: each corner's mark for the surface detail, js/surface.js: where across the road it is; lines are marked as paint)
+  const fq=(q,col,m)=>{let a=0;for(let i=0;i<4;i++){const p=q[i],n=q[(i+1)%4];a+=p[0]*n[2]-n[0]*p[2];}if(col===RD_LINE)P.uvy=SD_PAINT;P.quad(a>0?q.reverse():q,[0,1,0],col);P.uvy=undefined;
+    if(m){const u=P.uv,n=u.length;if(a>0)m.reverse();for(let i=0;i<4;i++)u[n-7+i*2]=m[i];}};  // (faces up: corners anticlockwise seen from above)
+  const strip=(E,i,o0,o1,y,col,m0,m1)=>{const [ax,az]=E.pts[i],[bx,bz]=E.pts[i+1],[na,ma]=E.nrm[i],[nb,mb]=E.nrm[i+1],ya=E.y[i]+y,yb=E.y[i+1]+y;
+    fq([v(ax+na*o0,ya,az+ma*o0),v(ax+na*o1,ya,az+ma*o1),v(bx+nb*o1,yb,bz+mb*o1),v(bx+nb*o0,yb,bz+mb*o0)],col,m0&&[m0,m1,m1,m0]);};
   for(const S of RD_TILES.get(key)||[]){const E=S.E;
     for(let i=S.i0;i<=S.i1;i++){const s=i*RD_STEP;if(s+RD_STEP<=E.t0||s>=E.t1)continue;
       if(E.tun&&tunStrip(E,i))continue;  // (in the tunnel its own floor is drawn: js/v2tunnel.js)
-      strip(E,i,RD_HW,-RD_HW,RD_Y,RD_ASPH);
+      strip(E,i,RD_HW,-RD_HW,RD_Y,RD_ASPH,SD_ROAD[1],SD_ROAD[0]);
+      // a manhole cover in a lane every 90 m or so, and in the town drain gratings by the kerb every 40 m (js/details.js)
+      if(s>E.t0+8&&s<E.t1-8&&!(E.deck&&(E.deck[i]||E.deck[i+1]))){const [px,pz]=E.pts[i],[nx,nz]=E.nrm[i],dx=E.pts[i+1][0]-px,dz=E.pts[i+1][1]-pz,l=Math.hypot(dx,dz),gr=(E.y[i+1]-E.y[i])/l,y=(E.y[i]+E.y[i+1])/2+RD_Y+0.01;
+        const put=(f,o)=>{const [x,,z]=v(px+dx/2+nx*o,0,pz+dz/2+nz*o);f(P,x,y,z,dx/l,dz/l,gr);},zeb=TW_ZEB.some(Z=>Z.E===E&&Math.abs(Z.s-s-RD_STEP/2)<4);
+        if(!zeb&&posRand(px,pz,41)<0.022)put(manholeCover,posRand(px,pz,42)<0.5?1.8:-1.8);
+        if(!zeb&&i%20===7&&Math.hypot(px-TW_C[0],pz-TW_C[1])<TW_R)for(const o of [-1,1])put(drainGrate,o*(RD_HW-0.74));}
       if(E.deck&&(E.deck[i]||E.deck[i+1]))brDeck(k,E,i,v,fq,strip);  // (up on a bridge: its deck, walkways, parapets, piers, lamps)
       // (no lines across a zebra crossing: js/v2town.js)
       if(s>E.t0+3&&s<E.t1-3&&!TW_ZEB.some(Z=>Z.E===E&&Math.abs(Z.s-s-RD_STEP/2)<2.6)){strip(E,i,RD_HW-0.25,RD_HW-0.4,RD_Y+0.012,RD_LINE);strip(E,i,-RD_HW+0.4,-RD_HW+0.25,RD_Y+0.012,RD_LINE);

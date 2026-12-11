@@ -305,7 +305,31 @@ function drawPylons(k,key){const L=PYL_BLK.get(key);if(!L)return;const {P}=k,C=0
         if(prev)P.tube(...prev,...v,0.06,0.06,0x3a3d42,3,{top:false});prev=v;}};
       for(let i=0;i<PYL_ARMS.length;i++)for(const s of [-1,1])wire(pylTip(p,i,s),pylTip(q,i,s),1);
       wire([p.x,p.y+PYL_TOP+3,p.z],[q.x,q.y+PYL_TOP+3,q.z],0.7);}}}
-export {CL_SLOTS,CL_AT,CL_MIX,streetClutter,clutterItem,clutterBlocked,roofKit,CHIM_COLS,chimney,CSMK_R,CSMK_N,CSMK,
+/* Covers in the road (wear and clutter, 2026-12-11): manhole covers and drain gratings lying flat on the tarmac, baked
+   into the block's props (no draw calls), and not marked for surface detail, so no cracks or oil run over them.
+   (dx, dz): the way the road runs there, gr: how steeply it climbs that way */
+function manholeCover(P,x,y,z,dx,dz,gr=0,r=0.36){
+  // rings from the middle out: [from, to (shares of r), shade]: a raised pattern, the rim, the tar round the frame
+  const N=12,V=[],I=[],B=[[0,0.2,1.25],[0.2,0.46,0.95],[0.46,0.56,1.3],[0.56,0.8,0.95],[0.8,0.9,1.3],[0.9,1,0.8],[1,1.22,0.62]];
+  for(const [a,b,s] of B){const v0=V.length/7;
+    for(let j=0;j<=N;j++){const t=j/N*Math.PI*2,c=Math.cos(t),sn=Math.sin(t);for(const q of [a,b])V.push(x+c*q*r,y+gr*(c*dx+sn*dz)*q*r,z+sn*q*r,0,1,0,s);}
+    for(let j=0;j<N;j++){const p=v0+j*2;I.push(p,p+3,p+1,p,p+2,p+3);}}
+  const o=P.uvy;P.uvy=0.6;P._emit(V,I,0x4a463f);P.uvy=o;}
+// a drain grating, its bars across the road (a: along it, l: across)
+function drainGrate(P,x,y,z,dx,dz,gr=0){
+  const q=(a0,a1,l0,l1,yy,col)=>{const c=(a,l)=>[x+dx*a-dz*l,y+yy+gr*a,z+dz*a+dx*l],Q=[c(a0,l0),c(a1,l0),c(a1,l1),c(a0,l1)];
+    const cr=(Q[1][0]-Q[0][0])*(Q[2][2]-Q[0][2])-(Q[1][2]-Q[0][2])*(Q[2][0]-Q[0][0]);P.quad(cr>0?Q.reverse():Q,[0,1,0],col);};
+  const o=P.uvy;P.uvy=0.6;q(-0.34,0.34,-0.24,0.24,0,0x3f3c37);q(-0.28,0.28,-0.18,0.18,0.003,0x141516);
+  for(let a=-0.2;a<0.21;a+=0.1)q(a-0.018,a+0.018,-0.18,0.18,0.006,0x4a463f);P.uvy=o;}
+// a city block's share: its own half of each street round it (where the street is there): a manhole cover in the lane
+// on most sides, drain gratings by the kerb. Places from posRand, so the block's layout doesn't change
+function roadCovers(k,cx,cz){
+  for(const [sx,sz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    if(!roadOpen(sx?[cx+(sx>0?1:0),cz]:[cx,cz+(sz>0?1:0)],sx?[0,1]:[1,0]))continue;
+    const at=(lat,t)=>sx?[sx*lat,t]:[t,sz*lat],dx=sx?0:1,dz=sx?1:0,wx=k.ox+sx*40,wz=k.oz+sz*40;
+    if(posRand(wx,wz,31)<0.6){const [x,z]=at(posRand(wx,wz,32)<0.6?37:38.7,(posRand(wx,wz,33)-0.5)*46);manholeCover(k.P,x,0.012,z,dx,dz);}
+    for(const t0 of [-19,17])if(posRand(wx+t0,wz-t0,34)<0.7){const [x,z]=at(34.42,t0+(posRand(wx,wz+t0,35)-0.5)*6);drainGrate(k.P,x,0.012,z,dx,dz);}}}
+export {manholeCover,drainGrate,roadCovers,CL_SLOTS,CL_AT,CL_MIX,streetClutter,clutterItem,clutterBlocked,roofKit,CHIM_COLS,chimney,CSMK_R,CSMK_N,CSMK,
   chimneyOn,updateChimneySmoke,AD_LIST,adPick,adFace,billboard,wallAd,roofBillboard,hwBillboard,PL_OFF,PL_H,plStreet,
   plOk,plSpanOk,powerLines,plPole,plWires,PYL_ROUTES,PYL_STEP,PYL_SAG,PYL_CLR,PYL_ARMS,PYL_TOP,PYL_BLK,PYLONS,pylSpot,
   pylGround,setupPylons,pylTip,drawPylons};

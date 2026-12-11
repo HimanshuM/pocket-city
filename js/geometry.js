@@ -5,7 +5,7 @@ import {FACADES} from './textures.js';
 import {aoRect} from './index.js';  // (files loaded later: index.js runs every module in order)
 // trees sway in the wind (js/clouds.js, propMat): the curved shapes made while swayed(y0, h, amt, f) runs carry how far
 // each point may move in uv.x (-10 - amt at the top, growing as height^1.5 from nothing at y0 to h above it), which the
-// props' shader reads. amt: metres at the top in a breeze
+// props' shader reads. amt: metres at the top in a breeze. Blobs and cones made meanwhile are a tree's crown (uv.y 0.3)
 let GB_SWAY=null;
 function swayed(y0,h,amt,f){GB_SWAY=[y0,h,amt];try{f();}finally{GB_SWAY=null;}}
 class GB{
@@ -58,8 +58,8 @@ class GB{
      be darker underneath), then _emit adds them: turned by xf if a kit has set one (turnKit in js/coast.js: xf turns a
      point or a direction about the block's middle), and skipped if keep says no (the metro: js/metro.js) or, with
      minSize set, if it's smaller than that every way (a low-detail car: carGeo). */
-  _emit(V,I,col){
-    if(this.gl&&col===this.glCol)return this.gl._emit(V,I,col);
+  _emit(V,I,col,vol){
+    if(this.gl&&col===this.glCol)return this.gl._emit(V,I,col,vol);
     const xf=this.xf;
     if(xf)for(let i=0;i<V.length;i+=7){const [a,b]=xf(V[i],V[i+2]),[na,nb]=xf(V[i+3],V[i+5]);V[i]=a;V[i+2]=b;V[i+3]=na;V[i+5]=nb;}
     if(this.keep||this.minSize){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,y0=1e9,y1=-1e9;
@@ -68,7 +68,7 @@ class GB{
       if(this.minSize&&Math.max(x1-x0,y1-y0,z1-z0)<this.minSize)return;}
     const b=this.p.length/3,cr=((col>>16)&255)/255,cg=((col>>8)&255)/255,cb=(col&255)/255,u=this.glossOf?this.glossOf(col):0.02,sw=GB_SWAY;
     for(let i=0;i<V.length;i+=7){const s=V[i+6];this.p.push(V[i],V[i+1],V[i+2]);this.n.push(V[i+3],V[i+4],V[i+5]);
-      this.c.push(Math.min(1,cr*s),Math.min(1,cg*s),Math.min(1,cb*s));this.uv.push(sw?-10-sw[2]*Math.pow(clamp((V[i+1]-sw[0])/sw[1],0,1),1.5):u,this.uvy??0.48);}
+      this.c.push(Math.min(1,cr*s),Math.min(1,cg*s),Math.min(1,cb*s));this.uv.push(sw?-10-sw[2]*Math.pow(clamp((V[i+1]-sw[0])/sw[1],0,1),1.5):u,sw&&vol?0.3:this.uvy??0.48);}  // (0.3: a tree's crown, which gets leaves: folDetail in js/surface.js)
     for(const j of I)this.i.push(b+j);
   }
   // a tapered tube from point (ax, ay, az) (radius r0) to (bx, by, bz) (radius r1; 0 for a cone), n sides, smooth.
@@ -88,7 +88,7 @@ class GB{
       for(let j=0;j<n;j++){const p=b+1+j,q=b+1+(j+1)%n;f>0?I.push(b,p,q):I.push(b,q,p);}};
     if(r1>0&&o.top!==false)cap(bx,by,bz,r1,1,s1);
     if(o.bot)cap(ax,ay,az,r0,-1,s0);
-    this._emit(V,I,col);
+    this._emit(V,I,col,r1===0);  // (a cone inside swayed: a pine's crown)
   }
   // an upright cone (a cylinder if r1 = r0), like box: y is the bottom
   cyl(x,y,z,r0,h,col,n=6,r1=r0,o){
@@ -106,7 +106,7 @@ class GB{
         V.push(x+sr*c*rx*k,cy+sy_*ry*k,z+sr*s*rz*k,nx/nl,ny/nl,nz/nl,dk+(1-dk)*(sy_+1)/2*1.15);}}
     for(let i=0;i<m;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;
       if(i>0)I.push(a,a+1,b);if(i<m-1)I.push(a+1,b+1,b);}
-    this._emit(V,I,col);
+    this._emit(V,I,col,true);
   }
   // a leaf-shaped strip, seen from both sides, along a list of points [x, y, z] with a width at each (w), folded up
   // along its middle by fold x its width (a palm frond: points curving out and down)

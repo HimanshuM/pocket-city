@@ -1,11 +1,11 @@
 /* ---------- world v2: Sunset Cay ---------- */
 import * as THREE from 'three';
-import {CH,GREENS,HALF,clamp,hash2,pick,rng} from './util.js';
+import {CH,GREENS,HALF,clamp,hash2,pick,rng,shade} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {REFL_LAYER,scene} from './renderer.js';
 import {facadeMat,glowMat,propMat} from './textures.js';
 import {GB} from './geometry.js';
-import {chunks,leafTree,meshOf,pineTree,raisedAt,solidUp,surfH} from './world.js';
+import {chunks,leafTree,meshOf,pineTree,raisedAt,shrub,solidUp,surfH} from './world.js';
 import {SEA_Y} from './coast.js';
 import {airGlassMat} from './airport.js';
 import {terMat,terVN} from './terrain.js';
@@ -109,6 +109,9 @@ function v2Color(h,d,ny){
   if(d<0||h<SEA_Y+0.15)return [0.74,0.7,0.56];  // wet sand under the water
   const sand=[0.86,0.79,0.6],grass=[0.5,0.7,0.37],t=clamp((d-30)/18,0,1),dry=clamp((1-ny)*5,0,0.35);
   return [0,1,2].map(i=>(sand[i]*(1-t)+grass[i]*t)*(1-dry)+[0.55,0.5,0.4][i]*dry);}
+// open natural ground, nothing built there? For trees, bushes and grass (js/grass.js); the margins: how far to keep
+// from a road's edge, the town's buildings, Coral Key's plots, Azure Isle's sites, the safari park's things
+const v2Open=(x,z,rm,tm,cm,am,wm)=>rdClear(x,z,rm)&&twClear(x,z,tm)&&hotelClear(x,z)&&castleClear(x,z)&&lightClear(x,z)&&ckClear(x,z,cm)&&azClear(x,z,am)&&wildClear(x,z,wm);
 // the ground as built: the natural ground levelled under the roads (js/v2roads.js)
 const v2H=(x,z)=>twCut(x,z,hotelLevel(x,z,castleLevel(x,z,wdLevel(x,z,azLevel(x,z,ckLevel(x,z,v2Flatten(x,z,v2Hn(x,z))))))));  // (and the safari park's water holes: js/v2wild.js)  // (and under the castle's ruins: js/v2castle.js)  // (levelled under the hotel, js/v2hotel.js, and cut down under the shops' floors: js/v2shops.js)
 const V2_N=16;  // ground cells across a tile (5 m)
@@ -139,8 +142,12 @@ function v2Chunk(cx,cz){
   const Y=(lx,lz)=>v2Grid(hs,lx,lz);
   const wood=terVN(ox/400+3.1,oz/400+9.4),nt=Math.round(2+30*clamp((wood-0.45)/0.3,0,1));  // trees: woods in some parts, a few lone ones elsewhere
   for(let i=0;i<nt;i++){const x=(r()-0.5)*76,z=(r()-0.5)*76,s=0.9+r()*0.6,g=pick(GREENS,r),y=Y(x,z)-0.15;
-    if(v2Dist(ox+x,oz+z)<55||!rdClear(ox+x,oz+z,RD_FLAT+2)||!twClear(ox+x,oz+z,2)||!hotelClear(ox+x,oz+z)||!castleClear(ox+x,oz+z)||!lightClear(ox+x,oz+z)||!ckClear(ox+x,oz+z,3)||!azClear(ox+x,oz+z,3)||!wildClear(ox+x,oz+z,1))continue;
+    if(v2Dist(ox+x,oz+z)<55||!v2Open(ox+x,oz+z,RD_FLAT+2,2,3,3,1))continue;
     if(r()<0.25)pineTree(T,x,y,z,s);else leafTree(T,x,y,z,s,g);solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
+  // bushes: more in the woods (their own random numbers, so the tile's layout stays as it was; you walk through them)
+  {const rb=rng(hash2(cx,cz)^0x51ed),nb=Math.round(5+22*clamp((wood-0.4)/0.3,0,1));
+    for(let i=0;i<nb;i++){const x=(rb()-0.5)*78,z=(rb()-0.5)*78,s=0.7+rb()*0.8,g=pick(GREENS,rb);
+      if(v2Dist(ox+x,oz+z)<52||!v2Open(ox+x,oz+z,2.2,1.5,2,2,0))continue;shrub(T,x,Y(x,z)-0.12,z,s,shade(g,0.92));}}
   rdDraw(k,cx,cz);  // the roads, junctions, lamps and the car hire lot (js/v2roads.js)
   twDraw(k,cx,cz);  // the harbour town's pavements and buildings (js/v2town.js)
   ckDraw(k,cx,cz);  // Coral Key's estates, its gate and the lamps along Coral Drive (js/v2coral.js)
@@ -196,6 +203,6 @@ function v2OnMini(mg,F){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){c
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
 // the HUD badge's name for the island (islandAt doesn't know it)
 const v2Island=(cx,cz)=>v2Tile(cx,cz)?v2IsleAt((cx+0.5)*CH,(cz+0.5)*CH)[1]:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
-export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,V2_CLUSTER,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,V2_NEAR,
-  v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,V2_RIDGE,
-  v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET,MINI_R};
+export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,V2_CLUSTER,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,
+  V2_NEAR,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,
+  V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET,MINI_R,v2Open};
