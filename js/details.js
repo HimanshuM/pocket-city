@@ -188,7 +188,7 @@ function wallAd(k,px,pz,w,d,h,fs,downtown){const X=k.ox+px,Z=k.oz+pz,q=n=>posRan
   const doorX=Math.abs(px)>=Math.abs(pz),ax=!doorX;if((ax?Math.abs(px):Math.abs(pz))<5)return;  // (the wall facing the other street)
   const s=Math.sign(ax?px:pz),W=Math.min((ax?d:w)*0.75,13),H=Math.min(W*0.55,h*0.4,7);if(W<5)return;
   const face=(s>0?'+':'-')+(ax?'x':'z'),x=ax?px+s*w/2:px,z=ax?pz:pz+s*d/2,yb=Math.min(h-H-1.5,5+q(1)*(h-H-7));
-  adFace(k,adPick(q(2)),x,yb,z,W,H,face,downtown);}
+  adFace(k,adPick(q(2)),x,yb,z,W,H,face,downtown);return ax?(s>0?0:1):(s>0?2:3);}  // (which wall: no balconies there, js/trim.js)
 // a rooftop billboard on a mid-rise building, facing its nearer street (returns true if it put one up)
 function roofBillboard(k,px,pz,w,d,top,floors,fs){const X=k.ox+px,Z=k.oz+pz,q=n=>posRand(X,Z,80+n);
   if(floors<3||floors>9||q(0)>0.3)return false;

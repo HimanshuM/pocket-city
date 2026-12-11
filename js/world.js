@@ -9,14 +9,14 @@ import {REFL_LAYER,scene} from './renderer.js';
 import {facadeMat,glowMat,propMat} from './textures.js';
 import {GB,swayed} from './geometry.js';
 import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCKS,RIV_MOUTHS,airGlassMat,airportAt,
-  airportBlock,blvdBlock,blvdSide,brkClose,brkEnd,brkOpen,brkStart,brkUnload,busStopNear,castleBlock,castleInner,
-  castleNode,castleTouch,chimney,coastBlock,coastY,countryBlock,depotBlock,disposeCar,drawBusStops,drawHighways,
-  drawPylons,estateBlock,fading,farDistrict,gcDraw,gcKeep,gcNear,gptAt,hwBillboard,hwGround,kerbX,laneDist,laneHouses,
-  lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,oldTown,parkDrive,
-  parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,propDepthMat,
-  pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,shore,
-  signalHead,streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,v2Chunk,v2Ground,v2Tile,
-  villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
+  airportBlock,bldTrim,blvdBlock,blvdSide,brkClose,brkEnd,brkOpen,brkStart,brkUnload,busStopNear,castleBlock,
+  castleInner,castleNode,castleTouch,chimney,coastBlock,coastY,countryBlock,depotBlock,disposeCar,drawBusStops,
+  drawHighways,drawPylons,estateBlock,fading,farDistrict,gcDraw,gcKeep,gcNear,gptAt,hwBillboard,hwGround,kerbX,
+  laneDist,laneHouses,lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,
+  oldTown,parkDrive,parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,
+  propDepthMat,pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,
+  shore,signalHead,streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,trDoorFace,trStreetFaces,
+  v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
@@ -166,13 +166,14 @@ function city(k,dt){
     const fs=pick(floors>12?TALL_PAL:FAC_PAL,r);  // (the city's own mix: Port Amber is plaster, no brick; Kingsford mostly brick)
     const col=fs==='glass'?pick(GLASS_COLS,r):fs==='brick'?pick(BRICK_COLS,r):pick(B_PAL,r);
     B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);const dr=towerDoor(k,px,pz,w,d,floors);
-    let top=h+0.65,rw=w,rd=d;
+    let top=h+0.65,rw=w,rd=d,tier=null;
     if(floors>9&&r()<0.65){const w2=w*(0.45+r()*0.25),d2=d*(0.45+r()*0.25),f2=Math.max(2,Math.round(floors*(0.25+r()*0.35)));
-      B.box(px,top,pz,w2,f2*3.5,d2,shade(col,1.06),fs);top+=f2*3.5;P.box(px,top,pz,w2+0.3,0.4,d2+0.3,shade(col,0.82));top+=0.4;k.boxes[k.boxes.length-1][4]=top;rw=w2;rd=d2;}
+      B.box(px,top,pz,w2,f2*3.5,d2,shade(col,1.06),fs);top+=f2*3.5;tier=[w2,d2,top];P.box(px,top,pz,w2+0.3,0.4,d2+0.3,shade(col,0.82));top+=0.4;k.boxes[k.boxes.length-1][4]=top;rw=w2;rd=d2;}
     if(r()<0.55){const ax=px+(r()-0.5)*w*0.3,az=pz+(r()-0.5)*d*0.3,a=1.5+r()*2,c=1.5+r()*2;if(dr.kind!=='office')P.box(ax,top,az,a,1.1,c,0x9aa1aa);}
     if(dr.kind==='office')officeRoof(k,dr,px,pz,rw,rd,top);  // offices: a roof you can go up to
     else roofKit(k,px,pz,rw,rd,top,floors,fs);  // air-con, tanks, dishes, masts (js/details.js)
-    wallAd(k,px,pz,w,d,h,fs,districtAt(Math.floor(k.ox/CH),Math.floor(k.oz/CH))==='downtown');  // an advert on a side wall (js/details.js)
+    const ad=wallAd(k,px,pz,w,d,h,fs,districtAt(Math.floor(k.ox/CH),Math.floor(k.oz/CH))==='downtown');  // an advert on a side wall (js/details.js)
+    const front=trDoorFace(px,pz);bldTrim(k,px,pz,w,d,0.2,floors,fs,col,{kind:dr.kind,front,faces:trStreetFaces(px,pz,w,d,front),ad,tier,f0:dr.kind==='shop'?2:1});  // ledges and balconies (js/trim.js)
   }
   for(const t of [-21,-7,7,21]){ if(r()<0.5)tree(k,33,t,0.8); if(r()<0.5)tree(k,-33,t,0.8); if(r()<0.5)tree(k,t,33,0.8); if(r()<0.5)tree(k,t,-33,0.8); }
 }

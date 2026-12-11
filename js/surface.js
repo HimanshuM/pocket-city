@@ -5,6 +5,7 @@ import {renderer} from './renderer.js';
 import {facadeMat,groundMat,propMat} from './textures.js';
 import {SEA_Y} from './coast.js';
 import {terMat} from './terrain.js';
+import {propDepthMat} from './clouds.js';
 /* Roads, pavements, grass and sand were one flat colour each. Here every piece of ground gets fine detail from one small
    picture of noise (SD_TEX, made once at load, repeating, with blurred copies for far away so nothing shimmers), laid
    over the world by position, so it needs no image files and no draw calls:
@@ -60,7 +61,27 @@ const SD_DERIV=renderer.capabilities.isWebGL2||!!renderer.extensions.get('OES_st
               GB's uvy; everything bright on the old cities' road plane)
      concrete chewing gum spots, the odd cracked slab
      walls    dirty streaks running down, in patches */
-const SD_PAINT=0.96,SD_ROAD=[0.74,0.86],SD_IN=0.88;
+const SD_PAINT=0.96,SD_ROAD=[0.74,0.86],SD_IN=0.88,SD_RAIL=[0.5,0.58];
+/* Railings (balconies: js/trim.js). A railing is one flat face; the shader leaves out the gaps between its bars. Its
+   uv.y runs from SD_RAIL[0] at its foot to SD_RAIL[1] at the handrail (1 m), its uv.x along it in units of about a
+   metre (a post at each whole number) plus 100 x its kind: 0 upright bars (eight a unit, on a bottom rail), 1 posts
+   and three wires, 2 a lattice. Thin parts are never drawn thinner than about a pixel, and the bars fade out (a few
+   pixels at a time, in a fixed pattern on the screen) once they're too close together to tell apart, so nothing
+   shimmers far off: from there a railing is its handrail, bottom rail and posts. The shadows' depth material does
+   the same, so a railing's shadow has gaps too. Always on (whatever the Surface detail setting). */
+const RAIL_GLSL=`bool railGap(float u,float m){
+  float kd=floor(u*0.01+0.001);u-=kd*100.0;float y=(m-${SD_RAIL[0].toFixed(2)})/${(SD_RAIL[1]-SD_RAIL[0]).toFixed(2)};
+  ${SD_DERIV?`float pu=fwidth(u),py=fwidth(m)/${(SD_RAIL[1]-SD_RAIL[0]).toFixed(2)};`:'float pu=0.004,py=0.004;'}
+  if(y>1.0-max(0.05,py*1.5))return false;  // the handrail
+  if(abs(fract(u+0.5)-0.5)<max(0.022,pu*0.7))return false;  // posts
+  float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
+  if(kd>0.5&&kd<1.5){float e=abs(fract(y*4.0+0.5)-0.5)*0.25;return !(e<max(0.011,py*0.45)&&1.0-smoothstep(0.08,0.15,py)>j);}  // wires
+  if(abs(y-0.1)<max(0.018,py*0.7))return false;  // the bottom rail
+  if(y<0.1)return true;
+  if(kd<0.5){float e=abs(fract(u*8.0+0.5)-0.5)*0.125;return !(e<max(0.013,pu*0.45)&&1.0-smoothstep(0.042,0.078,pu)>j);}  // bars
+  float pp=max(pu,py),e=min(abs(fract((u+y)*5.0+0.5)-0.5),abs(fract((u-y)*5.0+0.5)-0.5))*0.2;  // a lattice
+  return !(e<max(0.012,pp*0.45)&&1.0-smoothstep(0.05,0.09,pp)>j);}
+`;
 const SD_GLSL=`uniform sampler2D sdTex;uniform float sdOn,sdFol;
 float sdH(vec2 i){return fract(sin(dot(mod(i,vec2(512.0)),vec2(12.9898,78.233)))*43758.5453);}
 vec3 surfDetail(vec3 c,float m){
@@ -148,16 +169,22 @@ function addSurface(mat,which,ground){
   const prev=mat.onBeforeCompile,tr=which!=='all';
   mat.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);Object.assign(sh.uniforms,SD_U);
     // (this goes in straight after begin_vertex, so before the wind bends a tree: js/clouds.js)
-    if(tr)sh.vertexShader='varying float vSd;varying vec3 vSdP;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvSd=uv.x<-9.5?(uv.y<0.4?-1.0:-0.5):'+(which==='prop'?'uv.y':'0.9')+';vSdP=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader=sh.fragmentShader.replace('void main() {',(tr?'varying float vSd;varying vec3 vSdP;\n':'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+'#define SD_LEAF 0.085\n'+SD_GLSL+'void main() {')
-      .replace('#include <color_fragment>','#include <color_fragment>\n  '+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.7)diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);'
+    if(tr)sh.vertexShader='varying float vSd,vSdU;varying vec3 vSdP;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvSdU=uv.x;vSd=uv.x<-9.5?(uv.y<0.4?-1.0:-0.5):'+(which==='prop'?'uv.y':'0.9')+';vSdP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {',(tr?'varying float vSd,vSdU;varying vec3 vSdP;\n'+(which==='prop'?RAIL_GLSL:''):'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+'#define SD_LEAF 0.085\n'+SD_GLSL+'void main() {')
+      .replace('#include <color_fragment>','#include <color_fragment>\n  '+(which==='prop'?'if(vSd>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vSd<'+(SD_RAIL[1]+0.005).toFixed(3)+'){if(railGap(vSdU,vSd))discard;}else ':'')+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.7)diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);'
         :'if(sdOn>0.5)diffuseColor.rgb=surfDetail(diffuseColor.rgb,0.9);'));};
   const key=mat.customProgramCacheKey;mat.customProgramCacheKey=()=>key.call(mat)+'+surf';
   if(!renderer.capabilities.isWebGL2&&SD_DERIV)mat.extensions=Object.assign(mat.extensions||{},{derivatives:true});
   mat.needsUpdate=true;}
 addSurface(groundMat,'all',true);addSurface(propMat,'prop');addSurface(terMat,'ter');addSurface(facadeMat,'all');  // (buildings: their walls' grain and streaks, their roofs)
+// the props' shadows: a railing's has its gaps too
+{const m=propDepthMat,prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);
+  sh.vertexShader='varying vec2 vRl;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRl=uv;');
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec2 vRl;\n'+RAIL_GLSL+'void main() {\nif(vRl.x>-1.0&&vRl.y>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vRl.y<'+(SD_RAIL[1]+0.005).toFixed(3)+'&&railGap(vRl.x,vRl.y))discard;');};
+  const key=m.customProgramCacheKey;m.customProgramCacheKey=()=>(key?key.call(m):'')+'+rail';
+  if(!renderer.capabilities.isWebGL2&&SD_DERIV)m.extensions=Object.assign(m.extensions||{},{derivatives:true});m.needsUpdate=true;}
 // a builder's own shapes get the detail (not models copied in with GB.geo): before it's built into a mesh
 // (a builder of insides, marked by evenLight in js/v2shops.js, gets SD_IN: plain grain, no weather or wear)
 function surfMark(gb){const u=gb.uv,v=gb.indoor?SD_IN:SD_UV;for(let i=1;i<u.length;i+=2)if(u[i]===0.48)u[i]=v;}
-export {SD_N,SD_UV,SD_SLAB,sdTexture,SD_U,SD_DERIV,SD_PAINT,SD_ROAD,SD_IN,SD_GLSL,addSurface,surfMark};
+export {SD_N,SD_UV,SD_SLAB,sdTexture,SD_U,SD_DERIV,SD_PAINT,SD_ROAD,SD_IN,SD_RAIL,RAIL_GLSL,SD_GLSL,addSurface,surfMark};

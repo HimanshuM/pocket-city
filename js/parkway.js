@@ -3,8 +3,8 @@ import {BRICK_COLS,B_PAL,CAR_COLS,CH,COAST_CZ,GREENS,HALF,HOUSE_PAL,LOT,ROOF_PAL
 import {cityAt,countryOpen,isCountry,landAround,roadKey} from './worldplan.js';
 import {CUSTOM,SHOP_COLS,door,shopAwning,shopSign,solid,tree} from './world.js';
 import {LANE_W,drawLane,laneCurve,laneDist} from './lanes.js';
-import {ELOT,GC_CLOSED,ML_CLOSED,airportAt,blvdCover,blvdSide,castleNode,castleTouch,chimney,estateAt,gptAt,makeCar,
-  mlBlock,pickCarType,placeCar} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ELOT,GC_CLOSED,ML_CLOSED,airportAt,bldTrim,blvdCover,blvdSide,castleNode,castleTouch,chimney,estateAt,gptAt,
+  makeCar,mlBlock,pickCarType,placeCar} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Here and there, a rectangle of 2-3 x 2-3 blocks has no grid streets inside it. Instead one winding road snakes
 // all the way through, from a street on one side to the street on the opposite side, with houses, small shops,
 // trees and lamps along it. The streets around the area stay normal. Traffic never turns into the removed streets
@@ -101,6 +101,7 @@ function parkwayBlock(k,cx,cz,reg){
         const fl=2+(r()*2|0),h=fl*3.5,fs=pick(['brick','classic','ribbon'],r),col=fs==='brick'?pick(BRICK_COLS,r):pick(B_PAL,r);
         B.box(x,0.2,z,sx,h,sz,col,fs);P.box(x,0.2+h,z,sx+0.3,0.45,sz+0.3,shade(col,0.82));solid(k,x,z,sx/2,sz/2,h+0.65);
         const fdx=fx?-Math.sign(nx):0,fdz=fx?0:-Math.sign(nz),fx0=x+fdx*sx/2,fz0=z+fdz*sz/2;
+        bldTrim(k,x,z,sx,sz,0.2,fl,fs,col,{kind:'shop',front:fdx>0?0:fdx<0?1:fdz>0?2:3,f0:2});  // ledges and balconies (js/trim.js)
         P.box(fx0+fdx*0.05,0.2,fz0+fdz*0.05,fx?0.1:1.6,2.4,fx?1.6:0.1,0x2b2d33);const sd=door(k,fx0,fz0,fdx,fdz,'shop'),sc=SHOP_COLS[sd.shop];
         shopAwning(k,fx0,fz0,fdx,fdz,(fx?sz:sx)*0.8,2.95,sc);shopSign(k,fx0,fz0,fdx,fdz,Math.min((fx?sz:sx)*0.5,4.5),3.5,sc);
         P.box(fx0+fdx*1.9,0.2,fz0+fdz*1.9,fx?3.8:sx,0.05,fx?sz:3.8,0xcfc9bf);}

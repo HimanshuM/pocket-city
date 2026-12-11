@@ -2,7 +2,7 @@
 import {AWN,CH,FAR_CZ,LOT,TERRA_COLS,WARM_COLS,hash2,pick,rng,shade} from './util.js';
 import {DCELL,SHOP_COLS,bench,door,isQuayCell,lamp,shopAwning,shopSign,solid,tree} from './world.js';
 import {SEA_Y,palm} from './coast.js';
-import {TERM_U,TERM_X,termCol} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {TERM_U,TERM_X,bldTrim,termCol,trBalcony,trFace} from './index.js';  // (files loaded later: index.js runs every module in order)
 // About 3 km south of Pocket City, beyond the horizon, the land rises again. Block row FAR_CZ is Port Amber's quay
 // (its seaside road runs along the row's south edge, z = (FAR_CZ+1)*80), and the city goes on south from there,
 // endless like Pocket City. It uses the same streets, traffic, people and building kit, but its own look: warm
@@ -91,7 +91,8 @@ function oldTown(k){
       const tm=t+w/2,fl=2+(r()*3|0),h=fl*3.5,col=pick(WARM_COLS,r),out=30-DEP/2;
       const x=ax?tm:nx*out,z=ax?nz*out:tm,sx=ax?w-0.12:DEP,sz=ax?DEP:w-0.12;
       B.box(x,0.2,z,sx,h,sz,col,'classic');
-      if(r()<0.75)P.roof(x,0.2+h,z,sx+0.5,1.5+r()*0.9,sz+0.5,pick(TERRA_COLS,r),ax,col);
+      const gab=r()<0.75,face=nx>0?0:nx<0?1:nz>0?2:3;
+      if(gab)P.roof(x,0.2+h,z,sx+0.5,1.5+r()*0.9,sz+0.5,pick(TERRA_COLS,r),ax,col);
       else{P.box(x,0.2+h,z,sx,0.7,sz,shade(col,0.88));P.box(x,0.9+h,z,sx*0.5,2.2,sz*0.5,shade(col,0.95));}  // a flat roof with a little roof room
       solid(k,x,z,sx/2,sz/2,0.2+h+2.4);
       // the street front: (fx,fz) on the wall
@@ -105,9 +106,9 @@ function oldTown(k){
         shopAwning(k,fx,fz,nx,nz,w-1,2.95,c);shopSign(k,fx,fz,nx,nz,Math.min(w*0.55,4),3.45,c);}
       else{door(k,fx,fz,nx,nz,fl>2?'apartment':'house',Math.min(fl,2));
         front(P,0,0.2,0.05,1.2,2.4,0.12,pick([0x6b4a2f,0x2f5f8a,0x3f6f4a,0x7a3f3f],r));front(P,0,2.6,0.25,1.6,0.12,0.5,shade(col,0.8));}  // a painted door, a little hood over it
-      if(fl>=3&&r()<0.55){const bw=Math.min(w-1.5,3.6);  // a balcony on the second floor, with a railing and flowers
-        front(P,0,3.75,0.5,bw,0.15,1,shade(col,0.75));front(P,0,3.9,0.97,bw,0.9,0.06,0x2a2d33);
-        front(P,0,3.9,0.15,bw*0.8,0.3,0.3,pick([0xd8362f,0xe86aa0,0xe8b830],r));}
+      bldTrim(k,x,z,sx,sz,0.2,fl,'classic',col,{p:0,roof:gab?'gable':'flat'});  // ledges (js/trim.js)
+      if(fl>=3&&r()<0.55){const F=trFace(x,z,sx,sz,face),fc=pick([0xd8362f,0xe86aa0,0xe8b830],r);  // iron balconies at the windows upstairs, some with flowers
+        for(let n=0;4*n+4<=F.L+0.05;n++)for(let i=1;i<fl;i++)trBalcony(P,F,4*n+0.5,4*n+3.5,0.22+3.5*i,1,{slab:shade(col,0.8),rail:0x2a2d33,kind:(n+i)%3?0:2,brackets:true,flowers:(n+i)%2?undefined:fc});}
       t+=w;}
   }
 }
