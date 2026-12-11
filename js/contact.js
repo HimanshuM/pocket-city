@@ -62,5 +62,6 @@ void main() {`).replace('#include <aomap_fragment>',
       '{float cao=contactAO();reflectedLight.indirectDiffuse*=cao;reflectedLight.directDiffuse*=mix(1.0,cao,0.4);}\n#include <aomap_fragment>');};
   const key=mat.customProgramCacheKey;mat.customProgramCacheKey=()=>key.call(mat)+'+ao';
   mat.needsUpdate=true;}
-addContact(groundMat,0.8,0);addContact(propMat,0.8,0.4);addContact(facadeMat,0,0.45);
+// (the ground's was 0.8: in the shade, where the sky's light is all there is, pavements beside buildings went black)
+addContact(groundMat,0.5,0);addContact(propMat,0.5,0.4);addContact(facadeMat,0,0.45);
 export {AO_N,AO_S,AO_R,aoData,aoF,aoT,aoS,aoTex,AO_U,AO,aoRect,aoBlur,updateAoMap,addContact};

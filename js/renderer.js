@@ -42,10 +42,12 @@ float sunShadow(){DirectionalLightShadow f=directionalLightShadows[0];
     C.lights_fragment_begin=l.slice(0,s0)+'#if NUM_DIR_LIGHT_SHADOWS > 1\n#if UNROLLED_LOOP_INDEX == 0\n\t\tdirectLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? sunShadow() : 1.0;\n#endif\n#else\n'+l.slice(s0,s1)+'\n#endif'+l.slice(s1);}}
 
 /* sky dome with sun glow */
+// (skyAdd: the wide glows round the sun are added only as far as there's room below white, so the sky round a low sun
+// keeps its colour and its clouds instead of burning out to a flat white patch; only the sun's own disc goes to white)
 const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, fog:false,
   uniforms:{top:{value:new THREE.Color()},hor:{value:new THREE.Color()},glow:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},moonDir:{value:new THREE.Vector3(0,1,0)},moonAmt:{value:0},mist:{value:0},gold:{value:0}},
   vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:'uniform vec3 top,hor,glow,sunDir,moonDir;uniform float moonAmt,mist,gold;varying vec3 vP;void main(){float h=clamp(vP.y,0.0,1.0);vec3 c=mix(hor,top,pow(h,0.55));float s=max(dot(normalize(vP),normalize(sunDir)),0.0);c+=glow*(pow(s,8.0)*0.55+pow(s,700.0)*1.6);vec3 gdv=normalize(vP);float az=dot(normalize(gdv.xz+vec2(1e-5)),normalize(sunDir.xz+vec2(1e-5))),hb=pow(1.0-h,3.0);c=mix(c,glow*vec3(1.0,0.74,0.52)+hor*0.25,gold*hb*pow(0.5+0.5*az,2.5)*0.55);c+=vec3(0.2,0.09,0.17)*gold*hb*pow(0.5-0.5*az,2.0)*(0.3+dot(hor,vec3(0.4)));c+=glow*pow(s,3.0)*0.3*gold;float m=max(dot(normalize(vP),moonDir),0.0);c+=vec3(0.86,0.9,1.0)*moonAmt*(smoothstep(0.99955,0.9997,m)*1.1+pow(m,400.0)*0.18+pow(m,30.0)*0.05);gl_FragColor=vec4(c,1.0);}'});
+  fragmentShader:'uniform vec3 top,hor,glow,sunDir,moonDir;uniform float moonAmt,mist,gold;varying vec3 vP;vec3 skyAdd(vec3 c,vec3 g){return c+g*clamp(1.0-c/0.96,0.0,1.0);}void main(){float h=clamp(vP.y,0.0,1.0);vec3 c=mix(hor,top,pow(h,0.55));float s=max(dot(normalize(vP),normalize(sunDir)),0.0);c=skyAdd(c,glow*pow(s,8.0)*0.55);vec3 gdv=normalize(vP);float az=dot(normalize(gdv.xz+vec2(1e-5)),normalize(sunDir.xz+vec2(1e-5))),hb=pow(1.0-h,3.0);c=mix(c,glow*vec3(1.0,0.74,0.52)+hor*0.25,gold*hb*pow(0.5+0.5*az,2.5)*0.55);c+=vec3(0.2,0.09,0.17)*gold*hb*pow(0.5-0.5*az,2.0)*(0.3+dot(hor,vec3(0.4)));c=skyAdd(c,glow*pow(s,3.0)*0.3*gold);c+=glow*pow(s,700.0)*1.6;float m=max(dot(normalize(vP),moonDir),0.0);c+=vec3(0.86,0.9,1.0)*moonAmt*(smoothstep(0.99955,0.9997,m)*1.1+pow(m,400.0)*0.18+pow(m,30.0)*0.05);gl_FragColor=vec4(c,1.0);}'});
 const sky = new THREE.Mesh(new THREE.SphereGeometry(500,24,12), skyMat); sky.renderOrder=-2; scene.add(sky);
 const starMat = new THREE.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false});
 {const sr=rng(5),sp=[];for(let i=0;i<700;i++){const y=0.08+sr()*0.92,a=sr()*Math.PI*2,q=Math.sqrt(1-y*y);sp.push(Math.cos(a)*q*450,y*450,Math.sin(a)*q*450);}
@@ -118,7 +120,7 @@ void main(){vec4 c=vec4(0.0);
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
   for(int i=0;i<20;i++)c+=texture2D(tex,vUv-off*(float(i)+j)/20.0);c/=20.0;}
   else c=texture2D(tex,vUv);
-  c.rgb+=(texture2D(b1,vUv).rgb*0.7+texture2D(b2,vUv).rgb*0.9)*bAmt;if(shAmt>0.0)c.rgb+=texture2D(sh,vUv).rgb*shAmt;if(film>0.5)c.rgb=filmLook(c.rgb);gl_FragColor=vec4(c.rgb,1.0);}`});
+  c.rgb+=(texture2D(b1,vUv).rgb*0.7+texture2D(b2,vUv).rgb*0.9)*bAmt;if(shAmt>0.0)c.rgb+=texture2D(sh,vUv).rgb*shAmt*(1.0-clamp(c.rgb,0.0,1.0)*0.85);if(film>0.5)c.rgb=filmLook(c.rgb);gl_FragColor=vec4(c.rgb,1.0);}`});
 const blurScene=new THREE.Scene(),blurCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),_bs=new THREE.Vector2(),_cv=new THREE.Vector3();
 const fsQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),blurMat);fsQuad.frustumCulled=false;blurScene.add(fsQuad);
 // draw one full-screen pass with material m into target rt (null = the screen)
