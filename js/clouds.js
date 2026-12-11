@@ -94,6 +94,6 @@ function updateClouds(dt){updateWind(dt);
   const cover=0.3+0.22*(0.5+0.5*Math.sin(CLD.t/700))*(0.5+0.5*Math.sin(CLD.t/1900+1));  // (sometimes nearly clear, sometimes broken cloud)
   CLD_U.cldO.value.set(CLD.x,CLD.z,lerp(cover,0.97,rain));
   const s=sun.position.clone().sub(sun.target.position).normalize();
-  CLD_U.cldS.value.set(s.x,s.y,s.z,0.62*(1-0.5*rain));}
+  CLD_U.cldS.value.set(s.x,s.y,s.z,0.7*(1-0.5*rain));}
 export {CLD_H,CLD_SC,CLD_P,CLD_U,CLD,CLD_GLSL,addClouds,WIND_U,WIND_GLSL,WIND_SWAY,propDepthMat,GRASS_GLSL,windT,
   updateWind,updateClouds};

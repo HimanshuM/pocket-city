@@ -161,7 +161,7 @@ void main() {`)
       vec3 Li=reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(0.03)),Ld=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(0.03));  // (the light on the wall here)
       vec2 q=bf+vec2(dot(V,tg)*0.25,V.y/3.5)*(wq.x/vn);  // where the line of sight meets the glass's plane
       vec3 wc=vColor.rgb*0.94,gc;float gl=0.0;
-      if(q.x<wr.x||q.x>wr.z||q.y<wr.y||q.y>wr.w){float f=q.y>wr.w?0.5:q.y<wr.y?1.05:0.78;gc=wc*(Li*f+Ld*f*0.55);}  // the reveal: head, sill, side
+      if(q.x<wr.x||q.x>wr.z||q.y<wr.y||q.y>wr.w){float f=q.y>wr.w?0.5:q.y<wr.y?1.05:0.78;gc=wc*lcLight(Ld*f*0.55,Li*f,vec3(1.0));}  // the reveal: head, sill, side
       else if(slit>0.5){gc=wc*Li*0.07+lc*lit*0.6;}
       else{
         vec2 sz=(wr.zw-wr.xy)*vec2(4.0,3.5),pm=(q-wr.xy)*vec2(4.0,3.5);
@@ -176,14 +176,14 @@ void main() {`)
         else if(wq.y>0.5){float cw=sz.x/(wq.y+1.0);fe=min(fe,abs(fract(pm.x/cw+0.5)-0.5)*cw-0.022);}
         if(wq.z>0.5){float chh=sz.y/(wq.z+1.0);fe=min(fe,abs(fract(pm.y/chh+0.5)-0.5)*chh-0.022);}
         float fm=(1.0-smoothstep(-mpp*0.6,mpp*0.6,fe))*clamp(0.09/mpp,0.0,1.0);
-        vec3 frameC=mix(vec3(0.9,0.89,0.86),vec3(0.2,0.21,0.23),office)*(Li+Ld*sun);
+        vec3 frameC=mix(vec3(0.9,0.89,0.86),vec3(0.2,0.21,0.23),office)*lcLight(Ld*sun,Li,vec3(1.0));
         // behind the glass: blinds, curtains or the room
         float hb=fract(h3*7.13+h1*3.7),bl=hb<mix(0.3,0.5,office)?0.2+0.6*fract(hb*37.0):0.0,hc=fract(h2*5.31+h3*2.9),cw2=0.12+0.14*fract(hc*23.0);
         vec3 inC,inE;
         if(pp.y>1.0-bl){vec3 bc=mix(vec3(0.86,0.84,0.78),vec3(0.76,0.79,0.82),office)*mix(1.0,0.86+0.14*step(0.5,fract(pm.y/0.05)),clamp(0.02/mpp,0.0,1.0));
-          inC=bc*(Li*0.85+Ld*sun*0.8);inE=bc*0.5;}
+          inC=bc*lcLight(Ld*sun*0.8,Li*0.85,vec3(1.0));inE=bc*0.5;}
         else if(office<0.5&&hc<0.4&&(pp.x<cw2||pp.x>1.0-cw2)){vec3 cc=mix(mix(vec3(0.85,0.8,0.68),vec3(0.62,0.28,0.24),step(0.14,hc)),mix(vec3(0.36,0.46,0.58),vec3(0.42,0.52,0.4),step(0.33,hc)),step(0.26,hc));
-          cc*=0.82+0.18*sin(pm.x*42.0);inC=cc*(Li*0.75+Ld*sun*0.65);inE=cc*0.42;}
+          cc*=0.82+0.18*sin(pm.x*42.0);inC=cc*lcLight(Ld*sun*0.65,Li*0.75,vec3(1.0));inE=cc*0.42;}
         else{
           const float D=1.15;vec3 dd=vec3(dot(V,tg)*0.25,V.y/3.5,vn*0.25),ro=vec3(fract(q.x),q.y,0.0);
           vec3 tt=vec3(dd.x>0.0?(1.0-ro.x)/dd.x:-ro.x/min(dd.x,-1e-5),dd.y>0.0?(1.0-ro.y)/dd.y:-ro.y/min(dd.y,-1e-5),D/dd.z);
@@ -274,7 +274,7 @@ float cabT=0.0;if(abs(uv.x-${CABIN_U.toFixed(3)})<0.004){int ci=int(uv.y+0.5);vC
   outgoingLight=mix(outgoingLight,env,k)+spc;
 #endif
   // (the cabin: CABIN_AMB of the sky's light, the sun only where it gets in: CAB in js/carparts.js)
-  if(cab>0.5)outgoingLight-=reflectedLight.indirectDiffuse*(1.0-${CABIN_AMB.toFixed(3)})+reflectedLight.directDiffuse*(1.0-cabSun(vCabP,vCabS,vCA,vCB,vCC));
+  if(cab>0.5)outgoingLight+=lcLight(reflectedLight.directDiffuse*cabSun(vCabP,vCabS,vCA,vCB,vCC),reflectedLight.indirectDiffuse*${CABIN_AMB.toFixed(3)},diffuseColor.rgb)-lcLight(reflectedLight.directDiffuse,reflectedLight.indirectDiffuse,diffuseColor.rgb);
   }
 #include <envmap_fragment>`);};
 const glowMat=new THREE.MeshBasicMaterial({color:0x8a8270,vertexColors:true});  // k.G boxes: white = normal lamp glow, other colours tint it

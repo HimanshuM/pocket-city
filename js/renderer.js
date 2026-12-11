@@ -25,6 +25,26 @@ const SUN_NEAR=24;
 const sunNear=new THREE.DirectionalLight(0xffffff,0);sunNear.shadow.mapSize.set(2048,2048);
 Object.assign(sunNear.shadow.camera,{left:-SUN_NEAR,right:SUN_NEAR,top:SUN_NEAR,bottom:-SUN_NEAR,near:1,far:420});
 sunNear.shadow.bias=-0.0002;sunNear.shadow.normalBias=0.015;scene.add(sunNear,sunNear.target);
+/* Light adds up as light does (the colour pipeline, 2026-12-11). The numbers in the picture say how bright a thing
+   looks, which is about the square root of how much light comes off it; the game's colours and lights are all chosen
+   as such numbers. Adding the sun's and the sky's share as they were (c x (sun x facing + sky)) made half-lit
+   surfaces too dark and several lights together too bright. Now each share is turned into light (squared), added,
+   and turned back (lcLight, in every Lambert and Phong material's shader, patched into three.js's own here):
+     shade (no sun: id) and full sun (id + albedo x sun) look exactly as before, so every look tuned so far holds;
+     in between (a face turning from the sun, a shadow's soft edge, a cloud's shadow) it's the true mix of the two.
+   Written without dividing: id^2 + dd x (2 id + albedo x sun), dd the sun's share as it falls here.
+   Lamps and headlights (js/nightlights.js) add the same way. The car cabin and the facade's window frames use it too
+   (js/textures.js). Nothing else changes: colours, fog and glows stay as they were. */
+const LC_GLSL=`
+vec3 lcLight(vec3 dd,vec3 id,vec3 alb){vec3 s=vec3(0.0);
+#if NUM_DIR_LIGHTS > 0
+  for(int i=0;i<NUM_DIR_LIGHTS;i++)s+=directionalLights[i].color;
+#endif
+  return sqrt(max(id*id+dd*(2.0*id+alb*s),vec3(0.0)));}
+`;
+for(const k of ['lambert','phong']){const L=THREE.ShaderLib[k],a='vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse';
+  if(!L.fragmentShader.includes(a)){console.warn('light sums: three.js '+k+' shader not as expected, left alone');continue;}
+  L.fragmentShader=L.fragmentShader.replace('void main() {',LC_GLSL+'void main() {').replace(a,'vec3 outgoingLight = lcLight( reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, diffuseColor.rgb )');}
 {const C=THREE.ShaderChunk;
   C.shadowmap_pars_fragment+=`
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
@@ -122,7 +142,7 @@ void main(){vec4 c=vec4(0.0);
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
   for(int i=0;i<20;i++)c+=texture2D(tex,vUv-off*(float(i)+j)/20.0);c/=20.0;}
   else c=texture2D(tex,vUv);
-  c.rgb+=(texture2D(b1,vUv).rgb*0.7+texture2D(b2,vUv).rgb*0.9)*bAmt;if(shAmt>0.0)c.rgb+=texture2D(sh,vUv).rgb*shAmt*(1.0-clamp(c.rgb,0.0,1.0)*0.85);if(film>0.5)c.rgb=filmLook(c.rgb);gl_FragColor=vec4(c.rgb,1.0);}`});
+  {vec3 bl=(texture2D(b1,vUv).rgb*0.7+texture2D(b2,vUv).rgb*0.9)*bAmt;c.rgb=sqrt(max(c.rgb,0.0)*max(c.rgb,0.0)+bl*bl);}if(shAmt>0.0)c.rgb+=texture2D(sh,vUv).rgb*shAmt*(1.0-clamp(c.rgb,0.0,1.0)*0.85);if(film>0.5)c.rgb=filmLook(c.rgb);gl_FragColor=vec4(c.rgb,1.0);}`});
 const blurScene=new THREE.Scene(),blurCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),_bs=new THREE.Vector2(),_cv=new THREE.Vector3();
 const fsQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),blurMat);fsQuad.frustumCulled=false;blurScene.add(fsQuad);
 // draw one full-screen pass with material m into target rt (null = the screen)

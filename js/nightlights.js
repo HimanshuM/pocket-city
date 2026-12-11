@@ -78,7 +78,10 @@ vec3 nightLights(){
     vec3 L=nlP[i].xyz-vNlW;float d=length(L);if(d>nlP[i].w)continue;L/=d;
     float att=1.0-d/nlP[i].w;att*=att;
     float cone=smoothstep(nlD[i].w,nlD[i].w+0.15,dot(-L,nlD[i].xyz));
-    s+=nlC[i]*att*cone*(0.45+0.55*max(dot(n,L),0.0));  // softened so the road catches low headlight beams
+    // (lights add as light does, lcLight in js/renderer.js: what a light alone would show here, squared. Its fading
+    // with distance and angle a little gentler than that (the power 1.6, not 2), which makes up for what a pool's
+    // faint outer part loses now that it no longer simply adds to the night's own light)
+    vec3 c=nlC[i]*cone;s+=c*c*pow(att*(0.45+0.55*max(dot(n,L),0.0)),1.6);  // softened so the road catches low headlight beams
     #ifdef NL_WET
     // a wet road mirrors a light as a long streak running toward you: tight from side to side (compass direction
     // of the reflection vs. the view), loose up and down. Only flat, upward-facing ground reflects like this.
@@ -110,7 +113,7 @@ vec3 nlMirror(float pud,out float k){
 #endif
 `+sh.fragmentShader
       .replace('#include <color_fragment>','#include <color_fragment>\n#ifdef NL_WET\nnlPud=nlPuddle();diffuseColor.rgb*=1.0-0.3*NL_WET*nlWet-0.45*nlPud;\n#endif')  // wet surfaces look darker
-      .replace('#include <envmap_fragment>',`outgoingLight+=diffuseColor.rgb*nightLights();
+      .replace('#include <envmap_fragment>',`outgoingLight=sqrt(outgoingLight*outgoingLight+diffuseColor.rgb*diffuseColor.rgb*nightLights());
 #ifdef NL_WET
 #ifdef NL_REFL
 if(nlWet>0.01&&vNlW.y<0.36&&normalize(vNlN).y>0.9){float mk;vec3 me=nlMirror(nlPud,mk);mk*=1.0-0.8*smoothstep(0.03,0.12,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));outgoingLight=outgoingLight*(1.0-0.6*mk)+me*mk;}
