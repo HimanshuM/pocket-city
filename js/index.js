@@ -61,6 +61,7 @@ export * from './audio.js';
 export * from './nightlights.js';
 export * from './contact.js';
 export * from './clouds.js';
+export * from './surface.js';
 export * from './pools.js';
 export * from './weather.js';
 export * from './skyline.js';

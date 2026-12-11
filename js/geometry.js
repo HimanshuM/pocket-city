@@ -157,7 +157,7 @@ class GB{
       for(let i=0;i<V.length;i+=6){x0=Math.min(x0,V[i]);x1=Math.max(x1,V[i]);z0=Math.min(z0,V[i+2]);z1=Math.max(z1,V[i+2]);y1=Math.max(y1,V[i+1]);}
       if(!this.keep(x0,z0,x1,z1,y1))return;}
     const b=this.p.length/3;
-    for(let i=0,j=0;i<V.length;i+=6,j+=3){this.p.push(V[i],V[i+1],V[i+2]);this.n.push(V[i+3],V[i+4],V[i+5]);this.c.push(C[j],C[j+1],C[j+2]);this.uv.push(this.geoU??0.02,this.geoU!=null?this.uvy??0.48:0.48);}  // (geoU: a car's cabin marks its driver as inside, js/carparts.js)
+    for(let i=0,j=0;i<V.length;i+=6,j+=3){this.p.push(V[i],V[i+1],V[i+2]);this.n.push(V[i+3],V[i+4],V[i+5]);this.c.push(C[j],C[j+1],C[j+2]);this.uv.push(this.geoU??0.02,this.geoU!=null?this.uvy??0.48:0.47);}  // (0.47, not a shape's own 0.48: a copied model gets no surface detail, js/surface.js)  // (geoU: a car's cabin marks its driver as inside, js/carparts.js)
     for(const i of g.index.array)this.i.push(b+i);
   }
   build(){const g=new THREE.BufferGeometry();

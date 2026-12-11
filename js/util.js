@@ -13,11 +13,12 @@ const FAR_CZ = 44, FAR_Z = FAR_CZ*CH + HALF - 26;
 // PRESETS are the Low / Medium / High starting points; OPT is what's in use (saved in localStorage)
 const SETTINGS_KEY='pocketCity.settings';
 const PRESETS={
-  low:   {scale:0.75,shadows:0,bloom:false,blur:false,lights:8, weather:0,dist:2,traffic:14,crowd:30,skyline:true,refl:0,film:false},
-  medium:{scale:1,   shadows:1,bloom:false,blur:true, lights:16,weather:0,dist:3,traffic:22,crowd:48,skyline:true,refl:1,film:true},
-  high:  {scale:1.5, shadows:2,bloom:true, blur:true, lights:32,weather:1,dist:3,traffic:30,crowd:72,skyline:true,refl:2,film:true}};
-const OPT=Object.assign({preset:coarse?'low':'high',fps:false},PRESETS[coarse?'low':'high'],
-  (()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{};}catch(e){return {};}})());
+  low:   {scale:0.75,shadows:0,bloom:false,blur:false,lights:8, weather:0,dist:2,traffic:14,crowd:30,skyline:true,refl:0,film:false,detail:false},
+  medium:{scale:1,   shadows:1,bloom:false,blur:true, lights:16,weather:0,dist:3,traffic:22,crowd:48,skyline:true,refl:1,film:true,detail:true},
+  high:  {scale:1.5, shadows:2,bloom:true, blur:true, lights:32,weather:1,dist:3,traffic:30,crowd:72,skyline:true,refl:2,film:true,detail:true}};
+// (a setting the saved ones don't have yet, because it's newer than they are, takes its value from their preset)
+const OPT=(()=>{let s={};try{s=JSON.parse(localStorage.getItem(SETTINGS_KEY))||{};}catch(e){}
+  return Object.assign({preset:coarse?'low':'high',fps:false},PRESETS[s.preset]||PRESETS[coarse?'low':'high'],s);})();
 let R = OPT.dist;                  // stream radius in chunks (3 = 7x7 around you); the 'Draw distance' setting
 const SEED = 20261127, DAY_LEN = 1440;  // seconds per in-game day: 1 game minute = 1 real second, as in classic GTA
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;

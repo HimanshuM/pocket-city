@@ -15,7 +15,7 @@ import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCK
   lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,oldTown,parkDrive,
   parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,propDepthMat,
   pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roofKit,seat,shore,signalHead,
-  streetClutter,structRaised,terBlock,terH,terMat,terminusBlock,v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
+  streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
@@ -274,7 +274,7 @@ function industrial(k){
     for(const z of [zs*21,zs*15.5]){const x=-sx*11;
       P.box(x,0.2,z,4.5,10,4.5,0xd5d8dc);for(const y of [3,6.5])P.box(x,0.2+y,z,4.6,0.35,4.6,0xaab0b7);P.box(x,10.2,z,3,0.6,3,0xaab0b7);solid(k,x,z,2.25,2.25,10.8);}}
 }
-function meshOf(gb,mat,cast){if(!gb.i.length)return null;const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;if((mat===propMat||mat===terMat)&&cast)m.customDepthMaterial=propDepthMat;return m;}  // (props: trees sway, their shadows too: js/clouds.js)
+function meshOf(gb,mat,cast){if(!gb.i.length)return null;if(mat===propMat)surfMark(gb);const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;if((mat===propMat||mat===terMat)&&cast)m.customDepthMaterial=propDepthMat;return m;}  // (props: trees sway, their shadows too: js/clouds.js)
 function makeChunk(cx,cz){
   if(v2Tile(cx,cz))return v2Chunk(cx,cz);  // the new island's tiles (js/v2.js)
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
