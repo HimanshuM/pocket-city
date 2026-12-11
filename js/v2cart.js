@@ -16,6 +16,7 @@ import {toast} from './save.js';
 import {RD_EDGES,RD_HW,RD_NODES,RD_STEP,RD_Y} from './v2roads.js';
 import {twFrame} from './v2town.js';
 import {AZ_HELI,AZ_SITES,azW} from './v2azure.js';
+import {safariCanExit,safariExit,safariMode} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Two electric golf carts (CART) run a loop of Azure Isle's roads all day: from The Lagoon along Lagoon Road to the
 // crossroads, up Bay Road past the helipad to Azure Bay Resort, round its turning circle and back, out along Cove
 // Road to Palm Cove Resort and back, and home to The Lagoon. They keep to the right-hand lane (CART_LANE), round each
@@ -114,14 +115,15 @@ function nearCart(){const p=player;if(p.car||p.cart||p.heli||p.boat||p.bus||p.ta
   for(const C of CART)if(C.obj&&C.v<0.3&&Math.hypot(C.obj.position.x-p.x,C.obj.position.z-p.z)<2.8&&Math.abs(C.obj.position.y-p.y)<1.5)return C;return null;}
 function cartBoard(C){const p=player;p.cart={C};if(C.wait<5)C.wait=5;p.vy=0;sitPose(p.man);carThud(0.05);
   const [T]=cartNext(C.s);toast('On the Azure shuttle. Next stop: '+(C.stop&&C.wait>0?cartNext(C.s+1)[0].name:T.name)+'. Press E at a stop to get off.');}
-function cartExit(){const p=player,C=p.cart.C;if(C.v>0.3){toast('Wait until the shuttle stops');return;}
+function cartExit(){const p=player,C=p.cart.C;if(p.cart.safari)return safariExit();  // (a safari truck: js/v2safari.js)
+  if(C.v>0.3){toast('Wait until the shuttle stops');return;}
   const rx=Math.cos(C.h),rz=-Math.sin(C.h),q=C.obj.position;p.x=q.x+rx*1.6;p.z=q.z+rz*1.6;p.y=q.y;p.h=C.h;p.cart=null;standPose(p.man);
   p.man.g.rotation.set(0,p.h,0);p.man.g.position.set(p.x,p.y,p.z);if(C.wait>0&&C.wait<3)C.wait=3;carThud(0.05);}
 // carried along in your seat
-function cartStep(){const p=player,C=p.cart.C,q=C.obj.position,c=Math.cos(C.h),s=Math.sin(C.h),[a,y,b]=CART_SEAT;
+function cartStep(){const p=player,C=p.cart.C,q=C.obj.position,c=Math.cos(C.h),s=Math.sin(C.h),[a,y,b]=p.cart.seat||CART_SEAT;
   p.x=q.x+a*c+b*s;p.z=q.z-a*s+b*c;p.y=q.y+0.3;p.h=C.h;sitPose(p.man);p.man.g.position.set(p.x,q.y+y-0.74,p.z);p.man.g.rotation.set(0,C.h,0);}
-const cartStopped=()=>player.cart&&player.cart.C.v<0.3;
-const cartMode=()=>{const C=player.cart.C;if(C.stop&&C.wait>0)return 'Azure shuttle · at '+C.stop.name+' · leaves in '+Math.ceil(C.wait)+' s';return 'Azure shuttle · next: '+cartNext(C.s)[0].name;};
+const cartStopped=()=>player.cart&&(player.cart.safari?safariCanExit():player.cart.C.v<0.3);
+const cartMode=()=>{if(player.cart.safari)return safariMode();const C=player.cart.C;if(C.stop&&C.wait>0)return 'Azure shuttle · at '+C.stop.name+' · leaves in '+Math.ceil(C.wait)+' s';return 'Azure shuttle · next: '+cartNext(C.s)[0].name;};
 const cartHint=tp=>{const C=nearCart();if(!C)return null;return tp+' to ride the Azure shuttle'+(C.stop&&C.wait>0?' (next: '+cartNext(C.s+1)[0].name+')':'');};
 /* the stops: a post with a blue sign and a bench by the kerb (drawn by the tile each is in) */
 function cartStopDraw(k,cx,cz){const key=wrapCX(cx)+','+wrapCZ(cz),X=k.ox+(wrapCX(cx)-cx)*CH,Z=k.oz+(wrapCZ(cz)-cz)*CH;

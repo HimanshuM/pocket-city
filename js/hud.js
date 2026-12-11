@@ -26,8 +26,8 @@ import {dayT} from './daynight.js';
 import {keys,playing,runBtn} from './input.js';
 import {TF,boardablePlane,boatHint,boatMode,cartHint,cartMode,cartStopped,checkInHint,cityName,counterHint,curInt,
   ferryHint,ferryOnMini,flightMode,flightName,flightTicket,focus,heliMode,homeSpot,liftHint,nearBed,nearBoat,
-  nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,oth,planesOnMap,seaHint,serviceHint,swimMode,
-  thingHint,v2Island,v2OnMini,v2Tile,validFlight,wildGateHint} from './index.js';  // (files loaded later: index.js runs every module in order)
+  nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,oth,planesOnMap,safariHint,seaHint,serviceHint,
+  swimMode,thingHint,v2Island,v2OnMini,v2Tile,validFlight,wildGateHint} from './index.js';  // (files loaded later: index.js runs every module in order)
 const map=$('map'),mg=map.getContext('2d');
 const MAP_COLS={boulevard:'#d8cdb8',estate:'#c9dfae',causeway:'#9cc27a',country:'#9cc27a',hills:'#93b86f',oldtown:'#e3c29b',park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',terminus:'#b9b1a2',airport:'#86b86a',railland:'#8fbf72',riverside:'#cfc6b4',castle:'#93c47a',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
@@ -107,6 +107,7 @@ function updateHud(){
   else if(player.boat||nearBoat()){const t=boatHint(coarse?'Tap Car':'Press E');near=!!t;text=t||'';}  // (a boat at Sunset Cay's marina: js/v2boats.js)
   else if(player.cart){near=cartStopped();text=coarse?'Tap Car to get off':'Press E to get off';}  // (Azure Isle's shuttle: js/v2cart.js)
   else if(cartHint('E')){near=true;text=cartHint(coarse?'Tap Car':'Press E');}
+  else if(safariHint('E')){near=true;text=safariHint(coarse?'Tap Car':'Press E');}  // (js/v2safari.js)
   else if(player.heli){near=player.heli.ground;text=coarse?'Tap Car to get out':'Press E to get out';}  // (js/helicopter.js)
   else if(nearHeli()){near=true;text=coarse?'Tap Car to fly the helicopter':'Press E to fly the helicopter';}
   else if(serviceHint(coarse?'Tap Car':'Press E')){near=true;text=serviceHint(coarse?'Tap Car':'Press E');}  // (at a café's table: js/v2service.js)

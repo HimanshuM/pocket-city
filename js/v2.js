@@ -16,8 +16,9 @@ import {poolFloor,poolMeshes} from './pools.js';
 import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,cartStopDraw,castleClear,castleHole,
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,hotelClear,
   hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,marinaOnMap,marinaOnMini,rdClear,
-  rdDraw,rdOnMap,rdOnMini,rdSurf,seaDraw,seaShells,sigDraw,spaceFloor,thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,
-  tunOnMini,twClear,twCut,twDraw,twOnMap,twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
+  rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,thingsDraw,tunAt,tunDraw,tunHole,
+  tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,
+  wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -189,7 +190,7 @@ function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;for(const I of V2_ISLES){g.beg
 // the minimap: the island's land over its tiles' sea
 // (only what's within MINI_R of the minimap's middle: the whole town is thousands of shapes)
 const MINI_R=180;
-function v2OnMini(mg,F){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){const [a,b,c,d]=I.box,m=MINI_R/CH;if(F.x/CH<a-m||F.x/CH>c+1+m||F.z/CH<b-m||F.z/CH>d+1+m)continue;mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}rdOnMini(mg,F);tunOnMini(mg);twOnMini(mg,F);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);azOnMini(mg);wildOnMini(mg);cartOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
+function v2OnMini(mg,F){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){const [a,b,c,d]=I.box,m=MINI_R/CH;if(F.x/CH<a-m||F.x/CH>c+1+m||F.z/CH<b-m||F.z/CH>d+1+m)continue;mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}rdOnMini(mg,F);tunOnMini(mg);twOnMini(mg,F);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);azOnMini(mg);wildOnMini(mg);cartOnMini(mg);safariOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
 // where the game starts while World v2 is being built (js/main.js): on foot at the car hire lot by Sunset Cay's
 // jetty, your car in a free bay beside you (the lot's own hire cars take every other bay from its west end)
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};

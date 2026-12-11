@@ -3,12 +3,12 @@ import {CH,clamp} from './util.js';
 import {chunks} from './world.js';
 import {STRUCTS} from './pier.js';
 import {gptGateBoxes} from './terminus.js';
-import {cartBoxes,freeCars,heliBoxes,player,traffic,wildGateBoxes} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {cartBoxes,freeCars,heliBoxes,player,safariBoxes,traffic,wildGateBoxes} from './index.js';  // (files loaded later: index.js runs every module in order)
 const _boxes=[],_cars=[];
 function gatherBoxes(x,z){_boxes.length=0;const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=chunks.get((cx+i)+','+(cz+j));if(c)for(const b of c.boxes)_boxes.push(b);}
   for(const S of STRUCTS)if(S.built&&S.near(x,z))for(const b of S.boxes)_boxes.push(b);  // (the pier, the cruise terminals)
-  for(const b of gptGateBoxes(x,z))_boxes.push(b);for(const b of heliBoxes(x,z))_boxes.push(b);for(const b of cartBoxes(x,z))_boxes.push(b);for(const b of wildGateBoxes(x,z))_boxes.push(b);return _boxes;}  // (and parked helicopters: js/helicopter.js)  // (the terminus's ticket gates, while they're shut to you: js/terminus.js)
+  for(const b of gptGateBoxes(x,z))_boxes.push(b);for(const b of heliBoxes(x,z))_boxes.push(b);for(const b of cartBoxes(x,z))_boxes.push(b);for(const b of wildGateBoxes(x,z))_boxes.push(b);for(const b of safariBoxes(x,z))_boxes.push(b);return _boxes;}  // (and parked helicopters: js/helicopter.js)  // (the terminus's ticket gates, while they're shut to you: js/terminus.js)
 // a turned box (World v2's buildings along curved streets): middle (x, z), turned by h like a model (its own u axis
 // along (cos h, -sin h), v along (sin h, cos h)), half sizes hu, hv. It's an ordinary box entry (the square round it,
 // so code that doesn't know about turned boxes still sees something there) with its true shape in b.o, which

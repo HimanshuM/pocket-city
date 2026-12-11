@@ -230,16 +230,39 @@ function wdLevel(x,z,h){for(const P of WD_PADS){const W=P.pond;if(!W)continue;co
 const WD_DECKS=[{pad:'savanna',x:17425,f:-1},{pad:'elephants',x:18200,f:-1},{pad:'lions',x:17300,f:1},{pad:'rhinos',x:17800,f:1}].map(D=>{const P=WD_PADS.find(p=>p.id===D.pad),zf=D.f<0?P.z1:P.z0;
   const o={...D,P,x0:D.x-7,x1:D.x+7,z0:D.f<0?zf+0.6:zf-9.6,z1:D.f<0?zf+9.6:zf-0.6};let m=-1e9;for(const [a,b] of [[o.x0,o.z0],[o.x1,o.z0],[o.x0,o.z1],[o.x1,o.z1],[D.x,(o.z0+o.z1)/2]])m=Math.max(m,v2Hn(a,b));o.y=m+0.35;return o;});
 const WD_SPINE=-1790;
-const WD_PATHS=[[[16971,-1721],[17000,-1735],[17040,-1775],[17080,WD_SPINE],[18650,WD_SPINE]],...WD_DECKS.map(D=>[[D.x,WD_SPINE],[D.x,D.f<0?D.z1:D.z0]])];
+const WD_PATHS=[[[16971,-1721],[17000,-1735],[17040,-1775],[17080,WD_SPINE],[18650,WD_SPINE]],...WD_DECKS.map(D=>[[D.x,WD_SPINE],[D.x,D.f<0?D.z1:D.z0]]),[[16975,-1724],[16989,-1756],[16992,-1766]]];  // (the last: to Safari Station)
+/* the safari track (js/v2safari.js's trucks): a loop of dirt from Safari Station, just inside the main gates, north
+   through The Savanna, Elephant Valley, south over the path into Rhino Plains and through Lion Rock, back to the
+   station; a smooth curve through WD_TRACK_CP, sampled every ~1.5 m (WD_TRACK, [x, z]); a gate wherever it crosses a
+   paddock's fence (WD_TGATES: its middle, the way the fence runs, the paddock: the fence leaves a gap, js/v2safari.js
+   slides its leaf open for a truck); the station's platform (WD_STATION) on its west side */
+const WD_TRACK_CP=[[17000,-1760],[17000,-1800],[17000,-1840],[17006,-1900],[17028,-1945],[17120,-1985],[17300,-1992],[17440,-1972],[17600,-2030],[17730,-2008],[17850,-2005],
+  [17960,-2025],[18070,-2065],[18230,-2045],[18262,-1975],[18200,-1890],[18060,-1872],[17975,-1866],[17950,-1800],[17950,-1730],[17925,-1650],[17880,-1535],[17790,-1490],
+  [17680,-1445],[17540,-1465],[17420,-1490],[17330,-1540],[17220,-1600],[17110,-1630],[17045,-1680],[17008,-1725]];
+const WD_TRACK=(()=>{const C=WD_TRACK_CP,n=C.length,out=[];
+  for(let i=0;i<n;i++){const p0=C[(i-1+n)%n],p1=C[i],p2=C[(i+1)%n],p3=C[(i+2)%n],m=Math.max(1,Math.round(Math.hypot(p2[0]-p1[0],p2[1]-p1[1])/1.5));
+    for(let j=0;j<m;j++){const t=j/m,t2=t*t,t3=t2*t,f=(a,b,c,d)=>0.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);out.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])]);}}
+  return out;})();
+const wdIn=(P,x,z)=>x>P.x0&&x<P.x1&&z>P.z0&&z<P.z1;
+const WD_TGATES=[];
+for(const P of WD_PADS)for(let i=0;i<WD_TRACK.length;i++){const a=WD_TRACK[i],b=WD_TRACK[(i+1)%WD_TRACK.length];if(wdIn(P,...a)===wdIn(P,...b))continue;
+  const m=[(a[0]+b[0])/2,(a[1]+b[1])/2],dx=Math.min(Math.abs(m[0]-P.x0),Math.abs(m[0]-P.x1)),dz=Math.min(Math.abs(m[1]-P.z0),Math.abs(m[1]-P.z1));
+  WD_TGATES.push(dx<dz?{P,ax:'z',x:Math.abs(m[0]-P.x0)<Math.abs(m[0]-P.x1)?P.x0:P.x1,z:m[1]}:{P,ax:'x',x:m[0],z:Math.abs(m[1]-P.z0)<Math.abs(m[1]-P.z1)?P.z0:P.z1});}
+const WD_GW=3.3;  // (a gate's half width)
+const wdGapAt=(P,x,z)=>WD_TGATES.some(G=>G.P===P&&Math.abs(x-G.x)+Math.abs(z-G.z)<WD_GW+0.2);
+const WD_STATION={x0:16992.4,x1:16997.3,z0:-1832,z1:-1768};
 // the stockade on from the arrival's back corners to the sea, north and south
 const WD_STOCK=(()=>{const x=WD_PARK.x-WD_GV,out=[];for(const [z0,dz] of [[WD_PARK.z-WD_PARK.W/2,-1],[WD_PARK.z+WD_PARK.W/2,1]]){const L=[];for(let z=z0;v2Dist(x,z)>1;z+=dz*0.4)L.push([x,z]);out.push(L);}return out;})();
 // what's drawn by which tile: path steps of 2 m, fence posts (each with the next one along its run), stockade logs
-const WD_T=new Map(),wdT=(x,z)=>{const k=Math.floor(x/CH)+','+Math.floor(z/CH);let T=WD_T.get(k);if(!T)WD_T.set(k,T={path:[],post:[],log:[],deck:[],pond:[]});return T;};
+const WD_T=new Map(),wdT=(x,z)=>{const k=Math.floor(x/CH)+','+Math.floor(z/CH);let T=WD_T.get(k);if(!T)WD_T.set(k,T={path:[],post:[],log:[],deck:[],pond:[],track:[],gate:[],station:[]});return T;};
+for(let i=0;i<WD_TRACK.length;i++){const [x0,z0]=WD_TRACK[i],[x1,z1]=WD_TRACK[(i+1)%WD_TRACK.length];wdT((x0+x1)/2,(z0+z1)/2).track.push([x0,z0,x1,z1]);}
+for(const G of WD_TGATES)wdT(G.x,G.z).gate.push(G);
+{const S=WD_STATION;for(const [a,b] of [[S.x0,S.z0],[S.x1,S.z1]]){const T=wdT(a,b);if(!T.station.includes(S))T.station.push(S);}}
 for(const L of WD_PATHS)for(let i=0;i+1<L.length;i++){const [ax,az]=L[i],[bx,bz]=L[i+1],n=Math.max(1,Math.round(Math.hypot(bx-ax,bz-az)/2));
   for(let j=0;j<n;j++){const t0=j/n,t1=(j+1)/n,x0=ax+(bx-ax)*t0,z0=az+(bz-az)*t0,x1=ax+(bx-ax)*t1,z1=az+(bz-az)*t1;wdT((x0+x1)/2,(z0+z1)/2).path.push([x0,z0,x1,z1]);}}
 for(const P of WD_PADS){const C=[[P.x0,P.z0],[P.x1,P.z0],[P.x1,P.z1],[P.x0,P.z1]];
   for(let e=0;e<4;e++){const [ax,az]=C[e],[bx,bz]=C[(e+1)%4],n=Math.round(Math.hypot(bx-ax,bz-az)/3);
-    for(let j=0;j<n;j++){const x=ax+(bx-ax)*j/n,z=az+(bz-az)*j/n;wdT(x,z).post.push({P,x,z,nx:ax+(bx-ax)*(j+1)/n,nz:az+(bz-az)*(j+1)/n});}}
+    for(let j=0;j<n;j++){const x=ax+(bx-ax)*j/n,z=az+(bz-az)*j/n;if(wdGapAt(P,x+(bx-ax)/n/2,z+(bz-az)/n/2))continue;wdT(x,z).post.push({P,x,z,nx:ax+(bx-ax)*(j+1)/n,nz:az+(bz-az)*(j+1)/n});}}
   if(P.pond)wdT(P.pond.x,P.pond.z).pond.push(P.pond);}
 for(const L of WD_STOCK)for(let i=0;i<L.length;i++)wdT(L[i][0],L[i][1]).log.push([L[i][0],L[i][1],i]);
 for(const D of WD_DECKS){const seen=new Set();for(const [a,b] of [[D.x0,D.z0],[D.x1,D.z0],[D.x0,D.z1],[D.x1,D.z1]]){const k=Math.floor(a/CH)+','+Math.floor(b/CH);if(!seen.has(k)){seen.add(k);wdT(a,b).deck.push(D);}}}
@@ -250,6 +273,8 @@ function wildClear(x,z,m=0){if(x<16900||x>19100||z<-3050||z>-550)return true;
   for(const P of WD_PADS){const inX=x>P.x0-2-m&&x<P.x1+2+m,inZ=z>P.z0-2-m&&z<P.z1+2+m;if(inX&&inZ&&Math.min(Math.abs(x-P.x0),Math.abs(x-P.x1),Math.abs(z-P.z0),Math.abs(z-P.z1))<2+m)return false;
     if(P.pond&&Math.hypot(x-P.pond.x,z-P.pond.z)<P.pond.r+6+m)return false;}
   for(const D of WD_DECKS)if(x>D.x0-3-m&&x<D.x1+3+m&&z>D.z0-3-m&&z<D.z1+3+m)return false;
+  for(let i=0;i<WD_TRACK.length;i+=3){const p=WD_TRACK[i];if(Math.abs(x-p[0])<6+m&&Math.abs(z-p[1])<6+m)return false;}
+  {const S=WD_STATION;if(x>S.x0-6-m&&x<S.x1+6+m&&z>S.z0-6-m&&z<S.z1+6+m)return false;}
   if(Math.abs(x-(WD_PARK.x-WD_GV))<2.5+m)return false;return true;}
 // a tile's share (from v2Chunk)
 const WD_FENCE={rail:{h:1.8,post:WD_LOG,rails:[0.45,0.85,1.25,1.65],rc:WD_WOOD,rr:0.06,pr:0.11},log:{h:2.3,post:0x6a4a2a,rails:[0.7,1.4,2.1],rc:WD_LOG,rr:0.13,pr:0.18},
@@ -263,6 +288,30 @@ function wildDraw(k,cx,cz){const key=wrapCX(cx)+','+wrapCZ(cz),T=WD_T.get(key);i
   for(const [x0,z0,x1,z1] of T.path){const L=Math.hypot(x1-x0,z1-z0),nx=-(z1-z0)/L,nz=(x1-x0)/L,pt=(x,z,o,dy)=>[x+nx*o-X,gY(x+nx*o,z+nz*o)+0.07+dy,z+nz*o-Z];
     const st=(o0,o1,dy,col)=>fq([pt(x0,z0,o0,dy),pt(x0,z0,o1,dy),pt(x1,z1,o1,dy),pt(x1,z1,o0,dy)],col);
     st(-1.4,1.4,0,0xcbb48a);st(-1.6,-1.4,0.04,WD_WOOD);st(1.4,1.6,0.04,WD_WOOD);}
+  // the safari track: dirt, two ruts worn into it (a little above the paths, where they cross)
+  for(const [x0,z0,x1,z1] of T.track){const L=Math.hypot(x1-x0,z1-z0),nx=-(z1-z0)/L,nz=(x1-x0)/L,pt=(x,z,o,dy)=>[x+nx*o-X,gY(x+nx*o,z+nz*o)+0.09+dy,z+nz*o-Z];
+    const st=(o0,o1,dy,col)=>fq([pt(x0,z0,o0,dy),pt(x0,z0,o1,dy),pt(x1,z1,o1,dy),pt(x1,z1,o0,dy)],col);
+    st(-2.4,2.4,0,0xb0915e);st(-1.25,-0.65,0.01,0x8f7447);st(0.65,1.25,0.01,0x8f7447);}
+  // the gates' posts (the leaves are js/v2safari.js's)
+  for(const G of T.gate){const F=WD_FENCE[G.P.fence];for(const s of [-1,1]){const x=G.x+(G.ax==='x'?s*WD_GW:0),z=G.z+(G.ax==='z'?s*WD_GW:0),y=v2H(x,z);
+      P.box(x-X,y-0.4,z-Z,0.36,F.h+0.9,0.36,F.post);P.box(x-X,y+F.h+0.5,z-Z,0.5,0.12,0.5,F.post);k.boxes.push([x-0.2,z-0.2,x+0.2,z+0.2,y+F.h+0.6,y-0.5]);}}
+  // Safari Station: a raised platform beside the track, a roof on posts, the name, benches
+  // (it slopes gently with the ground: a ramp surface from its north end, z0, to its south end, z1)
+  for(const S of T.station){if(Math.floor((S.x0+S.x1)/2/CH)+','+Math.floor((S.z0+S.z1)/2/CH)!==key)continue;
+    const gm=z=>Math.max(v2H(S.x0,z),v2H(S.x1,z)),y0=gm(S.z0)+0.45,y1=gm(S.z1)+0.45,yz=z=>y0+(y1-y0)*(z-S.z0)/(S.z1-S.z0),cx=(S.x0+S.x1)/2,cz=(S.z0+S.z1)/2,w=S.x1-S.x0,d=S.z1-S.z0;
+    S.y=yz(cz);S.yz=yz;k.raised.push({x0:S.x0,z0:S.z0,x1:S.x1,z1:S.z1,ax:'z',b:S.z0,t:S.z1,n:1e6,y0,y1});
+    fq([[S.x0-X,y0,S.z0-Z],[S.x1-X,y0,S.z0-Z],[S.x1-X,y1,S.z1-Z],[S.x0-X,y1,S.z1-Z]],0x9a7048);
+    for(const [xa,c] of [[S.x1,0x8d8676],[S.x0,0x8d8676]])P.quad([[xa-X,y0-1.4,S.z0-Z],[xa-X,y1-1.4,S.z1-Z],[xa-X,y1,S.z1-Z],[xa-X,y0,S.z0-Z]],[xa===S.x1?1:-1,0,0],c);
+    P.quad([[S.x0-X,y0-1.4,S.z0-Z],[S.x1-X,y0-1.4,S.z0-Z],[S.x1-X,y0,S.z0-Z],[S.x0-X,y0,S.z0-Z]],[0,0,-1],0x8d8676);
+    fq([[S.x1-0.3-X,y0+0.01,S.z0-Z],[S.x1-X,y0+0.01,S.z0-Z],[S.x1-X,y1+0.01,S.z1-Z],[S.x1-0.3-X,y1+0.01,S.z1-Z]],0xf2c230);
+    {const sy=y1-0.22;P.box(cx-X,sy-0.6,S.z1+0.5-Z,w,0.6,1.0,0x8a6440);k.raised.push({x0:S.x0,z0:S.z1,x1:S.x1,z1:S.z1+1,y:sy});}
+    const top=Math.max(y0,y1)+3.2;
+    for(let z=S.z0+1;z<=S.z1-1;z+=8){const y=yz(z);P.cyl(S.x0+0.4-X,y,z-Z,0.14,top-y,WD_LOG,6);k.boxes.push([S.x0+0.2,z-0.2,S.x0+0.6,z+0.2,top,y-1]);}
+    P.box(cx-0.3-X,top,cz-Z,w+1.4,0.25,d+0.6,0x6a4a2a);P.roof(cx-0.3-X,top+0.25,cz-Z,w+1.8,1.0,d+1.0,AZ_THATCH,false,AZ_THATCH);
+    for(let z=S.z0+1;z<S.z1-1;z+=4){const y=yz(z+2);P.box(S.x0+0.3-X,y,z+2-Z,0.12,1.1,4,WD_WOOD);}k.boxes.push([S.x0,S.z0,S.x0+0.45,S.z1,Math.max(y0,y1)+1.1,Math.min(y0,y1)-1]);
+    P.box(cx-X,top-0.8,cz-Z,0.12,0.8,8,WD_SIGN);signText(k.G,'SAFARI STATION',cx+0.07-X,top-0.65,cz-Z,0.11,WD_LIT,'+x');signText(k.G,'SAFARI STATION',cx-0.07-X,top-0.65,cz-Z,0.11,WD_LIT,'-x');
+    for(const z of [cz-18,cz+18]){const y=yz(z);P.box(S.x0+1.1-X,y+0.42,z-Z,0.45,0.06,2.2,WD_LOG);P.box(S.x0+1.1-X,y,z-Z,0.3,0.42,0.3,WD_WOOD);k.boxes.push([S.x0+0.85,z-1.1,S.x0+1.35,z+1.1,y+0.48,y-1]);seat(k,S.x0+1.1,z-1,S.x0+1.1,z+1,y+0.48,1,0);}
+    k.hlamps.push(cx,top-0.2,cz-15,12,0.35,cx,top-0.2,cz+15,12,0.35);k.G.box(cx-X,top-0.1,cz-15-Z,0.3,0.08,0.3,0xffe7b0);k.G.box(cx-X,top-0.1,cz+15-Z,0.3,0.08,0.3,0xffe7b0);}
   // the paddocks' fences: a post, and the rails on to the next one; solid as turned boxes
   for(const q of T.post){const F=WD_FENCE[q.P.fence],ya=v2H(q.x,q.z),yb=v2H(q.nx,q.nz),lx=q.x-X,lz=q.z-Z;
     P.cyl(lx,ya-0.4,lz,F.pr,F.h+0.5,F.post,6);
@@ -296,8 +345,10 @@ function wildDraw(k,cx,cz){const key=wrapCX(cx)+','+wrapCZ(cz),T=WD_T.get(key);i
 // the maps: the paddocks (named once zoomed in), the paths
 function wildOnMap(g,ox,oz){g.fillStyle='rgba(196,186,120,.55)';for(const P of WD_PADS)g.fillRect(bmX(P.x0+ox),bmZ(P.z0+oz),bmX(P.x1+ox)-bmX(P.x0+ox),bmZ(P.z1+oz)-bmZ(P.z0+oz));
   g.strokeStyle='#cbb48a';g.lineWidth=Math.max(1,BM.s*3);for(const L of WD_PATHS){g.beginPath();L.forEach(([x,z],i)=>g[i?'lineTo':'moveTo'](bmX(x+ox),bmZ(z+oz)));g.stroke();}
+  g.strokeStyle='#a88a5a';g.lineWidth=Math.max(1,BM.s*4);g.beginPath();WD_TRACK.forEach(([x,z],i)=>g[i?'lineTo':'moveTo'](bmX(x+ox),bmZ(z+oz)));g.closePath();g.stroke();
   if(BM.s>0.3)for(const P of WD_PADS)bmLabel(g,P.name,bmX((P.x0+P.x1)/2+ox),bmZ((P.z0+P.z1)/2+oz),11,'700','rgba(20,23,31,.7)');}
 function wildOnMini(mg){mg.fillStyle='#c8c08a';for(const P of WD_PADS)mg.fillRect(P.x0,P.z0,P.x1-P.x0,P.z1-P.z0);
+  mg.strokeStyle='#a88a5a';mg.lineWidth=4;mg.beginPath();WD_TRACK.forEach(([x,z],i)=>mg[i?'lineTo':'moveTo'](x,z));mg.closePath();mg.stroke();
   mg.strokeStyle='#d8c8a0';mg.lineWidth=3;for(const L of WD_PATHS){mg.beginPath();L.forEach(([x,z],i)=>mg[i?'lineTo':'moveTo'](x,z));mg.stroke();}}
 // a solid box over ten of the stockade's logs (4 m along it)
 function wdStockBox(x,z,y){const s=Math.sign(z-WD_PARK.z);return [x-0.3,Math.min(z,z+s*4),x+0.3,Math.max(z,z+s*4),y+4.4,y-0.6];}
@@ -309,5 +360,5 @@ const WD_ABOUT={savanna:'<h3>The Savanna</h3><p><b>Giraffes</b> are the tallest 
 for(const D of WD_DECKS){const zb=D.f<0?D.z1:D.z0;WD_BOARDS.push({x:D.x-5.6,z:zb+D.f*1.6,y:D.y,title:D.P.name,html:WD_ABOUT[D.pad]});}
 // for pocketCity.wildwood(): on the plaza in front of the lodge
 const wdSpot=()=>azW(WD_PARK,-20,20);
-export {wildOnMap,wildOnMini,WD_PADS,wdLevel,WD_DECKS,WD_SPINE,WD_PATHS,WD_STOCK,WD_T,wdT,wdSegD,wildClear,WD_FENCE,WD_BOARDS,wildDraw,wdStockBox,WD_ABOUT,WD_WOOD,WD_LOG,WD_STONE,WD_ASPH,WD_PAVE,WD_GRASS,WD_BRONZE,WD_SIGN,WD_LIT,WD_CAFE,WD_SHOP,WD_TICKET,WD_PARK,WD_L,WD_GV,WD_TS,wdElephant,wdKitMore,wdPiece,WD_STAFF,
+export {WD_TRACK_CP,WD_TRACK,wdIn,WD_TGATES,WD_GW,wdGapAt,WD_STATION,wildOnMap,wildOnMini,WD_PADS,wdLevel,WD_DECKS,WD_SPINE,WD_PATHS,WD_STOCK,WD_T,wdT,wdSegD,wildClear,WD_FENCE,WD_BOARDS,wildDraw,wdStockBox,WD_ABOUT,WD_WOOD,WD_LOG,WD_STONE,WD_ASPH,WD_PAVE,WD_GRASS,WD_BRONZE,WD_SIGN,WD_LIT,WD_CAFE,WD_SHOP,WD_TICKET,WD_PARK,WD_L,WD_GV,WD_TS,wdElephant,wdKitMore,wdPiece,WD_STAFF,
   wdPlan,wdCarPark,wdRail,wdFences,wdSign,wdPlaza,wdLodge,wdPicnic,wdLogs,wdGate,WD,wdToday,wdTicket,wdBuyTicket,wildGateBoxes,wildGateHint,wdSpot};
