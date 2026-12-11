@@ -1,11 +1,15 @@
 /* ---------- world v2: Wildwood Island's safari park ---------- */
-import {CAR_COLS,pick} from './util.js';
+import {CAR_COLS,CH,clamp,pick} from './util.js';
+import {wrapCX,wrapCZ} from './worldplan.js';
 import {bakePerson} from './cruise.js';
 import {trClock} from './trains.js';
 import {oBoxMake} from './collision.js';
 import {bakeCar,makeCar,pickCarType,placeCar,sceneryCarType} from './cars.js';
 import {signText} from './depots.js';
 import {player} from './player.js';
+import {BM,bmLabel,bmX,bmZ} from './worldmap.js';
+import {seat} from './seats.js';
+import {v2Dist,v2H,v2Hn} from './v2.js';
 import {RD_NODES} from './v2roads.js';
 import {AZ_AT,AZ_DARK,AZ_FB,AZ_GAP,AZ_SITES,AZ_THATCH,azDrivePiece,azGridAdd,azL,azNavMake,azOcc,azPiece,azShell,
   azSiteY,azW} from './v2azure.js';
@@ -208,7 +212,102 @@ function wildGateBoxes(x,z){const S=WD_PARK;if(Math.abs(x-S.x)>130||Math.abs(z-S
   if(!WD.box){const [bx,bz]=azW(S,(WD_TS[0]+WD_TS[1])/2,WD_GV);WD.box=oBoxMake(bx,bz,S.h,(WD_TS[1]-WD_TS[0])/2,0.25,S.Y+1.1,S.Y-0.5);}return [WD.box];}
 function wildGateHint(){const p=player;if(p.car||p.cart||p.heli||p.boat)return null;const S=WD_PARK,[u,v]=azL(S,p.x,p.z);if(Math.abs(u-18.7)>3.5||v<WD_GV-1||v>WD_GV+3.5)return null;
   return wdTicket()?'Your day ticket opens the turnstiles. Enjoy the park!':'Ticket holders only: buy a day ticket at the Wildwood Lodge';}
+/* inside the park: the stockade on to the sea either side, the paddocks (WD_PADS: world rectangles, each its own
+   fence; a water hole in some), the walking path (WD_PATHS) from the turnstiles east through the middle with a branch
+   to a lookout deck at each paddock (WD_DECKS: raised, railings, benches, a board about its animals). Drawn by the
+   tiles (wildDraw from v2Chunk); trees keep off the paths, fences and decks (wildClear); the water holes are dips in
+   the ground (wdLevel in v2H) */
+const WD_PADS=[
+  {id:'savanna',name:'The Savanna',x0:17050,z0:-2600,x1:17800,z1:-1840,fence:'rail',pond:{x:17440,z:-1925,r:16},herd:[['giraffe',6],['zebra',12],['antelope',14]]},
+  {id:'elephants',name:'Elephant Valley',x0:17900,z0:-2600,x1:18500,z1:-1840,fence:'log',pond:{x:18180,z:-1930,r:18},herd:[['elephant',5],['calf',2]]},
+  {id:'lions',name:'Lion Rock',x0:17150,z0:-1740,x1:17450,z1:-1450,fence:'wire',pond:null,herd:[['lion',1],['lioness',4]]},
+  {id:'rhinos',name:'Rhino Plains',x0:17600,z0:-1740,x1:18000,z1:-1350,fence:'pipe',pond:{x:17760,z:-1520,r:9,mud:true},herd:[['rhino',4]]}];
+// each water hole's level: just under the lowest natural ground round it, so the water never stands above its bank
+for(const P of WD_PADS)if(P.pond){const W=P.pond;let lo=1e9;for(let i=0;i<24;i++){const a=i/24*Math.PI*2;lo=Math.min(lo,v2Hn(W.x+Math.cos(a)*(W.r+3),W.z+Math.sin(a)*(W.r+3)));}W.L=lo-0.15;}
+function wdLevel(x,z,h){for(const P of WD_PADS){const W=P.pond;if(!W)continue;const d=Math.hypot(x-W.x,z-W.z);if(d>W.r+9)continue;
+  if(d<W.r)return Math.min(h,W.L-1.3*(1-(d/W.r)**2)-0.05);return Math.min(h,W.L-0.05+(d-W.r)*0.4);}return h;}
+// the lookout decks (on the path's side of each paddock's fence, f: +1 the paddock is to the deck's +z, -1 to its -z)
+const WD_DECKS=[{pad:'savanna',x:17425,f:-1},{pad:'elephants',x:18200,f:-1},{pad:'lions',x:17300,f:1},{pad:'rhinos',x:17800,f:1}].map(D=>{const P=WD_PADS.find(p=>p.id===D.pad),zf=D.f<0?P.z1:P.z0;
+  const o={...D,P,x0:D.x-7,x1:D.x+7,z0:D.f<0?zf+0.6:zf-9.6,z1:D.f<0?zf+9.6:zf-0.6};let m=-1e9;for(const [a,b] of [[o.x0,o.z0],[o.x1,o.z0],[o.x0,o.z1],[o.x1,o.z1],[D.x,(o.z0+o.z1)/2]])m=Math.max(m,v2Hn(a,b));o.y=m+0.35;return o;});
+const WD_SPINE=-1790;
+const WD_PATHS=[[[16971,-1721],[17000,-1735],[17040,-1775],[17080,WD_SPINE],[18650,WD_SPINE]],...WD_DECKS.map(D=>[[D.x,WD_SPINE],[D.x,D.f<0?D.z1:D.z0]])];
+// the stockade on from the arrival's back corners to the sea, north and south
+const WD_STOCK=(()=>{const x=WD_PARK.x-WD_GV,out=[];for(const [z0,dz] of [[WD_PARK.z-WD_PARK.W/2,-1],[WD_PARK.z+WD_PARK.W/2,1]]){const L=[];for(let z=z0;v2Dist(x,z)>1;z+=dz*0.4)L.push([x,z]);out.push(L);}return out;})();
+// what's drawn by which tile: path steps of 2 m, fence posts (each with the next one along its run), stockade logs
+const WD_T=new Map(),wdT=(x,z)=>{const k=Math.floor(x/CH)+','+Math.floor(z/CH);let T=WD_T.get(k);if(!T)WD_T.set(k,T={path:[],post:[],log:[],deck:[],pond:[]});return T;};
+for(const L of WD_PATHS)for(let i=0;i+1<L.length;i++){const [ax,az]=L[i],[bx,bz]=L[i+1],n=Math.max(1,Math.round(Math.hypot(bx-ax,bz-az)/2));
+  for(let j=0;j<n;j++){const t0=j/n,t1=(j+1)/n,x0=ax+(bx-ax)*t0,z0=az+(bz-az)*t0,x1=ax+(bx-ax)*t1,z1=az+(bz-az)*t1;wdT((x0+x1)/2,(z0+z1)/2).path.push([x0,z0,x1,z1]);}}
+for(const P of WD_PADS){const C=[[P.x0,P.z0],[P.x1,P.z0],[P.x1,P.z1],[P.x0,P.z1]];
+  for(let e=0;e<4;e++){const [ax,az]=C[e],[bx,bz]=C[(e+1)%4],n=Math.round(Math.hypot(bx-ax,bz-az)/3);
+    for(let j=0;j<n;j++){const x=ax+(bx-ax)*j/n,z=az+(bz-az)*j/n;wdT(x,z).post.push({P,x,z,nx:ax+(bx-ax)*(j+1)/n,nz:az+(bz-az)*(j+1)/n});}}
+  if(P.pond)wdT(P.pond.x,P.pond.z).pond.push(P.pond);}
+for(const L of WD_STOCK)for(let i=0;i<L.length;i++)wdT(L[i][0],L[i][1]).log.push([L[i][0],L[i][1],i]);
+for(const D of WD_DECKS){const seen=new Set();for(const [a,b] of [[D.x0,D.z0],[D.x1,D.z0],[D.x0,D.z1],[D.x1,D.z1]]){const k=Math.floor(a/CH)+','+Math.floor(b/CH);if(!seen.has(k)){seen.add(k);wdT(a,b).deck.push(D);}}}
+// trees keep off them (m: the tree's own room)
+const wdSegD=(x,z,ax,az,bx,bz)=>{const dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-ax-dx*t,z-az-dz*t);};
+function wildClear(x,z,m=0){if(x<16900||x>19100||z<-3050||z>-550)return true;
+  for(const L of WD_PATHS)for(let i=0;i+1<L.length;i++)if(wdSegD(x,z,...L[i],...L[i+1])<3.5+m)return false;
+  for(const P of WD_PADS){const inX=x>P.x0-2-m&&x<P.x1+2+m,inZ=z>P.z0-2-m&&z<P.z1+2+m;if(inX&&inZ&&Math.min(Math.abs(x-P.x0),Math.abs(x-P.x1),Math.abs(z-P.z0),Math.abs(z-P.z1))<2+m)return false;
+    if(P.pond&&Math.hypot(x-P.pond.x,z-P.pond.z)<P.pond.r+6+m)return false;}
+  for(const D of WD_DECKS)if(x>D.x0-3-m&&x<D.x1+3+m&&z>D.z0-3-m&&z<D.z1+3+m)return false;
+  if(Math.abs(x-(WD_PARK.x-WD_GV))<2.5+m)return false;return true;}
+// a tile's share (from v2Chunk)
+const WD_FENCE={rail:{h:1.8,post:WD_LOG,rails:[0.45,0.85,1.25,1.65],rc:WD_WOOD,rr:0.06,pr:0.11},log:{h:2.3,post:0x6a4a2a,rails:[0.7,1.4,2.1],rc:WD_LOG,rr:0.13,pr:0.18},
+  wire:{h:3.8,post:0x5a5e64,rails:[0.3,0.7,1.1,1.5,1.9,2.3,2.7,3.1,3.5],rc:0x9aa0a6,rr:0.015,pr:0.07},pipe:{h:1.6,post:0x6a6e74,rails:[0.5,1.0,1.5],rc:0x8a8e94,rr:0.06,pr:0.09}};
+const WD_BOARDS=[];
+function wildDraw(k,cx,cz){const key=wrapCX(cx)+','+wrapCZ(cz),T=WD_T.get(key);if(!T)return;const X=k.ox+(wrapCX(cx)-cx)*CH,Z=k.oz+(wrapCZ(cz)-cz)*CH,P=k.P;
+  // the ground as the 5 m grid draws it: paths lie just on it
+  const C=new Map(),cH=(i,j)=>{const q=i+','+j;let h=C.get(q);if(h===undefined)C.set(q,h=v2H(i*5,j*5));return h;},
+    gY=(x,z)=>{const i=Math.floor(x/5),j=Math.floor(z/5),fx=x/5-i,fz=z/5-j,h=(a,b)=>cH(i+a,j+b);return fz>fx?h(0,0)+fz*(h(0,1)-h(0,0))+fx*(h(1,1)-h(0,1)):h(0,0)+fx*(h(1,0)-h(0,0))+fz*(h(1,1)-h(1,0));};
+  const fq=(q,col)=>{let a=0;for(let i=0;i<4;i++){const p=q[i],n=q[(i+1)%4];a+=p[0]*n[2]-n[0]*p[2];}P.quad(a>0?q.reverse():q,[0,1,0],col);};
+  for(const [x0,z0,x1,z1] of T.path){const L=Math.hypot(x1-x0,z1-z0),nx=-(z1-z0)/L,nz=(x1-x0)/L,pt=(x,z,o,dy)=>[x+nx*o-X,gY(x+nx*o,z+nz*o)+0.07+dy,z+nz*o-Z];
+    const st=(o0,o1,dy,col)=>fq([pt(x0,z0,o0,dy),pt(x0,z0,o1,dy),pt(x1,z1,o1,dy),pt(x1,z1,o0,dy)],col);
+    st(-1.4,1.4,0,0xcbb48a);st(-1.6,-1.4,0.04,WD_WOOD);st(1.4,1.6,0.04,WD_WOOD);}
+  // the paddocks' fences: a post, and the rails on to the next one; solid as turned boxes
+  for(const q of T.post){const F=WD_FENCE[q.P.fence],ya=v2H(q.x,q.z),yb=v2H(q.nx,q.nz),lx=q.x-X,lz=q.z-Z;
+    P.cyl(lx,ya-0.4,lz,F.pr,F.h+0.5,F.post,6);
+    for(const y of F.rails)P.tube(lx,ya+y,lz,q.nx-X,yb+y,q.nz-Z,F.rr,F.rr,F.rc,4);
+    const h=Math.atan2(q.nx-q.x,q.nz-q.z);k.boxes.push(oBoxMake((q.x+q.nx)/2,(q.z+q.nz)/2,h,0.2,Math.hypot(q.nx-q.x,q.nz-q.z)/2,Math.max(ya,yb)+F.h,Math.min(ya,yb)-0.5));}
+  // the stockade's logs (a solid box every ten)
+  for(const [x,z,i] of T.log){const y=v2H(x,z),h=4.0+((i*7919)%10)/20;P.cyl(x-X,y-0.6,z-Z,0.2,h+0.6,WD_LOG,6);P.cyl(x-X,y+h,z-Z,0.2,0.55,0x6a4a2a,6,0.03);
+    if(i%10===0)k.boxes.push(wdStockBox(x,z,y));}
+  // the water holes
+  for(const W of T.pond){const n=28,y=W.L-0.25,col=W.mud?0x6a5238:0x3f7f92;for(let i=0;i<n;i++){const a0=i/n*Math.PI*2,a1=(i+1)/n*Math.PI*2,r=W.r+0.6;
+      fq([[W.x-X,y,W.z-Z],[W.x+Math.cos(a0)*r-X,y,W.z+Math.sin(a0)*r-Z],[W.x+Math.cos(a1)*r-X,y,W.z+Math.sin(a1)*r-Z],[W.x+Math.cos(a1)*r-X,y,W.z+Math.sin(a1)*r-Z]],col);}}
+  // the decks: planks on posts, railings round three sides (open to the path), two benches facing the paddock, a board
+  for(const D of T.deck){const y=D.y,cxD=(D.x0+D.x1)/2,czD=(D.z0+D.z1)/2,w=D.x1-D.x0,d=D.z1-D.z0;k.raised.push({x0:D.x0,z0:D.z0,x1:D.x1,z1:D.z1,y});
+    if(Math.floor(cxD/CH)+','+Math.floor(czD/CH)!==key)continue;const L=(x,z)=>[x-X,z-Z];
+    {const [a,b]=L(cxD,czD);P.box(a,y-0.12,b,w,0.12,d,0x9a7048);for(let q=-w/2+0.3;q<w/2;q+=0.3)P.box(a+q,y,b,0.02,0.005,d,0x7a5432);
+      for(const [px,pz] of [[D.x0+0.3,D.z0+0.3],[D.x1-0.3,D.z0+0.3],[D.x0+0.3,D.z1-0.3],[D.x1-0.3,D.z1-0.3],[cxD,D.z0+0.3],[cxD,D.z1-0.3]]){const g=v2H(px,pz),[pa,pb]=L(px,pz);P.cyl(pa,g-0.3,pb,0.12,y-g+0.2,WD_LOG,6);}}
+    const zf=D.f<0?D.z0:D.z1,zb=D.f<0?D.z1:D.z0;
+    // a half step up from the path in front of its open side
+    {const sz0=Math.min(zb,zb-D.f*1.0),sz1=Math.max(zb,zb-D.f*1.0),[a,b]=L(D.x,(sz0+sz1)/2);P.box(a,y-0.9,b,4,0.65,1.0,0x8a6440);k.raised.push({x0:D.x-2,z0:sz0,x1:D.x+2,z1:sz1,y:y-0.25});}
+    const rail=(ax,az,bx,bz)=>{const [a,b]=L(ax,az),[c,e]=L(bx,bz),len=Math.hypot(c-a,e-b);
+      for(const t of [0,1])P.cyl(a+(c-a)*t,y,b+(e-b)*t,0.07,1.05,WD_LOG,6);for(let t=0.5;t<len-0.2;t+=1.5)P.cyl(a+(c-a)*t/len,y,b+(e-b)*t/len,0.04,1.0,WD_WOOD,5);
+      P.tube(a,y+1.05,b,c,y+1.05,e,0.07,0.07,WD_WOOD,5);P.tube(a,y+0.55,b,c,y+0.55,e,0.04,0.04,WD_WOOD,4);
+      k.boxes.push(oBoxMake((ax+bx)/2,(az+bz)/2,Math.atan2(bx-ax,bz-az),0.15,len/2,y+1.1,y-1));};
+    rail(D.x0+0.1,zf,D.x1-0.1,zf);rail(D.x0+0.1,zf,D.x0+0.1,zb-D.f*0.0);rail(D.x1-0.1,zf,D.x1-0.1,zb);
+    for(const bx of [D.x-3,D.x+3]){const bz=zf-D.f*3.2,[a,b]=L(bx,bz);P.box(a,y+0.4,b,2.0,0.06,0.45,WD_LOG);P.box(a,y,b,0.3,0.4,0.3,WD_WOOD);k.boxes.push([bx-1,bz-0.25,bx+1,bz+0.25,y+0.47,y-0.5]);
+      seat(k,bx-0.9,bz,bx+0.9,bz,y+0.47,0,-D.f);}
+    // binoculars on a post by the rail; the board at the path's end of the deck
+    {const [a,b]=L(D.x+5.5,zf-D.f*0.6);P.cyl(a,y,b,0.06,1.2,0x2b2d33,6);P.box(a,y+1.2,b,0.36,0.14,0.2,0x2b2d33);}
+    {const bx=D.x-5.6,bz=zb+D.f*1.2,[a,b]=L(bx,bz);for(const s of [-0.7,0.7])P.cyl(a+s,y,b,0.06,1.9,WD_LOG,6);P.box(a,y+1.0,b,1.7,0.9,0.08,WD_SIGN);
+      k.G.box(a,y+1.62,b+D.f*0.05,1.3,0.06,0.02,0xffd27a);}}}
+// the maps: the paddocks (named once zoomed in), the paths
+function wildOnMap(g,ox,oz){g.fillStyle='rgba(196,186,120,.55)';for(const P of WD_PADS)g.fillRect(bmX(P.x0+ox),bmZ(P.z0+oz),bmX(P.x1+ox)-bmX(P.x0+ox),bmZ(P.z1+oz)-bmZ(P.z0+oz));
+  g.strokeStyle='#cbb48a';g.lineWidth=Math.max(1,BM.s*3);for(const L of WD_PATHS){g.beginPath();L.forEach(([x,z],i)=>g[i?'lineTo':'moveTo'](bmX(x+ox),bmZ(z+oz)));g.stroke();}
+  if(BM.s>0.3)for(const P of WD_PADS)bmLabel(g,P.name,bmX((P.x0+P.x1)/2+ox),bmZ((P.z0+P.z1)/2+oz),11,'700','rgba(20,23,31,.7)');}
+function wildOnMini(mg){mg.fillStyle='#c8c08a';for(const P of WD_PADS)mg.fillRect(P.x0,P.z0,P.x1-P.x0,P.z1-P.z0);
+  mg.strokeStyle='#d8c8a0';mg.lineWidth=3;for(const L of WD_PATHS){mg.beginPath();L.forEach(([x,z],i)=>mg[i?'lineTo':'moveTo'](x,z));mg.stroke();}}
+// a solid box over ten of the stockade's logs (4 m along it)
+function wdStockBox(x,z,y){const s=Math.sign(z-WD_PARK.z);return [x-0.3,Math.min(z,z+s*4),x+0.3,Math.max(z,z+s*4),y+4.4,y-0.6];}
+// the board at each deck (read with E: js/v2things.js)
+const WD_ABOUT={savanna:'<h3>The Savanna</h3><p><b>Giraffes</b> are the tallest animals on Earth: a grown male can be almost six metres tall. Their legs alone are taller than most people.</p><p><b>Zebras</b> live in herds. No two have the same stripes.</p><p><b>Impala</b> can leap three metres high and ten metres long when they run.</p><p>Watch them all come down to the water hole to drink.</p>',
+  elephants:'<h3>Elephant Valley</h3><p><b>African elephants</b> are the largest land animals. An adult eats around 150 kg of plants a day and drinks up to 200 litres of water.</p><p>Our herd is led by the oldest female, the matriarch. The two youngest were born here on the island.</p>',
+  lions:'<h3>Lion Rock</h3><p><b>Lions</b> sleep or rest for up to twenty hours a day, so don\'t be disappointed if they don\'t move much!</p><p>Our pride is one male (look for his mane) and four lionesses, who do most of the hunting.</p>',
+  rhinos:'<h3>Rhino Plains</h3><p><b>White rhinos</b> are the second largest land animals after elephants. They have two horns and very poor eyesight, but excellent hearing and smell.</p><p>They love to roll in the mud wallow: it keeps them cool and protects their skin from the sun.</p>'};
+for(const D of WD_DECKS){const zb=D.f<0?D.z1:D.z0;WD_BOARDS.push({x:D.x-5.6,z:zb+D.f*1.6,y:D.y,title:D.P.name,html:WD_ABOUT[D.pad]});}
 // for pocketCity.wildwood(): on the plaza in front of the lodge
 const wdSpot=()=>azW(WD_PARK,-20,20);
-export {WD_WOOD,WD_LOG,WD_STONE,WD_ASPH,WD_PAVE,WD_GRASS,WD_BRONZE,WD_SIGN,WD_LIT,WD_CAFE,WD_SHOP,WD_TICKET,WD_PARK,WD_L,WD_GV,WD_TS,wdElephant,wdKitMore,wdPiece,WD_STAFF,
+export {wildOnMap,wildOnMini,WD_PADS,wdLevel,WD_DECKS,WD_SPINE,WD_PATHS,WD_STOCK,WD_T,wdT,wdSegD,wildClear,WD_FENCE,WD_BOARDS,wildDraw,wdStockBox,WD_ABOUT,WD_WOOD,WD_LOG,WD_STONE,WD_ASPH,WD_PAVE,WD_GRASS,WD_BRONZE,WD_SIGN,WD_LIT,WD_CAFE,WD_SHOP,WD_TICKET,WD_PARK,WD_L,WD_GV,WD_TS,wdElephant,wdKitMore,wdPiece,WD_STAFF,
   wdPlan,wdCarPark,wdRail,wdFences,wdSign,wdPlaza,wdLodge,wdPicnic,wdLogs,wdGate,WD,wdToday,wdTicket,wdBuyTicket,wildGateBoxes,wildGateHint,wdSpot};

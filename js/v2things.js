@@ -18,7 +18,7 @@ import {TUN} from './v2tunnel.js';
 import {PV_W,TW_BLD,TW_ZEB,edgeAt,twFrame,twPave} from './v2town.js';
 import {CK_HOME} from './v2coral.js';
 import {AZ_PPL,azMenu,azfStill} from './v2azure.js';
-import {WD_CAFE,WD_SHOP,WD_TICKET,wdBuyTicket,wdTicket} from './v2wild.js';
+import {WD_BOARDS,WD_CAFE,WD_SHOP,WD_TICKET,wdBuyTicket,wdTicket} from './v2wild.js';
 import {SHOP_DEF,WALLET,money,shopBuy,shopPlan,shopTitle,shopW,showShop} from './v2shops.js';
 import {TF} from './v2folk.js';
 import {HOTEL,htW,yf} from './v2hotel.js';
@@ -112,6 +112,7 @@ const THINGS=(()=>{const T=[];
   {const [x,z]=htW(14.2,-3);T.push({kind:'computer',x,z,y:yf(0),r:1.4,name:'use the computer',use:()=>computer(null)});}
   // signs: by the jetty road's turning circle, before the tunnel's west mouth, on the hotel's beach
   {const N=RD_NODES.jt,x=N.x+2,z=N.z+15;T.push({kind:'sign',id:'welcome',x,z,y:gy(x,z),r:2.2,h:Math.PI,name:'read the sign',use:()=>readSign('welcome'),draw:drawSign,title:'WELCOME TO SUNSET CAY'});}
+  for(const b of WD_BOARDS)T.push({kind:'sign',x:b.x,z:b.z,y:b.y,r:2.2,h:0,name:'read the board',use:()=>panel(b.title,'','<div class="board">'+b.html+'</div>',[['Done','',close]])});  // (the safari park's lookouts: js/v2wild.js)
   {const x=TUN.P0-32,z=TUN.zc-8.5;T.push({kind:'sign',id:'tunnel',x,z,y:gy(x,z),r:2.2,h:0,name:'read the sign',use:()=>readSign('tunnel'),draw:drawSign,title:'RIDGE TUNNEL'});}
   {let x=HOTEL.x,z=HOTEL.z;for(let i=0;i<300&&v2Dist(x,z)>18;i++){x-=HOTEL.s;z-=HOTEL.c;}x+=HOTEL.c*14;z-=HOTEL.s*14;
     T.push({kind:'sign',id:'reef',x,z,y:gy(x,z),r:2.2,h:HOTEL.h,name:'read the sign',use:()=>readSign('reef'),draw:drawSign,title:'SUNSET REEF'});}
