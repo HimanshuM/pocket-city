@@ -57,6 +57,7 @@ ${o.refl?'#define NL_REFL\n'+REFL_GLSL:''}
 varying vec3 vNlW;varying vec3 vNlN;
 uniform vec4 nlP[${NL}];uniform vec4 nlD[${NL}];uniform vec3 nlC[${NL}];uniform int nlN;uniform float nlWet;
 vec3 nlSpec;float nlPud;
+vec3 nlBump=vec3(0.0);  // (how far the surface's relief tilts its normal here: set by js/surface.js before the lights are added)
 #ifdef NL_WET
 // puddles: patches where a smooth noise pattern (fixed in the world) rises above a level that drops as the ground gets
 // wetter, so they grow in the rain and shrink as it dries. Only on low, flat ground (roads, pavements), not roofs.
@@ -70,7 +71,7 @@ float nlPuddle(){
   return smoothstep(t,t+0.03,n);}
 #endif
 vec3 nightLights(){
-  vec3 s=vec3(0.0),n=normalize(vNlN);nlSpec=vec3(0.0);
+  vec3 s=vec3(0.0),n=normalize(vNlN),nb=normalize(n+nlBump);nlSpec=vec3(0.0);
   #ifdef NL_WET
   vec3 V=normalize(cameraPosition-vNlW);
   #endif
@@ -81,7 +82,7 @@ vec3 nightLights(){
     // (lights add as light does, lcLight in js/renderer.js: what a light alone would show here, squared. Its fading
     // with distance and angle a little gentler than that (the power 1.6, not 2), which makes up for what a pool's
     // faint outer part loses now that it no longer simply adds to the night's own light)
-    vec3 c=nlC[i]*cone;s+=c*c*pow(att*(0.45+0.55*max(dot(n,L),0.0)),1.6);  // softened so the road catches low headlight beams
+    vec3 c=nlC[i]*cone;s+=c*c*pow(att*(0.45+0.55*max(dot(nb,L),0.0)),1.6);  // softened so the road catches low headlight beams
     #ifdef NL_WET
     // a wet road mirrors a light as a long streak running toward you: tight from side to side (compass direction
     // of the reflection vs. the view), loose up and down. Only flat, upward-facing ground reflects like this.

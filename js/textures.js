@@ -13,6 +13,14 @@ function canvasTex(c){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.R
    (dark glass, a frame): keep the two alike. */
 const FACADES=['classic','glass','brick','ribbon','deco','house','ashlar','stone'];  // (ashlar and stone: castle walls, plain and with arrow slits)
 const FAC_Q=2;
+/* Relief on walls (js/surface.js, Relief): beside the colours, the painters below draw how far each part of a wall
+   stands out from its face, in millimetres (HV, up to FAC_HR either way), into an array, a number a pixel: mortar joints set back
+   between bricks and stone blocks, weatherboards each sloping out to a lip, bands, window surrounds, sills,
+   pilasters and their flutes, a glass wall's uprights, shutters' slats. From it the second image gets, in red and
+   green, how steeply the wall's surface rises to the right and upward at each point (0.5 level, FAC_SLOPE at 0 and
+   1; FAC_STEEP times the true slope, since a step's upright side can't be drawn as one); blue is the height;
+   alpha is still the glass. facadeMat's shader turns the slope the way the wall faces and adds it to sdGrad. */
+const FAC_HR=25,FAC_SLOPE=1,FAC_STEEP=2;
 // each style's window openings in a bay [x0, y0, x1, y1] (units, y down from the top of the floor), and how its
 // windows are made [how far back the glass sits (m), bars up and down, bars across, kind: 0 a home's (light frames,
 // curtains), 1 an office's (dark frames, blinds, cool light), 2 an arrow slit (a deep dark hole)]
@@ -20,9 +28,13 @@ const FAC_WIN={classic:[[12,12,52,50]],glass:[[4,6,60,52]],brick:[[18,14,46,50]]
 const FAC_SET={classic:[0.16,1,1,0],glass:[0.07,1,0,1],brick:[0.2,1,1,0],ribbon:[0.08,0,0,1],deco:[0.18,0,2,0],house:[0.09,1,1,0],stone:[0.5,0,0,2]};
 function makeFacade(){
   const Q=FAC_Q,mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
-  const c=mk(1024*Q,512*Q),e=mk(1024*Q,512*Q),g=c.getContext('2d'),ge=e.getContext('2d'),r=rng(99);
-  ge.clearRect(0,0,1024*Q,512*Q);  // (alpha 0: wall)
+  const W=1024*Q,Hh=512*Q,c=mk(W,Hh),g=c.getContext('2d'),r=rng(99),rh=rng(431);
+  // (heights and glass are plain arrays, a number a pixel: reading a canvas back cost seconds)
+  const HT=new Uint8Array(W*Hh).fill(128),GL=new Uint8Array(W*Hh);
   const px=v=>Math.round(v*Q),R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(px(x),px(y),px(x+w)-px(x),px(y+h)-px(y));};
+  // heights: mm out from the wall's face (HP: straight in pixels)
+  const fillA=(A,x0,y0,w,h,v)=>{const xa=Math.max(0,x0),xb=Math.min(W,x0+w);for(let y=Math.max(0,y0),yb=Math.min(Hh,y0+h);y<yb;y++)A.fill(v,y*W+xa,y*W+xb);};
+  const HP=(x0,y0,w,h,mm)=>fillA(HT,x0,y0,w,h,Math.round(128+Math.max(-1,Math.min(1,mm/FAC_HR))*127)),HV=(x,y,w,h,mm)=>HP(px(x),px(y),px(x+w)-px(x),px(y+h)-px(y),mm);
   const dark=(x,y,w,h,a)=>R(x,y,w,h,`rgba(40,36,30,${a})`),light=(x,y,w,h,a)=>R(x,y,w,h,`rgba(255,255,255,${a})`);
   const grey=(v,k)=>{const n=Math.round(v*k);return `rgb(${n},${Math.round(n*0.98)},${Math.round(n*0.95)})`;};
   // an opening as it looks from afar: a frame, dark glass, its bars; and its glass in the other image's alpha
@@ -32,48 +44,66 @@ function makeFacade(){
       for(let i=1;i<=S[1];i++)R(x+x0+w*i/(S[1]+1)-0.5,y+y0,1,h,frame);
       for(let i=1;i<=S[2];i++)R(x+x0,y+y0+h*i/(S[2]+1)-0.5,w,1,frame);
       dark(x+x0+1,y+y0+1,w-2,2.5,0.3);  // (the head's shadow across the top of the glass)
-      ge.fillStyle='#000';ge.fillRect(px(x+x0),px(y+y0),px(x+x1)-px(x+x0),px(y+y1)-px(y+y0));}};
+      fillA(GL,px(x+x0),px(y+y0),px(x+x1)-px(x+x0),px(y+y1)-px(y+y0),255);}};
   const sill=(x,y,x0,x1,yb)=>{R(x+x0-2,y+yb,x1-x0+4,2.5,'#f7f4ee');dark(x+x0-2,y+yb+2.5,x1-x0+4,1,0.28);dark(x+x0-1,y+yb+3.5,x1-x0+2,1.5,0.1);};
   const speck=(tx,ty,n,a)=>{for(let i=0;i<n;i++){const v=r()<0.5;g.fillStyle=v?`rgba(255,255,255,${a})`:`rgba(60,54,46,${a})`;g.fillRect(px(tx)+(r()*256*Q|0),px(ty)+(r()*256*Q|0),1+(r()*2|0),1+(r()*2|0));}};
   // the wall itself, a whole tile at once (walls stay light: the building's colour tints them)
   const wall={
     classic(tx,ty){R(tx,ty,256,256,'#f1ece4');speck(tx,ty,5000,0.05);},
     glass(tx,ty){R(tx,ty,256,256,'#b3bdc7');},
-    brick(tx,ty){R(tx,ty,256,256,'#b9b0a4');  // (the mortar; then each brick, a little lighter or darker than the next)
+    brick(tx,ty){R(tx,ty,256,256,'#b9b0a4');HV(tx,ty,256,256,-7);  // (the mortar; then each brick, a little lighter or darker than the next)
       for(let j=0;j<128;j++)for(let i=-1;i<64;i++){const k=r(),v=k<0.08?0.8:0.88+r()*0.12;g.fillStyle=grey(244,v);
-        const x0=Math.max(0,i*4+(j%2)*2),x1=Math.min(256,i*4+(j%2)*2+4);g.fillRect(px(tx+x0),px(ty+j*2),px(tx+x1)-px(tx+x0)-1,px(ty+j*2+2)-px(ty+j*2)-1);}},
+        const x0=Math.max(0,i*4+(j%2)*2),x1=Math.min(256,i*4+(j%2)*2+4);g.fillRect(px(tx+x0),px(ty+j*2),px(tx+x1)-px(tx+x0)-1,px(ty+j*2+2)-px(ty+j*2)-1);
+        HP(px(tx+x0),px(ty+j*2),px(tx+x1)-px(tx+x0)-1,px(ty+j*2+2)-px(ty+j*2)-1,(rh()-0.5)*3);}},
     ribbon(tx,ty){R(tx,ty,256,256,'#e9e6e0');speck(tx,ty,2500,0.04);},
     deco(tx,ty){R(tx,ty,256,256,'#f1ece4');speck(tx,ty,3000,0.04);},
-    house(tx,ty){R(tx,ty,256,256,'#f4f1ea');for(let b=0;b<256;b+=4){dark(tx,ty+b+3.5,256,0.5,0.22);light(tx,ty+b,256,0.5,0.5);}},  // (boards)
+    house(tx,ty){R(tx,ty,256,256,'#f4f1ea');for(let b=0;b<256;b+=4){dark(tx,ty+b+3.5,256,0.5,0.22);light(tx,ty+b,256,0.5,0.5);
+      const n=px(ty+b+4)-px(ty+b);for(let k=0;k<n;k++)HP(px(tx),px(ty+b)+k,px(tx+256)-px(tx),1,-4+13*k/(n-1));}},  // (boards: each slopes out to a lip over the next)
     ashlar(tx,ty){R(tx,ty,256,256,'#c9c0b0');  // (the joints; then each block)
+      HV(tx,ty,256,256,-10);
       for(let j=0;j<32;j++)for(let i=-1;i<16;i++){const v=0.9+r()*0.1,x0=Math.max(0,i*16+(j%2)*8),x1=Math.min(256,i*16+(j%2)*8+16);g.fillStyle=grey(240,v);
-        g.fillRect(px(tx+x0),px(ty+j*8),px(tx+x1)-px(tx+x0)-1,px(ty+j*8+8)-px(ty+j*8)-1);}
+        g.fillRect(px(tx+x0),px(ty+j*8),px(tx+x1)-px(tx+x0)-1,px(ty+j*8+8)-px(ty+j*8)-1);
+        const X=px(tx+x0),Y=px(ty+j*8),W=px(tx+x1)-X-1,H=px(ty+j*8+8)-Y-1,m=(rh()-0.5)*5;HP(X,Y,W,H,m-3);if(W>4)HP(X+1,Y+1,W-2,H-2,m);if(W>6)HP(X+2,Y+2,W-4,H-4,m+2);}  // (each block's face rounded off toward its joints)
       speck(tx,ty,4000,0.06);},
     stone(tx,ty){wall.ashlar(tx,ty);},
   };
   const paint={  // each paints one bay at (x, y)
     classic(x,y){R(x,y+57,64,7,'#ddd6cc');light(x,y+57,64,1,0.5);dark(x,y+63,64,1,0.2);  // (a band at each floor)
+      HV(x,y+57,64,7,14);HV(x,y+58,64,5,20);HV(x+10,y+10,44,42,10);HV(x+10,y+50,44,2.5,22);
       R(x+10,y+10,44,42,'#faf7f1');dark(x+10,y+9.5,44,0.5,0.15);win(x,y,'classic','#ecebe6','#2c3642');sill(x,y,12,52,50);},
-    glass(x,y){R(x,y,4,64,'#cdd5dd');R(x+60,y,4,64,'#cdd5dd');dark(x+3.5,y,0.5,64,0.25);dark(x+60,y,0.5,64,0.25);  // (the uprights)
+    glass(x,y){HV(x,y,4,64,16);HV(x+60,y,4,64,16);HV(x+1,y,2,64,24);HV(x+61,y,2,64,24);HV(x+4,y+52,56,12,-5);HV(x+4,y,56,6,-5);
+      R(x,y,4,64,'#cdd5dd');R(x+60,y,4,64,'#cdd5dd');dark(x+3.5,y,0.5,64,0.25);dark(x+60,y,0.5,64,0.25);  // (the uprights)
       R(x+4,y+52,56,12,'#98a5b2');R(x+4,y,56,6,'#98a5b2');dark(x+4,y+52,56,0.5,0.3);light(x+4,y+63.5,56,0.5,0.25);win(x,y,'glass','#3a4148','#33414e');},
     brick(x,y){R(x+16,y+9,32,5,'#f4efe6');for(let i=0;i<32;i+=2)dark(x+16+i,y+9,0.5,5,0.14);  // (a soldier course over the window)
+      HV(x+16,y+9,32,5,6);for(let i=0;i<32;i+=2)HV(x+16+i,y+9,0.5,5,0);HV(x+18,y+14,28,36,0);HV(x+16,y+50,32,2.5,22);
       win(x,y,'brick','#ecebe6','#2c3642');sill(x,y,18,46,50);},
-    ribbon(x,y){R(x,y+14,64,2,'#9aa4ae');R(x,y+44,64,2,'#9aa4ae');dark(x,y+46,64,1,0.2);dark(x+31.75,y,0.5,14,0.12);dark(x+31.75,y+46,0.5,18,0.12);dark(x,y+63.5,64,0.5,0.12);
+    ribbon(x,y){HV(x,y+14,64,2,14);HV(x,y+44,64,2,14);HV(x,y+16,64,28,0);HV(x,y+63,64,1,-6);HV(x+31.5,y,1,14,-6);HV(x+31.5,y+46,1,18,-6);
+      R(x,y+14,64,2,'#9aa4ae');R(x,y+44,64,2,'#9aa4ae');dark(x,y+46,64,1,0.2);dark(x+31.75,y,0.5,14,0.12);dark(x+31.75,y+46,0.5,18,0.12);dark(x,y+63.5,64,0.5,0.12);
       win(x,y,'ribbon','#3a4148','#303c48');for(let m=0;m<64;m+=16)R(x+m-0.5,y+16,1,28,'#3a4148');},
-    deco(x,y){R(x,y,6,64,'#faf5ea');R(x+58,y,6,64,'#faf5ea');for(const q of [1.5,3.5])dark(x+q,y,0.5,64,0.1),dark(x+58+q,y,0.5,64,0.1);dark(x+6,y,1,64,0.16);dark(x+57,y,1,64,0.1);
+    deco(x,y){for(const q of [0,58]){HV(x+q,y,6,64,20);for(const f of [1.5,3.5])HV(x+q+f,y,0.5,64,8);}HV(x+14,y+56,36,8,-8);for(let q=0;q<36;q+=6){HV(x+14+q,y+58,3,1,0);HV(x+17+q,y+60,3,1,0);}HV(x+28,y+6,8,50,12);
+      R(x,y,6,64,'#faf5ea');R(x+58,y,6,64,'#faf5ea');for(const q of [1.5,3.5])dark(x+q,y,0.5,64,0.1),dark(x+58+q,y,0.5,64,0.1);dark(x+6,y,1,64,0.16);dark(x+57,y,1,64,0.1);
       R(x+14,y+56,36,8,'#cbbfa9');for(let q=0;q<36;q+=6){dark(x+14+q,y+58,3,1,0.2);dark(x+17+q,y+60,3,1,0.2);}R(x+28,y+6,8,50,'#e4dccb');
       win(x,y,'deco','#4a4034','#2c3642');},
-    house(x,y){for(const q of [11,47]){R(x+q,y+16,6,28,'#9aa38c');for(let b=17;b<44;b+=2)dark(x+q+0.5,y+b,5,0.5,0.22);}
+    house(x,y){for(const q of [11,47]){R(x+q,y+16,6,28,'#9aa38c');for(let b=17;b<44;b+=2)dark(x+q+0.5,y+b,5,0.5,0.22);
+        HV(x+q,y+16,6,28,16);for(let b=17;b<44;b+=2){HV(x+q+0.5,y+b-1,5,0.5,10);HV(x+q+0.5,y+b-0.5,5,1,14);HV(x+q+0.5,y+b+0.5,5,0.5,18);}}  // (shutters and their slats)
+      HV(x+17,y+13,30,34,14);
       R(x+17,y+13,30,34,'#ffffff');dark(x+17,y+47,30,0.5,0.25);win(x,y,'house','#ffffff','#2c3642');},
     ashlar(){},
-    stone(x,y){if(((x>>6)+(y>>6))%2===0){R(x+26,y+12,12,34,'#d8d0c0');win(x,y,'stone','#2e2a24','#2e2a24');}},
+    stone(x,y){if(((x>>6)+(y>>6))%2===0){HV(x+26,y+12,12,34,8);R(x+26,y+12,12,34,'#d8d0c0');win(x,y,'stone','#2e2a24','#2e2a24');}},
   };
   FACADES.forEach((name,idx)=>{
     const tx=(idx%4)*256,ty=(1-Math.floor(idx/4))*256;  // the image is flipped when uploaded, so row 0 is the bottom half
     wall[name](tx,ty);
     for(let i=0;i<4;i++)for(let j=0;j<4;j++)paint[name](tx+i*64,ty+j*64);
   });
-  return [canvasTex(c),canvasTex(e)];
+  // the second image: slopes from the heights (each style's tile by itself: it repeats along a wall), the height, the glass
+  const T=256*Q,d=new Uint8ClampedArray(W*Hh*4),kx=FAC_STEEP*FAC_HR/127/2/(4000/(64*Q))*127.5/FAC_SLOPE,ky=FAC_STEEP*FAC_HR/127/2/(3500/(64*Q))*127.5/FAC_SLOPE;
+  for(let y=0;y<Hh;y++){const y0=y-y%T,ra=(y0+(y-y0+1)%T)*W,rb=(y0+(y-y0+T-1)%T)*W,ro=y*W,o=(Hh-1-y)*W*4;  // (rows the other way up: a canvas is flipped when uploaded, this isn't)
+    for(let x=0;x<W;x++){const x0=x-x%T,q=o+x*4;
+      d[q]=127.5+kx*(HT[ro+x0+(x-x0+1)%T]-HT[ro+x0+(x-x0+T-1)%T]);d[q+1]=127.5+ky*(HT[rb+x]-HT[ra+x]);d[q+2]=HT[ro+x];d[q+3]=GL[ro+x];}}
+  const t=new THREE.DataTexture(new Uint8Array(d.buffer),W,Hh,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.generateMipmaps=true;
+  t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.needsUpdate=true;
+  return [canvasTex(c),t];
 }
 /* The windows up close (facadeMat's shader, where a bay is more than ~15 pixels wide; further off it fades to the painted
    look above). For a point on a wall the shader knows its style, bay and floor from the wall's UVs, so its opening
@@ -130,7 +160,12 @@ facadeMat.onBeforeCompile=sh=>{
 }
 void main() {`)
     .replace('#include <map_fragment>',THREE.ShaderChunk.map_fragment.replace('texture2D( map, vUv )','facadeTex( map )'))
-    .replace('#include <emissivemap_fragment>','vec4 emissiveColor=facadeTex(emissiveMap);totalEmissiveRadiance=vec3(0.0);')  // (its alpha: glass; the lights are worked out below)
+    .replace('#include <emissivemap_fragment>',`vec4 emissiveColor=facadeTex(emissiveMap);totalEmissiveRadiance=vec3(0.0);
+  ${FAC_DERIV?`{vec3 fn=normalize(vNlN);if(abs(fn.y)<0.3){  // relief (js/surface.js): the wall's own slopes, turned the way it faces; its roughness by its style
+    float fst=floor(vUv.x/64.0),fk=fst<0.5?0.8:fst<1.5?0.0:fst<2.5?0.75:fst<3.5?0.5:fst<4.5?0.7:fst<5.5?0.3:1.3;
+    vec3 ft=normalize(cross(vec3(0.0,1.0,0.0),fn));ft*=sign(dot(dFdx(vNlW),ft)*dFdx(vUv.x)+dot(dFdy(vNlW),ft)*dFdy(vUv.x)+1e-9);
+    vec2 fg=(emissiveColor.rg-0.5)*${(2*FAC_SLOPE).toFixed(1)};
+    sdGrad=(sdGrad*fk+fg.x*ft+fg.y*vec3(0.0,1.0,0.0))*(1.0-emissiveColor.a);}}`:''}`)  // (its alpha: glass; the lights are worked out below)
   /* windows (see FAC_GLSL above), then what glass reflects: the snapshot round you within FACADE_SNAP (REFL in
      js/renderer.js, box projected, so a pane mirrors the facade opposite), the sky's colours beyond it and with
      Reflections off, more at a glancing angle (so a street's far facades turn to sheets of sky), a sun glint; each pane
@@ -283,5 +318,5 @@ const groundTex=makeGround(); groundTex.repeat.set(20,20);
 const groundMat=new THREE.MeshPhongMaterial({map:groundTex,specular:0x111111,shininess:8,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});  // always behind what's built on it, even far away
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(CH*20,CH*20),groundMat);
 ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; ground.layers.enable(REFL_LAYER); scene.add(ground);
-export {canvasTex,FACADES,makeFacade,makeGround,facadeTex,facadeEm,facadeMat,FACADE_SNAP,propMat,carMat,glowMat,
+export {FAC_HR,FAC_SLOPE,FAC_STEEP,canvasTex,FACADES,makeFacade,makeGround,facadeTex,facadeEm,facadeMat,FACADE_SNAP,propMat,carMat,glowMat,
   carLightMat,groundTex,groundMat,ground,FAC_Q,FAC_WIN,FAC_SET,FAC_U,FAC_DERIV,FAC_GLSL};
