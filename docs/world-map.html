@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The new world: draft map</title>
+<style>
+:root{--ink:#1f2a33;--soft:#56626d;--paper:#f5f2ea;--card:#fffdf8;--line:#d9d2c2;--accent:#a9481f}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1500px;margin:0 auto;padding:0 20px}
+header{padding:20px 0 8px}
+h1{font:600 28px/1.15 Georgia,"Times New Roman",serif;margin:0 0 6px;letter-spacing:.01em}
+h2{font:600 20px/1.2 Georgia,"Times New Roman",serif;margin:30px 0 10px}
+h3{font:600 16px/1.25 Georgia,"Times New Roman",serif;margin:0 0 6px}
+p{margin:0 0 10px}
+.lede{color:var(--soft);max-width:900px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 0}
+.bar .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bar .sep{width:1px;height:22px;background:var(--line)}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}
+button:hover{border-color:#b9ae97}
+label.tg{display:inline-flex;gap:5px;align-items:center;cursor:pointer;user-select:none;white-space:nowrap}
+#stage{position:relative;height:min(80vh,940px);min-height:430px;background:#3474aa;overflow:hidden;touch-action:none;cursor:grab;border:1px solid var(--line);border-radius:8px}
+#stage.drag{cursor:grabbing}
+#view,#ov{position:absolute;inset:0;width:100%;height:100%;display:block}
+#busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:600 18px Georgia,serif;background:#3474aa;z-index:5}
+.float{position:absolute;background:rgba(255,253,248,.93);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12.5px;line-height:1.35;pointer-events:none}
+#read{left:10px;bottom:10px;min-width:190px}
+#scale{display:flex;align-items:center;gap:7px;margin-bottom:3px}
+#scale i{display:block;height:6px;border:1.5px solid var(--ink);border-top:0}
+#zoom{right:10px;top:10px;pointer-events:auto;display:flex;flex-direction:column;gap:5px;padding:5px;background:none;border:0}
+#zoom button{width:34px;height:34px;padding:0;font-size:19px;line-height:1}
+#legend{right:10px;bottom:10px;pointer-events:auto;max-width:250px}
+#legend summary{cursor:pointer;font-weight:600}
+#legend .row{display:flex;align-items:center;gap:8px;margin-top:4px}
+#legend svg{flex:none}
+/* ----- the map's own drawing ----- */
+#ov{--u:0.05;--g:1}
+#ov path{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+#ov .k{transform:scale(calc(var(--u)*var(--g)))}
+#ov text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;paint-order:stroke;stroke:rgba(255,255,255,.88);stroke-width:3px;stroke-linejoin:round;fill:#1c2329}
+.rv{stroke:#4a93c2;stroke-width:calc(1.5px*var(--g))}
+.mc{stroke:#8a3b14;stroke-width:calc(4.6px*var(--g))}.mf{stroke:#f7a63c;stroke-width:calc(2.6px*var(--g))}
+.ac{stroke:#6b5d49;stroke-width:calc(3px*var(--g))}.af{stroke:#fff6d2;stroke-width:calc(1.5px*var(--g))}
+#ov path.tun{stroke:#fff6d2;stroke-width:calc(1.6px*var(--g));stroke-dasharray:5 5;stroke-linecap:butt}
+#ov path.tunc{stroke:#6b5d49;stroke-width:calc(3px*var(--g));stroke-dasharray:5 5;stroke-linecap:butt}
+.rl{stroke:#20252b;stroke-width:calc(2.8px*var(--g))}
+#ov path.rlw{stroke:#fff;stroke-width:calc(1.3px*var(--g));stroke-dasharray:7 7;stroke-linecap:butt}
+.rb{stroke:#20252b;stroke-width:calc(1.5px*var(--g))}
+#ov path.rbt{stroke:#20252b;stroke-width:calc(4.5px*var(--g));stroke-dasharray:1.2 7;stroke-linecap:butt}
+#ov path.cab{stroke:#6d2a86;stroke-width:1.6px;stroke-dasharray:2 4}
+#ov path.fy{stroke:#f2faff;stroke-width:calc(1.7px*var(--g));stroke-dasharray:7 5;stroke-linecap:butt}
+#ov path.fyp{stroke:#f2faff;stroke-width:calc(1.2px*var(--g));stroke-dasharray:2 5}
+#ov path.fl{stroke:#ff9ad0;stroke-width:2.2px;stroke-dasharray:1 6}
+#ov path.flh{stroke:#ffc4e4;stroke-width:1.5px;stroke-dasharray:1 5}
+#ov path.seam{stroke:rgba(255,255,255,.55);stroke-width:1px;stroke-dasharray:3 7}
+#ov path.grid{stroke:rgba(255,255,255,.16);stroke-width:1px}
+#ov path.ghost{stroke:#111;stroke-width:1.6px;stroke-dasharray:8 5;fill:rgba(255,255,255,.18)}
+.t-isle{font:600 17px Georgia,"Times New Roman",serif!important;letter-spacing:.22em;fill:#26331f!important}
+.t-arch{font:italic 600 12.5px Georgia,"Times New Roman",serif!important;letter-spacing:.06em;fill:#26331f!important}
+#ov text.t-sea{font:italic 13.5px Georgia,"Times New Roman",serif;letter-spacing:.3em;fill:#e4f1fa;stroke:rgba(30,70,110,.55);stroke-width:2.5px}
+#ov text.t-sea2{font:italic 11.5px Georgia,"Times New Roman",serif;letter-spacing:.12em;fill:#e4f1fa;stroke:rgba(30,70,110,.55);stroke-width:2.5px}
+.t-city{font-size:15px;font-weight:700}
+.t-town{font-size:11.5px;font-weight:500}
+.t-vill{font-size:10.5px}
+#ov text.t-peak{font:italic 10.5px Georgia,"Times New Roman",serif;fill:#3d2c1f}
+#ov text.t-mark{font-size:10.5px;font-style:italic;fill:#6e2c10}
+#ov text.t-air{font-size:10.5px;fill:#123d6e;font-weight:600}
+#ov text.t-ghost{font-size:12px;font-weight:600;fill:#111}
+#ov:not(.z1):not(.z2) .lod1{display:none}
+#ov:not(.z2) .lod2{display:none}
+#ov.no-roads .L-roads,#ov.no-rail .L-rail,#ov.no-ferry .L-ferry,#ov.no-air .L-air,#ov.no-names .L-names,#ov.no-grid .L-grid,#ov.no-ghost .L-ghost{display:none}
+/* ----- the text below the map ----- */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.card .tag{font-size:12.5px;color:var(--soft);margin:-2px 0 8px}
+.card ul{margin:0;padding-left:18px}
+.card li{margin:3px 0}
+.card b{font-weight:600}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+th,td{text-align:left;padding:7px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:#efeadd}
+tr:last-child td{border-bottom:0}
+.tw{overflow-x:auto}
+.nums{display:flex;flex-wrap:wrap;gap:10px}
+.nums div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-width:130px}
+.nums b{display:block;font:600 22px Georgia,serif}
+.nums span{font-size:12.5px;color:var(--soft)}
+footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>The new world: draft map</h1>
+  <p class="lede">Draft 1, 13 December 2026. Four large islands, each with its own landscape and two big cities, and small island groups in the seas between. Nothing on this map is built yet: it is here so we can move things about before any building starts. <b>Scroll to zoom, drag to move.</b> Town names appear as you zoom in. The world repeats past the dotted lines, as it does today.</p>
+</header>
+<div class="bar">
+  <div class="grp" id="jumps">
+    <button data-v="world">Whole world</button>
+    <button data-v="12.2,11.2,8.6">Silverhorn</button>
+    <button data-v="49.2,10.6,8.8">Greenholm</button>
+    <button data-v="45.6,33.6,8.8">Pocket Island</button>
+    <button data-v="16,36.2,8.4">Amber Island</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp" id="layers">
+    <label class="tg"><input type="checkbox" data-l="roads" checked> Roads</label>
+    <label class="tg"><input type="checkbox" data-l="rail" checked> Railways</label>
+    <label class="tg"><input type="checkbox" data-l="ferry" checked> Ferries</label>
+    <label class="tg"><input type="checkbox" data-l="air"> Flights</label>
+    <label class="tg"><input type="checkbox" data-l="names" checked> Names</label>
+    <label class="tg"><input type="checkbox" data-l="grid"> 8 km grid</label>
+    <label class="tg"><input type="checkbox" data-l="ghost"> Today's Pocket Island, same scale</label>
+  </div>
+</div>
+</div>
+<div class="wrap">
+<div id="stage">
+  <canvas id="view"></canvas>
+  <svg id="ov" class="no-air no-grid no-ghost" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="busy">Drawing the map…</div>
+  <div class="float" id="zoom"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button></div>
+  <div class="float" id="read"><div id="scale"><i></i><span></span></div><div id="pos">&nbsp;</div></div>
+  <details class="float" id="legend" open>
+    <summary>Key</summary>
+    <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#8a3b14" stroke-width="5"/><path d="M1 5H33" stroke="#f7a63c" stroke-width="2.8"/></svg>Motorway</div>
+    <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#6b5d49" stroke-width="3.4"/><path d="M1 5H33" stroke="#fff6d2" stroke-width="1.7"/></svg>Main road</div>
+    <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#6b5d49" stroke-width="3.2" stroke-dasharray="5 5"/></svg>Road tunnel</div>
+    <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#20252b" stroke-width="3.2"/><path d="M1 5H33" stroke="#fff" stroke-width="1.4" stroke-dasharray="7 7"/></svg>Main railway</div>
+    <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#20252b" stroke-width="1.6"/><path d="M1 5H33" stroke="#20252b" stroke-width="5" stroke-dasharray="1.2 7"/></svg>Branch or mountain railway</div>
+    <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#6d2a86" stroke-width="1.8" stroke-dasharray="2 4"/></svg>Cable car</div>
+    <div class="row"><svg width="34" height="10" style="background:#3f86b8"><path d="M1 5H33" stroke="#f2faff" stroke-width="1.8" stroke-dasharray="7 5"/></svg>Ferry</div>
+    <div class="row"><svg width="34" height="10" style="background:#3f86b8"><path d="M1 5H33" stroke="#ff9ad0" stroke-width="2.4" stroke-dasharray="1 6" stroke-linecap="round"/></svg>Flight</div>
+    <div class="row"><svg width="34" height="14"><circle cx="17" cy="7" r="6.5" fill="#1d4e89" stroke="#fff"/></svg>Airport</div>
+    <div class="row"><svg width="34" height="14"><rect x="12" y="2" width="10" height="10" fill="#1c2329" stroke="#fff" stroke-width="1.5"/></svg>City</div>
+    <div class="row"><svg width="34" height="14"><circle cx="17" cy="7" r="3.6" fill="#fff" stroke="#1c2329" stroke-width="1.6"/></svg>Town or village</div>
+  </details>
+</div>
+</div>
+
+<div class="wrap">
+<h2>The numbers</h2>
+<div class="nums">
+  <div><b>64 × 48 km</b><span>the new world (today 40 × 30 km)</span></div>
+  <div><b id="n-land">…</b><span>of land on the four big islands</span></div>
+  <div><b>8</b><span>cities, two on each big island</span></div>
+  <div><b id="n-towns">…</b><span>towns and villages</span></div>
+  <div><b>7</b><span>small island groups</span></div>
+  <div><b>11</b><span>airports and airstrips</span></div>
+</div>
+
+<h2>The four big islands</h2>
+<div class="cards">
+  <div class="card"><h3>Silverhorn Island</h3><p class="tag">Mountains and fjords · north-west · <span data-area="sil">…</span></p>
+    <ul>
+      <li><b>Land:</b> a spine of snow peaks (the Silverhorn, about 1,700 m), a second range beside it, deep fjords on the west coast, pine forest, a farmed plain in the east.</li>
+      <li><b>Highvale</b> (city): in a high valley bowl beside Lake Aurel, climbing the slopes; a cable car up the mountain, a rack railway to the ski village and the summit.</li>
+      <li><b>Northaven</b> (city): a slate-and-timber port where the valley's river reaches the sea; the island's airport and ferries.</li>
+      <li><b>Towns:</b> Whitecombe (skiing), Stillwater (on a lake), cliff villages along the south-west coast, fjord villages you reach by tunnel or boat.</li>
+      <li><b>Getting around:</b> an expressway and a railway up the gorge, hairpin passes, a corniche road, a dam road.</li>
+    </ul></div>
+  <div class="card"><h3>Greenholm</h3><p class="tag">Green and rainy · north-east · <span data-area="gre">…</span></p>
+    <ul>
+      <li><b>Land:</b> hedged farmland, moorland fells across the north, three fjords, lakes (the Meres), an oak and pine forest, heather moor in the east.</li>
+      <li><b>Kingsford</b> (city): the old brick-and-stone capital at the head of an estuary where two rivers meet, with Rivermeet Castle between them.</li>
+      <li><b>Linden</b> (city): the garden and university city on the winding River Lind.</li>
+      <li><b>Towns:</b> the market towns built with the town kit (Ashby, Fernley, Oakham, Thornbury and the rest), fishing villages at the fjord heads and capes.</li>
+      <li><b>Getting around:</b> a motorway from the Great Strait Bridge to both cities, a main railway with three branch lines (one a steam line), narrow lanes everywhere else.</li>
+    </ul></div>
+  <div class="card"><h3>Pocket Island</h3><p class="tag">The metropolis · south-east · <span data-area="poc">…</span></p>
+    <ul>
+      <li><b>Land:</b> a long natural harbour (Pocket Sound), chalk downs in the north, a forest on the western hills, marshes and a lagoon in the east, vineyards in the south.</li>
+      <li><b>Pocket City</b> (the metropolis): round the head of the sound on both shores. Towers on a peninsula, the old town at the river mouth, docks along the north shore, suburbs up the valleys.</li>
+      <li><b>Brightwater</b> (city): modern, white and glass, round a crescent bay in the north-east.</li>
+      <li><b>Towns:</b> commuter towns up the River Serpentine and along the railways, seaside towns on the south coast.</li>
+      <li><b>Getting around:</b> a ring motorway with the Harbour Bridge and a harbour tunnel, motorways to Brightwater and north over the Great Strait Bridge to Greenholm, an underground metro, the main airport.</li>
+    </ul></div>
+  <div class="card"><h3>Amber Island</h3><p class="tag">Dry and volcanic · south-west · <span data-area="amb">…</span></p>
+    <ul>
+      <li><b>Land:</b> Mount Cinder, a dormant volcano with a crater lake; black lava coast, a red canyon, a salt flat, a sea of dunes, flat-topped rock hills; a green, misty north slope.</li>
+      <li><b>Port Amber</b> (city): the old warm-coloured port on a sheltered bay.</li>
+      <li><b>Solana</b> (city): a neon resort city on the desert plain, with the island's big airport.</li>
+      <li><b>Towns:</b> Copperton (mining), Palm Wells (an oasis), Ember Springs (hot springs), Playa Negra (surf), Vista Verde (terraces in the green north).</li>
+      <li><b>Getting around:</b> a straight desert motorway and the Desert Express railway between the cities, a coast road, a switchback road and a cableway up the volcano.</li>
+    </ul></div>
+</div>
+
+<h2>The small island groups</h2>
+<div class="tw"><table>
+  <tr><th>Group</th><th>Where</th><th>What it is</th></tr>
+  <tr><td><b>Sunset Islands</b></td><td>Between Amber Island and Pocket Island</td><td>The resort islands we already built (Sunset Cay, Coral Key, Azure Isle, Wildwood Island). They stay exactly as they are, at true size on this map.</td></tr>
+  <tr><td><b>Anchor Isles</b></td><td>The middle of the world</td><td>The crossroads: a harbour town where the ferries from all four big islands meet, an old sea fort, an airstrip.</td></tr>
+  <tr><td><b>The Skerries</b></td><td>North, between Silverhorn and Greenholm</td><td>Cold bare rocks: a fishing hamlet, seabird cliffs, a lighthouse, seals. The ferry between the two islands calls here.</td></tr>
+  <tr><td><b>Saffron Isles</b></td><td>East, between Greenholm and Pocket Island</td><td>Warm and dry: terraced vineyards and olive groves, a white village, windmills.</td></tr>
+  <tr><td><b>Ember Isles</b></td><td>West of Amber Island</td><td>A chain of young volcanoes: one still glows at night; black sand, steam vents.</td></tr>
+  <tr><td><b>Halo Atoll</b></td><td>Far south-east</td><td>A ring of sand round a turquoise lagoon: a research station, an airstrip, the best diving.</td></tr>
+  <tr><td><b>Apex Island</b></td><td>Off Pocket Sound</td><td>A motor-racing island: a race circuit, a kart track, a rally stage. A short ferry from Pocket City.</td></tr>
+</table></div>
+<p style="margin-top:8px;color:var(--soft)">Also in Pocket Sound: Goldcrest Island (the estates, as today) and a fort on a rock at the harbour mouth. Halfway Island carries the Great Strait Bridge.</p>
+
+<h2>How you travel between cities</h2>
+<div class="tw"><table>
+  <tr><th>By</th><th>Where it runs</th></tr>
+  <tr><td><b>Motorway</b></td><td>Pocket City to Brightwater; Pocket City north over the Great Strait Bridge to Kingsford and Linden; Port Amber to Solana; an expressway from Northaven up to Highvale.</td></tr>
+  <tr><td><b>Train</b></td><td>The same city pairs, plus one through line Pocket City – Kingsford – Linden over the bridge. Branch lines to the smaller towns. Trains do not cross the sea anywhere else.</td></tr>
+  <tr><td><b>Coach</b></td><td>Every town on each island, as today.</td></tr>
+  <tr><td><b>Plane</b></td><td>Six airports with jets (Pocket City, Brightwater, Kingsford, Northaven, Solana, Port Amber) and five airstrips for small planes. Every flight goes to a real place on this map. Cities on the same island are too close to fly between: you take the train.</td></tr>
+  <tr><td><b>Car ferry</b></td><td>Between the big islands by way of the small groups: Northaven – The Skerries – Greenholm; four routes meeting at the Anchor Isles; Pocket City – Sunset Cay – Port Amber; Brightwater – Saffron Isles – Greenholm. One ferry crosses the edge of the world (Amber Island's south point to Silverhorn's north coast).</td></tr>
+  <tr><td><b>Cruise ship</b></td><td>A loop round the big ports (not drawn).</td></tr>
+</table></div>
+
+<h2>How big it is</h2>
+<div class="tw"><table>
+  <tr><th>Drive</th><th>Distance</th><th>Roughly, at motorway speed</th></tr>
+  <tr><td>Pocket City to Brightwater</td><td>11 km</td><td>6 minutes</td></tr>
+  <tr><td>Pocket City to Kingsford, over the bridge</td><td>27 km</td><td>14 minutes</td></tr>
+  <tr><td>Kingsford to Linden</td><td>9 km</td><td>5 minutes</td></tr>
+  <tr><td>Port Amber to Solana</td><td>7 km</td><td>4 minutes</td></tr>
+  <tr><td>Northaven to Highvale</td><td>6 km</td><td>4 minutes by the expressway, far longer over the passes</td></tr>
+  <tr><td>Round Pocket Island by the coast road</td><td>about 75 km</td><td>most of an hour</td></tr>
+</table></div>
+<p style="margin-top:8px;color:var(--soft)">Today's Pocket Island is 16 × 12 km. Tick "Today's Pocket Island, same scale" above the map to see it laid over the new one.</p>
+
+<footer>Pocket City, the new world. Heights and coastlines are a sketch: the real ones will be shaped as each island is built.</footer>
+</div>
+
+<script>
+(()=>{'use strict';
+/* ---------- sizes: the world in km, the picture in pixels ---------- */
+const KW=64,KH=48,S=32,W=KW*S,H=KH*S;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
+const sst=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+function h2(ix,iy,s){let n=Math.imul(ix,374761393)^Math.imul(iy,668265263)^Math.imul(s+101,1274126177);n=Math.imul(n^(n>>>13),1274126177);n^=n>>>16;return (n>>>0)/4294967296;}
+function vn(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+  const a=h2(ix,iy,s),b=h2(ix+1,iy,s),c=h2(ix,iy+1,s),d=h2(ix+1,iy+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
+function fbm(x,y,s,o){let a=0,w=0.5,t=0;for(let i=0;i<o;i++){a+=w*vn(x,y,s+i*17);t+=w;const nx=1.62*x-1.22*y+3.1;y=1.22*x+1.62*y+7.7;x=nx;w*=0.5;}return a/t;}
+function ridged(x,y,s,o){let a=0,w=0.5,t=0;for(let i=0;i<o;i++){const n=1-Math.abs(2*vn(x,y,s+i*31)-1);a+=w*n*n;t+=w;const nx=1.62*x-1.22*y+5.3;y=1.22*x+1.62*y+1.9;x=nx;w*=0.5;}return a/t;}
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+/* a smooth line through points (Catmull-Rom) */
+function spline(P,closed,den){const n=P.length,out=[],g=i=>closed?P[(i%n+n)%n]:P[clamp(i,0,n-1)],m=closed?n:n-1;
+  for(let i=0;i<m;i++){const a=g(i-1),b=g(i),c=g(i+1),d=g(i+2),L=Math.hypot(c[0]-b[0],c[1]-b[1]),k=Math.max(2,Math.ceil(L*(den||8)));
+    for(let j=0;j<k;j++){const t=j/k,t2=t*t,t3=t2*t;out.push([0,1].map(q=>0.5*(2*b[q]+(c[q]-a[q])*t+(2*a[q]-5*b[q]+4*c[q]-d[q])*t2+(3*b[q]-a[q]-3*c[q]+d[q])*t3)));}}
+  if(!closed)out.push(P[n-1].slice());return out;}
+function blob(cx,cy,rx,ry,rot,seed,n,jag){const r=rng(seed),P=[];n=n||9;jag=jag==null?0.26:jag;
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2+(r()-0.5)*0.3,k=1+(r()-0.5)*2*jag,x=Math.cos(a)*rx*k,y=Math.sin(a)*ry*k;P.push([cx+x*Math.cos(rot)-y*Math.sin(rot),cy+x*Math.sin(rot)+y*Math.cos(rot)]);}return P;}
+const ell=(cx,cy,rx,ry,rot)=>blob(cx,cy,rx,ry,rot||0,1,14,0);
+
+/* ---------- colours of the land ---------- */
+const C={grass:[160,196,116],warm:[170,202,122],farm:[182,206,124],forest:[92,150,88],pine:[66,122,88],moor:[168,154,110],heath:[156,138,122],
+  marsh:[130,168,134],alpine:[150,180,120],desert:[224,198,148],red:[200,134,94],dune:[246,228,170],lava:[84,76,76],salt:[244,240,228],
+  scrub:[194,184,128],cloud:[112,162,98],tropic:[104,182,112],dry:[200,204,138],vine:[176,192,112],tundra:[172,178,152],ash:[124,108,102],sandy:[240,226,180]};
+
+/* ---------- the islands: outlines (km, clockwise), how rough the coast is, how hilly, how sandy ---------- */
+const SUN=p=>p.map(([x,z])=>[x/1000+14,z/1000+41.35]);
+const ISLES=[
+ {id:'sil',name:'SILVERHORN ISLAND',lab:[15.6,21.4],rough:0.9,hill:150,beach:0.12,base:C.alpine,cp:[
+  [9.0,3.2],[11.4,3.7],[13.4,5.0],[15.6,5.4],[16.6,6.9],[18.4,7.6],[20.4,8.4],[21.9,10.0],[21.3,11.5],[22.0,12.6],[23.8,13.2],[24.7,14.8],[24.0,16.6],
+  [22.2,18.2],[19.8,19.3],[17.4,19.8],[15.6,18.8],[14.0,17.5],[12.2,17.3],[10.6,16.3],[9.5,15.4],[9.0,14.5],
+  [10.1,14.25],[11.7,13.95],[12.8,13.35],[12.9,12.85],[11.6,13.05],[10.0,13.4],[8.6,13.7],
+  [7.4,12.9],[6.3,11.8],[6.2,10.95],
+  [7.6,10.95],[9.2,10.55],[10.3,9.95],[10.2,9.45],[8.9,9.65],[7.3,10.05],[6.0,10.0],
+  [5.0,9.2],[4.2,7.8],[4.35,7.0],
+  [5.6,7.05],[7.0,6.85],[8.0,6.25],[7.8,5.75],[6.6,5.95],[5.4,6.15],[4.5,5.9],
+  [4.6,4.8],[5.6,3.9],[7.0,3.4]]},
+ {id:'gre',name:'GREENHOLM',lab:[52.6,19.4],rough:0.75,hill:95,beach:0.35,base:C.grass,cp:[
+  [37.9,9.2],[38.9,7.4],[40.4,5.6],[42.2,4.3],[43.4,3.7],
+  [44.0,4.4],[44.2,6.0],[44.6,7.6],[45.0,8.5],[45.5,8.3],[45.3,6.8],[45.0,5.2],[45.0,3.7],
+  [46.2,3.0],[47.4,2.9],[48.8,3.2],
+  [49.2,4.2],[49.3,5.8],[49.6,7.2],[50.0,7.9],[50.5,7.6],[50.3,6.0],[50.2,4.4],[50.4,3.2],
+  [52.0,2.8],[53.6,3.0],[55.0,3.6],
+  [55.4,4.6],[55.3,5.8],[55.6,6.8],[56.1,6.6],[56.2,5.4],[56.4,4.4],
+  [57.4,4.6],[58.6,5.6],[59.8,6.9],[60.9,8.8],[60.3,10.6],[61.0,12.0],[60.6,13.6],[59.5,15.1],[58.4,15.6],[57.7,16.7],[55.3,17.5],
+  [53.2,17.3],[51.6,16.0],[50.0,16.1],[48.6,17.4],[47.4,18.8],[46.2,19.0],[45.0,18.2],
+  [44.9,17.0],[45.1,15.6],[44.5,14.5],[43.7,14.9],[43.5,16.8],
+  [42.4,17.5],[40.6,17.0],[39.4,16.4],[38.6,15.0],[37.5,14.2],[37.7,12.9],[38.6,11.9],[39.5,10.9],[38.4,10.2]]},
+ {id:'poc',name:'POCKET ISLAND',lab:[50.5,45.2],rough:0.6,hill:70,beach:0.7,base:C.warm,cp:[
+  [46.0,23.5],[48.2,24.3],[50.4,25.2],[51.9,25.8],[52.4,27.0],[52.7,28.3],[53.6,29.0],[54.7,28.6],[55.2,27.4],[55.9,26.9],[56.6,27.6],[56.9,29.0],[57.0,30.8],[56.4,32.9],[56.7,35.0],[57.3,37.0],
+  [58.0,38.3],[57.2,39.3],[56.2,40.3],[54.6,41.0],[52.8,41.5],[51.4,43.0],[50.1,42.6],[48.7,43.4],[47.2,43.5],[45.4,42.5],
+  [44.3,41.7],[44.9,40.5],[46.1,39.5],[46.9,38.3],[47.6,36.9],[48.4,35.8],
+  [48.3,35.2],[47.5,35.1],[46.4,35.9],
+  [45.8,36.6],[46.0,38.0],[45.0,38.9],[44.2,38.3],[44.1,37.1],[43.3,36.5],[42.3,37.0],[41.3,37.9],[40.3,38.9],
+  [38.6,39.3],[37.3,38.8],[36.5,37.6],[37.5,36.9],[36.4,36.0],[34.9,35.7],[33.9,34.2],[33.5,32.7],[34.4,31.6],[33.9,30.3],[34.8,28.8],[36.2,27.6],
+  [38.0,26.7],[39.0,26.9],[39.5,27.9],[40.1,27.4],[40.5,26.0],[42.6,24.7],[44.4,23.8]]},
+ {id:'amb',name:'AMBER ISLAND',lab:[12.4,46.3],rough:0.5,hill:60,beach:0.8,base:C.desert,arid:1,cp:[
+  [15.0,27.4],[17.4,28.1],[19.6,29.4],[20.8,29.5],[21.3,30.4],[22.9,31.3],[21.9,32.5],[22.5,33.8],[24.1,34.0],[25.3,35.0],[24.9,36.0],[24.3,37.5],[23.1,39.3],
+  [22.0,40.0],[21.7,41.3],[19.5,42.8],[17.4,43.9],[16.3,45.0],[15.4,45.1],[15.2,44.1],[13.4,43.3],[11.4,42.3],[9.6,40.7],[8.2,38.7],[7.0,37.7],[6.6,36.6],
+  [7.4,35.8],[7.6,34.2],[8.7,32.3],[9.9,32.0],[10.2,31.0],[9.7,30.2],[10.6,29.2],[12.4,28.2]]},
+ /* the Sunset Islands, as built, at their true size */
+ {id:'cay',grp:'sun',rough:0.2,hill:40,beach:1,base:C.tropic,warm:1,cp:SUN([[14000,-2900],[14500,-3050],[15100,-2950],[15650,-2700],[15900,-2250],[15850,-1700],[15550,-1250],[15250,-1300],[15050,-1500],[14800,-1350],[14650,-1000],[14250,-900],[13850,-1150],[13650,-1650],[13700,-2350]])},
+ {id:'coral',grp:'sun',rough:0.2,hill:20,beach:1,base:C.tropic,warm:1,cp:SUN([[14650,-600],[15000,-660],[15400,-580],[15580,-350],[15500,-100],[15150,-30],[14800,-60],[14560,-250]])},
+ {id:'azure',grp:'sun',rough:0.2,hill:25,beach:1,base:C.tropic,warm:1,cp:SUN([[13400,-4150],[13800,-4320],[14300,-4280],[14680,-4050],[14720,-3750],[14450,-3520],[14000,-3480],[13600,-3560],[13330,-3820]])},
+ {id:'wild',grp:'sun',rough:0.2,hill:50,beach:1,base:C.tropic,warm:1,cp:SUN([[16600,-2700],[17300,-3000],[18100,-2950],[18800,-2500],[19050,-1800],[18800,-1000],[18100,-620],[17300,-650],[16700,-900],[16420,-1500],[16450,-2200]])},
+ /* the Skerries */
+ {grp:'ske',rough:1,hill:95,beach:0,base:C.tundra,cp:blob(30.4,10.3,1.3,0.72,0.4,11)},
+ {grp:'ske',rough:1,hill:70,beach:0,base:C.tundra,cp:blob(28.9,8.9,0.5,0.34,0.2,12)},
+ {grp:'ske',rough:1,hill:70,beach:0,base:C.tundra,cp:blob(32.4,9.1,0.6,0.38,-0.5,13)},
+ {grp:'ske',rough:1,hill:70,beach:0,base:C.tundra,cp:blob(31.9,11.9,0.36,0.3,0,14)},
+ {grp:'ske',rough:1,hill:70,beach:0,base:C.tundra,cp:blob(30.1,8.1,0.42,0.3,0.9,15)},
+ /* the Anchor Isles */
+ {grp:'anc',rough:0.6,hill:60,beach:0.4,base:C.grass,cp:blob(29.6,22.5,1.35,0.92,-0.3,21)},
+ {grp:'anc',rough:0.6,hill:40,beach:0.2,base:C.grass,cp:blob(31.3,21.2,0.38,0.32,0,22)},
+ {grp:'anc',rough:0.6,hill:40,beach:0.4,base:C.grass,cp:blob(28.2,24.2,0.55,0.38,0.5,23)},
+ {grp:'anc',rough:0.6,hill:30,beach:0.2,base:C.grass,cp:blob(31.0,24.3,0.3,0.24,0,24)},
+ /* the Saffron Isles */
+ {grp:'saf',rough:0.5,hill:110,beach:0.5,base:C.dry,cp:blob(60.1,22.5,1.45,0.95,0.5,31)},
+ {grp:'saf',rough:0.5,hill:80,beach:0.5,base:C.dry,cp:blob(58.7,20.7,0.62,0.46,-0.2,32)},
+ {grp:'saf',rough:0.5,hill:60,beach:0.5,base:C.dry,cp:blob(61.5,24.7,0.42,0.32,0.3,33)},
+ /* the Ember Isles */
+ {grp:'emb',rough:0.6,hill:40,beach:0.1,base:C.lava,arid:1,cp:blob(3.6,39.4,1.3,1.1,0,41)},
+ {grp:'emb',rough:0.6,hill:90,beach:0.1,base:C.lava,arid:1,cp:blob(2.7,42.3,0.62,0.46,0.4,42)},
+ {grp:'emb',rough:0.6,hill:80,beach:0.1,base:C.lava,arid:1,cp:blob(4.3,44.1,0.38,0.3,0,43)},
+ {grp:'emb',rough:0.6,hill:80,beach:0.1,base:C.lava,arid:1,cp:blob(5.2,36.9,0.48,0.36,-0.4,44)},
+ /* by Pocket Island */
+ {grp:'apex',rough:0.3,hill:25,beach:0.6,base:C.warm,cp:blob(39.6,42.4,1.2,0.82,0.2,51,10,0.14)},
+ {grp:'gold',rough:0.2,hill:12,beach:0.8,base:C.tropic,cp:blob(44.05,39.75,0.52,0.36,0.6,52,9,0.1)},
+ {grp:'fort',rough:0.6,hill:20,beach:0,base:C.tundra,cp:blob(42.3,40.5,0.24,0.2,0,53,7,0.1)},
+ {grp:'half',rough:0.6,hill:40,beach:0.2,base:C.grass,cp:blob(46.3,21.3,0.6,0.42,0.2,54)}];
+/* Halo Atoll: a broken ring of sand */
+const ATOLL={c:[60.7,40.3],r:1.45,arcs:[[-0.55,1.45],[1.72,2.85],[3.1,4.3],[4.5,5.55]]};
+const arcPts=(c,r,a0,a1)=>{const P=[];for(let i=0;i<=24;i++){const a=lerp(a0,a1,i/24);P.push([c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]);}return P;};
+
+/* ---------- mountains: ridge lines (peak height in m, half width in km) and raised floors ---------- */
+const RIDGES=[
+ {p:[[7.0,4.8],[8.5,7.4],[10.8,10.6],[13.5,13.4],[15.6,15.6],[18.0,17.5]],h:1280,w:2.1},
+ {p:[[14.3,6.7],[16.6,8.4],[18.5,9.9]],h:1050,w:1.5},
+ {p:[[19.7,12.9],[20.3,14.7],[20.5,16.3]],h:900,w:1.3},
+ {p:[[10.8,10.6],[12.6,9.7],[14.0,9.5]],h:880,w:1.0},
+ {p:[[40.4,7.6],[43.2,8.6],[46.9,8.6],[50.2,8.9],[53.2,8.3],[56.2,7.6],[58.6,8.2]],h:430,w:1.5},
+ {p:[[46.9,4.4],[47.1,7.6]],h:560,w:1.1},{p:[[52.6,4.4],[52.8,7.4]],h:520,w:1.2},{p:[[41.4,5.6],[42.4,7.6]],h:470,w:1.1},
+ {p:[[57.6,9.6],[59.2,10.8]],h:300,w:1.2},{p:[[39.4,12.2],[40.4,13.8]],h:240,w:1.1},
+ {p:[[39.0,28.8],[42.0,27.5],[45.0,27.1],[48.6,27.7],[50.2,28.6]],h:300,w:1.5},
+ {p:[[35.6,30.4],[36.2,33.2],[36.6,35.8]],h:280,w:1.3},{p:[[55.7,37.4],[56.2,39.2]],h:190,w:0.9},
+ {p:[[15.2,29.4],[17.6,29.8],[19.6,30.7]],h:640,w:1.2},
+ {p:[[22.9,36.6],[23.05,36.7]],h:520,w:0.5},{p:[[23.4,38.2],[23.5,38.3]],h:460,w:0.45},{p:[[22.3,38.7],[22.4,38.8]],h:430,w:0.45},
+ {p:[[29.8,10.1],[31.0,10.5]],h:180,w:0.5},{p:[[59.5,22.2],[60.7,22.8]],h:260,w:0.6}];
+const FLOORS=[{h:820,p:[[14.3,10.5],[17.0,10.4],[17.9,11.6],[17.3,13.3],[15.5,13.1],[14.3,12.3]]},{h:300,p:[[16.6,33.8],[19.6,32.9],[21.2,33.6],[22.2,35.6],[21.2,37.2],[18.6,36.8],[16.8,35.9]],rough:1},{h:380,p:[[11.7,6.8],[13.3,6.8],[13.3,9.6],[11.7,9.6]]}];
+const VOLC=[{c:[13.6,34.6],R:5.7,H:2050,rc:1.0,deep:230},{c:[3.6,39.4],R:1.25,H:900,rc:0.2,deep:70}];
+
+/* ---------- lakes and rivers ---------- */
+const LAKES=[ell(15.0,12.05,0.78,0.42,0.2),ell(12.25,8.9,0.3,0.75,0.1),ell(17.35,14.2,0.27,0.85,-0.5),
+ ell(42.3,11.6,0.66,0.3,0.5),ell(48.4,10.8,1.05,0.28,-0.35),ell(54.0,10.2,0.56,0.4,0.3),ell(56.0,33.6,0.24,0.8,0.1),ell(13.6,34.6,0.46,0.42,0)];
+const RIVERS=[
+ [[15.75,11.85],[17.2,11.55],[18.9,11.25],[20.2,11.5],[21.25,11.55]],[[12.3,8.2],[12.5,6.4],[12.2,4.4]],[[17.55,14.95],[18.6,16.3],[19.5,17.7],[19.5,19.3]],[[12.2,11.0],[13.6,11.6],[14.3,12.0]],
+ [[41.0,9.4],[42.0,10.8],[42.2,11.4]],[[42.7,11.9],[43.4,12.6],[44.1,13.4],[44.5,14.4]],[[47.5,11.2],[46.6,12.0],[45.4,13.2],[44.7,14.2]],
+ [[54.7,8.6],[54.2,9.8]],[[53.8,10.6],[53.2,11.8],[52.9,12.8],[52.2,13.6],[52.5,14.6],[51.7,15.3],[51.6,16.0]],[[50.9,9.8],[50.5,8.8],[50.2,8.0]],
+ [[44.6,27.6],[45.2,29.0],[46.0,30.2],[45.6,31.4],[46.6,32.4],[47.6,33.2],[47.4,34.2],[48.0,35.1]],[[53.4,33.0],[52.0,33.8],[50.6,34.2],[49.4,34.6],[48.4,35.3]],
+ [[39.0,31.6],[39.8,30.2],[39.6,28.6],[39.4,27.7]],
+ [[15.5,35.0],[17.2,35.0],[19.0,34.4],[20.6,33.8],[21.9,33.0]]];
+
+/* ---------- what covers the land: patches painted over each island's own colour ---------- */
+const PATCH=[
+ [C.pine,[[10,5],[13.5,5.5],[14.5,8],[13,9.5],[11,8.5],[9.5,6.5]]],[C.pine,[[19,9],[21,10],[20.8,14],[21.8,17],[19.8,18.6],[18.6,16],[19.2,12.5]]],
+ [C.pine,[[10,15.5],[12.5,16.8],[15.5,18.4],[17.5,19.4],[16,17.2],[13.5,15.6],[11,14.5]]],[C.pine,[[5,6.5],[7.5,8],[9.5,11],[8,12.4],[6,10.5],[4.8,8.4]]],
+ [C.grass,[[14,10.2],[17,10.4],[18,12],[17.4,14.6],[15.6,13.4],[14,12.6]]],[C.farm,[[21.6,12.8],[24.2,13.6],[24.3,15.4],[23.2,17],[21.8,17.2],[21.4,14.8]],1],
+ [C.farm,[[42.6,12.4],[45.5,10.9],[48,11.6],[51,11.2],[54.5,11.6],[57.5,12.4],[59.6,13.6],[58.6,15.4],[55.4,17.0],[52,16.4],[50,15.6],[47.6,17.6],[45.6,17.6],[45.6,15],[43.4,14.2]],1],
+ [C.forest,[[39.6,11.2],[42.2,12.2],[43.2,14],[41.8,15.8],[39.6,15.2],[38.6,13.2]]],
+ [C.pine,[[45.6,3.6],[48,3.4],[48.4,6],[47.4,8],[45.6,7.6]]],[C.pine,[[50.8,3.4],[54.6,3.8],[55,6.2],[52.6,7.4],[50.6,6.6]]],[C.pine,[[40.6,5.8],[42.8,4.6],[43.4,7],[41.6,8.4],[39.8,7.6]]],
+ [C.moor,[[41,8],[44.6,8.4],[47.6,8.8],[51,9.2],[54.6,8.4],[57.6,7.2],[59.4,8.6],[58.4,10.8],[56,10.2],[53,9.8],[50,10],[46.6,9.6],[43,9.6]]],
+ [C.heath,[[57,9.4],[59.8,9],[60.2,11.6],[58.2,12],[56.6,11]]],[C.marsh,[[42.4,16],[43.6,15.4],[43.6,17],[42.6,17.3]]],
+ [C.farm,[[40,29.6],[45,29.6],[50,29.8],[52.5,31.4],[51,33],[47,32.2],[43.5,32.6],[40.6,34.2],[38.8,32.2]],1],
+ [C.farm,[[51.2,33.6],[54.2,32],[55.2,35.6],[55.8,39.4],[53,41.4],[49,42.8],[46.6,41.8],[49.6,40.2],[51.2,37.2]],1],
+ [C.dry,[[38.6,27.8],[42,26.6],[46,26.2],[49.4,26.8],[51,28.4],[48,29.2],[44,28.8],[40,29.2]]],
+ [C.forest,[[34.6,30],[36.8,28.6],[38.6,30.6],[38.4,34.6],[36.8,37],[35,35.2],[34.4,32.4]]],[C.forest,[[43,27.2],[44.4,26.8],[44.2,28],[43,28.2]]],[C.forest,[[47.4,27.2],[49,27.4],[48.8,28.4],[47.4,28.2]]],
+ [C.marsh,[[55.4,31.4],[56.6,31.6],[56.6,35.4],[55.4,35.8],[54.8,33.4]]],[C.vine,[[47,42],[50,41.4],[52.4,41.2],[51,42.6],[48,43]],1],
+ [C.cloud,[[11.6,28.8],[15,27.8],[18,28.6],[20.8,30.4],[19.8,31.6],[16.8,30.9],[14,31],[11.6,30.6]]],
+ [C.ash,blob(13.6,34.6,3.3,3.3,0,5,12,0.15)],
+ [C.lava,[[8.2,32.4],[10.4,31.6],[11.6,33.4],[10.6,35.6],[8.4,35.8],[7.8,34]]],[C.lava,[[12.6,36.6],[11,38.6],[10.2,38.2],[11.6,36.2]]],[C.lava,[[15.6,36.8],[16.4,38.4],[15.6,38.6],[14.8,37.2]]],
+ [C.red,[[16.4,33.6],[19.6,32.6],[21.6,33.4],[22.8,35.6],[21.6,37.6],[18.6,37],[16.6,36]]],
+ [C.dune,[[9.4,38.6],[12,38.6],[13.6,40.4],[13,42.6],[10.8,41.9],[9.2,40.2]]],
+ [C.scrub,[[14,41],[16.6,40],[19.6,39.4],[21.6,40.2],[19.4,42.4],[16.6,43.6],[14.2,43]]],[C.salt,ell(18.0,41.0,1.45,0.72,-0.2)],[C.tropic,ell(15.4,39.8,0.36,0.3,0)],
+ [C.vine,blob(60.0,22.4,0.9,0.5,0.5,6)],[C.ash,blob(3.6,39.4,0.7,0.6,0,7)],[C.forest,blob(29.9,22.3,0.6,0.4,0,8)]];
+
+/* ---------- built-up land: [how built up 0..1, outline], then the middles and the docks ---------- */
+const URBAN=[
+ [0.55,[[40.9,38.3],[41.3,36.4],[42.4,34.6],[44.0,33.2],[46.4,32.6],[48.8,33.0],[50.3,34.6],[50.7,36.8],[49.8,39.0],[48.4,40.7],[46.6,41.3],[45.0,41.2],[44.4,40.4],[45.6,39.2],[44.6,38.8],[42.4,38.6]]],
+ [1,[[42.2,37.2],[43.4,35.4],[45.2,34.6],[47.4,34.4],[48.9,35.2],[49.3,36.8],[48.5,38.6],[47.1,40.1],[45.7,40.3],[46.5,38.8],[45.0,39.2],[43.9,38.5],[43.5,36.9]]],
+ [0.6,[[14.9,10.4],[16.2,10.0],[17.4,10.6],[17.5,11.6],[16.6,12.4],[15.9,11.7],[15.0,11.3]]],[1,ell(16.1,11.0,0.6,0.42,0.2)],
+ [0.6,[[20.2,11.4],[21.2,10.6],[22.2,11.4],[23.0,12.4],[22.8,13.4],[21.6,13.6],[20.6,12.8]]],[1,ell(21.6,12.2,0.65,0.5,0.4)],
+ [0.6,[[42.9,12.6],[44.2,11.9],[45.7,12.5],[46.1,13.9],[45.6,15.2],[44.4,15.4],[43.2,14.9],[42.6,13.8]]],[1,ell(44.4,13.6,0.8,0.62,0)],
+ [0.6,[[50.8,13.4],[52.2,12.9],[53.5,13.8],[53.4,15.2],[52.4,16.2],[51.2,15.9],[50.6,14.6]]],[1,ell(52.1,14.5,0.62,0.5,0.3)],
+ [0.6,[[50.9,26.6],[52.0,26.4],[52.3,28.2],[53.4,29.3],[54.8,29.0],[55.6,27.6],[56.4,28.2],[56.3,30.0],[54.6,31.0],[52.6,30.8],[51.2,29.6],[50.6,27.8]]],[1,ell(53.5,29.9,0.85,0.55,0.15)],
+ [0.6,[[20.8,32.0],[21.8,31.2],[23.0,31.2],[23.2,33.0],[23.6,34.2],[22.4,34.4],[21.2,33.6]]],[1,ell(21.9,32.6,0.55,0.6,0)],
+ [0.6,[[18.0,37.4],[19.4,37.0],[20.6,37.8],[20.6,39.0],[19.4,39.6],[18.2,39.0]]],[1,ell(19.35,38.3,0.4,0.85,0.15)]];
+const DOWNTOWN=[[[44.1,37.0],[44.6,36.2],[45.6,35.7],[46.6,35.7],[46.2,36.6],[46.2,38.1],[45.0,39.1],[44.1,38.4]],ell(16.1,11.0,0.3,0.24,0),ell(21.6,12.1,0.32,0.26,0),ell(44.4,13.6,0.4,0.32,0),
+ ell(52.1,14.5,0.32,0.26,0),ell(53.4,29.8,0.4,0.3,0),ell(21.9,32.6,0.28,0.3,0),ell(19.35,38.3,0.2,0.55,0.15)];
+const DOCKS=[[[40.2,38.8],[41.1,37.6],[42.3,36.7],[43.4,36.2],[43.8,36.8],[42.4,37.5],[41.3,38.5]],[[48.2,35.4],[49.4,35.2],[49.6,36.2],[48.6,36.4]],ell(22.1,12.5,0.4,0.25,0.5),ell(22.6,32.9,0.3,0.4,0),ell(44.8,15.0,0.25,0.4,0)];
+
+/* ---------- places ---------- */
+/* [name, x, y, label dx, dy, anchor] ; sizes in screen pixels */
+const CITIES=[['Highvale',16.1,10.95,-9,-9,'end'],['Northaven',21.25,12.2,12,-8],['Kingsford',44.4,13.6,-10,-9,'end'],['Linden',52.1,14.5,10,-8],
+ ['Pocket City',45.9,36.2,-12,-16,'end'],['Brightwater',53.4,29.8,-12,14,'end'],['Port Amber',21.9,32.6,11,-8],['Solana',19.35,38.3,-10,5,'end']];
+const TOWNS=[
+ ['Stillwater',12.5,7.9],['Frostmouth',12.25,4.6],['Pinehaven',18.6,8.2],['Eastmere',23.3,15.6],['Larchfield',21.9,17.7],['Southwater',19.45,18.9],['Whitecombe',13.0,10.85,-2,16,'middle'],
+ ['Ashby',46.4,16.6],['Fernley',48.4,13.7,0,-8,'middle'],['Millbrook',50.2,12.7,0,-8,'middle'],['Oakham',41.4,14.6],['Sandwick',41.4,16.85],['Westhaven',38.3,13.0],['Thornbury',40.3,10.0],
+ ['Gullsby',39.4,7.5],['Dunmore',43.4,10.2],['Cobham',46.4,10.5],['Northwick',50.6,9.0],['North Cape',46.9,3.6],['Elmstead',53.6,7.6],['Hartley',55.8,12.0],['Ravenscar',59.8,12.6,-7,4,'end'],
+ ['Hollins',56.4,14.6],['Saltby',57.6,16.0],['Sandmouth',53.4,16.85],['Seabrook',49.1,16.1],
+ ['Northgate',46.0,24.9],['Downham',44.2,29.5,-7,4,'end'],['Riverton',46.6,31.3],['Maplewood',42.6,31.6],['Oakfield',49.8,31.8],['Harrowfield',51.6,34.9],['Marshfield',54.9,33.4,-7,4,'end'],
+ ['East Point',56.7,38.4,-7,4,'end'],['Brightsea',50.2,42.0],['Sandy Bay',47.4,42.5,-7,4,'end'],['Fairhaven',38.4,36.9],['Westcliff',35.0,33.4],['Pinecrest',37.0,31.2],['Millhaven',39.4,28.2],['Ferndale',40.5,34.4],
+ ['Seaview',49.0,25.5],['Whitesands',54.5,40.3],
+ ['Vista Verde',16.8,28.9],['Copperton',17.6,36.2,-7,4,'end'],['Palm Wells',15.4,39.8,-7,4,'end'],['Southpoint',16.5,43.8],['Arenas',10.6,41.3],['Playa Negra',8.1,36.8],['Rocas Negras',10.4,32.4],
+ ['Ember Springs',10.7,37.4],['Lucero',20.2,30.3],['Mesa Roja',24.0,37.2],['Calima',12.8,29.0],
+ ['Anchorage',29.5,22.8]];
+const VILLS=[['Fjordhead',13.25,13.15],['Deepwater',10.8,9.7],['Gull Fjord',7.95,6.3],['Sorrel Cove',15.4,18.2],['Highcliff',13.7,17.05],['Marina Alta',11.3,16.35],
+ ['Rookhaven',45.25,8.95],['Easthope',50.3,8.3],['Puffin Point',52.7,3.25],['Gannet Head',60.4,9.2,-7,4,'end'],
+ ['Skerry Haven',30.3,10.6],['Marisol',59.6,22.9],['Ember Landing',4.55,39.6,6,13],['Atoll Station',61.9,39.45,-7,4,'end']];
+const AIRPORTS=[['Pocket City International',52.4,38.6,1],['Brightwater City',56.0,31.5,1],['Kingsford',42.5,15.7,1],['Northaven',23.35,14.3,1],['Solana International',21.0,39.95,1],
+ ['Port Amber',23.9,35.3,1],['Linden Airfield',54.3,15.9,0],['Highvale Altiport',16.95,12.45,0],['Anchor Isles',30.2,22.2,0],['Saffron Isles',60.7,22.2,0],['Halo Atoll',61.75,39.2,0]];
+const PEAKS=[['The Silverhorn','1,680 m',10.9,10.9],['Frost Peak','1,550 m',8.5,7.4],['Storm Peak','1,580 m',15.5,15.5],['Mount Corvus','1,140 m',16.6,8.4],
+ ['High Fell','650 m',47.0,6.4],['Raven Crag','630 m',52.7,6.0],['Beacon Hill','400 m',45.0,27.1],['Mount Cinder','1,530 m',12.7,34.0],['Ember Peak','620 m',3.6,39.2]];
+const MARKS=[['Silver Pass',12.3,12.1],['Corvus Dam',17.55,15.0],['North Light',8.9,3.45],['Rivermeet Castle',44.8,14.25],['Nine Stones',57.5,10.1],
+ ['Great Strait Bridge',46.25,21.9,9,4],['Harbour Bridge',46.1,38.5,8,4],['Goldcrest Island',44.05,39.75,9,13],['Pier and funfair',45.5,41.0,8,4],['East Point Light',57.2,37.9],['Container port',41.3,37.8,-8,4,'end'],
+ ['Observatory',14.9,33.5],['Red Canyon',18.4,34.6,0,-8,'middle'],['The Mirror (salt flat)',18.0,41.0,0,14,'middle'],['Sand Sea',11.4,40.3,0,4,'middle'],['Three Sisters',23.0,37.6,-8,4,'end'],['Radio telescopes',15.5,42.3],
+ ['Race circuit',39.6,42.4],['Sea fort',42.3,40.5,-7,4,'end'],['Sea fort',31.3,21.2]];
+const ARCH=[['Sunset Islands',30.2,42.0],['Anchor Isles',29.8,25.4],['The Skerries',30.6,13.2],['Saffron Isles',60.2,26.0],['Ember Isles',3.5,45.6],['Halo Atoll',60.7,42.9],['Apex Island',39.6,44.0],['Halfway Island',48.4,21.5]];
+const SEAS=[['NORTHERN SEA',32,2.6,0],['SILVER STRAIT',30.5,16.6,0],['THE CROSSING',36.6,23.2,0],['KINGS STRAIT',53.2,22.6,0],['Amber Channel',29.4,31.6,0,1],['SUNSET SOUND',35.6,40.4,0,1],['SOUTHERN OCEAN',31,46.6,0],
+ ['WESTERN DEEP',2.2,21,-90],['EASTERN REACH',62.6,31.5,90],['Pocket Sound',42.3,39.2,35,1]];
+
+/* ---------- roads, railways, ferries, flights ---------- */
+const MWAY=[
+ [[42.0,36.7],[42.6,34.9],[44.2,33.4],[46.6,32.7],[49.0,33.2],[50.4,34.9],[50.6,37.0],[49.6,39.2],[48.0,40.6],[46.6,40.9],[45.5,40.6]],
+ [[46.6,32.7],[46.9,31.3],[46.6,29.2],[46.2,26.8],[46.1,24.9],[46.15,23.7],[46.3,21.3],[46.3,19.0],[46.5,17.6],[46.9,16.3],[46.3,14.8],[45.7,13.7],[47.0,13.2],[48.4,13.4],[50.2,13.4],[51.5,14.0]],
+ [[49.0,33.2],[50.0,31.6],[51.2,30.4],[52.6,30.0]],[[42.6,34.9],[40.6,34.7],[39.3,35.8],[38.5,36.8]],[[50.6,37.0],[52.0,38.1]],
+ [[21.6,33.2],[20.4,34.6],[19.6,36.4],[19.35,37.5]],
+ [[21.1,12.0],[20.2,11.75],[18.9,11.45],[17.4,11.55],[16.4,11.2]]];
+const MAIN=[
+ /* Silverhorn */
+ [[15.7,10.5],[14.4,9.1],[13.0,8.1],[12.5,7.9],[12.4,6.2],[12.25,4.6]],[[12.25,4.6],[13.7,5.6],[15.4,6.1],[16.9,7.6],[18.6,8.2],[20.4,9.2],[21.2,10.6],[21.5,11.6]],
+ [[15.6,10.9],[14.6,11.2],[13.0,10.85],[12.3,11.5],[12.3,12.2],[12.8,12.6],[13.25,13.15]],[[16.4,11.8],[16.6,12.7],[17.6,13.8],[17.75,14.9],[18.6,16.2],[19.5,17.6],[19.45,18.9]],
+ [[21.9,12.8],[22.6,13.8],[23.3,15.6],[21.9,17.7],[19.45,18.9]],[[19.45,18.9],[17.4,19.3],[15.4,18.2],[13.7,17.05],[11.3,16.35],[9.9,15.5],[10.6,14.9],[11.9,14.5],[12.9,13.9],[13.25,13.15]],
+ /* Greenholm */
+ [[43.6,13.8],[41.4,14.6],[41.4,16.85]],[[41.4,14.6],[39.6,13.9],[38.3,13.0],[39.4,11.3],[40.3,10.0],[39.4,7.5]],[[40.3,10.0],[43.4,10.2],[43.9,12.2]],[[43.4,10.2],[44.4,9.7],[45.25,8.95]],
+ [[44.9,12.6],[46.4,10.5],[46.8,8.6],[46.9,6.0],[46.9,3.6]],[[46.4,10.5],[48.2,9.7],[50.6,9.0],[50.3,8.3]],[[50.6,9.0],[53.6,7.6],[53.0,5.0],[52.7,3.25]],[[53.6,7.6],[55.0,9.6],[55.8,12.0]],
+ [[55.8,12.0],[54.0,13.2],[52.9,14.0]],[[55.8,12.0],[58.0,12.2],[59.8,12.6],[60.1,11.0],[60.4,9.2]],[[53.0,15.0],[54.6,15.0],[56.4,14.6],[57.6,16.0]],[[56.4,14.6],[58.4,13.6],[59.8,12.6]],
+ [[52.6,15.6],[53.4,16.85]],[[51.2,15.2],[50.2,15.2],[49.1,16.1],[48.2,16.5],[47.4,16.8]],[[48.4,13.7],[47.2,12.0],[46.4,10.5]],[[50.2,12.7],[50.4,10.8],[50.6,9.0]],
+ /* Pocket Island */
+ [[38.4,36.9],[36.6,36.0],[35.0,33.4],[34.7,30.4],[35.8,28.6],[37.6,27.7],[39.4,28.2],[41.4,26.1],[43.8,24.9],[46.0,24.9],[49.0,25.5],[51.0,26.4],[51.9,28.4],[52.7,29.5]],
+ [[54.4,30.2],[55.6,30.9],[55.8,32.2],[54.9,33.4],[55.6,36.2],[56.7,38.4],[54.5,40.3],[52.6,41.0],[50.2,42.0],[47.4,42.5],[45.9,41.6],[45.5,40.6]],
+ [[42.6,31.6],[44.2,33.4]],[[42.6,31.6],[44.2,29.5],[46.6,29.3]],[[44.2,29.5],[41.8,28.6],[39.4,28.2]],[[42.6,31.6],[40.0,31.4],[37.0,31.2],[35.0,33.4]],[[46.9,31.3],[49.8,31.8]],
+ [[49.8,31.8],[51.6,34.9],[52.0,38.1]],[[51.6,34.9],[54.9,33.4]],[[50.2,42.0],[51.4,40.4],[52.0,38.6]],[[46.5,38.9],[45.75,37.8]],[[44.95,40.2],[44.4,39.9]],
+ /* Amber Island */
+ [[19.35,39.0],[17.4,39.7],[16.4,41.8],[16.5,43.8]],[[19.7,36.2],[17.6,36.2]],
+ [[22.0,31.6],[20.2,30.3],[16.8,28.9],[12.8,29.0],[11.1,30.2],[10.8,31.4],[10.4,32.4],[8.7,34.4],[8.1,36.8],[8.9,39.0],[10.6,41.3],[13.2,42.7],[16.5,43.8],[19.2,42.4],[21.0,40.7],[22.6,39.2],[24.0,37.2],[24.3,35.6],[22.9,34.0]],
+ [[8.1,36.8],[10.7,37.4],[13.0,39.0],[15.4,39.8],[17.4,39.7]],[[15.4,39.8],[14.7,38.0],[15.2,36.6],[14.6,35.6],[15.0,34.6],[14.9,33.5]],[[16.8,28.9],[16.0,30.4],[15.3,31.8],[14.9,33.5]],[[17.6,36.2],[16.2,35.4],[15.0,34.9]]];
+const TUNNELS=[[[13.0,10.85],[11.9,10.3],[10.8,9.7]],[[45.3,40.4],[44.4,39.0],[43.4,37.3],[42.6,36.9]]];
+const RAIL=[
+ [[46.3,35.6],[46.2,33.6],[46.3,31.3],[46.0,28.6],[45.8,25.0],[45.95,23.7],[46.1,21.3],[46.1,19.0],[46.3,17.6],[46.4,16.6],[45.7,15.0],[45.0,13.9],[46.8,13.6],[48.4,13.7],[50.2,12.9],[51.6,14.2],[53.2,14.8],[54.8,14.7],[56.4,14.6],[57.6,16.0]],
+ [[46.3,35.6],[48.4,34.3],[49.6,32.0],[50.9,30.7],[52.7,30.3]],[[46.3,35.6],[47.6,34.9],[48.6,35.0],[49.4,36.6],[51.8,38.4],[54.3,40.2],[56.7,38.4]],
+ [[46.3,35.6],[44.0,34.6],[40.6,34.2],[38.5,36.7]],[[49.4,36.6],[48.2,39.6],[47.5,42.2],[48.8,42.6],[50.2,42.0]],
+ [[21.9,33.3],[20.7,34.9],[19.9,36.6],[19.6,38.0],[20.9,39.8]],
+ [[21.5,12.4],[20.2,12.05],[18.9,11.75],[17.4,11.9],[16.4,11.5]],[[21.6,12.6],[22.4,13.9],[23.3,15.6],[21.9,17.7],[19.45,18.9]]];
+const BRANCH=[
+ [[44.9,13.2],[46.4,10.5],[48.4,9.5],[50.6,9.0],[50.3,8.3]],[[44.0,13.9],[41.4,14.6],[39.6,13.7],[38.3,13.0]],[[52.6,14.0],[54.2,13.0],[55.8,12.0],[58.0,12.4],[59.8,12.6]],
+ [[16.0,10.8],[14.6,10.9],[13.1,10.7],[12.0,10.7],[11.3,10.65]],[[19.9,36.6],[17.6,36.2]],[[46.2,33.6],[44.4,32.6],[42.6,31.6]]];
+const CABLE=[[[16.5,10.6],[17.5,9.7]],[[14.6,36.4],[13.9,35.5]]];
+const FERRY=[
+ [[41.3,38.5],[40.0,40.3],[36.0,41.9],[31.0,42.0],[28.2,41.7],[27.3,40.4],[27.65,39.65]],[[27.65,39.65],[27.0,38.6],[26.0,35.2],[24.8,33.2],[23.1,32.7]],
+ [[22.2,12.3],[25.5,11.5],[30.2,10.9],[34.5,12.4],[38.0,13.0]],
+ [[23.3,32.4],[26.4,27.6],[29.1,23.3]],[[29.3,21.7],[25.6,17.4],[22.9,13.2]],[[30.8,22.3],[35.6,19.6],[41.3,17.2]],[[30.6,23.1],[35.0,26.0],[39.3,27.8]],
+ [[53.7,28.5],[56.4,25.4],[59.0,22.9]],[[59.6,21.6],[58.8,18.6],[57.9,16.3]],
+ [[16.4,45.2],[14.4,48.6],[12.2,52.4]]];
+const FERRYP=[[[41.0,38.9],[40.2,40.6],[39.8,41.7]],[[57.0,38.6],[58.4,39.4],[59.5,39.9]],[[7.8,37.0],[6.2,38.0],[4.8,39.0]],
+ [[12.0,4.3],[9.4,2.6],[5.2,3.2],[3.8,5.4],[4.6,6.4],[7.6,6.2]],[[4.0,6.4],[3.8,8.2],[5.4,10.0],[7.6,10.2],[9.8,9.9]]];
+const FLY=[[0,2],[0,3],[0,4],[0,5],[4,2],[4,3],[2,3],[1,4],[1,3]];
+const HOP=[[5,8],[8,3],[8,2],[6,9],[0,10],[7,2]];
+
+/* ================================================================================================================
+   Drawing the land: the outlines are painted into small pictures (land, mountains, what covers it), blurred and
+   mixed with noise into heights; the heights are shaded as if lit from the north-west.
+   ================================================================================================================ */
+function layer(mode){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle='#000';x.fillRect(0,0,W,H);x.lineJoin=x.lineCap='round';x.globalCompositeOperation=mode||'lighten';return x;}
+function trace(x,p,closed){x.beginPath();x.moveTo(p[0][0]*S,p[0][1]*S);for(let i=1;i<p.length;i++)x.lineTo(p[i][0]*S,p[i][1]*S);if(closed)x.closePath();}
+function ink(x,ch,v){const a=[0,0,0];a[ch]=Math.round(clamp(v,0,255));x.fillStyle=x.strokeStyle='rgb('+a+')';}
+function fillP(x,ch,v,p,grow){ink(x,ch,v);trace(x,p,true);x.fill();if(grow){x.lineWidth=grow*2*S;x.stroke();}}
+function strokeP(x,ch,v,p,wkm){ink(x,ch,v);trace(x,p,false);x.lineWidth=wkm*S;x.stroke();}
+function grab(x){const d=x.getImageData(0,0,W,H).data,n=W*H,o=[new Float32Array(n),new Float32Array(n),new Float32Array(n)];
+  for(let i=0,j=0;i<n;i++,j+=4){o[0][i]=d[j];o[1][i]=d[j+1];o[2][i]=d[j+2];}x.canvas.width=1;return o;}
+/* a soft blur (three box passes); the wide ones are done on a picture a quarter the size (shrink, lo) */
+let TMP=null,TMPL=null;const LW=W>>2,LH=H>>2;
+function blur(a,r,w,h){w=w||W;h=h||H;const t=w===W?(TMP||(TMP=new Float32Array(W*H))):(TMPL||(TMPL=new Float32Array(w*h))),inv=1/(2*r+1),col=new Float64Array(w);
+  for(let p=0;p<3;p++){
+    for(let y=0;y<h;y++){const o=y*w,e=o+w-1,m2=w-r-1;let acc=(r+1)*a[o],x=1;for(;x<=r;x++)acc+=a[o+Math.min(x,w-1)];
+      for(x=0;x<=r&&x<w;x++){t[o+x]=acc*inv;acc+=a[Math.min(o+x+r+1,e)]-a[o];}
+      for(;x<m2;x++){t[o+x]=acc*inv;acc+=a[o+x+r+1]-a[o+x-r];}
+      for(;x<w;x++){t[o+x]=acc*inv;acc+=a[e]-a[o+x-r];}}
+    for(let x=0;x<w;x++)col[x]=(r+1)*t[x];
+    for(let y=1;y<=r;y++){const o=Math.min(y,h-1)*w;for(let x=0;x<w;x++)col[x]+=t[o+x];}
+    for(let y=0;y<h;y++){const o=y*w,oa=Math.min(y+r+1,h-1)*w,os=Math.max(y-r,0)*w;for(let x=0;x<w;x++){a[o+x]=col[x]*inv;col[x]+=t[oa+x]-t[os+x];}}}
+  return a;}
+function shrink(a){const o=new Float32Array(LW*LH);for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){const b=y*4*W+x*4;let q=0;for(let j=0;j<4;j++){const c=b+j*W;q+=a[c]+a[c+1]+a[c+2]+a[c+3];}o[y*LW+x]=q/16;}return o;}
+function lo(a,x,y){let fx=x/4-0.375,fy=y/4-0.375;if(fx<0)fx=0;else if(fx>LW-1.001)fx=LW-1.001;if(fy<0)fy=0;else if(fy>LH-1.001)fy=LH-1.001;
+  const ix=fx|0,iy=fy|0,u=fx-ix,v=fy-iy,i=iy*LW+ix;return (a[i]*(1-u)+a[i+1]*u)*(1-v)+(a[i+LW]*(1-u)+a[i+LW+1]*u)*v;}
+const wide=(a,r)=>blur(shrink(a),r,LW,LH);
+const tick=()=>new Promise(r=>setTimeout(r,0));
+let HGT=null,LAND=null;const AREA={};
+
+async function relief(){
+  const OUT=ISLES.map(I=>spline(I.cp,true,10));
+  /* 1. paint */
+  const cM=layer(),cA=layer(),cB=layer(),cC=layer('source-over'),cD=layer(),cE=layer(),cF=layer();
+  cC.fillStyle='rgb('+C.grass+')';cC.fillRect(0,0,W,H);
+  ISLES.forEach((I,i)=>{const o=OUT[i];
+    fillP(cM,0,255,o);
+    fillP(cA,0,I.rough*255,o,1.2);fillP(cA,1,I.hill,o,0.6);
+    fillP(cF,0,I.beach*255,o,1.2);
+    if(I.warm)fillP(cB,2,255,o,2.6);
+    if(I.arid)fillP(cD,2,255,o,0.8);
+    cC.fillStyle=cC.strokeStyle='rgb('+I.base+')';trace(cC,o,true);cC.fill();cC.lineWidth=1.6*S;cC.stroke();});
+  for(const a of ATOLL.arcs){const p=arcPts(ATOLL.c,ATOLL.r,a[0],a[1]);strokeP(cM,0,255,p,0.42);strokeP(cA,0,40,p,2);strokeP(cA,1,3,p,1);strokeP(cF,0,255,p,2);
+    cC.strokeStyle='rgb('+C.sandy+')';trace(cC,p,false);cC.lineWidth=1.4*S;cC.stroke();}
+  {ink(cB,2,255);cB.beginPath();cB.arc(ATOLL.c[0]*S,ATOLL.c[1]*S,(ATOLL.r+1.4)*S,0,7);cB.fill();
+   ink(cM,0,255);cM.beginPath();cM.arc(61.75*S,39.25*S,0.34*S,0,7);cM.fill();cC.fillStyle='rgb('+C.tropic+')';cC.beginPath();cC.arc(61.75*S,39.25*S,0.3*S,0,7);cC.fill();}
+  for(const R of RIDGES){if(!R.h)continue;const p=spline(R.p,false,8);strokeP(cB,0,R.h*0.42/8,p,R.w*2);strokeP(cB,0,R.h/8,p,R.w*0.8);}
+  for(const F of FLOORS){const p=spline(F.p,true,8);fillP(cB,0,F.h/8,p);if(!F.rough)fillP(cA,2,200,p);}
+  for(const [col,p,farm] of PATCH){const q=spline(p,true,8);cC.fillStyle='rgb('+col+')';trace(cC,q,true);cC.fill();if(farm)fillP(cB,1,255,q);}
+  for(const p of LAKES){const q=spline(p,true,12);fillP(cD,0,255,q);fillP(cA,2,255,q,0.25);}
+  for(const p of RIVERS)strokeP(cD,1,255,spline(p,false,8),0.4);
+  for(const [v,p] of URBAN){const q=spline(p,true,8);fillP(cE,0,v*255,q);fillP(cA,2,170,q,0.3);}
+  for(const p of DOWNTOWN)fillP(cE,1,255,spline(p,true,10));
+  for(const p of DOCKS)fillP(cE,2,255,spline(p,true,10));
+  for(const t of TOWNS){ink(cE,0,215);cE.beginPath();cE.arc(t[1]*S,t[2]*S,0.3*S,0,7);cE.fill();}
+  for(const t of VILLS){ink(cE,0,190);cE.beginPath();cE.arc(t[1]*S,t[2]*S,0.17*S,0,7);cE.fill();}
+  for(const a of AIRPORTS){ink(cA,2,230);cA.beginPath();cA.arc(a[1]*S,a[2]*S,(a[3]?1.0:0.5)*S,0,7);cA.fill();ink(cE,2,a[3]?150:90);cE.beginPath();cE.ellipse(a[1]*S,a[2]*S,(a[3]?0.85:0.4)*S,(a[3]?0.3:0.16)*S,a[0].length%3*0.5,0,7);cE.fill();}
+  await tick();
+  /* 2. read back, soften */
+  const m0=grab(cM)[0],near=wide(m0,5),soft=blur(m0,4);
+  const gA=grab(cA),rough=wide(gA[0],3),hillA=wide(gA[1],3),flat=blur(gA[2],5);
+  const gB=grab(cB),ridge=blur(gB[0],13),farm=blur(gB[1],4),warm=wide(gB[2],6);
+  const [alR,alG,alB]=grab(cC);blur(alR,4);blur(alG,4);blur(alB,4);
+  const gD=grab(cD),lake=blur(gD[0],2),valley=blur(gD[1],6),arid=wide(gD[2],3);
+  const [urb,down,dock]=grab(cE);blur(urb,3);blur(down,3);blur(dock,3);
+  const beach=wide(grab(cF)[0],3);
+  await tick();
+  /* 3. the coast: the outline wanders (more on rocky coasts) and its edge is broken up by noise */
+  const land=new Uint8Array(W*H),N=W*H,wx=new Float32Array(LW*LH),wy=new Float32Array(LW*LH);
+  for(let y=0,i=0;y<LH;y++)for(let x=0;x<LW;x++,i++){if(near[i]<1||near[i]>254)continue;const kx=(x*4+2)/S,ky=(y*4+2)/S,a=(0.22+0.78*rough[i]/255)*S*1.32;
+    wx[i]=(fbm(kx*0.4,ky*0.4,13,3)-0.5)*a;wy[i]=(fbm(kx*0.4+31,ky*0.4+17,14,3)-0.5)*a;}
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const nr=near[(y>>2)*LW+(x>>2)];if(nr<1)continue;if(nr>254){land[i]=1;continue;}
+    const kx=x/S,ky=y/S,r=lo(rough,x,y)/255;
+    const qx=clamp(Math.round(x+lo(wx,x,y)),0,W-1),qy=clamp(Math.round(y+lo(wy,x,y)),0,H-1),s=soft[qy*W+qx]/255;
+    if(s<0.02)continue;if(s>0.98){land[i]=1;continue;}
+    const n=fbm(kx*1.15,ky*1.15,11,5)-0.5;land[i]=s+n*(0.2+1.9*r)>0.5&&s>0.1?1:0;}
+  const lf=new Float32Array(N);for(let i=0;i<N;i++)lf[i]=land[i]*255;
+  const b2=wide(lf,8),b3=blur(b2.slice(),21,LW,LH),b1=blur(lf,6);
+  await tick();
+  /* 4. heights in metres */
+  const hgt=new Float32Array(N);
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){if(!land[i])continue;const kx=x/S,ky=y/S;
+    const inl=sst(0.5,0.98,lo(b2,x,y)/255),c1=sst(0.45,0.85,b1[i]/255),fl=flat[i]/255,v=clamp(valley[i]/255*1.3,0,1);
+    const n1=fbm(kx*0.55,ky*0.55,21,5),hills=lo(hillA,x,y)*inl*Math.pow(n1,1.5)*2.4*(1-fl)*(1-0.6*v);
+    let m=0;const R=ridge[i]*8;if(R>6){const rn=ridged(kx*0.42,ky*0.42,33,5);m=R*(0.52+0.8*rn*(1-0.85*fl))*c1*(1-0.5*v);}
+    hgt[i]=2+16*inl+hills+m;}
+  for(const V of VOLC){const x0=Math.max(0,Math.floor((V.c[0]-V.R)*S)),x1=Math.min(W-1,Math.ceil((V.c[0]+V.R)*S)),y0=Math.max(0,Math.floor((V.c[1]-V.R)*S)),y1=Math.min(H-1,Math.ceil((V.c[1]+V.R)*S));
+    const rim=V.H*Math.pow(1-V.rc/V.R,1.7);
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*W+x;if(!land[i])continue;const kx=x/S,ky=y/S,d=Math.hypot(kx-V.c[0],ky-V.c[1]),t=d/V.R;if(t>=1)continue;
+      let cone=V.H*Math.pow(1-t,1.7);cone*=1+0.22*(ridged(kx*0.9,ky*0.9,55,3)-0.42)*sst(0.12,0.5,t);
+      if(d<V.rc*1.2)cone=lerp(rim-V.deep,Math.min(cone,rim+40),sst(V.rc*0.72,V.rc*1.15,d));
+      hgt[i]+=cone*sst(0.45,0.85,b1[i]/255);}}
+  await tick();
+  /* 5. colour and shade */
+  const img=new ImageData(W,H),px=img.data,Lx=-0.55,Ly=-0.62,Lz=0.56,EX=1.9/(2*1000/S);
+  const FIELD=[[186,208,124],[206,214,138],[166,198,110],[218,208,140],[176,204,132],[150,188,104]];
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const kx=x/S,ky=y/S,o=i*4;let r,g,b;
+    const isLake=land[i]&&lake[i]>120;
+    if(!land[i]||isLake){
+      if(isLake){r=96;g=160;b=206;}
+      else{const s2=lo(b2,x,y)/255,s3=lo(b3,x,y)/255,w=lo(warm,x,y)/255,t3=sst(0.01,0.34,s3),t2=sst(0.03,0.46,s2);
+        r=lerp(48,80,t3);g=lerp(112,148,t3);b=lerp(168,196,t3);
+        r=lerp(r,lerp(134,112,w),t2);g=lerp(g,lerp(196,218,w),t2);b=lerp(b,lerp(220,208,w),t2);
+        const sn=fbm(kx*0.3,ky*0.3,81,3)-0.5;r+=sn*10;g+=sn*10;b+=sn*8;}
+      const e=(x>0&&land[i-1]&&!(lake[i-1]>120))||(x<W-1&&land[i+1]&&!(lake[i+1]>120))||(y>0&&land[i-W]&&!(lake[i-W]>120))||(y<H-1&&land[i+W]&&!(lake[i+W]>120));
+      if(e){r=lerp(r,36,0.5);g=lerp(g,82,0.5);b=lerp(b,122,0.5);}
+      px[o]=r;px[o+1]=g;px[o+2]=b;px[o+3]=255;continue;}
+    /* what covers the land, looked up a little to one side so patches have ragged edges */
+    const wx=clamp(Math.round(x+18*(vn(kx*1.9,ky*1.9,61)-0.5)),0,W-1),wy=clamp(Math.round(y+18*(vn(kx*1.9+9,ky*1.9+4,62)-0.5)),0,H-1),j=wy*W+wx;
+    r=alR[j];g=alG[j];b=alB[j];
+    const tn=fbm(kx*5,ky*5,71,3),h=hgt[i],ar=lo(arid,x,y)/255,fm=farm[j]/255;
+    if(fm>0.5&&h<260){const ux=kx+0.3*(vn(kx*0.8,ky*0.8,91)-0.5),uy=ky+0.3*(vn(kx*0.8+7,ky*0.8+3,92)-0.5),u=(ux*0.88+uy*0.47)/0.27,vv=(-ux*0.47+uy*0.88)/0.2,
+        iu=Math.floor(u),iv=Math.floor(vv),f=FIELD[Math.floor(h2(iu,iv,5)*FIELD.length)],k=0.55*sst(0.5,0.8,fm);r=lerp(r,f[0],k);g=lerp(g,f[1],k);b=lerp(b,f[2],k);
+        if(Math.min(u-iu,vv-iv)<0.13){r*=0.9;g*=0.92;b*=0.88;}}
+    const tex=0.9+0.2*tn;r*=tex;g*=tex;b*=tex;
+    /* slopes */
+    const hl=x>0?hgt[i-1]:h,hr=x<W-1?hgt[i+1]:h,hu=y>0?hgt[i-W]:h,hd=y<H-1?hgt[i+W]:h;
+    const hL=land[i-1]?hl:0,hR=land[i+1]?hr:0,hU=land[i-W]?hu:0,hD=land[i+W]?hd:0;
+    const sx=(hR-hL)*EX,sy=(hD-hU)*EX,slope=Math.hypot(sx,sy)/1.9;
+    /* high ground: rock, then snow */
+    if(ar>0.5){const t=sst(650,1250,h)*0.75;r=lerp(r,124,t);g=lerp(g,104,t);b=lerp(b,98,t);const q=sst(0.5,1.1,slope)*0.5;r=lerp(r,150,q);g=lerp(g,108,q);b=lerp(b,88,q);}
+    else{const t=sst(640,1000,h);r=lerp(r,150,t*0.85);g=lerp(g,146,t*0.85);b=lerp(b,138,t*0.85);const q=sst(0.45,1.0,slope)*0.6;r=lerp(r,140,q);g=lerp(g,136,q);b=lerp(b,130,q);
+      const sn=sst(1090,1290,h+190*(tn-0.5));r=lerp(r,246,sn);g=lerp(g,249,sn);b=lerp(b,252,sn);}
+    /* beaches */
+    const bt=sst(0.62,0.5,b1[i]/255)*lo(beach,x,y)/255*(h<60?1:0);r=lerp(r,240,bt);g=lerp(g,228,bt);b=lerp(b,186,bt);
+    /* towns and cities */
+    const ub=urb[i]/255;if(ub>0.1){const k=clamp(ub*1.25,0,0.94),dn=down[i]/255,dk=dock[i]/255;
+      const ux=kx+0.22*(vn(kx*1.3,ky*1.3,95)-0.5),uy=ky+0.22*(vn(kx*1.3+5,ky*1.3+2,96)-0.5),u=(ux*0.94+uy*0.34)/0.19,vv=(-ux*0.34+uy*0.94)/0.15,iu=Math.floor(u),iv=Math.floor(vv),hh=h2(iu,iv,7);
+      let cr=214+hh*18,cg=205+hh*16,cb=194+hh*14;
+      if(hh>0.9&&dn<0.3){cr=150;cg=186;cb=120;}
+      cr=lerp(cr,186,dn*0.8);cg=lerp(cg,160,dn*0.8);cb=lerp(cb,150,dn*0.8);cr=lerp(cr,176,dk*0.85);cg=lerp(cg,172,dk*0.85);cb=lerp(cb,188,dk*0.85);
+      if(Math.min(u-iu,vv-iv)<0.2){cr=246;cg=242;cb=234;}
+      const kk=ub<0.7?k*(h2(x>>1,y>>1,9)<ub*1.25?1:0.35):k;r=lerp(r,cr,kk);g=lerp(g,cg,kk);b=lerp(b,cb,kk);}
+    /* light from the north-west */
+    const nl=1/Math.hypot(sx,sy,1),sh=clamp((-sx*Lx-sy*Ly+Lz)*nl/Lz,0.42,1.38);r*=sh;g*=sh;b*=sh;
+    px[o]=clamp(r,0,255);px[o+1]=clamp(g,0,255);px[o+2]=clamp(b,0,255);px[o+3]=255;}
+  /* how much land each big island has */
+  for(const I of ISLES){if(!I.name)continue;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,n=0;for(const p of I.cp){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
+    for(let y=Math.floor((y0-0.6)*S);y<(y1+0.6)*S;y++)for(let x=Math.floor((x0-0.6)*S);x<(x1+0.6)*S;x++)n+=land[y*W+x];AREA[I.id]={km2:n/(S*S),w:x1-x0,h:y1-y0};}
+  HGT=hgt;LAND=land;
+  const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').putImageData(img,0,0);return c;}
+
+/* ================================================================================================================
+   What's drawn on top: roads, railways, ferries, flights, places and names (one tile of it, repeated as needed)
+   ================================================================================================================ */
+const f3=v=>(+v).toFixed(3);
+const pth=(p,closed)=>'M'+p.map(q=>f3(q[0])+' '+f3(q[1])).join('L')+(closed?'Z':'');
+const line=(cls,p,den)=>'<path class="'+cls+'" d="'+pth(spline(p,false,den||5))+'"/>';
+const esc=s=>s.replace(/&/g,'&amp;');
+function sym(x,y,inner,cls){return '<g transform="translate('+f3(x)+' '+f3(y)+')"'+(cls?' class="'+cls+'"':'')+'><g class="k">'+inner+'</g></g>';}
+function txt(cls,s,dx,dy,an){return '<text class="'+cls+'" x="'+(dx||0)+'" y="'+(dy||0)+'" text-anchor="'+(an||'start')+'">'+esc(s)+'</text>';}
+const PLANE='M0-5.2 1.1-1.6 5.2 1 5.2 2.2 1.1 1.2.8 3.6 2.2 4.6 2.2 5.4 0 4.9-2.2 5.4-2.2 4.6-.8 3.6-1.1 1.2-5.2 2.2-5.2 1-1.1-1.6Z';
+function torus(a,b){let dx=b[0]-a[0],dy=b[1]-a[1];if(dx>KW/2)dx-=KW;if(dx<-KW/2)dx+=KW;if(dy>KH/2)dy-=KH;if(dy<-KH/2)dy+=KH;return [a[0]+dx,a[1]+dy];}
+function arc(a,b,k){const e=torus(a,b),mx=(a[0]+e[0])/2,my=(a[1]+e[1])/2,dx=e[0]-a[0],dy=e[1]-a[1];return 'M'+f3(a[0])+' '+f3(a[1])+'Q'+f3(mx-dy*k)+' '+f3(my+dx*k)+' '+f3(e[0])+' '+f3(e[1]);}
+function overlay(){let s='';
+  /* rivers */
+  s+='<g>'+RIVERS.map(p=>line('rv',p)).join('')+'</g>';
+  /* the edge of the world, and a grid */
+  let gr='';for(let x=8;x<KW;x+=8)gr+='M'+x+' 0V'+KH;for(let y=8;y<KH;y+=8)gr+='M0 '+y+'H'+KW;
+  s+='<g class="L-grid"><path class="grid" d="'+gr+'"/></g><path class="seam" d="M0 0H'+KW+'M0 0V'+KH+'"/>';
+  /* ferries */
+  s+='<g class="L-ferry">'+FERRY.map(p=>line('fy',p,3)).join('')+FERRYP.map(p=>line('fyp',p,3)).join('')+'</g>';
+  /* roads: all the edges first, then the fills, so junctions join up */
+  s+='<g class="L-roads">'+TUNNELS.map(p=>line('tunc',p)).join('')+MAIN.map(p=>line('ac',p)).join('')+MWAY.map(p=>line('mc',p)).join('')
+    +MAIN.map(p=>line('af',p)).join('')+MWAY.map(p=>line('mf',p)).join('')+'</g>';
+  /* railways */
+  s+='<g class="L-rail">'+BRANCH.map(p=>line('rb',p)+line('rbt',p)).join('')+RAIL.map(p=>line('rl',p)+line('rlw',p)).join('')+CABLE.map(p=>line('cab',p)).join('')+'</g>';
+  /* flights */
+  s+='<g class="L-air">'+FLY.map(([a,b])=>'<path class="fl" d="'+arc(AIRPORTS[a].slice(1,3),AIRPORTS[b].slice(1,3),0.08)+'"/>').join('')
+    +HOP.map(([a,b])=>'<path class="flh" d="'+arc(AIRPORTS[a].slice(1,3),AIRPORTS[b].slice(1,3),-0.06)+'"/>').join('')+'</g>';
+  /* today's Pocket Island for scale */
+  s+='<g class="L-ghost"><path class="ghost" d="M37.5 27.6h16v11.84h-16Z"/>'+sym(45.5,27.6,txt('t-ghost','Today\'s Pocket Island: 16 × 12 km',0,-7,'middle'))+'</g>';
+  /* places */
+  let n='';
+  for(const a of AIRPORTS)n+=sym(a[1],a[2],'<circle r="'+(a[3]?7.5:5.5)+'" fill="'+(a[3]?'#1d4e89':'#4d7fb8')+'" stroke="#fff" stroke-width="1.2"/><path d="'+PLANE+'" fill="#fff" stroke="none" transform="scale('+(a[3]?1:0.74)+')"/>'
+    +'<g class="lod1">'+txt('t-air',a[0]+(a[3]?' Airport':''),10,4)+'</g>');
+  for(const v of VILLS)n+=sym(v[1],v[2],'<circle r="2.3" fill="#fff" stroke="#1c2329" stroke-width="1.2"/><g class="lod2">'+txt('t-vill',v[0],v[3]==null?6:v[3],v[4]==null?4:v[4],v[5])+'</g>');
+  for(const t of TOWNS)n+=sym(t[1],t[2],'<circle r="3.4" fill="#fff" stroke="#1c2329" stroke-width="1.5"/><g class="lod1">'+txt('t-town',t[0],t[3]==null?7:t[3],t[4]==null?4:t[4],t[5])+'</g>');
+  for(const m of MARKS)n+=sym(m[1],m[2],'<g class="lod2"><path d="M0-3.6 3.6 0 0 3.6-3.6 0Z" fill="#a9481f" stroke="#fff" stroke-width="1"/>'+txt('t-mark',m[0],m[3]==null?7:m[3],m[4]==null?4:m[4],m[5])+'</g>');
+  for(const p of PEAKS)n+=sym(p[2],p[3],'<g class="lod1"><path d="M0-4.6 4.4 3-4.4 3Z" fill="#4a3526" stroke="#fff" stroke-width="1"/>'+txt('t-peak',p[0]+' '+p[1],7,3)+'</g>');
+  for(const c of CITIES)n+=sym(c[1],c[2],'<rect x="-4.5" y="-4.5" width="9" height="9" fill="#1c2329" stroke="#fff" stroke-width="1.6"/>'+txt('t-city',c[0],c[3],c[4],c[5]));
+  for(const a of ARCH)n+=sym(a[1],a[2],txt('t-arch',a[0],0,0,'middle'));
+  for(const I of ISLES)if(I.name)n+=sym(I.lab[0],I.lab[1],txt('t-isle',I.name,0,0,'middle'));
+  for(const q of SEAS)n+=sym(q[1],q[2],'<g transform="rotate('+q[3]+')"'+(q[4]?' class="lod1"':'')+'>'+txt(q[4]?'t-sea2':'t-sea',q[0],0,0,'middle')+'</g>');
+  s+='<g class="L-names">'+n+'</g>';
+  return s;}
+
+/* ================================================================================================================
+   The view: drag to move, scroll to zoom; the world repeats, so you can go on past its edge
+   ================================================================================================================ */
+const stage=document.getElementById('stage'),view=document.getElementById('view'),ov=document.getElementById('ov'),ctx=view.getContext('2d');
+const V={x:KW/2,y:KH/2,p:14};let TILE=null,raf=0,OVER='';
+const fitP=()=>Math.min(stage.clientWidth/(KW*1.06),stage.clientHeight/(KH*1.06));
+function draw(){raf=0;const w=stage.clientWidth,h=stage.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
+  if(view.width!==Math.round(w*dpr)||view.height!==Math.round(h*dpr)){view.width=Math.round(w*dpr);view.height=Math.round(h*dpr);}
+  V.p=clamp(V.p,fitP()*0.8,170);const x0=V.x-w/2/V.p,y0=V.y-h/2/V.p,x1=x0+w/V.p,y1=y0+h/V.p;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#3474aa';ctx.fillRect(0,0,w,h);ctx.imageSmoothingQuality='high';
+  const i0=Math.floor(x0/KW),i1=Math.floor(x1/KW),j0=Math.floor(y0/KH),j1=Math.floor(y1/KH);let uses='';
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(TILE)ctx.drawImage(TILE,(i*KW-x0)*V.p,(j*KH-y0)*V.p,KW*V.p+0.5,KH*V.p+0.5);
+  /* the drawing on top: a copy for every repeat in view, and a little beyond (ferries and flights cross the edge) */
+  for(let j=Math.floor((y0-9)/KH);j<=Math.floor((y1+9)/KH);j++)for(let i=Math.floor((x0-9)/KW);i<=Math.floor((x1+9)/KW);i++)uses+=i+','+j+';';
+  if(ov.dataset.u!==uses){ov.dataset.u=uses;ov.innerHTML=uses.split(';').filter(Boolean).map(q=>{const [i,j]=q.split(',');return '<g transform="translate('+i*KW+' '+j*KH+')">'+OVER+'</g>';}).join('');}
+  /* a light veil over the repeats, so the one real world stands out */
+  ctx.fillStyle='rgba(16,34,54,0.26)';const ax=(0-x0)*V.p,ay=(0-y0)*V.p,bx=(KW-x0)*V.p,by=(KH-y0)*V.p;
+  if(ax>0)ctx.fillRect(0,0,ax,h);if(bx<w)ctx.fillRect(bx,0,w-bx,h);if(ay>0)ctx.fillRect(Math.max(0,ax),0,Math.min(w,bx)-Math.max(0,ax),ay);if(by<h)ctx.fillRect(Math.max(0,ax),by,Math.min(w,bx)-Math.max(0,ax),h-by);
+  ov.setAttribute('viewBox',f3(x0)+' '+f3(y0)+' '+f3(w/V.p)+' '+f3(h/V.p));
+  ov.style.setProperty('--u',(1/V.p).toFixed(5));ov.style.setProperty('--g',clamp(Math.pow(V.p/14,0.3),0.85,1.9).toFixed(3));
+  ov.classList.toggle('z1',V.p>=20);ov.classList.toggle('z2',V.p>=38);
+  /* the scale bar: a round number of km about 110 pixels long */
+  let km=1;for(const k of [0.5,1,2,5,10,20])if(k*V.p<=130)km=k;
+  document.querySelector('#scale i').style.width=Math.round(km*V.p)+'px';document.querySelector('#scale span').textContent=km+' km';}
+const redraw=()=>{if(!raf)raf=requestAnimationFrame(draw);};
+function go(v){if(v==='world'){V.x=KW/2;V.y=KH/2;V.p=fitP();}else{const a=v.split(',').map(Number);V.x=a[0];V.y=a[1];V.p=a.length>3?a[3]:Math.min(stage.clientWidth,stage.clientHeight*1.5)/(a[2]*2.6);}redraw();}
+function zoomAt(cx,cy,k){const r=stage.getBoundingClientRect(),mx=cx-r.left-r.width/2,my=cy-r.top-r.height/2,wx=V.x+mx/V.p,wy=V.y+my/V.p;
+  V.p=clamp(V.p*k,fitP()*0.8,170);V.x=wx-mx/V.p;V.y=wy-my/V.p;redraw();}
+const PT=new Map();let pinch=0;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('#zoom,#legend'))return;stage.setPointerCapture(e.pointerId);PT.set(e.pointerId,[e.clientX,e.clientY]);stage.classList.add('drag');
+  if(PT.size===2){const a=[...PT.values()];pinch=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);}});
+stage.addEventListener('pointermove',e=>{const q=PT.get(e.pointerId);
+  if(q){if(PT.size===1){V.x-=(e.clientX-q[0])/V.p;V.y-=(e.clientY-q[1])/V.p;redraw();}
+    PT.set(e.pointerId,[e.clientX,e.clientY]);
+    if(PT.size===2){const a=[...PT.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);if(pinch>0)zoomAt((a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2,d/pinch);pinch=d;}}
+  const r=stage.getBoundingClientRect(),wx=((V.x+(e.clientX-r.left-r.width/2)/V.p)%KW+KW)%KW,wy=((V.y+(e.clientY-r.top-r.height/2)/V.p)%KH+KH)%KH;
+  let t=wx.toFixed(1)+' km east, '+wy.toFixed(1)+' km south';
+  if(HGT){const i=clamp(Math.floor(wy*S),0,H-1)*W+clamp(Math.floor(wx*S),0,W-1);t+=LAND[i]?' · about '+Math.round(HGT[i]/10)*10+' m up':' · sea';}
+  document.getElementById('pos').textContent=t;});
+const up=e=>{PT.delete(e.pointerId);if(!PT.size)stage.classList.remove('drag');pinch=0;};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0016));},{passive:false});
+stage.addEventListener('dblclick',e=>{if(!e.target.closest('#zoom,#legend'))zoomAt(e.clientX,e.clientY,1.8);});
+document.getElementById('zin').onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1.5);};
+document.getElementById('zout').onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1/1.5);};
+document.getElementById('jumps').onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(v)go(v);};
+document.getElementById('layers').onchange=e=>{const l=e.target.dataset.l;if(l)ov.classList.toggle('no-'+l,!e.target.checked);};
+window.addEventListener('resize',redraw);
+
+(async()=>{
+  OVER=overlay();
+  go('world');
+  /* a view and layers can be given after # (for pictures): #x,y,km across or #x,y,km,pixels per km ; then +air +grid +ghost -names ... */
+  const hs=decodeURIComponent(location.hash.slice(1));
+  if(hs){const parts=hs.split(/(?=[+-][a-z])/);if(/^[\d.]/.test(parts[0]))go(parts[0]);
+    for(const q of parts)if(/^[+-][a-z]/.test(q)){const on=q[0]==='+',l=q.slice(1);ov.classList.toggle('no-'+l,!on);const b=document.querySelector('[data-l="'+l+'"]');if(b)b.checked=on;}}
+  await tick();await tick();
+  TILE=await relief();
+  document.getElementById('busy').remove();redraw();
+  const big=['sil','gre','poc','amb'];let tot=0;
+  for(const id of big){const a=AREA[id];tot+=a.km2;document.querySelectorAll('[data-area="'+id+'"]').forEach(e=>e.textContent='about '+Math.round(a.w)+' × '+Math.round(a.h)+' km, '+Math.round(a.km2/5)*5+' km² of land');}
+  document.getElementById('n-land').textContent=Math.round(tot/10)*10+' km²';
+  document.getElementById('n-towns').textContent=TOWNS.length+VILLS.length;
+  window.worldMap={V,go,HGT,LAND,S,W,H,ready:true,places:{CITIES,TOWNS,VILLS,AIRPORTS,MARKS},lines:{MWAY,MAIN,RAIL,BRANCH,TUNNELS},spline};
+})();
+})();
+</script>
+</body>
+</html>

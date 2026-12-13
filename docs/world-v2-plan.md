@@ -134,6 +134,28 @@ islands as land (done, 2026-12-10: seen from afar too); 3. the bridges, drivable
 estates (first pass done, 2026-12-10, `js/v2coral.js`: the gate, Coral Drive round the island, 75 estates in three sizes and four styles; residents walking the verges and their gardens; your house to walk into, where you sleep and save); 6. Azure Isle's resorts and helipad (first pass done, 2026-12-10, `js/v2azure.js`: a crossroads at the bridge's end, three resorts (main building, pool, pool bar, villas, a restaurant you can eat at, their own beach) and a helipad with a helicopter to fly; then walk-in villas and lobbies, and guests who move about; a golf-cart shuttle between the resorts you can ride, `js/v2cart.js`); 7. Wildwood Island's park (several steps; the arrival done, 2026-12-11, `js/v2wild.js`: the bridge's road to a car park, the Wildwood Lodge with tickets, a café and a gift shop, a plaza, the main gates in a stockade with turnstiles you pass with a day ticket, visitors coming and going; then the park's inside (2026-12-11): a stockade round it, four paddocks (the savanna, elephants, lions, rhinos) with water holes and animals that graze, walk, drink and run, a path through the middle with a lookout at each; then the safari ride (2026-12-11, `js/v2safari.js`): open-top trucks on a dirt track from Safari Station through every paddock, gates that slide open for them, viewing stops; next more paths and viewpoints, an aviary, keepers and feeding times); 8. the jungle and the hiking
 trail.
 
+## The new world (draft map, 2026-12-13)
+
+The owner decided on 2026-12-13 to build four fresh, large, irregular islands and then throw the old block-grid
+world away (Pocket Island and Amber Island; nothing on them needs saving as a place). The Sunset Islands stay as
+built, and more small island groups go in the seas between. The world still wraps at its edges.
+
+**The map is `docs/world-map.html`** (open http://localhost:8000/docs/world-map.html while `npm run dev` runs, or
+the file itself). It is draft 1 and is being refined with the owner before any building starts. All of it is data
+at the top of the page's script (island outlines, ridges, lakes, rivers, land cover, cities, towns, roads, railways,
+ferries, flights), in km on a 64 x 48 km world, so a change is an edit to those lists and a reload.
+
+- **Silverhorn Island** (mountains and fjords): cities Highvale and Northaven.
+- **Greenholm** (green, rainy; the town kit's home): cities Kingsford and Linden.
+- **Pocket Island** (the metropolis round a natural harbour): cities Pocket City and Brightwater.
+- **Amber Island** (dry, volcanic): cities Port Amber and Solana.
+- Small groups: the Sunset Islands (as built), Anchor Isles, The Skerries, Saffron Isles, Ember Isles, Halo Atoll,
+  Apex Island.
+
+Not decided yet: the build order, each island's final shape and size, and where the Sunset Islands' present world
+coordinates fall in the new world (the map places them between Amber Island and Pocket Island; keeping their
+coordinates and laying the new world out round them avoids moving everything built there).
+
 ## Still to decide
 
 - ~~Code tidy-up first?~~ Done on 2026-12-09: the code is ES modules run by Vite, with Three.js r128 from npm (see
