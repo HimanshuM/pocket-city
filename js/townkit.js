@@ -14,7 +14,7 @@ import {twFrame} from './index.js';  // (files loaded later: index.js runs every
    the houses stand at negative v), turned and moved into place with twFrame (js/v2town.js), so the same builders work
    on a grid block's four sides (townHomes below) and at any angle on the new islands. Nothing here asks which block
    or city it's in: a builder gets its frame, its sizes and its own random numbers (K.r, from the row's place). */
-const TK_Y=0.2,TK_SOIL=0x5a4636,TK_FENCE=0x8a6a48,TK_STONE=0xa9a59b,TK_BINS=[0x3d6b4a,0x4a4f57,0x2f5d8a,0x6b4a3a];
+const TK_Y=0.2,TK_SOIL=0x5a4636,TK_FENCE=0x8a6a48,TK_STONE=0xa9a59b,TK_COBBLE=0x8a857c;
 const TK_BLOOMS=[0xd8362f,0xe86aa0,0xe8b830,0xf2f2f2,0x9a5fd0,0xf08a2a,0x6aa0e8];
 // a frame at (x, z) in block or tile k, turned by h (0: the street is toward +z); r: its random numbers
 function tkKit(k,x,z,h,r){const c=Math.cos(h),s=Math.sin(h),W=(u,v)=>[x+u*c+v*s,z-u*s+v*c],sq=Math.abs(s)<1e-6||Math.abs(c)<1e-6,side=Math.abs(s)>0.5;
@@ -47,6 +47,8 @@ function tkBound(K,u0,v0,u1,v1,kind,col,gaps=[]){const {P}=K,alongU=Math.abs(u1-
   const pier=t=>{if(kind!=='wall'&&kind!=='stone'&&kind!=='rail')return;const [x,z]=pt(t);P.box(x,TK_Y,z,0.4,1.12,0.4,kind==='rail'?TK_STONE:col);P.box(x,TK_Y+1.12,z,0.48,0.08,0.48,shade(TK_STONE,1.1));};
   for(const [a,b] of G){piece(t0,Math.max(t0,a));if(a>0.2&&a<len-0.2)pier(a);if(b>0.2&&b<len-0.2)pier(b);t0=Math.max(t0,b);}
   piece(t0,len);}
+// a dustbin: galvanised, ribbed, a lid with a handle
+function tkBin(P,u,v){P.cyl(u,TK_Y+0.04,v,0.23,0.68,0x8f959b,8,0.26);P.cyl(u,TK_Y+0.72,v,0.28,0.07,0x7d838a,8,0.22);P.box(u,TK_Y+0.79,v,0.16,0.04,0.04,0x5a5f66);}
 // flowers: a strip of soil from (u0, v) to (u1, v), dv deep, with clumps of colour
 function tkBorder(K,u0,u1,v,dv,n){const {P,r}=K;P.box((u0+u1)/2,TK_Y+0.06,v,u1-u0,0.05,dv,TK_SOIL);
   for(let i=0;i<n;i++){const u=u0+(i+0.5)*(u1-u0)/n,s=0.4+r()*0.25;P.blob(u,TK_Y+0.08,v,s,s*0.75,Math.min(dv,s),r()<0.3?0x4f8a43:pick(TK_BLOOMS,r),{seg:5,rings:3,dark:0.75});}}
@@ -67,7 +69,8 @@ function tkDoor(K,FK,a,o){const {slab,face,text,P,G,at}=FK,r=K.r,y0=TK_Y,hw=0.47
   if(o.num){const pa=a-(la-a);face(P,pa-0.13,pa+0.13,1.62,1.82,0.012,0x24272c);text(G,String(o.num),pa,1.665,0.02,0.022,FR_CREAM);}}
 /* a house, or a terrace of them under one roof: its front wall from u0, w wide, at v = vf, d deep, floors high.
    o: {fs, col (the wall's style and colour), roof, across (the ridge runs front to back: a gable to the street), rh,
-       doors: [metres along the front wall], porch, trim, chim: [u, ...] stacks along the ridge, num: the first number}
+       doors: [metres along the front wall], porch, trim, chim: [u, ...] stacks along the ridge, num: the first number,
+       shop: true for a shopfront across its ground floor (no window boxes or climbers there)}
    Each door is a real one ('house': js/interiors.js) with a window box or two beside it. Returns its box. */
 function tkHouse(K,u0,vf,w,d,floors,o){const {B,P,r}=K,h=floors*3.5,uc=u0+w/2,vc=vf-d/2,rh=o.rh||1.7+r()*0.8,y1=TK_Y+h;
   B.box(uc,TK_Y,vc,w,h,d,o.col,o.fs);P.roof(uc,y1,vc,w+0.6,rh,d+0.6,o.roof,!o.across,o.col);K.sol(uc,vc,w/2,d/2,y1+rh);frPlinth(P,uc,vc,w,d,o.fs,o.col);
@@ -76,10 +79,10 @@ function tkHouse(K,u0,vf,w,d,floors,o){const {B,P,r}=K,h=floors*3.5,uc=u0+w/2,vc
   const FK=frKit(K.k,trFace(uc,vc,w,d,2)),win=o.fs==='classic'?[2.5,0.375]:o.fs==='brick'?[1.75,0.375]:o.fs==='house'?[1.5,0.75]:[1.15,0.93];
   (o.doors||[]).forEach((a,i)=>{tkDoor(K,FK,a,{...o,door:undefined,num:o.num?o.num+i*2:0,porch:o.porch??0});K.door(u0+a,vf,'house',Math.min(2,floors));});
   // a window box under some ground-floor windows (the bays no door stands in), a climber up the wall now and then
-  for(let b=0;b*4+3.9<=w+0.01;b++){const c=b*4+2;if((o.doors||[]).some(a=>Math.abs(a-c)<1.6))continue;
+  for(let b=0;!o.shop&&b*4+3.9<=w+0.01;b++){const c=b*4+2;if((o.doors||[]).some(a=>Math.abs(a-c)<1.6))continue;
     if(r()<0.4){const y=TK_Y+win[1],hw=win[0]/2-0.12;FK.slab(P,c-hw,c+hw,y-0.2,y-0.03,0.02,0.2,r()<0.5?0x7a4b32:0x3d5a45,'fblr');
       const fc=pick(TK_BLOOMS,r);for(let i=0;i<3;i++)P.blob(u0+c+(i-1)*hw*0.62,y-0.06,vf+0.11,hw*0.6,0.24,0.2,i===1&&r()<0.5?0x4f8a43:fc,{seg:5,rings:3,dark:0.8});}}
-  if(r()<0.22&&w>=8){const a=4+(r()<0.5?-1:1)*0.05,g=0x4c8540;P.blob(u0+a,TK_Y,vf+0.04,1.0,Math.min(h-0.4,3.2+r()*2.5),0.14,g,{seg:6,rings:5,lump:0.3,dark:0.8});}
+  if(!o.shop&&r()<0.22&&w>=8){const a=4+(r()<0.5?-1:1)*0.05,g=0x4c8540;P.blob(u0+a,TK_Y,vf+0.04,1.0,Math.min(h-0.4,3.2+r()*2.5),0.14,g,{seg:6,rings:5,lump:0.3,dark:0.8});}
   return {uc,vc,w,d,h,rh};}
 // a garden shed, its door toward +v
 function tkShed(K,u,v){const {P,r}=K,c=pick([0x7a5a3c,0x5d6b4a,0x6b5a48,0x8a6a48],r);P.box(u,TK_Y,v,2.1,1.9,1.7,c);P.roof(u,TK_Y+1.9,v,2.4,0.55,2.0,0x4a4640,true,c);P.box(u-0.3,TK_Y,v+0.86,0.75,1.7,0.04,shade(c,0.75));K.sol(u,v,1.05,0.85,TK_Y+2.4);}
@@ -108,7 +111,7 @@ function tkFront(K,u0,u1,vf,kind,col,paths,drive){const {P,r}=K,dep=-vf,uc=(u0+u
   const free=(a,b)=>!paths.some(u=>u>a-0.6&&u<b+0.6)&&!(drive&&drive[0]<b&&drive[1]>a);
   if(dep>1.6)for(let a=u0+0.3;a+1.4<u1;a+=2+r()*1.5){const b=Math.min(u1-0.3,a+1.2+r()*1.4);if(free(a,b)&&r()<0.6)tkBorder(K,a,b,vf+0.38,0.5,Math.max(2,Math.round((b-a)/0.55)));}
   if(dep>3&&r()<0.5){const u=u0+0.9+r()*(u1-u0-1.8);if(free(u-0.8,u+0.8))shrub(P,u,TK_Y+0.04,vf/2-0.2,0.5+r()*0.25,0x4c8540);}
-  if(r()<0.55){const u=paths.length?paths[0]+(r()<0.5?-1:1)*1.15:uc;if(free(u-0.4,u+0.4)){const c=pick(TK_BINS,r);P.box(u,TK_Y+0.04,vf+0.42,0.5,0.95,0.6,c);P.box(u,TK_Y+0.99,vf+0.44,0.54,0.06,0.66,shade(c,0.8));}}}
+  if(r()<0.55){const u=paths.length?paths[0]+(r()<0.5?-1:1)*1.15:uc;if(free(u-0.4,u+0.4)){tkBin(P,u,vf+0.4);}}}
 /* one side of a street: houses in a row from u = -len/2 to len/2, their plots dep deep. o: {styles: the wall styles
    to pick from, brick, render: colours for each, roofs, kinds: what to build ('terrace', 'cots', 'semi', 'cottage',
    'villa') with each kind's share, num: the first house number}. Each group of houses gets its front garden, its
@@ -144,20 +147,21 @@ function tkRow(K,len,dep,o){const {r,P}=K,groups=[];let tot=0,guard=0;
 /* one side of a high street: shops with rooms over them and town houses in an unbroken row straight on the pavement,
    each its own width (4, 8 or 12 m), height, wall and roof, their yards behind. A shop's front is frShops' (js/fronts.js)
    and its door a real one. o as tkRow's, and pShop: the share that are shops; yard: false for no yards behind (the
-   row backs onto a street); pub: true makes the first wide building a pub, with tables out in front */
+   row backs onto a street); pub: true makes the first wide building a pub, with tables out in front; modern: true for
+   the cities' shopfronts instead of an old town's painted timber ones */
 function tkShopRow(K,len,dep,o){const {r,P,k}=K,items=[];const yard=o.yard!==false;let tot=0,lane=yard&&r()<0.6?1:0,pub=!!o.pub;
   while(tot<len-3.9){const rem=len-tot,q=r();let w=q<0.4?4:q<0.9?8:12;if(w>rem)w=rem>=8?8:4;if(lane&&tot>len*0.3&&r()<0.3&&rem>w+3.4){items.push({gap:3.2});tot+=3.2;lane=0;continue;}items.push({w});tot+=w;}
   let u=-tot/2;if(yard)P.box(0,TK_Y,-dep/2-4,tot,0.04,dep-8,0xa9a59b);  // the yards' paving
   for(const it of items){if(it.gap){P.box(u+1.6,TK_Y,-dep/2,3.2,0.05,dep,0x8e8a84);u+=3.2;continue;}
     const w=it.w,fl=r()<0.3?3:2,[fs,col,trim]=tkWall(o,r,true),roof=pick(o.roofs,r),inn=pub&&w>=8,shop=inn||r()<(o.pShop??0.7),vf=shop?-0.3:-1.1,d=9;if(inn)pub=false;
     const chim=[u+(r()<0.5?0.5:w-0.5)];
-    if(shop){tkHouse(K,u,vf,w,d,fl,{fs,col,roof,chim});const dr=K.door(u+w/2,vf,'shop'),[X,Z]=K.W(u+w/2,vf);if(inn)dr.shop='cafe';frShops(k,frKit(k,trFace(u+w/2,vf-d/2,w,d,2)),dr,fs,col,k.ox+X,k.oz+Z,inn?'pub':undefined);
+    if(shop){tkHouse(K,u,vf,w,d,fl,{fs,col,roof,chim,shop:true});const dr=K.door(u+w/2,vf,'shop'),[X,Z]=K.W(u+w/2,vf);if(inn)dr.shop='cafe';frShops(k,frKit(k,trFace(u+w/2,vf-d/2,w,d,2)),dr,fs,col,k.ox+X,k.oz+Z,inn?'pub':undefined,!o.modern);
       if(inn)for(const s of [-1,1]){const tu=u+w/2+s*2.6;P.box(tu,TK_Y+0.66,2.2,1.7,0.07,0.75,0x8a6a45);P.box(tu,TK_Y,2.2,1.3,0.66,0.1,0x6f5436);for(const q of [-1,1])P.box(tu,TK_Y+0.36,2.2+q*0.62,1.7,0.06,0.28,0x8a6a45);K.sol(tu,2.2,0.85,0.75,TK_Y+0.75);}}  // (tables out in front)
     else{tkHouse(K,u,vf,w,d,fl,{fs,col,roof,chim,doors:[w/2],trim,num:o.num+Math.floor(r()*40)*2,porch:r()<0.5?1:0});
       P.box(u+w/2,TK_Y,vf/2,w,0.05,-vf,0x9a968c);tkBound(K,u,-0.14,u+w,-0.14,'rail',0x2b2e34,[[w/2-0.6,w/2+0.6]]);}
     // the yard behind: a wall between neighbours, an outhouse or bins
     if(yard){tkBound(K,u,vf-d,u,-dep+0.2,'wall',shade(pick(o.brick,r),0.9));if(r()<0.5)tkShed(K,u+w/2+(r()-0.5)*(w-2.6),-dep+1.3);}
-    if(yard&&r()<0.6){const c=pick(TK_BINS,r);P.box(u+0.6,TK_Y,vf-d-0.5,0.5,0.95,0.6,c);P.box(u+0.6,TK_Y+0.95,vf-d-0.5,0.54,0.06,0.66,shade(c,0.8));}
+    if(yard&&r()<0.6)tkBin(P,u+0.6,vf-d-0.5);
     u+=w;}
   if(yard)tkBound(K,-tot/2,-dep+0.1,tot/2,-dep+0.1,'wall',shade(o.brick[0],0.85),[[tot*0.4,tot*0.4+3]]);}
 /* a town hall, its front wall's middle at (0, 0), facing the street side (+v): two tall floors of stone under a slate
@@ -223,7 +227,7 @@ function tkTownSign(K,u,v,name,col){const {P,G,k}=K,y=TK_Y,W=1.9,c=Math.min(0.07
     F.text(G,name,W/2,y+3.7-2.5*c,0.014,c,FR_CREAM);G.tube(...F.at(W/2,0.01,y+4.16),...F.at(W/2,0.03,y+4.16),0.17,0.17,0xffe9b8,8);}
   K.sol(u,v,0.65,0.65,y+4.8);}
 /* a town's high street block on the street grid: shops and town houses along all four sides, and in the middle a
-   yard to park in with a tree or two */
+   cobbled yard with a few cars and a tree or two */
 function townShops(k,C){const {P}=k,r0=rng(hash2(Math.round(k.ox)-41,Math.round(k.oz)+53)),ns=r0()<0.5,L=60,D=14,o=tkPal(C);
   for(let s=0;s<4;s++){const long=(s%2===0)===ns,len=long?L:L-2*D-1,h=s*Math.PI/2,x=s===1?30:s===3?-30:0,z=s===0?30:s===2?-30:0;
     const K=tkKit(k,x,z,h,rng(hash2(Math.round(k.ox+x)*7+s,Math.round(k.oz+z)*3-s)));
@@ -232,7 +236,7 @@ function townShops(k,C){const {P}=k,r0=rng(hash2(Math.round(k.ox)-41,Math.round(
   {const cx=Math.floor(k.ox/CH),cz=Math.floor(k.oz/CH);
     if(townCore(cx+1,cz))for(let i=0;i<4;i++){const z=-21+i*14;tkBunting(P,[29.6,6.4,z+(i&1?2.5:-2.5)],[50.4,6.4,z+(i&1?-2.5:2.5)],22,1.1);}
     if(townCore(cx,cz+1))for(let i=0;i<4;i++){const x=-21+i*14;tkBunting(P,[x+(i&1?2.5:-2.5),6.4,29.6],[x+(i&1?-2.5:2.5),6.4,50.4],22,1.1);}}
-  const m=L-2*D-2;P.box(0,TK_Y,0,m,0.05,m,0x6b6f76);for(let i=-2;i<=2;i++)P.box(i*2.6,TK_Y+0.05,-m/2+2.6,0.1,0.01,4.6,0xe8e8e8);  // a car park: bays along one side
+  const m=L-2*D-2;P.box(0,TK_Y,0,m,0.05,m,TK_COBBLE);  // a cobbled yard, a few cars left in it
   for(let i=-2;i<2;i++)if(r0()<0.5){const c=makeCar(pick(CAR_COLS,r0),pickCarType(r0));if(!c.T.bike){placeCar(c,k.ox+i*2.6+1.3,k.oz-m/2+2.6,r0()<0.5?0:Math.PI);k.cars.push(c);}}
   for(const [x,z] of [[-m/2+2,m/2-2],[m/2-2,m/2-2]]){leafTree(P,x,TK_Y,z,0.8+r0()*0.3,pick(GREENS,r0));solid(k,x,z,0.25,0.25,4);}}
 /* what a town's walls and roofs are made of, from its palette (js/worldplan.js, PALS in js/util.js): walls: the styles
@@ -260,4 +264,4 @@ function townHomes(k,C){const {P}=k,r0=rng(hash2(Math.round(k.ox)+17,Math.round(
   if(r0()<0.5){for(let i=0;i<3;i++)leafTree(P,(r0()-0.5)*(mw-4),TK_Y,(r0()-0.5)*(md-4),0.7+r0()*0.4,pick(GREENS,r0));}
   else for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j+=2){const x=(ns?i*5:j*4),z=(ns?j*4:i*5);P.box(x,TK_Y+0.06,z,ns?4:3.2,0.07,ns?3.2:4,TK_SOIL);
       for(let q=-1;q<=1;q++)P.box(x+(ns?q*1.2:0),TK_Y+0.13,z+(ns?0:q*1.2),ns?0.2:2.6,0.2+r0()*0.25,ns?2.6:0.2,r0()<0.3?0x7aa83a:0x4f8a43);}}
-export {TK_Y,TK_SOIL,TK_FENCE,TK_STONE,TK_BINS,TK_BLOOMS,tkKit,tkTree,tkBound,tkBorder,tkDoor,tkHouse,tkShed,tkBack,tkFront,tkRow,tkShopRow,TK_WASH,TK_RUBBLE,TK_GRIT,TK_PANEL,tkWall,tkTownHall,tkBandstand,tkLamp,TK_FLAGS,tkBunting,tkTownSign,townShops,tkPal,townHomes};
+export {TK_Y,TK_SOIL,TK_FENCE,TK_STONE,TK_COBBLE,TK_BLOOMS,tkBin,tkKit,tkTree,tkBound,tkBorder,tkDoor,tkHouse,tkShed,tkBack,tkFront,tkRow,tkShopRow,TK_WASH,TK_RUBBLE,TK_GRIT,TK_PANEL,tkWall,tkTownHall,tkBandstand,tkLamp,TK_FLAGS,tkBunting,tkTownSign,townShops,tkPal,townHomes};

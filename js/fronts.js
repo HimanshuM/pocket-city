@@ -43,6 +43,29 @@ const FR_UNITS=[
   {k:'post',in:'grocery',names:['POST OFFICE'],tag:'POST',col:0xb52a24,disp:'shelf',goods:[0xf2f2ee,0xd9b44a,0xb5412f,0xe8e2d0],awn:0.1},
   {k:'butcher',in:'grocery',names:['BUTCHER','FAMILY BUTCHER'],tag:'MEAT',col:0x8a2430,disp:'shelf',goods:[0xc9605a,0xd98a80,0xb04a48,0xe8d8c8],awn:0.8},
   {k:'outdoor',in:'clothes',names:['COUNTRY WEAR','BOOTS','THE TAILOR'],tag:'WEAR',col:0x4a5a3a,disp:'manne',awn:0.3}];
+/* an old town's shops (frShops' old: painted timber fronts, js/townkit.js's high streets): the trades a market town
+   has, each with the kind of inside a real one gets (in), names, a word for its hanging sign, what's in its window.
+   Its paint is one of FR_PAINTS unless it has a col of its own */
+const FR_OLD=[
+  {k:'baker',in:'grocery',names:['BAKER','THE BAKERY','DAILY BREAD','BREAD AND CAKES'],tag:'BREAD',disp:'shelf',goods:[0xd9a35c,0xc98a44,0xe6c07a,0xb87a3c],awn:0.7},
+  {k:'butcher',in:'grocery',names:['BUTCHER','FAMILY BUTCHER','PORK BUTCHER'],tag:'MEAT',disp:'shelf',goods:[0xc9605a,0xd98a80,0xb04a48,0xe8d8c8],awn:0.8},
+  {k:'greengrocer',in:'grocery',names:['GREENGROCER','FRUITERER','FRUIT AND VEG'],tag:'FRUIT',disp:'crates',awn:0.85},
+  {k:'grocer',in:'grocery',names:['GENERAL STORES','PROVISIONS','GROCER','VILLAGE STORES'],tag:'STORES',disp:'shelf',goods:[0xd8362f,0xe8c830,0xf2f2ee,0x3a7fc0,0x4d7a4a],awn:0.5},
+  {k:'post',in:'grocery',names:['POST OFFICE'],tag:'POST',col:0xa8231f,disp:'shelf',goods:[0xf2f2ee,0xd9b44a,0xb5412f,0xe8e2d0],awn:0.1},
+  {k:'chemist',in:'grocery',names:['CHEMIST','APOTHECARY','DISPENSARY'],tag:'CHEMIST',disp:'shelf',goods:[0x3a7fc0,0x4d9a6a,0xb5412f,0xd9b44a,0xf2f2ee],awn:0.2},
+  {k:'sweets',in:'grocery',names:['SWEET SHOP','CONFECTIONER','TOFFEE SHOP'],tag:'SWEETS',disp:'shelf',goods:[0xe86aa0,0xe8c830,0xd8362f,0x7fc9c0,0x9a5fd0,0xf2f2ee],awn:0.6},
+  {k:'iron',in:'grocery',names:['IRONMONGER','HARDWARE','TOOLS AND SEEDS'],tag:'TOOLS',disp:'shelf',goods:[0x5a5f66,0x8a6a48,0x3a3d42,0xa9a59b,0x7a4b32],awn:0.2},
+  {k:'books',in:'grocery',names:['BOOKSELLER','OLD BOOKS','BOOKS AND MAPS'],tag:'BOOKS',disp:'shelf',goods:[0xb5412f,0x2f6d8a,0xd9b44a,0x4d7a4a,0x6a4a7a,0xe8e2d0],awn:0.3},
+  {k:'florist',in:'grocery',names:['FLORIST','FLOWERS','SEEDSMAN'],tag:'BLOOMS',disp:'flowers',awn:0.7},
+  {k:'fish',in:'grocery',names:['FISHMONGER','FRESH FISH'],tag:'FISH',disp:'shelf',goods:[0xc9d3d9,0x9fb6c4,0xf2f2ee,0xe8a0a0],awn:0.8},
+  {k:'dairy',in:'grocery',names:['DAIRY','CHEESEMONGER'],tag:'DAIRY',disp:'shelf',goods:[0xf3e7c0,0xe8c830,0xf2f2ee,0xd9a35c],awn:0.6},
+  {k:'teas',in:'cafe',names:['TEA ROOMS','THE COPPER KETTLE','COFFEE HOUSE','THE TEA SHOP'],tag:'TEAS',disp:'cafe',awn:0.5},
+  {k:'pub',in:'cafe',names:['THE RED LION','THE CROWN','THE PLOUGH','THE SWAN','KINGS ARMS','THE BELL','THE ANCHOR','THE WHITE HART','THE GEORGE'],tag:'INN',disp:'pub',awn:0},
+  {k:'pie',in:'cafe',names:['PIE SHOP','CHOP HOUSE','FISH AND CHIPS'],tag:'PIES',disp:'cafe',awn:0.4},
+  {k:'draper',in:'clothes',names:['DRAPER','HABERDASHER','OUTFITTERS','THE TAILOR','MILLINER'],tag:'CLOTH',disp:'manne',awn:0.4},
+  {k:'cobbler',in:'clothes',names:['BOOTMAKER','COBBLER','SHOES AND BOOTS'],tag:'BOOTS',disp:'shelf',goods:[0x5a3a22,0x24272c,0x8a5a32,0x3a2a20],awn:0.3},
+  {k:'wool',in:'clothes',names:['WOOL SHOP','COUNTRY WEAR','HATTER'],tag:'WOOL',disp:'manne',awn:0.3}];
+const FR_PAINTS=[0x1f3d2e,0x5a1f1f,0x1c2a44,0x1e2022,0x1f4a4a,0x40243a,0x3d444a,0x4a3020,0x2f4f3a,0x6a2a2a],FR_GOLD=0xe9c46a;
 const FR_OFFICES=['HARBOUR HOUSE','UNION TOWER','MERIDIAN','ATLAS HOUSE','NORTHGATE','CITY POINT','ONE PLAZA','KINGS COURT','THE EXCHANGE','PACIFIC HOUSE','CROWN HOUSE','BAY CENTRE'];
 const FR_DOORS=[0x7a1f24,0x1f3552,0x2f5a3c,0x24272c,0x8a5a32,0x1f6a6a,0x5a3a6a,0xd9d2c0];
 const FR_PRODUCE=[0xd8362f,0xf08a2a,0x6aa83a,0xe8c830,0x8a3a6a,0xc9e060],FR_BLOOMS=[0xd8362f,0xe86aa0,0xe8b830,0xf2f2f2,0x9a5fd0,0xf08a2a];
@@ -93,6 +116,8 @@ function frDisplay(K,U,s0,s1,rn){const {P,G,slab,face,at}=K,len=s1-s0,pickc=(A,j
       for(let i=0;i<m;i++){const a=s0+(i+0.5)*len/m;face(P,a-0.08,a+0.08,y,y+0.22,o,0x5a5f66);frBlob(K,a,o,y+0.2,0.3,0.28,0.07,pickc(FR_BLOOMS,60+r*9+i),{seg:5,rings:3,dark:0.8});}}}
   else if(dp==='chairs'){const m=Math.max(1,Math.min(3,Math.floor(len/1.3)));  // a barber's: a mirror and a chair at each place
     for(let i=0;i<m;i++){const a=s0+(i+0.5)*len/m;face(G,a-0.28,a+0.28,1.5,2.4,0.04,0xc9dce6);slab(P,a-0.24,a+0.24,0.8,1.3,0.04,0.11,0x7a1f24,'ft');face(P,a-0.2,a+0.2,1.3,1.85,0.06,0x8a2a2e);}}
+  else if(dp==='pub'){face(G,s0,s1,0.8,1.72,0.04,0xb5ac92);face(P,s0,s1,1.72,1.78,0.05,0xc9a84a);  // frosted glass below a brass rail, lamps over it
+    for(let i=0,m=Math.max(1,Math.floor(len/1.2));i<m;i++){const a=s0+(i+0.5)*len/m;face(P,a-0.008,a+0.008,2.36,2.8,0.05,0x24272c);face(G,a-0.1,a+0.1,2.2,2.36,0.06,0xffdf9a);}}
   else if(dp==='bank'){face(G,s0,s1,0.8,1.95,0.04,0xc5d0d6);face(P,s0,s1,1.95,2.0,0.05,FR_METAL);  // frosted glass, a cash machine
     if(len>1.5){const a=s0+0.25;slab(P,a,a+0.8,0.8,2.2,0.03,0.11,0x4d535b,'ftlr');face(G,a+0.14,a+0.66,1.45,1.85,0.115,0x7fd0ff);face(P,a+0.2,a+0.6,1.15,1.35,0.115,0x24272c);}}
   else if(dp==='screens'){face(P,s0,s1,0.8,2.8,0.04,0x15181d);const m=Math.max(1,Math.min(6,Math.floor(len/0.72)));  // lit screens on a dark wall
@@ -107,10 +132,56 @@ function frGlassDoor(K,d0,d1,yh,yt,frame,room){const {P,G,slab,face}=K,j=0.07,y0
   if(two)face(P,mid-0.03,mid+0.03,y0,yh,0.055,frame);
   for(const a of two?[mid-0.12,mid+0.12]:[d1-j-0.14])slab(P,a-0.02,a+0.02,1.0,1.45,0.05,0.1,FR_METAL,'flr');  // handles
   slab(P,d0-0.08,d1+0.08,y0,y0+0.035,0,0.4,0x8d8a84,'ftlr');}  // the threshold
+// an awning from u0 to u1: striped canvas sloping out over the pavement, a valance along its edge
+function frAwning(K,u0,u1,cA,cB){const {P,face,at,n,t}=K,ya=2.93,yb=2.48,o0=FR_OUT,o1=1.3,m=Math.max(3,Math.round((u1-u0)/0.62)),nn=[n[0]*0.35,0.94,n[2]*0.35];
+  for(let q=0;q<m;q++){const a=u0+(u1-u0)*q/m,b=u0+(u1-u0)*(q+1)/m,cc=q&1?cB:cA;
+    P.quad([at(a,o1,yb),at(b,o1,yb),at(b,o0,ya),at(a,o0,ya)],nn,cc);face(P,a,b,yb-0.2,yb,o1,cc);}
+  P.quad([at(u0,o0,ya),at(u1,o0,ya),at(u1,o1,yb),at(u0,o1,yb)],[0,-1,0],shade(cA,0.6));  // its underside
+  P.quad([at(u1,o1,yb),at(u1,o0,yb),at(u1,o0,ya),at(u1,o0,ya)],t,shade(cA,0.8));P.quad([at(u0,o0,yb),at(u0,o1,yb),at(u0,o0,ya),at(u0,o0,ya)],K.nt,shade(cA,0.8));}  // (its ends)
+/* one old shop: painted timber from l0 (its left pilaster's edge; the unit itself is u0 to u1, and it draws the pilaster
+   at its right end too if endR). Pilasters with a console under a cornice, a fascia board with the name in gold, a
+   panelled half-glazed door in the middle under a fanlight, small-paned windows on panelled risers with a lamp
+   hanging in each, maybe an awning, lamps on swan necks over the fascia, a painted sign on an iron bracket */
+function frOldUnit(k,K,U,l0,u0,u1,rn,endR){const {P,G,slab,face,text,at,t}=K,y0=0.2,mid=(u0+u1)/2,pw=u0-l0,paint=U.col||FR_PAINTS[Math.floor(rn(1)*FR_PAINTS.length)],dk=shade(paint,0.68);
+  const pale=!U.col&&rn(2)<0.2,fc=pale?0xe6dcc0:paint,lc=pale?shade(paint,0.95):rn(9)<0.7?FR_GOLD:FR_CREAM,name=U.names[Math.floor(rn(0)*U.names.length)],IR=0x1e2022;
+  const pil=a=>{slab(P,a,a+pw,y0,2.92,0,FR_OUT+0.05,paint,'flr');slab(P,a-0.02,a+pw+0.02,y0,y0+0.32,0,FR_OUT+0.09,dk,'ftlr');slab(P,a,a+pw,2.92,3.47,0,FR_OUT+0.17,paint,'fblr');};
+  pil(l0);if(endR)pil(u1);
+  slab(P,u0,u1,2.95,3.47,0,FR_OUT+0.02,fc,'fb');slab(P,l0-0.04,u1+(endR?pw:0)+0.04,3.47,3.55,0,FR_OUT+0.2,dk,'ftblr');
+  const c=Math.min(0.075,(u1-u0-0.4)/(name.length*4-1));text(G,name,mid,3.21-2.5*c,FR_OUT+0.032,c,lc);
+  // the door
+  const d0=mid-0.5,d1=mid+0.5,leaf=rn(3)<0.5?paint:shade(paint,1.5);
+  slab(P,d0-0.07,d0,y0,2.82,0,FR_OUT,paint,'fr');slab(P,d1,d1+0.07,y0,2.82,0,FR_OUT,paint,'fl');slab(P,d0,d1,2.26,2.33,0,FR_OUT,paint,'fb');
+  face(P,d0,d1,y0,2.26,0.04,leaf);for(const s of [-1,1])face(P,mid+s*0.24-0.17,mid+s*0.24+0.17,y0+0.14,y0+0.92,0.048,shade(leaf,0.75));
+  face(G,d0+0.12,d1-0.12,y0+1.08,y0+1.94,0.048,FR_ROOM);face(P,mid-0.015,mid+0.015,y0+1.08,y0+1.94,0.054,leaf);face(P,d0+0.12,d1-0.12,y0+1.5,y0+1.53,0.054,leaf);
+  slab(P,d1-0.16,d1-0.11,1.18,1.3,0.045,0.09,0xc9a84a,'flr');face(P,mid-0.13,mid+0.13,y0+0.98,y0+1.02,0.05,0xc9a84a);
+  face(G,d0,d1,2.33,2.82,0.04,FR_ROOM);slab(P,d0-0.1,d1+0.1,y0,y0+0.05,0,0.4,0x9a968c,'ftlr');
+  // the windows either side
+  for(const [s0,s1] of [[u0,d0-0.07],[d1+0.07,u1]]){const len=s1-s0;if(len<0.6)continue;
+    slab(P,s0,s1,y0,0.78,0,FR_OUT+0.04,paint,'ft');for(let i=0,m=Math.max(1,Math.round(len/0.9));i<m;i++)face(P,s0+(i+0.1)*len/m,s0+(i+0.9)*len/m,y0+0.12,0.66,FR_OUT+0.045,dk);
+    slab(P,s0-0.02,s1+0.02,0.78,0.84,0,FR_OUT+0.1,dk,'ftb');face(G,s0,s1,0.84,2.2,0.03,FR_ROOM);face(G,s0,s1,2.2,2.82,0.03,FR_ROOM2);
+    if(U.disp!=='pub'){const a=(s0+s1)/2;face(P,a-0.008,a+0.008,2.62,2.82,0.05,IR);face(G,a-0.09,a+0.09,2.46,2.62,0.055,0xffdf9a);}
+    frDisplay(K,U,s0+0.1,s1-0.1,rn);
+    slab(P,s0,s1,2.8,2.95,0,FR_OUT+0.06,paint,'fb');const m=Math.max(2,Math.round(len/0.55));
+    for(let q=0;q<=m;q++){const a=s0+len*q/m;slab(P,Math.max(s0,a-0.025),Math.min(s1,a+0.025),0.84,2.8,0.03,FR_OUT+0.06,paint,q===0||q===m?'flr':'f');}
+    for(const y of [1.48,2.14])face(P,s0,s1,y,y+0.04,FR_OUT+0.06,paint);}
+  const awn=rn(5)<U.awn;if(awn)frAwning(K,u0,u1,rn(6)<0.5?paint:trMix(paint,0xffffff,0.25),0xf1ede2);
+  // lamps over the fascia
+  for(const a of u1-u0>5?[u0+(u1-u0)*0.25,u0+(u1-u0)*0.75]:[mid]){slab(P,a-0.014,a+0.014,3.66,3.69,0,0.44,IR,'ftb');slab(P,a-0.09,a+0.09,3.56,3.67,0.36,0.54,IR,'ftblr');face(G,a-0.05,a+0.05,3.5,3.56,0.5,0xffe9b8);}
+  // the hanging sign: a bar and a stay of iron, a painted board with an emblem and a word
+  if(U.k==='pub'||rn(7)<0.7){const ab=rn(8)<0.5?l0+pw/2:u1-0.1,c0=at(ab,0.66,0),ec=[FR_GOLD,0xb52a24,0xf1ede2,0x2f6a3f,0x2a4f8a][Math.floor(rn(10)*5)];
+    slab(P,ab-0.018,ab+0.018,4.52,4.56,0,1.08,IR,'ftb');P.quad([at(ab,0.04,4.1),at(ab,0.8,4.5),at(ab,0.8,4.54),at(ab,0.04,4.14)],t,IR);P.quad([at(ab,0.8,4.5),at(ab,0.04,4.1),at(ab,0.04,4.14),at(ab,0.8,4.54)],K.nt,IR);
+    for(const s of [1,-1]){const B=frKit(k,trWall(c0[0]+t[0]*0.025*s,c0[2]+t[2]*0.025*s,t[0]*s,t[2]*s,0.72)),cs=Math.min(0.04,0.6/(U.tag.length*4-1));
+      B.face(P,0,0.72,3.62,4.46,0,FR_GOLD);B.face(P,0.04,0.68,3.66,4.42,0.004,paint);B.text(G,U.tag,0.36,3.74,0.012,cs,FR_GOLD);
+      P.tube(...B.at(0.36,0.006,4.14),...B.at(0.36,0.02,4.14),0.16,0.16,ec,8);}
+    for(const o of [0.4,0.92])face(P,ab-0.01,ab+0.01,4.46,4.52,o,IR);}}
 // a shopfront across the wall K.F, its middle unit the real shop (dr.shop)
-// (unit: the kind the real shop's front must be, e.g. 'pub')
-function frShops(k,K,dr,fs,col,sx,sz,unit){const {P,G,slab,face,text,at,n,t}=K,L=K.F.L,nu=L<10.5?1:L<19.5?3:5,pier=0.32,W=(L-pier)/nu,y0=0.2,trim=frTrim(fs,col);
+// (unit: the kind the real shop's front must be, e.g. 'pub'; old: an old town's painted timber fronts and trades, FR_OLD)
+function frShops(k,K,dr,fs,col,sx,sz,unit,old){const {P,G,slab,face,text,at,n,t}=K,L=K.F.L,nu=L<10.5?1:L<19.5?3:5,pier=0.32,W=(L-pier)/nu,y0=0.2,trim=frTrim(fs,col);
   const fam=FR_UNITS.filter(U=>unit?U.k===unit:U.in===dr.shop),real=FR_UNITS.indexOf(fam[Math.floor(posRand(sx,sz,303)*fam.length)]||FR_UNITS[0]),base=Math.floor(posRand(sx,sz,301)*FR_UNITS.length),step=[1,5,7,11][Math.floor(posRand(sx,sz,302)*4)];
+  if(old){const fo=FR_OLD.filter(U=>unit?U.k===unit:U.in===dr.shop),ro=FR_OLD.indexOf(fo[Math.floor(posRand(sx,sz,303)*fo.length)]||FR_OLD[0]);
+    for(let i=0;i<nu;i++){const rn=j=>posRand(sx+i*5.13+j*0.371,sz-i*2.9+j*1.31,320+j),mine=i===(nu-1)/2;let ui=mine?ro:(base+i*step)%FR_OLD.length;if(!mine&&ui===ro)ui=(ui+1)%FR_OLD.length;
+      frOldUnit(k,K,FR_OLD[ui],i*W,i*W+pier,(i+1)*W,rn,i===nu-1);}
+    return;}
   for(let i=0;i<=nu;i++)slab(P,i*W,i*W+pier,y0,3.52,0,FR_OUT+0.04,trim,'flr');  // piers
   for(let i=0;i<nu;i++){const rn=j=>posRand(sx+i*5.13+j*0.371,sz-i*2.9+j*1.31,320+j),mine=i===(nu-1)/2;
     let ui=mine?real:(base+i*step)%FR_UNITS.length;if(!mine&&ui===real)ui=(ui+1)%FR_UNITS.length;
@@ -127,12 +198,7 @@ function frShops(k,K,dr,fs,col,sx,sz,unit){const {P,G,slab,face,text,at,n,t}=K,L
       frDisplay(K,U,s0+0.1,s1-0.1,rn);
       slab(P,s0,s1,2.82,2.95,0,FR_OUT,frame,'fb');const m=Math.max(1,Math.round((s1-s0)/1.7));
       for(let q=0;q<=m;q++){const a=s0+(s1-s0)*q/m;slab(P,Math.max(s0,a-0.03),Math.min(s1,a+0.03),0.8,2.82,0.03,FR_OUT,frame,'flr');}}
-    // an awning: striped canvas sloping out over the pavement, a valance along its edge
-    if(rn(5)<U.awn){const ya=2.93,yb=2.48,o0=FR_OUT,o1=1.3,m=Math.max(3,Math.round((u1-u0)/0.62)),nn=[n[0]*0.35,0.94,n[2]*0.35],cA=U.col,cB=rn(6)<0.6?0xf1ede2:shade(U.col,0.72);
-      for(let q=0;q<m;q++){const a=u0+(u1-u0)*q/m,b=u0+(u1-u0)*(q+1)/m,cc=q&1?cB:cA;
-        P.quad([at(a,o1,yb),at(b,o1,yb),at(b,o0,ya),at(a,o0,ya)],nn,cc);face(P,a,b,yb-0.2,yb,o1,cc);}
-      P.quad([at(u0,o0,ya),at(u1,o0,ya),at(u1,o1,yb),at(u0,o1,yb)],[0,-1,0],shade(cA,0.6));  // its underside
-      P.quad([at(u1,o1,yb),at(u1,o0,yb),at(u1,o0,ya),at(u1,o0,ya)],t,shade(cA,0.8));P.quad([at(u0,o0,yb),at(u0,o1,yb),at(u0,o0,ya),at(u0,o0,ya)],K.nt,shade(cA,0.8));}  // (its ends)
+    if(rn(5)<U.awn)frAwning(K,u0,u1,U.col,rn(6)<0.6?0xf1ede2:shade(U.col,0.72));
     // a sign hanging out over the pavement above the fascia, read from along the street
     if(rn(7)<0.6){const ab=rn(8)<0.5?u0+0.12:u1-0.12,c0=at(ab,0.62,0),bc=dark?shade(U.col,0.85):0x24272c;slab(P,ab-0.02,ab+0.02,4.36,4.4,0,1.08,FR_FRAME,'ftb');
       for(const s of [1,-1]){const B=frKit(k,trWall(c0[0]+t[0]*0.03*s,c0[2]+t[2]*0.03*s,t[0]*s,t[2]*s,0.84)),cs=Math.min(0.05,0.7/(U.tag.length*4-1));
@@ -184,4 +250,4 @@ function bldFront(k,px,pz,w,d,floors,fs,col,dr){
   const K=frKit(k,trFace(px,pz,w,d,front));
   if(dr.kind==='shop')frShops(k,K,dr,fs,col,sx,sz);else if(dr.kind==='office')frOffice(k,K,fs,col,sx,sz);else frFlats(k,K,fs,col,sx,sz);}
 export {FR_OUT,FR_FRAME,FR_GLASS,FR_METAL,FR_CREAM,FR_ROOM,FR_ROOM2,FR_WOOD,FR_UNITS,FR_OFFICES,FR_DOORS,FR_PRODUCE,FR_BLOOMS,FR_SCREENS,
-  frBase,frTrim,frPlinth,frKit,frBlob,frDisplay,frGlassDoor,frShops,frOffice,frFlats,bldFront};
+  frBase,frTrim,frPlinth,frKit,FR_OLD,FR_PAINTS,FR_GOLD,frAwning,frOldUnit,frBlob,frDisplay,frGlassDoor,frShops,frOffice,frFlats,bldFront};

@@ -29,12 +29,12 @@ function streetClutter(k,cx,cz,dist){
     const lx=sx?sx*CL_AT:t,lz=sz?sz*CL_AT:t,wx=k.ox+lx,wz=k.oz+lz,q=posRand(wx,wz,7);
     if(q>mix[0]*(town?0.6:1))return;
     let kind=mix[1][Math.floor(posRand(wx,wz,8)*mix[1].length)];
-    if(town&&(kind==='meter'||kind==='phone'||kind==='news'))kind='bin';  // (towns: no meters, phone boxes or papers)
+    if(town&&(kind==='meter'||kind==='news'||kind==='hyd'))kind='bin';  // (towns: no meters, papers or hydrants; their phone boxes are the red ones)
     const along=sx?[0,1]:[1,0],hl=kind==='rack'?1.3:kind==='phone'?0.6:0.4;  // (half its length along the kerb)
     const [hx,hz]=sx?[0.45,hl]:[hl,0.45];
     if(hit(wx-hx-0.4,wz-hz-0.4,wx+hx+0.4,wz+hz+0.4))return;  // a tree, a shelter, a fence already there
     if(k.lanes.some(l=>laneDist(wx,wz,l)<LANE_W/2+1.5)||mtBlocked(wx,wz))return;  // a lane's mouth, a metro station's stairs
-    brkOpen();clutterItem(k,kind,lx,lz,sx,sz,along,posRand(wx,wz,9));out.push([wx-hx,wz-hz,wx+hx,wz+hz,kind]);brkClose(kind==='post'?'post_box':kind);});  // (it can be knocked over: js/breakables.js)
+    brkOpen();clutterItem(k,kind,lx,lz,sx,sz,along,town&&kind==='phone'?0:posRand(wx,wz,9));out.push([wx-hx,wz-hz,wx+hx,wz+hz,kind]);brkClose(kind==='post'?'post_box':kind);});  // (it can be knocked over: js/breakables.js)
 }
 // one thing at (lx, lz) on the side (sx, sz) of the block (pointing out to the street), along = the kerb's direction
 function clutterItem(k,kind,lx,lz,sx,sz,along,q){const {P,G}=k,ox=sx||0,oz=sz||0,[ax,az]=along,D=0x3e444c;
