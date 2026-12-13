@@ -1,7 +1,7 @@
 /* ---------- curvy lanes: winding roads inside some blocks ---------- */
-import {BRICK_COLS,B_PAL,CAR_COLS,FAC_PAL,GLASS_COLS,GREENS,HOUSE_PAL,LOT,ROOF_PAL,TALL_PAL,clamp,pick,shade} from './util.js';
-import {bench,door,lamp,officeRoof,pond,solid,towerDoor,tree} from './world.js';
-import {bldTrim,chimney,makeCar,pickCarType,placeCar,roofKit,trDoorFace} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {BRICK_COLS,B_PAL,CAR_COLS,FAC_PAL,GLASS_COLS,GREENS,HOUSE_PAL,LOT,TALL_PAL,clamp,pick,shade} from './util.js';
+import {bench,lamp,officeRoof,pond,solid,towerDoor,tree} from './world.js';
+import {bldTrim,makeCar,pickCarType,placeCar,roofKit,sbLaneHouse,trDoorFace} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The main streets stay a grid (traffic, lights and pedestrians depend on it), but some blocks get a winding lane
 // through them that joins their street edges: crescents, cul-de-sacs and loop drives in the suburbs, drives through
 // parks, and lanes through paved plazas downtown. You can drive them; traffic doesn't use them. A lane is made of
@@ -112,10 +112,11 @@ function laneHouses(k){
     const x=pts[i][0]+nx*off,z=pts[i][1]+nz*off;
     if(!laneClear(x,z,sx,sz,lines,2.5)||!free(x,z,sx,sz))continue;placed.push([x,z,sx,sz]);
     const h=(r()<0.55?2:1)*3.5,col=pick(HOUSE_PAL,r);
-    const rh=2+r()*1.2;B.box(x,0.2,z,sx,h,sz,col,'house');P.roof(x,0.2+h,z,sx+0.8,rh,sz+0.8,pick(ROOF_PAL,r),!fx,col);solid(k,x,z,sx/2,sz/2,0.2+h+3.2);chimney(k,x,z,sx,sz,h,rh,!fx);
+    
     // the front faces the lane (toward -n): a door, and a path to the lane edge; sometimes a car on it
     const fdx=fx?-Math.sign(nx):0,fdz=fx?0:-Math.sign(nz),fx0=x+fdx*sx/2,fz0=z+fdz*sz/2,gap=Math.max(0.5,lanesDist(fx0,fz0,lines)-LANE_W/2);
-    P.box(fx0+fdx*0.05,0.2,fz0+fdz*0.05,fx?0.12:1.2,2.3,fx?1.2:0.12,0x6b4a2f);door(k,fx0,fz0,fdx,fdz,'house',h>4?2:1);
+    sbLaneHouse(k,fx0,fz0,fdx,fdz,Math.min(8,fx?sx:sz),h>4?2:1);  // (the suburbs' own houses: js/suburb.js)
+    
     P.box(fx0+fdx*gap/2,0.2,fz0+fdz*gap/2,fx?gap:3,0.08,fx?3:gap,0x8e8a84);
     if(gap>4.8&&r()<0.3){const c=makeCar(pick(CAR_COLS,r),pickCarType(r));placeCar(c,k.ox+fx0+fdx*gap/2,k.oz+fz0+fdz*gap/2,Math.atan2(-fdx,-fdz));k.cars.push(c);}}
   // trees wherever there's room

@@ -1,9 +1,9 @@
 /* ---------- the town kit: cottages, terraces and their gardens, each street side in its own frame ---------- */
-import {BRICK_COLS,CH,GREENS,HOUSE_PAL,ROOF_PAL,hash2,pick,rng,shade} from './util.js';
+import {BRICK_COLS,CAR_COLS,CH,GREENS,HOUSE_PAL,ROOF_PAL,hash2,pick,rng,shade} from './util.js';
 import {door,leafTree,posRand,shrub,solid,solidUp,townCore} from './world.js';
 import {CHIM_COLS} from './details.js';
 import {oBoxMake} from './collision.js';
-import {disposeCar,placeCar,townCar} from './cars.js';
+import {disposeCar,makeCar,pickCarType,placeCar,townCar} from './cars.js';
 import {aoRect} from './contact.js';
 import {trFace,trMix,trRail,trRing,trWall} from './trim.js';
 import {FR_CREAM,FR_DOORS,frKit,frPlinth,frShops} from './fronts.js';
@@ -26,7 +26,8 @@ function tkKit(k,x,z,h,r){const c=Math.cos(h),s=Math.sin(h),W=(u,v)=>[x+u*c+v*s,
     door(u,v,kind,floors){const [X,Z]=W(u,v);return door(k,X,Z,Math.round(s*1e6)/1e6,Math.round(c*1e6)/1e6,kind,floors);},
     smoke(u,y,v){const [X,Z]=W(u,v);(k.chimneys||(k.chimneys=[])).push(k.ox+X,y,k.oz+Z);},
     // a car parked at (u, v), its nose turned hd from facing away from the street
-    car(u,v,hd){const [X,Z]=W(u,v),cr=townCar(r);if(cr.T.bike){disposeCar(cr);return;}placeCar(cr,k.ox+X,k.oz+Z,h+hd);k.cars.push(cr);},
+    car(u,v,hd){const [X,Z]=W(u,v),cr=k.town?townCar(r):makeCar(pick(CAR_COLS,r),pickCarType(r));if(cr.T.bike){disposeCar(cr);return;}  // (a town's plain cars, or a city's mix: js/cars.js)
+      placeCar(cr,k.ox+X,k.oz+Z,h+hd);k.cars.push(cr);},
     run(f){twFrame([k.B,k.P,k.G],x,z,h,f);}};}
 // a tree in the frame (not one of the block's own: no r() of the block's)
 function tkTree(K,u,v,s){leafTree(K.P,u,TK_Y,v,s,pick(GREENS,K.r));K.sol(u,v,0.25*s,0.25*s,TK_Y+4*s);}
@@ -70,7 +71,7 @@ function tkDoor(K,FK,a,o){const {slab,face,text,P,G,at}=FK,r=K.r,y0=TK_Y,hw=0.47
 /* a house, or a terrace of them under one roof: its front wall from u0, w wide, at v = vf, d deep, floors high.
    o: {fs, col (the wall's style and colour), roof, across (the ridge runs front to back: a gable to the street), rh,
        doors: [metres along the front wall], porch, trim, chim: [u, ...] stacks along the ridge, num: the first number,
-       shop: true for a shopfront across its ground floor (no window boxes or climbers there)}
+       shop: true for a shopfront across its ground floor (no window boxes or climbers there; plain: none either)}
    Each door is a real one ('house': js/interiors.js) with a window box or two beside it. Returns its box. */
 function tkHouse(K,u0,vf,w,d,floors,o){const {B,P,r}=K,h=floors*3.5,uc=u0+w/2,vc=vf-d/2,rh=o.rh||1.7+r()*0.8,y1=TK_Y+h;
   B.box(uc,TK_Y,vc,w,h,d,o.col,o.fs);P.roof(uc,y1,vc,w+0.6,rh,d+0.6,o.roof,!o.across,o.col);K.sol(uc,vc,w/2,d/2,y1+rh);frPlinth(P,uc,vc,w,d,o.fs,o.col);
@@ -79,10 +80,10 @@ function tkHouse(K,u0,vf,w,d,floors,o){const {B,P,r}=K,h=floors*3.5,uc=u0+w/2,vc
   const FK=frKit(K.k,trFace(uc,vc,w,d,2)),win=o.fs==='classic'?[2.5,0.375]:o.fs==='brick'?[1.75,0.375]:o.fs==='house'?[1.5,0.75]:[1.15,0.93];
   (o.doors||[]).forEach((a,i)=>{tkDoor(K,FK,a,{...o,door:undefined,num:o.num?o.num+i*2:0,porch:o.porch??0});K.door(u0+a,vf,'house',Math.min(2,floors));});
   // a window box under some ground-floor windows (the bays no door stands in), a climber up the wall now and then
-  for(let b=0;!o.shop&&b*4+3.9<=w+0.01;b++){const c=b*4+2;if((o.doors||[]).some(a=>Math.abs(a-c)<1.6))continue;
+  for(let b=0;!o.shop&&!o.plain&&b*4+3.9<=w+0.01;b++){const c=b*4+2;if((o.doors||[]).some(a=>Math.abs(a-c)<1.6))continue;
     if(r()<0.4){const y=TK_Y+win[1],hw=win[0]/2-0.12;FK.slab(P,c-hw,c+hw,y-0.2,y-0.03,0.02,0.2,r()<0.5?0x7a4b32:0x3d5a45,'fblr');
       const fc=pick(TK_BLOOMS,r);for(let i=0;i<3;i++)P.blob(u0+c+(i-1)*hw*0.62,y-0.06,vf+0.11,hw*0.6,0.24,0.2,i===1&&r()<0.5?0x4f8a43:fc,{seg:5,rings:3,dark:0.8});}}
-  if(!o.shop&&r()<0.22&&w>=8){const a=4+(r()<0.5?-1:1)*0.05,g=0x4c8540;P.blob(u0+a,TK_Y,vf+0.04,1.0,Math.min(h-0.4,3.2+r()*2.5),0.14,g,{seg:6,rings:5,lump:0.3,dark:0.8});}
+  if(!o.shop&&!o.plain&&r()<0.22&&w>=8){const a=4+(r()<0.5?-1:1)*0.05,g=0x4c8540;P.blob(u0+a,TK_Y,vf+0.04,1.0,Math.min(h-0.4,3.2+r()*2.5),0.14,g,{seg:6,rings:5,lump:0.3,dark:0.8});}
   return {uc,vc,w,d,h,rh};}
 // a garden shed, its door toward +v
 function tkShed(K,u,v){const {P,r}=K,c=pick([0x7a5a3c,0x5d6b4a,0x6b5a48,0x8a6a48],r);P.box(u,TK_Y,v,2.1,1.9,1.7,c);P.roof(u,TK_Y+1.9,v,2.4,0.55,2.0,0x4a4640,true,c);P.box(u-0.3,TK_Y,v+0.86,0.75,1.7,0.04,shade(c,0.75));K.sol(u,v,1.05,0.85,TK_Y+2.4);}

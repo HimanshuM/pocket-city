@@ -66,6 +66,7 @@ export * from './surface.js';
 export * from './trim.js';
 export * from './fronts.js';
 export * from './townkit.js';
+export * from './suburb.js';
 export * from './grass.js';
 export * from './shore.js';
 export * from './pools.js';

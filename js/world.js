@@ -15,8 +15,8 @@ import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCK
   laneDist,laneHouses,lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,
   oldTown,parkDrive,parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,
   propDepthMat,pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,
-  shore,signalHead,streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,tkLamp,townCar,townHomes,
-  townShops,trDoorFace,trStreetFaces,v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
+  shore,signalHead,streetClutter,structRaised,suburbHomes,surfMark,terBlock,terH,terMat,terminusBlock,tkLamp,townCar,
+  townHomes,townShops,trDoorFace,trStreetFaces,v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
@@ -323,7 +323,7 @@ function makeChunk(cx,cz){
   else if(townCore(cx,cz)){k.type='city';townShops(k,cityAt(cx,cz));}  // a town's high street, round its green (js/townkit.js)
   else if(dist!=='industrial'&&r()<(dist==='residential'?0.1:0.13)*((cityAt(cx,cz)||{}).parks||1)){k.type='park';if(r()<0.5)parkDrive(k);else park(k);}
   else if(dist!=='industrial'&&cityAt(cx,cz).town){k.type='residential';townHomes(k,cityAt(cx,cz));}  // a town's streets of cottages and terraces (js/townkit.js)
-  else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
+  else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else suburbHomes(k,cityAt(cx,cz));}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=cityHt(ox,oz);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
   if(k.type==='park')parkLife(k);  // picnics and a kickabout (js/parklife.js)
