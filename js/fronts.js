@@ -173,14 +173,15 @@ function frOldUnit(k,K,U,l0,u0,u1,rn,endR){const {P,G,slab,face,text,at,t}=K,y0=
     for(const s of [1,-1]){const B=frKit(k,trWall(c0[0]+t[0]*0.025*s,c0[2]+t[2]*0.025*s,t[0]*s,t[2]*s,0.72)),cs=Math.min(0.04,0.6/(U.tag.length*4-1));
       B.face(P,0,0.72,3.62,4.46,0,FR_GOLD);B.face(P,0.04,0.68,3.66,4.42,0.004,paint);B.text(G,U.tag,0.36,3.74,0.012,cs,FR_GOLD);
       P.tube(...B.at(0.36,0.006,4.14),...B.at(0.36,0.02,4.14),0.16,0.16,ec,8);}
-    for(const o of [0.4,0.92])face(P,ab-0.01,ab+0.01,4.46,4.52,o,IR);}}
+    for(const o of [0.4,0.92])face(P,ab-0.01,ab+0.01,4.46,4.52,o,IR);}
+  return {k:U.k,name,paint};}  // (what the inside needs to match: js/oldshops.js)
 // a shopfront across the wall K.F, its middle unit the real shop (dr.shop)
 // (unit: the kind the real shop's front must be, e.g. 'pub'; old: an old town's painted timber fronts and trades, FR_OLD)
 function frShops(k,K,dr,fs,col,sx,sz,unit,old){const {P,G,slab,face,text,at,n,t}=K,L=K.F.L,nu=L<10.5?1:L<19.5?3:5,pier=0.32,W=(L-pier)/nu,y0=0.2,trim=frTrim(fs,col);
   const fam=FR_UNITS.filter(U=>unit?U.k===unit:U.in===dr.shop),real=FR_UNITS.indexOf(fam[Math.floor(posRand(sx,sz,303)*fam.length)]||FR_UNITS[0]),base=Math.floor(posRand(sx,sz,301)*FR_UNITS.length),step=[1,5,7,11][Math.floor(posRand(sx,sz,302)*4)];
-  if(old){const fo=FR_OLD.filter(U=>unit?U.k===unit:U.in===dr.shop),ro=FR_OLD.indexOf(fo[Math.floor(posRand(sx,sz,303)*fo.length)]||FR_OLD[0]);
+  if(old){const fo=unit?FR_OLD.filter(U=>U.k===unit):FR_OLD,ro=FR_OLD.indexOf(fo[Math.floor(posRand(sx,sz,303)*fo.length)]||FR_OLD[0]);
     for(let i=0;i<nu;i++){const rn=j=>posRand(sx+i*5.13+j*0.371,sz-i*2.9+j*1.31,320+j),mine=i===(nu-1)/2;let ui=mine?ro:(base+i*step)%FR_OLD.length;if(!mine&&ui===ro)ui=(ui+1)%FR_OLD.length;
-      frOldUnit(k,K,FR_OLD[ui],i*W,i*W+pier,(i+1)*W,rn,i===nu-1);}
+      const made=frOldUnit(k,K,FR_OLD[ui],i*W,i*W+pier,(i+1)*W,rn,i===nu-1);if(mine){dr.old=made;dr.shop=FR_OLD[ui].in;}}  // (any trade: its inside is its own, js/oldshops.js; dr.shop only colours its dot on the minimap)
     return;}
   for(let i=0;i<=nu;i++)slab(P,i*W,i*W+pier,y0,3.52,0,FR_OUT+0.04,trim,'flr');  // piers
   for(let i=0;i<nu;i++){const rn=j=>posRand(sx+i*5.13+j*0.371,sz-i*2.9+j*1.31,320+j),mine=i===(nu-1)/2;

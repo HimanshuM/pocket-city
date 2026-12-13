@@ -71,6 +71,7 @@ export * from './pools.js';
 export * from './weather.js';
 export * from './skyline.js';
 export * from './interiors.js';
+export * from './oldshops.js';
 export * from './planes.js';
 export * from './flights.js';
 export * from './airfolk.js';

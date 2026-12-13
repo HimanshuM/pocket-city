@@ -355,7 +355,8 @@ function fadeSwap(fn){if(fading)return;fading=true;fadeEl.classList.add('on');se
   requestAnimationFrame(wait);},380);}
 function enterInterior(door,byLift){
   fadeSwap(()=>{
-    const K=interiorKit(door.seed),info=INTERIORS[door.kind](K,door),g=K.build();g.position.set(IOX,0,IOZ);iScene.add(g);
+    const K=interiorKit(door.seed),info=INTERIORS[door.kind==='shop'&&door.old&&INTERIORS.oldshop?'oldshop':door.kind](K,door),g=K.build();  // (a town's old shop: js/oldshops.js)
+    g.position.set(IOX,0,IOZ);iScene.add(g);
     curInt={door,group:g,fx:K.fx,boxes:K.boxes.map(b=>[b[0]+IOX,b[1]+IOZ,b[2]+IOX,b[3]+IOZ,b[4],b[5]]),
       ceils:K.ceils.map(c=>[c[0]+IOX,c[1]+IOZ,c[2]+IOX,c[3]+IOZ,c[4]]),
       surfs:K.surfs.map(f=>Object.assign({},f,{x0:f.x0+IOX,x1:f.x1+IOX,z0:f.z0+IOZ,z1:f.z1+IOZ},f.ax==='x'?{b:f.b+IOX,t:f.t+IOX}:f.ax?{b:f.b+IOZ,t:f.t+IOZ}:{})),lights:K.lights.map(([x,y,z])=>[x+IOX,y,z+IOZ]),
