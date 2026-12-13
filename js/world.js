@@ -296,11 +296,12 @@ function makeChunk(cx,cz){
   {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];setHOUSE_PAL(pl.house);setROOF_PAL(pl.roof);setB_PAL(pl.b);setFAC_PAL(pl.fac);setTALL_PAL(pl.tall);k.town=!!(C&&C.town);}  // the city's (or island's) colours
   {const gk=gcKeep(k,cx,cz);if(gk){k.keep=gk;for(const g of [k.B,k.P,k.G,k.I,k.GL,k.T])g.keep=gk;}}  // nothing tall under the Goldcrest Bridge (js/estate.js)
   {const mk=mtKeep(k,key);if(mk){k.keep=mk;k.B.keep=(x0,z0,x1,z1,t)=>mk(x0,z0,x1,z1,t,true);for(const g of [k.P,k.G,k.I,k.GL,k.T])g.keep=mk;}}  // nothing tall under the metro's curves (js/metro.js)
-  const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(airportAt(cx,cz)||gptAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),es=!custom&&land&&dist==='estate',bv=!custom&&land&&!yd&&!pw&&!!blvdSide(cx,cz),cty=!custom&&!yd&&dist==='country',rl=!custom&&land&&!yd&&!cty&&mlRail(cx,cz);  // (rl: a main line runs through: js/mltrack.js)
+  const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(airportAt(cx,cz)||gptAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),es=!custom&&land&&dist==='estate',bv=!custom&&land&&!yd&&!pw&&!!blvdSide(cx,cz),cty=!custom&&!yd&&dist==='country',rl=!custom&&land&&!yd&&!cty&&mlRail(cx,cz),dp=!custom&&!!(DEPOT_AT.get(key)||{}).big;  // (rl: a main line runs through: js/mltrack.js; dp: a two-block bus depot)
   if(cty){const [x0,x1,z0,z1]=k.cover=pwCover(cx,cz);if(RIV_BLOCKS.has(key))riverCover(k,x0,x1,z0,z1,undefined,mlRail(cx,cz)?1:2);else if(mlRail(cx,cz))mlLot(k,cx,cz,0x7fb35f,false);else if(!terBlock(cx,cz))P.box((x0+x1)/2,0,(z0+z1)/2,x1-x0,0.2,z1-z0,0x7fb35f);}  // countryside: grass right over the missing streets (round a river: js/river.js)
   else if(!coast&&!pw&&!yd&&RIV_BLOCKS.has(key)){const c=castleTouch(cx,cz)?k.cover=pwCover(cx,cz):undefined;riverCover(k,...(c||[-LOT,LOT,-LOT,LOT]),0xb9b2a5,rl?1:2);riverCurbs(k,c);}  // a river through a city block (js/river.js)
   else if(rl)mlLot(k,cx,cz);  // round a main line (js/mltrack.js)
   else if(!coast&&castleInner(cx,cz))k.cover=pwCover(cx,cz);  // Rivermeet Castle's grounds (js/castle.js)
+  else if(dp){const [x0,x1,z0,z1]=k.cover=pwCover(cx,cz);P.box((x0+x1)/2,0,(z0+z1)/2,x1-x0,0.2,z1-z0,0xb9b2a5);}  // a city's bus depot, two blocks with the street between them paved over (its kerbs: js/depots.js)
   else if(!coast&&!pw&&!yd&&!es&&!bv){  // the raised lot and its curbs (Goldcrest's are smaller: js/estate.js)
     P.box(0,0,0,LOT*2,0.2,LOT*2,0xb9b2a5);
     P.box(0,0,LOT-0.15,LOT*2,0.24,0.3,0x8f897e);P.box(0,0,-LOT+0.15,LOT*2,0.24,0.3,0x8f897e);
@@ -346,9 +347,9 @@ function makeChunk(cx,cz){
   const gl=meshOf(k.GL,airGlassMat,false),ins=meshOf(k.I,propMat,true);if(gl)gl.renderOrder=3;if(ins)ins.receiveShadow=false;  // (the airport's glass, and its insides: no shadows on them, so they're bright like a skylit hall)
   const mP=meshOf(P,propMat,true),mG=meshOf(k.G,glowMat,false),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(k.T,terMat,true),mG,gl,ins,meshOf(k.W,riverUnderMat,false),...poolMeshes(k.PL,k.PW,meshOf)].filter(Boolean);  // (k.W: the water under a river's bridges)
   meshes.forEach(m=>{if(m.material===facadeMat||m.material===glowMat||m.material===terMat)m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);  // (buildings, lights and hills are seen by the reflection snapshot, js/renderer.js; props are too small to be worth drawing again)
-  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd&&!cty&&!es&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz),cover:k.cover,coast:k.coast,hwy:k.hwy,river:k.river,shoreRow:dist==='shore'&&!RIV_MOUTHS.has(key)?'pc':dist==='quay'?'pa':null};
+  const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd&&!cty&&!es&&!rl&&!dp&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz),cover:k.cover,coast:k.coast,hwy:k.hwy,river:k.river,shoreRow:dist==='shore'&&!RIV_MOUTHS.has(key)?'pc':dist==='quay'?'pa':null};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}
-  if(!custom&&!coast&&!pw&&!yd&&!cty&&!es&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz)) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
+  if(!custom&&!coast&&!pw&&!yd&&!cty&&!es&&!rl&&!dp&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz)) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
     if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=k.town?townCar(r):makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*(kerbX(cx,cz,sx)+1)+(sx?0:al),z=oz+sz*35+(sz?0:al);
     if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)||busStopNear(x,z,12)||gcNear(x,z)){disposeCar(c);continue;}  // don't park across a lane's mouth, or at a bus stop
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}

@@ -46,6 +46,7 @@ export * from './airport.js';
 export * from './terrain.js';
 export * from './mountains.js';
 export * from './player.js';
+export * from './depotruns.js';
 export * from './carboard.js';
 export * from './cardoors.js';
 export * from './crash.js';

@@ -14,8 +14,8 @@ import {MT_ST} from './metro.js';
 import {obbDist} from './collision.js';
 import {AMBER,CAR_FADE,CSHADOW_SEE,LR,carFadeMat,carGlassMat,carGrille,carParts,carShadowAdd,carShadowDone,lampRole,
   lampUnit,sideSeam,updateCarLamps,wheelModel,wheelModelLo} from './carparts.js';
-import {BIKE_MIX,BIKE_SHARE,BIKE_STAND,BUSES,CAYT,DAMAGED,TAXI_COL,bikeLean,bikeRider,busChooseNext,busDrive,carHorn,
-  dmgGeo,dmgRepair,hasSignals,helmDone,helmOn,helmPut,lookScenes,lookSlow,peds,player,signalAt,taxiChooseNext,
+import {BIKE_MIX,BIKE_SHARE,BIKE_STAND,BUSES,CAYT,DAMAGED,TAXI_COL,bikeLean,bikeRider,busChooseNext,busDrive,busTurned,
+  carHorn,dmgGeo,dmgRepair,hasSignals,helmDone,helmOn,helmPut,lookScenes,lookSlow,peds,player,signalAt,taxiChooseNext,
   taxiCityAt,taxiDrive,updateKnocked,wheelieFront} from './index.js';  // (files loaded later: index.js runs every module in order)
 const traffic=[],freeCars=[];  // (how many traffic cars: OPT.traffic, the 'Traffic' setting)
 /* car types. Models face -z, y is the bottom of each box. hw/hl = half width/length (collisions), wr = wheel
@@ -538,7 +538,7 @@ function updateTraffic(dt,F){
       if(c.s>=ln&&c.nextLink){let n=c.nextLink;if(n.ramp&&c.lo>0.5)n=c.link.next[0];  // (on into the next piece of highway, or onto the slip road; not yet in the outer lane, it can't)
         c.s-=ln;c.link=n;c.d=n.d;if(n.ramp){c.lo=c.loT=0;}c.node=n.A||n.B||c.node;chooseNext(c);}
       else if(c.s>=ln){const over=c.s-ln;tStartTurn(c);c.t=over/c.len;}}
-    else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;c.link=c.nlink||null;if(c.link)c.d=c.link.d;if(c.bus)c.bus.i=(c.bus.i+1)%c.bus.line.nodes.length;chooseNext(c);}}
+    else{c.t+=c.v*dt/c.len;if(c.t>=1){const over=(c.t-1)*c.len;c.d=c.nd;c.mode='road';c.s=over;c.link=c.nlink||null;if(c.link)c.d=c.link.d;if(c.bus)busTurned(c);chooseNext(c);}}
     const h0=c.h;tPose(c);
     // back in its lane after a crash (js/crash.js): it eases out of the angle it came to rest at, and once it's moving, back across into the lane
     if(c.hOff){c.hOff*=Math.exp(-1.5*dt*Math.min(1,c.v/3));if(Math.abs(c.hOff)<0.01)c.hOff=0;c.h+=c.hOff;c.obj.rotation.y=c.h;if(c.v>5)c.loT=0;}

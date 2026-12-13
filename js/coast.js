@@ -6,8 +6,8 @@ import {REFL,REFL_GLSL,REFL_LAYER,scene,skyMat} from './renderer.js';
 import {canvasTex,groundMat} from './textures.js';
 import {swayed} from './geometry.js';
 import {bench,lamp,posRand,solid} from './world.js';
-import {PIER_CX,RIVER_GLSL,RIVER_U,RIV_BRIDGE_BITS,RIV_MOUTHS,blvdZebra,downQuad,drawRiver,estateAt,ferryJettyBlock,
-  night,riverGap,termCol,terminalShore,updateAoMap,updateRiverMap} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {DEPOT_NODES,PIER_CX,RIVER_GLSL,RIVER_U,RIV_BRIDGE_BITS,RIV_MOUTHS,blvdZebra,downQuad,drawRiver,estateAt,
+  ferryJettyBlock,night,riverGap,termCol,terminalShore,updateAoMap,updateRiverMap} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Block row COAST_CZ is Pocket City's own seafront: its north edge is the seaside road (z = COAST_CZ*80), and the
 // sea starts there. These shore blocks span the full 80 m width so they also cover the road stubs between them.
 // Local z inside a shore block: -40 road centre, -34..-28 walkway, then sand (beach) or a sea wall at -22
@@ -45,6 +45,8 @@ function coastY(x,z){
 // generators are written for a south-facing shore (land at -z) and build through it. Everything they add (boxes,
 // faces, roofs, solids, lamps) is turned by 90-degree steps, so boxes stay boxes.
 const SHORE_TURN=[(x,z)=>[x,z],(x,z)=>[z,-x],(x,z)=>[-x,-z],(x,z)=>[-z,x]];
+// which of a block's corners have no zebra crossings (1 NW, 2 NE, 4 SE, 8 SW): the boulevard's junctions, and where a street is closed inside a bus depot
+const noZebra=(cx,cz)=>{const dn=(x,z)=>DEPOT_NODES.has(x+','+z);return blvdZebra(cx,cz)|(dn(cx,cz)?1:0)|(dn(cx+1,cz)?2:0)|(dn(cx+1,cz+1)?4:0)|(dn(cx,cz+1)?8:0);};
 function turnKit(k,face){
   if(!face)return k;const T=SHORE_TURN[face],odd=face&1,X=k.ox,Z=k.oz;
   const gb=g=>({box(x,y,z,sx,sy,sz,c,w){const [a,b]=T(x,z);odd?g.box(a,y,b,sz,sy,sx,c,w):g.box(a,y,b,sx,sy,sz,c,w);},
@@ -191,7 +193,7 @@ let landKey='';
 function updateLandMap(F){
   const c0=Math.floor(F.x/CH)-LM/2,z0=Math.floor(F.z/CH)-LM/2,key=c0+','+z0;if(key===landKey)return;landKey=key;
   for(let j=0;j<LM;j++)for(let i=0;i<LM;i++){const o=(j*LM+i)*4,L=isLand(c0+i,z0+j),c=L?null:coastAt(c0+i,z0+j);
-    landData[o]=(L?128:0)|(RIV_BRIDGE_BITS.get((c0+i)+','+(z0+j))||0);landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=L&&(isCountry(c0+i,z0+j)||estateAt(c0+i,z0+j)||(cityAt(c0+i,z0+j)||{}).town)?0:L&&blvdZebra(c0+i,z0+j)?64+blvdZebra(c0+i,z0+j):255;}
+    landData[o]=(L?128:0)|(RIV_BRIDGE_BITS.get((c0+i)+','+(z0+j))||0);landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=L&&(isCountry(c0+i,z0+j)||estateAt(c0+i,z0+j)||(cityAt(c0+i,z0+j)||{}).town)?0:L&&noZebra(c0+i,z0+j)?64+noZebra(c0+i,z0+j):255;}
   landTex.needsUpdate=true;LANDMAP_U.landO.value.set(c0*CH,z0*CH);}
 // cut a material away where landKeep is (land) or isn't (sea); a river (js/river.js) counts as sea, except where a
 // street bridges it: the street's ground stays, and the bridge has its own water underneath (riverUnderMat)
@@ -232,4 +234,4 @@ function updateWater(dt,F){
 }
 export {SEA_Y,SHORE_OZ,PAVE,shoreType,sandY,coastD,SIDE_FACE,coastKind,coastY,SHORE_TURN,turnKit,palm,palm0,walkway,
   promenade,beach,shore,ROCKS,coastBlock,rockEdge,boulder,railing,makeWaterTex,waterTex,water,LM,landData,landTex,
-  LANDMAP_U,LAND_GLSL,landKey,updateLandMap,landClip,WATER_SNAP,WATER_U,updateWater};
+  LANDMAP_U,LAND_GLSL,landKey,updateLandMap,landClip,WATER_SNAP,WATER_U,updateWater,noZebra};

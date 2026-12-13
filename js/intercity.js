@@ -190,7 +190,7 @@ function updateDepotBoards(){const cx=camera.position.x,cz=camera.position.z,now
     if(now>B.t){B.t=now+2;drawDepotBoard(B,D);B.tex.needsUpdate=true;}}}
 // walking up to a bus parked in a depot's yard: it's out of service, and where the coaches leave from
 function nearParkedBus(){const p=player;if(p.car||p.bus||p.inside||p.taxi)return null;const D=DEPOT_AT.get(Math.floor(p.x/CH)+','+Math.floor(p.z/CH));
-  if(!D||!D.parked||!D.parked.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<7.5))return null;
+  const pk=D&&D.parks&&D.parks[Math.floor(p.x/CH)+','+Math.floor(p.z/CH)];if(!pk||!pk.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<7.5))return null;
   if(interServed(D))return 'Parked, not in service. Coaches ('+[...new Set(interStopsAt(D).map(st=>st.line.name))].join(', ')+') stop at the bay in front of the waiting hall: buy a ticket inside';
   const o=DEPOTS.filter(x=>x.city===D.city&&interServed(x));return 'Parked, not in service. No coaches call at this depot'+(o.length?': they leave from '+o.map(x=>x.name).join(' and '):'');}
 

@@ -15,7 +15,8 @@ import {gptAt} from './terminus.js';
 import {mlRail} from './mltrack.js';
 import {BUMP,CAR_TYPES,GLASS,carBumper,carLights,chooseNext,freeCars,legLen,makeCar,tPose,traffic,turnGeom} from './cars.js';
 import {pathAt,peds} from './people.js';
-import {cam,carThud,fadeSwap,focus,glassMat,interArrived,interHold,interPace,player,seat,seatedPerson,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {cam,carThud,depotArrive,fadeSwap,focus,glassMat,interArrived,interHold,interPace,player,seat,seatedPerson,
+  toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Bus lines run fixed loops on the street grid (BUS_LINES: the corners of each loop). A bus is a traffic car of
 // type 'bus' with c.bus set: the traffic code drives it (lanes, lights, queues, giving way), but at junctions it
 // follows its line (chooseNext), it's never recycled, and busDrive makes it pull in at each stop, wait while people
@@ -152,12 +153,24 @@ function initBuses(){
       chooseNext(c);tPose(c);traffic.push(c);BUSES.push(c);}}
 }
 // the bus's next turn: along its line
-function busChooseNext(c){const L=c.bus.line,n=L.nodes.length,j=(c.bus.i+1)%n,node=L.nodes[j];c.nd=L.dirs[j];c.next=turnGeom(node,c.d,c.nd);}
+function busChooseNext(c){const b=c.bus,L=b.line,n=L.nodes.length;
+  // (off its line, on the way from or to its depot: the next street on its way, js/depotruns.js; on the gate's own street, straight on)
+  if(b.dead){const p=b.dead.path&&b.dead.path[b.dead.k];if(p){c.nd=p.d;c.next=turnGeom(p.node,c.d,c.nd);}else{c.nd=c.d;c.next=turnGeom([c.node[0]+c.d[0],c.node[1]+c.d[1]],c.d,c.nd);}return;}
+  const j=(b.i+1)%n,node=L.nodes[j];c.nd=L.dirs[j];c.next=turnGeom(node,c.d,c.nd);}
+// a bus has turned into its next street: one further round its line, or along its way to or from the depot (where
+// that way ends on its line, it takes up service there)
+function busTurned(c){const b=c.bus;if(!b.dead){b.i=(b.i+1)%b.line.nodes.length;return;}
+  const D=b.dead;if(!D.path)return;D.k++;if(D.k>=D.path.length&&D.join!==undefined){b.i=D.join;b.dead=null;b.served=null;}}
 const smooth01=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
 // at a stop and pulling in or out: returns the speed to aim for
 function busDrive(c,dt,target){
   const b=c.bus;
   c.busLo=null;
+  // not in service: no stops; bound for its depot, it draws up at the gate on the last street of its way
+  if(b.dead){b.at=null;const D=b.dead.gate;
+    if(D&&c.mode==='road'&&b.dead.k>=b.dead.path.length){const dd=D.enter.s-c.s;
+      if(dd>-3){target=Math.min(target,Math.sqrt(3*Math.max(0,dd)));if(dd<0.6&&c.v<0.7){c.v=0;depotArrive(c,D,focus());return 0;}}}
+    return Math.min(target,BUS_V);}
   if(b.at){b.dwell-=dt;c.busLo=-1.5;
     const boarding=peds.some(p=>p.ok&&p.bus&&p.bus.st===b.at&&p.bus.ph==='board');
     if(b.dwell>0||boarding&&b.dwell>-8)return 0;
@@ -351,7 +364,7 @@ function busVia(b){const L=b.line,n=L.nodes.length,to=busHeadsign(b),out=[];
   for(let k=0;k<n&&out.length<3;k++){const st=L.stopAt[(b.i+k)%n];if(!st||st===b.served||st===b.at)continue;const nm=L.inter?st.depot.city.name:st.name;if(nm===to)break;if(!out.includes(nm))out.push(nm);}
   return out;}
 // a bus's sign: its number and where it's going; the side signs (side) also say which way: via its next stops
-function busSignRow(c,side){const b=c.bus;if(!b)return bsRow('bus:-',(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsText(g,'NOT IN SERVICE',BSB.W/2,y+33,480,34,'#ffb21e',true);});
+function busSignRow(c,side){const b=c.bus;if(!b||b.dead)return bsRow('bus:-',(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsText(g,'NOT IN SERVICE',BSB.W/2,y+33,480,34,'#ffb21e',true);});
   const to=busHeadsign(b),L=b.line,via=side?busVia(b):[];
   if(!via.length)return bsRow('bus:'+L.name+':'+to,(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsChip(g,L,6,y);bsText(g,to,104,y+33,396,36,'#ffb21e');});
   return bsRow('busv:'+L.name+':'+to+':'+via.join('|'),(g,y)=>{g.fillStyle='#111214';g.fillRect(0,y,BSB.W,BSB.rh);bsChip(g,L,6,y);
@@ -370,7 +383,7 @@ function updateBusSigns(){
       for(const s of [1,-1]){_bse.set(0,s>0?a:a+Math.PI,0);_bsq.setFromEuler(_bse);_bsp.set(sx+ox*0.035*s,2.9,sz+oz*0.035*s);_bss.set(3.7,0.4625,1);put(_bsm.compose(_bsp,_bsq,_bss),row);}}}
   m.count=n;m.instanceMatrix.needsUpdate=true;BSB.row.needsUpdate=true;}
 export {BUS_LINES,BUS_STOP_S,BUS_DWELL,BUS_V,BUS_STOPS,BUS_STOPS_BY_KEY,BUSES,STOP_NAMES,STOP_LANDMARKS,busStop,
-  setupBusLines,busHeadsign,busStopNear,busNextStop,drawBusStops,initBuses,busChooseNext,smooth01,busDrive,busArrive,
+  setupBusLines,busHeadsign,busStopNear,busNextStop,drawBusStops,initBuses,busChooseNext,busTurned,smooth01,busDrive,busArrive,
   busPedStep,busStandsAt,busDoor,maybeWaitForBus,boardableBus,busInsideGeo,BUS_SEAT,boardBus,leaveBus,busExit,_bv,_bt,
   busStep,busCamera,toggleBusView,busFast,takeBus,_busLineT,keepLinesRunning,_drivenStopT,updateDrivenBus,busLights,
   BSB,_bsm,_bsq,_bse,_bsp,_bss,bsMat,BUS_SIGNS,bsInit,bsRow,bsHex,bsText,bsChip,busVia,busSignRow,stopSignRow,
