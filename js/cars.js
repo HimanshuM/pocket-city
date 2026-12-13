@@ -1,7 +1,7 @@
 /* ---------- cars ---------- */
 import * as THREE from 'three';
 import {CAR_COLS,CH,OPT,R,R0,clamp,pick,shade,wrapA} from './util.js';
-import {countryRoad,roadKey,roadLand} from './worldplan.js';
+import {cityAt,countryRoad,roadKey,roadLand} from './worldplan.js';
 import {camera,scene} from './renderer.js';
 import {carLightMat,carMat,propMat} from './textures.js';
 import {GB} from './geometry.js';
@@ -241,6 +241,15 @@ const CAR_TYPES={
 const CAR_MIX=['sedan','sedan','sedan','hatch','hatch','city','city','wagon','wagon','suv','suv','van','van','pickup','sports','muscle','roadster'];  // traffic and parked cars
 // (a share of them two-wheelers: BIKE_MIX, js/bikes.js)
 const pickCarType=r=>{const f=r();return f<BIKE_SHARE?BIKE_MIX[f/BIKE_SHARE*BIKE_MIX.length|0]:CAR_MIX[(f-BIKE_SHARE)/(1-BIKE_SHARE)*CAR_MIX.length|0];};
+// A town's cars are plain, cheap ones (the owner, 2026-12-13: no sports cars, roadsters or SUVs in towns, more budget
+// cars): small hatchbacks and city cars, a few saloons and estates, vans and pickups, the odd scooter, in sober colours.
+// townCar makes one; townAt says a spot is in a town; townFits says a car already made may be seen there.
+const TOWN_MIX=['hatch','hatch','hatch','hatch','hatch','city','city','city','city','sedan','sedan','wagon','van','van','pickup','pickup'];
+const TOWN_COLS=[0xa7b1bc,0xf2f2f2,0x2b2d33,0x1f4d7a,0x7a2a2a,0x2f5a44,0xc9b98a,0x6f7a86,0x8a5a32,0xd9d2c0,0x3f6a8a,0x9a3a30];
+const townCarType=r=>{const f=r();return f<0.06?'scooter':TOWN_MIX[Math.min(TOWN_MIX.length-1,(f-0.06)/0.94*TOWN_MIX.length|0)];};
+const townCar=(r,rider)=>{const c=makeCar(pick(TOWN_COLS,r),townCarType(r),rider);c.plain=true;return c;};  // (plain: made for a town)
+const townAt=(x,z)=>!!(cityAt(Math.floor(x/CH),Math.floor(z/CH))||{}).town;
+const townFits=c=>TOWN_MIX.includes(c.type)||c.type==='scooter'||c.type==='bus';
 // how shiny a part of a car is, from its colour (carMat in js/textures.js): glass, chrome, dark plastic and rubber, paint
 const carGloss=c=>c===GLASS?0.85:c===CHROME?0.6:c===TRIM||c===BUMP||c===0x16181c||c===0x3a3a3a||c===0x2a2422||c===0x15171a?0.06:0.1;
 // every car of the same type and colour shares one model (body and lights), made the first time it's needed
@@ -372,6 +381,13 @@ function pathAhead(c,dist,out){
   const nl=c.mode==='road'?G.link:c.nlink;
   return t<=1?bzPt(G,t,out):nl?linkPt(nl,(t-1)*G.len,0,out):roadPt(G.node,c.nd,(t-1)*G.len,0,out);
 }
+// the car to put into the traffic at (x, z), round F: c itself (one being recycled), or a new one if there's none, or if
+// c doesn't belong where it would be seen (a sports car coming back in a town, or anywhere while you're in one; a
+// town's plain car coming back somewhere else): the new one takes its place in the list
+function trafficCar(c,x,z,F){const town=townAt(x,z)||townAt(F.x,F.z);
+  if(c&&(town?!townFits(c):c.plain)&&!c.bus&&!c.taxi&&!c.knock&&!c.npcB&&c!==player.car){const i=traffic.indexOf(c);if(i>=0){disposeCar(c);traffic.splice(i,1,null);c=null;}}  // (its place in the list is kept for the new one)
+  if(!c){c=taxiCityAt(x,z)&&R0()<0.12?makeCar(TAXI_COL,'taxi'):estateAt(Math.floor(x/CH),Math.floor(z/CH))?luxCar(R0):town?townCar(R0,true):makeCar(pick(CAR_COLS,R0),pickCarType(R0),true);c.src='traffic';const i=traffic.indexOf(null);if(i>=0)traffic[i]=c;else traffic.push(c);}  // (some of a city's traffic is taxis: js/taxi.js)
+  return c;}
 function spawnTraffic(c,F,init){
   const fx=Math.round(F.x/CH),fz=Math.round(F.z/CH);
   if(R0()<0.4&&spawnOnHighway(c,F,init))return;  // (near a highway, some traffic starts out on it: it has no junctions on the way)
@@ -381,7 +397,7 @@ function spawnTraffic(c,F,init){
     if(dist<(init?25:80)||dist>R*CH||!roadLand(node,d)||!roadOpen(node,d))continue;  // no roads into the sea or a parkway
     if(traffic.some(o=>o!==c&&Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12))continue;
     if(freeCars.some(o=>Math.hypot(o.obj.position.x-x,o.obj.position.z-z)<12)||Math.hypot(player.x-x,player.z-z)<12)continue;  // not on top of a car left in the road, or you
-    if(!c){c=taxiCityAt(x,z)&&R0()<0.12?makeCar(TAXI_COL,'taxi'):estateAt(Math.floor(x/CH),Math.floor(z/CH))?luxCar(R0):makeCar(pick(CAR_COLS,R0),pickCarType(R0),true);c.src='traffic';traffic.push(c);}  // (some of a city's traffic is taxis: js/taxi.js)
+    c=trafficCar(c,x,z,F);
     Object.assign(c,{mode:'road',node,d,s,cruise:8+R0()*4,v:6,stuck:0,ignore:0,lo:0,loT:0,lov:0,held:0,link:null});chooseNext(c);tPose(c);return;}
 }
 // a car somewhere on a highway link near F (in either lane where it's wide), if one passes close enough
@@ -393,7 +409,7 @@ function spawnOnHighway(c,F,init){
   if(dist<(init?25:80)||dist>R*CH)return false;
   const near=o=>Math.hypot(o.obj.position.x-p.x,o.obj.position.z-p.z)<14;
   if(traffic.some(o=>o!==c&&near(o))||freeCars.some(near)||Math.hypot(player.x-p.x,player.z-p.z)<14)return false;
-  if(!c){c=makeCar(pick(CAR_COLS,R0),pickCarType(R0),true);c.src='traffic';traffic.push(c);}
+  c=trafficCar(c,p.x,p.z,F);
   Object.assign(c,{mode:'road',node:L.A||L.B||[0,0],d:L.d,s,cruise:8+R0()*4,v:15,stuck:0,ignore:0,lo,loT:lo,lov:0,held:0,link:L});chooseNext(c);tPose(c);return true;}
 // is the oncoming lane free from just behind this car to len metres ahead of it?
 function oncomingClear(c,len){
@@ -539,4 +555,4 @@ export {traffic,freeCars,GLASS,BUMP,HEAD,TAIL,CHROME,TRIM,carLights,carBody,carS
   makeCar,WHEEL_R,WMAX,WHEEL_NEAR,CAR_NEAR,CAR_IN,wheels,wheelsLo,_wm,_wq,_we,_wp,_ws,_ms,_up,MARKS,tyreMarks,markNext,
   layTyreMarks,updateWheels,carLod,placeCar,disposeCar,detach,tPose,_tp,legLen,turnGeom,chooseNext,tStartTurn,roadPt,
   bzPt,pathAhead,spawnTraffic,spawnOnHighway,oncomingClear,_hlc,hwLaneClear,_near,_ppl,_cross,_pa,youAreQueued,
-  firstHit,updateTraffic};
+  firstHit,updateTraffic,TOWN_MIX,TOWN_COLS,townCarType,townCar,townAt,townFits,trafficCar};

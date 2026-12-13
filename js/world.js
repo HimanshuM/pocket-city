@@ -15,8 +15,8 @@ import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCK
   laneDist,laneHouses,lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,
   oldTown,parkDrive,parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,
   propDepthMat,pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,
-  shore,signalHead,streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,tkLamp,townHomes,townShops,
-  trDoorFace,trStreetFaces,v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
+  shore,signalHead,streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,tkLamp,townCar,townHomes,
+  townShops,trDoorFace,trStreetFaces,v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
@@ -255,7 +255,7 @@ function residential(k){
     for(const [g0,g1] of [[-0.9,0.9],[db-1.7,db+1.7]].sort((p,q)=>p[0]-q[0]).concat([[9.6,9.6]])){
       if(g0-b0>0.3){const [x,z,fsx,fsz]=pbox(9.4,0.2,(b0+g0)/2,g0-b0,0.9,0.12,0xf4f1ea);solid(k,x,z,fsx/2,fsz/2,1.1);}b0=g1;}
     for(const s of [-1,1])if(r()<0.6)tree(k,...at(-8.2,s*7.5),0.8+r()*0.3);
-    if(r()<0.25){const [x,z]=at(4.5,db),c=makeCar(pick(CAR_COLS,r),pickCarType(r));placeCar(c,k.ox+x,k.oz+z,Math.atan2(fx,fz));k.cars.push(c);}
+    if(r()<0.25){const [x,z]=at(4.5,db),c=k.town?townCar(r):makeCar(pick(CAR_COLS,r),pickCarType(r));placeCar(c,k.ox+x,k.oz+z,Math.atan2(fx,fz));k.cars.push(c);}
   }
   for(const t of [-21,-7,7,21]){ if(r()<0.7)tree(k,33,t,0.8); if(r()<0.7)tree(k,-33,t,0.8); if(r()<0.7)tree(k,t,33,0.8); if(r()<0.7)tree(k,t,-33,0.8); }
 }
@@ -349,7 +349,7 @@ function makeChunk(cx,cz){
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd&&!cty&&!es&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz),cover:k.cover,coast:k.coast,hwy:k.hwy,river:k.river,shoreRow:dist==='shore'&&!RIV_MOUTHS.has(key)?'pc':dist==='quay'?'pa':null};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}
   if(!custom&&!coast&&!pw&&!yd&&!cty&&!es&&!rl&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz)) for(const [sx,sz,dx,dz] of [[1,0,0,1],[-1,0,0,-1],[0,1,-1,0],[0,-1,1,0]]){
-    if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*(kerbX(cx,cz,sx)+1)+(sx?0:al),z=oz+sz*35+(sz?0:al);
+    if(r()>0.4)continue;const al=(r()-0.5)*(CH-30),c=k.town?townCar(r):makeCar(pick(CAR_COLS,r),pickCarType(r)),x=ox+sx*(kerbX(cx,cz,sx)+1)+(sx?0:al),z=oz+sz*35+(sz?0:al);
     if(k.lanes.some(l=>laneDist(x,z,l)<LANE_W/2+3.5)||busStopNear(x,z,12)||gcNear(x,z)){disposeCar(c);continue;}  // don't park across a lane's mouth, or at a bus stop
     placeCar(c,x,z,Math.atan2(-dx,-dz));c.src=ch;ch.parked.push(c);}
   ch.clutter=k.clutter||null;ch.chimneys=k.chimneys||null;ch.stacks=k.stacks||null;ch.ads=k.ads||null;ch.pitch=k.pitch||null;  // (street clutter, chimney smoke: js/details.js)

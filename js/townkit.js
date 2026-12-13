@@ -1,9 +1,9 @@
 /* ---------- the town kit: cottages, terraces and their gardens, each street side in its own frame ---------- */
-import {BRICK_COLS,CAR_COLS,CH,GREENS,HOUSE_PAL,ROOF_PAL,hash2,pick,rng,shade} from './util.js';
+import {BRICK_COLS,CH,GREENS,HOUSE_PAL,ROOF_PAL,hash2,pick,rng,shade} from './util.js';
 import {door,leafTree,posRand,shrub,solid,solidUp,townCore} from './world.js';
 import {CHIM_COLS} from './details.js';
 import {oBoxMake} from './collision.js';
-import {makeCar,pickCarType,placeCar} from './cars.js';
+import {disposeCar,placeCar,townCar} from './cars.js';
 import {aoRect} from './contact.js';
 import {trFace,trMix,trRail,trRing,trWall} from './trim.js';
 import {FR_CREAM,FR_DOORS,frKit,frPlinth,frShops} from './fronts.js';
@@ -26,7 +26,7 @@ function tkKit(k,x,z,h,r){const c=Math.cos(h),s=Math.sin(h),W=(u,v)=>[x+u*c+v*s,
     door(u,v,kind,floors){const [X,Z]=W(u,v);return door(k,X,Z,Math.round(s*1e6)/1e6,Math.round(c*1e6)/1e6,kind,floors);},
     smoke(u,y,v){const [X,Z]=W(u,v);(k.chimneys||(k.chimneys=[])).push(k.ox+X,y,k.oz+Z);},
     // a car parked at (u, v), its nose turned hd from facing away from the street
-    car(u,v,hd){const [X,Z]=W(u,v),cr=makeCar(pick(CAR_COLS,r),pickCarType(r));if(cr.T.bike)return;placeCar(cr,k.ox+X,k.oz+Z,h+hd);k.cars.push(cr);},
+    car(u,v,hd){const [X,Z]=W(u,v),cr=townCar(r);if(cr.T.bike){disposeCar(cr);return;}placeCar(cr,k.ox+X,k.oz+Z,h+hd);k.cars.push(cr);},
     run(f){twFrame([k.B,k.P,k.G],x,z,h,f);}};}
 // a tree in the frame (not one of the block's own: no r() of the block's)
 function tkTree(K,u,v,s){leafTree(K.P,u,TK_Y,v,s,pick(GREENS,K.r));K.sol(u,v,0.25*s,0.25*s,TK_Y+4*s);}
@@ -237,7 +237,7 @@ function townShops(k,C){const {P}=k,r0=rng(hash2(Math.round(k.ox)-41,Math.round(
     if(townCore(cx+1,cz))for(let i=0;i<4;i++){const z=-21+i*14;tkBunting(P,[29.6,6.4,z+(i&1?2.5:-2.5)],[50.4,6.4,z+(i&1?-2.5:2.5)],22,1.1);}
     if(townCore(cx,cz+1))for(let i=0;i<4;i++){const x=-21+i*14;tkBunting(P,[x+(i&1?2.5:-2.5),6.4,29.6],[x+(i&1?-2.5:2.5),6.4,50.4],22,1.1);}}
   const m=L-2*D-2;P.box(0,TK_Y,0,m,0.05,m,TK_COBBLE);  // a cobbled yard, a few cars left in it
-  for(let i=-2;i<2;i++)if(r0()<0.5){const c=makeCar(pick(CAR_COLS,r0),pickCarType(r0));if(!c.T.bike){placeCar(c,k.ox+i*2.6+1.3,k.oz-m/2+2.6,r0()<0.5?0:Math.PI);k.cars.push(c);}}
+  for(let i=-2;i<2;i++)if(r0()<0.5){const c=townCar(r0);if(!c.T.bike){placeCar(c,k.ox+i*2.6+1.3,k.oz-m/2+2.6,r0()<0.5?0:Math.PI);k.cars.push(c);}}
   for(const [x,z] of [[-m/2+2,m/2-2],[m/2-2,m/2-2]]){leafTree(P,x,TK_Y,z,0.8+r0()*0.3,pick(GREENS,r0));solid(k,x,z,0.25,0.25,4);}}
 /* what a town's walls and roofs are made of, from its palette (js/worldplan.js, PALS in js/util.js): walls: the styles
    to pick from with each one's share (more stone and brick in the north, more colour wash by the sea); the colours of
