@@ -1,6 +1,6 @@
 /* ---------- player ---------- */
 import {clamp,lerp,wrapA} from './util.js';
-import {groundY,outBlocked} from './world.js';
+import {groundY,outBlocked,slopeY} from './world.js';
 import {SEA_Y} from './coast.js';
 import {boardWheel,nearWheelGate,wheelExit} from './pier.js';
 import {boardShip,boardableShip,buyTicket,nearGangway,nearTicketDesk,noTicket,shipExit,validTicket} from './cruise.js';
@@ -19,7 +19,6 @@ import {bikeLean,bikeWheelie,bikeWheelieRig,rideOff,rideOn} from './bikes.js';
 import {boardBus,boardableBus,busExit,takeBus} from './bus.js';
 import {boardTaxi,boardableTaxi,taxiExit} from './taxi.js';
 import {interBoardNo,nearDepotCounter,showBusTickets} from './intercity.js';
-import {terH} from './terrain.js';
 import {BAIL_V,airFolkPush,azFolkPush,bailOut,beachFolkPush,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boardPlane,
   boardablePlane,boatEnter,boatExit,buyFlight,canBoard,carDentWall,carThud,cartBoard,cartExit,castleFolkPush,
   ckFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,heliEnter,heliExit,intBlocked,intBoxes,
@@ -96,14 +95,18 @@ function drive(dt,inp){
   // (where the ground drops away, off the end of a bank, say, the car flies and falls: c.vy; it lands with a thud and a bounce)
   // (on a hill, js/terrain.js: the drop of the slope itself doesn't count, so the car follows it without hopping or
   // bobbing, and the car tilts with the ground and runs faster downhill)
-  const g=groundY(pos.x,pos.z,pos.y,true),hh=terH(pos.x,pos.z),tdy=c.th===undefined?0:hh-c.th;c.th=hh;c.vy=c.vy||0;
+  // (the same on the islands' open ground and roads: slopeY, js/world.js. Only as much of the ground's rise or fall as
+  // a slope of about 50 degrees would give in this frame counts as slope: off a cliff or a bridge's edge the car falls)
+  const g=groundY(pos.x,pos.z,pos.y,true),hh=slopeY(pos.x,pos.z,pos.y),sl=Math.hypot(c.v,c.vl||0)*dt*1.2+0.03,tdy=c.th===undefined?0:clamp(hh-c.th,-sl,sl);c.th=hh;c.vy=c.vy||0;
   if(pos.y>g+0.08-Math.min(0,tdy)||c.vy<0){c.vy-=20*dt;pos.y+=c.vy*dt;if(pos.y<=g){if(c.vy<-4){carThud(Math.min(1,-c.vy/14));c.svy+=c.vy*0.3;}if(T.bike&&c.vy<-9&&!c.throwQ)c.throwQ={vx:-Math.sin(c.h)*c.v,vz:-Math.cos(c.h)*c.v};pos.y=g;c.vy=0;}}
   else{c.sy-=g-pos.y-tdy;pos.y=g;}
   {const T=c.T,fx=-Math.sin(c.h),fz=-Math.cos(c.h),hl=T.hl*0.8,hw=T.hw*0.9;
-    const tp=Math.atan2(terH(pos.x+fx*hl,pos.z+fz*hl)-terH(pos.x-fx*hl,pos.z-fz*hl),2*hl),tr=Math.atan2(terH(pos.x-fz*hw,pos.z+fx*hw)-terH(pos.x+fz*hw,pos.z-fx*hw),2*hw),e=1-Math.exp(-dt*10);
+    const tp=Math.atan2(slopeY(pos.x+fx*hl,pos.z+fz*hl,pos.y)-slopeY(pos.x-fx*hl,pos.z-fz*hl,pos.y),2*hl),tr=Math.atan2(slopeY(pos.x-fz*hw,pos.z+fx*hw,pos.y)-slopeY(pos.x+fz*hw,pos.z-fx*hw,pos.y),2*hw),e=1-Math.exp(-dt*10);
     const lean=T.bike?bikeLean(turn,c.v)+(c.foot||0)*0.09:0;  // a bike leans into the turn (js/bikes.js), and onto your foot when stopped (js/carboard.js)
     c.obj.rotation.order='YXZ';c.obj.rotation.x+=(tp-c.obj.rotation.x)*e;c.obj.rotation.z+=(tr+lean-c.obj.rotation.z)*e;
-    if(pos.y<=g+0.01)c.v-=9.8*Math.sin(tp)*0.6*dt;}
+    // (gravity along the slope; from about 25 degrees it pulls harder and harder, so nothing drives up a slope steeper
+    // than about 40 degrees, it rolls back; on a steep side slope the car slides down sideways)
+    if(pos.y<=g+0.01){const st=clamp((Math.abs(tp)-0.42)/0.33,0,1),sr=clamp((Math.abs(tr)-0.4)/0.3,0,1);c.v-=9.8*Math.sin(tp)*(0.6+1.6*st*st*(3-2*st))*dt;if(sr>0)c.vl=(c.vl||0)-9.8*Math.sin(tr)*1.2*sr*dt;}}
   c.obj.rotation.y=c.h;
   c.svy+=(-160*c.sy-10*c.svy)*dt;c.sy=clamp(c.sy+c.svy*dt,-0.25,0.25);
   const pitch=clamp((c.v-v0)/Math.max(dt,1e-4)*0.004,-0.06,0.045);

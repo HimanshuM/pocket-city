@@ -200,6 +200,38 @@ Each step: **Goal**, what to **Build**, what to **Reuse**, and **Done when**. Pi
 **Greenholm's south**, from the Great Strait Bridge's landing through Ashby to Kingsford (gentle ground, towns the
 town kit already makes, a city at the end). Do not widen to a whole island until the pilot is good.
 
+### Phase T: a pilot on Sunset Cay (first, agreed 2026-12-13)
+
+The owner's idea: before any of the new world, build the lone mountain that Sunset Cay was always meant to have
+(a tall cliff inland, dense forest round it, a hiking trail up through the forest), so that steep ground, forests
+and trails are worked out on a small island where everything else already exists. What is learnt here becomes
+steps L1, L4, P2 and V2, V3 of the new world.
+
+**T1. Cars on slopes** (done 2026-12-13). A driven car on an island's open ground stayed level and rose in steps:
+the driving code only knew the old world's hills. Now `slopeY` (js/world.js) gives the smooth ground anywhere
+(`v2Slope` on the islands), the car tilts with it and follows it, steep slopes push back, and the camera stays
+above island ground (`camFloor`). Checked by a fast simulation up, over and across Sunset Ridge (pitch within a
+degree of the slope at 27 degrees, never airborne, no bobbing) and on a city street, an old hill and the hill road.
+Not done: parked and free cars are still placed level on a slope (`placeCar`); bikes were not tested on slopes.
+
+**T2. The mountain as ground.** Its shape in `v2Hn` (a peak, one sheer face, gullies, a shoulder for the trail),
+its place and height agreed with the owner first. Steep ground drawn properly: finer cells than 5 m where the
+slope is high, rock and scree by slope and height with detail that does not stretch on the face. Rules on foot:
+no walking up a wall, sliding on very steep ground, a fall and a tumble off an edge (`player.fall` exists).
+Seen from afar from every island and bridge (`v2FarBlock`).
+*Done when:* the mountain reads as a mountain from the jetty, the hotel and the bridges; you cannot walk or drive
+up the cliff; walking off its top makes you fall; tile build time and triangles within budget.
+
+**T3. The forest.** Dense jungle round the mountain's foot and up its flanks: trees as instances with a cheap far
+form, undergrowth, ferns, vines, a darker light under the canopy, its own sounds; trees kept off roads, plots and
+the trail (`v2Open`).
+*Done when:* standing in the forest you cannot see out of it; draw calls and frame time within budget on Medium.
+
+**T4. The trail.** A trailhead by a road (a few parking bays, a sign to read), a path up through the forest in
+switchbacks with steps on the steep parts, rope rails at drops, a footbridge over a gully, benches at viewpoints,
+a summit with a marker and the view; hikers on it by day (js/v2tourists.js); on the maps.
+*Done when:* you can walk from the trailhead to the summit and back without leaving the path or being blocked.
+
 ### Phase G: groundwork (nothing new to see yet)
 
 **G1. Share the plan.** Move the map page's data lists to one plain script file (suggested `js/nwdata.js`, setting
@@ -424,6 +456,7 @@ Each expensive one gets a setting or follows an existing one, with a value in ev
 
 ## 8. Order, and why
 
+0. **The pilot on Sunset Cay** (T): the mountain, the forest and the trail, on an island that already works.
 1. **Groundwork and land for the whole world** (G, L): cheap to do for all four islands at once, and it lets the
    owner fly round the real shapes early and change the map while changes are still cheap.
 2. **Pilot on Greenholm's south** (R1 to R4, P1 to P4, S1): one town, one city, a road, an expressway, a railway.
@@ -475,4 +508,5 @@ Add as you go:
 | Step | State | Date | Commit | Notes |
 |---|---|---|---|---|
 | The map, draft 2 | done | 2026-12-13 | e0be39a | Being refined with the owner |
-| G1 | | | | |
+| T1 cars on slopes | done | 2026-12-13 | | Tilt and follow island ground; camera above it |
+| T2 | | | | |

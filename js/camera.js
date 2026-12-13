@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {OPT,R0,clamp,lerp,wrapA} from './util.js';
 import {camera} from './renderer.js';
-import {groundY} from './world.js';
+import {camFloor,groundY} from './world.js';
 import {wheelCamera} from './pier.js';
 import {shipCamera} from './cruise.js';
 import {rideCamera} from './trains.js';
@@ -84,7 +84,7 @@ function camMain(dt,F,now){
   // indoors, when a wall gets in the way the camera jumps in at once, so it never glides through a wall corner
   const camTun=!player.inside&&mtnInTunnel(F.x,F.z)&&F.y<terH(F.x,F.z)-4;  // down in a railway tunnel (js/mountains.js): under its roof
   const k=(tight||tunIn(F.x,F.z,F.y))&&d<camera.position.distanceTo(_camTgt.set(F.x,ty,F.z))-0.05?1:1-Math.exp(-dt*12);
-  camera.position.set(lerp(camera.position.x,tx,k),Math.max(player.swim?-60:0.6,lerp(camera.position.y,tyy,k),camTun||player.swim?-60:terH(camera.position.x,camera.position.z)+1.3),lerp(camera.position.z,tz,k));
+  camera.position.set(lerp(camera.position.x,tx,k),Math.max(player.swim?-60:0.6,lerp(camera.position.y,tyy,k),camTun||player.swim||und?-60:camFloor(camera.position.x,camera.position.z)),lerp(camera.position.z,tz,k));
   if(lh&&spaceCam(camera.position.x,camera.position.y,camera.position.z))camera.position.set(tx,tyy,tz);  // (gliding out round a space's odd shapes, the lighthouse's spiral stairs: never through a step)
   if(player.swim&&!c){const W=player.swim.wl,g=groundY(camera.position.x,camera.position.z)+0.4,u=player.y+1.8<W;camera.position.y=Math.max(g,u?Math.min(camera.position.y,W-0.2):Math.max(camera.position.y,W+0.35));}  // (swimming: above the sea floor, and on your head's side of the surface: js/v2sea.js)
   if(player.inside)camera.position.y=Math.min(camera.position.y,intCeil(ins,camera.position.x,camera.position.z,F.y)-0.35);

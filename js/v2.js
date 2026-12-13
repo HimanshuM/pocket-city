@@ -181,8 +181,12 @@ function v2Grid(hs,lx,lz){const N=V2_N,S=CH/N,u=clamp((lx+HALF)/S,0,N-1e-6),v=cl
   return fz>fx?h(0,0)+fz*(h(0,1)-h(0,0))+fx*(h(1,1)-h(0,1)):h(0,0)+fx*(h(1,0)-h(0,0))+fz*(h(1,1)-h(1,0));}
 // groundY on the island: the ground mesh (worked out if its tile isn't built), and anything raised on it (its
 // tiles', and structures': the ferry jetty)
-function v2Ground(x,z,y,cx,cz){const ch=chunks.get(cx+','+cz);
-  let g=ch&&ch.v2h?v2Grid(ch.v2h,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);
+// the bare ground as its mesh draws it (worked out if its tile isn't built)
+function v2Land(x,z,cx,cz){const ch=chunks.get(cx+','+cz);return ch&&ch.v2h?v2Grid(ch.v2h,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);}
+// the smooth ground a car tilts with: the mesh, a road's or the tunnel's surface; no kerbs, steps or floors
+function v2Slope(x,z,y,cx,cz){let g=v2Land(x,z,cx,cz);const t=tunAt(x,z,y);if(t!==null)g=t;const rs=rdSurf(x,z,y);if(rs!==null&&rs>g)g=rs;return g;}
+function v2Ground(x,z,y,cx,cz){
+  let g=v2Land(x,z,cx,cz);
   {const t=tunAt(x,z,y);if(t!==null)g=t;}  // (in the tunnel, or on the apron at a mouth: js/v2tunnel.js)
   {const rs=rdSurf(x,z,y);if(rs!==null&&rs>g)g=rs;}  // (on the asphalt: js/v2roads.js)
   {const pv=twPave(x,z);if(pv!==null&&pv>g)g=pv;}  // (on a pavement: js/v2town.js)
@@ -205,4 +209,5 @@ const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
 const v2Island=(cx,cz)=>v2Tile(cx,cz)?v2IsleAt((cx+0.5)*CH,(cz+0.5)*CH)[1]:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
 export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,V2_CLUSTER,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,
   V2_NEAR,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,
-  V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET,MINI_R,v2Open};
+  V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET,MINI_R,v2Open,v2Land,
+  v2Slope};
