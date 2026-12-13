@@ -116,6 +116,19 @@ function drawBusStops(k,cx,cz){
   const list=BUS_STOPS_BY_KEY.get(cx+','+cz);if(!list)return;const {P,G}=k;
   for(const st of list){if(st.depot)continue;const [sx,sz]=st.shelter,x=sx-k.ox,z=sz-k.oz,[ax,az]=st.along,[ox,oz]=st.out,alX=ax!==0;
     const at=(a,o)=>[x+ax*a+ox*o,z+az*a+oz*o],bx=(a,o,y,la,lo,h,col,g='P')=>{const [px,pz]=at(a,o);k[g].box(px,y,pz,alX?la:lo,h,alX?lo:la,col);};
+    if(k.town){  // an old town's shelter: boarded timber painted green, a low tiled roof, a bench, a notice, an enamel sign on an iron post
+      const GR=0x24452f,CR=0xe9dfc6;bx(0,-0.55,0.2,3.8,0.1,2.05,GR);bx(0,-0.5,1.25,3.6,0.03,0.9,CR);for(const a of [-1.85,1.85]){bx(a,-0.15,0.2,0.1,0.9,1.0,GR);bx(a,-0.15,1.2,0.1,0.1,1.05,GR);bx(a,0.55,0.2,0.12,0.12,2.05,GR);}
+      {const [px,pz]=at(0,0);k.P.roof(px,2.25,pz,alX?4.3:1.8,0.37,alX?1.8:4.3,0x8a4a38,alX,GR);
+        let v=[at(-2.1,-0.85),at(2.1,-0.85),at(2.1,0.85),at(-2.1,0.85)].map(([a,b])=>[a,2.25,b]);if((v[1][0]-v[0][0])*(v[2][2]-v[0][2])-(v[1][2]-v[0][2])*(v[2][0]-v[0][0])<0)v.reverse();
+        k.I.quad(v,[0,1,0],CR);}  // (the roof's underside: facing down, lit as if up)
+      bx(0,0,2.62,3.9,0.06,0.56,GR);bx(0,-0.25,0.6,3,0.42,0.06,0x7a5636);bx(0,-0.46,0.66,3,0.08,0.5,0x7a5636);for(const a of [-1.3,0,1.3])bx(a,-0.25,0.2,0.08,0.3,0.4,0x1e2022);
+      {const [a,b]=at(-1.3,-0.25),[c,d]=at(1.3,-0.25);seat(k,k.ox+a,k.oz+b,k.ox+c,k.oz+d,0.66,ox,oz);}
+      bx(-1.1,-0.48,1.0,0.8,0.04,0.9,0x3a2a1c);bx(-1.1,-0.455,1.05,0.68,0.02,0.8,0xefe6cf);
+      {const [qx,qz]=at(2.6,1.35),[rx,rz]=at(2.6,1.5),[tx,tz]=at(2.6,1.2);k.P.cyl(qx,0.2,qz,0.07,2.75,GR,6);k.P.tube(tx,2.55,tz,rx,2.55,rz,0.34,0.34,st.line.col,10,{bot:true});k.P.tube(tx,2.55,tz,rx,2.55,rz,0.2,0.2,CR,10,{bot:true,s0:1.02});
+        k.P.box(qx,2.55,qz,alX?0.32:0.52,0.1,alX?0.52:0.32,0x1e2022);}
+      k.G.blob(x,2.02,z,0.22,0.2,0.22,0xfff1c8,{seg:6,rings:4,dark:1});
+      {const [px,pz]=at(0,-0.55);solid(k,px,pz,alX?1.95:0.1,alX?0.1:1.95,2.6);const [qx,qz]=at(2.6,1.35);solid(k,qx,qz,0.1,0.1,3.2);}
+      k.hlamps.push(sx,2.5,sz,6,0.35);continue;}
     bx(0,-0.55,0.2,3.8,0.08,2.3,0x9fc3d8);bx(0,-0.55,0.2,3.8,0.12,0.1,0x6b6f7a);bx(0,-0.55,2.4,3.8,0.12,0.1,0x6b6f7a);  // the glass back
     for(const a of [-1.85,1.85]){bx(a,-0.55,0.2,0.1,0.12,2.3,0x6b6f7a);bx(a,0.55,0.2,0.1,0.1,2.3,0x6b6f7a);}  // posts
     bx(0,0,2.5,4.1,1.5,0.12,0x5a6068);bx(0,0,2.45,3.4,1.2,0.04,0xffffff,'G');  // the roof, with a light under it

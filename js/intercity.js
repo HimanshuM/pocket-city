@@ -12,7 +12,7 @@ import {chooseNext,spawnTraffic,tPose,traffic} from './cars.js';
 import {BUSES,BUS_DWELL,BUS_LINES,busNextStop,busStep,busStop} from './bus.js';
 import {taxiGameDur} from './taxi.js';
 import {DEPOTS,DEPOT_AT,INTER_COL,depotT} from './depots.js';
-import {TK_AT,cam,dayT,fadeSwap,fading,focus,keys,player,playing,setDayT,setTK_AT,showTickets,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {cam,dayT,fadeSwap,fading,focus,keys,night,player,playing,setDayT,setTK_AT,showTickets,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Green coaches on long routes across Pocket Island, city to city through the towns between, calling at each place's
 // bus depot (js/depots.js) and back again. Each route (INTER_ROUTES: places by CITIES id) becomes a bus line in
 // BUS_LINES (L.inter) whose loop (L.nodes, L.dirs) is the way there and back along the streets and country roads:
@@ -166,17 +166,18 @@ function depotBoardRows(D){const now=trClock(),dep=[],arr=[];
     if(at||tA+late>=now-30)arr.push({t:tA,r:st.line.name+' B'+st.bay,to:st.from.toUpperCase(),s:at?'ARRIVED':late>60?exp(tA):tA-now<90?'DUE':'ON TIME'});}
   const by=(a,b)=>a.t-b.t;return [dep.sort(by).slice(0,6),arr.sort(by).slice(0,6)];}
 function drawDepotBoard(B,D){const c=B.cv.getContext('2d'),W=B.cv.width,H=B.cv.height,half=W/2;
-  c.fillStyle='#121418';c.fillRect(0,0,W,H);c.fillStyle='#2a2e36';c.fillRect(half-2,0,4,H);
-  if(!interServed(D)){c.fillStyle='#ffd46b';c.font='bold '+Math.round(H*0.17)+'px monospace';c.textBaseline='middle';c.textAlign='center';
+  const old=D.city.town,pal=old?['#efe6cf','#8a7a5a','#5a1f1f','#6a5a40','#1c1c1c','#1f6a3a','#a8551a']:['#121418','#2a2e36','#ffd46b','#9aa3b0','#fff1d0','#7dff9a','#ffd46b'];  // (a town's: a printed timetable, dark on cream)
+  c.fillStyle=pal[0];c.fillRect(0,0,W,H);c.fillStyle=pal[1];c.fillRect(half-2,0,4,H);
+  if(!interServed(D)){c.fillStyle=pal[2];c.font='bold '+Math.round(H*0.17)+'px monospace';c.textBaseline='middle';c.textAlign='center';
     const o=DEPOTS.filter(x=>x.city===D.city&&interServed(x));c.fillText('NO INTERCITY COACHES FROM THIS DEPOT',W/2,H*0.38);
-    c.font=Math.round(H*0.12)+'px monospace';c.fillStyle='#fff1d0';c.fillText(o.length?'COACHES LEAVE FROM '+o.map(x=>x.name.toUpperCase()).join(' AND '):'',W/2,H*0.65);c.textAlign='left';return;}
+    c.font=Math.round(H*0.12)+'px monospace';c.fillStyle=pal[4];c.fillText(o.length?'COACHES LEAVE FROM '+o.map(x=>x.name.toUpperCase()).join(' AND '):'',W/2,H*0.65);c.textAlign='left';return;}
   const [dep,arr]=depotBoardRows(D);c.textBaseline='top';c.textAlign='left';
   // (laid out as shares of the board's height: a title, the column heads, five rows)
   const f=s=>Math.round(H*s),st=half*0.25,to=half*0.27,sx=half*0.76;
   [['DEPARTURES',dep,'TO'],['ARRIVALS',arr,'FROM']].forEach(([title,rows,col],k)=>{const x0=k*half+H*0.08;
-    c.fillStyle='#ffd46b';c.font='bold '+f(0.15)+'px monospace';c.fillText(title,x0,f(0.04));c.font=f(0.075)+'px monospace';c.fillStyle='#9aa3b0';
+    c.fillStyle=pal[2];c.font='bold '+f(0.15)+'px monospace';c.fillText(title,x0,f(0.04));c.font=f(0.075)+'px monospace';c.fillStyle=pal[3];
     c.fillText('TIME',x0,f(0.23));c.fillText('ROUTE',x0+st*0.62,f(0.23));c.fillText(col,x0+to,f(0.23));c.fillText('STATUS',x0+sx,f(0.23));
-    c.font=f(0.1)+'px monospace';rows.slice(0,5).forEach((r,i)=>{const y=f(0.34+i*0.13);c.fillStyle=r.s==='BOARDING'||r.s==='ARRIVED'?'#7dff9a':r.s==='DUE'?'#ffd46b':'#fff1d0';
+    c.font=f(0.1)+'px monospace';rows.slice(0,5).forEach((r,i)=>{const y=f(0.34+i*0.13);c.fillStyle=r.s==='BOARDING'||r.s==='ARRIVED'?pal[5]:r.s==='DUE'?pal[6]:pal[4];
       c.fillText(clockStr(r.t),x0,y);c.fillText(r.r,x0+st*0.62,y);let t=r.to;while(c.measureText(t).width>sx-to-H*0.06&&t.length>4)t=t.slice(0,-1);c.fillText(t,x0+to,y);c.fillText(r.s,x0+sx,y);});});}
 function updateDepotBoards(){const cx=camera.position.x,cz=camera.position.z,now=performance.now()/1000;
   for(const D of DEPOTS){const near=Math.abs(D.x-cx)<150&&Math.abs(D.z-cz)<150&&chunks.has(D.cx+','+D.cz);let B=DBOARDS.get(D);
@@ -185,6 +186,7 @@ function updateDepotBoards(){const cx=camera.position.x,cz=camera.position.z,now
       const tex=new THREE.CanvasTexture(cv),m=new THREE.Mesh(new THREE.PlaneGeometry(DEPOT_BOARD.w,DEPOT_BOARD.h),new THREE.MeshBasicMaterial({map:tex}));
       const T=depotT(D),[a,b]=T(DEPOT_BOARD.x,DEPOT_BOARD.z),[nx,nz]=T(0,1);m.position.set(D.x+a,DEPOT_BOARD.y,D.z+b);m.rotation.y=Math.atan2(nx,nz);scene.add(m);
       B={m,cv,tex,t:0};DBOARDS.set(D,B);}
+    if(D.city.town)B.m.material.color.setScalar(0.9-0.5*night);  // (paper, not a screen: dim by lamplight)
     if(now>B.t){B.t=now+2;drawDepotBoard(B,D);B.tex.needsUpdate=true;}}}
 // walking up to a bus parked in a depot's yard: it's out of service, and where the coaches leave from
 function nearParkedBus(){const p=player;if(p.car||p.bus||p.inside||p.taxi)return null;const D=DEPOT_AT.get(Math.floor(p.x/CH)+','+Math.floor(p.z/CH));
