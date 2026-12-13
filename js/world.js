@@ -15,8 +15,8 @@ import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCK
   laneDist,laneHouses,lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,
   oldTown,parkDrive,parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,
   propDepthMat,pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,
-  shore,signalHead,streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,trDoorFace,trStreetFaces,
-  v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
+  shore,signalHead,streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,townHomes,townShops,
+  trDoorFace,trStreetFaces,v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
@@ -210,6 +210,8 @@ const cityHt=(ox,oz)=>{const C=cityAt(Math.floor(ox/CH),Math.floor(oz/CH));retur
 const DCELL=4;
 // Port Amber's quay row: a coast block with land only to the south
 const isQuayCell=cx=>{const c=coastAt(cx,FAR_CZ);return !!c&&c.sides===4&&!c.corners;};
+// a town's middle: the blocks round its green
+const townCore=(cx,cz)=>{const C=cityAt(cx,cz);return !!C&&C.town&&Math.max(Math.abs(cx-Math.floor(C.c[0])),Math.abs(cz-Math.floor(C.c[1])))===1;};
 function districtAt(cx,cz){
   if(!isLand(cx,cz)){const c=coastAt(cx,cz);if(!c)return 'sea';  // (js/worldplan.js)
     if(cz===COAST_CZ&&c.sides===1&&!c.corners)return 'shore';  // Pocket City's seafront
@@ -316,7 +318,9 @@ function makeChunk(cx,cz){
   else if(dist==='green'){k.type='custom';villageGreen(k);}
   else if(pw)parkwayBlock(k,cx,cz,pw);  // part of a parkway (js/parkway.js)
   else if(dist==='oldtown'&&r()>0.08){k.type='oldtown';oldTown(k);}
+  else if(townCore(cx,cz)){k.type='city';townShops(k,cityAt(cx,cz));}  // a town's high street, round its green (js/townkit.js)
   else if(dist!=='industrial'&&r()<(dist==='residential'?0.1:0.13)*((cityAt(cx,cz)||{}).parks||1)){k.type='park';if(r()<0.5)parkDrive(k);else park(k);}
+  else if(dist!=='industrial'&&cityAt(cx,cz).town){k.type='residential';townHomes(k,cityAt(cx,cz));}  // a town's streets of cottages and terraces (js/townkit.js)
   else if(dist==='residential'){k.type='residential';if(r()<0.35)laneHouses(k);else residential(k);}  // some get a curvy lane (js/lanes.js)
   else if(dist==='industrial'){k.type='industrial';industrial(k);}
   else{const ht=cityHt(ox,oz);if(r()<0.18)lanePlaza(k,ht);else city(k,ht);}  // some city blocks are plazas with a lane
@@ -369,6 +373,6 @@ function updateStreaming(F){
   for(const ch of chunks.values())if(Math.max(Math.abs(ch.cx-pcx),Math.abs(ch.cz-pcz))>R+1)unloadChunk(ch);
 }
 export {CUSTOM,chunks,surfH,raisedAt,groundY,outBlocked,raised,stairsOut,solidUp,bollard,solid,tree,posRand,leafTree,
-  leafTree0,shrub,pineTree,pineTree0,lamp,door,SHOP_KINDS,SHOP_COLS,shopKind,shopSign,shopAwning,towerDoor,officeRoof,bench,
-  pond,city,park,townSquare,cityHt,DCELL,isQuayCell,districtAt,residential,fence,industrial,meshOf,makeChunk,
-  streamReady,unloadChunk,updateStreaming};
+  leafTree0,shrub,pineTree,pineTree0,lamp,door,SHOP_KINDS,SHOP_COLS,shopKind,shopSign,shopAwning,towerDoor,officeRoof,
+  bench,pond,city,park,townSquare,cityHt,DCELL,isQuayCell,districtAt,residential,fence,industrial,meshOf,makeChunk,
+  streamReady,unloadChunk,updateStreaming,townCore};

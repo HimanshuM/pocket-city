@@ -176,6 +176,7 @@ float landKeep(vec2 w){vec2 c=(w-landO)/80.0,f=floor(c),l=(c-f)*80.0;vec4 m=floo
   float s=m.g,k=m.b,n=step(l.y,6.0),e=step(74.0,l.x),so=step(74.0,l.y),we=step(l.x,6.0);
   return step(0.5,landBit(s,1.0)*n+landBit(s,2.0)*e+landBit(s,4.0)*so+landBit(s,8.0)*we
     +landBit(k,1.0)*we*n+landBit(k,2.0)*e*n+landBit(k,4.0)*e*so+landBit(k,8.0)*we*so);}
+// (a town has no zebra crossings either: it has no traffic lights, and four at every corner made it a city)
 // the road texture without the zebra crossings in the countryside (alpha 0), or at some corners of a block (alpha
 // 64 + bits: 1 north-west, 2 north-east, 4 south-east, 8 south-west; the boulevard's junctions: js/boulevard.js): near
 // a junction, read the road from 24 m further along instead (a whole number of centre-line dashes, so they carry on)
@@ -190,7 +191,7 @@ let landKey='';
 function updateLandMap(F){
   const c0=Math.floor(F.x/CH)-LM/2,z0=Math.floor(F.z/CH)-LM/2,key=c0+','+z0;if(key===landKey)return;landKey=key;
   for(let j=0;j<LM;j++)for(let i=0;i<LM;i++){const o=(j*LM+i)*4,L=isLand(c0+i,z0+j),c=L?null:coastAt(c0+i,z0+j);
-    landData[o]=(L?128:0)|(RIV_BRIDGE_BITS.get((c0+i)+','+(z0+j))||0);landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=L&&(isCountry(c0+i,z0+j)||estateAt(c0+i,z0+j))?0:L&&blvdZebra(c0+i,z0+j)?64+blvdZebra(c0+i,z0+j):255;}
+    landData[o]=(L?128:0)|(RIV_BRIDGE_BITS.get((c0+i)+','+(z0+j))||0);landData[o+1]=c?c.sides:0;landData[o+2]=c?c.corners:0;landData[o+3]=L&&(isCountry(c0+i,z0+j)||estateAt(c0+i,z0+j)||(cityAt(c0+i,z0+j)||{}).town)?0:L&&blvdZebra(c0+i,z0+j)?64+blvdZebra(c0+i,z0+j):255;}
   landTex.needsUpdate=true;LANDMAP_U.landO.value.set(c0*CH,z0*CH);}
 // cut a material away where landKeep is (land) or isn't (sea); a river (js/river.js) counts as sea, except where a
 // street bridges it: the street's ground stays, and the bridge has its own water underneath (riverUnderMat)

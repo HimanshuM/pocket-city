@@ -24,19 +24,25 @@ import {trDoorFace,trFace,trMix,trWall} from './trim.js';
 const FR_OUT=0.13,FR_FRAME=0x2a2e35,FR_GLASS=0x26323e,FR_METAL=0xb9bdc3,FR_CREAM=0xfff3dc,FR_ROOM=0x8a7f6e,FR_ROOM2=0x5f584d,FR_WOOD=0x7b5a3c;
 // what a shop unit is: k its kind (the first three are the real shops' kinds: SHOP_KINDS), names for its fascia, tag
 // for its hanging sign, col, disp what's in its window (frDisplay), awn: how likely an awning
+// (in: the kind of inside a real shop with this front has, SHOP_KINDS in js/world.js: a real door's front is one of its
+// kind's; a unit without one is only ever a front)
 const FR_UNITS=[
-  {k:'grocery',names:['FRESH MART','GREENS','CORNER SHOP','DAILY MARKET'],tag:'FOOD',col:SHOP_COLS.grocery,disp:'crates',awn:0.8},
-  {k:'cafe',names:['CAFE','COFFEE BAR','THE BEAN','ESPRESSO'],tag:'CAFE',col:SHOP_COLS.cafe,disp:'cafe',awn:0.7},
-  {k:'clothes',names:['BOUTIQUE','MODA','THREADS','STYLE CO'],tag:'MODA',col:SHOP_COLS.clothes,disp:'manne',awn:0.4},
-  {k:'bakery',names:['BAKERY','DAILY BREAD','THE CRUST'],tag:'BREAD',col:0xd08a3a,disp:'shelf',goods:[0xd9a35c,0xc98a44,0xe6c07a,0xb87a3c],awn:0.7},
-  {k:'books',names:['BOOKS','PAGE ONE','READERS'],tag:'BOOKS',col:0x2f5d8a,disp:'shelf',goods:[0xb5412f,0x2f6d8a,0xd9b44a,0x4d7a4a,0x6a4a7a,0xe8e2d0],awn:0.3},
-  {k:'chemist',names:['PHARMACY','CHEMIST'],tag:'CHEM',col:0x2e9e8f,disp:'shelf',goods:[0xf2f2ee,0x7fc9c0,0xe8e8e8,0xf0b8b8],awn:0.2},
-  {k:'flowers',names:['FLORIST','BLOOM','PETALS'],tag:'BLOOM',col:0x7a4fa8,disp:'flowers',awn:0.7},
+  {k:'grocery',in:'grocery',names:['FRESH MART','GREENS','CORNER SHOP','DAILY MARKET','GROCER'],tag:'FOOD',col:SHOP_COLS.grocery,disp:'crates',awn:0.8},
+  {k:'cafe',in:'cafe',names:['CAFE','COFFEE BAR','THE BEAN','ESPRESSO','TEA ROOMS'],tag:'CAFE',col:SHOP_COLS.cafe,disp:'cafe',awn:0.7},
+  {k:'clothes',in:'clothes',names:['BOUTIQUE','MODA','THREADS','STYLE CO','OUTFITTERS'],tag:'MODA',col:SHOP_COLS.clothes,disp:'manne',awn:0.4},
+  {k:'bakery',in:'grocery',names:['BAKERY','DAILY BREAD','THE CRUST'],tag:'BREAD',col:0xd08a3a,disp:'shelf',goods:[0xd9a35c,0xc98a44,0xe6c07a,0xb87a3c],awn:0.7},
+  {k:'books',in:'grocery',names:['BOOKS','PAGE ONE','READERS'],tag:'BOOKS',col:0x2f5d8a,disp:'shelf',goods:[0xb5412f,0x2f6d8a,0xd9b44a,0x4d7a4a,0x6a4a7a,0xe8e2d0],awn:0.3},
+  {k:'chemist',in:'grocery',names:['PHARMACY','CHEMIST'],tag:'CHEM',col:0x2e9e8f,disp:'shelf',goods:[0xf2f2ee,0x7fc9c0,0xe8e8e8,0xf0b8b8],awn:0.2},
+  {k:'flowers',in:'grocery',names:['FLORIST','BLOOM','PETALS'],tag:'BLOOM',col:0x7a4fa8,disp:'flowers',awn:0.7},
   {k:'barber',names:['BARBER','CUTS','SALON'],tag:'CUTS',col:0x9a2f2f,disp:'chairs',awn:0.3},
   {k:'bank',names:['CITY BANK','UNION BANK','SAVINGS'],tag:'BANK',col:0x2a3f5f,disp:'bank',awn:0},
-  {k:'food',names:['PIZZA','NOODLES','GRILL','DINER','TACOS'],tag:'EAT',col:0xc23b2a,disp:'cafe',awn:0.6},
+  {k:'food',in:'cafe',names:['PIZZA','NOODLES','GRILL','DINER','TACOS','FISH BAR'],tag:'EAT',col:0xc23b2a,disp:'cafe',awn:0.6},
   {k:'phones',names:['PHONES','ELECTRO','GADGETS'],tag:'TECH',col:0x30343c,disp:'screens',awn:0.1},
-  {k:'laundry',names:['LAUNDRETTE','WASH HOUSE'],tag:'WASH',col:0x3a8fc9,disp:'machines',awn:0.2}];
+  {k:'laundry',names:['LAUNDRETTE','WASH HOUSE'],tag:'WASH',col:0x3a8fc9,disp:'machines',awn:0.2},
+  {k:'pub',in:'cafe',names:['THE RED LION','THE CROWN','THE PLOUGH','THE SWAN','KINGS ARMS','THE BELL','THE ANCHOR'],tag:'INN',col:0x5a2a22,disp:'cafe',awn:0},
+  {k:'post',in:'grocery',names:['POST OFFICE'],tag:'POST',col:0xb52a24,disp:'shelf',goods:[0xf2f2ee,0xd9b44a,0xb5412f,0xe8e2d0],awn:0.1},
+  {k:'butcher',in:'grocery',names:['BUTCHER','FAMILY BUTCHER'],tag:'MEAT',col:0x8a2430,disp:'shelf',goods:[0xc9605a,0xd98a80,0xb04a48,0xe8d8c8],awn:0.8},
+  {k:'outdoor',in:'clothes',names:['COUNTRY WEAR','BOOTS','THE TAILOR'],tag:'WEAR',col:0x4a5a3a,disp:'manne',awn:0.3}];
 const FR_OFFICES=['HARBOUR HOUSE','UNION TOWER','MERIDIAN','ATLAS HOUSE','NORTHGATE','CITY POINT','ONE PLAZA','KINGS COURT','THE EXCHANGE','PACIFIC HOUSE','CROWN HOUSE','BAY CENTRE'];
 const FR_DOORS=[0x7a1f24,0x1f3552,0x2f5a3c,0x24272c,0x8a5a32,0x1f6a6a,0x5a3a6a,0xd9d2c0];
 const FR_PRODUCE=[0xd8362f,0xf08a2a,0x6aa83a,0xe8c830,0x8a3a6a,0xc9e060],FR_BLOOMS=[0xd8362f,0xe86aa0,0xe8b830,0xf2f2f2,0x9a5fd0,0xf08a2a];
@@ -103,7 +109,7 @@ function frGlassDoor(K,d0,d1,yh,yt,frame,room){const {P,G,slab,face}=K,j=0.07,y0
   slab(P,d0-0.08,d1+0.08,y0,y0+0.035,0,0.4,0x8d8a84,'ftlr');}  // the threshold
 // a shopfront across the wall K.F, its middle unit the real shop (dr.shop)
 function frShops(k,K,dr,fs,col,sx,sz){const {P,G,slab,face,text,at,n,t}=K,L=K.F.L,nu=L<10.5?1:L<19.5?3:5,pier=0.32,W=(L-pier)/nu,y0=0.2,trim=frTrim(fs,col);
-  const real=FR_UNITS.findIndex(U=>U.k===dr.shop),base=Math.floor(posRand(sx,sz,301)*FR_UNITS.length),step=[1,5,7,11][Math.floor(posRand(sx,sz,302)*4)];
+  const fam=FR_UNITS.filter(U=>U.in===dr.shop),real=FR_UNITS.indexOf(fam[Math.floor(posRand(sx,sz,303)*fam.length)]||FR_UNITS[0]),base=Math.floor(posRand(sx,sz,301)*FR_UNITS.length),step=[1,5,7,11][Math.floor(posRand(sx,sz,302)*4)];
   for(let i=0;i<=nu;i++)slab(P,i*W,i*W+pier,y0,3.52,0,FR_OUT+0.04,trim,'flr');  // piers
   for(let i=0;i<nu;i++){const rn=j=>posRand(sx+i*5.13+j*0.371,sz-i*2.9+j*1.31,320+j),mine=i===(nu-1)/2;
     let ui=mine?real:(base+i*step)%FR_UNITS.length;if(!mine&&ui===real)ui=(ui+1)%FR_UNITS.length;
@@ -112,7 +118,7 @@ function frShops(k,K,dr,fs,col,sx,sz){const {P,G,slab,face,text,at,n,t}=K,L=K.F.
     // the fascia and the name in lights
     slab(P,u0,u1,2.95,3.52,0,FR_OUT,fc,'ftb');const c=Math.min(0.085,(u1-u0-0.5)/(name.length*4-1));text(G,name,mid,3.235-2.5*c,FR_OUT+0.012,c,lc);
     // the door: the real shop's in the middle of its unit, two leaves; the others' at one side
-    const dw=mine?2.1:1.05,d0=mine?mid-dw/2:rn(3)<0.5?u0:u1-dw,d1=d0+dw;frGlassDoor(K,d0,d1,2.32,2.95,frame,FR_ROOM);
+    const dw=mine&&W>5?2.1:1.05,d0=mine?mid-dw/2:rn(3)<0.5?u0:u1-dw,d1=d0+dw;frGlassDoor(K,d0,d1,2.32,2.95,frame,FR_ROOM);
     // the windows either side of it: a riser, the lit room behind, what's on show, a frame with uprights
     for(const [s0,s1] of [[u0,d0],[d1,u1]]){if(s1-s0<0.7)continue;
       slab(P,s0,s1,y0,0.8,0,FR_OUT,rn(4)<0.5?shade(U.col,0.55):0x3a3d42,'ft');face(G,s0,s1,0.8,2.15,0.03,U.disp==='screens'?0x30343c:FR_ROOM);face(G,s0,s1,2.15,2.82,0.03,U.disp==='screens'?0x30343c:FR_ROOM2);  // (dimmer up under the ceiling)
@@ -164,14 +170,17 @@ function frFlats(k,K,fs,col,sx,sz){const {P,G,slab,face,text}=K,y0=0.2,mid=K.F.L
   const la=mid-hw-jw-0.34;slab(P,la-0.07,la+0.07,2.25,2.5,0,0.16,0x24272c,'ftblr');face(G,la-0.05,la+0.05,2.05,2.25,0.1,0xffe9b8);slab(G,la-0.05,la+0.05,2.05,2.25,0.05,0.1,0xffe9b8,'lr');
   const num=String(1+Math.floor(rn(1)*160)),pa=mid+hw+jw+0.3;face(P,pa-0.17,pa+0.17,1.7,1.95,0.015,0x24272c);text(G,num,pa,1.76,0.025,0.026,FR_CREAM);
   face(P,pa-0.1,pa+0.1,1.2,1.55,0.02,0xa9aeb4);for(let i=0;i<4;i++)face(P,pa-0.06,pa+0.06,1.24+i*0.075,1.28+i*0.075,0.026,0x3a3f47);}
+// the base course round the box w x d at (px, pz)
+function frPlinth(P,px,pz,w,d,fs,col){const base=frBase(fs,col);if(!base)return;const [h,out,c]=base;
+  for(let f=0;f<4;f++){const {at,L,n}=trFace(px,pz,w,d,f);
+    P.quad([at(-out,out,0.2),at(L+out,out,0.2),at(L+out,out,0.2+h),at(-out,out,0.2+h)],n,c);P.quad([at(-out,out,0.2+h),at(L+out,out,0.2+h),at(L,0,0.2+h),at(0,0,0.2+h)],[0,1,0],shade(c,1.1));}}
 /* the ground floor of one city building: the box w x d round (px, pz) in block k, its wall style fs and colour col,
    dr its door (towerDoor in js/world.js, which calls this: the door is in the middle of the wall trDoorFace gives) */
 function bldFront(k,px,pz,w,d,floors,fs,col,dr){
   if(k.keep&&!k.keep(px-w/2,pz-d/2,px+w/2,pz+d/2,0.2+floors*3.5))return;  // (not built under the metro: js/metro.js)
-  const P=k.P,sx=k.ox+px,sz=k.oz+pz,front=trDoorFace(px,pz),base=frBase(fs,col);
-  if(base){const [h,out,c]=base;for(let f=0;f<4;f++){const {at,L,n}=trFace(px,pz,w,d,f);
-    P.quad([at(-out,out,0.2),at(L+out,out,0.2),at(L+out,out,0.2+h),at(-out,out,0.2+h)],n,c);P.quad([at(-out,out,0.2+h),at(L+out,out,0.2+h),at(L,0,0.2+h),at(0,0,0.2+h)],[0,1,0],shade(c,1.1));}}
+  const P=k.P,sx=k.ox+px,sz=k.oz+pz,front=trDoorFace(px,pz);
+  frPlinth(P,px,pz,w,d,fs,col);
   const K=frKit(k,trFace(px,pz,w,d,front));
   if(dr.kind==='shop')frShops(k,K,dr,fs,col,sx,sz);else if(dr.kind==='office')frOffice(k,K,fs,col,sx,sz);else frFlats(k,K,fs,col,sx,sz);}
 export {FR_OUT,FR_FRAME,FR_GLASS,FR_METAL,FR_CREAM,FR_ROOM,FR_ROOM2,FR_WOOD,FR_UNITS,FR_OFFICES,FR_DOORS,FR_PRODUCE,FR_BLOOMS,FR_SCREENS,
-  frBase,frTrim,frKit,frBlob,frDisplay,frGlassDoor,frShops,frOffice,frFlats,bldFront};
+  frBase,frTrim,frPlinth,frKit,frBlob,frDisplay,frGlassDoor,frShops,frOffice,frFlats,bldFront};
