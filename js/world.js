@@ -9,7 +9,7 @@ import {REFL_LAYER,scene} from './renderer.js';
 import {facadeMat,glowMat,propMat} from './textures.js';
 import {GB,swayed} from './geometry.js';
 import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCKS,RIV_MOUTHS,airGlassMat,airportAt,
-  airportBlock,bldTrim,blvdBlock,blvdSide,brkClose,brkEnd,brkOpen,brkStart,brkUnload,busStopNear,castleBlock,
+  airportBlock,bldFront,bldTrim,blvdBlock,blvdSide,brkClose,brkEnd,brkOpen,brkStart,brkUnload,busStopNear,castleBlock,
   castleInner,castleNode,castleTouch,chimney,coastBlock,coastY,countryBlock,depotBlock,disposeCar,drawBusStops,
   drawHighways,drawPylons,estateBlock,fading,farDistrict,gcDraw,gcKeep,gcNear,gptAt,hwBillboard,hwGround,kerbX,
   laneDist,laneHouses,lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,
@@ -117,9 +117,11 @@ function shopAwning(k,lx,lz,ox,oz,len,y,col){const ax=ox!==0,P=k.P,n=Math.max(4,
   for(let i=0;i<n;i++){const t=-len/2+sw*(i+0.5),c=i&1?0xf4f1ea:col;P.box(lx+ox*1.52+(ax?0:t),y-0.5,lz+oz*1.52+(ax?t:0),ax?0.06:sw,0.64,ax?sw:0.06,c);}}
 // a tower's entrance: a glass door with a canopy on the side facing the nearest street; offices in tall towers,
 // shops or flats in the others
-function towerDoor(k,px,pz,w,d,floors){
+// (fs, bcol: the wall's style and colour, for a ground floor of its own: bldFront in js/fronts.js; without them, the plain door and shopfront below)
+function towerDoor(k,px,pz,w,d,floors,fs,bcol){
   const ax=Math.abs(px)>=Math.abs(pz),s=Math.sign(ax?px:pz)||1,ox=ax?s:0,oz=ax?0:s,lx=px+ox*w/2,lz=pz+oz*d/2,kind=floors>9?'office':k.r()<0.5?'shop':'apartment';
   const {P}=k,fw=ax?d:w,q=(t,y,depth,len,h,col)=>P.box(lx+ox*depth+(ax?0:t),y,lz+oz*depth+(ax?t:0),ax?0.1:len,h,ax?len:0.1,col);
+  if(fs){const dr=door(k,lx,lz,ox,oz,kind);bldFront(k,px,pz,w,d,floors,fs,bcol,dr);return dr;}
   P.box(lx+ox*0.05,0.2,lz+oz*0.05,ax?0.1:2.2,2.6,ax?2.2:0.1,0x2b3340);  // the glass door
   const dr=door(k,lx,lz,ox,oz,kind);
   if(kind!=='shop'){P.box(lx+ox*0.8,2.9,lz+oz*0.8,ax?1.6:3,0.15,ax?3:1.6,0x3e444c);return dr;}  // offices and flats: a plain canopy
@@ -165,7 +167,7 @@ function city(k,dt){
     // towers are mostly glass or art deco; shorter buildings mix brick, classic, ribbon windows and deco
     const fs=pick(floors>12?TALL_PAL:FAC_PAL,r);  // (the city's own mix: Port Amber is plaster, no brick; Kingsford mostly brick)
     const col=fs==='glass'?pick(GLASS_COLS,r):fs==='brick'?pick(BRICK_COLS,r):pick(B_PAL,r);
-    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);const dr=towerDoor(k,px,pz,w,d,floors);
+    B.box(px,0.2,pz,w,h,d,col,fs);P.box(px,0.2+h,pz,w+0.3,0.45,d+0.3,shade(col,0.82));solid(k,px,pz,w/2,d/2,h+0.65);const dr=towerDoor(k,px,pz,w,d,floors,fs,col);
     let top=h+0.65,rw=w,rd=d,tier=null;
     if(floors>9&&r()<0.65){const w2=w*(0.45+r()*0.25),d2=d*(0.45+r()*0.25),f2=Math.max(2,Math.round(floors*(0.25+r()*0.35)));
       B.box(px,top,pz,w2,f2*3.5,d2,shade(col,1.06),fs);top+=f2*3.5;tier=[w2,d2,top];P.box(px,top,pz,w2+0.3,0.4,d2+0.3,shade(col,0.82));top+=0.4;k.boxes[k.boxes.length-1][4]=top;rw=w2;rd=d2;}

@@ -140,7 +140,7 @@ CUSTOM['7,-98']=k=>{
   solid(k,0,0,4.5,4.5,38);
   // brick buildings on the corners, three or four floors, shops and flats, slate roofs
   for(const sx of [-1,1])for(const sz of [-1,1]){const x=sx*23,z=sz*23,f=3+(r()*2|0),h=f*3.5,col=pick(NORTH_HOUSE,r);
-    B.box(x,0.2,z,13,h,13,col,'brick');P.roof(x,0.2+h,z,13.6,3,13.6,pick(SLATE_COLS,r),r()<0.5,col);solid(k,x,z,6.5,6.5,h+3.4);towerDoor(k,x,z,13,13,f);}
+    B.box(x,0.2,z,13,h,13,col,'brick');P.roof(x,0.2+h,z,13.6,3,13.6,pick(SLATE_COLS,r),r()<0.5,col);solid(k,x,z,6.5,6.5,h+3.4);towerDoor(k,x,z,13,13,f,'brick',col);}
   // market stalls along two sides, and trees, benches and lamps round the middle
   for(const s of [-1,1])for(let i=0;i<3;i++){const x=-9+i*9,z=s*16,c=pick(AWN,r);
     P.box(x,0.25,z,4,0.9,2,0x8a6a45);for(const a of [-1.9,1.9])for(const b of [-0.9,0.9])P.box(x+a,0.25,z+b,0.1,2.4,0.1,0x6b4a2f);

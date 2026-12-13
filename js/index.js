@@ -63,6 +63,7 @@ export * from './contact.js';
 export * from './clouds.js';
 export * from './surface.js';
 export * from './trim.js';
+export * from './fronts.js';
 export * from './grass.js';
 export * from './shore.js';
 export * from './pools.js';
