@@ -7,7 +7,7 @@ import {SEA_Y} from './coast.js';
 import {pwCover} from './parkway.js';
 import {HW_BLOCKS,ML_FW,MPR,RIVER_BED,RIV_BLOCKS,chimney,drawRiver,hills,hwEdge,makeCar,mlDist,mlRail,mprIn,mprMeadow,
   mrKey,oBox,onRiverBridge,placeCar,railMeadow,riverAt,riverGround,terBlock,tkBandstand,tkKit,tkPal,tkShopRow,
-  tkTownHall} from './index.js';  // (files loaded later: index.js runs every module in order)
+  tkTownHall,tkTownSign} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Outside the cities (CITIES in js/worldplan.js) an island is countryside: fields, woods, meadows and farms. A country
 // road runs only every COUNTRY_EVERY blocks each way (countryOpen) and round the coast, so most blocks are grass right
 // over the streets that aren't there (pwCover; makeChunk lays it). No pavements, street lamps or traffic lights, and
@@ -133,7 +133,7 @@ function poplar0(k,x,z){const {P,r}=k,g=pick(GREENS,r);P.cyl(x,0.2,z,0.22,2.4,0x
 function villageGreen(k){
   const {P,r}=k,STONE=0xcfc4b0,SL=pick(SLATE_COLS,r),C=cityAt(Math.floor(k.ox/CH),Math.floor(k.oz/CH))||{name:'Town',pal:'std'},sd=(a,b)=>rng(hash2(Math.round(k.ox)+a,Math.round(k.oz)+b));
   P.box(0,0.2,0,60,0.06,40,0x6aab4f);P.box(0,0.27,0,3,0.03,40,0xdccfae);P.box(0,0.27,0,60,0.03,3,0xdccfae);
-  {const K=tkKit(k,0,-21,0,sd(5,-21));K.run(()=>{tkTownHall(K,C.name.toUpperCase()+' TOWN HALL',{stone:STONE,roof:SL,flag:pick([0xb52a24,0x2a4f8a,0x2f6a3f,0xc9a227],r)});tkBandstand(K,-16,13.5);});}
+  {const K=tkKit(k,0,-21,0,sd(5,-21));K.run(()=>{tkTownHall(K,C.name.toUpperCase()+' TOWN HALL',{stone:STONE,roof:SL,flag:pick([0xb52a24,0x2a4f8a,0x2f6a3f,0xc9a227],r)});tkBandstand(K,-16,13.5);tkTownSign(K,21,31,C.name.toUpperCase(),pick([0x2f5d8a,0x8a2430,0x2f6a3f,0x6a4a7a],r));});}
   // the pub and shops along the south side, facing the green (the row's own frame is turned to face it)
   {const K=tkKit(k,0,20.6,Math.PI,sd(-9,20));K.run(()=>tkShopRow(K,56,10.4,{...tkPal(C),pShop:0.85,yard:false,pub:true,num:1}));}
   // a pond with reeds, a memorial, benches, trees and lamps

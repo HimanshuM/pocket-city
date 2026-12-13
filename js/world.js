@@ -15,7 +15,7 @@ import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCK
   laneDist,laneHouses,lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,
   oldTown,parkDrive,parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,
   propDepthMat,pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,
-  shore,signalHead,streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,townHomes,townShops,
+  shore,signalHead,streetClutter,structRaised,surfMark,terBlock,terH,terMat,terminusBlock,tkLamp,townHomes,townShops,
   trDoorFace,trStreetFaces,v2Chunk,v2Ground,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
@@ -95,6 +95,7 @@ function pineTree0(P,x,y,z,s){
 // a street lamp: a base, a tapering round pole and a flat shade with the lamp glowing under it (its light and halo
 // are at 6.15: js/nightlights.js)
 function lamp(k,lx,lz){brkOpen();k.lamps.push(k.ox+lx,k.oz+lz);const P=k.P,D=0x3e444c;
+  if(k.town){tkLamp(P,k.G,lx,lz,k.ox+lx,k.oz+lz);solid(k,lx,lz,0.2,0.2,6.5);brkClose('lamp');return;}  // (a town's: an old lantern on an iron column, js/townkit.js)
   P.cyl(lx,0.2,lz,0.2,0.5,D,8,0.15);P.cyl(lx,0.7,lz,0.12,5.55,D,8,0.08,{top:false});
   P.cyl(lx,6.2,lz,0.48,0.3,D,10,0.12,{bot:true});k.G.blob(lx,6.02,lz,0.68,0.3,0.68,0xffffff,{seg:10,rings:4,dark:1});
   solid(k,lx,lz,0.2,0.2,6.5);brkClose('lamp');}  // (it can be knocked down: js/breakables.js)
@@ -292,7 +293,7 @@ function makeChunk(cx,cz){
   if(v2Tile(cx,cz))return v2Chunk(cx,cz);  // the new island's tiles (js/v2.js)
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),PL:new GB(),PW:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city',ao:[]},P=k.P;k.B.ao=k.P.ao=k.ao;brkStart(k);  // (recording what can be knocked down: js/breakables.js)  // (k.ao: footprints for the contact darkening, js/contact.js)
-  {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];setHOUSE_PAL(pl.house);setROOF_PAL(pl.roof);setB_PAL(pl.b);setFAC_PAL(pl.fac);setTALL_PAL(pl.tall);}  // the city's (or island's) colours
+  {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];setHOUSE_PAL(pl.house);setROOF_PAL(pl.roof);setB_PAL(pl.b);setFAC_PAL(pl.fac);setTALL_PAL(pl.tall);k.town=!!(C&&C.town);}  // the city's (or island's) colours
   {const gk=gcKeep(k,cx,cz);if(gk){k.keep=gk;for(const g of [k.B,k.P,k.G,k.I,k.GL,k.T])g.keep=gk;}}  // nothing tall under the Goldcrest Bridge (js/estate.js)
   {const mk=mtKeep(k,key);if(mk){k.keep=mk;k.B.keep=(x0,z0,x1,z1,t)=>mk(x0,z0,x1,z1,t,true);for(const g of [k.P,k.G,k.I,k.GL,k.T])g.keep=mk;}}  // nothing tall under the metro's curves (js/metro.js)
   const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(airportAt(cx,cz)||gptAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),es=!custom&&land&&dist==='estate',bv=!custom&&land&&!yd&&!pw&&!!blvdSide(cx,cz),cty=!custom&&!yd&&dist==='country',rl=!custom&&land&&!yd&&!cty&&mlRail(cx,cz);  // (rl: a main line runs through: js/mltrack.js)

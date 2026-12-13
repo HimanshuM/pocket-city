@@ -49,9 +49,9 @@ const FR_PRODUCE=[0xd8362f,0xf08a2a,0x6aa83a,0xe8c830,0x8a3a6a,0xc9e060],FR_BLOO
 const FR_SCREENS=[0x6ec8ff,0xff8a5a,0x9aff9a,0xffe27a,0xd08aff,0xffffff];
 // the plinth round a building's foot, by its wall's style: [height, how far out, colour]
 const frBase=(fs,col)=>fs==='brick'?[0.55,0.06,0xb9b2a4]:fs==='deco'?[0.7,0.06,0x3d4047]:fs==='glass'?[0.32,0.05,0x4a5058]:fs==='ribbon'?[0.5,0.05,0x9a968c]:
-  fs==='house'?[0.4,0.05,0x8a8478]:fs==='classic'?[0.8,0.06,shade(col,0.7)]:null;
+  fs==='house'?[0.4,0.05,0x8a8478]:fs==='classic'?[0.8,0.06,shade(col,0.7)]:fs==='cottage'?[0.42,0.04,0x36363a]:fs==='rubble'?[0.3,0.05,0x8f897e]:fs==='timber'?[0.55,0.06,0x8a8478]:null;  // (a cottage's foot is tarred black)
 // the trim a wall's style goes with (piers, surrounds)
-const frTrim=(fs,col)=>fs==='brick'?0xcfc8b8:fs==='glass'||fs==='ribbon'?0x4d535b:trMix(col,0xffffff,0.42);
+const frTrim=(fs,col)=>fs==='brick'?0xcfc8b8:fs==='glass'||fs==='ribbon'?0x4d535b:fs==='timber'?0x4c3d30:fs==='rubble'?0xd8d0c0:trMix(col,0xffffff,0.42);
 // drawing on the wall F: blocks, flat faces and lettering in its frame
 function frKit(k,F){const {at,n,t}=F,nt=[-t[0],0,-t[2]],UP=[0,1,0],DN=[0,-1,0],P=k.P,G=k.G;
   // a block from a0 to a1 along the wall, y0 to y1, from o0 out to o1; s: its faces (f front, t top, b underside, l, r)
