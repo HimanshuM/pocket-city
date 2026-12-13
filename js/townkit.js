@@ -5,7 +5,7 @@ import {CHIM_COLS} from './details.js';
 import {oBoxMake} from './collision.js';
 import {makeCar,pickCarType,placeCar} from './cars.js';
 import {aoRect} from './contact.js';
-import {trFace,trRail} from './trim.js';
+import {trFace,trMix,trRail,trRing,trWall} from './trim.js';
 import {FR_CREAM,FR_DOORS,frKit,frPlinth,frShops} from './fronts.js';
 import {twFrame} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* A town isn't a small city: its houses stand close to the street in rows, behind little front gardens with a wall,
@@ -143,21 +143,60 @@ function tkRow(K,len,dep,o){const {r,P}=K,groups=[];let tot=0,guard=0;
   tkBound(K,u,-13.8,u,-dep+0.2,'fence',TK_FENCE);tkBound(K,-tot/2,-dep+0.1,tot/2,-dep+0.1,'fence',TK_FENCE);}
 /* one side of a high street: shops with rooms over them and town houses in an unbroken row straight on the pavement,
    each its own width (4, 8 or 12 m), height, wall and roof, their yards behind. A shop's front is frShops' (js/fronts.js)
-   and its door a real one. o as tkRow's, and pShop: the share that are shops; sx, sz: where it is, for the fronts' rolls */
-function tkShopRow(K,len,dep,o){const {r,P,k}=K,items=[];let tot=0,lane=r()<0.6?1:0;
+   and its door a real one. o as tkRow's, and pShop: the share that are shops; yard: false for no yards behind (the
+   row backs onto a street); pub: true makes the first wide building a pub, with tables out in front */
+function tkShopRow(K,len,dep,o){const {r,P,k}=K,items=[];const yard=o.yard!==false;let tot=0,lane=yard&&r()<0.6?1:0,pub=!!o.pub;
   while(tot<len-3.9){const rem=len-tot,q=r();let w=q<0.4?4:q<0.9?8:12;if(w>rem)w=rem>=8?8:4;if(lane&&tot>len*0.3&&r()<0.3&&rem>w+3.4){items.push({gap:3.2});tot+=3.2;lane=0;continue;}items.push({w});tot+=w;}
-  let u=-tot/2;P.box(0,TK_Y,-dep/2-4,tot,0.04,dep-8,0xa9a59b);  // the yards' paving
+  let u=-tot/2;if(yard)P.box(0,TK_Y,-dep/2-4,tot,0.04,dep-8,0xa9a59b);  // the yards' paving
   for(const it of items){if(it.gap){P.box(u+1.6,TK_Y,-dep/2,3.2,0.05,dep,0x8e8a84);u+=3.2;continue;}
-    const w=it.w,fl=r()<0.3?3:2,brick=r()<(o.pBrick??0.5),fs=brick?'brick':r()<0.5?'classic':'house',col=brick?pick(o.brick,r):pick(o.house,r),roof=pick(o.roofs,r),shop=r()<(o.pShop??0.7),vf=shop?-0.3:-1.1,d=9;
+    const w=it.w,fl=r()<0.3?3:2,brick=r()<(o.pBrick??0.5),fs=brick?'brick':r()<0.5?'classic':'house',col=brick?pick(o.brick,r):pick(o.house,r),roof=pick(o.roofs,r),inn=pub&&w>=8,shop=inn||r()<(o.pShop??0.7),vf=shop?-0.3:-1.1,d=9;if(inn)pub=false;
     const chim=[u+(r()<0.5?0.5:w-0.5)];
-    if(shop){tkHouse(K,u,vf,w,d,fl,{fs,col,roof,chim});const dr=K.door(u+w/2,vf,'shop'),[X,Z]=K.W(u+w/2,vf);frShops(k,frKit(k,trFace(u+w/2,vf-d/2,w,d,2)),dr,fs,col,k.ox+X,k.oz+Z);}
+    if(shop){tkHouse(K,u,vf,w,d,fl,{fs,col,roof,chim});const dr=K.door(u+w/2,vf,'shop'),[X,Z]=K.W(u+w/2,vf);if(inn)dr.shop='cafe';frShops(k,frKit(k,trFace(u+w/2,vf-d/2,w,d,2)),dr,fs,col,k.ox+X,k.oz+Z,inn?'pub':undefined);
+      if(inn)for(const s of [-1,1]){const tu=u+w/2+s*2.6;P.box(tu,TK_Y+0.66,2.2,1.7,0.07,0.75,0x8a6a45);P.box(tu,TK_Y,2.2,1.3,0.66,0.1,0x6f5436);for(const q of [-1,1])P.box(tu,TK_Y+0.36,2.2+q*0.62,1.7,0.06,0.28,0x8a6a45);K.sol(tu,2.2,0.85,0.75,TK_Y+0.75);}}  // (tables out in front)
     else{tkHouse(K,u,vf,w,d,fl,{fs,col,roof,chim,doors:[w/2],trim:brick?0xe6e0d2:0xf4f1ea,num:o.num+Math.floor(r()*40)*2,porch:r()<0.5?1:0});
       P.box(u+w/2,TK_Y,vf/2,w,0.05,-vf,0x9a968c);tkBound(K,u,-0.14,u+w,-0.14,'rail',0x2b2e34,[[w/2-0.6,w/2+0.6]]);}
     // the yard behind: a wall between neighbours, an outhouse or bins
-    tkBound(K,u,vf-d,u,-dep+0.2,'wall',shade(pick(o.brick,r),0.9));if(r()<0.5)tkShed(K,u+w/2+(r()-0.5)*(w-2.6),-dep+1.3);
-    if(r()<0.6){const c=pick(TK_BINS,r);P.box(u+0.6,TK_Y,vf-d-0.5,0.5,0.95,0.6,c);P.box(u+0.6,TK_Y+0.95,vf-d-0.5,0.54,0.06,0.66,shade(c,0.8));}
+    if(yard){tkBound(K,u,vf-d,u,-dep+0.2,'wall',shade(pick(o.brick,r),0.9));if(r()<0.5)tkShed(K,u+w/2+(r()-0.5)*(w-2.6),-dep+1.3);}
+    if(yard&&r()<0.6){const c=pick(TK_BINS,r);P.box(u+0.6,TK_Y,vf-d-0.5,0.5,0.95,0.6,c);P.box(u+0.6,TK_Y+0.95,vf-d-0.5,0.54,0.06,0.66,shade(c,0.8));}
     u+=w;}
-  tkBound(K,-tot/2,-dep+0.1,tot/2,-dep+0.1,'wall',shade(o.brick[0],0.85),[[tot*0.4,tot*0.4+3]]);}
+  if(yard)tkBound(K,-tot/2,-dep+0.1,tot/2,-dep+0.1,'wall',shade(o.brick[0],0.85),[[tot*0.4,tot*0.4+3]]);}
+/* a town hall, its front wall's middle at (0, 0), facing the street side (+v): two tall floors of stone under a slate
+   roof, a portico of four columns on a low platform with the town's name in lights (name) and a clock in its
+   pediment, panelled double doors under a fanlight (a real door: an office's lobby), a white clock turret on the
+   ridge with a copper cap and a flag. o: {stone, roof, flag: colours} */
+function tkTownHall(K,name,o){const {B,P,G,k}=K,w=24,d=10,h=7,y0=TK_Y,vc=-d/2,st=o.stone,tr=trMix(st,0xffffff,0.4),sl=o.roof,pw=12,pd=3,W=0xf1eee6,DK=0x24272c;
+  B.box(0,y0,vc,w,h,d,st,'classic');P.roof(0,y0+h,vc,w+0.8,3.2,d+0.8,sl,true,st);K.sol(0,vc,w/2,d/2,y0+h+3.2);frPlinth(P,0,vc,w,d,'classic',st);
+  trRing(P,0,vc,w,d,y0+3.3,0.3,0.15,tr);trRing(P,0,vc,w,d,y0+h-0.36,0.36,0.32,tr);  // a band between the floors, a cornice
+  // the portico
+  P.box(0,y0,pd/2,pw+0.9,0.1,pd+0.7,0xb9b2a4);
+  for(const u of [-5.2,-1.9,1.9,5.2]){P.box(u,y0+0.1,pd-0.45,0.9,0.3,0.9,tr);P.cyl(u,y0+0.4,pd-0.45,0.36,5,tr,10,0.3);P.box(u,y0+5.4,pd-0.45,0.86,0.25,0.86,tr);K.sol(u,pd-0.45,0.4,0.4,y0+5.6);}
+  const ye=y0+5.65,ze=pd-0.15;P.box(0,ye,pd/2-0.1,pw,0.85,pd-0.1,tr);P.quad([[-pw/2,ye,0],[pw/2,ye,0],[pw/2,ye,ze],[-pw/2,ye,ze]],[0,-1,0],shade(tr,0.8));
+  P.roof(0,ye+0.85,pd/2-0.1,pw+0.5,2.1,pd+0.3,sl,false,tr);
+  const EK=frKit(k,trWall(0,ze,0,1,pw)),c=Math.min(0.11,(pw-1)/(name.length*4-1));EK.face(P,0.35,pw-0.35,ye+0.1,ye+0.75,0.006,0x26352f);EK.text(G,name,pw/2,ye+0.42-2.5*c,0.016,c,FR_CREAM);  // (on a dark board, so it reads by day)
+  const clock=(x,y,z,nx,nz,hands)=>{G.tube(x,y,z,x+nx*0.04,y,z+nz*0.04,0.66,0.66,0xfff2c8,12);
+    if(hands){P.box(x,y,z+0.06,0.06,0.5,0.03,DK);P.box(x+0.19,y-0.03,z+0.06,0.44,0.06,0.03,DK);}};
+  clock(0,ye+1.6,pd+0.06,0,1,true);
+  for(const u of [-1.9,1.9])G.box(u,y0+3.1,pd-0.02,0.2,0.34,0.2,0xffe9b8);  // lanterns on the middle columns
+  // the doors, under a fanlight in a stone surround
+  const FK=frKit(k,trFace(0,vc,w,d,2)),m=w/2,dc=o.door||0x2f4a3a;
+  FK.slab(P,m-1.5,m-1.15,y0,3.75,0,0.14,tr,'flr');FK.slab(P,m+1.15,m+1.5,y0,3.75,0,0.14,tr,'flr');FK.slab(P,m-1.5,m+1.5,3.75,4.1,0,0.16,tr,'ftblr');
+  FK.face(P,m-1.15,m+1.15,y0,3.05,0.04,dc);FK.face(P,m-0.02,m+0.02,y0,3.05,0.05,shade(dc,0.6));
+  for(const s of [-1,1])for(const [a,b] of [[0.3,1.25],[1.45,2.75]])FK.face(P,m+s*0.58-0.4,m+s*0.58+0.4,y0+a,y0+b,0.048,shade(dc,0.8));
+  for(const s of [-1,1])FK.slab(P,m+s*0.14-0.02,m+s*0.14+0.02,1.15,1.5,0.045,0.1,0xc9a84a,'flr');
+  FK.slab(P,m-1.15,m+1.15,3.05,3.13,0,0.1,tr,'fb');FK.face(G,m-1.15,m+1.15,3.13,3.75,0.04,0xe6d7b0);for(const a of [-0.4,0.4])FK.face(P,m+a-0.02,m+a+0.02,3.13,3.75,0.05,tr);
+  K.door(0,0,'office');
+  // the clock turret on the ridge, a copper cap, a flag
+  const yr=y0+h+2.3;P.box(0,yr,vc,2.8,3.3,2.8,W);P.box(0,yr+3.3,vc,3.2,0.22,3.2,W);P.cyl(0,yr+3.52,vc,1.75,2.3,0x5f9a86,8,0.1);
+  clock(0,yr+2.1,vc+1.41,0,1,true);clock(0,yr+2.1,vc-1.41,0,-1);clock(1.41,yr+2.1,vc,1,0);clock(-1.41,yr+2.1,vc,-1,0);
+  P.cyl(0,yr+5.8,vc,0.05,2.6,0xd0d4da,5);P.box(0.58,yr+7.7,vc,1.05,0.62,0.03,o.flag||0xb52a24);
+  // a notice board, flowers along the front
+  P.box(9.4,y0,0.9,0.1,1.9,0.1,0x3d5a45);P.box(11.2,y0,0.9,0.1,1.9,0.1,0x3d5a45);P.box(10.3,y0+0.9,0.9,1.9,1.1,0.08,0x3d5a45);P.box(10.3,y0+1.0,0.95,1.6,0.9,0.02,0xe8e2d0);
+  tkBorder(K,-11.4,-6.8,0.55,0.7,7);tkBorder(K,6.8,8.8,0.55,0.7,3);}
+// a bandstand on a green: eight posts on a low round platform, a railing, a copper roof
+function tkBandstand(K,u,v){const {P}=K,R=3.1,y=TK_Y,W=0xf1eee6;P.cyl(u,y,v,R+0.35,0.45,0xb9b2a4,8);P.cyl(u,y+0.45,v,R+0.1,0.07,0x8a6a48,8);
+  for(let i=0;i<8;i++){const a=(i+0.5)/8*Math.PI*2,b=(i+1.5)/8*Math.PI*2,x=u+Math.cos(a)*R,z=v+Math.sin(a)*R,x2=u+Math.cos(b)*R,z2=v+Math.sin(b)*R;
+    P.cyl(x,y+0.5,z,0.07,2.75,W,6);if(i!==1)trRail(P,[x,y+0.52,z],[x2,y+0.52,z2],[Math.cos((a+b)/2),0,Math.sin((a+b)/2)],W,2);}
+  P.cyl(u,y+3.2,v,R+0.55,1.5,0x4f8573,8,0.14,{bot:true});P.cyl(u,y+4.7,v,0.09,0.55,0xc9a84a,5);K.sol(u,v,R*0.74,R*0.74,y+0.95);}
 /* a town's high street block on the street grid: shops and town houses along all four sides, and in the middle a
    yard to park in with a tree or two */
 function townShops(k,C){const {P}=k,r0=rng(hash2(Math.round(k.ox)-41,Math.round(k.oz)+53)),ns=r0()<0.5,L=60,D=14,o=tkPal(C);
@@ -185,4 +224,4 @@ function townHomes(k,C){const {P}=k,r0=rng(hash2(Math.round(k.ox)+17,Math.round(
   if(r0()<0.5){for(let i=0;i<3;i++)leafTree(P,(r0()-0.5)*(mw-4),TK_Y,(r0()-0.5)*(md-4),0.7+r0()*0.4,pick(GREENS,r0));}
   else for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j+=2){const x=(ns?i*5:j*4),z=(ns?j*4:i*5);P.box(x,TK_Y+0.06,z,ns?4:3.2,0.07,ns?3.2:4,TK_SOIL);
       for(let q=-1;q<=1;q++)P.box(x+(ns?q*1.2:0),TK_Y+0.13,z+(ns?0:q*1.2),ns?0.2:2.6,0.2+r0()*0.25,ns?2.6:0.2,r0()<0.3?0x7aa83a:0x4f8a43);}}
-export {TK_Y,TK_SOIL,TK_FENCE,TK_STONE,TK_BINS,TK_BLOOMS,tkKit,tkTree,tkBound,tkBorder,tkDoor,tkHouse,tkShed,tkBack,tkFront,tkRow,tkShopRow,townShops,tkPal,townHomes};
+export {TK_Y,TK_SOIL,TK_FENCE,TK_STONE,TK_BINS,TK_BLOOMS,tkKit,tkTree,tkBound,tkBorder,tkDoor,tkHouse,tkShed,tkBack,tkFront,tkRow,tkShopRow,tkTownHall,tkBandstand,townShops,tkPal,townHomes};

@@ -1,11 +1,13 @@
 /* ---------- countryside: the land between the cities ---------- */
-import {CAR_COLS,GREENS,HOUSE_PAL,LOT,ROOF_PAL,SLATE_COLS,pick,shade} from './util.js';
+import {CAR_COLS,CH,GREENS,HOUSE_PAL,LOT,ROOF_PAL,SLATE_COLS,hash2,pick,rng,shade} from './util.js';
+import {cityAt} from './worldplan.js';
 import {swayed} from './geometry.js';
-import {SHOP_COLS,bench,door,fence,lamp,posRand,raised,shopAwning,shopSign,solid,tree} from './world.js';
+import {bench,door,fence,lamp,posRand,raised,solid,tree} from './world.js';
 import {SEA_Y} from './coast.js';
 import {pwCover} from './parkway.js';
 import {HW_BLOCKS,ML_FW,MPR,RIVER_BED,RIV_BLOCKS,chimney,drawRiver,hills,hwEdge,makeCar,mlDist,mlRail,mprIn,mprMeadow,
-  mrKey,oBox,onRiverBridge,placeCar,railMeadow,riverAt,riverGround,terBlock} from './index.js';  // (files loaded later: index.js runs every module in order)
+  mrKey,oBox,onRiverBridge,placeCar,railMeadow,riverAt,riverGround,terBlock,tkBandstand,tkKit,tkPal,tkShopRow,
+  tkTownHall} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Outside the cities (CITIES in js/worldplan.js) an island is countryside: fields, woods, meadows and farms. A country
 // road runs only every COUNTRY_EVERY blocks each way (countryOpen) and round the coast, so most blocks are grass right
 // over the streets that aren't there (pwCover; makeChunk lays it). No pavements, street lamps or traffic lights, and
@@ -125,27 +127,18 @@ function willow0(k,x,z,s){const {P,r}=k,g=pick([0x8fb04a,0x7fa23f,0x9cba55],r);
 function poplar(k,x,z){swayed(0.2,11.2,0.22,()=>poplar0(k,x,z));}
 function poplar0(k,x,z){const {P,r}=k,g=pick(GREENS,r);P.cyl(x,0.2,z,0.22,2.4,0x6b4a2f,5,0.15,{top:false});
   P.blob(x,1.6,z,2.3,8.4,2.3,shade(g,0.85),{seg:7,rings:6,lump:0.08});P.blob(x,7.6,z,1.5,3.6,1.5,shade(g,0.95),{seg:6,rings:4,lump:0.1});solid(k,x,z,0.3,0.3,11);}
-// a small town's village green: grass crossed by paths, an old stone church with a spire on the north side, a pub and
-// shops facing the green, a pond, a memorial, benches, trees and lamps
+// a small town's village green: grass crossed by paths, the town hall on the north side (its name over its portico, a
+// clock turret: tkTownHall in js/townkit.js), a pub and shops in a row facing the green, a pond, an obelisk, a
+// bandstand, benches, trees and lamps
 function villageGreen(k){
-  const {B,P,G,r}=k,STONE=0xcfc4b0,SL=pick(SLATE_COLS,r);
+  const {P,r}=k,STONE=0xcfc4b0,SL=pick(SLATE_COLS,r),C=cityAt(Math.floor(k.ox/CH),Math.floor(k.oz/CH))||{name:'Town',pal:'std'},sd=(a,b)=>rng(hash2(Math.round(k.ox)+a,Math.round(k.oz)+b));
   P.box(0,0.2,0,60,0.06,40,0x6aab4f);P.box(0,0.27,0,3,0.03,40,0xdccfae);P.box(0,0.27,0,60,0.03,3,0xdccfae);
-  // the church: nave, porch, tower and spire, with a little churchyard
-  B.box(-8,0.2,-26,22,9,10,STONE,'classic');P.roof(-8,9.2,-26,22.8,5,10.8,SL,true,STONE);solid(k,-8,-26,11,5,14);
-  P.box(-8,0.2,-20.6,3.2,3.4,1.2,STONE);P.roof(-8,3.6,-20.6,3.6,1.4,1.6,SL,false,STONE);  // (the porch)
-  B.box(8,0.2,-26,6,15,6,STONE,'classic');P.box(8,15.2,-26,6.6,0.5,6.6,0xbdb2a0);P.roof(8,15.7,-26,5.4,9,5.4,SL,true);solid(k,8,-26,3,3,25);
-  G.box(8,12,-22.95,1.6,1.6,0.08,0xfff2c8);  // the church clock
-  for(let i=0;i<8;i++){const x=-22+i*2.2+(r()-0.5),z=-31.5+(r()-0.5)*1.2;P.box(x,0.2,z,0.7,0.9,0.18,0x9a958a);}  // gravestones
-  // the pub and two shops along the south side, facing the green
-  for(const [x,kind] of [[-20,'pub'],[0,'shop'],[20,'shop']]){const col=kind==='pub'?0xf1e3c6:pick(HOUSE_PAL,r),w=16,h=7;
-    B.box(x,0.2,26,w,h,10,col,'house');P.roof(x,0.2+h,26,w+0.6,3,10.6,pick(ROOF_PAL,r),true,col);solid(k,x,26,w/2,5,h+3.2);chimney(k,x,26,w,10,h,3,true);
-    P.box(x,0.2,20.95,1.4,2.4,0.12,0x2b3340);const dr=kind==='shop'?door(k,x,21,0,-1,'shop'):null;
-    if(kind==='pub'){P.box(x,2.9,20.6,10,0.7,0.12,0x2f4f3a);G.box(x,3,20.5,8,0.5,0.06,0xffe0a0);for(const s of [-1,1])G.box(x+s*4,1.4,20.88,2.6,1.4,0.06,0xffd9a0);
-      for(const s of [-1,1]){P.box(x+s*5.5,0.2,17.5,1.8,0.75,1,0x8a6a45);P.box(x+s*5.5,0.2,16.6,1.8,0.45,0.4,0x8a6a45);P.box(x+s*5.5,0.2,18.4,1.8,0.45,0.4,0x8a6a45);}}  // pub tables
-    else{const c=SHOP_COLS[dr.shop];shopAwning(k,x,21,0,-1,9,2.95,c);shopSign(k,x,21,0,-1,5,3.45,c);}}
+  {const K=tkKit(k,0,-21,0,sd(5,-21));K.run(()=>{tkTownHall(K,C.name.toUpperCase()+' TOWN HALL',{stone:STONE,roof:SL,flag:pick([0xb52a24,0x2a4f8a,0x2f6a3f,0xc9a227],r)});tkBandstand(K,-16,13.5);});}
+  // the pub and shops along the south side, facing the green (the row's own frame is turned to face it)
+  {const K=tkKit(k,0,20.6,Math.PI,sd(-9,20));K.run(()=>tkShopRow(K,56,10.4,{...tkPal(C),pShop:0.85,yard:false,pub:true,num:1}));}
   // a pond with reeds, a memorial, benches, trees and lamps
   P.box(16,0.2,-6,12,0.06,9,0x8a7a5a);P.box(16,0.22,-6,10.6,0.06,7.6,0x4a8fb8);for(let i=0;i<6;i++)P.box(10.8+r()*10.4,0.2,-9.6+r()*0.6,0.2,0.9,0.2,0x6f8a3a);
-  P.box(-14,0.2,6,2.4,0.6,2.4,STONE);P.box(-14,0.8,6,1,3.4,1,STONE);P.box(-14,3.4,6,2.2,0.35,0.35,STONE);solid(k,-14,6,1.2,1.2,4.2);
+  P.box(-14,0.2,6,2.4,0.6,2.4,STONE);P.box(-14,0.8,6,1,3.6,1,STONE);for(const [ax,az,bx,bz,nx,nz] of [[-1,1,1,1,0,1],[1,1,1,-1,1,0],[1,-1,-1,-1,0,-1],[-1,-1,-1,1,-1,0]])P.quad([[-14+ax*0.5,4.4,6+az*0.5],[-14+bx*0.5,4.4,6+bz*0.5],[-14,5.4,6],[-14,5.4,6]],[nx*0.9,0.45,nz*0.9],STONE);solid(k,-14,6,1.2,1.2,4.6);  // (an obelisk)
   for(const [x,z,ax] of [[-6,5,true],[6,-5,true],[-24,-6,false],[24,5,false]])bench(k,x,z,ax);
   for(const [x,z] of [[-26,-14],[26,-14],[-26,13],[26,13],[-6,-13],[6,13]])tree(k,x,z,1+r()*0.3);
   for(const [x,z] of [[-3,-12],[3,12],[-28,1],[28,-1]])lamp(k,x,z);

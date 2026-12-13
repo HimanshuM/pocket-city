@@ -56,7 +56,7 @@ const BUS_LINES=[
 const BUS_STOP_S=43.5,BUS_DWELL=7,BUS_V=8;  // where on a street a bus stops (its middle, m from the junction), seconds at a stop, cruising speed
 const BUS_STOPS=[],BUS_STOPS_BY_KEY=new Map(),BUSES=[];
 const STOP_NAMES=['Elm Street','Market Row','Rose Lane','Kings Road','Baker Street','Mill Lane','Union Square','Park Avenue','Station Road','High Street',
-  'Bridge Street','Church Lane','Victoria Road','Albert Street','Queens Road','Oak Avenue','Garden Row','Harbour View','Hill Street','Maple Drive','Chapel Street','North Road',
+  'Bridge Street','Town Hall Lane','Victoria Road','Albert Street','Queens Road','Oak Avenue','Garden Row','Harbour View','Hill Street','Maple Drive','Guildhall Street','North Road',
   'Willow Way','Cedar Court','Lime Street','Foundry Lane','Mint Street','Copper Row','Ash Grove','Fern Road','Brook Street','Sutton Place','Linden Walk','Pine Street',
   'Holly Road','Orchard Lane','Beech Avenue','Tannery Row','Canal Street','Wharf Road','Lark Lane','Meadow Way','Poplar Street','Salt Street','Rope Walk','Hazel Close',
   'Granary Lane','Dock Road','Iron Street','Clay Lane','Weavers Row','Birch Avenue','Spring Gardens','Sea View','Shell Road','Anchor Lane','Gull Street','Tide Way',

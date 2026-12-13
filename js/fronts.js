@@ -108,8 +108,9 @@ function frGlassDoor(K,d0,d1,yh,yt,frame,room){const {P,G,slab,face}=K,j=0.07,y0
   for(const a of two?[mid-0.12,mid+0.12]:[d1-j-0.14])slab(P,a-0.02,a+0.02,1.0,1.45,0.05,0.1,FR_METAL,'flr');  // handles
   slab(P,d0-0.08,d1+0.08,y0,y0+0.035,0,0.4,0x8d8a84,'ftlr');}  // the threshold
 // a shopfront across the wall K.F, its middle unit the real shop (dr.shop)
-function frShops(k,K,dr,fs,col,sx,sz){const {P,G,slab,face,text,at,n,t}=K,L=K.F.L,nu=L<10.5?1:L<19.5?3:5,pier=0.32,W=(L-pier)/nu,y0=0.2,trim=frTrim(fs,col);
-  const fam=FR_UNITS.filter(U=>U.in===dr.shop),real=FR_UNITS.indexOf(fam[Math.floor(posRand(sx,sz,303)*fam.length)]||FR_UNITS[0]),base=Math.floor(posRand(sx,sz,301)*FR_UNITS.length),step=[1,5,7,11][Math.floor(posRand(sx,sz,302)*4)];
+// (unit: the kind the real shop's front must be, e.g. 'pub')
+function frShops(k,K,dr,fs,col,sx,sz,unit){const {P,G,slab,face,text,at,n,t}=K,L=K.F.L,nu=L<10.5?1:L<19.5?3:5,pier=0.32,W=(L-pier)/nu,y0=0.2,trim=frTrim(fs,col);
+  const fam=FR_UNITS.filter(U=>unit?U.k===unit:U.in===dr.shop),real=FR_UNITS.indexOf(fam[Math.floor(posRand(sx,sz,303)*fam.length)]||FR_UNITS[0]),base=Math.floor(posRand(sx,sz,301)*FR_UNITS.length),step=[1,5,7,11][Math.floor(posRand(sx,sz,302)*4)];
   for(let i=0;i<=nu;i++)slab(P,i*W,i*W+pier,y0,3.52,0,FR_OUT+0.04,trim,'flr');  // piers
   for(let i=0;i<nu;i++){const rn=j=>posRand(sx+i*5.13+j*0.371,sz-i*2.9+j*1.31,320+j),mine=i===(nu-1)/2;
     let ui=mine?real:(base+i*step)%FR_UNITS.length;if(!mine&&ui===real)ui=(ui+1)%FR_UNITS.length;
