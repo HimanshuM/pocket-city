@@ -1,0 +1,478 @@
+# The new world: build plan
+
+Written 2026-12-13 as a handover. It turns the draft map (`docs/world-map.html`) into the game, one playable step at
+a time. Read `CLAUDE.md` first (it is the rule book: how to run, test, commit and talk to the owner), then
+`docs/world-v2-plan.md` (how the Sunset Islands were built without the grid), then open the map.
+
+**How to work through this document**
+
+- Do one numbered step at a time, in order within a phase. Before starting a step, tell the owner in plain language
+  what it will add and ask them to confirm (CLAUDE.md: "confirm with the owner before starting each roadmap item").
+  The owner is a beginner at game development: no jargon, short explanations, how to see the change in the game.
+- Every step ends with the game loading and running, screenshots looked at, numbers measured ("Done when" below),
+  a commit, and one line in the status table at the end of this file.
+- This plan decides the shape of the work, not every function. Where it says "suggested", read the code first and
+  choose what fits; where it says "rule", don't deviate without asking the owner.
+- When something here turns out wrong, fix this document in the same commit as the code.
+
+## 1. What is decided, and what is not
+
+**Decided by the owner (rules):**
+
+1. Four fresh, large, irregular islands replace the old world (Pocket Island and Amber Island on the 80 m grid).
+   Nothing on the old islands needs saving as a place. The Sunset Islands stay exactly as built.
+2. **No scaling down.** The islands and cities stay the size drawn on the map. Do not propose shrinking them.
+3. The world wraps at its edges, as today.
+4. Each big island has more than one large city, so that roads, railways, coaches, ferries and flights all go to
+   real places. Flights never go to imaginary places.
+5. Each island, with its cities and towns, is modelled on a different part of the real world and must look and
+   feel distinct (the map page's table "What each place is modelled on").
+6. City streets twist everywhere: no grids. Each city has a few expressways inside it for crossing it fast.
+7. Expressways are toll roads. Two-wheelers are generally not allowed on them.
+8. Railways reach nearly every town: one system per island; only the remotest towns have none.
+9. The landscape must give scenic spots, scenic roads and railways, a distinct underwater world in each sea, and
+   places for mysteries once a story is added.
+10. Earlier rules that still hold: towns must feel like towns, not small cities (terraces, cottages, gardens, a
+    high street; old trades, no modern shops; plain budget cars, no sports cars, roadsters or SUVs; no churches:
+    town halls instead). Visuals and free roaming come first; story and missions later.
+
+**My readings of the owner's words, to confirm when the step comes up:**
+
+- "Expressways are tolled" means every expressway, between cities and inside them. The map therefore gives every
+  expressway a free main road beside it (and the Great Strait Bridge a free lower deck), so two-wheelers always
+  have a way.
+- "A few highways inside the cities" means one to four per city, as drawn.
+
+**Not decided (ask the owner before the step that needs it):**
+
+- The build order of the islands. Recommended: Greenholm, Silverhorn, Pocket Island, Amber Island (section 8).
+- Names. Every name on the map is a proposal; the owner has already renamed two.
+- Where the player starts and lives in the new world (today: the car hire lot on Sunset Cay; a flat in Pocket City
+  or the house on Coral Key to sleep and save).
+- How many buildings can be walked into without a fade (section 5, decision H).
+- Whether old saves must keep working (they store only the time, the car and which home).
+
+## 2. The world in numbers
+
+| | |
+|---|---|
+| World size | 64 × 48 km, wrapping (today 40 × 30.4 km) |
+| Big islands | Silverhorn 21 × 17 km (190 km² of land), Greenholm 24 × 16 (275), Pocket Island 25 × 20 (315), Amber Island 19 × 18 (210) |
+| Cities | Highvale, Northaven; Kingsford, Linden; Pocket City, Brightwater; Port Amber, Zenith |
+| Built-up land | Pocket City 48 km² (20 km² dense), Brightwater 14, Kingsford 9, Linden 8, Zenith 6, Port Amber 5, Highvale 4.5, Northaven 4 |
+| Towns and villages | 55 towns, 14 villages |
+| Trunk roads on the map | 107 km of expressway, 337 km of main road |
+| Railways on the map | 98 km of main line, 177 km of branch and mountain lines |
+| Airports | 6 with jets, 5 airstrips |
+| Small groups | Sunset Islands (built), Anchor Isles, The Skerries, Saffron Isles, Ember Isles, Halo Atoll, Apex Island; plus Goldcrest Island, a sea fort and Halfway Island by Pocket Island |
+| Highest ground | about 1,700 m (the Silverhorn); Mount Cinder about 1,530 m |
+
+**Coordinates (rule).** The Sunset Islands keep their present world coordinates, so nothing built there moves.
+The map is in km from its top-left corner; the game's metres follow from where the map puts the Sunset Islands:
+
+    world x = (map x − 14.00) × 1000        world z = (map y − 41.36) × 1000
+
+So the world spans x −14,000 … 50,000 and z −41,360 … 6,640, and the wrap becomes `WORLD_CW = 800`,
+`WORLD_CH = 600`, `WRAP_X0 = −175`, `WRAP_Z0 = −517` (blocks of 80 m; both seams run through open sea, at least
+1.5 km from any land). Positions reach 50 km from the origin, where a 32-bit float is exact to 4 mm: check in step
+G2 that nothing visibly shakes at the far corner (instanced crowds, wheels, shader patterns laid by world position).
+
+**The old and new worlds cannot share space.** Old Pocket Island lies where Amber Island goes, and the old world
+repeats every 40 km. So the new world is a **mode** (step G2), not a neighbour: in it the old islands do not exist.
+
+## 3. What exists to build on
+
+Reuse these; they do not depend on the grid.
+
+| Need | What exists | Where |
+|---|---|---|
+| Islands as outlines, terrain mesh per tile, far view | `V2_ISLES`, `v2Dist`, `v2Hn`/`v2H`, `v2Chunk`, `v2Ground`, `v2FarBlock` | js/v2.js |
+| Roads as a network, junctions, roundabouts, bridges, ground levelled under roads | `RD_NODES`, `RD_EDGES`, `rdNear`, `rdSurf`, `v2Flatten`, `rdDraw`, `brDeck`, `rdCheck` | js/v2roads.js |
+| A road tunnel, holes in the ground, underground light | `tunAt`, `tunHole`, `tunMat` | js/v2tunnel.js |
+| Traffic on a network, giving way, traffic lights, taxis with routing | `updateCayTraffic`, `cayCanGo`, `sigAt`, `ctRoute` | js/v2traffic.js, js/v2lights.js, js/v2taxi.js |
+| Multi-lane traffic, lane changes, slip roads, interchanges | highway links (`linkPt`, `hwLaneClear`, `c.link`) | js/highway.js, js/cars.js |
+| Pavements, plots along curved streets, zebras, walkers on a pavement graph | `TW_BLD`, `twFrame`, `TW_ZEB`, `tfMap`, `folkGraph` | js/v2town.js, js/v2folk.js, js/airfolk.js |
+| Buildings in their own frame | `tkKit`, `tkRow`, `tkShopRow`, `tkTownHall` (towns); `sbRow`, `sbPlot` (suburbs); `bldFront`, `frShops`, `bldTrim` (city fronts and trim); `ckKit` estates; `azKit` resorts | js/townkit.js, js/suburb.js, js/fronts.js, js/trim.js, js/v2coral.js, js/v2azure.js |
+| Insides | fade-in rooms (`INTERIORS`: house, shop, office, apartment, the 18 old trades); walk-in shops, upstairs, hotel floors | js/interiors.js, js/oldshops.js, js/v2shops.js, js/v2upstairs.js, js/v2hotel.js |
+| One system for places you go into | `addSpace` | js/v2space.js |
+| Trains whose position comes from the clock, timetables fitted so trains never meet | `trLeg`, `trSim`, `trStagger`, boards, riding | js/trains.js |
+| Station layouts in their own frame | `mlFrame`, `mlStation`, `mlHall` | js/mltrack.js |
+| Metro trains, timetables, boards, riding | js/metro.js (its viaduct is grid-bound; trains are not) |
+| Airports in a turnable frame, planes, flights, tickets, people in terminals | `REG_AIR` template, `autoRoute`, `ROUTES` | js/airport.js, js/planes.js, js/flights.js, js/airfolk.js |
+| Ships and ferries from the clock, walking about on a moving ship | `shipAt`, `shipStep`, `FERRIES` | js/cruise.js, js/ferry.js |
+| Boats, swimming, diving, a reef, fish | js/v2boats.js, js/v2sea.js |
+| Sky, weather, clouds, wind, night lights, reflections, surface detail, relief, plants, shore, film look | see "Materials" in CLAUDE.md |
+| Cars, bikes, crashes, damage, people, animals, helicopters | js/cars.js and friends, js/people.js, js/v2animals.js, js/helicopter.js |
+
+**What cannot be carried over** (it is laid out on the 80 m grid): `makeChunk`'s block generators, `districtAt`,
+`CITIES` rectangles, `roadOpen` and the lane grid traffic (`updateTraffic`'s `road`/`turn` modes), pavement loops
+(`pathAt`), signals per grid junction, bus lines by corners, depots by block, highways' node lists, rivers in rows
+and columns, `ML_STATIONS`/`ML_LINKS`, the metro viaduct, the big airport's position, the hills (`terH`), the
+Northern Range, the coast blocks, the skyline (`farBlock`), the land map texture. Their *ideas* and their
+own-frame builders are the reusable part.
+
+**Where today's new-world code will not scale** (the Sunset Islands are 5 km across; the new world is 64):
+
+- Every road is one hand-written list (`RD_NODES`), fitted to the ground at load. The new world has thousands of
+  kilometres of road.
+- One town (`TW_C`, `TW_R`); its buildings are laid out at load.
+- Roads are one lane each way. There are no expressways, slip roads or lane changes on the network.
+- Natural ground is one formula per island. The new islands need mountains, valleys, lakes above sea level, rivers
+  that run downhill, cliffs, a volcano.
+- The far view reaches 24 blocks (1.9 km). A 1,700 m mountain should be seen from 30 km.
+- Traffic is at most 30 cars on a few roads.
+
+## 4. Budgets (rule)
+
+| | Budget |
+|---|---|
+| Draw calls | about 500 in a city street at noon on High, as today (`renderer.info.render.calls`) |
+| A tile | 3 to 5 merged meshes; 15,000 triangles is typical, 30,000 the ceiling |
+| Boot | a few seconds in total; nothing at boot may loop over the whole world at fine detail |
+| Work per frame for streaming | as today: 5 ms, at most 3 tiles |
+| A tile's build | under 8 ms typical, 20 ms worst |
+| Memory for whole-world maps | under 80 MB |
+| Layout work when you arrive somewhere new | spread over frames behind the fade (`streamReady`), never a visible stall |
+
+Everything about a place that costs real time is worked out **when you come near it** (by region, cached), not at
+boot. The owner's PC is modest: measure on every step; software rendering in the test browser says nothing about
+speed, so count draw calls, triangles and milliseconds of script.
+
+## 5. The design in ten decisions
+
+**A. A new-world mode.** A flag chosen before anything loads (suggested: `OPT`-like, from the address bar and
+`localStorage`, read in js/util.js) switches the world plan: wrap constants, an empty `ISLANDS` and `CITIES`, and
+every old place switched off. Default stays the old world until Phase 6. Both modes include the Sunset Islands.
+
+**B. One source for the plan.** The lists at the top of the map page's script (`ISLES`, `RIDGES`, `FLOORS`,
+`VOLC`, `LAKES`, `RIVERS`, `PATCH`, `URBAN`, `DOWNTOWN`, `DOCKS`, `CITIES`, `TOWNS`, `VILLS`, `AIRPORTS`, `MWAY`,
+`MAIN`, `TUNNELS`, `RAIL`, `BRANCH`, `CABLE`, `FERRY`, `FERRYP`, `FLY`, `HOP`, `SCENIC`, `VIEWS`, `DIVES`, `MYST`)
+move to one file that both the map page and the game load, so the map always shows what the game builds. The map
+stays the owner's way of reviewing changes: every later planning tool (street layouts, stations) should draw onto
+it.
+
+**C. Big shapes from maps, fine shapes from formulas.** The map already turns the lists into a picture of the
+whole world at 31 m a point: which points are land, how high, what covers them. The game runs the same code once
+(about 3 s today; later cached or baked) and keeps the results as whole-world arrays: signed distance to the
+coast, height, land cover, how built-up. A point's ground is then the array read smoothly (bicubic) plus fine
+noise that the array cannot hold (rocks, hummocks, a ragged shoreline), damped where it is built up. Roads, lakes,
+rivers and plots then cut and level it, as `v2Flatten` does today. One function family for every new island
+(suggested names `nwDist`, `nwHn`, `nwH`, `nwCover`); the Sunset Islands keep theirs.
+
+**D. Regions.** The world is divided into regions of about 2 km (a grid of cells is fine: it is for looking
+things up, not for layout). A region's roads, streets, plots and stations are worked out the first time the
+player comes within reach and kept. `regionAt(x, z)` also answers "which island, which settlement, which biome":
+palette, plants, weather, car mix, building styles, people's clothes. Everything that differs by place asks it.
+
+**E. A road network in three tiers.**
+1. *Trunk roads* come from the plan (`MWAY`, `MAIN`): the game fits each to the ground (grades, cuttings,
+   embankments, bridges over water and valleys, tunnels where the ground is too high), gives it lanes and class.
+2. *Arterials* inside each city and town are data too: drawn by a planning tool onto the map and reviewed by the
+   owner, because they give a city its character.
+3. *Local streets* are grown by the game inside each district between the arterials, from a fixed seed, when the
+   region is first needed. They twist: they follow contours, the shore and the arterials, never a grid.
+One model for all: nodes and edges as in js/v2roads.js, extended with class, lanes, one-way carriageways, slip
+roads, toll gates, bridges and tunnels.
+
+**F. Buildings come from the kits, chosen by region.** A street side asks the region what stands here (terrace,
+cottages, shop row, suburb plots, towers, warehouses, chalets, courtyard houses) and calls the kit builder in its
+own frame. New regional styles are new wall styles, roofs and details in the kits, not new block generators.
+
+**G. Traffic, people and transport run on the network.** One traffic system (the cay's, grown: lanes, lane
+changes, slip roads, tolls) replaces the grid's. Buses, coaches and taxis route over the same network. Railways
+are their own splines with the existing train code on top.
+
+**H. Insides.** Keep both kinds. Fade-in rooms (cheap, already cover houses, flats, offices, 18 old trades) for
+most doors; walk-in, built in place, for shops on main streets, stations, landmarks and anything a story needs.
+Ask the owner how far to go before Phase 3's interiors step.
+
+**I. See far.** A whole-world far terrain drawn from the height array in rings of growing cell size, with haze
+by distance, so mountains, coasts and other islands are visible across the sea; cities seen from afar as simple
+lit shapes. This is a foundation, not polish: without it the landscape cannot be judged.
+
+**J. Water has levels.** The sea stays one plane. Lakes and rivers above sea level get their own water surfaces
+at their own heights (a lake a flat sheet inside its shore, a river a ribbon that steps down), with the existing
+water shader.
+
+## 6. The steps
+
+Each step: **Goal**, what to **Build**, what to **Reuse**, and **Done when**. Pilot area for Phases R, P and S:
+**Greenholm's south**, from the Great Strait Bridge's landing through Ashby to Kingsford (gentle ground, towns the
+town kit already makes, a city at the end). Do not widen to a whole island until the pilot is good.
+
+### Phase G: groundwork (nothing new to see yet)
+
+**G1. Share the plan.** Move the map page's data lists to one plain script file (suggested `js/nwdata.js`, setting
+one global object; the page loads it with a script tag so it still opens from file://, the game imports it for
+its side effect and re-exports the object from a module, so `npm run check` stays clean). Put the map-to-world
+conversion beside it (the page already places the Sunset Islands with the 41.36 offset).
+*Done when:* the map page looks the same; the game can print the list of cities with world coordinates.
+
+**G2. The new-world mode.** The flag; wrap constants by mode; in new mode `ISLANDS` and `CITIES` are empty and
+every old place is off: boot steps skipped (highways, rivers, railway, hills, mountains, pylons, timetables, bus
+lines, depots, coaches, metro), and every fixed old place made to answer "not here" (the airports `airportAt`,
+the terminus `gptAt`, the castle `castleIn`, Goldcrest and its bridge, the pier, the cruise terminals, the ferry's
+East Point jetty, the heliport, home `HOME`, landmarks in `CUSTOM`, flights, ships, helicopters round the player).
+Start on Sunset Cay as today. Hide the ferry until Phase 4.
+*Done when:* new mode boots with no console errors or warnings, faster than old mode; you can drive round the
+Sunset Islands, take a boat out 5 km in each direction and see only sea; old mode is unchanged (compare
+screenshots of Pocket City, a town, the airport); a point at the far corner of the world shows no shaking.
+
+**G3. The world arrays.** Move the map's relief code into a module both use. In the game, run it at boot in new
+mode (behind the loading bar) and keep: signed distance to the coast in metres (a true distance transform of the
+land picture, refined near the shore so it is good to about 2 m), height, cover class and colour, built-up,
+flatness, lake and river masks, biome flags. Add smooth lookups.
+*Done when:* boot grows by no more than about 3 s (note the time; G5 brings it down); a debug overlay on the big
+map draws land and height from the arrays and matches the map page.
+
+**G4. Regions.** The region grid, `regionAt`, per-island and per-biome settings as data (palette, tree kinds,
+snow line, weather leanings, car mix, wall styles). Lazy work with a cache and a time budget per frame.
+*Done when:* walking a test path prints the right island, nearest settlement and biome.
+
+**G5. Boot time.** Cache the arrays between visits (IndexedDB, keyed by a hash of the plan) or bake them with a
+script into files the build bundles; whichever keeps `dist/index.html` opening from file://.
+*Done when:* second boot in new mode is as fast as before G3.
+
+### Phase L: land
+
+**L1. Ground you can walk on.** New islands' tiles through the existing switch points (`v2Tile`, `v2Chunk`,
+`v2Ground`): the tile mesh from `nwH`, coloured by cover, slope and height (rock where steep, snow above the
+region's snow line, sand at the shore), sloping under the sea. Steep ground needs care: the 5 m grid stretches on
+cliffs (consider finer cells where the slope is high), the player and cars must not climb walls, and the camera
+must stay above ground.
+*Done when:* `pocketCity.goTo` to five places (a Greenholm field, a fjord wall, the Silverhorn's summit, Mount
+Cinder's crater, Pocket Sound's shore) gives screenshots that look like the map says; you can walk from a beach
+up a hill; tile build time and triangles are within budget.
+
+**L2. The far view.** Whole-world far terrain in rings (suggested: 160 m cells to 6 km, 640 m cells to 40 km),
+built from the height and cover arrays, with the far hills' shader (`terFarMat`: haze, points pulled inside the
+far plane), hidden under the near tiles without a seam or a gap, wrapping at the world's edge. Fog and
+`camera.far` rethought so that clear weather shows 30 km and rain, fog and night close in as today.
+*Done when:* from Sunset Cay's lighthouse you see Amber Island's volcano and Pocket Island's coast; from a boat in
+the Silver Strait, Silverhorn's snow peaks; no popping when walking; draw calls up by under 10.
+
+**L3. Lakes and rivers.** Lakes from `LAKES` as outlines with a level; rivers from `RIVERS` as splines that run
+downhill from source to mouth, carved into the ground, with water ribbons, waterfalls where the bed steps, and
+mouths that meet the sea. Swimming works in them (`swimStep` already takes a water level for pools).
+*Done when:* Lake Aurel sits in its bowl with mountains mirrored in it; the River Wend runs from Wendwater to
+Kingsford's estuary and never flows uphill (a check walks every river).
+
+**L4. Plants and ground by biome.** Trees by region as instances with a cheap far form (a forest is thousands of
+trees: today's baked 160-triangle tree per tile will not do), undergrowth, the grass system's kinds per biome
+(heather, dry grass, alpine meadow, none on lava). New plants: spruce and larch, birch, cypress, olive, vines in
+rows, cactus and agave, palms, banana, gorse, reeds. Farmland as fields with hedges or walls by region.
+*Done when:* one screenshot each of Kingswood, the pine fjords, Greenholm's farmland, Amber's desert and cloud
+forest look unlike each other; draw calls within budget in the middle of a forest.
+
+**L5. Maps and getting about for testing.** The big map and minimap draw the new world from the arrays and the
+plan (coast, relief shading, names, later roads); `pocketCity.place('Ashby')` jumps to any place on the plan; a
+debug fly-over.
+*Done when:* N shows the whole new world and where you are.
+
+### Phase R: roads
+
+**R1. Trunk roads at scale.** Read `MAIN` for the pilot area, fit each road to the ground by region (grade limits
+per class, smooth, level across), index them like `RD_GRID`. Cut and fill with banks; retaining walls where the
+bank would be too long.
+*Done when:* you can drive from the bridge's landing through Ashby to Kingsford's edge on real ground; the road
+check (`rdCheck`, grown) reports no grade over the limit, no bend tighter than the class allows, nothing in the
+sea; no grass through the asphalt (the sampling test in CLAUDE.md).
+
+**R2. Bridges, viaducts, tunnels.** Generalise the bridge and the Ridge Tunnel: a road above the ground by more
+than a few metres becomes a bridge or viaduct (several kinds by region and span: stone arches, girders, one great
+suspension bridge for the Great Strait, high enough for ships); a road under too much ground becomes a tunnel
+with portals. The map's `TUNNELS` are the planned ones.
+*Done when:* the Great Strait Bridge can be driven end to end over Halfway Island with a ship passing under.
+
+**R3. Expressways.** Dual carriageways with two or three lanes each way, a central barrier, slip roads and
+interchanges with the roads they cross (bridges, never flat junctions), toll plazas at entries (a gate that
+opens, a charge from the purse), signs. Two-wheelers are refused at the plaza.
+*Done when:* Kingsford to Ashby by expressway and by the free road both work; a motorbike is turned away.
+
+**R4. Traffic on the big network.** One traffic system for new-world roads: cars appear and vanish out of sight
+along the network round you, in numbers by road class and the Traffic setting; lanes, lane changes and slip
+roads on expressways (carry over the highway code's behaviour), give-way and lights at junctions, tolls, no
+bikes on expressways, crashes and recovery, the regional car mix (`trafficCar`'s idea, by `regionAt`).
+*Done when:* a ten-minute fast simulation near Kingsford shows no car stuck, none through another, none off the
+road; frame time for traffic under 1 ms with the High setting's car count.
+
+**R5. The roadside.** Direction signs with real place names and distances, speed limits, crash barriers, verges,
+lamps by road class and region, power lines, lay-bys at the plan's viewpoints (`VIEWS`).
+
+### Phase P: places
+
+**P1. A town: Ashby.** A settlement plan from the map's point and size: where the high street, the green and the
+town hall go, residential streets round them, the station site, growing streets off the trunk road (a few dozen
+streets). Pavements, plots along each street side filled by the town kit (`tkShopRow`, `tkRow`, `tkTownHall`),
+old shops with their insides, zebra-free streets, walkers, parked plain cars, lamps (`tkLamp`), bunting.
+Generalise js/v2town.js from one town to any settlement, laid out by region when first needed.
+*Done when:* Ashby looks like a town from the air and from the pavement, at any angle, on gently sloping ground;
+walkers and traffic share it without touching; a tile stays within budget.
+
+**P2. Building on slopes.** Plots stepped down a hill: each building level on its own platform with a plinth or
+a retaining wall, steps to the door, terraces of houses that stair-step, gardens on banks. Needed lightly on
+Greenholm, heavily on Silverhorn and the cliff villages.
+*Done when:* a terrace on a 12% street looks right from both ends and nobody walks into a wall.
+
+**P3. The street grower.** The planning tool for arterials (draws onto the map; the owner reviews), and the
+in-game grower for local streets inside districts. Suggested method: streets follow a direction field blended
+from the ground's contours, the shore, the arterials and a few seeds per district, traced as curves and joined
+into blocks; then cleaned (junctions at 50 degrees or more: CLAUDE.md, js/v2roads.js; junctions at least 40 m
+apart; blocks 50 to 150 m across; no slivers; frontage in multiples of 4 m where the kits want it). Each city gets
+its own character from its seeds and rules (Kingsford radial round its castle and market; Pocket City ridges and
+shore; Zenith a strip and sweeping crescents; Highvale along the valley).
+*Done when:* Kingsford's whole street plan can be seen on the map page, the owner likes it, and the game grows
+the same streets region by region within the layout budget.
+
+**P4. A city: Kingsford.** Districts (old centre, market, riverside, industry by the docks, suburbs) from the
+plan's `URBAN`, `DOWNTOWN`, `DOCKS`; buildings by district from the kits (`bldFront` fronts, `bldTrim`, towers
+only where the region allows; `sbRow` suburbs); pavements, crossings, lights at busy junctions, walkers at city
+numbers (the crowd is instanced: keep its draw calls), street clutter, parking. Rivermeet Castle as a landmark
+site in its own frame (the old one's kit is reusable: `wallRun`, `tower`, `stairs`).
+*Done when:* you can cross Kingsford on foot and by car with the budgets held; a fast simulation of traffic and
+walkers is clean.
+
+**P5. Insides.** As decided with the owner (decision H).
+
+**P6. The countryside between.** Farms, barns, lanes to farms and hamlets, field boundaries by region, villages
+(`VILLS`) as tiny settlements, the scenic viewpoints as places to stop.
+
+### Phase S: systems
+
+**S1. Railways.** Track from `RAIL` and `BRANCH` fitted to the ground with railway grades (far gentler than
+roads), cuttings, embankments, viaducts and tunnels; stations in their own frame at every town on a line (the
+`mlFrame` layouts turn to any angle); level crossings where a line meets a road at grade (bridges for expressways
+and main lines). Then the trains: legs along the new track, timetables fitted (`trStagger`; its results are
+cached in `TR_TIMES`), boards, tickets, riding. Mountain and steam lines get their own trains later.
+*Done when:* you can buy a ticket in Ashby and ride to Kingsford; the every-second sweep finds no two trains
+touching.
+
+**S2. Buses, coaches, taxis.** Lines as routes over the network; stops and shelters by region (the town
+shelter exists); depots as sites in their own frame; coaches town to town; taxis in cities.
+
+**S3. Ferries and ports.** Ferry routes from the plan, terminals as sites; car ferries you drive onto (new);
+the Sunset Cay ferry re-pointed at Port Amber and Pocket City; boats everywhere (`seaHere` for the whole world).
+
+**S4. Airports and flights.** The regional airport template at each jet airport, the big airport's plan for
+Pocket City, airstrips for small planes; `ROUTES` from the plan's `FLY` and `HOP`; flight heights that clear the
+mountains (today's cruise is 320 m; the Silverhorn is 1,700 m), approach paths checked against the height array.
+
+**S5. Pocket City's underground metro.** Tunnels and stations as spaces under the streets, the existing metro
+trains and timetables on them.
+
+**S6. Cable cars and the rack railway** (Silverhorn), the cableway on Mount Cinder.
+
+### Phase I: island by island
+
+After the pilot, finish Greenholm, then each island in the agreed order. For each: its trunk roads and railways,
+every town, both cities, its landmarks, its scenery, its transport, then a pass for its own look. What is special
+to each:
+
+- **Greenholm:** fjord coasts, the fells and moors, the Meres, hedged fields; Kingsford (brick, sandstone, slate;
+  castle; market) and Linden (pastel, gardens, a university on a winding river); a steam branch line; the rainiest
+  weather.
+- **Silverhorn:** everything on slopes. Highvale in its bowl by Lake Aurel, Northaven on its bay; the gorge
+  expressway and railway with tunnels; hairpin passes; the corniche and cliff railway with cliff villages; fjord
+  villages reached by tunnel or boat; a dam; skiing at Whitecombe; snow, avalanche sheds, chalets.
+- **Pocket Island:** the metropolis. Pocket Sound's shores, docks and container port, the towers peninsula, the
+  ring and cross-city expressways, the Harbour Bridge and tunnel, suburbs in great numbers, the metro, the main
+  airport, commuter and seaside towns; Goldcrest Island; Apex Island's circuit. This is the largest single piece
+  of work: plan it in districts.
+- **Amber Island:** the volcano with its crater lake, lava coast, the red canyon, salt flat, dunes, mesas, cloud
+  forest; Port Amber (old, warm, courtyards) and Zenith (neon, a strip, motels); the desert expressway and the
+  old road; heat haze, dust, starry nights.
+- **Small groups:** each a short job once its nearest big island exists (Anchor Isles with the ferries; The
+  Skerries; Saffron Isles; Ember Isles; Halo Atoll with its reef; Apex Island).
+
+### Phase X: retiring the old world
+
+When the owner says the new world has enough: make new mode the default, move the start and home, delete the
+grid world's modules and their boot steps, remove the mode flag, rewrite CLAUDE.md's world sections for the new
+world (it is long; most of "World layout and conventions" describes what will be deleted), and keep old saves
+loading (ignore what no longer exists).
+
+### Phase V: making it look real
+
+Section 7. V1 to V3 are part of the phases above (they are foundations); the rest come once an island stands.
+
+### Phase M: scenery, underwater, mysteries
+
+The plan's `VIEWS`, `DIVES` and `MYST`. Viewpoints are small sites (a lay-by, a railing, a bench, binoculars).
+Each sea's underwater world is built like the Sunset reef (js/v2sea.js): its own plants, animals, light and
+things to find. Mysteries wait for the story; keep their sites free of other building. Things players are meant
+to discover are not described in help text or replies (CLAUDE.md's rule for the castle's finds).
+
+## 7. Making it look real: what the new world needs
+
+In order of how much they matter.
+
+| | What | Why it matters here |
+|---|---|---|
+| V1 | **Seeing far** (step L2): far terrain, haze that thickens with distance and thins with height, far cities as lit shapes, city glow on the horizon at night | A mountain island is nothing if it vanishes at 1 km |
+| V2 | **Ground that isn't one colour on a slope:** rock, scree, snow, sand and lava chosen by slope, height and biome, with detail that doesn't stretch on cliffs (project it from three sides on steep faces) | Cliffs, fjord walls and the volcano are mostly steep faces; today's surface detail assumes flat ground |
+| V3 | **Forests:** trees as instances with a far form, and the far terrain tinted as canopy where forest is | Today each tile bakes a few dozen trees; a real forest needs thousands in view |
+| V4 | **Water with levels and flow:** lakes that mirror, rivers that move downhill, waterfalls, surf by coast type, dark deep fjord water | The old rivers are the sea's own flat plane |
+| V5 | **Regional building styles:** new wall styles and roofs (chalet eaves, hipped and tiled roofs, flat roofs with parapets, shutters, courtyards, clapboard) | "Each part must have a distinct taste". The wall-picture atlas has five spare tiles of sixteen: enlarge it (a second atlas or more rows) before the third island |
+| V6 | **Buildings and roads that sit on slopes:** plinths, retaining walls, steps, cuttings, crash barriers, avalanche sheds | Flat-ground kits on a hillside look pasted on |
+| V7 | **Shadows and light at landscape scale:** a far shadow term so valleys lie in shade morning and evening, cloud shadows drifting over hills (exists), softer ambient light in deep valleys and streets | Depth in mountain views comes from light and shade |
+| V8 | **Weather by region:** snow falling and lying on Silverhorn, sea fog in the fjords, cloud below the peaks, dust and heat shimmer on Amber, drizzle on Greenholm; wet, snowy and dusty road surfaces | The same rain everywhere makes the islands one place |
+| V9 | **Life:** birds, grazing animals, fishing boats, ferries and ships on every sea, planes overhead, people dressed for the climate, sound by biome (wind, surf, insects, bells of grazing herds) | Stillness reads as empty |
+| V10 | **Night:** towns and cities seen across the water as clusters of light, lighthouses on every cape, the aurora on Silverhorn and The Skerries, a dense starry sky in the desert | Half the game's hours are dusk and night |
+| V11 | **Road and rail detail:** direction signs with real names, painted arrows, toll plazas, stations with their own look per island, signals | Real journeys are read from signs |
+
+Each expensive one gets a setting or follows an existing one, with a value in every preset.
+
+## 8. Order, and why
+
+1. **Groundwork and land for the whole world** (G, L): cheap to do for all four islands at once, and it lets the
+   owner fly round the real shapes early and change the map while changes are still cheap.
+2. **Pilot on Greenholm's south** (R1 to R4, P1 to P4, S1): one town, one city, a road, an expressway, a railway.
+   Greenholm first because its ground is gentle and its towns are the kit already built.
+3. **Rest of Greenholm**, then **Silverhorn** (forces slopes, tunnels and bridges to be right), then **Pocket
+   Island** (the biggest; by then every system exists), then **Amber Island**; small groups as their neighbours
+   finish.
+4. **Retire the old world** when the owner is ready.
+
+This order is a recommendation: the owner decides.
+
+## 9. Checking the work
+
+All of CLAUDE.md's "Checking your work" applies (headless Chrome with the listed flags, screenshots only in
+`screenshots/`, `pocketCity.ready`, console errors, the two comment greps, `npm run check`, `npm run build`).
+Add as you go:
+
+- **Plan checks**, run at boot in new mode and printed once: every place on land, every road and railway within
+  its grade and bend limits and out of the sea except on bridges, every river downhill, every expressway with a
+  free road between the same places, every town either on a railway or listed as remote.
+- **Fast simulations** for anything that moves (traffic, walkers, trains): steps of 0.1 s in a loop inside
+  `page.evaluate`, a few hundred steps per call, asserting nothing stuck, overlapping or off its path.
+- **Fixed screenshot sets** per island (a dozen named viewpoints by day, dusk, night, rain), retaken after any
+  change to terrain, light or materials and compared by eye.
+- **Budgets** printed with one console command: draw calls, triangles in view, tile build times (worst and
+  mean), layout time for the last region, boot steps.
+- The map page stays true: if the game's plan changes, the map shows it.
+
+## 10. Hard problems, flagged early
+
+- **Pocket City's size.** 48 km² of twisting streets is about four times today's city. It only works if streets,
+  plots and buildings are made by region as you approach and thrown away behind you, and if the grower is fast
+  and always gives the same result. Prove both on Kingsford (9 km²) first.
+- **Steep ground with a 5 m grid.** Cliffs, fjord walls and the crater need finer ground or their own geometry,
+  and walking, driving and the camera need slope rules.
+- **Roads that must look engineered.** Fitting a road to mountains automatically (where to bridge, tunnel, cut)
+  is the difference between a toy and a world; expect to hand-tune the map's lines on Silverhorn.
+- **One traffic system.** The grid traffic and the cay traffic are separate today, and much else (buses, taxis,
+  crashes rejoining a lane, departures from parked cars) hangs off the grid one. Budget time to carry those
+  behaviours over.
+- **The far view and the fog.** Much of the game's look (night, rain, fog, the skyline, reflections) was tuned
+  for about a kilometre of sight. Retune with before and after screenshots at every time of day.
+- **Wall styles.** Five spare atlas tiles will not cover four islands and seven small groups.
+- **File size and file://.** `npm run build` must stay one script that opens from a file: no fetching data files
+  at run time unless they are bundled.
+
+## 11. Status
+
+| Step | State | Date | Commit | Notes |
+|---|---|---|---|---|
+| The map, draft 2 | done | 2026-12-13 | e0be39a | Being refined with the owner |
+| G1 | | | | |

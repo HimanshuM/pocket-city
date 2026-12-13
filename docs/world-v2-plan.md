@@ -167,6 +167,9 @@ ferries, flights), in km on a 64 x 48 km world, so a change is an edit to those 
 - Scenic roads, railways and viewpoints, a different underwater world in each sea, and places kept for a later
   story's mysteries are marked on the map (`SCENIC`, `VIEWS`, `DIVES`, `MYST`).
 
+**The build plan is `docs/new-world-build.md`** (written 2026-12-13 as a handover: what is decided, what exists to
+build on, the design, the steps with their checks, and a status table to keep up to date).
+
 Not decided yet: the build order, each island's final shape and size, and where the Sunset Islands' present world
 coordinates fall in the new world (the map places them between Amber Island and Pocket Island; keeping their
 coordinates and laying the new world out round them avoids moving everything built there).
