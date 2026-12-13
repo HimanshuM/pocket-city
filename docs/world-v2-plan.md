@@ -148,7 +148,7 @@ ferries, flights), in km on a 64 x 48 km world, so a change is an edit to those 
 - **Silverhorn Island** (mountains and fjords): cities Highvale and Northaven.
 - **Greenholm** (green, rainy; the town kit's home): cities Kingsford and Linden.
 - **Pocket Island** (the metropolis round a natural harbour): cities Pocket City and Brightwater.
-- **Amber Island** (dry, volcanic): cities Port Amber and Solana.
+- **Amber Island** (dry, volcanic): cities Port Amber and Zenith.
 - Small groups: the Sunset Islands (as built), Anchor Isles, The Skerries, Saffron Isles, Ember Isles, Halo Atoll,
   Apex Island.
 

@@ -182,7 +182,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
     <ul>
       <li><b>Land:</b> Mount Cinder, a dormant volcano with a crater lake; black lava coast, a red canyon, a salt flat, a sea of dunes, flat-topped rock hills; a green, misty north slope.</li>
       <li><b>Port Amber</b> (city): the old warm-coloured port on a sheltered bay.</li>
-      <li><b>Solana</b> (city): a neon resort city on the desert plain, with the island's big airport.</li>
+      <li><b>Zenith</b> (city): a neon resort city on the desert plain, with the island's big airport.</li>
       <li><b>Towns:</b> Copperton (mining), Palm Wells (an oasis), Ember Springs (hot springs), Playa Negra (surf), Vista Verde (terraces in the green north).</li>
       <li><b>Getting around:</b> a straight desert motorway and the Desert Express railway between the cities, a coast road, a switchback road and a cableway up the volcano.</li>
     </ul></div>
@@ -204,13 +204,28 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
 <h2>How you travel between cities</h2>
 <div class="tw"><table>
   <tr><th>By</th><th>Where it runs</th></tr>
-  <tr><td><b>Motorway</b></td><td>Pocket City to Brightwater; Pocket City north over the Great Strait Bridge to Kingsford and Linden; Port Amber to Solana; an expressway from Northaven up to Highvale.</td></tr>
+  <tr><td><b>Motorway</b></td><td>Pocket City to Brightwater; Pocket City north over the Great Strait Bridge to Kingsford and Linden; Port Amber to Zenith; an expressway from Northaven up to Highvale.</td></tr>
   <tr><td><b>Train</b></td><td>The same city pairs, plus one through line Pocket City – Kingsford – Linden over the bridge. Branch lines to the smaller towns. Trains do not cross the sea anywhere else.</td></tr>
   <tr><td><b>Coach</b></td><td>Every town on each island, as today.</td></tr>
-  <tr><td><b>Plane</b></td><td>Six airports with jets (Pocket City, Brightwater, Kingsford, Northaven, Solana, Port Amber) and five airstrips for small planes. Every flight goes to a real place on this map. Cities on the same island are too close to fly between: you take the train.</td></tr>
+  <tr><td><b>Plane</b></td><td>Six airports with jets (Pocket City, Brightwater, Kingsford, Northaven, Zenith, Port Amber) and five airstrips for small planes. Every flight goes to a real place on this map. Cities on the same island are too close to fly between: you take the train.</td></tr>
   <tr><td><b>Car ferry</b></td><td>Between the big islands by way of the small groups: Northaven – The Skerries – Greenholm; four routes meeting at the Anchor Isles; Pocket City – Sunset Cay – Port Amber; Brightwater – Saffron Isles – Greenholm. One ferry crosses the edge of the world (Amber Island's south point to Silverhorn's north coast).</td></tr>
   <tr><td><b>Cruise ship</b></td><td>A loop round the big ports (not drawn).</td></tr>
 </table></div>
+
+<h2>How big the cities are</h2>
+<div class="tw"><table>
+  <tr><th>City</th><th>Built-up land on this map</th><th>In the game today</th><th>A real place about that size</th></tr>
+  <tr><td><b>Pocket City</b>, suburbs and all</td><td data-city="0">…</td><td>13 km²</td><td>Four-fifths of Manhattan (59 km²); about Oxford (46 km²)</td></tr>
+  <tr><td><b>Pocket City</b>, the dense middle only</td><td data-city="1">…</td><td></td><td>A third of Manhattan</td></tr>
+  <tr><td><b>Brightwater</b></td><td data-city="10">…</td><td>8 km²</td><td>The city of Geneva (16 km²)</td></tr>
+  <tr><td><b>Kingsford</b></td><td data-city="6">…</td><td>8 km²</td><td>Amsterdam's old centre (8 km²)</td></tr>
+  <tr><td><b>Linden</b></td><td data-city="8">…</td><td>7.5 km²</td><td>Amsterdam's old centre (8 km²)</td></tr>
+  <tr><td><b>Zenith</b></td><td data-city="14">…</td><td>new</td><td>Three times Monaco (2 km²)</td></tr>
+  <tr><td><b>Port Amber</b></td><td data-city="12">…</td><td>9 km²</td><td>Venice's main islands (about 6 km²)</td></tr>
+  <tr><td><b>Highvale</b></td><td data-city="2">…</td><td>new</td><td>Twice Monaco</td></tr>
+  <tr><td><b>Northaven</b></td><td data-city="4">…</td><td>new</td><td>Twice Monaco</td></tr>
+</table></div>
+<p style="margin-top:8px;color:var(--soft)">The four big islands have <span id="n-land2">…</span> of land between them. Today's two islands have about 380 km². Pocket Island alone is between Malta (246 km²) and the Isle of Wight (380 km²) in size. For a game, this is very large: the land in GTA V's map is usually put at about 75 km².</p>
 
 <h2>How big it is</h2>
 <div class="tw"><table>
@@ -218,7 +233,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
   <tr><td>Pocket City to Brightwater</td><td>11 km</td><td>6 minutes</td></tr>
   <tr><td>Pocket City to Kingsford, over the bridge</td><td>27 km</td><td>14 minutes</td></tr>
   <tr><td>Kingsford to Linden</td><td>9 km</td><td>5 minutes</td></tr>
-  <tr><td>Port Amber to Solana</td><td>7 km</td><td>4 minutes</td></tr>
+  <tr><td>Port Amber to Zenith</td><td>7 km</td><td>4 minutes</td></tr>
   <tr><td>Northaven to Highvale</td><td>6 km</td><td>4 minutes by the expressway, far longer over the passes</td></tr>
   <tr><td>Round Pocket Island by the coast road</td><td>about 75 km</td><td>most of an hour</td></tr>
 </table></div>
@@ -391,7 +406,7 @@ const DOCKS=[[[40.2,38.8],[41.1,37.6],[42.3,36.7],[43.4,36.2],[43.8,36.8],[42.4,
 /* ---------- places ---------- */
 /* [name, x, y, label dx, dy, anchor] ; sizes in screen pixels */
 const CITIES=[['Highvale',16.1,10.95,-9,-9,'end'],['Northaven',21.25,12.2,12,-8],['Kingsford',44.4,13.6,-10,-9,'end'],['Linden',52.1,14.5,10,-8],
- ['Pocket City',45.9,36.2,-12,-16,'end'],['Brightwater',53.4,29.8,-12,14,'end'],['Port Amber',21.9,32.6,11,-8],['Solana',19.35,38.3,-10,5,'end']];
+ ['Pocket City',45.9,36.2,-12,-16,'end'],['Brightwater',53.4,29.8,-12,14,'end'],['Port Amber',21.9,32.6,11,-8],['Zenith',19.35,38.3,-10,5,'end']];
 const TOWNS=[
  ['Stillwater',12.5,7.9],['Frostmouth',12.25,4.6],['Pinehaven',18.6,8.2],['Eastmere',23.3,15.6],['Larchfield',21.9,17.7],['Southwater',19.45,18.9],['Whitecombe',13.0,10.85,-2,16,'middle'],
  ['Ashby',46.4,16.6],['Fernley',48.4,13.7,0,-8,'middle'],['Millbrook',50.2,12.7,0,-8,'middle'],['Oakham',41.4,14.6],['Sandwick',41.4,16.85],['Westhaven',38.3,13.0],['Thornbury',40.3,10.0],
@@ -401,12 +416,12 @@ const TOWNS=[
  ['East Point',56.7,38.4,-7,4,'end'],['Brightsea',50.2,42.0],['Sandy Bay',47.4,42.5,-7,4,'end'],['Fairhaven',38.4,36.9],['Westcliff',35.0,33.4],['Pinecrest',37.0,31.2],['Millhaven',39.4,28.2],['Ferndale',40.5,34.4],
  ['Seaview',49.0,25.5],['Whitesands',54.5,40.3],
  ['Vista Verde',16.8,28.9],['Copperton',17.6,36.2,-7,4,'end'],['Palm Wells',15.4,39.8,-7,4,'end'],['Southpoint',16.5,43.8],['Arenas',10.6,41.3],['Playa Negra',8.1,36.8],['Rocas Negras',10.4,32.4],
- ['Ember Springs',10.7,37.4],['Lucero',20.2,30.3],['Mesa Roja',24.0,37.2],['Calima',12.8,29.0],
+ ['Ember Springs',10.7,37.4],['Lucero',20.2,30.3],['Ochre Point',24.0,37.2],['Calima',12.8,29.0],
  ['Anchorage',29.5,22.8]];
 const VILLS=[['Fjordhead',13.25,13.15],['Deepwater',10.8,9.7],['Gull Fjord',7.95,6.3],['Sorrel Cove',15.4,18.2],['Highcliff',13.7,17.05],['Marina Alta',11.3,16.35],
  ['Rookhaven',45.25,8.95],['Easthope',50.3,8.3],['Puffin Point',52.7,3.25],['Gannet Head',60.4,9.2,-7,4,'end'],
  ['Skerry Haven',30.3,10.6],['Marisol',59.6,22.9],['Ember Landing',4.55,39.6,6,13],['Atoll Station',61.9,39.45,-7,4,'end']];
-const AIRPORTS=[['Pocket City International',52.4,38.6,1],['Brightwater City',56.0,31.5,1],['Kingsford',42.5,15.7,1],['Northaven',23.35,14.3,1],['Solana International',21.0,39.95,1],
+const AIRPORTS=[['Pocket City International',52.4,38.6,1],['Brightwater City',56.0,31.5,1],['Kingsford',42.5,15.7,1],['Northaven',23.35,14.3,1],['Zenith International',21.0,39.95,1],
  ['Port Amber',23.9,35.3,1],['Linden Airfield',54.3,15.9,0],['Highvale Altiport',16.95,12.45,0],['Anchor Isles',30.2,22.2,0],['Saffron Isles',60.7,22.2,0],['Halo Atoll',61.75,39.2,0]];
 const PEAKS=[['The Silverhorn','1,680 m',10.9,10.9],['Frost Peak','1,550 m',8.5,7.4],['Storm Peak','1,580 m',15.5,15.5],['Mount Corvus','1,140 m',16.6,8.4],
  ['High Fell','650 m',47.0,6.4],['Raven Crag','630 m',52.7,6.0],['Beacon Hill','400 m',45.0,27.1],['Mount Cinder','1,530 m',12.7,34.0],['Ember Peak','620 m',3.6,39.2]];
@@ -717,7 +732,14 @@ window.addEventListener('resize',redraw);
   for(const id of big){const a=AREA[id];tot+=a.km2;document.querySelectorAll('[data-area="'+id+'"]').forEach(e=>e.textContent='about '+Math.round(a.w)+' × '+Math.round(a.h)+' km, '+Math.round(a.km2/5)*5+' km² of land');}
   document.getElementById('n-land').textContent=Math.round(tot/10)*10+' km²';
   document.getElementById('n-towns').textContent=TOWNS.length+VILLS.length;
-  window.worldMap={V,go,HGT,LAND,S,W,H,ready:true,places:{CITIES,TOWNS,VILLS,AIRPORTS,MARKS},lines:{MWAY,MAIN,RAIL,BRANCH,TUNNELS},spline};
+  document.getElementById('n-land2').textContent=Math.round(tot/10)*10+' km²';
+  /* each city's built-up land: the points inside its outline that are land */
+  const inside=(P,x,y)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
+  document.querySelectorAll('[data-city]').forEach(e=>{const P=spline(URBAN[+e.dataset.city][1],true,8);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,n=0,a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;
+    for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
+    for(let y=Math.floor(y0*S);y<=y1*S;y++)for(let x=Math.floor(x0*S);x<=x1*S;x++)if(LAND[y*W+x]&&inside(P,(x+0.5)/S,(y+0.5)/S)){n++;a0=Math.min(a0,x);a1=Math.max(a1,x);b0=Math.min(b0,y);b1=Math.max(b1,y);}
+    const km2=n/(S*S);e.textContent=(km2<10?km2.toFixed(1):Math.round(km2))+' km², about '+Math.round((a1-a0)/S)+' × '+Math.round((b1-b0)/S)+' km';});
+  window.worldMap={V,go,HGT,LAND,S,W,H,URBAN,ready:true,places:{CITIES,TOWNS,VILLS,AIRPORTS,MARKS},lines:{MWAY,MAIN,RAIL,BRANCH,TUNNELS},spline};
 })();
 })();
 </script>
