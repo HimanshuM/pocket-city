@@ -141,7 +141,7 @@ world away (Pocket Island and Amber Island; nothing on them needs saving as a pl
 built, and more small island groups go in the seas between. The world still wraps at its edges.
 
 **The map is `docs/world-map.html`** (open http://localhost:8000/docs/world-map.html while `npm run dev` runs, or
-the file itself). It is draft 1 and is being refined with the owner before any building starts. All of it is data
+the file itself). It is being refined with the owner before any building starts. All of it is data
 at the top of the page's script (island outlines, ridges, lakes, rivers, land cover, cities, towns, roads, railways,
 ferries, flights), in km on a 64 x 48 km world, so a change is an edit to those lists and a reload.
 
@@ -151,6 +151,21 @@ ferries, flights), in km on a 64 x 48 km world, so a change is an edit to those 
 - **Amber Island** (dry, volcanic): cities Port Amber and Zenith.
 - Small groups: the Sunset Islands (as built), Anchor Isles, The Skerries, Saffron Isles, Ember Isles, Halo Atoll,
   Apex Island.
+
+**Rules the owner set (2026-12-13), now on the map as draft 2:**
+
+- No scaling down: the islands and cities stay the size drawn (Pocket City about 48 km² built-up).
+- Each island and its cities and towns are modelled on a different part of the real world (the page's table "What
+  each place is modelled on": Silverhorn the Alps and Norway, Greenholm England, Ireland and the Highlands, Pocket
+  Island the harbour cities of North America and Australia, Amber Island Spain, the Canaries and the American
+  Southwest; each small group its own).
+- City streets twist (no grids); each city has a few expressways inside it for crossing it fast.
+- Expressways are toll roads and two-wheelers aren't let on; a free main road runs beside every one (the Great
+  Strait Bridge has a free lower deck).
+- Railways reach nearly every town: one system per island, a main line between its cities and branch lines; only
+  the remotest places have none.
+- Scenic roads, railways and viewpoints, a different underwater world in each sea, and places kept for a later
+  story's mysteries are marked on the map (`SCENIC`, `VIEWS`, `DIVES`, `MYST`).
 
 Not decided yet: the build order, each island's final shape and size, and where the Sunset Islands' present world
 coordinates fall in the new world (the map places them between Amber Island and Pocket Island; keeping their

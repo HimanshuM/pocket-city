@@ -32,7 +32,7 @@ label.tg{display:inline-flex;gap:5px;align-items:center;cursor:pointer;user-sele
 #scale i{display:block;height:6px;border:1.5px solid var(--ink);border-top:0}
 #zoom{right:10px;top:10px;pointer-events:auto;display:flex;flex-direction:column;gap:5px;padding:5px;background:none;border:0}
 #zoom button{width:34px;height:34px;padding:0;font-size:19px;line-height:1}
-#legend{right:10px;bottom:10px;pointer-events:auto;max-width:250px}
+#legend{right:10px;bottom:10px;pointer-events:auto;max-width:270px}
 #legend summary{cursor:pointer;font-weight:600}
 #legend .row{display:flex;align-items:center;gap:8px;margin-top:4px}
 #legend svg{flex:none}
@@ -55,6 +55,11 @@ label.tg{display:inline-flex;gap:5px;align-items:center;cursor:pointer;user-sele
 #ov path.fyp{stroke:#f2faff;stroke-width:calc(1.2px*var(--g));stroke-dasharray:2 5}
 #ov path.fl{stroke:#ff9ad0;stroke-width:2.2px;stroke-dasharray:1 6}
 #ov path.flh{stroke:#ffc4e4;stroke-width:1.5px;stroke-dasharray:1 5}
+#ov path.sc{stroke:#2fd27a;stroke-width:calc(9px*var(--g));opacity:.5}
+#ov text.t-glyph{font-size:9px;font-weight:700;fill:#fff;stroke:none}
+#ov text.t-view{font-size:10.5px;font-style:italic;fill:#14532d}
+#ov text.t-dive{font-size:10.5px;font-style:italic;fill:#e6fbfb;stroke:rgba(10,70,80,.7)}
+#ov text.t-myst{font-size:10.5px;font-style:italic;fill:#4a1a5e}
 #ov path.seam{stroke:rgba(255,255,255,.55);stroke-width:1px;stroke-dasharray:3 7}
 #ov path.grid{stroke:rgba(255,255,255,.16);stroke-width:1px}
 #ov path.ghost{stroke:#111;stroke-width:1.6px;stroke-dasharray:8 5;fill:rgba(255,255,255,.18)}
@@ -71,7 +76,7 @@ label.tg{display:inline-flex;gap:5px;align-items:center;cursor:pointer;user-sele
 #ov text.t-ghost{font-size:12px;font-weight:600;fill:#111}
 #ov:not(.z1):not(.z2) .lod1{display:none}
 #ov:not(.z2) .lod2{display:none}
-#ov.no-roads .L-roads,#ov.no-rail .L-rail,#ov.no-ferry .L-ferry,#ov.no-air .L-air,#ov.no-names .L-names,#ov.no-grid .L-grid,#ov.no-ghost .L-ghost{display:none}
+#ov.no-roads .L-roads,#ov.no-rail .L-rail,#ov.no-ferry .L-ferry,#ov.no-air .L-air,#ov.no-names .L-names,#ov.no-grid .L-grid,#ov.no-ghost .L-ghost,#ov.no-sights .L-sights,#ov.no-dive .L-dive,#ov.no-myst .L-myst{display:none}
 /* ----- the text below the map ----- */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
@@ -95,7 +100,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
 <div class="wrap">
 <header>
   <h1>The new world: draft map</h1>
-  <p class="lede">Draft 1, 13 December 2026. Four large islands, each with its own landscape and two big cities, and small island groups in the seas between. Nothing on this map is built yet: it is here so we can move things about before any building starts. <b>Scroll to zoom, drag to move.</b> Town names appear as you zoom in. The world repeats past the dotted lines, as it does today.</p>
+  <p class="lede">Draft 2, 13 December 2026. Four large islands, each modelled on a different part of the real world and each with two big cities, and small island groups in the seas between. Nothing on this map is built yet: it is here so we can move things about before any building starts. <b>Scroll to zoom, drag to move.</b> Town names, viewpoints, dive sites and mysteries appear as you zoom in. The world repeats past the dotted lines, as it does today.</p>
 </header>
 <div class="bar">
   <div class="grp" id="jumps">
@@ -111,6 +116,9 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
     <label class="tg"><input type="checkbox" data-l="rail" checked> Railways</label>
     <label class="tg"><input type="checkbox" data-l="ferry" checked> Ferries</label>
     <label class="tg"><input type="checkbox" data-l="air"> Flights</label>
+    <label class="tg"><input type="checkbox" data-l="sights" checked> Scenic</label>
+    <label class="tg"><input type="checkbox" data-l="dive" checked> Underwater</label>
+    <label class="tg"><input type="checkbox" data-l="myst" checked> Mysteries</label>
     <label class="tg"><input type="checkbox" data-l="names" checked> Names</label>
     <label class="tg"><input type="checkbox" data-l="grid"> 8 km grid</label>
     <label class="tg"><input type="checkbox" data-l="ghost"> Today's Pocket Island, same scale</label>
@@ -126,7 +134,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
   <div class="float" id="read"><div id="scale"><i></i><span></span></div><div id="pos">&nbsp;</div></div>
   <details class="float" id="legend" open>
     <summary>Key</summary>
-    <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#8a3b14" stroke-width="5"/><path d="M1 5H33" stroke="#f7a63c" stroke-width="2.8"/></svg>Motorway</div>
+    <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#8a3b14" stroke-width="5"/><path d="M1 5H33" stroke="#f7a63c" stroke-width="2.8"/></svg>Expressway (toll, no two-wheelers)</div>
     <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#6b5d49" stroke-width="3.4"/><path d="M1 5H33" stroke="#fff6d2" stroke-width="1.7"/></svg>Main road</div>
     <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#6b5d49" stroke-width="3.2" stroke-dasharray="5 5"/></svg>Road tunnel</div>
     <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#20252b" stroke-width="3.2"/><path d="M1 5H33" stroke="#fff" stroke-width="1.4" stroke-dasharray="7 7"/></svg>Main railway</div>
@@ -135,6 +143,8 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
     <div class="row"><svg width="34" height="10" style="background:#3f86b8"><path d="M1 5H33" stroke="#f2faff" stroke-width="1.8" stroke-dasharray="7 5"/></svg>Ferry</div>
     <div class="row"><svg width="34" height="10" style="background:#3f86b8"><path d="M1 5H33" stroke="#ff9ad0" stroke-width="2.4" stroke-dasharray="1 6" stroke-linecap="round"/></svg>Flight</div>
     <div class="row"><svg width="34" height="14"><circle cx="17" cy="7" r="6.5" fill="#1d4e89" stroke="#fff"/></svg>Airport</div>
+    <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#2fd27a" stroke-width="7" opacity=".55"/><path d="M1 5H33" stroke="#6b5d49" stroke-width="2"/></svg>Scenic road or railway</div>
+    <div class="row"><svg width="34" height="14"><circle cx="6" cy="7" r="5.5" fill="#1f9d55" stroke="#fff"/><circle cx="17" cy="7" r="5.5" fill="#0f8a8a" stroke="#fff"/><circle cx="28" cy="7" r="5.5" fill="#6d2a86" stroke="#fff"/></svg>Viewpoint, dive site, mystery</div>
     <div class="row"><svg width="34" height="14"><rect x="12" y="2" width="10" height="10" fill="#1c2329" stroke="#fff" stroke-width="1.5"/></svg>City</div>
     <div class="row"><svg width="34" height="14"><circle cx="17" cy="7" r="3.6" fill="#fff" stroke="#1c2329" stroke-width="1.6"/></svg>Town or village</div>
   </details>
@@ -160,7 +170,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
       <li><b>Highvale</b> (city): in a high valley bowl beside Lake Aurel, climbing the slopes; a cable car up the mountain, a rack railway to the ski village and the summit.</li>
       <li><b>Northaven</b> (city): a slate-and-timber port where the valley's river reaches the sea; the island's airport and ferries.</li>
       <li><b>Towns:</b> Whitecombe (skiing), Stillwater (on a lake), cliff villages along the south-west coast, fjord villages you reach by tunnel or boat.</li>
-      <li><b>Getting around:</b> an expressway and a railway up the gorge, hairpin passes, a corniche road, a dam road.</li>
+      <li><b>Getting around:</b> a toll expressway and a main railway up the gorge; branch lines down the north valley, along the north coast and along the cliffs; a rack railway to the summit; hairpin passes, a corniche road, a dam road. Only the fjord villages have no railway.</li>
     </ul></div>
   <div class="card"><h3>Greenholm</h3><p class="tag">Green and rainy · north-east · <span data-area="gre">…</span></p>
     <ul>
@@ -168,7 +178,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
       <li><b>Kingsford</b> (city): the old brick-and-stone capital at the head of an estuary where two rivers meet, with Rivermeet Castle between them.</li>
       <li><b>Linden</b> (city): the garden and university city on the winding River Lind.</li>
       <li><b>Towns:</b> the market towns built with the town kit (Ashby, Fernley, Oakham, Thornbury and the rest), fishing villages at the fjord heads and capes.</li>
-      <li><b>Getting around:</b> a motorway from the Great Strait Bridge to both cities, a main railway with three branch lines (one a steam line), narrow lanes everywhere else.</li>
+      <li><b>Getting around:</b> a toll expressway from the Great Strait Bridge to both cities; a main railway and branch lines to every town but the capes (a western loop, a fells line, a south coast line, a steam line); narrow lanes everywhere else.</li>
     </ul></div>
   <div class="card"><h3>Pocket Island</h3><p class="tag">The metropolis · south-east · <span data-area="poc">…</span></p>
     <ul>
@@ -176,7 +186,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
       <li><b>Pocket City</b> (the metropolis): round the head of the sound on both shores. Towers on a peninsula, the old town at the river mouth, docks along the north shore, suburbs up the valleys.</li>
       <li><b>Brightwater</b> (city): modern, white and glass, round a crescent bay in the north-east.</li>
       <li><b>Towns:</b> commuter towns up the River Serpentine and along the railways, seaside towns on the south coast.</li>
-      <li><b>Getting around:</b> a ring motorway with the Harbour Bridge and a harbour tunnel, motorways to Brightwater and north over the Great Strait Bridge to Greenholm, an underground metro, the main airport.</li>
+      <li><b>Getting around:</b> toll expressways: a ring, two across the city, a harbour tunnel, and out to Brightwater, the west coast and north over the Great Strait Bridge. Railways to every town: four coast lines and the lines up the valleys. An underground metro, the main airport. The Harbour Bridge is free.</li>
     </ul></div>
   <div class="card"><h3>Amber Island</h3><p class="tag">Dry and volcanic · south-west · <span data-area="amb">…</span></p>
     <ul>
@@ -184,8 +194,51 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
       <li><b>Port Amber</b> (city): the old warm-coloured port on a sheltered bay.</li>
       <li><b>Zenith</b> (city): a neon resort city on the desert plain, with the island's big airport.</li>
       <li><b>Towns:</b> Copperton (mining), Palm Wells (an oasis), Ember Springs (hot springs), Playa Negra (surf), Vista Verde (terraces in the green north).</li>
-      <li><b>Getting around:</b> a straight desert motorway and the Desert Express railway between the cities, a coast road, a switchback road and a cableway up the volcano.</li>
+      <li><b>Getting around:</b> a straight toll expressway and the Desert Express railway between the cities, with the old desert road beside them; railways along the green north coast, west across the desert and round the east coast; a coast road; a switchback road and a cableway up the volcano.</li>
     </ul></div>
+</div>
+
+<h2>What each place is modelled on</h2>
+<div class="tw"><table>
+  <tr><th>Place</th><th>The real world it borrows from</th><th>Buildings</th><th>Plants and weather</th><th>On the roads</th></tr>
+  <tr><td><b>Silverhorn Island</b></td><td>The Alps and Norway; Italy's cliff coast on its sunny south-west side</td><td>Timber chalets with wide eaves, painted wooden houses by the fjords, stacked pastel houses on the cliffs</td><td>Pine and larch, alpine meadows, snow that stays; cold, clear, sudden storms</td><td>Small 4×4s, estate cars, post buses, cable cars</td></tr>
+  <tr><td><b>Greenholm</b></td><td>England and Ireland; the Scottish Highlands in the north</td><td>Brick, stone and half-timber: the town kit as built; stone crofts on the moors</td><td>Oak, hedges, heather, bracken; the rainiest and foggiest island</td><td>Plain small cars, vans, tractors, old buses</td></tr>
+  <tr><td><b>Pocket Island</b></td><td>The big harbour cities of North America and Australia; their suburbs and beach towns</td><td>Glass towers, brick warehouses, wooden suburbs with porches, beach houses</td><td>Maples and plane trees, vineyards in the south; four mild seasons</td><td>Everything: saloons, pickups, muscle cars, yellow taxis, sports cars</td></tr>
+  <tr><td><b>Amber Island</b></td><td>Spain, the Canary Islands and Morocco in the north; the American Southwest in the south</td><td>Whitewashed and ochre walls, flat roofs and courtyards in Port Amber; neon, glass and motels in Zenith; tin and timber in the mining towns</td><td>Palms, cactus, agave; cloud forest on the north slope; hot, dry, dust haze, huge starry nights</td><td>Old pickups, convertibles, desert buggies, motorbikes</td></tr>
+  <tr><td>Sunset Islands</td><td>The Caribbean (as built)</td><td>Pastel plaster, thatch, villas</td><td>Palms, jungle, warm showers</td><td>Hire cars, golf carts, taxis</td></tr>
+  <tr><td>Anchor Isles</td><td>Malta and the Channel Islands</td><td>Honey-coloured stone, a sea fort</td><td>Scrub and wind</td><td>Few cars, ferries</td></tr>
+  <tr><td>The Skerries</td><td>The Faroes and Shetland</td><td>Turf roofs, black tarred timber</td><td>No trees: grass, rock, sea birds, gales</td><td>Boats and a tractor</td></tr>
+  <tr><td>Saffron Isles</td><td>The Greek islands</td><td>White cubes with blue doors, windmills</td><td>Olives, vines, bright dry heat</td><td>Scooters and little vans</td></tr>
+  <tr><td>Ember Isles</td><td>Iceland and Hawaii's young volcanoes</td><td>A few tin huts</td><td>Bare lava, moss, steam</td><td>Tracks only</td></tr>
+  <tr><td>Halo Atoll</td><td>The Maldives and the Pacific atolls</td><td>A research station on stilts</td><td>Coconut palms, white sand</td><td>On foot and by boat</td></tr>
+  <tr><td>Apex Island</td><td>The Isle of Man: an island that lives for racing</td><td>Pits, grandstands, a paddock village</td><td>Gorse and sea wind</td><td>Race cars and bikes</td></tr>
+</table></div>
+
+<h2>Roads and railways: the rules</h2>
+<div class="tw"><table>
+  <tr><th>Rule</th><th>What it means on the map</th></tr>
+  <tr><td><b>City streets twist</b></td><td>No grids. Streets follow the shore, the slopes and old lanes; every city has its own pattern.</td></tr>
+  <tr><td><b>A few expressways in each city</b></td><td>Fast roads across and round the city (orange): Pocket City has a ring, two across and a harbour tunnel; the smaller cities one each, mostly to their airport.</td></tr>
+  <tr><td><b>Expressways are tolled</b></td><td>Every orange road has toll gates. Two-wheelers are not let on.</td></tr>
+  <tr><td><b>There is always a free way</b></td><td>A main road (cream) runs between the same places as every expressway, usually slower and prettier. The Great Strait Bridge has a free road on a lower deck beside the railway; the Harbour Bridge is free. Two-wheelers use these.</td></tr>
+  <tr><td><b>Railways reach nearly every town</b></td><td>One system per island: a main line between its cities and branch lines to the towns. Only the remotest places have none (fjord villages, the capes, two villages on Amber Island's west coast, the small islands).</td></tr>
+</table></div>
+
+<h2>Scenery, the underwater world and mysteries</h2>
+<div class="cards">
+  <div class="card"><h3>Scenic roads, railways and viewpoints</h3><p class="tag">Green glow and green stars on the map</p>
+    <ul><li>Silverhorn: the corniche along the Hanging Coast with the cliff railway beside it, the Silver Pass, the dam road, the rack railway to Silverhorn Top.</li>
+    <li>Greenholm: the road up to North Cape between two fjords, the fells line, the moor road to Gannet Head.</li>
+    <li>Pocket Island: the old road over the downs, the forest coast in the west, the lagoon coast in the east.</li>
+    <li>Amber Island: both switchback roads to the crater rim, the canyon road, the green coast railway, the black west coast.</li></ul></div>
+  <div class="card"><h3>The underwater world</h3><p class="tag">Teal marks on the map: each sea is different</p>
+    <ul><li>Warm: Sunset Reef (built), the atoll's lagoon gardens and its outer wall dropping into the deep, the Blue Hole by the Saffron Isles.</li>
+    <li>Cold: a kelp forest with seals by The Skerries, cold-water coral deep in a fjord, a sunken forest off Greenholm.</li>
+    <li>Volcanic: lava tubes and steam vents at the Ember Isles, drowned lava arches off Amber Island.</li>
+    <li>Wrecks: a liner in the Silver Strait, old ships at the mouth of Pocket Sound. Whales pass through the Western Deep.</li></ul></div>
+  <div class="card"><h3>Mysteries</h3><p class="tag">Purple marks on the map: places kept for the story, later</p>
+    <ul><li>Nine places so far, one or two on each island and some out at sea. Each is only a name and a spot for now, something odd about a place that a story can pick up.</li>
+    <li>They are placeholders: tell me which you like and I will keep room for them when that island is built.</li></ul></div>
 </div>
 
 <h2>The small island groups</h2>
@@ -204,8 +257,8 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
 <h2>How you travel between cities</h2>
 <div class="tw"><table>
   <tr><th>By</th><th>Where it runs</th></tr>
-  <tr><td><b>Motorway</b></td><td>Pocket City to Brightwater; Pocket City north over the Great Strait Bridge to Kingsford and Linden; Port Amber to Zenith; an expressway from Northaven up to Highvale.</td></tr>
-  <tr><td><b>Train</b></td><td>The same city pairs, plus one through line Pocket City – Kingsford – Linden over the bridge. Branch lines to the smaller towns. Trains do not cross the sea anywhere else.</td></tr>
+  <tr><td><b>Toll expressway</b></td><td>Pocket City to Brightwater; Pocket City north over the Great Strait Bridge to Kingsford and Linden; Port Amber to Zenith; Northaven up to Highvale. No two-wheelers: they take the free main roads.</td></tr>
+  <tr><td><b>Train</b></td><td>The same city pairs, plus one through line Pocket City – Kingsford – Linden over the bridge. Branch lines to nearly every town. Trains do not cross the sea anywhere else.</td></tr>
   <tr><td><b>Coach</b></td><td>Every town on each island, as today.</td></tr>
   <tr><td><b>Plane</b></td><td>Six airports with jets (Pocket City, Brightwater, Kingsford, Northaven, Zenith, Port Amber) and five airstrips for small planes. Every flight goes to a real place on this map. Cities on the same island are too close to fly between: you take the train.</td></tr>
   <tr><td><b>Car ferry</b></td><td>Between the big islands by way of the small groups: Northaven – The Skerries – Greenholm; four routes meeting at the Anchor Isles; Pocket City – Sunset Cay – Port Amber; Brightwater – Saffron Isles – Greenholm. One ferry crosses the edge of the world (Amber Island's south point to Silverhorn's north coast).</td></tr>
@@ -229,7 +282,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
 
 <h2>How big it is</h2>
 <div class="tw"><table>
-  <tr><th>Drive</th><th>Distance</th><th>Roughly, at motorway speed</th></tr>
+  <tr><th>Drive</th><th>Distance</th><th>Roughly, by expressway</th></tr>
   <tr><td>Pocket City to Brightwater</td><td>11 km</td><td>6 minutes</td></tr>
   <tr><td>Pocket City to Kingsford, over the bridge</td><td>27 km</td><td>14 minutes</td></tr>
   <tr><td>Kingsford to Linden</td><td>9 km</td><td>5 minutes</td></tr>
@@ -425,10 +478,10 @@ const AIRPORTS=[['Pocket City International',52.4,38.6,1],['Brightwater City',56
  ['Port Amber',23.9,35.3,1],['Linden Airfield',54.3,15.9,0],['Highvale Altiport',16.95,12.45,0],['Anchor Isles',30.2,22.2,0],['Saffron Isles',60.7,22.2,0],['Halo Atoll',61.75,39.2,0]];
 const PEAKS=[['The Silverhorn','1,680 m',10.9,10.9],['Frost Peak','1,550 m',8.5,7.4],['Storm Peak','1,580 m',15.5,15.5],['Mount Corvus','1,140 m',16.6,8.4],
  ['High Fell','650 m',47.0,6.4],['Raven Crag','630 m',52.7,6.0],['Beacon Hill','400 m',45.0,27.1],['Mount Cinder','1,530 m',12.7,34.0],['Ember Peak','620 m',3.6,39.2]];
-const MARKS=[['Silver Pass',12.3,12.1],['Corvus Dam',17.55,15.0],['North Light',8.9,3.45],['Rivermeet Castle',44.8,14.25],['Nine Stones',57.5,10.1],
+const MARKS=[['Silver Pass',12.3,12.1],['Corvus Dam',17.55,15.0,8,6],['North Light',8.9,3.45],['Rivermeet Castle',44.8,14.25],
  ['Great Strait Bridge',46.25,21.9,9,4],['Harbour Bridge',46.1,38.5,8,4],['Goldcrest Island',44.05,39.75,9,13],['Pier and funfair',45.5,41.0,8,4],['East Point Light',57.2,37.9],['Container port',41.3,37.8,-8,4,'end'],
  ['Observatory',14.9,33.5],['Red Canyon',18.4,34.6,0,-8,'middle'],['The Mirror (salt flat)',18.0,41.0,0,14,'middle'],['Sand Sea',11.4,40.3,0,4,'middle'],['Three Sisters',23.0,37.6,-8,4,'end'],['Radio telescopes',15.5,42.3],
- ['Race circuit',39.6,42.4],['Sea fort',42.3,40.5,-7,4,'end'],['Sea fort',31.3,21.2]];
+ ['Race circuit',39.6,42.4],['Sea fort',42.3,40.5,-7,4,'end']];
 const ARCH=[['Sunset Islands',30.2,42.0],['Anchor Isles',29.8,25.4],['The Skerries',30.6,13.2],['Saffron Isles',60.2,26.0],['Ember Isles',3.5,45.6],['Halo Atoll',60.7,42.9],['Apex Island',39.6,44.0],['Halfway Island',48.4,21.5]];
 const SEAS=[['NORTHERN SEA',32,2.6,0],['SILVER STRAIT',30.5,16.6,0],['THE CROSSING',36.6,23.2,0],['KINGS STRAIT',53.2,22.6,0],['Amber Channel',29.4,31.6,0,1],['SUNSET SOUND',35.6,40.4,0,1],['SOUTHERN OCEAN',31,46.6,0],
  ['WESTERN DEEP',2.2,21,-90],['EASTERN REACH',62.6,31.5,90],['Pocket Sound',42.3,39.2,35,1]];
@@ -439,8 +492,16 @@ const MWAY=[
  [[46.6,32.7],[46.9,31.3],[46.6,29.2],[46.2,26.8],[46.1,24.9],[46.15,23.7],[46.3,21.3],[46.3,19.0],[46.5,17.6],[46.9,16.3],[46.3,14.8],[45.7,13.7],[47.0,13.2],[48.4,13.4],[50.2,13.4],[51.5,14.0]],
  [[49.0,33.2],[50.0,31.6],[51.2,30.4],[52.6,30.0]],[[42.6,34.9],[40.6,34.7],[39.3,35.8],[38.5,36.8]],[[50.6,37.0],[52.0,38.1]],
  [[21.6,33.2],[20.4,34.6],[19.6,36.4],[19.35,37.5]],
- [[21.1,12.0],[20.2,11.75],[18.9,11.45],[17.4,11.55],[16.4,11.2]]];
+ [[21.1,12.0],[20.2,11.75],[18.9,11.45],[17.4,11.55],[16.4,11.2]],
+ /* expressways inside the cities */
+ [[42.6,34.9],[44.0,35.3],[45.6,35.0],[47.4,34.2],[49.0,33.9],[50.4,34.9]],[[46.6,32.7],[47.3,34.0],[48.1,35.1],[48.6,37.0],[48.3,39.2],[48.0,40.6]],
+ [[52.6,30.0],[53.6,30.7],[55.0,30.7],[55.9,31.4]],[[45.7,13.7],[44.9,12.7],[43.7,12.6],[42.9,13.6],[42.6,15.2]],[[51.5,14.0],[52.2,13.5],[53.2,13.9],[53.5,15.0]],
+ [[19.35,37.5],[20.2,38.0],[20.5,39.0],[20.9,39.7]],[[21.6,33.2],[21.9,34.1],[22.8,34.6],[23.8,35.1]],[[16.4,11.2],[16.7,11.9],[16.95,12.4]],[[21.1,12.0],[21.9,12.9],[22.6,13.8],[23.3,14.2]]];
 const MAIN=[
+ /* free roads beside every toll road, so there is always another way */
+ [[49.8,31.8],[50.6,30.7],[51.6,29.9],[52.5,29.5]],[[44.2,29.5],[44.8,27.4],[46.0,24.9]],[[40.5,34.4],[41.6,33.0],[42.6,31.6]],
+ [[45.2,13.3],[46.8,13.9],[48.4,13.7],[50.2,12.7],[51.4,13.4]],[[46.4,16.6],[45.9,15.4],[45.3,14.4]],
+ [[21.4,33.4],[20.0,34.9],[18.6,35.6],[17.6,36.2],[18.2,37.0],[18.8,37.8]],
  /* Silverhorn */
  [[15.7,10.5],[14.4,9.1],[13.0,8.1],[12.5,7.9],[12.4,6.2],[12.25,4.6]],[[12.25,4.6],[13.7,5.6],[15.4,6.1],[16.9,7.6],[18.6,8.2],[20.4,9.2],[21.2,10.6],[21.5,11.6]],
  [[15.6,10.9],[14.6,11.2],[13.0,10.85],[12.3,11.5],[12.3,12.2],[12.8,12.6],[13.25,13.15]],[[16.4,11.8],[16.6,12.7],[17.6,13.8],[17.75,14.9],[18.6,16.2],[19.5,17.6],[19.45,18.9]],
@@ -456,7 +517,7 @@ const MAIN=[
  [[42.6,31.6],[44.2,33.4]],[[42.6,31.6],[44.2,29.5],[46.6,29.3]],[[44.2,29.5],[41.8,28.6],[39.4,28.2]],[[42.6,31.6],[40.0,31.4],[37.0,31.2],[35.0,33.4]],[[46.9,31.3],[49.8,31.8]],
  [[49.8,31.8],[51.6,34.9],[52.0,38.1]],[[51.6,34.9],[54.9,33.4]],[[50.2,42.0],[51.4,40.4],[52.0,38.6]],[[46.5,38.9],[45.75,37.8]],[[44.95,40.2],[44.4,39.9]],
  /* Amber Island */
- [[19.35,39.0],[17.4,39.7],[16.4,41.8],[16.5,43.8]],[[19.7,36.2],[17.6,36.2]],
+ [[19.35,39.0],[17.4,39.7],[16.4,41.8],[16.5,43.8]],
  [[22.0,31.6],[20.2,30.3],[16.8,28.9],[12.8,29.0],[11.1,30.2],[10.8,31.4],[10.4,32.4],[8.7,34.4],[8.1,36.8],[8.9,39.0],[10.6,41.3],[13.2,42.7],[16.5,43.8],[19.2,42.4],[21.0,40.7],[22.6,39.2],[24.0,37.2],[24.3,35.6],[22.9,34.0]],
  [[8.1,36.8],[10.7,37.4],[13.0,39.0],[15.4,39.8],[17.4,39.7]],[[15.4,39.8],[14.7,38.0],[15.2,36.6],[14.6,35.6],[15.0,34.6],[14.9,33.5]],[[16.8,28.9],[16.0,30.4],[15.3,31.8],[14.9,33.5]],[[17.6,36.2],[16.2,35.4],[15.0,34.9]]];
 const TUNNELS=[[[13.0,10.85],[11.9,10.3],[10.8,9.7]],[[45.3,40.4],[44.4,39.0],[43.4,37.3],[42.6,36.9]]];
@@ -468,7 +529,33 @@ const RAIL=[
  [[21.5,12.4],[20.2,12.05],[18.9,11.75],[17.4,11.9],[16.4,11.5]],[[21.6,12.6],[22.4,13.9],[23.3,15.6],[21.9,17.7],[19.45,18.9]]];
 const BRANCH=[
  [[44.9,13.2],[46.4,10.5],[48.4,9.5],[50.6,9.0],[50.3,8.3]],[[44.0,13.9],[41.4,14.6],[39.6,13.7],[38.3,13.0]],[[52.6,14.0],[54.2,13.0],[55.8,12.0],[58.0,12.4],[59.8,12.6]],
- [[16.0,10.8],[14.6,10.9],[13.1,10.7],[12.0,10.7],[11.3,10.65]],[[19.9,36.6],[17.6,36.2]],[[46.2,33.6],[44.4,32.6],[42.6,31.6]]];
+ [[16.0,10.8],[14.6,10.9],[13.1,10.7],[12.0,10.7],[11.3,10.65]],[[19.9,36.6],[17.6,36.2]],[[46.2,33.6],[44.4,32.6],[42.6,31.6]],
+ /* Silverhorn: the valley line, the north coast line, the cliff line */
+ [[15.9,10.6],[14.9,9.6],[13.6,8.6],[12.7,8.0],[12.6,6.2],[12.4,4.7]],[[21.4,11.7],[21.0,10.4],[20.2,9.2],[18.6,8.3],[16.8,7.5],[15.4,6.3],[13.9,5.9],[12.5,4.9]],
+ [[19.45,18.9],[17.4,19.2],[15.4,18.3],[13.7,17.15],[11.3,16.45]],
+ /* Greenholm: the western loop, spurs, the south coast line, the fells line */
+ [[38.3,13.0],[39.4,12.0],[40.1,11.2],[40.4,10.1],[41.8,10.3],[43.4,10.2],[45.0,10.6],[46.4,10.5]],[[40.3,10.0],[39.9,8.6],[39.4,7.5]],[[41.4,14.6],[41.6,15.8],[41.4,16.85]],
+ [[46.4,16.6],[47.8,16.7],[49.1,16.1],[50.2,15.4],[51.5,15.0]],[[52.3,15.2],[52.9,16.1],[53.4,16.85]],[[50.6,9.0],[52.2,8.5],[53.6,7.6],[54.9,9.4],[55.8,12.0]],
+ /* Pocket Island: the west coast line, the forest line, the east coast line, the north coast line */
+ [[38.5,36.7],[37.4,35.6],[36.0,34.6],[35.2,33.4],[34.9,30.8],[36.0,28.8],[37.8,27.9],[39.4,28.3],[41.8,28.8],[44.2,29.5],[46.0,29.6]],[[42.6,31.6],[40.0,31.5],[37.0,31.3],[35.6,32.4],[35.2,33.4]],
+ [[49.6,32.0],[50.6,33.6],[51.6,34.9],[53.4,34.2],[54.9,33.4],[55.5,36.2],[56.7,38.4]],[[45.8,25.0],[47.4,25.3],[49.0,25.6],[50.9,26.6],[51.8,28.4],[52.7,30.3]],
+ /* Amber Island: the green coast line, the desert line west, the south spur, the east coast loop */
+ [[21.7,32.0],[21.0,30.9],[20.2,30.4],[18.4,29.4],[16.8,29.0],[14.8,28.6],[12.8,29.1]],[[19.2,38.6],[17.4,39.5],[15.4,39.9],[13.0,38.9],[10.7,37.5],[8.2,36.9]],
+ [[17.4,39.5],[16.6,41.6],[16.5,43.7]],[[22.6,34.0],[24.2,35.5],[24.0,37.2],[22.6,39.2],[20.9,39.8]]];
+/* ---------- scenic stretches, viewpoints, dive sites, mysteries ---------- */
+const SCENIC=[
+ [[19.45,18.9],[17.4,19.3],[15.4,18.2],[13.7,17.05],[11.3,16.35],[9.9,15.5],[10.6,14.9],[11.9,14.5],[12.9,13.9],[13.25,13.15]],[[15.6,10.9],[14.6,11.2],[13.0,10.85],[12.3,11.5],[12.3,12.2],[12.8,12.6],[13.25,13.15]],
+ [[16.4,11.8],[16.6,12.7],[17.6,13.8],[17.75,14.9],[18.6,16.2],[19.5,17.6],[19.45,18.9]],[[16.0,10.8],[14.6,10.9],[13.1,10.7],[12.0,10.7],[11.3,10.65]],
+ [[44.9,12.6],[46.4,10.5],[46.8,8.6],[46.9,6.0],[46.9,3.6]],[[55.8,12.0],[58.0,12.2],[59.8,12.6],[60.1,11.0],[60.4,9.2]],[[50.6,9.0],[52.2,8.5],[53.6,7.6],[54.9,9.4],[55.8,12.0]],
+ [[44.2,29.5],[44.8,27.4],[46.0,24.9]],[[55.8,32.2],[54.9,33.4],[55.6,36.2],[56.7,38.4]],[[38.4,36.9],[36.6,36.0],[35.0,33.4],[34.7,30.4],[35.8,28.6]],
+ [[15.4,39.8],[14.7,38.0],[15.2,36.6],[14.6,35.6],[15.0,34.6],[14.9,33.5]],[[16.8,28.9],[16.0,30.4],[15.3,31.8],[14.9,33.5]],[[21.7,32.0],[21.0,30.9],[20.2,30.4],[18.4,29.4],[16.8,29.0],[14.8,28.6],[12.8,29.1]],
+ [[10.4,32.4],[8.7,34.4],[8.1,36.8],[8.9,39.0],[10.6,41.3]],[[17.6,36.2],[16.2,35.4],[15.0,34.9]]];
+const VIEWS=[['Silverhorn Top',11.3,10.65,-7,-7,'end'],['Corvus View',17.5,9.7],['Fjord Lookout',8.4,8.9],['The Hanging Coast',12.5,17.0,0,14,'middle'],['Fjord View',47.7,6.3],['Ravenmoor Edge',58.9,9.5],
+ ['Downs View',47.9,27.6],['Lagoon Hide',55.5,32.4,-7,4,'end'],['Crater Rim',13.0,33.5,-7,4,'end'],['Canyon Rim',17.7,34.1,0,-8,'middle'],['Dune Crest',11.2,39.5],['Black Cliffs',8.2,35.0]];
+const DIVES=[['Sunset Reef',30.25,39.9],['Lagoon gardens',60.7,40.3],['The Outer Wall',62.55,40.9,-7,4,'end'],['Kelp forest',33.7,10.5],['The Liner (wreck)',30.6,15.3],['Cold-water coral',8.4,10.25,0,-8,'middle'],
+ ['Lava tubes',5.3,40.7],['Steam vents',2.0,40.3,0,14,'middle'],['The Blue Hole',57.5,22.0,-7,4,'end'],['Drowned arches',8.6,30.5,-7,4,'end'],['Harbour wrecks',41.5,41.3,-7,4,'end'],['Sunken forest',37.0,17.8,-7,4,'end'],['Whale run',2.6,14.0]];
+const MYST=[['The drowned village',17.35,14.15,-7,4,'end'],['The Nine Stones',57.5,10.1],['The silent lighthouse',32.4,9.1],['Shaft Nine',17.25,35.75,0,-8,'middle'],['The lost caravan',12.2,41.2],
+ ['The sealed fort',31.3,21.2],['The last log',61.6,39.6,0,14,'middle'],['The vault',45.3,37.5,-7,4,'end'],['The signal',15.9,41.9]];
 const CABLE=[[[16.5,10.6],[17.5,9.7]],[[14.6,36.4],[13.9,35.5]]];
 const FERRY=[
  [[41.3,38.5],[40.0,40.3],[36.0,41.9],[31.0,42.0],[28.2,41.7],[27.3,40.4],[27.65,39.65]],[[27.65,39.65],[27.0,38.6],[26.0,35.2],[24.8,33.2],[23.1,32.7]],
@@ -609,7 +696,7 @@ async function relief(){
     const bt=sst(0.62,0.5,b1[i]/255)*lo(beach,x,y)/255*(h<60?1:0);r=lerp(r,240,bt);g=lerp(g,228,bt);b=lerp(b,186,bt);
     /* towns and cities */
     const ub=urb[i]/255;if(ub>0.1){const k=clamp(ub*1.25,0,0.94),dn=down[i]/255,dk=dock[i]/255;
-      const ux=kx+0.22*(vn(kx*1.3,ky*1.3,95)-0.5),uy=ky+0.22*(vn(kx*1.3+5,ky*1.3+2,96)-0.5),u=(ux*0.94+uy*0.34)/0.19,vv=(-ux*0.34+uy*0.94)/0.15,iu=Math.floor(u),iv=Math.floor(vv),hh=h2(iu,iv,7);
+      const ux=kx+0.95*(fbm(kx*0.6,ky*0.6,95,2)-0.5),uy=ky+0.95*(fbm(kx*0.6+5,ky*0.6+2,96,2)-0.5),u=(ux*0.94+uy*0.34)/0.19,vv=(-ux*0.34+uy*0.94)/0.15,iu=Math.floor(u),iv=Math.floor(vv),hh=h2(iu,iv,7);
       let cr=214+hh*18,cg=205+hh*16,cb=194+hh*14;
       if(hh>0.9&&dn<0.3){cr=150;cg=186;cb=120;}
       cr=lerp(cr,186,dn*0.8);cg=lerp(cg,160,dn*0.8);cb=lerp(cb,150,dn*0.8);cr=lerp(cr,176,dk*0.85);cg=lerp(cg,172,dk*0.85);cb=lerp(cb,188,dk*0.85);
@@ -644,6 +731,8 @@ function overlay(){let s='';
   s+='<g class="L-grid"><path class="grid" d="'+gr+'"/></g><path class="seam" d="M0 0H'+KW+'M0 0V'+KH+'"/>';
   /* ferries */
   s+='<g class="L-ferry">'+FERRY.map(p=>line('fy',p,3)).join('')+FERRYP.map(p=>line('fyp',p,3)).join('')+'</g>';
+  /* scenic stretches glow green under their road or railway */
+  s+='<g class="L-sights">'+SCENIC.map(p=>line('sc',p)).join('')+'</g>';
   /* roads: all the edges first, then the fills, so junctions join up */
   s+='<g class="L-roads">'+TUNNELS.map(p=>line('tunc',p)).join('')+MAIN.map(p=>line('ac',p)).join('')+MWAY.map(p=>line('mc',p)).join('')
     +MAIN.map(p=>line('af',p)).join('')+MWAY.map(p=>line('mf',p)).join('')+'</g>';
@@ -661,12 +750,14 @@ function overlay(){let s='';
   for(const v of VILLS)n+=sym(v[1],v[2],'<circle r="2.3" fill="#fff" stroke="#1c2329" stroke-width="1.2"/><g class="lod2">'+txt('t-vill',v[0],v[3]==null?6:v[3],v[4]==null?4:v[4],v[5])+'</g>');
   for(const t of TOWNS)n+=sym(t[1],t[2],'<circle r="3.4" fill="#fff" stroke="#1c2329" stroke-width="1.5"/><g class="lod1">'+txt('t-town',t[0],t[3]==null?7:t[3],t[4]==null?4:t[4],t[5])+'</g>');
   for(const m of MARKS)n+=sym(m[1],m[2],'<g class="lod2"><path d="M0-3.6 3.6 0 0 3.6-3.6 0Z" fill="#a9481f" stroke="#fff" stroke-width="1"/>'+txt('t-mark',m[0],m[3]==null?7:m[3],m[4]==null?4:m[4],m[5])+'</g>');
+  const dot=(q,fill,glyph,cls)=>sym(q[1],q[2],'<g class="lod1"><circle r="5.6" fill="'+fill+'" stroke="#fff" stroke-width="1.2"/><text class="t-glyph" x="0" y="3.4" text-anchor="middle">'+glyph+'</text></g><g class="lod2">'+txt(cls,q[0],q[3]==null?8:q[3],q[4]==null?4:q[4],q[5])+'</g>');
+  let ex='<g class="L-sights">'+VIEWS.map(q=>dot(q,'#1f9d55','★','t-view')).join('')+'</g><g class="L-dive">'+DIVES.map(q=>dot(q,'#0f8a8a','≈','t-dive')).join('')+'</g><g class="L-myst">'+MYST.map(q=>dot(q,'#6d2a86','?','t-myst')).join('')+'</g>';
   for(const p of PEAKS)n+=sym(p[2],p[3],'<g class="lod1"><path d="M0-4.6 4.4 3-4.4 3Z" fill="#4a3526" stroke="#fff" stroke-width="1"/>'+txt('t-peak',p[0]+' '+p[1],7,3)+'</g>');
   for(const c of CITIES)n+=sym(c[1],c[2],'<rect x="-4.5" y="-4.5" width="9" height="9" fill="#1c2329" stroke="#fff" stroke-width="1.6"/>'+txt('t-city',c[0],c[3],c[4],c[5]));
   for(const a of ARCH)n+=sym(a[1],a[2],txt('t-arch',a[0],0,0,'middle'));
   for(const I of ISLES)if(I.name)n+=sym(I.lab[0],I.lab[1],txt('t-isle',I.name,0,0,'middle'));
   for(const q of SEAS)n+=sym(q[1],q[2],'<g transform="rotate('+q[3]+')"'+(q[4]?' class="lod1"':'')+'>'+txt(q[4]?'t-sea2':'t-sea',q[0],0,0,'middle')+'</g>');
-  s+='<g class="L-names">'+n+'</g>';
+  s+=ex+'<g class="L-names">'+n+'</g>';
   return s;}
 
 /* ================================================================================================================
@@ -739,7 +830,7 @@ window.addEventListener('resize',redraw);
     for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
     for(let y=Math.floor(y0*S);y<=y1*S;y++)for(let x=Math.floor(x0*S);x<=x1*S;x++)if(LAND[y*W+x]&&inside(P,(x+0.5)/S,(y+0.5)/S)){n++;a0=Math.min(a0,x);a1=Math.max(a1,x);b0=Math.min(b0,y);b1=Math.max(b1,y);}
     const km2=n/(S*S);e.textContent=(km2<10?km2.toFixed(1):Math.round(km2))+' km², about '+Math.round((a1-a0)/S)+' × '+Math.round((b1-b0)/S)+' km';});
-  window.worldMap={V,go,HGT,LAND,S,W,H,URBAN,ready:true,places:{CITIES,TOWNS,VILLS,AIRPORTS,MARKS},lines:{MWAY,MAIN,RAIL,BRANCH,TUNNELS},spline};
+  window.worldMap={V,go,HGT,LAND,S,W,H,URBAN,ready:true,VIEWS,DIVES,MYST,places:{CITIES,TOWNS,VILLS,AIRPORTS,MARKS},lines:{MWAY,MAIN,RAIL,BRANCH,TUNNELS},spline};
 })();
 })();
 </script>
