@@ -13,7 +13,7 @@ import {boardMetro,boardableMetro} from './metro.js';
 import {boxNear,gatherBoxes,nearCars,obbDist,pushBoxes,pushCarOBB} from './collision.js';
 import {carDriveOff,carDriveOn} from './carparts.js';
 import {carGeo,detach,freeCars,layTyreMarks} from './cars.js';
-import {animPerson,makePerson,peds} from './people.js';
+import {animPerson,makePerson,peds,poseRig} from './people.js';
 import {nearPitchGate,openPitchGate} from './parklife.js';
 import {bikeLean,bikeWheelie,bikeWheelieRig,rideOff,rideOn} from './bikes.js';
 import {boardBus,boardableBus,busExit,takeBus} from './bus.js';
@@ -31,8 +31,11 @@ const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
   if(swimStep(dt,inp))return;  // (in deep water round Sunset Cay: swimming and diving, js/v2sea.js)
   const p=player,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
-  let mx=-sy*inp.y+cy*inp.x,mz=-cy*inp.y-sy*inp.x;const m=Math.hypot(mx,mz),sp=(inp.run?7.5:3.4)*Math.min(1,m)*(p.y<SEA_Y-0.2&&!p.inside?0.55:1);  // (wading: slower)
-  if(m>0.01){mx/=m;mz/=m;p.h+=wrapA(Math.atan2(-mx,-mz)-p.h)*(1-Math.exp(-dt*12));}
+  let mx=-sy*inp.y+cy*inp.x,mz=-cy*inp.y-sy*inp.x;const m=Math.hypot(mx,mz),want=(inp.run?7.5:3.4)*Math.min(1,m)*(p.y<SEA_Y-0.2&&!p.inside?0.55:1);  // (wading: slower)
+  // you get up to speed and come to a stop over a few steps (p.ws, along the way you last went: p.wx, p.wz), not at once
+  const now=performance.now();if(now-(p.wt||0)>300)p.ws=0;p.wt=now;  // (not walking a moment ago: a car, a seat, a jump somewhere)
+  let turn=0;if(m>0.01){mx/=m;mz/=m;p.wx=mx;p.wz=mz;turn=wrapA(Math.atan2(-mx,-mz)-p.h)*(1-Math.exp(-dt*12));p.h+=turn;}else{mx=p.wx||0;mz=p.wz||0;}
+  const sp=p.ws=want===0&&(p.ws||0)<0.15?0:(p.ws||0)+(want-(p.ws||0))*(1-Math.exp(-dt*(want>(p.ws||0)?10:14)));
   const t={x:p.x+mx*sp*dt,z:p.z+mz*sp*dt};
   const ins=p.inside||p.deck;  // indoors or on the tower deck: only its own walls and furniture, a flat floor, no cars or people
   pushBoxes(t,0.4,p.inside?intBoxes(p.inside,p.y):ins?ins.boxes:gatherBoxes(t.x,t.z),p.inside?undefined:p.y);
@@ -44,7 +47,11 @@ function walk(dt,inp){
   const moved=Math.hypot(t.x-p.x,t.z-p.z)/Math.max(dt,1e-4);p.x=t.x;p.z=t.z;
   const gy=p.inside?intFloor(p.inside,p.x,p.z,p.y):p.deck?p.deck.y:groundY(p.x,p.z,p.y);if(inp.jump&&p.y<=gy+0.01)p.vy=6.5;
   p.vy-=20*dt;p.y+=p.vy*dt;if(p.y<=gy||(p.vy<=0&&p.y-gy<0.45)){p.y=gy;p.vy=0;}  // (you walk down stairs and kerbs instead of hopping)
-  p.man.g.position.set(p.x,p.y,p.z);p.man.g.rotation.y=p.h;animPerson(p.man,p.y>gy+0.05?0:moved,dt);
+  // your model (js/people.js): a leap while you're off the ground, leaning into a turn, the head turning to where the camera looks
+  const M=p.man,air=p.y>gy+0.05,dl=wrapA(cam.yaw-p.h);M.air=air?p.vy:null;M.rollT=clamp(turn/Math.max(dt,1e-3)*moved*0.006,-0.14,0.14);
+  M.look=Math.abs(dl)<1.9?[clamp(dl,-1.1,1.1)*0.85,clamp((0.14-cam.pitch)*0.5,-0.35,0.35)]:null;
+  M.g.position.set(p.x,p.y,p.z);M.g.rotation.y=p.h;animPerson(M,air?0:moved,dt);
+  if(cam.fp){M.lean=M.tw=M.roll=0;poseRig(M);}  // (first person: the camera is at your eyes, so the chest stays under them)
 }
 // a car pushed out of walls and posts (other cars are crashes: js/crash.js); returns how far it was pushed
 function carBoxPush(c){

@@ -90,8 +90,8 @@ let _helmet=null;
 function rideOn(c){const m=player.man,P=riderPose(c.T),[y,z]=riderAt(c.T.ride,P.lean);
   if(c.rider){c.rider=false;c.rig.children[0].geometry=carGeo(c.type,c.col)[0];}
   if(!_helmet){_helmet=new THREE.Mesh(helmGeo(),propMat);_helmet.castShadow=true;}
-  _helmet.position.set(0,0,0);_helmet.rotation.set(0,0,0);m.g.add(_helmet);c.rig.add(m.g);m.g.visible=true;m.g.position.set(0,y,z);m.g.rotation.set(-P.lean,0,0);setPose(m,P.leg,P.knee,P.arm,P.elbow);}
-function rideOff(c){c.wh=c.whv=0;c.rig.position.z=0;const m=player.man;m.g.remove(_helmet);m.legL.rotation.z=m.legR.rotation.z=0;scene.add(m.g);m.g.rotation.set(0,0,0);standPose(m);c.obj.rotation.z=BIKE_STAND;}
+  _helmet.position.set(0,0,0);_helmet.rotation.set(0,0,0);(m.hat||m.g).add(_helmet);c.rig.add(m.g);m.g.visible=true;m.g.position.set(0,y,z);m.g.rotation.set(-P.lean,0,0);setPose(m,P.leg,P.knee,P.arm,P.elbow);}
+function rideOff(c){c.wh=c.whv=0;c.rig.position.z=0;const m=player.man;if(_helmet&&_helmet.parent)_helmet.parent.remove(_helmet);m.legL.rotation.z=m.legR.rotation.z=0;scene.add(m.g);m.g.rotation.set(0,0,0);standPose(m);c.obj.rotation.z=BIKE_STAND;}
 // a white helmet resting on the seat of every bike nobody is riding (unless c.helm is false: someone took it): one
 // instanced mesh for all of them (HELM, 1 draw call), placed by updateWheels (js/cars.js). You pick it up as you get
 // on and put it back as you get off (the 'helmet' phase, js/carboard.js). The model is your own helmet's (helmGeo),

@@ -22,7 +22,7 @@ import {rideStep,setupTrains,updateTrains} from './trains.js';
 import {setupMetro,updateMetro} from './metro.js';
 import {freeCars,makeCar,placeCar,spawnTraffic,traffic,updateTraffic,updateWheels} from './cars.js';
 import {updateSignals} from './signals.js';
-import {addPed,peds,updatePeds} from './people.js';
+import {addPed,peds,rigRest,updatePeds} from './people.js';
 import {updateParkGames} from './parklife.js';
 import {busFast,busStep,initBuses,setupBusLines,updateBusSigns,updateDrivenBus} from './bus.js';
 import {taxiFast,taxiStep,updateTaxi} from './taxi.js';
@@ -176,6 +176,7 @@ function loop(now){
   const raw=(now-last)/1000,dt=clamp(raw,0,0.05);last=now;  // (never negative: the first frame's time can come from before last was set)
   frame++;tickFps(raw);
   const inp=readInput();
+  rigRest(player.man);  // (your body straight and your head level, unless walking says otherwise: js/people.js)
   updateShips(dt);  // (before you: aboard, you move with your ship)
   updateFerries(dt);  // (the Sunset Cay ferry: js/ferry.js)
   if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.board)boardStep(dt);else if(player.boat)boatStep(dt,inp);else if(player.heli)heliStep(dt,inp);else if(player.car)drive(dt,inp);else if(player.fall)playerFallStep(dt,inp);else if(player.cart)cartStep();else if(player.sit)sitStep(dt,inp);else walk(dt,inp);

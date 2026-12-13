@@ -219,7 +219,7 @@ function npcSync(b){(b.F||b.c.obj).updateMatrixWorld(true);b.g.matrixWorld.decom
 function helmWorn(){const c=player.helmBike;if(!c||player.board||player.fall)return;
   const away=player.car?!player.car.T.bike:player.inside||player.bus||player.train||player.taxi||player.plane||player.ship||player.wheel||player.deck||Math.hypot(player.x-c.obj.position.x,player.z-c.obj.position.z)>40;
   if(player.car&&player.car.T.bike){if(player.car!==c)c.helm=true;player.helmBike=null;return;}  // (riding again: it's your riding helmet)
-  if(away){player.man.g.remove(_helmet);c.helm=true;player.helmBike=null;}}
+  if(away){if(_helmet&&_helmet.parent)_helmet.parent.remove(_helmet);c.helm=true;player.helmBike=null;}}
 function updateNpcBoards(dt){helmWorn();
   for(const b of [...NPCB]){if(!b.c.obj.parent||!peds.includes(b.p)){NPCB.splice(NPCB.indexOf(b),1);b.c.npcB=null;b.p.held=false;b.g.parent&&b.g.parent.remove(b.g);if(b.D)setDoor(b.c,null,0);if(b.F)scene.remove(b.F);continue;}  // (its block went)
     bStep(b,dt);if(NPCB.includes(b))npcSync(b);}}

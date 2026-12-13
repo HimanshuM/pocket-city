@@ -30,7 +30,7 @@ function riderFall(x,z,vx,vz){const sp=Math.hypot(vx,vz);
 // off your bike (from the end of drive())
 function bikeThrowPlayer(c){const q=c.throwQ;c.throwQ=null;const pos=c.obj.position,[bvx,bvz]=crashVel(c);
   c.steer=0;c.sy=c.svy=c.pa=c.pw=0;c.rig.position.y=0;c.rig.rotation.set(0,0,0);rideOff(c);c.src='free';freeCars.push(c);
-  c.helm=false;c.v=c.vl=c.wy=0;player.car=null;player.helmBike=c;const hm=player.man;_helmet.position.set(0,0,0);_helmet.rotation.set(0,0,0);hm.g.add(_helmet);crashSetVel(c,bvx,bvz,(R0()-0.5)*3);if(!c.down)c.down=(R0()<0.5?-1:1)*1.35;  // (you keep your helmet on as you tumble: js/carboard.js helmWorn)
+  c.helm=false;c.v=c.vl=c.wy=0;player.car=null;player.helmBike=c;const hm=player.man;_helmet.position.set(0,0,0);_helmet.rotation.set(0,0,0);(hm.hat||hm.g).add(_helmet);crashSetVel(c,bvx,bvz,(R0()-0.5)*3);if(!c.down)c.down=(R0()<0.5?-1:1)*1.35;  // (you keep your helmet on as you tumble: js/carboard.js helmWorn)
   const f=riderFall(pos.x,pos.z,q.vx,q.vz);f.lie=1.4;f.you=true;player.fall=f;player.y=pos.y;
   const m=player.man;m.g.visible=true;m.g.rotation.order='YXZ';cam.shake=Math.max(cam.shake||0,0.8);crashEvent(pos.x,pos.z,9);}
 // you, while you're down

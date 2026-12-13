@@ -22,33 +22,45 @@ const PP={hip:[0.1,0.84],sh:[0.205,1.47],shoe:0x2b2b2e},LIMB=0.84;
    (the first body was 2.05 m with a head 0.42 m tall and limbs twice as thick: a toy's). The joints' heights and the
    limbs' lengths (PP's y, TH, SH, UA, FA) are as they were, so every pose, seat and walk still fits. The pieces come
    in two grades: the plain ones here for the crowds and still people (one colour a piece, tinted per person), and
-   finer ones with their own colours (ppFaceHi, ppClothesHi, hi in the limbs: a face, ears, a haircut, a collar, a
-   belt, cuffs, trainers, thumbs) for makePerson's few real models: you, people indoors, the waiter. */
+   finer ones with their own colours (ppFaceHi, ppClothesHi, hi in the limbs: a face, ears, a haircut, a collar,
+   cuffs, trainers, thumbs) for makePerson's few real models: you, people indoors, the waiter. */
 const ppShade=(c,k)=>(Math.min(255,((c>>16)&255)*k)<<16)|(Math.min(255,((c>>8)&255)*k)<<8)|Math.min(255,(c&255)*k);
 // a smooth shape through rounded cross-sections stacked up y: S = [[y, half width, half depth, z of its middle], ...]
 // from the bottom up, closed with a point at each end (n sides; e: how square the sections are, 2 an ellipse)
-function ppLoft(B,S,col,n=10,dy=0,dz=0,e=2.3){const V=[],I=[],m=S.length,pw=v=>Math.sign(v)*Math.pow(Math.abs(v),2/e),gr=v=>Math.sign(v)*Math.pow(Math.abs(v),e-1);
+function ppLoft(B,S,col,n=10,dy=0,dz=0,e=2.3,R=null,s0=0.82,s1=1.02){const V=[],I=[],m=S.length,pw=v=>Math.sign(v)*Math.pow(Math.abs(v),2/e),gr=v=>Math.sign(v)*Math.pow(Math.abs(v),e-1);
   for(let i=0;i<m;i++){const [y,rx,rz,zc=0]=S[i],A=S[Math.max(0,i-1)],C=S[Math.min(m-1,i+1)],sl=(C[1]+C[2]-A[1]-A[2])/2/Math.max(1e-4,C[0]-A[0]);
     for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,c=pw(Math.cos(a)),s=pw(Math.sin(a));let nx=gr(c)/rx,nz=gr(s)/rz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;const nl=Math.hypot(1,sl);
-      V.push(c*rx,y+dy,zc+dz+s*rz,nx/nl,-sl/nl,nz/nl,0.82+0.2*i/(m-1));}}
+      V.push(c*rx,y+dy,zc+dz+s*rz,nx/nl,-sl/nl,nz/nl,s0+(s1-s0)*i/(m-1));}}
   for(let i=0;i<m-1;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;I.push(b,b+1,a,b+1,a+1,a);}
-  const t=V.length/7;V.push(0,S[m-1][0]+dy,(S[m-1][3]||0)+dz,0,1,0,1.02,0,S[0][0]+dy,(S[0][3]||0)+dz,0,-1,0,0.8);
+  const t=V.length/7;V.push(0,S[m-1][0]+dy,(S[m-1][3]||0)+dz,0,1,0,s1,0,S[0][0]+dy,(S[0][3]||0)+dz,0,-1,0,s0-0.02);
   for(let j=0;j<n;j++){I.push(t,(m-1)*(n+1)+j+1,(m-1)*(n+1)+j,j,j+1,t+1);}
+  // (R = [x, y, z, a]: the shape hangs from a joint there, swung forward by a: a limb)
+  if(R){const [x,y,z,a]=R,c=Math.cos(a),q=Math.sin(a);for(let i=0;i<V.length;i+=7){const vy=V[i+1],vz=V[i+2],ny=V[i+4],nz=V[i+5];V[i]+=x;V[i+1]=y+vy*c-vz*q;V[i+2]=z+vy*q+vz*c;V[i+4]=ny*c-nz*q;V[i+5]=ny*q+nz*c;}}
   B._emit(V,I,col);}
-const PP_HIPS=[[0.7,0.07,0.06],[0.74,0.15,0.1],[0.8,0.172,0.112],[0.87,0.172,0.11],[0.9,0.165,0.105]];
-const PP_CHEST=[[0.88,0.176,0.115],[0.94,0.164,0.108],[1.02,0.153,0.101,-0.002],[1.14,0.165,0.108,-0.006],[1.27,0.188,0.12,-0.01],[1.38,0.2,0.118,-0.006],[1.45,0.212,0.105],[1.495,0.15,0.085,0.004],[1.52,0.075,0.062,0.006]];
+/* The body's shape (2026-12-13): the chest is a ribcage, not a slab: narrowest at the waist, deepest at the chest (which
+   sits a little forward, the seat a little back), and its top slopes from the neck out to the shoulders, where the
+   arm's own rounded top (PP_UPPER) makes the corner. The limbs are lofts too, thicker where the muscle is, and each
+   lower part's top is a dome exactly as wide as the joint, so a knee or an elbow bends without a knot or a gap. */
+const PP_HIPS=[[0.71,0.06,0.07,0.004],[0.75,0.13,0.098,0.006],[0.81,0.17,0.108,0.006],[0.87,0.17,0.106,0.005],[0.9,0.16,0.1,0.004]];
+const PP_CHEST=[[0.87,0.172,0.108,0.005],[0.95,0.162,0.103,0.003],[1.05,0.152,0.099],[1.17,0.162,0.108,-0.008],[1.28,0.178,0.123,-0.014],[1.38,0.19,0.12,-0.008],[1.465,0.2,0.106],[1.5,0.178,0.09,0.006],[1.524,0.115,0.072,0.01],[1.54,0.062,0.058,0.012]];
+// the limbs' sections, from the far end up to the joint (y 0) and over it: [y, half width, half depth, z of its middle]
+const PP_THIGH=[[-0.42,0.058,0.06],[-0.3,0.068,0.072,0.002],[-0.16,0.082,0.088,0.005],[-0.05,0.084,0.096,0.007],[0.02,0.068,0.084,0.008],[0.06,0.04,0.05,0.008]];
+const PP_SHIN=[[-0.38,0.04,0.044],[-0.26,0.047,0.052,0.006],[-0.13,0.056,0.064,0.012],[0,0.058,0.06,0.002],[0.036,0.04,0.042]];
+const PP_UPPER=[[-0.3,0.04,0.042],[-0.2,0.046,0.05],[-0.1,0.052,0.056],[-0.03,0.055,0.059],[0.008,0.05,0.054],[0.03,0.026,0.03]];
+const PP_FORE=[[-0.28,0.029,0.03],[-0.2,0.034,0.035],[-0.08,0.043,0.044],[0,0.041,0.042],[0.03,0.028,0.029]];
+const ppLimb=(B,S,x,y,z,a,c,n)=>ppLoft(B,S,c,n,0,0,2,[x,y,z,a],0.92,1);
 const PP_SKULL=[[1.568,0.035,0.04,-0.045],[1.6,0.07,0.085,-0.02],[1.64,0.086,0.105,-0.008],[1.69,0.094,0.115],[1.74,0.098,0.118,0.002],[1.79,0.09,0.11,0.006],[1.825,0.06,0.075,0.008]];
 // (pc: the hips too, in the trousers' colour: makePerson. Without it the body ends at the shirt's hem, and the hips are
 // the two rounds at the tops of the thighs, ppThigh: a crowd's torso is one colour, its shirt's)
-function ppTorso(B,c,dy=0,dz=0,pc=null,n=9){if(pc!==null)ppLoft(B,PP_HIPS,pc,n,dy,dz,2.5);ppLoft(B,PP_CHEST,c,n,dy,dz,2.5);}
+function ppTorso(B,c,dy=0,dz=0,pc=null,n=9){if(pc!==null)ppLoft(B,PP_HIPS,pc,n,dy,dz,2.4);ppLoft(B,PP_CHEST,c,n,dy,dz,2.3);}
 function ppHead(B,c,dy=0,dz=0){
-  B.cyl(0,1.44+dy,dz+0.01,0.056,0.16,c,6,0.05,{top:false});ppLoft(B,PP_SKULL,c,8,dy,dz,2.2);
+  B.cyl(0,1.46+dy,dz+0.012,0.06,0.14,c,6,0.052,{top:false});ppLoft(B,PP_SKULL,c,8,dy,dz,2.2);
   B.blob(0,1.652+dy,dz-0.122,0.03,0.055,0.04,c,{seg:5,rings:3});  // nose
   for(const sx of [-1,1])B.blob(sx*0.04,1.704+dy,dz-0.108,0.034,0.028,0.02,0x1a1a1a,{seg:5,rings:3,dark:1});}  // eyes
 function ppHair(B,c,dy=0,dz=0){B.blob(0,1.7+dy,dz+0.016,0.216,0.157,0.258,c,{seg:9,rings:5,n:2.4});B.blob(0,1.585+dy,dz+0.062,0.208,0.24,0.132,c,{seg:6,rings:4,n:2.3});}
 // the finer head: a skull that narrows to a chin, ears, a nose, eyes with whites under brows, a mouth
 function ppFaceHi(B,c,dy=0,dz=0,hair=0x2b1d14){const y=dy,z=dz;
-  B.cyl(0,1.44+y,z+0.01,0.058,0.16,c,10,0.052,{top:false});ppLoft(B,PP_SKULL,c,16,dy,dz,2.2);
+  B.cyl(0,1.46+y,z+0.012,0.06,0.14,c,10,0.053,{top:false});ppLoft(B,PP_SKULL,c,16,dy,dz,2.2);
   for(const sx of [-1,1]){B.blob(sx*0.098,1.655+y,z+0.012,0.022,0.06,0.04,ppShade(c,0.93),{seg:6,rings:4});
     B.blob(sx*0.04,1.708+y,z-0.107,0.036,0.019,0.02,0xf2efe8,{seg:8,rings:4,dark:0.95});B.blob(sx*0.04,1.709+y,z-0.114,0.017,0.017,0.012,0x33241a,{seg:8,rings:4,dark:1});
     B.blob(sx*0.041,1.733+y,z-0.111,0.048,0.011,0.02,ppShade(hair,0.8),{seg:6,rings:3,dark:1});}
@@ -59,27 +71,25 @@ function ppHairHi(B,c,dy=0,dz=0){const y=dy,z=dz;
   B.blob(0,1.7+y,z+0.016,0.216,0.157,0.258,c,{seg:14,rings:7,n:2.4});B.blob(0,1.585+y,z+0.062,0.208,0.24,0.132,c,{seg:10,rings:5,n:2.3});
   B.blob(0.02,1.765+y,z-0.085,0.18,0.058,0.09,c,{seg:9,rings:4,n:2.2});B.blob(-0.045,1.8+y,z-0.02,0.11,0.058,0.19,ppShade(c,1.12),{seg:8,rings:4});
   for(const sx of [-1,1])B.blob(sx*0.097,1.69+y,z+0.004,0.02,0.06,0.05,c,{seg:6,rings:4});}
-// the finer clothes on the body: a jacket's collar and hem, a belt with its buckle, back pockets
-function ppClothesHi(B,shirt,pants){
-  B.blob(0,1.452,0.01,0.17,0.07,0.17,ppShade(shirt,0.86),{seg:12,rings:4,n:2.2});  // collar
-  B.blob(0,0.888,0,0.366,0.04,0.244,ppShade(shirt,0.86),{seg:14,rings:3,n:2.5});  // the jacket's hem
-  B.blob(0,0.838,0,0.36,0.05,0.238,0x2a2420,{seg:14,rings:3,n:2.5});B.box(0,0.846,-0.122,0.04,0.032,0.012,0xc9b27a);  // belt, buckle
-  for(const sx of [-1,1])B.box(sx*0.075,0.745,0.106,0.085,0.075,0.012,ppShade(pants,0.86));}  // back pockets
+// the finer clothes on the body: a collar, a belt, back pockets
+function ppClothesHi(B,shirt,pants,C=B){  // (C: the chest's builder, if it's a mesh of its own)
+  C.blob(0,1.518,0.013,0.152,0.05,0.15,ppShade(shirt,0.86),{seg:12,rings:4,n:2.2});  // collar
+  ppLoft(B,[[0.858,0.181,0.116,0.005],[0.926,0.181,0.116,0.005]],0x2a2420,12,0,0,2.4,null,0.9,1);  // belt (the hips stay put while the chest leans: it covers where they meet)
+  for(const sx of [-1,1])B.box(sx*0.075,0.745,0.102,0.085,0.075,0.012,ppShade(pants,0.86));}  // back pockets
 // the limbs come in two parts each, so knees and elbows bend: TH the thigh, SH the shin, UA the upper arm, FA the
 // forearm. Each part hangs from its joint at (x, y, z), swung forward by a (radians); a lower part's angle is its own
 // plus the joint above's (the crowd's parts are placed joint by joint: drawCrowd)
 const TH=0.42,SH=0.38,UA=0.3,FA=0.28,ppDir=a=>[-Math.cos(a),-Math.sin(a)];
-// (the round at its top is half the hips: as deep as it's tall, so it looks the same however the leg swings)
-function ppThigh(B,x,y,z,a,c){const [dy,dz]=ppDir(a);B.blob(x,y-0.105,z,0.2,0.21,0.21,c,{seg:7,rings:4,dark:0.95});B.tube(x,y+dy*TH,z+dz*TH,x,y,z,0.068,0.095,c,8,{top:false});B.blob(x,y+dy*TH-0.07,z+dz*TH,0.14,0.14,0.14,c,{seg:7,rings:4});}
-function ppShin(B,x,y,z,a,c,hi){const [dy,dz]=ppDir(a),fy=y+dy*SH,fz=z+dz*SH;B.tube(x,fy,fz,x,y,z,0.048,0.064,c,8,{top:false});
-  if(!hi){B.blob(x,fy-0.06,fz-0.05,0.105,0.1,0.27,PP.shoe,{seg:6,rings:3,dark:0.8});return;}  // (the shoe stays flat)
-  B.tube(x,fy+0.01,fz,x,fy+0.06,fz,0.058,0.057,ppShade(c,0.86),8,{top:false});  // the trouser leg's hem
+// (the dome at a thigh's top is half the hips: about as deep as it's tall, so it looks the same however the leg swings)
+function ppThigh(B,x,y,z,a,c,hi){ppLimb(B,PP_THIGH,x,y,z,a,c,hi?10:7);}
+function ppShin(B,x,y,z,a,c,hi){const [dy,dz]=ppDir(a),fy=y+dy*SH,fz=z+dz*SH;ppLimb(B,PP_SHIN,x,y,z,a,c,hi?10:6);
+  if(!hi){B.blob(x,fy-0.06,fz-0.052,0.108,0.1,0.28,PP.shoe,{seg:6,rings:3,dark:0.8});return;}  // (the shoe stays flat)
+  B.tube(x,fy+0.012,fz,x,fy+0.06,fz,0.05,0.049,ppShade(c,0.86),10,{top:false});  // the trouser leg's hem
   B.blob(x,fy-0.062,fz-0.052,0.112,0.038,0.29,0xe9e6df,{seg:10,rings:3,n:2.6});  // a trainer: its sole,
   B.blob(x,fy-0.04,fz-0.048,0.1,0.092,0.268,0x3b4252,{seg:10,rings:5,n:2.3,dark:0.85});B.blob(x,fy-0.036,fz-0.15,0.09,0.05,0.07,0xdad6cc,{seg:7,rings:3});}  // upper and toe cap
-function ppUpper(B,x,y,z,a,c){const [dy,dz]=ppDir(a);B.blob(x,y-0.14,z,0.118,0.145,0.13,c,{seg:8,rings:6,dark:0.93});
-  B.tube(x,y+dy*UA,z+dz*UA,x,y,z,0.043,0.052,c,7,{top:false});B.blob(x,y+dy*UA-0.047,z+dz*UA,0.094,0.094,0.094,c,{seg:6,rings:3,dark:0.93});}
-function ppFore(B,x,y,z,a,c,hi){const [dy,dz]=ppDir(a);B.tube(x,y+dy*FA,z+dz*FA,x,y,z,0.033,0.043,c,7,{top:false});
-  if(hi)B.tube(x,y+dy*(FA-0.005),z+dz*(FA-0.005),x,y+dy*(FA-0.05),z+dz*(FA-0.05),0.041,0.043,ppShade(c,0.82),8,{top:false});}  // a cuff
+function ppUpper(B,x,y,z,a,c,hi){ppLimb(B,PP_UPPER,x,y,z,a,c,hi?10:6);}
+function ppFore(B,x,y,z,a,c,hi){const [dy,dz]=ppDir(a);ppLimb(B,PP_FORE,x,y,z,a,c,hi?9:5);
+  if(hi)B.tube(x,y+dy*(FA+0.004),z+dz*(FA+0.004),x,y+dy*(FA-0.04),z+dz*(FA-0.04),0.033,0.036,ppShade(c,0.84),9,{top:false});}  // a cuff
 function ppHand(B,x,y,z,a,c,hi){const [dy,dz]=ppDir(a),d=FA+0.07,hy=y+dy*d,hz=z+dz*d;
   if(!hi){B.blob(x,hy-0.085,hz,0.045,0.17,0.09,c,{seg:5,rings:3});return;}
   B.blob(x,hy-0.1,hz+0.002,0.036,0.175,0.082,c,{seg:8,rings:6,n:2.5,dark:0.9});  // palm and fingers
@@ -87,15 +97,32 @@ function ppHand(B,x,y,z,a,c,hi){const [dy,dz]=ppDir(a),d=FA+0.07,hy=y+dy*d,hz=z+
 // a whole leg or arm in one go (still people): the upper part at a, the lower at a + the knee's or elbow's bend
 function ppLeg(B,x,y,z,a,knee,c){const [dy,dz]=ppDir(a);ppThigh(B,x,y,z,a,c);ppShin(B,x,y+dy*TH,z+dz*TH,a+knee,c);}
 function ppArm(B,x,y,z,a,elbow,c,skin){const [dy,dz]=ppDir(a),e=[x,y+dy*UA,z+dz*UA];ppUpper(B,x,y,z,a,c);ppFore(B,...e,a+elbow,c);if(skin!==undefined)ppHand(B,...e,a+elbow,skin);}
+/* A model of its own (you; people in the old interiors, the waiter, seated passengers). Yours (split) is rigged: the
+   chest, arms and head are in a group that turns about the hips (m.up, at UPY; m.top inside it is back in the body's
+   own coordinates), and the head and hair in one that turns about the neck (m.neck at NKY; m.hat inside it, where a
+   helmet goes), so the body can lean and twist and the head look round (animPerson; poseRig sets them from m.lean,
+   m.tw, m.roll and m.nk). With every angle 0 everything is exactly where it is on a plain model, which is what the
+   code that poses you by hand (cars, bikes, seats, swimming) counts on: rigRest, each frame, sees to that. */
+const UPY=0.9,NKY=1.5;
 function makePerson(shirt,pants,skin,hair,split){  // (split: the head and hair a mesh of their own, m.head: yours, for first person)
-  const g=new THREE.Group(),B=new GB(),H=split?new GB():B;ppTorso(B,shirt,0,0,pants);ppClothesHi(B,shirt,pants);ppFaceHi(H,skin,0,0,hair);ppHairHi(H,hair);
-  const body=new THREE.Mesh(B.build(),propMat);body.castShadow=true;g.add(body);
-  let head=null;if(split){head=new THREE.Mesh(H.build(),propMat);head.castShadow=true;g.add(head);}
-  const part=(f,parent,x,y)=>{const L=new GB();f(L);const m=new THREE.Mesh(L.build(),propMat);m.castShadow=true;m.position.set(x,y,0);parent.add(m);return m;};
-  const leg=x=>{const t=part(L=>ppThigh(L,0,0,0,0,pants),g,x,PP.hip[1]);t.low=part(L=>ppShin(L,0,0,0,0,pants,true),t,0,-TH);return t;};
-  const arm=x=>{const u=part(L=>ppUpper(L,0,0,0,0,shirt),g,x,PP.sh[1]);u.low=part(L=>{ppFore(L,0,0,0,0,shirt,true);ppHand(L,0,0,0,0,skin,true);},u,0,-UA);return u;};
-  const m={g,legL:leg(-PP.hip[0]),legR:leg(PP.hip[0]),armL:arm(-PP.sh[0]),armR:arm(PP.sh[0]),head,phase:0,bob:0,solid:true};  // (solid: a real model, animPerson moves it itself)
+  const g=new THREE.Group(),mesh=(L,parent)=>{const m=new THREE.Mesh(L.build(),propMat);m.castShadow=true;parent.add(m);return m;};
+  let up=null,top=g,neck=null,hat=g,head=null;
+  if(split){up=new THREE.Group();up.position.y=UPY;g.add(up);top=new THREE.Group();top.position.y=-UPY;up.add(top);
+    neck=new THREE.Group();neck.position.set(0,NKY,0.012);top.add(neck);hat=new THREE.Group();hat.position.set(0,-NKY,-0.012);neck.add(hat);}
+  const B=new GB(),C=split?new GB():B,H=split?new GB():B;
+  ppLoft(B,PP_HIPS,pants,split?12:9,0,0,2.4);ppTorso(C,shirt,0,0,null,split?12:9);ppClothesHi(B,shirt,pants,C);ppFaceHi(H,skin,0,0,hair);ppHairHi(H,hair);
+  mesh(B,g);if(split){mesh(C,top);head=mesh(H,hat);}
+  const part=(f,parent,x,y)=>{const L=new GB();f(L);const m=mesh(L,parent);m.position.set(x,y,0);return m;};
+  const leg=x=>{const t=part(L=>ppThigh(L,0,0,0,0,pants,true),g,x,PP.hip[1]);t.low=part(L=>ppShin(L,0,0,0,0,pants,true),t,0,-TH);return t;};
+  const arm=x=>{const u=part(L=>ppUpper(L,0,0,0,0,shirt,true),top,x,PP.sh[1]);u.low=part(L=>{ppFore(L,0,0,0,0,shirt,true);ppHand(L,0,0,0,0,skin,true);},u,0,-UA);return u;};
+  const m={g,legL:leg(-PP.hip[0]),legR:leg(PP.hip[0]),armL:arm(-PP.sh[0]),armR:arm(PP.sh[0]),head,up,top,neck,hat,phase:0,bob:0,solid:true};  // (solid: a real model, animPerson moves it itself)
   scene.add(g);return m;}
+// the rig's groups from the model's numbers (lean: forward from the hips; tw: the shoulders turned, + to the left;
+// roll: leaning to the left; nk: the head [turned left, tipped back]); the head stays level and looks ahead
+function poseRig(m){const u=m.up;if(!u)return;const l=m.lean||0,t=m.tw||0,r=m.roll||0,n=m.nk;u.rotation.set(-l,t,r);u.scale.z=1+(m.breath||0);
+  m.neck.rotation.set((n?n[1]:0)+l*0.65,(n?n[0]:0)-t*0.8,-r*0.6);}
+// straight again (each frame, before whatever moves you: only walking leans and turns the head)
+function rigRest(m){if(!m.up)return;m.up.rotation.set(0,0,0);m.up.scale.z=1;m.neck.rotation.set(0,0,0);m.air=null;m.look=null;m.rollT=0;}
 // walking or running: the legs swing, each knee bending as its leg swings through; the arms swing the other way
 // with a little bend at the elbows (more when running). The steps keep pace with the ground: while a foot is down it
 // moves back exactly as far as the body moves on (the stride: 2 x leg x sin(swing), longer when running, as both feet
@@ -105,19 +132,49 @@ const LEGL=TH+SH+0.06;
 // The swing isn't a plain sine: the foot's distance ahead of the hip goes back and forth at an even pace (a triangle
 // wave, rounded a little at the turns), so a foot on the ground keeps pace with it.
 const TRI_K=0.985,TRI_N=Math.asin(TRI_K);
+/* How it moves (2026-12-13). The size of the swing eases in and out (m.amp), so starting and stopping aren't a snap.
+   The knee of the leg coming through folds as a real one does (it starts to bend before the foot leaves the ground,
+   most just after, straight again for the heel to land; much more when running: the heel kicks up behind). An arm
+   bends more at the elbow as it swings forward; running, the elbows stay bent and the arms pump. The body leans
+   forward from the hips (a little walking, a lot running: m.lean) and the shoulders turn against the hips with each
+   step (m.tw): drawCrowd turns a crowd member's chest, head and arms by them, poseRig your own.
+   Only yours: m.air (your upward speed while off the ground, else null) is a leap, legs apart and arms up, with a dip
+   in the knees on landing (m.dip); m.look, where the head should turn [left, back]; m.rollT, leaning into a turn;
+   and standing still, breathing. */
+const AIR_UP=[0.8,-1.3,-0.15,-0.75,-0.5,1.0,1.0,1.1,0.12],AIR_DN=[0.4,-0.55,0.05,-0.3,0.5,0.5,0.55,0.55,0.5];  // [thigh, knee, thigh, knee, arm, arm, elbow, elbow, arms out] going up and coming down
 function animPerson(m,speed,dt){const run=Math.max(clamp((speed-3)/3,0,1),m.jog&&speed>1.5?0.8:0),a=Math.min(0.9,0.3+speed*0.12)*Math.min(1,speed/0.6),sa=Math.sin(Math.max(a,0.05)),stride=2*LEGL*sa*(1+0.25*run);
-  m.phase+=dt*speed*Math.PI/stride;const tri=Math.asin(TRI_K*Math.sin(m.phase))/TRI_N,s=Math.asin(tri*Math.sin(a)),c=Math.cos(m.phase),k=a*(1.1+0.8*run);
-  m.bob=-LEGL*(1-Math.cos(s))*(1-0.6*run);if(m.solid)m.g.position.y+=m.bob;
-  // the foot coming through bends its knee just enough to clear the ground by a little arc (the hips are LEGL x cos s
-  // up, from the foot that's down); the foot that's down keeps its leg nearly straight
-  const up=LEGL*Math.cos(s),lift=(0.05+0.08*run)*Math.min(1,speed/0.6),L2=LEGL-TH;
+  m.phase+=dt*speed*Math.PI/stride;const e=1-Math.exp(-dt*12),amp=m.amp=(m.amp||0)+(a-(m.amp||0))*e,rn=m.runK=(m.runK||0)+(run-(m.runK||0))*e,ak=Math.min(1,amp/0.37);
+  const tri=Math.asin(TRI_K*Math.sin(m.phase))/TRI_N,s=Math.asin(tri*Math.sin(amp)),c=Math.cos(m.phase);
+  let bob=-LEGL*(1-Math.cos(s))*(1-0.6*rn);
+  // the foot coming through bends its knee at least enough to clear the ground by a little arc (the hips are LEGL x
+  // cos s up, from the foot that's down); the foot that's down keeps its leg nearly straight
+  const up=LEGL*Math.cos(s),lift=(0.05+0.08*rn)*ak,L2=LEGL-TH,c2=Math.cos(m.phase+0.15+0.3*rn),kf=(0.55+0.2*Math.min(1,speed/3)+1.05*rn)*ak;
   const swingKnee=(t,w)=>{const reach=up-lift*w,b=-Math.acos(clamp((reach-TH*Math.cos(t))/L2,-1,1));return Math.min(-0.04,b-t);};
-  m.legL.rotation.x=s;m.legR.rotation.x=-s;
-  m.legL.low.rotation.x=c>0?swingKnee(s,c):-0.04;m.legR.low.rotation.x=c<0?swingKnee(-s,-c):-0.04;
-  m.armL.rotation.x=-s*0.9;m.armR.rotation.x=s*0.9;m.armL.low.rotation.x=m.armR.low.rotation.x=0.12+a*0.35+run*0.9;}
+  let LL=s,RL=-s,LK=-Math.max(0.04,c>0?-swingKnee(s,c):0,kf*Math.max(0,c2)),RK=-Math.max(0.04,c<0?-swingKnee(-s,-c):0,kf*Math.max(0,-c2));
+  // arms: against the legs; running they hang a little back from the shoulder and the elbows stay bent
+  const ka=0.62+0.18*rn,off=-0.16*rn,eb=0.12+0.2*ak+1.05*rn;
+  let AL=-s*ka+off,AR=s*ka+off,EL=eb+0.5*Math.max(0,-s),ER=eb+0.5*Math.max(0,s),az=(0.05+0.07*rn)*ak;
+  let lean=0.035*ak+0.2*rn,tw=s*(0.14+0.12*rn);
+  if(m.solid&&m.up){  // yours: a leap, a landing, the head, breathing
+    const air=m.air!=null,ek=1-Math.exp(-dt*(air?14:18)),k=m.airK=(m.airK||0)+((air?1:0)-(m.airK||0))*ek;
+    if(air){m.airV=m.air;m.airS=m.airS||(Math.sin(m.phase)<0?-1:1);}else{if(m.wasAir)m.dip=clamp(-(m.airV||0)*0.022,0,0.17);if(k<0.02)m.airS=0;}
+    m.wasAir=air;
+    if(k>0.01){const f=clamp(0.5-(m.airV||0)/9,0,1),P=AIR_UP.map((v,i)=>v+(AIR_DN[i]-v)*f),sw=m.airS<0,mix=(v,i)=>v+(P[i]-v)*k;
+      LL=mix(LL,sw?2:0);LK=mix(LK,sw?3:1);RL=mix(RL,sw?0:2);RK=mix(RK,sw?1:3);AL=mix(AL,sw?5:4);AR=mix(AR,sw?4:5);EL=mix(EL,6);ER=mix(ER,7);az=mix(az,8);
+      lean+=0.1*k;tw*=1-k;bob*=1-k;}
+    const d=m.dip=(m.dip||0)*Math.exp(-dt*7);
+    if(d>0.002){const t=Math.acos(1-d/LEGL);LL+=t;RL+=t;LK-=2*t;RK-=2*t;bob-=d;lean+=d*1.5;EL+=d*3;ER+=d*3;}
+    m.idle=(m.idle||0)+dt;const br=Math.sin(m.idle*1.7)*(1-ak);m.breath=0.014*br;EL+=0.02*br;ER+=0.02*br;az+=0.012*(br+1)*(1-ak);
+    const q=1-Math.exp(-dt*9),n=m.nk||(m.nk=[0,0]),lk=m.look||[0,0];n[0]+=(lk[0]-n[0])*q;n[1]+=(lk[1]-n[1])*q;
+    m.roll=(m.roll||0)+((m.rollT||0)-(m.roll||0))*q;
+    m.armL.rotation.z=-az;m.armR.rotation.z=az;}
+  m.lean=m.leanS=(m.leanS||0)+(lean-(m.leanS||0))*e;m.tw=tw;m.bob=bob;if(m.solid)m.g.position.y+=bob;
+  m.legL.rotation.x=LL;m.legR.rotation.x=RL;m.legL.low.rotation.x=LK;m.legR.low.rotation.x=RK;
+  m.armL.rotation.x=AL;m.armR.rotation.x=AR;m.armL.low.rotation.x=EL;m.armR.low.rotation.x=ER;poseRig(m);}
 // still poses for anyone made by makePerson or makePed: sitting (thighs on the seat, shins down, hands in the lap),
 // standing, and leaning on something in front (a rail, a counter)
-function setPose(m,leg,knee,arm,elbow){m.bob=0;for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;L.rotation.z=0;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;A.rotation.z=0;}}
+function setPose(m,leg,knee,arm,elbow){m.bob=0;m.lean=m.tw=0;if(m.up){m.roll=m.breath=0;if(m.nk)m.nk[0]=m.nk[1]=0;poseRig(m);}  // (m.amp, m.leanS, what animPerson eases, are left: some call this and then animPerson every frame)
+  for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;L.rotation.z=0;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;A.rotation.z=0;}}
 const sitPose=m=>setPose(m,1.5,-1.5,0.3,0.85),standPose=m=>setPose(m,0,0,0,0.1),leanPose=m=>setPose(m,0,0,0.95,0.5);
 const peds=[],MAXP=72,MAXKIDS=24,MAXPLAY=15;  // (and the children playing in the parks: js/parklife.js)  // (the children walking with a parent are drawn in the crowd too: js/pedkinds.js)
 /* the crowd is drawn with instancing: every pedestrian's torso, head, hair, thighs, shins, upper arms, forearms and
@@ -139,7 +196,7 @@ const CROWD=makeCrowd(MAXP+MAXKIDS+MAXPLAY);
 function makePed(shirt,pants,skin,hair){
   const limb=()=>({rotation:{x:0},low:{rotation:{x:0}}}),C=h=>new THREE.Color(h);
   return {g:new THREE.Object3D(),legL:limb(),legR:limb(),armL:limb(),armR:limb(),phase:0,col:[C(shirt),C(pants),C(skin),C(hair)]};}
-const _pm=new THREE.Matrix4(),_pl=new THREE.Matrix4(),_crowdList=[];
+const _pm=new THREE.Matrix4(),_pl=new THREE.Matrix4(),_pu=new THREE.Matrix4(),_pe=new THREE.Euler(),_crowdList=[];
 // one more person in the crowd (up to MAXP, the 'Pedestrians' setting picks how many)
 function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};pedKind(p);spawnPed(p,focus(),true);peds.push(p);}  // (a jogger, an older person, a parent with a child...: js/pedkinds.js)
 function drawPeds(){_crowdList.length=0;for(const p of peds)_crowdList.push(p);drawCrowd(CROWD,parkKidList(kidList(_crowdList)));drawSticks();drawDogs();}  // (with the children and the walking sticks: js/pedkinds.js)
@@ -147,13 +204,15 @@ function drawPeds(){_crowdList.length=0;for(const p of peds)_crowdList.push(p);d
 function drawCrowd(C,list){
   let n=0,l=0;const {torso,head,hair,leg,shin,arm,fore,hand}=C,[hx,hy]=PP.hip,[sx,sy]=PP.sh;
   for(const p of list){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;if(m.bob)M.elements[13]+=m.bob*m.g.scale.y;  // (dipping as the legs spread: animPerson)
-    torso.setMatrixAt(n,M);torso.setColorAt(n,cs);head.setMatrixAt(n,M);head.setColorAt(n,ck);hair.setMatrixAt(n,M);hair.setColorAt(n,ch);n++;
+    // the chest, head and arms lean and turn about the hips (m.lean, m.tw: animPerson)
+    let U=M;if(m.lean||m.tw){_pu.makeRotationFromEuler(_pe.set(-(m.lean||0),m.tw||0,0));const ue=_pu.elements;_pu.setPosition(-ue[4]*UPY,UPY-ue[5]*UPY,-ue[6]*UPY).premultiply(M);U=_pu;}
+    torso.setMatrixAt(n,U);torso.setColorAt(n,cs);head.setMatrixAt(n,U);head.setColorAt(n,ck);hair.setMatrixAt(n,U);hair.setColorAt(n,ch);n++;
     // limbs swing from the hip and shoulder (person matrix x joint position x rotation), and their lower parts from
     // the knee and elbow at the end of the upper part (upper part's matrix x its length down x the joint's bend)
-    const limb=(o,lo,x,y,len,a,col,h)=>{_pm.makeRotationX(a.rotation.x).setPosition(x,y,0).premultiply(M);o.setMatrixAt(l,_pm);o.setColorAt(l,col);
+    const limb=(o,lo,x,y,len,a,col,h,W=M)=>{_pm.makeRotationX(a.rotation.x).setPosition(x,y,0).premultiply(W);o.setMatrixAt(l,_pm);o.setColorAt(l,col);
       _pl.makeRotationX(a.low.rotation.x).setPosition(0,-len,0).premultiply(_pm);lo.setMatrixAt(l,_pl);lo.setColorAt(l,col);if(h){h.setMatrixAt(l,_pl);h.setColorAt(l,ck);}};
-    limb(leg,shin,-hx,hy,TH,m.legL,cp);limb(arm,fore,-sx,sy,UA,m.armL,cs,hand);l++;
-    limb(leg,shin,hx,hy,TH,m.legR,cp);limb(arm,fore,sx,sy,UA,m.armR,cs,hand);l++;
+    limb(leg,shin,-hx,hy,TH,m.legL,cp);limb(arm,fore,-sx,sy,UA,m.armL,cs,hand,U);l++;
+    limb(leg,shin,hx,hy,TH,m.legR,cp);limb(arm,fore,sx,sy,UA,m.armR,cs,hand,U);l++;
     if(m.stick||m.leash)(m.handR||(m.handR=new THREE.Matrix4())).copy(_pl);}  // (where the right hand is, for a walking stick: js/pedkinds.js)
   for(const o of [torso,head,hair])o.count=n;for(const o of [leg,shin,arm,fore,hand])o.count=l;
   for(const o of [torso,head,hair,leg,shin,arm,fore,hand]){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}
@@ -306,4 +365,5 @@ export {PP,LIMB,ppTorso,ppHead,ppHair,TH,SH,UA,FA,ppDir,ppThigh,ppShin,ppUpper,p
   LEGL,TRI_K,TRI_N,animPerson,setPose,sitPose,standPose,leanPose,peds,MAXP,MAXKIDS,MAXPLAY,crowdMat,crowdPart,
   makeCrowd,CROWD,makePed,_pm,_pl,_crowdList,addPed,drawPeds,drawCrowd,pathAt,pathOut,pedWeight,SHORE_LINES,lineOk,
   spawnPed,pPos,pOut,_pc,pedSpotFree,CORNERS,cornerIdx,startCross,crossStep,updatePeds,ppShade,ppFaceHi,ppHairHi,
-  ppClothesHi,ppLoft,PP_HIPS,PP_CHEST,PP_SKULL};
+  ppClothesHi,ppLoft,PP_HIPS,PP_CHEST,PP_SKULL,PP_THIGH,PP_SHIN,PP_UPPER,PP_FORE,ppLimb,UPY,NKY,poseRig,rigRest,AIR_UP,
+  AIR_DN,_pu,_pe};
