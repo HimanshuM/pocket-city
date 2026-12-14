@@ -1,5 +1,5 @@
 /* ---------- the big map (N, or click the round minimap) ---------- */
-import {$,CH,FAR_Z,clamp} from './util.js';
+import {$,CH,FAR_Z,NEW_WORLD,OLD_WORLD,clamp} from './util.js';
 import {CITIES,ISLANDS,WORLD_CH,WORLD_CW,WRAP_X0,WRAP_Z0,countryRoad,isLand,roadLand} from './worldplan.js';
 import {streetName} from './streets.js';
 import {districtAt} from './world.js';
@@ -59,6 +59,7 @@ function drawBigBase(g,W,H){
     for(const I of ISLANDS){for(const r of I.land)rect(r,ox,oz,BM_COL.land);for(const r of I.cut)rect(r,ox,oz,BM_COL.sea);}
     v2OnMap(g,ox,oz);  // the new island's outline (js/v2.js)
     ferryOnMap(g,ox,oz);  // the Sunset Cay ferry's route (js/ferry.js)
+    if(NEW_WORLD)continue;  // (everything below is the old world's: js/util.js)
     {const T=terMapImage();if(T){g.imageSmoothingEnabled=true;g.drawImage(T,bmX(WRAP_X0*CH+ox),bmZ(WRAP_Z0*CH+oz),TER_W*CH*s,TER_HT*CH*s);}}  // the hills, shaded (js/terrain.js)
     // cities and towns: one colour from afar; nearer, each block in its district's colour
     const fine=s*CH>=5;
@@ -113,7 +114,7 @@ function bmLabel(g,t,x,y,size,weight,col,align='center'){const d=BM.dpr;g.font=`
 // you (an arrow pointing the way you face, or your car's way), home, and your car if it's somewhere else
 function drawBigMarkers(g){
   const d=BM.dpr,F=focus(),pin=(x,z,col,r)=>{g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2*d;g.beginPath();g.arc(bmX(x),bmZ(z),r*d,0,7);g.fill();g.stroke();};
-  pin(HOME.door[0],HOME.door[1],'#3f6fd9',5);if(homeSpot())pin(homeSpot()[0],homeSpot()[1],'#3f6fd9',5);  // (both homes: your flat, your house on Coral Key)
+  if(OLD_WORLD)pin(HOME.door[0],HOME.door[1],'#3f6fd9',5);if(homeSpot())pin(homeSpot()[0],homeSpot()[1],'#3f6fd9',5);  // (both homes: your flat, your house on Coral Key)
   taxiMapMarkers(g);  // (the city's edge and the destination while you pick a taxi ride; your called cab: js/taxi.js)
   const mc=player.myCar;if(mc&&mc!==player.car&&mc.obj.parent)pin(mc.obj.position.x,mc.obj.position.z,'#19b3a6',4.5);
   const h=player.car?player.car.h:player.h,px=bmX(F.x),pz=bmZ(F.z),t=performance.now()/1000;

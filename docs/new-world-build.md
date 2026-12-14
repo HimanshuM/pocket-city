@@ -384,6 +384,12 @@ snow line, weather leanings, car mix, wall styles). Lazy work with a cache and a
 script into files the build bundles; whichever keeps `dist/index.html` opening from file://.
 *Done when:* second boot in new mode is as fast as before G3.
 
+**What G2 found, for the steps that follow:**
+- **Old places are switched off where they are looked up**, not where they're used: each lookup (`airportAt`, `castleIn`, `parkwayAt`, ...) answers "not here" in the new world, and the old lists (`ISLANDS`, `CITIES`, `RIVERS`) are emptied, so the rest of the old code sees open sea. Old-world updates in the main loop are guarded by `OLD_WORLD`.
+- **The new world's sea beyond the Sunset Islands is the old world's empty sea blocks** (the shared sea plane, no sea floor). Swimming needs a floor, so it stays inside the islands' own waters (`seaHere`); boats sail anywhere. L1 must give every new island's waters a floor (the islands' tiles, `v2Tile`) and then lift that limit.
+- **Precision at the far corner** (x 50 km): 32-bit numbers there are 4 mm apart (1 mm at Sunset Cay). Your model and car bodies are placed on the CPU at full precision; instanced things (crowds, wheels, grass) snap to a 4 mm grid, under a pixel at a normal camera distance. Look again by eye once there is land there (L1).
+- **Boot in the new world** is about 3 s, most of it the trail up Lone Peak (`trailPlan`, 2 to 3.5 s): a candidate for G5's cache.
+
 ### Phase L: land
 
 **L1. Ground you can walk on.** New islands' tiles through the existing switch points (`v2Tile`, `v2Chunk`,
@@ -632,4 +638,5 @@ Add as you go:
 | T3 the forest | done | 2026-12-14 | 493cfa4 | Jungle round Lone Peak (js/v2forest.js): 9 kinds as instances with a far form, canopy light, sounds, trunks solid, maps; Medium 93 calls, 241k triangles |
 | T4 the trail | done | 2026-12-14 | 23e54ff | Lone Peak trail (js/v2trail.js): car park, 1 km path cut as a shelf, steps, footbridge, benches, summit, hikers, maps; walked up and down |
 | T5 the view from the top | done | 2026-12-14 | | Islands from afar (js/v2far.js): sun-lit far view, far trees, roads, buildings with lit windows; fog meets the far haze |
-| G1 share the plan | done | 2026-12-14 | | js/nwdata.js (global `NW`, the map page loads it by script tag), js/nwplan.js (`nwWorld`, `nwMap`, `nwPlaces`, `nwCities()`); map page pixel-identical; check-imports allows bare side-effect imports |
+| G1 share the plan | done | 2026-12-14 | 7c4837e | js/nwdata.js (global `NW`, the map page loads it by script tag), js/nwplan.js (`nwWorld`, `nwMap`, `nwPlaces`, `nwCities()`); map page pixel-identical; check-imports allows bare side-effect imports |
+| G2 the new-world mode | done | 2026-12-14 | | `?world=new`; old places off, old boot steps and updates skipped; boot ~3 s against ~9.5 s; boats sail anywhere at sea and across the seams; 40 old blocks fingerprinted identical before and after |

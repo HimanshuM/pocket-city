@@ -1,6 +1,6 @@
 /* ---------- cars ---------- */
 import * as THREE from 'three';
-import {CAR_COLS,CH,OPT,R,R0,clamp,pick,shade,wrapA} from './util.js';
+import {CAR_COLS,CH,OLD_WORLD,OPT,R,R0,clamp,pick,shade,wrapA} from './util.js';
 import {cityAt,countryRoad,roadKey,roadLand} from './worldplan.js';
 import {camera,scene} from './renderer.js';
 import {carLightMat,carMat,propMat} from './textures.js';
@@ -447,7 +447,7 @@ function firstHit(c,near,ppl){
   return [1e9,null,null];
 }
 function updateTraffic(dt,F){
-  if(traffic.length-BUSES.length-CAYT.length<OPT.traffic)spawnTraffic(null,F,false);  // (buses don't count, nor Sunset Cay's cars: js/v2traffic.js)
+  if(OLD_WORLD&&traffic.length-BUSES.length-CAYT.length<OPT.traffic)spawnTraffic(null,F,false);  // (buses don't count, nor Sunset Cay's cars: js/v2traffic.js)
   updateKnocked(dt);lookScenes();const pc=player.car;
   // people out on a zebra crossing (walking across, or turning back once they've stepped off the kerb)
   _cross.length=0;for(const p of peds)if(p.ok&&p.cr&&(p.cr.go||p.cr.back&&p.cr.u>1.5))_cross.push(p.man.g.position);

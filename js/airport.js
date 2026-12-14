@@ -1,6 +1,6 @@
 /* ---------- the airport: Pocket City International ---------- */
 import * as THREE from 'three';
-import {AWN,CAR_COLS,CH,HALF,LOT,SHIRTS,clamp,pick,rng} from './util.js';
+import {AWN,CAR_COLS,CH,HALF,LOT,NEW_WORLD,SHIRTS,clamp,pick,rng} from './util.js';
 import {fence,lamp,posRand,solid,stairsOut,tree} from './world.js';
 import {bakePerson} from './cruise.js';
 import {pwCover} from './parkway.js';
@@ -36,7 +36,7 @@ for(const A of REG_AIR){const odd=A.r&1;A.w=odd?18:6;A.h=odd?6:18;A.name=A.city+
   A.TI=(x,z)=>{const [a,b]=A.DI(x-A.cx,z-A.cz);return [REG_TC[0]+a,REG_TC[1]+b];};}
 const AIR2=REG_AIR[0],REG_BY_ID=Object.fromEntries(REG_AIR.map(A=>[A.id,A]));
 const inAir=(A,cx,cz)=>cx>=A.x0&&cx<A.x0+A.w&&cz>=A.z0&&cz<A.z0+A.h;
-const airportAt=(cx,cz)=>inAir(AIR,cx,cz)?AIR:REG_AIR.find(A=>inAir(A,cx,cz))||null;
+const airportAt=(cx,cz)=>NEW_WORLD?null:inAir(AIR,cx,cz)?AIR:REG_AIR.find(A=>inAir(A,cx,cz))||null;
 const AIR_UE=AIR.w*CH,AIR_VE=AIR.h*CH/2;   // its size: u 0..AIR_UE, v -AIR_VE..AIR_VE
 const RWY={u0:280,u1:2180,hw:30,v:[-400,400],names:[['09L','27R'],['09R','27L']]};
 const TWY_V=250,TWY_HW=11.5,APRON={u0:320,u1:1500,v:TWY_V-TWY_HW},LAND_U=200,LAND_V=205;

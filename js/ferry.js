@@ -1,6 +1,6 @@
 /* ---------- the Sunset Cay ferry ---------- */
 import * as THREE from 'three';
-import {CH,clamp,hash2,rng,smooth} from './util.js';
+import {CH,NEW_WORLD,OLD_WORLD,clamp,hash2,rng,smooth} from './util.js';
 import {camera,scene} from './renderer.js';
 import {glowMat,propMat} from './textures.js';
 import {GB} from './geometry.js';
@@ -42,7 +42,8 @@ const berthOf=J=>jW(J,FBERTH_U,-J.d*FBERTH_V);  // (on the north side of the pon
 const jettyGateOf=J=>jW(J,FBERTH_U,-J.d*JT.PW);  // the gap in the pontoon's railing, by the ferry's gate
 for(const J of JETTIES){Object.assign(J,{raised:[],boxes:[],lamps:[],seats:[],built:false,gateBox:null,gateM:null});
   const [ax,az]=jW(J,-2,-JT.PW-14),[bx,bz]=jW(J,JT.P1+2,JT.PW+14);
-  J.near=(x,z)=>x>Math.min(ax,bx)&&x<Math.max(ax,bx)&&z>Math.min(az,bz)&&z<Math.max(az,bz);STRUCTS.push(J);}
+  J.near=(x,z)=>x>Math.min(ax,bx)&&x<Math.max(ax,bx)&&z>Math.min(az,bz)&&z<Math.max(az,bz);if(OLD_WORLD||J.id==='sc')STRUCTS.push(J);}
+// (in the new world, until its ferries come (Phase S): no ferries and no East Point; Sunset Cay's jetty stays, its gate shut)
 // the shore block whose promenade the East Point jetty starts from (its railing opens: js/coast.js)
 const ferryJettyBlock=(cx,cz)=>cx===Math.floor(JETTIES[0].x/CH)&&cz===Math.floor(JETTIES[0].z/CH);
 
@@ -209,8 +210,9 @@ function buildJetty(J){
 /* every frame: the ferries, the jetties' gates, and you stepping aboard or ashore */
 const _fa={};
 function updateFerries(dt){
-  if(!FERRIES[0].g)buildFerries();
   const cx=camera.position.x,cz=camera.position.z,p=player;
+  if(NEW_WORLD){const J=JETTIES[1];if(!J.built&&Math.hypot(J.x-p.x,J.z-p.z)<900&&Math.hypot(J.x-cx,J.z-cz)<900)buildJetty(J);return;}
+  if(!FERRIES[0].g)buildFerries();
   for(const J of JETTIES)if(!J.built&&Math.hypot(J.x-p.x,J.z-p.z)<900&&Math.hypot(J.x-cx,J.z-cz)<900)buildJetty(J);
   for(const F of FERRIES){ferryAt(F,_fa);
     if(F.wasDock&&!_fa.dock)shipHorn(F);  // (casting off)
@@ -240,7 +242,7 @@ function ferryHint(){
   if(p.ship&&p.ship.S.ferry){const P=p.ship,F=P.S;
     return F.dock&&P.lx>FHW-2.5&&Math.abs(P.lz)<2.5&&Math.abs(P.ly-FY)<0.5?'Walk through the gate to go ashore at '+F.dock.name:null;}
   if(p.ship||p.car||p.inside||p.y<FY-0.6)return null;
-  for(const J of JETTIES){if(!J.built||!J.near(p.x,p.z))continue;const F=FERRIES.find(f=>f.dock===J);
+  for(const J of JETTIES){if(!J.built||!J.near(p.x,p.z))continue;if(NEW_WORLD)return 'No ferries yet: the new world\'s ferries start sailing in a later step';const F=FERRIES.find(f=>f.dock===J);
     return F?'The '+F.name+' to '+J.dest+' is boarding: walk on through the gate · sails '+clockStr(F.depart):'Ferry to '+J.dest+' · next sails '+clockStr(ferryNext(J))+' (every 3 hours)';}
   return null;}
 // E aboard a ferry away from a seat
@@ -248,14 +250,14 @@ function ferryExitMsg(F){toast(F.dock?'Walk ashore through the gate in the middl
 
 /* on the maps */
 // the big map: the route (dashed) and a label
-function ferryOnMap(g,ox,oz){
+function ferryOnMap(g,ox,oz){if(NEW_WORLD)return;
   g.save();g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=2*BM.dpr;g.setLineDash([6*BM.dpr,5*BM.dpr]);g.beginPath();
   const P=FPATH[0].pts;for(let i=0;i<P.length;i+=15)i?g.lineTo(bmX(P[i][0]+ox),bmZ(P[i][1]+oz)):g.moveTo(bmX(P[i][0]+ox),bmZ(P[i][1]+oz));
   g.lineTo(bmX(P[P.length-1][0]+ox),bmZ(P[P.length-1][1]+oz));g.stroke();g.restore();
   const m=P[P.length>>1];bmLabel(g,'Ferry',bmX(m[0]+ox),bmZ(m[1]+oz)-10*BM.dpr,12,'700','rgba(255,255,255,.85)');}
 // the minimap: the jetties and the ferries near you
 function ferryOnMini(mg,F0){
-  mg.fillStyle='#c9a77c';for(const J of JETTIES){if(Math.hypot(J.x-F0.x,J.z-F0.z)>400)continue;
+  mg.fillStyle='#c9a77c';for(const J of JETTIES){if(NEW_WORLD&&J.id!=='sc'||Math.hypot(J.x-F0.x,J.z-F0.z)>400)continue;
     for(const [u0,u1,w] of [[0,JT.L1,JT.DW],[JT.P0,JT.P1,JT.PW]]){const [x0,z0]=jW(J,u0,-w),[x1,z1]=jW(J,u1,w);mg.fillRect(Math.min(x0,x1),Math.min(z0,z1),Math.abs(x1-x0),Math.abs(z1-z0));}}
   mg.fillStyle='#f4f4f0';for(const F of FERRIES){if(!F.g||Math.hypot(F.x-F0.x,F.z-F0.z)>400)continue;mg.save();mg.translate(F.x,F.z);mg.rotate(-F.h);mg.fillRect(-FHW,-FHL,2*FHW,2*FHL);mg.restore();}}
 export {FERRY,FY,FHL,FHW,FCAB,FCZ,FUP,FH,JT,FBERTH_U,FBERTH_V,JETTIES,jW,berthOf,jettyGateOf,ferryJettyBlock,ferryPath,

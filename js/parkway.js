@@ -1,5 +1,5 @@
 /* ---------- parkways: one long winding road through a patch of several blocks ---------- */
-import {BRICK_COLS,B_PAL,CAR_COLS,CH,COAST_CZ,GREENS,HALF,HOUSE_PAL,LOT,clamp,hash2,pick,rng,shade} from './util.js';
+import {BRICK_COLS,B_PAL,CAR_COLS,CH,COAST_CZ,GREENS,HALF,HOUSE_PAL,LOT,NEW_WORLD,clamp,hash2,pick,rng,shade} from './util.js';
 import {cityAt,countryOpen,isCountry,landAround,roadKey} from './worldplan.js';
 import {CUSTOM,SHOP_COLS,door,shopAwning,shopSign,solid,tree} from './world.js';
 import {LANE_W,drawLane,laneCurve,laneDist} from './lanes.js';
@@ -26,7 +26,7 @@ function parkwayRegion(gx,gz){
   _pwCache.set(key,reg);return reg;
 }
 // the parkway this block belongs to, or null
-function parkwayAt(cx,cz){
+function parkwayAt(cx,cz){if(NEW_WORLD)return null;
   const reg=parkwayRegion(Math.floor(cx/PW_CELL),Math.floor(cz/PW_CELL));
   return reg&&cx>=reg.x0&&cx<reg.x0+reg.w&&cz>=reg.z0&&cz<reg.z0+reg.h?reg:null;
 }

@@ -1,6 +1,6 @@
 /* ---------- rivers: winding rivers across the countryside to the sea ---------- */
 import * as THREE from 'three';
-import {BRICK_COLS,B_PAL,CH,FAC_PAL,GLASS_COLS,HALF,HOUSE_PAL,LOT,ROADW,ROOF_PAL,TALL_PAL,clamp,pick,shade} from './util.js';
+import {BRICK_COLS,B_PAL,CH,FAC_PAL,GLASS_COLS,HALF,HOUSE_PAL,LOT,NEW_WORLD,ROADW,ROOF_PAL,TALL_PAL,clamp,pick,shade} from './util.js';
 import {cityAt,coastAt,isCountry,isLand,roadLand} from './worldplan.js';
 import {CUSTOM,bench,cityHt,districtAt,lamp,officeRoof,solid,towerDoor,tree} from './world.js';
 import {LM,SEA_Y,SHORE_TURN,coastD} from './coast.js';
@@ -56,6 +56,7 @@ const RIVERS=[
   {id:'ash',name:'Ashwater',w:[5,12],pts:[[84.5,-103.5],[83.6,-106.6],[85,-110],[87.4,-113],[87.8,-116.6],[86.4,-119.6],[85.6,-121.8],[85.5,-124.2],
     [84.4,-127.2],[82.6,-130.2],[82.7,-133.6],[84.4,-136.6],[85.4,-140],[85.5,-143.8],[85.5,-144.7]]},
 ];
+if(NEW_WORLD)RIVERS.length=0;  // (the old world's rivers: none in the new world)
 const RIV_BLOCKS=new Map(),RIV_BRIDGES=new Map(),RIV_BRIDGE_BITS=new Map(),RIV_MOUTHS=new Set();  // 'cx,cz' -> [{R, i0, i1}] / [bridges it draws] / street bits (1 N, 2 E, 4 S, 8 W)
 // the control points (in blocks) of a river laid block by block: from the start block, runs of [direction, blocks];
 // straight through a block it passes its middle, turning it follows a quarter circle round the junction at that corner

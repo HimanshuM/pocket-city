@@ -1,5 +1,5 @@
 /* ---------- Rivermeet Castle: the castle between the Fleet and the Serpentine ---------- */
-import {CH,HALF,hash2,pick,rng,shade} from './util.js';
+import {CH,HALF,NEW_WORLD,OLD_WORLD,hash2,pick,rng,shade} from './util.js';
 import {door,lamp,solid,tree} from './world.js';
 import {bakePerson} from './cruise.js';
 import {RIVER_TOP,riverAt} from './river.js';
@@ -24,11 +24,11 @@ import {alongLine,lineStrip,oBox} from './index.js';  // (files loaded later: in
 // stairs (cut to each block they reach), lamps, trees and the keep's door. castleDraw draws one block's share.
 const CASTLE={name:'Rivermeet Castle',X0:-1080,X1:-570,Z0:-1640,Z1:-1080,OH:9.23,IH:12.2,gate:-1600,
   STONE:0xc9bfa8,DARK:0xa89e88,ROOF:0x4d535c,keep:[-840,-1330],gaps:[]};
-const castleNode=(nx,nz)=>nx>=-13&&nx<=-8&&nz>=-20&&nz<=-14;
-const castleInner=(cx,cz)=>cx>=-13&&cx<=-9&&cz>=-20&&cz<=-15;
-const castleTouch=(cx,cz)=>cx>=-14&&cx<=-8&&cz>=-21&&cz<=-14;
+const castleNode=(nx,nz)=>OLD_WORLD&&nx>=-13&&nx<=-8&&nz>=-20&&nz<=-14;
+const castleInner=(cx,cz)=>OLD_WORLD&&cx>=-13&&cx<=-9&&cz>=-20&&cz<=-15;
+const castleTouch=(cx,cz)=>OLD_WORLD&&cx>=-14&&cx<=-8&&cz>=-21&&cz<=-14;
 // is (x, z) the castle's land (inside the grounds, not in a river, not across the Fleet)?
-function castleIn(x,z){const C=CASTLE;if(x<=C.X0||x>=C.X1||z<=C.Z0||z>=C.Z1||(x>-600&&z>-1556-0.6*(x+590)))return false;const v=riverAt(x,z);return !v||v.e>0;}
+function castleIn(x,z){const C=CASTLE;if(NEW_WORLD||x<=C.X0||x>=C.X1||z<=C.Z0||z>=C.Z1||(x>-600&&z>-1556-0.6*(x+590)))return false;const v=riverAt(x,z);return !v||v.e>0;}
 // from (x, z), step along (dx, dz) until clear of the river by `m` metres: where a river wall's inner face is
 function castleFace(x,z,dx,dz,m=4.5){for(let t=0;t<120;t+=0.25){const v=riverAt(x+dx*t,z+dz*t);if(!v||v.e>=m)return [x+dx*t,z+dz*t];}return [x,z];}
 // clothes for the castle's people [shirt, pants, hair (0: their own)]: guards in red tabards and steel helmets

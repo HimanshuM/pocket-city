@@ -1,6 +1,6 @@
 /* ---------- boats on Sunset Cay ---------- */
 import * as THREE from 'three';
-import {clamp,lerp,rng,wrapA} from './util.js';
+import {OLD_WORLD,clamp,lerp,rng,wrapA} from './util.js';
 import {camera,scene} from './renderer.js';
 import {glowMat,propMat} from './textures.js';
 import {GB} from './geometry.js';
@@ -30,7 +30,7 @@ import {FERRIES} from './index.js';  // (files loaded later: index.js runs every
 // -z, waterline y 0, like a car), drawn within BOAT_SEE. Driving one (player.boat, boatStep instead of walking or
 // driving, like the helicopter): W throttle, S slows and goes astern, A/D steer; it skids a little in turns, the bow
 // lifts as it speeds up (a speedboat planes), it banks into turns and bobs on the swell; it runs aground where the
-// water's shallower than its draft (v2H), stops at the edge of the cay's sea (seaHere), bumps off the marina, the
+// water's shallower than its draft (v2H), stops at the edge of the cay's sea (seaHere; in the new world it sails on, NEW_WORLD), bumps off the marina, the
 // jetty and other boats, and a ferry pushes it aside. Your model sits in it (at the wheel, astride the jet ski, or
 // rowing facing the stern, the oars working). E gets you out: onto a deck or the shore beside you if there is one,
 // else over the side into the sea (you swim, js/v2sea.js); E by a boat (on foot or swimming) gets you in. A foam
@@ -137,6 +137,7 @@ function boatEnter(B){const p=player;p.boat=B;B.crew=true;if(p.swim){p.swim=null
   if(!boatTold){boatTold=true;toast('The '+B.T.name+': W to go, S to slow down or go astern, A and D to steer · E to get out');}}
 // getting out: onto a deck or dry land beside it, else over the side into the sea
 function boatExit(){const p=player,B=p.boat,T=B.T;if(Math.abs(B.v)>1.6){toast('Slow down first, then press E to get out');return;}
+  if(!seaHere(B.x,B.z)){toast('Too far out to swim: take the boat back toward the islands to get out');return;}  // (the new world's open sea beyond the islands' own waters)
   const c=Math.cos(B.h),s=Math.sin(B.h),W=(lx,lz)=>[B.x+lx*c+lz*s,B.z-lx*s+lz*c];let land=null,ld=1e9;
   for(const lz of [-T.hl*0.5,0,T.hl*0.5])for(const sd of [-1,1]){const [x,z]=W(sd*(T.hw+0.8),lz),g=groundY(x,z,B.y+1.4);
     if(g>SEA_Y+0.05&&g<B.y+1.8){const d=Math.abs(lz);if(d<ld){ld=d;land=[x,z,g];}}}
@@ -178,7 +179,7 @@ function boatStep(dt,inp){const B=player.boat,T=B.T,p=player;
 // jetty, other boats, the ferries
 function boatMove(B,dt,mine){const T=B.T,nx=B.x+B.vx*dt,nz=B.z+B.vz*dt,d0=boatDepth(B.x,B.z),fx=-Math.sin(B.h),fz=-Math.cos(B.h);
   const ahead=Math.sign(B.v||1)*T.hl*0.8,d1=boatDepth(nx+fx*ahead,nz+fz*ahead);
-  if(!seaHere(nx,nz)){B.v=0;B.vl=0;B.vx=B.vz=0;if(mine&&!B.edgeTold){B.edgeTold=true;toast('The open sea\'s too rough for this boat: turn back toward the island');}return;}
+  if(OLD_WORLD&&!seaHere(nx,nz)){B.v=0;B.vl=0;B.vx=B.vz=0;if(mine&&!B.edgeTold){B.edgeTold=true;toast('The open sea\'s too rough for this boat: turn back toward the island');}return;}
   B.edgeTold=false;
   if(d1<T.draft+0.05&&d1<d0){if(mine&&Math.abs(B.v)>3)carThud(clamp(Math.abs(B.v)/20,0.1,0.5));B.v*=-0.15;B.vl*=0.3;B.vx=B.vz=0;B.aground=true;return;}
   B.aground=false;B.x=nx;B.z=nz;

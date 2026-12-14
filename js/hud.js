@@ -1,5 +1,5 @@
 /* ---------- HUD and minimap ---------- */
-import {$,CH,COAST_Z,HALF,LOT,ROADW,coarse} from './util.js';
+import {$,CH,COAST_Z,HALF,LOT,NEW_WORLD,ROADW,coarse} from './util.js';
 import {cityAt,islandAt} from './worldplan.js';
 import {SHOP_COLS,chunks} from './world.js';
 import {HOME} from './landmarks.js';
@@ -83,7 +83,7 @@ function drawMap(F){
   mg.fillStyle='#19b3a6';for(const c of freeCars){mg.beginPath();mg.arc(c.obj.position.x,c.obj.position.z,4,0,7);mg.fill();}
   if(TAXI.c&&!player.taxi){const q=TAXI.c.obj.position;mg.fillStyle='#f2c12e';mg.strokeStyle='#14171f';mg.lineWidth=1.5;mg.beginPath();mg.arc(q.x,q.z,5,0,7);mg.fill();mg.stroke();}  // (the taxi you called: js/taxi.js)
   // home: a blue house marker, kept on the map's rim when it's further away, so you can always find your way back
-  {const hd=homeSpot()&&(player.home==='coral'||v2Tile(Math.floor(F.x/CH),Math.floor(F.z/CH)))?homeSpot():HOME.door;  // (on the Sunset Islands, or once you've slept there: your house on Coral Key, js/v2coral.js)
+  {const hd=homeSpot()&&(NEW_WORLD||player.home==='coral'||v2Tile(Math.floor(F.x/CH),Math.floor(F.z/CH)))?homeSpot():HOME.door;  // (on the Sunset Islands, or once you've slept there: your house on Coral Key, js/v2coral.js)
   let hx=hd[0]-F.x,hz=hd[1]-F.z;const d=Math.hypot(hx,hz);if(d>98){hx*=98/d;hz*=98/d;}
    mg.save();mg.translate(F.x+hx,F.z+hz);mg.rotate(-cam.yaw);mg.scale(1.8,1.8);mg.fillStyle='#3f6fd9';mg.strokeStyle='#fff6ea';mg.lineWidth=1.5;  // (big enough to see at a glance)
    mg.beginPath();mg.arc(0,0,7,0,7);mg.fill();mg.stroke();mg.fillStyle='#fff6ea';

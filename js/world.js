@@ -1,8 +1,8 @@
 /* ---------- chunks: the streamed world ---------- */
 import * as THREE from 'three';
 import {AWN,BLD,BRICK_COLS,B_PAL,CAR_COLS,CH,COAST_CZ,CONT_COLS,FAC_PAL,FAR_CZ,GLASS_COLS,GREENS,HALF,HOUSE_PAL,
-  IND_COLS,LOT,PALS,R,ROOF_PAL,TALL_PAL,clamp,hash2,pick,rng,setB_PAL,setFAC_PAL,setHOUSE_PAL,setROOF_PAL,setTALL_PAL,
-  shade} from './util.js';
+  IND_COLS,LOT,NEW_WORLD,PALS,R,ROOF_PAL,TALL_PAL,clamp,hash2,pick,rng,setB_PAL,setFAC_PAL,setHOUSE_PAL,setROOF_PAL,
+  setTALL_PAL,shade} from './util.js';
 import {cityAt,coastAt,isCountry,isLand,islandAt} from './worldplan.js';
 import {drawStreetSigns} from './streets.js';
 import {REFL_LAYER,scene} from './renderer.js';
@@ -312,7 +312,7 @@ function makeChunk(cx,cz){
   {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];setHOUSE_PAL(pl.house);setROOF_PAL(pl.roof);setB_PAL(pl.b);setFAC_PAL(pl.fac);setTALL_PAL(pl.tall);k.town=!!(C&&C.town);}  // the city's (or island's) colours
   {const gk=gcKeep(k,cx,cz);if(gk){k.keep=gk;for(const g of [k.B,k.P,k.G,k.I,k.GL,k.T])g.keep=gk;}}  // nothing tall under the Goldcrest Bridge (js/estate.js)
   {const mk=mtKeep(k,key);if(mk){k.keep=mk;k.B.keep=(x0,z0,x1,z1,t)=>mk(x0,z0,x1,z1,t,true);for(const g of [k.P,k.G,k.I,k.GL,k.T])g.keep=mk;}}  // nothing tall under the metro's curves (js/metro.js)
-  const custom=CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(airportAt(cx,cz)||gptAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),es=!custom&&land&&dist==='estate',bv=!custom&&land&&!yd&&!pw&&!!blvdSide(cx,cz),cty=!custom&&!yd&&dist==='country',rl=!custom&&land&&!yd&&!cty&&mlRail(cx,cz),dp=!custom&&!!(DEPOT_AT.get(key)||{}).big;  // (rl: a main line runs through: js/mltrack.js; dp: a two-block bus depot)
+  const custom=NEW_WORLD?null:CUSTOM[key],dist=districtAt(cx,cz),land=isLand(cx,cz),coast=!custom&&!land,yd=!custom&&(airportAt(cx,cz)||gptAt(cx,cz)),pw=!custom&&!coast&&!yd&&parkwayAt(cx,cz),es=!custom&&land&&dist==='estate',bv=!custom&&land&&!yd&&!pw&&!!blvdSide(cx,cz),cty=!custom&&!yd&&dist==='country',rl=!custom&&land&&!yd&&!cty&&mlRail(cx,cz),dp=!custom&&!!(DEPOT_AT.get(key)||{}).big;  // (rl: a main line runs through: js/mltrack.js; dp: a two-block bus depot)
   if(cty){const [x0,x1,z0,z1]=k.cover=pwCover(cx,cz);if(RIV_BLOCKS.has(key))riverCover(k,x0,x1,z0,z1,undefined,mlRail(cx,cz)?1:2);else if(mlRail(cx,cz))mlLot(k,cx,cz,0x7fb35f,false);else if(!terBlock(cx,cz))P.box((x0+x1)/2,0,(z0+z1)/2,x1-x0,0.2,z1-z0,0x7fb35f);}  // countryside: grass right over the missing streets (round a river: js/river.js)
   else if(!coast&&!pw&&!yd&&RIV_BLOCKS.has(key)){const c=castleTouch(cx,cz)?k.cover=pwCover(cx,cz):undefined;riverCover(k,...(c||[-LOT,LOT,-LOT,LOT]),0xb9b2a5,rl?1:2);riverCurbs(k,c);}  // a river through a city block (js/river.js)
   else if(rl)mlLot(k,cx,cz);  // round a main line (js/mltrack.js)

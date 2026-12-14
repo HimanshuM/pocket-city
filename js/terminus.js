@@ -1,6 +1,6 @@
 /* ---------- Grand Pocket Terminus: the main lines' terminus by the sea ---------- */
 import * as THREE from 'three';
-import {CAR_COLS,CH,HALF,clamp,pick,rng,shade} from './util.js';
+import {CAR_COLS,CH,HALF,OLD_WORLD,clamp,pick,rng,shade} from './util.js';
 import {scene} from './renderer.js';
 import {bollard,fence,lamp,posRand,stairsOut,tree} from './world.js';
 import {beam,oQuad} from './pier.js';
@@ -23,7 +23,7 @@ import {bakeCar,drawTrack,glyphs,makeCar,pickCarType,placeCar,player,sceneryCarT
 // Everything is laid out in world coordinates; each block draws only its share (the kit in terminusBlock). The
 // station's floors (platforms, concourse, archway) are all at GPT_Y; the tracks' bed is at ground level (0.2).
 const GPT_SITE={x0:7,z0:0,w:4,h:4};
-const gptAt=(cx,cz)=>cx>=GPT_SITE.x0&&cx<GPT_SITE.x0+GPT_SITE.w&&cz>=GPT_SITE.z0&&cz<GPT_SITE.z0+GPT_SITE.h?GPT_SITE:null;
+const gptAt=(cx,cz)=>OLD_WORLD&&cx>=GPT_SITE.x0&&cx<GPT_SITE.x0+GPT_SITE.w&&cz>=GPT_SITE.z0&&cz<GPT_SITE.z0+GPT_SITE.h?GPT_SITE:null;
 const GPT_X=760,GPT_Y=1.25,GPT_BED=0.2;
 const GPT_PN=86,GPT_PS=214;                                      // the platforms: from z GPT_PN (north) to GPT_PS (the passengers' lobby)
 const GPT_ISL=[-25.2,-8.4,8.4,25.2].map(o=>GPT_X+o),GPT_IW=4.5;  // island platforms' middles and half width

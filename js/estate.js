@@ -1,5 +1,5 @@
 /* ---------- Goldcrest Island: mansions for the rich, on wide boulevards ---------- */
-import {CH,HALF,HOUSE_PAL,LOT,ROOF_PAL,clamp,pick} from './util.js';
+import {CH,HALF,HOUSE_PAL,LOT,NEW_WORLD,OLD_WORLD,ROOF_PAL,clamp,pick} from './util.js';
 import {cityAt,isLand,roadKey} from './worldplan.js';
 import {door,lamp,raised,solid,tree} from './world.js';
 import {palm} from './coast.js';
@@ -148,7 +148,7 @@ const GC_PROF=(()=>{const z0=GC_A[1]*CH,K=[[z0,0],[GC_Z0+2,0],[304,5.3],[340,5.3
   for(let it=0;it<2;it++)y=y.map((v,i)=>{let a=0,n=0;for(let j=Math.max(0,i-3);j<=Math.min(y.length-1,i+3);j++){a+=y[j];n++;}return a/n;});
   return y;})();
 const gcY=z=>{const t=clamp((z-GC_A[1]*CH)/2,0,GC_PROF.length-1),i=Math.min(Math.floor(t),GC_PROF.length-2);return GC_PROF[i]+(GC_PROF[i+1]-GC_PROF[i])*(t-i);};
-const gcNear=(x,z,m=9)=>Math.abs(x-GC_X)<m&&z>GC_Z0-4&&z<GC_Z1+4;
+const gcNear=(x,z,m=9)=>OLD_WORLD&&Math.abs(x-GC_X)<m&&z>GC_Z0-4&&z<GC_Z1+4;
 function gcSetup(){const pts=[],lift=[],w=[];
   for(let z=GC_A[1]*CH;z<=GC_B[1]*CH;z+=2){const S=gcY(z);pts.push([GC_X,z]);lift.push(Math.max(0,S-HW_TOP));w.push([GC_X,z,S-0.07,0,S,true]);}
   hwRegister(w,GC_HW*2,GC_BAND);
@@ -156,7 +156,7 @@ function gcSetup(){const pts=[],lift=[],w=[];
   F.A=GC_A;F.B=GC_B;Bk.A=GC_B;Bk.B=GC_A;F.cv=Bk.cv=1.3;F.name=Bk.name='Goldcrest Bridge';
   HW_LINKS.set(hwKey(GC_A,[0,1]),F);HW_LINKS.set(hwKey(GC_B,[0,-1]),Bk);}
 // for the blocks either side: nothing taller than the bridge's underside under it (their builders' keep)
-function gcKeep(k,cx,cz){if((cx!==GC_A[0]&&cx!==GC_A[0]-1)||cz<GC_A[1]||cz>=GC_B[1])return null;const X=k.ox,Z=k.oz;
+function gcKeep(k,cx,cz){if(NEW_WORLD||(cx!==GC_A[0]&&cx!==GC_A[0]-1)||cz<GC_A[1]||cz>=GC_B[1])return null;const X=k.ox,Z=k.oz;
   return (x0,z0,x1,z1,top)=>{x0+=X;x1+=X;z0+=Z;z1+=Z;
     if(x1<GC_X-GC_BAND||x0>GC_X+GC_BAND||z1<GC_Z0-2||z0>GC_Z1+2)return true;
     return top<=Math.min(gcY(clamp(z0,GC_Z0,GC_Z1)),gcY(clamp(z1,GC_Z0,GC_Z1)))-GC_DK-0.2;};}
@@ -165,7 +165,7 @@ function gcKeep(k,cx,cz){if((cx!==GC_A[0]&&cx!==GC_A[0]-1)||cz<GC_A[1]||cz>=GC_B
 function gcSlab(G,x0,x1,z0,z1,b0,b1,t0,t1,col,tcol=col){
   G.quad([[x1,b1,z1],[x1,b0,z0],[x1,t0,z0],[x1,t1,z1]],[1,0,0],col);G.quad([[x0,b0,z0],[x0,b1,z1],[x0,t1,z1],[x0,t0,z0]],[-1,0,0],col);
   G.quad([[x0,t1,z1],[x1,t1,z1],[x1,t0,z0],[x0,t0,z0]],[0,1,0],tcol);}
-function gcDraw(k,cx,cz){
+function gcDraw(k,cx,cz){if(NEW_WORLD)return;
   if(gcKeep(k,cx,cz)){const L=k.lamps;for(let i=L.length-2;i>=0;i-=2)if(gcNear(L[i],L[i+1],GC_BAND+0.5))L.splice(i,2);}  // (lamps whose post was left out)
   if(cx!==GC_A[0]||cz<GC_A[1]||cz>=GC_B[1])return;
   const {P}=k,X=GC_X-k.ox,za=Math.max(cz*CH,GC_Z0-2),zb=Math.min(cz*CH+CH,GC_Z1+2),con=0xb9b4aa,par=0xd8d2c4;

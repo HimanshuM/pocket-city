@@ -1,11 +1,13 @@
 /* ---------- the world plan: islands in a sea that wraps round (docs/world-plan.md) ---------- */
+import {NEW_WORLD} from './util.js';
 import {HIGHWAYS,HW_NOGO,mtnNoRoad,roadOpen} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The world is a grid of islands with sea all round each. It wraps both ways: WORLD_CW x WORLD_CH blocks, then it
 // repeats. The seams (WRAP_X0, WRAP_Z0) run through the middle of a sea, so nothing is ever near them.
 // An island is a union of rectangles of blocks (land) minus some others (cut, for bays): [cx0, cz0, cx1, cz1],
 // inclusive (label: where the big map writes its name). Its coast is the ring of sea blocks touching it (coastAt): a shore block has the island's road along
 // each edge that touches land. Keep bays at least 2 blocks wide, so no shore block has land on opposite sides.
-const WORLD_CW=500,WORLD_CH=380,WRAP_X0=-128,WRAP_Z0=-165;
+// (the new world, NEW_WORLD: 64 x 48 km, its seams through open sea at least 1.5 km from land; docs/new-world-build.md)
+const WORLD_CW=NEW_WORLD?800:500,WORLD_CH=NEW_WORLD?600:380,WRAP_X0=NEW_WORLD?-175:-128,WRAP_Z0=NEW_WORLD?-517:-165;
 const wrapCX=cx=>((cx-WRAP_X0)%WORLD_CW+WORLD_CW)%WORLD_CW+WRAP_X0;
 const wrapCZ=cz=>((cz-WRAP_Z0)%WORLD_CH+WORLD_CH)%WORLD_CH+WRAP_Z0;
 const ISLANDS=[
@@ -84,6 +86,8 @@ const CITIES=[
     ['gullsby','Gullsby',[-95,-112,-89,-106],[-92,-109],'std'],['sandmouth','Sandmouth',[-52,-3,-46,3],[-49,-1],'warm'],
     ['brightsea','Brightsea',[67,-3,73,3],[70,-1],'warm'],['westcliff','Westcliff',[-95,-3,-88,3],[-92,-1],'std'],['eastpoint','East Point',[95,-3,104,3],[99,-1],'garden']]
     .map(([id,name,rect,g,pal])=>({id,name,town:true,coast:true,rects:[rect],c:[g[0]+0.5,g[1]+0.5],down:0,ht:()=>0.42,pal,mix:[0.75,0]}))];
+// in the new world none of the old islands, cities and towns exist (the Sunset Islands are js/v2.js's, not here)
+if(NEW_WORLD){ISLANDS.length=0;CITIES.length=0;}
 function cityAt(cx,cz){cx=wrapCX(cx);cz=wrapCZ(cz);return CITIES.find(C=>C.rects.some(r=>inRect(r,cx,cz)))||null;}
 const COUNTRY_EVERY=7,COUNTRY_Z0=3;  // the country roads run on the grid's lines every this many blocks (x = 7k, z = 3 + 7k): towns sit on their crossings
 // a block of countryside: land outside the cities

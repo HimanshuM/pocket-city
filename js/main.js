@@ -1,5 +1,5 @@
 /* ---------- boot ---------- */
-import {$,CH,FAR_CZ,OPT,R,clamp} from './util.js';
+import {$,CH,FAR_CZ,NEW_WORLD,OLD_WORLD,OPT,R,WORLD_KEY,clamp} from './util.js';
 import {WORLD_CH,WORLD_CW,WRAP_X0,WRAP_Z0} from './worldplan.js';
 import {camera,renderFrame,sky,stars} from './renderer.js';
 import {ground} from './textures.js';
@@ -114,6 +114,10 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{setD
   // a regional airport's landside, in front of the terminal: 'PA', 'KF' (Kingsford), 'LD' (Linden), 'BW' (Brightwater)
   regAirport(id){return this.goTo(...REG_BY_ID[id].T(946,4200));},
   kingsford(){return this.goTo(600,-7786);}};
+// the old world's places aren't in the new world; setWorld('new' | 'old') switches world and reloads (js/util.js)
+if(NEW_WORLD)for(const k of ['heliport','portAmber','airport','castle','goldcrest','regAirport','kingsford'])pocketCity[k]=()=>'not in the new world';
+pocketCity.world=NEW_WORLD?'new':'old';
+pocketCity.setWorld=w=>{if(w!=='new'&&w!=='old')return "'new' or 'old'";localStorage.setItem(WORLD_KEY,w);const u=new URL(location.href);u.searchParams.delete('world');location.href=u.href;return 'reloading';};
 // the blocks round you to start with, nearest first: ring rr (0: the one you're in)
 function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
   if(Math.max(Math.abs(i),Math.abs(j))!==rr)continue;const cx=Math.floor(player.x/CH)+i,cz=Math.floor(player.z/CH)+j;if(!chunks.has(cx+','+cz))makeChunk(cx,cz);}}
@@ -121,41 +125,43 @@ function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
 // (#loader) and a share of its bar (w: roughly how long it takes, in tenths of a second as measured), letting the page redraw between them. Before any
 // block is built: the highways and country roads (js/highway.js), the rivers (js/river.js), the main lines
 // (js/mainline.js, js/mltrack.js, js/trains.js), then bus stops.
+// (a step marked 'old' is the old world's alone: skipped in the new world, NEW_WORLD)
 const BOOT=[
-  ['Laying out the highways and country roads',16,()=>{setupHighways();gcSetup();}],  // (and the Goldcrest Bridge: js/estate.js)
-  ['Digging the rivers',12,setupRivers],
-  ['Surveying the railway',5,mlCheck],
-  ['Laying the railway track',3.5,mlTrackSetup],
-  ['Raising the hills',2,setupTerrain],
-  ['Raising the mountains',3,()=>{setupMountains();setupSprings();buildMtnFar();}],
-  ['Stringing the power lines',0.2,setupPylons],  // (js/details.js)
-  ['Writing the train timetables',6,setupTrains],
-  ['Planning the bus routes',0.3,setupBusLines],
-  ['Opening the bus depots',0.3,setupDepots],
-  ['Planning the coach routes',1,setupIntercity],
-  ['Planning the metro',0.3,setupMetro],
+  ['Laying out the highways and country roads',16,()=>{setupHighways();gcSetup();},'old'],  // (and the Goldcrest Bridge: js/estate.js)
+  ['Digging the rivers',12,setupRivers,'old'],
+  ['Surveying the railway',5,mlCheck,'old'],
+  ['Laying the railway track',3.5,mlTrackSetup,'old'],
+  ['Raising the hills',2,setupTerrain,'old'],
+  ['Raising the mountains',3,()=>{setupMountains();setupSprings();buildMtnFar();},'old'],
+  ['Stringing the power lines',0.2,setupPylons,'old'],  // (js/details.js)
+  ['Writing the train timetables',6,setupTrains,'old'],
+  ['Planning the bus routes',0.3,setupBusLines,'old'],
+  ['Opening the bus depots',0.3,setupDepots,'old'],
+  ['Planning the coach routes',1,setupIntercity,'old'],
+  ['Planning the metro',0.3,setupMetro,'old'],
   ['Clearing the trail up Lone Peak',0.7,trailPlan],  // (js/v2trail.js)
   // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
-  ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){setDayT(saved.t);if(saved.home==='coral'&&CK_HOME){player.home='coral';return;}player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
+  ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){setDayT(saved.t);if(saved.home==='coral'&&CK_HOME){player.home='coral';return;}if(NEW_WORLD)return;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
     $('introNote').textContent="Welcome back! You're outside your home, and your car is waiting in your yellow parking bay.";}}],
   // for now the game starts on Sunset Cay, by the car hire lot at the ferry jetty (V2_START in js/v2.js), with your car there
   ['Sailing to Sunset Cay',0.1,()=>{
     if(player.home==='coral'){player.x=CK_HOME.door[0];player.z=CK_HOME.door[1];player.h=CK_HOME.h;player.y=groundY(player.x,player.z)+0.01;  // (saved at your house on Coral Key: js/v2coral.js)
       $('introNote').textContent="Welcome back! You're outside your house on Coral Key, and your car is on the drive.";return;}
-    if(!V2_START.on)return;player.x=V2_START.x;player.z=V2_START.z;player.h=V2_START.h;player.y=groundY(player.x,player.z)+0.01;
-    $('introNote').textContent="You're on Sunset Cay, by the car hire lot at the ferry jetty. Your car is in the bay in front of you"+(saved?" (your home is back in Pocket City: take the ferry).":".");}],
+    if(!V2_START.on&&OLD_WORLD)return;player.x=V2_START.x;player.z=V2_START.z;player.h=V2_START.h;player.y=groundY(player.x,player.z)+0.01;
+    $('introNote').textContent="You're on Sunset Cay, by the car hire lot at the ferry jetty. Your car is in the bay in front of you"+(saved&&OLD_WORLD?" (your home is back in Pocket City: take the ferry).":NEW_WORLD?". This is the new world: so far only the Sunset Islands, in an empty sea.":".");}],
   ...Array.from({length:R+1},(_,rr)=>['Building the streets around you',0.2+rr*0.2,()=>bootRing(rr)]),
   ['Filling the streets with cars and people',0.5,()=>{
     {const sc=saved&&saved.car,c=sc?makeCar(sc.col,sc.type):makeCar(0x19b3a6);
-      if(player.home==='coral'){placeCar(c,...CK_HOME.car);player.myCar=c;}else if(V2_START.on){placeCar(c,...V2_START.car);player.myCar=c;}else if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,75,62,Math.PI);c.src='free';freeCars.push(c);}
-    for(let i=0;i<OPT.traffic;i++)spawnTraffic(null,focus(),true);
-    for(let i=0;i<OPT.crowd;i++)addPed();
-    initBuses();
+      if(player.home==='coral'){placeCar(c,...CK_HOME.car);player.myCar=c;}else if(V2_START.on||NEW_WORLD){placeCar(c,...V2_START.car);player.myCar=c;}else if(sc){placeCar(c,...HOME.car);player.myCar=c;}else placeCar(c,75,62,Math.PI);c.src='free';freeCars.push(c);}
+    if(OLD_WORLD)for(let i=0;i<OPT.traffic;i++)spawnTraffic(null,focus(),true);
+    if(OLD_WORLD)for(let i=0;i<OPT.crowd;i++)addPed();
+    if(OLD_WORLD)initBuses();
     player.man.g.position.set(player.x,player.y,player.z);
     camera.position.set(player.x,4,player.z+7);}]];
+const BOOT_NOW=BOOT.filter(s=>OLD_WORLD||s[3]!=='old');
 const bootPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));  // (the next frame drawn)
-async function boot(){const total=BOOT.reduce((a,s)=>a+s[1],0);let done=0;pocketCity.bootTimes=[];
-  for(const [text,w,f] of BOOT){$('ldStep').textContent=text+'…';$('ldFill').style.width=Math.round(100*done/total)+'%';await bootPaint();
+async function boot(){const total=BOOT_NOW.reduce((a,s)=>a+s[1],0);let done=0;pocketCity.bootTimes=[];
+  for(const [text,w,f] of BOOT_NOW){$('ldStep').textContent=text+'…';$('ldFill').style.width=Math.round(100*done/total)+'%';await bootPaint();
     const t0=performance.now();
     try{f();}catch(e){$('loader').classList.add('err');$('ldStep').textContent='Something went wrong: '+e.message;$('ldNote').textContent='Reloading the page may help. Details are in the browser console (F12).';throw e;}
     pocketCity.bootTimes.push([text,Math.round(performance.now()-t0)]);done+=w;}
@@ -171,7 +177,8 @@ function wrapPlayer(){
   const dx=p.x<x0?W:p.x>=x0+W?-W:0,dz=p.z<z0?H:p.z>=z0+H?-H:0;if(!dx&&!dz)return;
   player.x+=dx;player.z+=dz;player.man.g.position.x+=dx;player.man.g.position.z+=dz;
   if(c){c.obj.position.x+=dx;c.obj.position.z+=dz;}
-  if(player.heli){player.heli.x+=dx;player.heli.z+=dz;}  // (flying across the world's edge: js/helicopter.js)
+  if(player.heli){player.heli.x+=dx;player.heli.z+=dz;}
+  if(player.boat){player.boat.x+=dx;player.boat.z+=dz;}  // (sailing across it: in the new world boats go anywhere at sea, js/v2boats.js)  // (flying across the world's edge: js/helicopter.js)
   camera.position.x+=dx;camera.position.z+=dz;}
 // holding T (the clock 40x) in a taxi or on a bus or coach: the one you're on keeps pace with the clock (taxiFast in
 // js/taxi.js, busFast in js/bus.js) instead of driving at real speed in the traffic
@@ -184,15 +191,15 @@ function loop(now){
   frame++;tickFps(raw);
   const inp=readInput();
   rigRest(player.man);  // (your body straight and your head level, unless walking says otherwise: js/people.js)
-  updateShips(dt);  // (before you: aboard, you move with your ship)
+  OLD_WORLD&&updateShips(dt);  // (the old world's things: skipped in the new world, NEW_WORLD) (before you: aboard, you move with your ship)
   updateFerries(dt);  // (the Sunset Cay ferry: js/ferry.js)
   if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.board)boardStep(dt);else if(player.boat)boatStep(dt,inp);else if(player.heli)heliStep(dt,inp);else if(player.car)drive(dt,inp);else if(player.fall)playerFallStep(dt,inp);else if(player.cart)cartStep();else if(player.sit)sitStep(dt,inp);else walk(dt,inp);
   wrapPlayer();const F=focus();
-  updateStreaming(F);updateSignals(dt);updateInterSched(dt);updateRideFast(dt);updateDepotRuns(dt,F);updateTraffic(dt,F);updateCayTraffic(dt,F);updateCayLights();updateNpcBoards(dt);updateDepartures(dt);updateDamage(dt);updateChimneySmoke(dt);updateBreakables(dt);updateHeliTraffic(dt);updateHelis(dt);updateTaxi(dt);updateTrains(F);updateMetro();updateGptGates(dt);updatePlanes();updateAirFolk(dt);updateCastleFolk(dt);updateTownFolk(dt);updateHotel(dt);updateSea(dt);updateBoats(dt);updateBeach(dt);updateCoralFolk(dt);updateAzureFolk(dt);updateAnimals(dt);updateSafari(dt);updateCarts(dt);updatePools(dt);updateTourists(dt);updateLight(dt);updateThings();updateService(dt);updateShopDoors(dt);updateUpstairs();updateCastle(dt);updateFlightBoards();updateDepotBoards();updateDrivenBus(dt,F);updateBusSigns();updateWheels(dt,F);updateParkGames(dt,F);updatePeds(dt,F);updateReactions(dt);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateClouds(dt);updateGrass();updateForest(dt);updateShore(dt,F);updateSkyline(F);updateFarTerrain(F);updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);updatePlaneSound();updateWater(dt,F);updatePier(dt,F);updateTerminals(dt,F);shipLife(dt);
+  updateStreaming(F);OLD_WORLD&&updateSignals(dt);OLD_WORLD&&updateInterSched(dt);updateRideFast(dt);OLD_WORLD&&updateDepotRuns(dt,F);updateTraffic(dt,F);updateCayTraffic(dt,F);updateCayLights();updateNpcBoards(dt);updateDepartures(dt);updateDamage(dt);updateChimneySmoke(dt);updateBreakables(dt);OLD_WORLD&&updateHeliTraffic(dt);updateHelis(dt);updateTaxi(dt);OLD_WORLD&&updateTrains(F);OLD_WORLD&&updateMetro();OLD_WORLD&&updateGptGates(dt);OLD_WORLD&&updatePlanes();OLD_WORLD&&updateAirFolk(dt);OLD_WORLD&&updateCastleFolk(dt);updateTownFolk(dt);updateHotel(dt);updateSea(dt);updateBoats(dt);updateBeach(dt);updateCoralFolk(dt);updateAzureFolk(dt);updateAnimals(dt);updateSafari(dt);updateCarts(dt);updatePools(dt);updateTourists(dt);updateLight(dt);updateThings();updateService(dt);updateShopDoors(dt);updateUpstairs();updateCastle(dt);OLD_WORLD&&updateFlightBoards();OLD_WORLD&&updateDepotBoards();OLD_WORLD&&updateDrivenBus(dt,F);OLD_WORLD&&updateBusSigns();updateWheels(dt,F);OLD_WORLD&&updateParkGames(dt,F);updatePeds(dt,F);updateReactions(dt);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateClouds(dt);updateGrass();updateForest(dt);updateShore(dt,F);updateSkyline(F);updateFarTerrain(F);OLD_WORLD&&updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);OLD_WORLD&&updatePlaneSound();updateWater(dt,F);OLD_WORLD&&updatePier(dt,F);OLD_WORLD&&updateTerminals(dt,F);OLD_WORLD&&shipLife(dt);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();updateBigMap();
   if(!fadeDark)renderFrame();  // (nothing to draw while the screen is black after a jump: the blocks load faster)
 }
 boot();
-export {focus,saved,bootRing,BOOT,bootPaint,boot,wrapPlayer,updateRideFast,last,frame,loop};
+export {focus,saved,bootRing,BOOT,bootPaint,boot,wrapPlayer,updateRideFast,last,frame,loop,BOOT_NOW};

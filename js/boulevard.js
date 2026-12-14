@@ -1,5 +1,5 @@
 /* ---------- 34 East: Pocket City's upscale boulevard, from 3 South (the Goldcrest Bridge) up to Main Street ---------- */
-import {B_PAL,FAC_PAL,LOT,TALL_PAL,pick,shade} from './util.js';
+import {B_PAL,FAC_PAL,LOT,NEW_WORLD,TALL_PAL,pick,shade} from './util.js';
 import {door,lamp} from './world.js';
 import {bakePerson} from './cruise.js';
 import {eFrame} from './estate.js';
@@ -14,7 +14,7 @@ import {night,signText} from './index.js';  // (files loaded later: index.js run
 // string lights, planters along the walk), and mid-rise buildings at the back on the next street.
 const BLVD={x:34,z0:0,z1:3},BLVD_K=30;
 // which side of block (cx, cz) faces the boulevard: 1 its east side (block column 33), -1 its west side (34), else 0
-function blvdSide(cx,cz){if(cz<BLVD.z0||cz>=BLVD.z1)return 0;return cx===BLVD.x-1?1:cx===BLVD.x?-1:0;}
+function blvdSide(cx,cz){if(NEW_WORLD||cz<BLVD.z0||cz>=BLVD.z1)return 0;return cx===BLVD.x-1?1:cx===BLVD.x?-1:0;}
 const blvdNode=(nx,nz)=>nx===BLVD.x&&nz>=BLVD.z0&&nz<=BLVD.z1;
 // the kerb's distance from the block's middle on its x side sx
 const kerbX=(cx,cz,sx)=>blvdSide(cx,cz)===sx?BLVD_K:LOT;

@@ -20,6 +20,13 @@ const PRESETS={
 // fps and cam, how closely the camera follows (js/camera.js), belong to no preset)
 const OPT=(()=>{let s={};try{s=JSON.parse(localStorage.getItem(SETTINGS_KEY))||{};}catch(e){}
   return Object.assign({preset:coarse?'low':'high',fps:false,cam:0},PRESETS[s.preset]||PRESETS[coarse?'low':'high'],s);})();
+// Which world (docs/new-world-build.md, step G2): the old grid world, or the new world of four big islands being
+// built (for now only the Sunset Islands in an empty sea). ?world=new or ?world=old in the address bar chooses and is
+// remembered (localStorage); pocketCity.setWorld('new' | 'old') in the console switches and reloads. Old by default.
+const WORLD_KEY='pocketCity.world';
+const NEW_WORLD=(()=>{let w=null;try{w=new URLSearchParams(location.search).get('world');
+  if(w==='new'||w==='old')localStorage.setItem(WORLD_KEY,w);else w=localStorage.getItem(WORLD_KEY);}catch(e){}return w==='new';})();
+const OLD_WORLD=!NEW_WORLD;
 let R = OPT.dist;                  // stream radius in chunks (3 = 7x7 around you); the 'Draw distance' setting
 const SEED = 20261127, DAY_LEN = 1440;  // seconds per in-game day: 1 game minute = 1 real second, as in classic GTA
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
@@ -64,7 +71,7 @@ function setHOUSE_PAL(v){return HOUSE_PAL=v;}  // (other files can't assign an i
 function setR(v){return R=v;}  // (other files can't assign an import: they call this)
 function setROOF_PAL(v){return ROOF_PAL=v;}  // (other files can't assign an import: they call this)
 function setTALL_PAL(v){return TALL_PAL=v;}  // (other files can't assign an import: they call this)
-export {$,coarse,CH,HALF,ROADW,LOT,BLD,COAST_CZ,COAST_Z,FAR_CZ,FAR_Z,SETTINGS_KEY,PRESETS,OPT,R,SEED,DAY_LEN,clamp,
+export {WORLD_KEY,NEW_WORLD,OLD_WORLD,$,coarse,CH,HALF,ROADW,LOT,BLD,COAST_CZ,COAST_Z,FAR_CZ,FAR_Z,SETTINGS_KEY,PRESETS,OPT,R,SEED,DAY_LEN,clamp,
   lerp,smooth,wrapA,hash2,rng,R0,pick,shade,BCOLS,AWN,GREENS,GLASS_COLS,BRICK_COLS,HOUSE_COLS,ROOF_COLS,WARM_COLS,
   TERRA_COLS,NORTH_COLS,NORTH_HOUSE,SLATE_COLS,GARDEN_HOUSE,GARDEN_ROOF,GARDEN_COLS,MODERN_HOUSE,MODERN_ROOF,
   MODERN_COLS,PALS,HOUSE_PAL,ROOF_PAL,B_PAL,FAC_PAL,TALL_PAL,IND_COLS,CONT_COLS,CAR_COLS,SKINS,HAIRS,SHIRTS,PANTS,
