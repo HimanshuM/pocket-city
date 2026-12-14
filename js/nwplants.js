@@ -7,6 +7,7 @@ import {biomeAt,nwPlace} from './nwregion.js';
 import {camera,scene} from './renderer.js';
 import {GB,swayed} from './geometry.js';
 import {SEA_Y} from './coast.js';
+import {oBoxMake} from './collision.js';
 import {terVN} from './terrain.js';
 import {player} from './player.js';
 import {addNightLights} from './nightlights.js';
@@ -14,8 +15,9 @@ import {addContact} from './contact.js';
 import {WIND_GLSL,WIND_SWAY,WIND_U,addClouds,propDepthMat} from './clouds.js';
 import {addSurface} from './surface.js';
 import {fadeDark} from './interiors.js';
+import {fmEdgeKind,fmPieces,nwField} from './nwfarm.js';
 import {nwWaterAt} from './nwwater.js';
-import {nwH,nwSunset,nwTreeDens} from './nwland.js';
+import {nwFlagW,nwH,nwSunset,nwTreeDens} from './nwland.js';
 import {FO,foA,foB,foBush,foFern,foFernlet,foLeafy,foMid,foPalm,forestSound} from './v2forest.js';
 /* Step L4 of docs/new-world-build.md (2026-12-14), first part: trees and undergrowth on the new islands, by landscape.
    What grows where comes from the plan: each landscape (NW.BIOMES: woodland, pine forest, moorland, desert, cloud
@@ -38,7 +40,7 @@ import {FO,foA,foB,foBush,foFern,foFernlet,foLeafy,foMid,foPalm,forestSound} fro
    away toward its reach. Trunks are solid (nwPlantBoxes in gatherBoxes); under a canopy the light and haze close in and
    you hear the forest (the jungle's forestDim and forestSound, through FO.cover and FO.amt). */
 
-const NWP_FMOVE=16,NWP_TC=4.5,NWP_UC=3,NWP_FAR=1000,NWP_THIN=210,NWP_MOVE=4,NWP_KEEP=1500,NWP_UNEAR=70,NWP_BUDGET=1.5;
+const NWP_HREACH=300,NWP_FMOVE=16,NWP_TC=4.5,NWP_UC=3,NWP_FAR=1000,NWP_THIN=210,NWP_MOVE=4,NWP_KEEP=1500,NWP_UNEAR=70,NWP_BUDGET=1.5;
 const NWP={job:null,until:0,idle:false,FMARG:NWP_FMOVE+10,fjob:null,fUntil:0,st:null,C:new Map(),q:[],sx:1e9,sz:1e9,lvl:-1,x:1e9,z:1e9,fx:1e9,fz:1e9,va:9,fa:9,lastFill:0,dirty:true,ready:false,n:{near:0,under:0,far:0},cover:0,amt:0,on:false};
 
 // --- the models: each at its own origin, about its real size at scale 1, inside swayed (they move in the wind, their crowns
@@ -99,6 +101,17 @@ function uGorse(P,g){swayed(0,1.4,0.04,()=>{P.blob(0,0,0,1.8,1.3,1.7,g,{seg:7,ri
   for(const [x,y,z] of [[0.5,1,0.3],[-0.4,0.9,-0.4],[0.1,1.2,-0.1],[-0.6,0.6,0.4],[0.7,0.6,-0.5],[-0.1,1.1,0.5],[0.3,0.8,-0.6],[-0.7,0.9,-0.1]])P.blob(x,y,z,0.24,0.18,0.24,0xe0c030,{seg:5,rings:2,lump:0.3});});}
 function uDwarf(P,g){swayed(0,0.9,0.03,()=>{P.blob(0,0,0,1.4,0.8,1.3,g,{seg:6,rings:3,lump:0.28,dark:0.6});P.blob(0.3,0.3,0.1,0.8,0.6,0.8,0x5a7040,{seg:5,rings:3,lump:0.25});});}
 
+// field boundaries and vine rows (js/nwfarm.js): a piece FM_STEP (vines FM_VSTEP) m long along x, its middle at the origin,
+// laid along the ground (posts stay upright)
+function bHedge(P,g){swayed(0,2,0.03,()=>{P.blob(0,-0.3,0,7,2.3,1.8,g,{seg:10,rings:4,lump:0.14,dark:0.6,n:2.6});
+  P.blob(-1.3,0.5,0.1,2.8,1.6,1.5,0x3f6a2c,{seg:7,rings:3,lump:0.22});P.blob(1.4,0.4,-0.1,2.9,1.7,1.5,0x355a26,{seg:7,rings:3,lump:0.22});});}
+function bWall(P,g){P.box(0,-0.5,0,5.02,1.55,0.66,g);
+  for(let i=0;i<10;i++){const sh=[0x8e8a7e,0x7a776c,0x9a9688][i%3];P.box(-2.25+i*0.5,1.02,0,0.44,0.2+0.07*(i%3),0.5,sh);}
+  for(const [x,y,z] of [[-1.6,0.3,0.31],[0.4,0.6,-0.31],[1.7,0.15,0.31],[-0.6,0.75,-0.31],[2.2,0.55,0.31]])P.box(x,y,z,0.55,0.24,0.06,0x77746a);}
+function bFence(P,g){P.cyl(-2.5,-0.4,0,0.07,1.55,0x6a5a44,5,0.06);for(const y of [0.35,0.7,1.02])P.tube(-2.5,y,0,2.5,y,0,0.04,0.04,g,4,{top:false});}
+function bVine(P,g){P.cyl(-2,-0.3,0,0.04,1.9,0x6a5a44,4);P.tube(-2,1.45,0,2,1.45,0,0.012,0.012,0x555555,3,{top:false});
+  for(const x of [-1.3,0,1.3])P.tube(x,0,0,x+0.1,0.6,0,0.05,0.04,0x5a4a36,4,{top:false});
+  swayed(0,1.6,0.03,()=>{P.blob(0,0.5,0,4.1,1.05,0.7,g,{seg:8,rings:3,lump:0.3,dark:0.7});P.blob(0.6,0.9,0.05,1.8,0.55,0.55,0x6a8a3a,{seg:6,rings:3,lump:0.3});});}
 // the far shapes, height and width 1 (scaled per tree), white so each tree's own colour tints them
 function farRound(){const P=new GB();swayed(0,1,0.0001,()=>{P.tube(0,0,0,0,0.6,0,0.05,0,0x9a8c80,3,{top:false});P.blob(0,0.42,0,1,0.58,1,0xffffff,{seg:5,rings:3,lump:0.2});});return P.build();}
 function farCone(){const P=new GB();swayed(0,1,0.0001,()=>{P.cyl(0,0,0,0.04,0.12,0x9a8c80,3,0.04,{top:false});P.cyl(0,0.08,0,0.5,0.92,0xffffff,6,0.03,{bot:true});});return P.build();}
@@ -129,7 +142,9 @@ const NWP_KINDS={
   banana:{f:tBanana,g:0x5a8a34,far:[4.4,4.4],fs:0,fc:0x5c8a36,r:0.18,top:2,can:0.3,size:[0.8,1.2]},
   // undergrowth (u: never far, shrinks away near the camera's reach for it)
   bush:{f:foBush,g:0x3a6428,u:1},fernlet:{f:foFernlet,g:0x46712c,u:1},leafy:{f:foLeafy,g:0x3a6a2d,u:1},heather:{f:uHeather,g:0x5a5a3a,u:1},
-  bracken:{f:uBracken,g:0x7a8a3a,u:1},reeds:{f:uReeds,g:0x7a8a4a,u:1},agave:{f:uAgave,g:0x7a9a88,u:1},gorse:{f:uGorse,g:0x3e5a2a,u:1},dwarf:{f:uDwarf,g:0x4a6030,u:1}};
+  bracken:{f:uBracken,g:0x7a8a3a,u:1},reeds:{f:uReeds,g:0x7a8a4a,u:1},agave:{f:uAgave,g:0x7a9a88,u:1},gorse:{f:uGorse,g:0x3e5a2a,u:1},dwarf:{f:uDwarf,g:0x4a6030,u:1},
+  // boundaries (b: drawn out to nwpShow's br, solid: half width w, height h)
+  hedge:{f:bHedge,g:0x2f5426,b:1,w:0.8,h:1.9},wall:{f:bWall,g:0x86827a,b:1,w:0.34,h:1.15},fence:{f:bFence,g:0x7a6a50,b:1,w:0.12,h:1.15},vine:{f:bVine,g:0x4e7a30,b:1,w:0.32,h:1.5,vine:1}};
 const NWP_KEYS=Object.keys(NWP_KINDS),NWP_KA=Object.values(NWP_KINDS),NWP_KI=Object.fromEntries(NWP_KEYS.map((k,i)=>[k,i]));
 // the plan's tree names (NW.BIOMES, NW.LOOKS) as kinds with shares; by island where it differs
 const NWP_NAMES={oak:{oak:1},ash:{ash:1},hawthorn:{thorn:1},maple:{maple:1},plane:{ash:1},broadleaf:{oak:0.6,ash:0.4},
@@ -166,7 +181,8 @@ function* nwpCellGen(C){const {i,j,x0,z0}=C;
   for(let b=0;b<n;b++){if(b&&performance.now()>NWP.until)yield;for(let a=0;a<n;a++){const x=x0+(a+r())*NWP_TC,z=z0+(b+r())*NWP_TC,u=r(),q=r(),s=r(),an=r(),rk=r();
     const bm=biomeAt(x,z),B=NW.BIOMES[bm];if(!B||!B.dense)continue;
     // (glades in thick forest, clumps where it's thin)
-    if(u>nwTreeDens(x,z,bm))continue;
+    if(bm==='farmland'){if(nwField(x,z).edge>2.2||u>nwTreeDens(x,z,bm)*5)continue;}  // (farmland's trees stand in its hedgerows)
+    else if(u>nwTreeDens(x,z,bm))continue;
     const d=nwDist(x,z),M=nwpMix(bm,isle);if(!M.length)continue;let k=nwpPick(M,q);
     if(d<30&&NWP_KEYS[k]!=='palm')continue;
     const fl=nwFlags(x,z);if(fl&(F.rock|F.snow|F.lake))continue;
@@ -187,12 +203,23 @@ function* nwpUnderGen(C){const r=rng((Math.imul(C.i,2654435761)^Math.imul(C.j,40
     const k=nwpPick(M,q),reed=NWP_KEYS[k]==='reeds',wl=nwWaterAt(x,z),y=nwH(x,z,d);if(wl!==null&&!(reed&&y>wl-0.6))continue;
     U.push(x,Math.max(y,wl??-1e9)-0.05,z,0.7+0.6*s,an*6.2832,k,rk);}}
   C.U=new Float32Array(U);}
+// a cell's field boundaries and vine rows (C.H: [x, y, z, along x, along z, rise a metre, kind] NWP_HS numbers each): the
+// pieces nwfarm.js gives for its square, those that stand on farmland (not at the shore, in water, on rock or steep ground)
+const NWP_HS=7,_fp=[];
+function* nwpHedgeGen(C){const P=fmPieces(C.x0,C.z0,C.x0+CH,C.z0+CH,_fp).slice(),H=[],F=NW.FLAG;
+  for(let q=0;q<P.length;q+=6){if(q&&(q%120===0)&&performance.now()>NWP.until)yield;const x=P[q],z=P[q+1],ux=P[q+2],uz=P[q+3],len=P[q+4],vine=P[q+5];
+    if(nwFlagW(x,z,F.farm)<0.5||nwDist(x,z)<30||nwFlags(x,z)&(F.rock|F.snow|F.lake)||nwWaterAt(x,z)!==null)continue;
+    const h0=nwH(x-ux*len/2,z-uz*len/2),h1=nwH(x+ux*len/2,z+uz*len/2),rise=(h1-h0)/len;if(Math.abs(rise)>0.7)continue;
+    const Fd=nwField(x,z),kind=vine?'vine':fmEdgeKind(Fd.E,(h0+h1)/2,Fd.crop==='vines');
+    // (across the slope: sunk to the lower side's ground)
+    const sx=nwH(x-uz,z+ux)-nwH(x+uz,z-ux);H.push(x,(h0+h1)/2-0.05-Math.abs(sx)*0.4,z,ux,uz,rise,NWP_KI[kind]);}
+  C.H=new Float32Array(H);}
 // trunk boxes (built when first asked for)
 function nwpBoxes(C){if(C.boxes)return C.boxes;const T=C.T,B=[];for(let q=0;q<T.length;q+=NWP_S){const K=NWP_KA[T[q+5]],rr=K.r*T[q+3];
   B.push([T[q]-rr,T[q+2]-rr,T[q]+rr,T[q+2]+rr,T[q+1]+K.top*T[q+3],T[q+1]-1,T[q+6]]);}return C.boxes=B;}
 
 // how many show on each Plants setting (by rank), how far the near models reach, the undergrowth's reach
-const nwpShow=lv=>lv>1?{t:1,u:1,near:85,ur:44}:lv>0?{t:0.72,u:0.5,near:68,ur:30}:{t:0.35,u:0,near:52,ur:0};
+const nwpShow=lv=>lv>1?{t:1,u:1,near:85,ur:44,br:280,vr:110}:lv>0?{t:0.72,u:0.5,near:68,ur:30,br:180,vr:80}:{t:0.35,u:0,near:52,ur:0,br:130,vr:55};
 const nwpHash=(x,z)=>{const h=Math.sin(x*12.9898+z*78.233)*43758.5453;return h-Math.floor(h);};
 
 // --- the material: propMat's look for instanced meshes (night lights, cloud shadows, leaves, wind), and each instance's
@@ -215,13 +242,13 @@ addSurface(nwpMat,'prop');
     sh.fragmentShader='varying vec2 vFb;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
   {float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));if(n<vFb.x||n>=vFb.y)discard;}`);};
   const key=nwpMat.customProgramCacheKey;nwpMat.customProgramCacheKey=()=>key.call(nwpMat)+'+nwplants';}
-const NWP_MAX=3000,NWP_UMAX=4000,NWP_FMAX=24000;
+const NWP_MAX=3000,NWP_UMAX=4000,NWP_FMAX=24000,NWP_BMAX=6000;
 function nwpMesh(geo,max,shadow){geo.setAttribute('fT',new THREE.InstancedBufferAttribute(new Float32Array(max*3),3));
   const m=new THREE.InstancedMesh(geo,nwpMat,max);m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3);
   m.count=0;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=!!shadow;if(shadow)m.customDepthMaterial=propDepthMat;m.visible=false;scene.add(m);return m;}
 function nwpMeshes(){if(NWP.ready)return;
-  for(const k of NWP_KEYS){const K=NWP_KINDS[k],P=new GB();K.f(P,K.g);K.tris=P.i.length/3;K.m=nwpMesh(P.build(),K.u?NWP_UMAX:NWP_MAX,!K.u);
-    if(!K.u)K.fcol=new THREE.Color(K.fc);}
+  for(const k of NWP_KEYS){const K=NWP_KINDS[k],P=new GB();K.f(P,K.g);K.tris=P.i.length/3;K.m=nwpMesh(P.build(),K.u?NWP_UMAX:K.b?NWP_BMAX:NWP_MAX,!K.u&&!K.b);
+    if(K.fc)K.fcol=new THREE.Color(K.fc);}
   NWP.far=NWP_FARS.map(f=>nwpMesh(f(),NWP_FMAX,false));NWP.ready=true;}
 
 // --- drawing: what the camera can see (a cone round the way it looks; everything within NWP_ALL, whose shadows fall in view)
@@ -234,7 +261,7 @@ const nwpPut=(m,i,x,y,z,sx,sy,a,r0,r1,sh,col,v)=>{const A=m.instanceMatrix.array
   const C=m.instanceColor.array;if(col){C[i*3]=col.r*v;C[i*3+1]=col.g*v;C[i*3+2]=col.b*v;}else{C[i*3]=C[i*3+1]=C[i*3+2]=v;}};
 // the cells within reach of (cx, cz) and in view, each with its nearest distance
 function nwpCells(cx,cz,reach,V){const out=[],R=Math.ceil(reach/CH)+1,ci=Math.floor(cx/CH),cj=Math.floor(cz/CH);
-  for(let j=cj-R;j<=cj+R;j++)for(let i=ci-R;i<=ci+R;i++){const C=NWP.C.get(nwpKey(i,j));if(!C||!C.T||(!C.T.length&&!(C.U&&C.U.length)))continue;
+  for(let j=cj-R;j<=cj+R;j++)for(let i=ci-R;i<=ci+R;i++){const C=NWP.C.get(nwpKey(i,j));if(!C||!C.T||(!C.T.length&&!(C.U&&C.U.length)&&!(C.H&&C.H.length)))continue;
     const mx=C.x0+CH/2,mz=C.z0+CH/2,dd=Math.hypot(mx-cx,mz-cz),dc=Math.max(0,dd-CH*0.71);if(dc>reach)continue;
     if(V&&dc>NWP_ALL&&((mx-cx)*V[0]+(mz-cz)*V[1])<V[2]*dd-CH*0.75)continue;out.push([C,dc]);}
   return out;}
@@ -247,8 +274,15 @@ function nwpFillNear(cx,cz){const S=nwpShow(NWP.lvl),V=nwpView(),cnt=new Array(N
       nwpPut(NWP_KA[k].m,cnt[k]++,x,T[q+1],z,T[q+3],T[q+3],T[q+4],0,Ti,0,null,T[q+8]);}
     if(S.ur>0&&C.U&&dc<S.ur+6){const U=C.U;for(let q=0;q<U.length;q+=7){if(U[q+6]>S.u)continue;const x=U[q],z=U[q+2],k=U[q+5],ri=S.ur*(0.6+0.4*nwpHash(z,x));
       if(Math.hypot(x-cx,z-cz)<ri+5&&cnt[k]<NWP_UMAX)nwpPut(NWP_KINDS[NWP_KEYS[k]].m,cnt[k]++,x,U[q+1],z,U[q+3],U[q+3],U[q+4],0,ri,1,null,0.9+0.2*nwpHash(x,z));}}}
+  // boundaries and vine rows: out to br (vines vr), shrinking away toward it, laid along the ground
+  for(const [C,dc] of nwpCells(cx,cz,S.br,V)){const H=C.H;if(!H||!H.length)continue;
+    for(let q=0;q<H.length;q+=NWP_HS){const k=H[q+6],K=NWP_KA[k],x=H[q],z=H[q+2],dx=x-cx,dz=z-cz,d=Math.hypot(dx,dz),R=(K.vine?S.vr:S.br)*(0.85+0.15*nwpHash(x,z));
+      if(d>R+4||cnt[k]>=NWP_BMAX||(V&&d>NWP_ALL+6&&(dx*V[0]+dz*V[1])<V[2]*d))continue;
+      const i=cnt[k]++,m=K.m,A=m.instanceMatrix.array,o=i*16,ux=H[q+3],uz=H[q+4];
+      A[o]=ux;A[o+1]=H[q+5];A[o+2]=uz;A[o+3]=0;A[o+4]=0;A[o+5]=1;A[o+6]=0;A[o+7]=0;A[o+8]=-uz;A[o+9]=0;A[o+10]=ux;A[o+11]=0;A[o+12]=x;A[o+13]=H[q+1];A[o+14]=z;A[o+15]=1;
+      const f=m.geometry.attributes.fT.array;f[i*3]=0;f[i*3+1]=R;f[i*3+2]=1;const cl=m.instanceColor.array,v=0.9+0.2*nwpHash(z,x);cl[i*3]=cl[i*3+1]=cl[i*3+2]=v;}}
   NWP_KEYS.forEach((key,k)=>{const m=NWP_KINDS[key].m;m.count=cnt[k];m.visible=cnt[k]>0;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.fT.needsUpdate=true;m.instanceColor.needsUpdate=true;});
-  NWP.x=cx;NWP.z=cz;NWP.n.near=cnt.reduce((A,B,k)=>A+(NWP_KINDS[NWP_KEYS[k]].u?0:B),0);NWP.n.under=cnt.reduce((A,B,k)=>A+(NWP_KINDS[NWP_KEYS[k]].u?B:0),0);}
+  NWP.x=cx;NWP.z=cz;NWP.n.near=cnt.reduce((A,B,k)=>A+(NWP_KA[k].u||NWP_KA[k].b?0:B),0);NWP.n.bounds=cnt.reduce((A,B,k)=>A+(NWP_KA[k].b?B:0),0);NWP.n.under=cnt.reduce((A,B,k)=>A+(NWP_KINDS[NWP_KEYS[k]].u?B:0),0);}
 // far: a plain shape for each tree from just inside its near reach (the camera may come NWP_FMOVE m closer, and a little more
 // while the work goes on, before the next refill) to where it gives way (NWP_THIN / sqrt(rank)), grown with distance; it
 // dissolves in where its model dissolves out and shrinks away at its far end. Every NWP_FMOVE m, worked out a little each
@@ -280,7 +314,8 @@ function nwpNext(c){if(NWP.idle&&Math.hypot(c.x-NWP.sx,c.z-NWP.sz)<24)return nul
   for(let ring=0;ring<=R;ring++)for(let j=cj-ring;j<=cj+ring;j++)for(let i=ci-ring;i<=ci+ring;i+=(j===cj-ring||j===cj+ring)?1:2*ring||1){
     const key=nwpKey(i,j),d=Math.hypot((i+0.5)*CH-c.x,(j+0.5)*CH-c.z);let C=NWP.C.get(key);
     if(!C){if(d>NWP_FAR+CH)continue;C={i,j,x0:i*CH,z0:j*CH,T:null,U:null,boxes:null};NWP.C.set(key,C);NWP.idle=false;return nwpCellGen(C);}
-    if(C.T&&!C.U&&!C.uj&&ring<=UR&&d<NWP_UNEAR+CH*0.71){C.uj=1;NWP.idle=false;return nwpUnderGen(C);}}
+    if(C.T&&!C.U&&!C.uj&&ring<=UR&&d<NWP_UNEAR+CH*0.71){C.uj=1;NWP.idle=false;return nwpUnderGen(C);}
+    if(C.T&&!C.H&&!C.hj&&d<NWP_HREACH+CH*0.71){C.hj=1;NWP.idle=false;return nwpHedgeGen(C);}}
   NWP.idle=true;NWP.sx=c.x;NWP.sz=c.z;return null;}
 // --- every frame (main loop, new world): work out cells round the camera (nearest first, within NWP_BUDGET ms, more behind
 // the fade), forget far ones, refill the instances when the camera has moved or turned, the canopy and the forest's sounds
@@ -309,11 +344,14 @@ function updateNwPlants(dt){if(!NEW_WORLD||!NWW.ready)return;const c=camera.posi
 const NWP_T={make:0,near:0,far:0};
 const _nn=[];
 function nwpNear(x,z,R){_nn.length=0;const i0=Math.floor((x-R)/CH),i1=Math.floor((x+R)/CH),j0=Math.floor((z-R)/CH),j1=Math.floor((z+R)/CH);
-  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const C=NWP.C.get(nwpKey(i,j));if(C&&C.T&&C.T.length)_nn.push(C);}return _nn;}
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const C=NWP.C.get(nwpKey(i,j));if(C&&C.T&&(C.T.length||C.H&&C.H.length))_nn.push(C);}return _nn;}
 // the trunks near (x, z) that are showing (gatherBoxes in js/collision.js)
 const _nb=[];
 function nwPlantBoxes(x,z){_nb.length=0;if(!NEW_WORLD||!NWP.ready)return _nb;const S=nwpShow(NWP.lvl<0?OPT.plants|0:NWP.lvl);
-  for(const C of nwpNear(x,z,10))for(const b of nwpBoxes(C)){if(b[6]>S.t)break;if(Math.abs(b[0]-x)<12&&Math.abs(b[1]-z)<12)_nb.push(b);}return _nb;}
+  for(const C of nwpNear(x,z,10)){for(const b of nwpBoxes(C)){if(b[6]>S.t)break;if(Math.abs(b[0]-x)<12&&Math.abs(b[1]-z)<12)_nb.push(b);}
+    const H=C.H;if(H)for(let q=0;q<H.length;q+=NWP_HS){if(Math.abs(H[q]-x)>12||Math.abs(H[q+2]-z)>12)continue;
+      if(!C.HB)C.HB=[];let b=C.HB[q/NWP_HS];if(!b){const K=NWP_KA[H[q+6]];b=C.HB[q/NWP_HS]=oBoxMake(H[q],H[q+2],Math.atan2(-H[q+4],H[q+3]),K.vine?2:2.5,K.w,H[q+1]+K.h,H[q+1]-1);}_nb.push(b);}}
+  return _nb;}
 // for the console: how many, what they cost
 function nwPlantStats(){const tris=NWP_KEYS.reduce((A,k)=>{const K=NWP_KINDS[k];return A+(K.m?K.m.count*K.tris:0);},0)+(NWP.far||[]).reduce((A,m)=>A+m.count*m.geometry.index.count/3,0);
   let trees=0;for(const C of NWP.C.values())trees+=C.T?C.T.length/NWP_S:0;
@@ -325,4 +363,4 @@ export {NWP_TC,NWP_UC,NWP_FAR,NWP_THIN,NWP_MOVE,NWP_KEEP,NWP_UNEAR,NWP_BUDGET,NW
   CONIFER,nwpKey,nwpCellMake,nwpUnderMake,nwpBoxes,nwpShow,nwpHash,NWP_U,nwpMat,NWP_MAX,NWP_UMAX,NWP_FMAX,nwpMesh,
   nwpMeshes,NWP_ALL,_nd,nwpView,nwpFill,nwpHide,updateNwPlants,_nn,nwpNear,_nb,nwPlantBoxes,nwPlantStats,NWP_FMOVE,
   nwpPut,nwpCells,nwpReach,nwpFillNear,nwpFillFar,NWP_T,NWP_KA,NWP_S,NWP_FMS,nwpFarJob,nwpFarStep,nwpCellGen,
-  nwpUnderGen,nwpNext};
+  nwpUnderGen,nwpNext,NWP_HREACH,bHedge,bWall,bFence,bVine,NWP_HS,_fp,nwpHedgeGen,NWP_BMAX};

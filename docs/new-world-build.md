@@ -481,6 +481,24 @@ region, the farmland's trees in its hedgerows.
   olive-brown (`NWL_MOOR` in `nwGroundCol`). Heather is now clumps of small purple and dark mounds (big ones looked
   like boulders), gorse's flowers small.
 
+**What L4 part 3 found (2026-12-14):**
+- **Fields from numbers alone** (js/nwfarm.js): the map's farmland is cut into 1.2 km estates on a world grid, each
+  turned by its own angle, across it rows of fields 70 to 160 m deep cut every 90 to 220 m; `nwField(x, z)` gives a
+  point's field (its crop, how far to its edge) in a few dozen operations. Crops by island (`FM_CROPS`: Greenholm mostly
+  pasture and cereals with some rapeseed and ploughed fields, Pocket Island maize and bigger arable fields, the warm
+  south dry pasture, wheat, stubble and red earth, the Silverhorn hay meadows), vines where the map says vineyard.
+- **On the ground:** each field its crop's colour (a touch lighter or darker each), a grass margin and a dark line
+  where its boundary stands (`nwGroundCol`), so from the air and in the far view farmland is a patchwork; the grass
+  grows by crop (`GR_CROP`: tall golden wheat with a few poppies, barley, rapeseed in flower, maize, hay, short
+  stubble, nothing on ploughed earth). Flower heads on tall crops rise with them but keep their width.
+- **Boundaries** (`fmPieces` -> `nwpHedgeGen`, drawn like undergrowth out to 280 m, laid along the ground, solid as
+  turned boxes): hedges in the lowlands, dry-stone walls on high ground (over 160 m on Greenholm) and in the warm
+  south and round vineyards, timber fences on the Silverhorn (walls over 260 m); a gap for a gate now and then; vine
+  rows 2.8 m apart in vineyards. The farmland's trees now stand in its hedgerows (oak and hawthorn). Driving across
+  farmland at 40 m/s plants cost 0.2 ms a frame on average; 3 more draw calls at most.
+- **Not yet:** lanes and farm buildings (step R and P), animals in the fields (S), hedges beyond 280 m are only the
+  ground's dark lines (lost in the far view's coarse cells), a field's crop is the same all year.
+
 **L5. Maps and getting about for testing.** The big map and minimap draw the new world from the arrays and the
 plan (coast, relief shading, names, later roads); `pocketCity.place('Ashby')` jumps to any place on the plan; a
 debug fly-over.
@@ -739,4 +757,4 @@ Add as you go:
 | L1 ground you can walk on | done | 2026-12-14 | | js/nwland.js: new islands' tiles from the land arrays (5 m ground, shore and sea floor from the coast line, rock by slope, map colours), walking, driving, swimming, boats aground, minimap; 512 triangles a tile, about 2 ms |
 | L2 the far view | done | 2026-12-14 | | js/nwfar.js: the whole world's land in four levels of patches round you, coast by distance, the far sea, haze by distance (26 km clear) tied to the fog; Amber's volcano from Lone Peak, the Silverhorn from the strait; +5 draw calls |
 | L3 lakes and rivers | done | 2026-12-14 | | js/nwwater.js: lake levels from their beds and inflows, rivers downhill from source to mouth (checked, none uphill) in channels, valleys and gorges with pools and falls; water mesh with the sea's look; lakes mirror the far land; swimming |
-| L4 plants and ground by biome | parts 1 and 2 of 3 done | 2026-12-14 | | js/nwplants.js: trees and undergrowth by landscape and island (19 tree kinds, 9 undergrowth), near models and far shapes out to 1 km from one layout, darker forest floor; js/grass.js: grass by landscape on the new islands; next: farmland's fields and hedges (3) |
+| L4 plants and ground by biome | done | 2026-12-14 | | js/nwplants.js: trees and undergrowth by landscape and island, near models and far shapes out to 1 km; js/grass.js: grass by landscape and by crop; js/nwfarm.js: farmland as fields (crops by island) with hedges, dry-stone walls or fences, vine rows, hedgerow trees |

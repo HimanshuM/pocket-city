@@ -14,7 +14,8 @@ import {terColor,terMat,terVN} from './terrain.js';
 import {MPR,MPR_W,MR_W,MTN_STREAMS,mprDist,mrKey,mtnStreamDist} from './mountains.js';
 import {addNightLights} from './nightlights.js';
 import {WIND_GLSL,WIND_U,addClouds} from './clouds.js';
-import {NWL_RK,castleHole,caveCell,hotelHole,nwGroundCol,nwWaterAt,tunHole,v2Dist,v2Grid,v2IsleAt,v2Open,v2Rock} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {NWL_RK,castleHole,caveCell,hotelHole,nwField,nwGroundCol,nwWaterAt,tunHole,v2Dist,v2Grid,v2IsleAt,v2Open,
+  v2Rock} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Open ground was a flat sheet of green. Near the camera it now grows: tufts of grass (a few blades each, leaning
    every way, darker at the foot) and here and there drifts of wild flowers, swaying in the wind (js/clouds.js).
    The sixth step toward a more realistic look (2026-12-11); setting: Plants (OPT.plants: 0 off, 1 some, 2 lush).
@@ -141,8 +142,15 @@ const GR_NW={meadow:{tint:[0.48,0.68,0.34],size:1,dry:0.1,pal:[1,2,3,4,5],fl:0.4
   tropic:{tint:[0.36,0.6,0.28],size:1.1,dry:0,pal:[3,5,2],fl:0.15},vineyard:{tint:[0.6,0.62,0.38],size:1,dry:0.35,pal:[2,5],fl:0.25},
   volcanic:{tint:[0.32,0.38,0.26],size:0.5,dry:0.2,pal:[],fl:0},town:{tint:[0.46,0.66,0.34],size:0.7,dry:0.05,pal:[1,2],fl:0.15},
   city:{tint:[0.46,0.66,0.34],size:0.7,dry:0.05,pal:[1],fl:0.1}};
+// in farmland, by the field's crop (js/nwfarm.js), with a grass margin round each field; nothing on ploughed earth
+const GR_CROP={pasture:null,wheat:{k:2.4,tint:[0.84,0.7,0.36],size:2.7,dry:0.3,pal:[5],fl:0.12},barley:{k:2.4,tint:[0.8,0.76,0.5],size:2.4,dry:0.3,pal:[],fl:0},
+  hay:{k:1.8,tint:[0.62,0.68,0.36],size:1.7,dry:0.2,pal:[1,2],fl:0.3},rape:{k:2.2,tint:[0.42,0.6,0.26],size:2.6,dry:0,pal:[2],fl:1},
+  maize:{k:1.6,tint:[0.34,0.56,0.22],size:4,dry:0.1,pal:[],fl:0},beans:{k:2,tint:[0.4,0.6,0.27],size:1.8,dry:0,pal:[1],fl:0.2},
+  dry:{k:1,tint:[0.72,0.66,0.42],size:1.2,dry:0.6,pal:[2],fl:0.1},stubble:{k:2,tint:[0.78,0.68,0.42],size:0.7,dry:0.6,pal:[],fl:0},
+  vines:{k:0.6,tint:[0.6,0.6,0.38],size:0.9,dry:0.4,pal:[2,5],fl:0.2},plough:'none',redplough:'none'};
 function grCellNw(ch,i,j,L,r,g){const hs=g.hs,S=5,ox=(ch.cx+0.5)*CH,oz=(ch.cz+0.5)*CH,x0=ox-HALF+i*S,z0=oz-HALF+j*S,xm=x0+S/2,zm=z0+S/2;
-  const bm=biomeAt(xm,zm),B=NW.BIOMES[bm],K=GR_NW[bm];if(!B||!B.grass||!K)return;
+  const bm=biomeAt(xm,zm),B=NW.BIOMES[bm];let K=GR_NW[bm];if(!B||!B.grass||!K)return;
+  if(bm==='farmland'||bm==='vineyard'){const Fd=nwField(xm,zm);if(Fd.edge>3.5){const c=GR_CROP[Fd.crop];if(c==='none')return;if(c)K=c;}}
   const d=nwDist(xm,zm),F=NW.FLAG;if(d<(bm==='beach'||bm==='dunes'?14:30))return;if(nwFlags(xm,zm)&(F.rock|F.snow|F.lake))return;
   const h=(a,b)=>hs[(j+b)*17+i+a],hm=(h(0,0)+h(1,0)+h(0,1)+h(1,1))/4,gx=((h(1,0)+h(1,1))-(h(0,0)+h(0,1)))/(2*S),gz=((h(0,1)+h(1,1))-(h(0,0)+h(1,0)))/(2*S),l=Math.hypot(gx,1,gz);
   if(1/l<0.82||hm<SEA_Y+0.4)return;const wl=nwWaterAt(xm,zm);
@@ -168,18 +176,19 @@ function grBuild(ch,until){let g=ch.gr;const f=GR_KINDS[ch.type];
 const _grNear=[];
 function grFill(cx,cz){const R=GR.R,k=GR.k,M=GR.m,F=GR.f,ma=M.instanceMatrix.array,mc=M.instanceColor.array,mg=M.geometry.attributes.gA.array,
     fa=F.instanceMatrix.array,fc=F.instanceColor.array,fg=F.geometry.attributes.gA.array,reach=R+GR_MOVE+1;let n=0,nf=0;
-  const mat=(A,q,x,y,z,nx,nz,s)=>{const ny=Math.sqrt(Math.max(0.1,1-nx*nx-nz*nz)),t=(x*12.9898+z*78.233)%6.2832,c=Math.cos(t),sn=Math.sin(t);
+  const mat=(A,q,x,y,z,nx,nz,s,sw=s)=>{const ny=Math.sqrt(Math.max(0.1,1-nx*nx-nz*nz)),t=(x*12.9898+z*78.233)%6.2832,c=Math.cos(t),sn=Math.sin(t);
     // (its up is the slope's; turned its own way round that)
     let ax=c,ay=-(c*nx+sn*nz)/ny,az=sn;const al=Math.hypot(ax,ay,az);ax/=al;ay/=al;az/=al;
-    A[q]=ax*s;A[q+1]=ay*s;A[q+2]=az*s;A[q+3]=0;A[q+4]=nx*s;A[q+5]=ny*s;A[q+6]=nz*s;A[q+7]=0;
-    A[q+8]=(ay*nz-az*ny)*s;A[q+9]=(az*nx-ax*nz)*s;A[q+10]=(ax*ny-ay*nx)*s;A[q+11]=0;A[q+12]=x-cx;A[q+13]=y;A[q+14]=z-cz;A[q+15]=1;};
+    A[q]=ax*sw;A[q+1]=ay*sw;A[q+2]=az*sw;A[q+3]=0;A[q+4]=nx*s;A[q+5]=ny*s;A[q+6]=nz*s;A[q+7]=0;
+    A[q+8]=(ay*nz-az*ny)*sw;A[q+9]=(az*nx-ax*nz)*sw;A[q+10]=(ax*ny-ay*nx)*sw;A[q+11]=0;A[q+12]=x-cx;A[q+13]=y;A[q+14]=z-cz;A[q+15]=1;};
   for(const ch of _grNear){const g=ch.gr;if(!g||!g.a)continue;const a=g.a,x0=ch.cx*CH,z0=ch.cz*CH;
     const i0=clamp(Math.floor((cx-reach-x0)/5),0,15),i1=clamp(Math.floor((cx+reach-x0)/5),0,15),j0=clamp(Math.floor((cz-reach-z0)/5),0,15),j1=clamp(Math.floor((cz+reach-z0)/5),0,15);
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)for(let t=g.off[j*16+i],e=g.off[j*16+i+1];t<e;t++){const q=t*GR_S,x=a[q],z=a[q+2],rk=a[q+4];
       if(rk>k)continue;  // (fewer of them on the lower setting)
       const rt=R*(1-0.66*rk/k),dx=x-cx,dz=z-cz;if(dx*dx+dz*dz>(rt+GR_MOVE+0.5)*(rt+GR_MOVE+0.5))continue;
       if(n<GR_MAX){mat(ma,n*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3]);mc[n*3]=a[q+7];mc[n*3+1]=a[q+8];mc[n*3+2]=a[q+9];mg[n]=rt;n++;}
-      if(a[q+10]&&nf<GR_FMAX){const C=GR_FLOWERS[a[q+10]-1];mat(fa,nf*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3]);fc[nf*3]=C[0];fc[nf*3+1]=C[1];fc[nf*3+2]=C[2];fg[nf]=rt;nf++;}}}
+      if(a[q+10]&&nf<GR_FMAX){const C=GR_FLOWERS[a[q+10]-1];mat(fa,nf*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3],Math.min(a[q+3],1.3));  // (a tall crop's flowers rise with it, but stay their own width)
+       fc[nf*3]=C[0];fc[nf*3+1]=C[1];fc[nf*3+2]=C[2];fg[nf]=rt;nf++;}}}
   for(const [m,c] of [[M,n],[F,nf]]){m.count=c;m.visible=c>0;m.position.set(cx,0,cz);m.updateMatrixWorld();
     m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=m.geometry.attributes.gA.needsUpdate=true;}
   GR.x=cx;GR.z=cz;GR.n=n;GR.nf=nf;GR.dirty=false;}
@@ -196,4 +205,5 @@ function updateGrass(){const lv=OPT.plants|0;
   for(const ch of _grNear)if(!(ch.gr&&ch.gr.a)){if(grBuild(ch,until))GR.dirty=true;if(performance.now()>until)break;}
   if(GR.dirty||Math.hypot(c.x-GR.x,c.z-GR.z)>GR_MOVE)grFill(c.x,c.z);}
 export {GR_N,GR_S,GR_MOVE,GR_MS,GR_MAX,GR_FMAX,GR,GR_FLOWERS,GR_U,grassMat,grGeo,grMesh,grPut,grSolid,grCellV2,
-  grCellHill,GR_KINDS,grBuild,grFill,updateGrass,_grNear,GR_M,GR_GREENS,GR_GCOL,grFlatScan,grCellFlat,GR_NW,grCellNw};
+  grCellHill,GR_KINDS,grBuild,grFill,updateGrass,_grNear,GR_M,GR_GREENS,GR_GCOL,grFlatScan,grCellFlat,GR_NW,grCellNw,
+  GR_CROP};
