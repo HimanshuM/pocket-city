@@ -89,6 +89,7 @@ export * from './settings.js';
 export * from './v2mount.js';
 export * from './v2.js';
 export * from './nwland.js';
+export * from './nwfar.js';
 export * from './v2forest.js';
 export * from './v2space.js';
 export * from './v2roads.js';

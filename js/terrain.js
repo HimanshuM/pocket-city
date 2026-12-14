@@ -139,9 +139,9 @@ const TER_FAR=8,_terFarCache=new Map();
 // js/clouds.js), added the way every lit material adds them (lcLight in js/renderer.js), so at the edge of the
 // loaded tiles the two meet in the same light, and at sunset the far hills glow too. win (an attribute, 0 for most):
 // a far building's wall, whose windows light up at night (js/v2far.js); its number gives each its own pattern.
-const TER_FAR_GLSL=`uniform vec3 fogCol,camP,sunD,sunC,skyC,gndC;uniform float haze,light,cut,night,fN,fF;varying vec3 vW,vN,vC;varying float vD,vWin;`;
+const TER_FAR_GLSL=`uniform vec3 fogCol,camP,sunD,sunC,skyC,gndC;uniform float haze,light,cut,night,fN,fF,nwL;varying vec3 vW,vN,vC;varying float vD,vWin;`;
 const terFarMat=new THREE.ShaderMaterial({
-  uniforms:{fogCol:{value:new THREE.Color()},camP:{value:new THREE.Vector3()},haze:{value:0.45},light:{value:1},cut:{value:0},night:{value:0},fN:{value:70},fF:{value:228},
+  uniforms:{fogCol:{value:new THREE.Color()},camP:{value:new THREE.Vector3()},haze:{value:0.45},light:{value:1},cut:{value:0},night:{value:0},fN:{value:70},fF:{value:228},nwL:{value:0},
     sunD:{value:new THREE.Vector3(0,1,0)},sunC:{value:new THREE.Color(1,1,1)},skyC:{value:new THREE.Color(0.6,0.6,0.6)},gndC:{value:new THREE.Color(0.3,0.3,0.3)}},
   vertexShader:TER_FAR_GLSL+`attribute vec3 col;attribute float win;
 void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vN=normal;vC=col;vWin=win;vD=-(viewMatrix*w).z;vec3 r=w.xyz-cameraPosition;float d=length(r);
@@ -154,7 +154,10 @@ void main(){float d=distance(vW.xz,camP.xz);if(d<cut)discard;vec3 n=normalize(vN
   vec3 lit=sqrt(max(id*id+dd*(2.0*id+vC*sunC),vec3(0.0)));
   // (the haze: no more than the scene's own fog at that distance, so where the loaded tiles end the two meet; further
   // off it stops at the far view's own haze, so distant land stays in sight beyond where the fog would hide it)
-  float hz=min(clamp(haze*0.8+0.5*(1.0-exp(-vD/4000.0)),0.0,0.95),clamp((vD-fN)/max(fF-fN,1.0),0.0,1.0));vec3 c=mix(lit,fogCol,hz);
+  float hz=min(clamp(haze*0.8+0.5*(1.0-exp(-vD/4000.0)),0.0,0.95),clamp((vD-fN)/max(fF-fN,1.0),0.0,1.0));
+  // (in the new world the haze thickens with distance alone, 1 - e^(-d/nwL), over tens of kilometres in clear weather, so
+  // far islands and mountains show: js/nwfar.js sets nwL from the scene's fog, so the two meet at the loaded tiles' edge)
+  if(nwL>0.0)hz=min(1.0-exp(-vD/nwL),0.97);vec3 c=mix(lit,fogCol,hz);
   if(vWin>0.0&&night>0.0&&abs(n.y)<0.5){float a=dot(vW.xz,vec2(-n.z,n.x));vec2 q=vec2(a/3.2,vW.y/3.5),f=fract(q);
     float h=fract(sin(dot(floor(q)+vec2(vWin*17.0,vWin*29.0),vec2(12.9898,78.233)))*43758.5453);
     float on=step(h,0.42)*step(0.22,f.x)*step(f.x,0.78)*step(0.28,f.y)*step(f.y,0.78);c+=vec3(1.0,0.74,0.42)*on*night*(1.0-0.7*hz);}

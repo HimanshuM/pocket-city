@@ -9,7 +9,7 @@ import {chunks,raisedAt,surfH} from './world.js';
 import {SEA_Y} from './coast.js';
 import {terMat,terVN} from './terrain.js';
 import {AO} from './contact.js';
-import {V2_N,v2Grid,v2Tile} from './v2.js';
+import {V2_CLUSTER,V2_N,v2Grid} from './v2.js';
 // The new world's islands as ground you can walk on (docs/new-world-build.md, step L1). Every 80 m tile near one of
 // the new islands (nwTile: its middle within NWL_SHELF m of their coast, not the Sunset Islands' own tiles) is built
 // here instead of as an empty sea block: makeChunk -> nwChunk, groundY -> nwGround, slopeY -> nwSlope, camFloor ->
@@ -31,10 +31,13 @@ const NWL_SHELF=300;  // how far out to sea (m) a tile still gets the sea floor 
 // is tile (cx, cz) one of the new islands'? (worked out once a tile, kept; never before the land arrays are there)
 const _nwT=new Map();
 function nwTile(cx,cz){if(!NEW_WORLD||!NWW.ready)return false;cx=wrapCX(cx);cz=wrapCZ(cz);const q=cx+','+cz;let t=_nwT.get(q);
-  if(t===undefined){t=!v2Tile(cx,cz)&&nwDist((cx+0.5)*CH,(cz+0.5)*CH)>-(NWL_SHELF+HALF*1.42);_nwT.set(q,t);}return t;}
+  if(t===undefined){t=!nwSunset(cx,cz)&&nwDist((cx+0.5)*CH,(cz+0.5)*CH)>-(NWL_SHELF+HALF*1.42);_nwT.set(q,t);}return t;}
+// the Sunset Islands' tiles and NWL_SUN tiles round them: the map has its own (flatter, older) copy of the islands, which
+// is left out here; the islands as built are js/v2.js's
+const NWL_SUN=8,nwSunset=(cx,cz)=>{const b=V2_CLUSTER;return cx>=b[0]-NWL_SUN&&cx<=b[2]+NWL_SUN&&cz>=b[1]-NWL_SUN&&cz<=b[3]+NWL_SUN;};
 
 // the ground's height at (x, z): land, shore, sea floor
-function nwH(x,z){const d=nwDist(x,z);let hb=Math.max(nwHeight(x,z),0);
+function nwH(x,z,d=nwDist(x,z)){let hb=Math.max(nwHeight(x,z),0);
   if(d<0)return Math.max(SEA_Y+d*(0.05+0.6*clamp(hb/200,0,1)),-45);  // (the sea floor: steeper where the land's high)
   const shore=SEA_Y+(0.6-SEA_Y)*Math.min(d/40,1)**0.8,s=smooth(9,64,d);if(s<=0)return shore;
   // (near the shore the land may rise only so steeply: gently behind a beach, a little more elsewhere, a cliff only where
@@ -100,5 +103,5 @@ const nwHere=(x,z)=>nwTile(Math.floor(x/CH),Math.floor(z/CH));
 // a few places to look at the land (console: nwLook('summit') etc., on foot; also pocketCity.nwSpot(name))
 const NWL_SPOTS={field:[50.2,12.3],fjord:[12.659,13.073],summit:[10.9,10.9],crater:[13.6,33.9],sound:[46.03,39.2],beach:[39.74,41.76]};
 function nwSpot(name){const s=NWL_SPOTS[name];if(!s)return Object.keys(NWL_SPOTS).join(', ');return NW.toWorld(s[0],s[1]);}
-export {NWL_SHELF,_nwT,nwTile,nwH,NWL_SAND,NWL_WET,NWL_SHINGLE,NWL_ROCK,NWL_LAKE,NWL_GRASS,NWL_DRY,NWL_RK,nwFlagW,nwGroundCol,nwChunk,NWL_STAT,nwStats,nwLand,nwSlope,nwGround,isleDist,nwHere,
+export {NWL_SUN,nwSunset,NWL_SHELF,_nwT,nwTile,nwH,NWL_SAND,NWL_WET,NWL_SHINGLE,NWL_ROCK,NWL_LAKE,NWL_GRASS,NWL_DRY,NWL_RK,nwFlagW,nwGroundCol,nwChunk,NWL_STAT,nwStats,nwLand,nwSlope,nwGround,isleDist,nwHere,
   NWL_SPOTS,nwSpot};
