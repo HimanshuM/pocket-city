@@ -262,6 +262,25 @@ form, undergrowth, ferns, vines, a darker light under the canopy, its own sounds
 the trail (`v2Open`).
 *Done when:* standing in the forest you cannot see out of it; draw calls and frame time within budget on Medium.
 
+**T3 is done (2026-12-14): the jungle round Lone Peak** (`js/v2forest.js`; `pocketCity.forest()`, `forestCheck()`).
+The owner chose a tropical jungle, from the foot up the gentle flanks to the bare rock, following the Plants
+setting. About 8,600 trees of six kinds (giants with buttress roots and lianas, forked trees, smaller trees, palms,
+tree ferns) and 23,000 undergrowth plants of three kinds, laid out once from a fixed seed over several frames
+(about 0.7 s of work in all), drawn as instances (a near form and a cheap far crown per kind, dissolving into each
+other by a screen pattern so nothing pops); darker, greener light and closer fog under the canopy; cicadas,
+crickets, birds, owls and frogs; trunks solid; the far ground tinted with canopy; both maps. The owner walked in
+it and liked it (the birds especially) and asked to commit and move on.
+
+**What T3 left open:**
+- **Not measured after the cuts.** The first version drew about 580,000 triangles near the forest; view culling,
+  a simpler far crown, thinning beyond `FO_THIN` and shorter near reach followed, but the headless test that
+  should have counted draw calls and triangles again hung (its browser ran on for an hour). Measure on Medium
+  and High at the start of T4, with a time limit on every test run.
+- **Instanced trees and the shared shaders:** the wind's sway (`WIND_SWAY`) and the leaves' pattern (`vSdP`)
+  now allow for `instanceMatrix`, so any instanced plant can use them.
+- **The trail's corridor:** `FOREST_KEEP` is a list of functions saying where trees must not stand; T4 adds the
+  path to it (and the layout must be rebuilt after it changes).
+
 **T4. The trail.** A trailhead by a road (a few parking bays, a sign to read), a path up through the forest in
 switchbacks with steps on the steep parts, rope rails at drops, a footbridge over a gully, benches at viewpoints,
 a summit with a marker and the view; hikers on it by day (js/v2tourists.js); on the maps.
@@ -545,4 +564,5 @@ Add as you go:
 | The map, draft 2 | done | 2026-12-13 | e0be39a | Being refined with the owner |
 | T1 cars on slopes | done | 2026-12-13 | | Tilt and follow island ground; camera above it |
 | T2 the mountain as ground | done | 2026-12-14 | | Lone Peak (js/v2mount.js): shape, rock by slope, fine tiles, rules on foot, cars stopped by cliffs, far view, maps; 24-bit depth |
-| T3 | | | | |
+| T3 the forest | done | 2026-12-14 | | Jungle round Lone Peak (js/v2forest.js): 9 kinds as instances with a far form, canopy light, sounds, trunks solid, maps; triangles to re-measure |
+| T4 the trail | | | | |

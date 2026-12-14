@@ -47,10 +47,16 @@ for(const m of [groundMat,propMat,facadeMat,crowdMat,carMat,terMat])addClouds(m)
 const WIND_U={wT:{value:0},wK:{value:1},wD:{value:new THREE.Vector2(CLD.wx,CLD.wz)}};
 const WIND_GLSL='uniform float wT,wK;uniform vec2 wD;\n';
 const WIND_SWAY=`#include <begin_vertex>
-  if(uv.x<-9.5){float a=-10.0-uv.x;vec3 wp=(modelMatrix*vec4(transformed,1.0)).xyz;float ph=dot(wp.xz,wD)*0.06;
+  if(uv.x<-9.5){float a=-10.0-uv.x;
+    #ifdef USE_INSTANCING
+    vec3 wp=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz,wl=(vec4(wD.x,0.0,wD.y,0.0)*instanceMatrix).xyz/length(instanceMatrix[0].xyz);
+    #else
+    vec3 wp=(modelMatrix*vec4(transformed,1.0)).xyz,wl=vec3(wD.x,0.0,wD.y);
+    #endif
+    float ph=dot(wp.xz,wD)*0.06;
     float g=0.55+0.45*sin(wT*0.55-ph*1.2)*sin(wT*0.21-ph*0.5+1.7);
     float s=wK*g*(0.65+0.35*sin(wT*1.7-ph*2.0+wp.x*0.13+wp.z*0.11));
-    transformed.xz+=wD*a*s;transformed.y-=a*a*s*s*0.15;
+    transformed+=wl*a*s;transformed.y-=a*a*s*s*0.15;
     transformed+=normal*sin(wT*8.0+dot(wp,vec3(1.7,2.3,1.3)))*0.025*wK*min(a*10.0,1.0);}`;
 for(const m of [propMat,terMat]){const prev=m.onBeforeCompile;  // (props, and the hills' mesh: their trees)
  m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);Object.assign(sh.uniforms,WIND_U);

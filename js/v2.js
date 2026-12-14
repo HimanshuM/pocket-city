@@ -15,11 +15,11 @@ import {AO} from './contact.js';
 import {poolFloor,poolMeshes} from './pools.js';
 import {MOUNT,mountAt,mountBare,mountH,mountOnMap,mountOnMini} from './v2mount.js';
 import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,cartStopDraw,castleClear,castleHole,
-  castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,hotelClear,
-  hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,marinaOnMap,marinaOnMini,rdClear,
-  rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,thingsDraw,tunAt,tunDraw,tunHole,
-  tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,
-  wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
+  castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,forestFar,
+  forestOnMap,forestOnMini,hotelClear,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,
+  marinaOnMap,marinaOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
+  thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,twOnMini,twPave,v2Flatten,
+  wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -210,7 +210,8 @@ function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>0&&performance.now()-V2_FAR_BUDGET
   for(let j=0;j<=N+2;j++)for(let i=0;i<=N+2;i++)hs.push(v2H(cx*CH+(i-1)*S,cz*CH+(j-1)*S));const H=(i,j)=>hs[(j+1)*(N+3)+i+1];
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=cx*CH+i*S,z=cz*CH+j*S,h=H(i,j),gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz),d=v2Dist(x,z);
     if(h>SEA_Y-0.3)land=true;p.push(x,h-0.4,z);n.push(-gx/l,1/l,-gz/l);let col=v2Color(h,d,1/l,x,z);
-    const wood=clamp((terVN(x/400+3.1,z/400+9.4)-0.45)/0.3,0,1)*clamp((d-55)/30,0,1)*(1-_v2Rk[0]);col=col.map((v,k)=>v*(1-0.55*wood)+[0.16,0.3,0.14][k]*0.55*wood);c.push(...col);}
+    const wood=clamp((terVN(x/400+3.1,z/400+9.4)-0.45)/0.3,0,1)*clamp((d-55)/30,0,1)*(1-_v2Rk[0]);col=col.map((v,k)=>v*(1-0.55*wood)+[0.16,0.3,0.14][k]*0.55*wood);
+    const fo=_v2Rk[0]<0.3?clamp(forestFar(x,z)*1.5,0,1)*0.8:0;if(fo>0)col=col.map((v,k)=>v*(1-fo)+[0.12,0.24,0.11][k]*fo);c.push(...col);}  // (Lone Peak's forest: canopy green, js/v2forest.js)
   return land?{p,n,c}:null;}
 // how much rock there is at (lx, lz) of a tile, by the slope of its ground there and what the mountain says (0..1)
 function v2Steep(hs,lx,lz,ox,oz){const d=1.5,gx=(v2Grid(hs,lx+d,lz)-v2Grid(hs,lx-d,lz))/(2*d),gz=(v2Grid(hs,lx,lz+d)-v2Grid(hs,lx,lz-d))/(2*d);
@@ -237,12 +238,12 @@ function v2Ground(x,z,y,cx,cz){
   return g;}
 // the big map: the island's outline, filled as land
 function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;for(const I of V2_ISLES){g.beginPath();I.seg.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();}
-  mountOnMap(g,ox,oz);rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);lightOnMap(g,ox,oz);ckOnMap(g,ox,oz);azOnMap(g,ox,oz);wildOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
+  mountOnMap(g,ox,oz);forestOnMap(g,ox,oz);rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);lightOnMap(g,ox,oz);ckOnMap(g,ox,oz);azOnMap(g,ox,oz);wildOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
   for(const I of V2_ISLES)bmLabel(g,I.name,bmX(I.label[0]+ox),bmZ(I.label[1]+oz),I===V2_ISLAND?16:13,'800','rgba(20,23,31,.6)');}
 // the minimap: the island's land over its tiles' sea
 // (only what's within MINI_R of the minimap's middle: the whole town is thousands of shapes)
 const MINI_R=180;
-function v2OnMini(mg,F){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){const [a,b,c,d]=I.box,m=MINI_R/CH;if(F.x/CH<a-m||F.x/CH>c+1+m||F.z/CH<b-m||F.z/CH>d+1+m)continue;mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}mountOnMini(mg,F);rdOnMini(mg,F);tunOnMini(mg);twOnMini(mg,F);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);azOnMini(mg);wildOnMini(mg);cartOnMini(mg);safariOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
+function v2OnMini(mg,F){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){const [a,b,c,d]=I.box,m=MINI_R/CH;if(F.x/CH<a-m||F.x/CH>c+1+m||F.z/CH<b-m||F.z/CH>d+1+m)continue;mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}mountOnMini(mg,F);forestOnMini(mg,F);rdOnMini(mg,F);tunOnMini(mg);twOnMini(mg,F);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);azOnMini(mg);wildOnMini(mg);cartOnMini(mg);safariOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
 // where the game starts while World v2 is being built (js/main.js): on foot at the car hire lot by Sunset Cay's
 // jetty, your car in a free bay beside you (the lot's own hire cars take every other bay from its west end)
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};

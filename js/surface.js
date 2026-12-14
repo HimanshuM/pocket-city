@@ -271,7 +271,7 @@ function addSurface(mat,which,ground){
     // (this goes in straight after begin_vertex, so before the wind bends a tree: js/clouds.js)
     sh.vertexShader='varying vec3 vSdV;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSdV=mvPosition.xyz;');
     if(tr)sh.vertexShader='varying float vSd,vSdU;varying vec3 vSdP;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvSdU=uv.x;vSd=uv.x<-9.5?(uv.y<0.4?-1.0:-0.5):'+(which==='prop'?'uv.y':'0.9')+';vSdP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+      '#include <begin_vertex>\nvSdU=uv.x;vSd=uv.x<-9.5?(uv.y<0.4?-1.0:-0.5):'+(which==='prop'?'uv.y':'0.9')+';\n#ifdef USE_INSTANCING\nvSdP=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvSdP=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif\n');
     sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vSdV;\n'+(tr?'varying float vSd,vSdU;varying vec3 vSdP;\n'+(which==='prop'?RAIL_GLSL:''):'')+(which==='prop'?'#define SD_PROP\n':'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+'#define SD_LEAF 0.085\n'+SD_GLSL+'void main() {')
       .replace('#include <color_fragment>','#include <color_fragment>\n  '+(which==='prop'?'if(vSd>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vSd<'+(SD_RAIL[1]+0.005).toFixed(3)+'){if(railGap(vSdU,vSd))discard;}else ':'')+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.61)'+(which==='ter'?ROCK_MIX:'diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);')
         :'if(sdOn>0.5)diffuseColor.rgb=surfDetail(diffuseColor.rgb,0.9);'));

@@ -13,7 +13,7 @@ import {player} from './player.js';
 import {dayLit,dayT,night} from './daynight.js';
 import {thunder} from './audio.js';
 import {haloMat,nlU} from './nightlights.js';
-import {curInt,seaFx,seaUnder,toast,tunDim,tunIn,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {curInt,forestDim,seaFx,seaUnder,toast,tunDim,tunIn,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 // rain (0..1) is how hard it's raining now; it eases toward rainTarget over ~20 s. Showers come and go by themselves
 // (dry spells of 4-10 min, showers of 2-5 min), and R switches it by hand. wet (0..1) is how wet the ground is: it
 // soaks up quickly once it rains and dries slowly afterwards.
@@ -202,6 +202,7 @@ function updateWeather(dt){
   if(storm*rain>0.001)stormFx(dt,storm*rain);else{boltMesh.visible=false;LT.f=0;}
   nlU.nlSky.value.copy(scene.fog.color);
   tunDim(dt);  // (the camera deep in Sunset Cay's tunnel: less sun, js/v2tunnel.js)
+  forestDim(dt);  // (under the forest's canopy on Lone Peak: js/v2forest.js)
   seaFx();  // (the camera under the sea round Sunset Cay: its own fog and light, js/v2sea.js)
 }
 // the fog's look (k: how thick): see mist above
