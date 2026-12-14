@@ -4,6 +4,7 @@
 export * from './util.js';
 export * from './nwplan.js';
 export * from './nwworld.js';
+export * from './nwregion.js';
 export * from './worldplan.js';
 export * from './streets.js';
 export * from './renderer.js';

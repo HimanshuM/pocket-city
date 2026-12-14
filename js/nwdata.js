@@ -269,5 +269,66 @@ const FERRYP=[[[41.0,38.9],[40.2,40.6],[39.8,41.7]],[[57.0,38.6],[58.4,39.4],[59
 const FLY=[[0,2],[0,3],[0,4],[0,5],[4,2],[4,3],[2,3],[1,4],[1,3]];
 const HOP=[[5,8],[8,3],[8,2],[6,9],[0,10],[7,2]];
 
-globalThis.NW=({KW,KH,MX0,MY0,toWorld,toMap,blob,ell,C,SUN,ISLES,ATOLL,arcPts,RIDGES,FLOORS,VOLC,LAKES,RIVERS,PATCH,URBAN,DOWNTOWN,DOCKS,CITIES,TOWNS,VILLS,AIRPORTS,PEAKS,MARKS,ARCH,SEAS,MWAY,MAIN,TUNNELS,RAIL,BRANCH,SCENIC,VIEWS,DIVES,MYST,CABLE,FERRY,FERRYP,FLY,HOP});
+/* ---------- what each place is like (step G4): the game's settings by island and by landscape ---------- */
+// LOOKS: one per big island (by its id) and per group of small islands (by grp; 'halo' is the atoll), from the map
+// page's table "What each place is modelled on". Names the game already has: pal, a palette in js/util.js's PALS
+// (until each island has its own); walls, facade styles (js/textures.js's FACADES); cars, car types and how often
+// (js/cars.js, js/bikes.js). The rest names what's to come: roof, trees (kinds of tree to grow), snow (the snow line,
+// m; null: none), weather (leanings against the usual: rain, fog, storm, heat; 1 as usual), sea (the water's mood).
+const LOOKS={
+ sil:{name:'Silverhorn Island',like:'The Alps and Norway; Italy\'s cliff coast on its sunny south-west side',pal:'north',
+   walls:['timber','house','cottage','classic'],roof:'slate',trees:['pine','larch','birch'],snow:1100,
+   weather:{rain:1.1,fog:1.1,storm:1.3,heat:0.6},cars:{wagon:3,suv:3,hatch:2,van:1,pickup:1},sea:'cold'},
+ gre:{name:'Greenholm',like:'England and Ireland; the Scottish Highlands in the north',pal:'north',
+   walls:['brick','rubble','cottage','timber'],roof:'slate',trees:['oak','ash','hawthorn','pine'],snow:null,
+   weather:{rain:1.5,fog:1.6,storm:0.9,heat:0.7},cars:{hatch:4,city:3,sedan:2,wagon:2,van:2},sea:'grey'},
+ poc:{name:'Pocket Island',like:'The big harbour cities of North America and Australia; their suburbs and beach towns',pal:'modern',
+   walls:['glass','brick','ribbon','deco','house'],roof:'tile',trees:['maple','plane','broadleaf','palm'],snow:null,
+   weather:{rain:1,fog:1,storm:1,heat:1},cars:{sedan:4,pickup:2,suv:2,muscle:1,sports:1,hatch:2,wagon:1,van:1},sea:'blue'},
+ amb:{name:'Amber Island',like:'Spain, the Canary Islands and Morocco in the north; the American Southwest in the south',pal:'warm',
+   walls:['classic','house'],roof:'flat',trees:['palm','cactus','agave','pine'],snow:null,
+   weather:{rain:0.4,fog:0.5,storm:0.6,heat:1.6},cars:{pickup:4,roadster:2,sedan:2,motorbike:2,van:1},sea:'blue'},
+ sun:{name:'Sunset Islands',like:'The Caribbean',pal:'warm',walls:['classic','house'],roof:'thatch',trees:['palm','jungle'],snow:null,
+   weather:{rain:1.1,fog:0.4,storm:1,heat:1.4},cars:{hatch:3,sedan:2,city:2,van:1},sea:'turquoise'},
+ anc:{name:'Anchor Isles',like:'Malta and the Channel Islands',pal:'warm',walls:['ashlar','classic'],roof:'flat',trees:['scrub'],snow:null,
+   weather:{rain:0.7,fog:0.8,storm:1.2,heat:1.1},cars:{city:2,hatch:2},sea:'blue'},
+ ske:{name:'The Skerries',like:'The Faroes and Shetland',pal:'north',walls:['timber','rubble'],roof:'turf',trees:[],snow:null,
+   weather:{rain:1.4,fog:1.5,storm:1.8,heat:0.5},cars:{pickup:1},sea:'cold'},
+ saf:{name:'Saffron Isles',like:'The Greek islands',pal:'warm',walls:['house','classic'],roof:'flat',trees:['olive','vine'],snow:null,
+   weather:{rain:0.3,fog:0.3,storm:0.6,heat:1.6},cars:{scooter:3,city:2,van:1},sea:'turquoise'},
+ emb:{name:'Ember Isles',like:'Iceland and Hawaii\'s young volcanoes',pal:'north',walls:['rubble'],roof:'tin',trees:[],snow:null,
+   weather:{rain:1,fog:1.3,storm:1.2,heat:0.8},cars:{},sea:'dark'},
+ halo:{name:'Halo Atoll',like:'The Maldives and the Pacific atolls',pal:'warm',walls:['house'],roof:'thatch',trees:['palm'],snow:null,
+   weather:{rain:1.1,fog:0.3,storm:1,heat:1.5},cars:{},sea:'turquoise'},
+ apex:{name:'Apex Island',like:'The Isle of Man: an island that lives for racing',pal:'std',walls:['rubble','cottage','house'],roof:'slate',trees:['gorse'],snow:null,
+   weather:{rain:1.2,fog:1.2,storm:1.1,heat:0.8},cars:{sports:3,motorbike:3,hatch:2,roadster:1},sea:'grey'},
+ gold:{name:'Goldcrest Island',like:'A rich enclave off Pocket City',pal:'rich',walls:['classic'],roof:'tile',trees:['palm','broadleaf'],snow:null,
+   weather:{rain:1,fog:1,storm:1,heat:1.1},cars:{sedan:3,sports:2,suv:2},sea:'blue'},
+ fort:{name:'Sea fort',like:'The Solent\'s sea forts',pal:'north',walls:['ashlar'],roof:'flat',trees:[],snow:null,
+   weather:{rain:1,fog:1.2,storm:1.2,heat:0.9},cars:{},sea:'grey'},
+ half:{name:'Halfway Island',like:'A stepping stone in the strait: the Great Strait Bridge\'s middle',pal:'std',walls:['cottage','brick'],roof:'slate',trees:['oak','pine'],snow:null,
+   weather:{rain:1.2,fog:1.3,storm:1.1,heat:0.8},cars:{hatch:2,van:1},sea:'grey'}};
+// BIOMES: the kinds of landscape, worked out from the land arrays at each point (js/nwregion.js): what grows there
+// (trees: kinds, a share of LOOKS' trees if 'island'; dense: how thickly, 0..1; grass: tufts, 0..1)
+const BIOMES={
+ sea:{name:'Open sea'},lake:{name:'Lake'},
+ downtown:{name:'Downtown',dense:0.05,trees:['island'],grass:0},city:{name:'City streets',dense:0.1,trees:['island'],grass:0.1},
+ town:{name:'Town',dense:0.15,trees:['island'],grass:0.2},docks:{name:'Docks',dense:0,trees:[],grass:0},
+ beach:{name:'Beach',dense:0.05,trees:['palm'],grass:0.05},meadow:{name:'Grassland',dense:0.1,trees:['island'],grass:1},
+ farmland:{name:'Farmland',dense:0.05,trees:['hedgerow'],grass:0.6},woodland:{name:'Woodland',dense:0.75,trees:['island'],grass:0.4},
+ pine:{name:'Pine forest',dense:0.8,trees:['pine','larch'],grass:0.3},moor:{name:'Moorland',dense:0.02,trees:[],grass:0.8,plants:['heather','bracken']},
+ marsh:{name:'Marsh',dense:0.05,trees:['willow'],grass:0.9,plants:['reeds']},alpine:{name:'Alpine meadow',dense:0.08,trees:['pine'],grass:0.8,plants:['flowers']},
+ rock:{name:'Bare rock',dense:0,trees:[],grass:0},snow:{name:'Snowfield',dense:0,trees:[],grass:0},
+ desert:{name:'Desert',dense:0.01,trees:['cactus'],grass:0.05,plants:['agave']},scrub:{name:'Scrubland',dense:0.08,trees:['scrub'],grass:0.3},
+ dunes:{name:'Sand dunes',dense:0,trees:[],grass:0.02},salt:{name:'Salt flat',dense:0,trees:[],grass:0},canyon:{name:'Red canyon',dense:0.01,trees:['cactus'],grass:0.05},
+ volcanic:{name:'Lava field',dense:0,trees:[],grass:0.05,plants:['moss']},cloud:{name:'Cloud forest',dense:0.9,trees:['fern','broadleaf'],grass:0.5},
+ tropic:{name:'Tropical forest',dense:0.8,trees:['palm','jungle'],grass:0.4},vineyard:{name:'Vineyards',dense:0.02,trees:['olive'],grass:0.4,plants:['vines']},
+ tundra:{name:'Tundra',dense:0,trees:[],grass:0.6}};
+// each cover class (C's keys, what the map paints) as a landscape
+const COVER_BIOME={grass:'meadow',warm:'meadow',farm:'farmland',forest:'woodland',pine:'pine',moor:'moor',heath:'moor',marsh:'marsh',
+ alpine:'alpine',desert:'desert',red:'canyon',dune:'dunes',lava:'volcanic',salt:'salt',scrub:'scrub',cloud:'cloud',tropic:'tropic',dry:'scrub',
+ vine:'vineyard',tundra:'tundra',ash:'volcanic',sandy:'beach'};
+
+
+globalThis.NW=({LOOKS,BIOMES,COVER_BIOME,KW,KH,MX0,MY0,toWorld,toMap,blob,ell,C,SUN,ISLES,ATOLL,arcPts,RIDGES,FLOORS,VOLC,LAKES,RIVERS,PATCH,URBAN,DOWNTOWN,DOCKS,CITIES,TOWNS,VILLS,AIRPORTS,PEAKS,MARKS,ARCH,SEAS,MWAY,MAIN,TUNNELS,RAIL,BRANCH,SCENIC,VIEWS,DIVES,MYST,CABLE,FERRY,FERRYP,FLY,HOP});
 })();

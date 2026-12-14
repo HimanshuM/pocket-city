@@ -1,5 +1,6 @@
 /* ---------- HUD and minimap ---------- */
 import {$,CH,COAST_Z,HALF,LOT,NEW_WORLD,ROADW,coarse} from './util.js';
+import {nwBadge} from './nwregion.js';
 import {cityAt,islandAt} from './worldplan.js';
 import {SHOP_COLS,chunks} from './world.js';
 import {HOME} from './landmarks.js';
@@ -98,7 +99,7 @@ function drawMap(F){
 function updateHud(){
   const hrs=dayT*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
-  {const F=focus(),bx=Math.floor(F.x/CH),bz=Math.floor(F.z/CH),C=cityAt(bx,bz),I=islandAt(bx,bz)||v2Island(bx,bz),Ap=!C&&airportAt(bx,bz),nm=Ap?Ap.name:C?C.name:I&&I.name;if(nm&&$('brand').textContent!==nm)$('brand').textContent=nm;}  // the city you're in (or an airport out of town), or the island (at sea: the last one)
+  {const F=focus(),bx=Math.floor(F.x/CH),bz=Math.floor(F.z/CH),C=cityAt(bx,bz),I=islandAt(bx,bz)||v2Island(bx,bz),Ap=!C&&airportAt(bx,bz),nm=Ap?Ap.name:C?C.name:I?I.name:NEW_WORLD&&nwBadge(F.x,F.z);if(nm&&$('brand').textContent!==nm)$('brand').textContent=nm;}  // the city you're in (or an airport out of town), or the island (at sea: the last one; in the new world the settlement, island or sea, js/nwregion.js)
   $('mode').textContent=player.cart?cartMode():player.boat?boatMode():player.heli?heliMode():player.train?trainMode():player.plane?flightMode():player.ship?(S=>S.name+' · '+(S.dock?'at '+S.dock.name+' · sails '+clockStr(S.depart):'to '+S.to.name+' · arrives '+clockStr(S.arrive)))(player.ship.S):player.taxi?taxiMode():player.bus?(player.bus.c.bus.line.inter?'Coach ':'Bus ')+player.bus.c.bus.line.name+' · '+(player.bus.c.bus.at?'at '+player.bus.c.bus.at.name:'next: '+((player.bus.c.bus.next||{}).name||'')):player.wheel?'Big wheel':player.car?player.car.T.name+' · '+Math.round(Math.abs(player.car.v)*3.6)+' km/h'+(player.car.ind?(player.car.ind===-1?' ◀':player.car.ind===1?' ▶':' ◀▶'):'')+(player.car.dmg>0.02?' · damage '+Math.round(player.car.dmg*100)+'%':'')+engineText(player.car)+(player.car.whT>0.3?' · wheelie '+player.car.whT.toFixed(1)+' s':'')+(player.car.T===CAR_TYPES.bus?' · '+(player.car.pax||0)+' passengers':''):(player.swim?swimMode():keys.ShiftLeft||keys.ShiftRight?'Running':'On foot')+(player.ticket?' · ticket: '+player.ticket.to+' '+clockStr(player.ticket.sail):'')+flightTicket()+railTicketText()+busTicketText()+taxiWaitText();
   $('stream').textContent=`Streaming ${chunks.size} blocks · ${traffic.length} cars · ${peds.filter(p=>p.ok).length+TF.people.length} people`;  // (and the people in Sunset Cay's town: js/v2folk.js)
   let near=false,text=coarse?'Tap Car to drive':'Press E to drive';

@@ -396,6 +396,12 @@ script into files the build bundles; whichever keeps `dist/index.html` opening f
 - **Heights are 0 at sea and at least 2 m on land**, so `nwHeight` steps at the coast: L1 has to shape the shore (beach, sea bed) from `nwDist`, not from the height array.
 - **Boot:** "Shaping the new world" takes 3.9 to 5.8 s on a loaded 12-core machine (the relief 3.9 to 4.8, the coast 0.6 to 1.0; the map page's own relief alone took 2.7 to 4.2 s in the same session): over the 3 s this step allowed. Most is reading back seven 2048 x 1536 canvases and twelve full-size blurs, and the colour pass's noise. G5's cache removes all of it on later visits.
 
+**What G4 found, for the steps that follow:**
+- **The settings are data in the plan's file** (`NW.LOOKS`, `NW.BIOMES`, js/nwdata.js), so the map page could show them later. Palettes, wall styles and car types name what the game already has; roofs, trees and plants mostly name things still to be made (larch, birch, oak, cactus, agave, olive, gorse, heather, reeds...): the steps that grow plants and put up buildings by region make them.
+- **A point's island** is the one whose plan outline it's inside (the land's noise pushes the real coast up to about 1.3 km past the outline), else the nearest within 3 km (its waters). The badge says the island only on it or within 800 m of its shore; further out, the nearest of the map's sea names.
+- **Being "in" a settlement** needs land that's built up (the town mask, over 0.3) near its middle: the mask spills over harbours, so water never counts.
+- **Cheap enough for the HUD, not for every plant:** `nwPlace` is about 45 us; something asked thousands of times a tile should use `biomeAt` and the region (`nwRegion(x, z).look`) instead.
+
 ### Phase L: land
 
 **L1. Ground you can walk on.** New islands' tiles through the existing switch points (`v2Tile`, `v2Chunk`,
@@ -647,3 +653,4 @@ Add as you go:
 | G1 share the plan | done | 2026-12-14 | 7c4837e | js/nwdata.js (global `NW`, the map page loads it by script tag), js/nwplan.js (`nwWorld`, `nwMap`, `nwPlaces`, `nwCities()`); map page pixel-identical; check-imports allows bare side-effect imports |
 | G2 the new-world mode | done | 2026-12-14 | | `?world=new`; old places off, old boot steps and updates skipped; boot ~3 s against ~9.5 s; boats sail anywhere at sea and across the seams; 40 old blocks fingerprinted identical before and after |
 | G3 the world arrays | done | 2026-12-14 | | js/nwrelief.js (the map's relief, shared), js/nwworld.js (`NWW`, `nwDist`, `nwHeight`, `nwAt`...); map page pixel-identical; 64 MB; coast distance exact within 180 m; boot step 3.9–5.8 s on a loaded machine (G5) |
+| G4 regions | done | 2026-12-14 | | `NW.LOOKS`, `NW.BIOMES` (js/nwdata.js); js/nwregion.js: 2 km regions, `nwPlace`, `nwBadge` (HUD), `nwPath()`; a region 0.14 ms, `nwPlace` about 45 us |
