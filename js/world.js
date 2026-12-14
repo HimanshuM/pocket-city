@@ -13,10 +13,11 @@ import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCK
   castleInner,castleNode,castleTouch,chimney,coastBlock,coastY,countryBlock,depotBlock,disposeCar,drawBusStops,
   drawHighways,drawPylons,estateBlock,fading,farDistrict,gcDraw,gcKeep,gcNear,gptAt,hwBillboard,hwGround,kerbX,
   laneDist,laneHouses,lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,
-  oldTown,parkDrive,parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,
-  propDepthMat,pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,
-  shore,signalHead,streetClutter,structRaised,suburbHomes,surfMark,terBlock,terH,terMat,terminusBlock,tkLamp,townCar,
-  townHomes,townShops,trDoorFace,trStreetFaces,v2Chunk,v2Ground,v2Keep,v2Land,v2Slope,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
+  nwChunk,nwGround,nwLand,nwSlope,nwTile,oldTown,parkDrive,parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,
+  placeCar,poolFloor,poolMeshes,powerLines,propDepthMat,pwCover,quay,railCity,riverCity,riverCover,riverCurbs,
+  riverGround,riverUnderMat,roadCovers,roofKit,seat,shore,signalHead,streetClutter,structRaised,suburbHomes,surfMark,
+  terBlock,terH,terMat,terminusBlock,tkLamp,townCar,townHomes,townShops,trDoorFace,trStreetFaces,v2Chunk,v2Ground,
+  v2Keep,v2Land,v2Slope,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
@@ -37,7 +38,7 @@ function raisedAt(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),a=chunks.ge
 // their bridges) but not for raised areas (it mustn't climb stairs).
 // the smooth ground under a car, for its tilt and for telling a slope from a drop (drive(), js/player.js): the hills
 // in the old world, the ground mesh and road surfaces on the islands (js/v2.js)
-const slopeY=(x,z,y)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH);return v2Tile(cx,cz)?v2Slope(x,z,y,cx,cz):terH(x,z);};
+const slopeY=(x,z,y)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH);return v2Tile(cx,cz)?v2Slope(x,z,y,cx,cz):nwTile(cx,cz)?nwSlope(x,z,y,cx,cz):terH(x,z);};
 // the lowest the camera may be at a point out of doors: above the hills, and above the islands' ground
 // Steep ground on foot (walk() in js/player.js). footSlope: the slope of the smooth ground under someone standing at
 // (x, z, y) as [rise per metre east, per metre south], or null if they aren't standing on it (in the air, on a floor,
@@ -50,9 +51,10 @@ const FOOT_SLOW=0.62,FOOT_MAX=1.19,FOOT_SLIDE=9,FOOT_TUMBLE=5.5,FOOT_FALL=13,_fs
 function footSlope(x,z,y,g0){const h=slopeY(x,z,y);if(Math.abs((g0===undefined?groundY(x,z,y):g0)-h)>0.12||Math.abs(y-h)>0.6)return null;
   const e=0.7,mm=(a,b)=>a*b<=0?0:Math.abs(a)<Math.abs(b)?a:b;
   _fs[0]=mm(slopeY(x+e,z,y)-h,h-slopeY(x-e,z,y))/e;_fs[1]=mm(slopeY(x,z+e,y)-h,h-slopeY(x,z-e,y))/e;return _fs;}
-const camFloor=(x,z)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH);return v2Tile(cx,cz)?v2Land(x,z,cx,cz)+1:terH(x,z)+1.3;};
+const camFloor=(x,z)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH);return v2Tile(cx,cz)?v2Land(x,z,cx,cz)+1:nwTile(cx,cz)?nwLand(x,z,cx,cz)+1:terH(x,z)+1.3;};
 const groundY=(x,z,y,car)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,quay=cz===FAR_CZ&&lz>-27&&isQuayCell(cx);
   if(v2Tile(cx,cz))return v2Ground(x,z,y,cx,cz);  // the new island (js/v2.js)
+  if(nwTile(cx,cz))return nwGround(x,z,y,cx,cz);  // the new world's islands (js/nwland.js)
   if(!quay&&!isLand(cx,cz)){let g=coastY(x,z);const lim=y===undefined?1.5:y+0.5;for(const s of structRaised(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}
     if(HW_BLOCKS.has(cx+','+cz)){const h=hwGround(x,z,lim);if(h!==null&&h>g)g=h;}return g;}  // the coast and the sea (and the Goldcrest Bridge: js/estate.js) (and the pier: js/pier.js)
   const c=quay?QUAY_COVER:pwCover(cx,cz);  // (Port Amber's quay: paved right across)
@@ -307,6 +309,7 @@ function industrial(k){
 function meshOf(gb,mat,cast){if(!gb.i.length)return null;if(mat===propMat)surfMark(gb);const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=true;if((mat===propMat||mat===terMat)&&cast)m.customDepthMaterial=propDepthMat;return m;}  // (props: trees sway, their shadows too: js/clouds.js)
 function makeChunk(cx,cz){
   if(v2Tile(cx,cz))return v2Chunk(cx,cz);  // the new island's tiles (js/v2.js)
+  if(nwTile(cx,cz))return nwChunk(cx,cz);  // the new world's islands (js/nwland.js)
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),GL:new GB(),I:new GB(),PL:new GB(),PW:new GB(),boxes:[],cars:[],signals:[],lamps:[],lanes:[],doors:[],raised:[],hlamps:[],rails:[],paved:[],glows:[],hwy:[],river:[],W:new GB(),ox,oz,r,type:'city',ao:[]},P=k.P;k.B.ao=k.P.ao=k.ao;brkStart(k);  // (recording what can be knocked down: js/breakables.js)  // (k.ao: footprints for the contact darkening, js/contact.js)
   {const C=cityAt(cx,cz),I=islandAt(cx,cz),pl=PALS[C?C.pal:I&&I.pal||'std'];setHOUSE_PAL(pl.house);setROOF_PAL(pl.roof);setB_PAL(pl.b);setFAC_PAL(pl.fac);setTALL_PAL(pl.tall);k.town=!!(C&&C.town);}  // the city's (or island's) colours

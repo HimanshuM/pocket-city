@@ -13,6 +13,7 @@ import {dayLit} from './daynight.js';
 import {poolAt} from './pools.js';
 import {toast} from './save.js';
 import {V2_CLUSTER,v2Dist,v2H} from './v2.js';
+import {isleDist,nwTile} from './nwland.js';
 import {spaceUnder} from './v2space.js';
 import {WALLET,walletSave} from './v2shops.js';
 import {HOTEL} from './v2hotel.js';
@@ -34,13 +35,13 @@ import {HOTEL} from './v2hotel.js';
 //     you've found in localStorage, so they stay found).
 // Only round the cay (seaHere: its tiles less a ring at the edge): elsewhere the old world's sea is unchanged.
 const SW_DEEP=1.3,SW_TOP=SEA_Y-1.72,SW_AIR=45;
-const seaHere=(x,z)=>{const cx=wrapCX(Math.floor(x/CH)),cz=wrapCZ(Math.floor(z/CH)),b=V2_CLUSTER;return cx>b[0]&&cx<b[2]&&cz>b[1]&&cz<b[3];};  // (the islands' tiles but the outer ring: js/v2.js)
+const seaHere=(x,z)=>{const cx=wrapCX(Math.floor(x/CH)),cz=wrapCZ(Math.floor(z/CH)),b=V2_CLUSTER;return cx>b[0]&&cx<b[2]&&cz>b[1]&&cz<b[3]||nwTile(cx,cz);};  // (the islands' tiles but the outer ring: js/v2.js; and the new world's islands' tiles, js/nwland.js)
 
 /* swimming */
 function swimStep(dt,inp){const p=player;
   if(p.inside||p.deck||p.car||p.sit)return false;
   if(!p.swim){const P=poolAt(p.x,p.z),wl=P?P.top-0.12:SEA_Y;  // (a swimming pool's water, js/pools.js; else the sea's)
-    if(!P&&(!seaHere(p.x,p.z)||v2Dist(p.x,p.z)>4))return false;  // (only in the sea, never down a level under the island)
+    if(!P&&(!seaHere(p.x,p.z)||isleDist(p.x,p.z,v2Dist)>4))return false;  // (only in the sea, never down a level under the island)
     const g=groundY(p.x,p.z,p.y);if(!(g<wl-SW_DEEP&&p.y<wl-SW_DEEP+0.4))return false;
     p.swim={air:1,t:0,low:false,pool:P,wl};p.vy=Math.min(0,p.vy);p.man.g.rotation.order='YXZ';}
   const S=p.swim,top=S.wl-1.72,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),under=p.y<top-0.3;S.t+=dt;  // (top: your feet's height floating at the surface)
@@ -100,7 +101,7 @@ addDry(HOTEL.x,HOTEL.z,HOTEL.h,31,25);  // (the hotel, its ramp, car park and ci
 const UNDER=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshBasicMaterial({color:0x5fb8c4,transparent:true,opacity:0.85,depthWrite:false}));
 UNDER.rotation.x=Math.PI/2;UNDER.visible=false;scene.add(UNDER);  // (facing down: the surface from below)
 const SEA_FOG=new THREE.Color(0x167884),_sf=new THREE.Color();
-const seaUnder=()=>{const c=camera.position;return c.y<SEA_Y-0.02&&seaHere(c.x,c.z)&&v2Dist(c.x,c.z)<4&&!dryAt(c.x,c.z)&&!poolAt(c.x,c.z);};
+const seaUnder=()=>{const c=camera.position;return c.y<SEA_Y-0.02&&seaHere(c.x,c.z)&&isleDist(c.x,c.z,v2Dist)<4&&!dryAt(c.x,c.z)&&!poolAt(c.x,c.z);};
 // after the weather has set the fog and light: under the surface, the sea's own
 // underground (the camera in the hotel's car park or cinema, the tunnel, the castle's passage): no sea at all. It can't be
 // seen from there, and with the camera near sea level its plane, seen edge-on, came through the walls

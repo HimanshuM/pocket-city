@@ -38,6 +38,7 @@ function drawMap(F){
   let v2m=false;
   for(const ch of chunks.values()){const x0=ch.cx*CH+ROADW,z0=ch.cz*CH+ROADW;if(Math.abs(x0+LOT-F.x)>220||Math.abs(z0+LOT-F.z)>220)continue;
     if(ch.type==='v2'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,CH);v2m=true;continue;}  // the new island's tiles: sea, its land drawn below (js/v2.js)
+    if(ch.type==='nw'){mg.imageSmoothingEnabled=false;mg.drawImage(ch.mini,ch.cx*CH,ch.cz*CH,CH,CH);mg.imageSmoothingEnabled=true;continue;}  // the new world's islands: their tile's own picture (js/nwland.js)
     if(ch.type==='sea'){mg.fillStyle=SEA_COL;mg.fillRect(ch.cx*CH,ch.cz*CH,CH,CH);continue;}
     if(ch.coast){const X=ch.cx*CH,Z=ch.cz*CH,{sides:s,corners:q,wl,col}=ch.coast;  // a coast block: sea, the shore along each land edge, and the road
       mg.fillStyle=SEA_COL;mg.fillRect(X,Z,CH,CH);

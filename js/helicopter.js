@@ -1,6 +1,7 @@
 /* ---------- helicopters ---------- */
 import * as THREE from 'three';
 import {CH,clamp,lerp,rng,shade,wrapA} from './util.js';
+import {nwDist} from './nwworld.js';
 import {isLand} from './worldplan.js';
 import {camera,scene} from './renderer.js';
 import {glowMat,propMat} from './textures.js';
@@ -13,7 +14,7 @@ import {signText} from './depots.js';
 import {cam,player} from './player.js';
 import {playing} from './input.js';
 import {actx,carThud,master,noiseBuf} from './audio.js';
-import {toast,v2Dist,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {nwHere,toast,v2Dist,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A helicopter you can fly, parked at Pocket City Heliport (block HELIPORT, next to the town square), and the same
 // model for the ones that fly round the city by themselves (js/helitraffic.js).
 // The model (heliModel, facing -z, skids at y 0, ~12 m long, rotor 11 m across): a rounded cabin with a glass nose,
@@ -91,7 +92,7 @@ function heliEnter(H){const p=player;p.heli=H;H.crew=true;p.man.g.visible=false;
 // getting out: only standing on the ground (not a roof, not the sea)
 function heliExit(){const p=player,H=p.heli;
   if(!H.ground||Math.hypot(H.vx,H.vz)>1){toast('Land first, then press E to get out');return;}
-  if(H.y>groundY(H.x,H.z)+1||!(isLand(Math.floor(H.x/CH),Math.floor(H.z/CH))||v2Dist(H.x,H.z)>0&&v2Tile(Math.floor(H.x/CH),Math.floor(H.z/CH)))){toast('Land on the ground to get out');return;}
+  if(H.y>groundY(H.x,H.z)+1||!(isLand(Math.floor(H.x/CH),Math.floor(H.z/CH))||v2Dist(H.x,H.z)>0&&v2Tile(Math.floor(H.x/CH),Math.floor(H.z/CH))||nwHere(H.x,H.z)&&nwDist(H.x,H.z)>0)){toast('Land on the ground to get out');return;}
   const rx=Math.cos(H.h),rz=-Math.sin(H.h);p.x=H.x-rx*2.4;p.z=H.z-rz*2.4;p.y=groundY(p.x,p.z);p.h=H.h;p.vy=0;
   H.crew=false;p.heli=null;p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);carThud(0.1);}
 function heliStep(dt,inp){const H=player.heli,fx=-Math.sin(H.h),fz=-Math.cos(H.h);

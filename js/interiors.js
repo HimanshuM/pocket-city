@@ -10,7 +10,7 @@ import {makePerson} from './people.js';
 import {cam,player} from './player.js';
 import {carThud} from './audio.js';
 import {NL,nlU} from './nightlights.js';
-import {focus,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {focus,nwHere,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Doors on buildings are registered by the block generators (k.doors: a spot just outside, the outward direction,
 // a kind and a seed). Press E there and the screen fades to an interior: its own small scene, built when you enter
 // and thrown away when you leave, so only one interior exists at a time. Each kind of interior is a layout whose
@@ -393,7 +393,7 @@ function updateInterior(){
   else if(player.heli){const h=clamp(player.y/150,0,1);scene.fog.near+=300*h;scene.fog.far*=1+3*h;}  // (in a helicopter, likewise: js/helicopter.js)
   else if(player.plane){const h=clamp(player.y/150,0,1);scene.fog.near+=300*h;scene.fog.far*=1+3*h;}  // flying: you see far across the city and the sea
   else if(player.wheel){const h=clamp((player.y-4)/30,0,1);scene.fog.near+=100*h;scene.fog.far*=1+1.6*h;}  // higher up the big wheel, you see further
-  else if(!curInt){const y=player.car?player.car.obj.position.y:player.y,h=clamp((y-40)/400,0,1),hi=v2Tile(Math.floor(player.x/CH),Math.floor(player.z/CH))?clamp((y-30)/130,0,1):0;scene.fog.near+=150*Math.max(h,hi);scene.fog.far*=1+1.2*h+2.4*hi;}  // up in the mountains (js/mountains.js); (hi: up the Sunset Islands' mountain, js/v2mount.js, where the view is the point)
+  else if(!curInt){const y=player.car?player.car.obj.position.y:player.y,h=clamp((y-40)/400,0,1),hi=v2Tile(Math.floor(player.x/CH),Math.floor(player.z/CH))||nwHere(player.x,player.z)?clamp((y-30)/130,0,1):0;scene.fog.near+=150*Math.max(h,hi);scene.fog.far*=1+1.2*h+2.4*hi;}  // up in the mountains (js/mountains.js); (hi: up the Sunset Islands' mountain, js/v2mount.js, where the view is the point)
   if(!curInt)return;
   winMat.color.copy(skyMat.uniforms.hor.value).lerp(skyMat.uniforms.top.value,0.3).multiplyScalar(1.15);
   const U=nlU;U.nlWet.value=0;let n=0;

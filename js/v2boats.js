@@ -19,6 +19,7 @@ import {actx,carThud,master,noiseBuf} from './audio.js';
 import {toast} from './save.js';
 import {seat} from './seats.js';
 import {v2H} from './v2.js';
+import {nwH,nwHere} from './nwland.js';
 import {seaHere} from './v2sea.js';
 import {SIGNS,THINGS,drawSign,readSign} from './v2things.js';
 import {FERRIES} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -85,7 +86,7 @@ function boatPose(B){B.g.position.set(B.x,B.y,B.z);B.g.rotation.set(B.pitch,B.h,
   if(B.oars){const a=B.crew?0.55*Math.sin(B.row):0,b=B.crew?0.16*Math.cos(B.row)+0.04:0.28;
     B.oars[0].rotation.set(0,-a,-b);B.oars[1].rotation.set(0,a,b);}}
 // the water under a point: how deep (on the cay's tiles, from its ground: v2H)
-const boatDepth=(x,z)=>SEA_Y-v2H(x,z);
+const boatDepth=(x,z)=>SEA_Y-(nwHere(x,z)?nwH(x,z):v2H(x,z));  // (or the new world's islands', js/nwland.js)
 
 /* the marina (world coordinates; the sea is west, -x) */
 function buildMarina(){const M=MARINA,P=new GB(),G=new GB(),r=rng(4417),zc=M.zc,MY=M.MY;
