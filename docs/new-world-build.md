@@ -438,6 +438,37 @@ rows, cactus and agave, palms, banana, gorse, reeds. Farmland as fields with hed
 *Done when:* one screenshot each of Kingswood, the pine fjords, Greenholm's farmland, Amber's desert and cloud
 forest look unlike each other; draw calls within budget in the middle of a forest.
 
+**L4 is done in three parts** (agreed 2026-12-14): (1) trees and undergrowth by landscape; (2) the grass system's
+kinds by landscape (heather, dry grass, alpine flowers, none on lava); (3) farmland as fields with hedges or walls by
+region, the farmland's trees in its hedgerows.
+
+**What L4 part 1 found (2026-12-14):**
+- **One layout, near and far** (js/nwplants.js): trees are laid out per 80 m cell (the tiles' squares, but worked out
+  for every cell within 1 km of the camera, loaded or not: the lookups are cheap, about 1 µs each), one chance in each
+  4.5 m square kept by the landscape's density (`nwTreeDens`, js/nwland.js: glades in thick forest, clumps where it's
+  thin), never on rock, snow, steep ground (over about 46 degrees), water or the beach (palms excepted), thinning to
+  the island's tree line (250 m under its snow line). Each tree's height is the ground's, so its far shape stands where
+  its model does. A dense cell is about 300 trees and takes 0.5 to 3 ms, worked out a few rows a frame.
+- **Kinds:** the plan's names (`NW.BIOMES`, `NW.LOOKS` trees) map to models (`NWP_NAMES` -> `NWP_KINDS`): oak, maple,
+  ash, hawthorn, birch, spruce, larch, Scots pine, cypress, olive, cactus, scrub, willow, banana, and the jungle's palm,
+  giants, forked and smaller trees and tree ferns (js/v2forest.js); 'pine' on the Silverhorn is mostly spruce. Under them
+  by landscape (`NWP_UNDER`): bushes, ferns, bracken, heather, gorse, reeds at the water's edge, agave, dwarf shrubs.
+- **Drawing:** every kind one instanced mesh near the camera (55 to 98 m by the Plants setting), beyond it one of three
+  plain shapes (round crown, cone, column) tinted per tree, out to 1 km; from 210 m on fewer and bigger (a tree shows
+  to 210 / sqrt(its rank) m, grown by distance / 210), so a forest keeps its look with about 7,000 shapes. Each instance
+  carries its band of distance (`fT`): model and far shape dissolve into each other by one screen pattern, a far shape
+  shrinks away at its far end (a dissolving one there showed as a check pattern). The forest floor is darker under
+  thick trees, near and in the far view, so from above and from afar a forest reads as one canopy.
+- **Costs**, in the thickest woodland on Greenholm: about 10 draw calls (196 in the frame on High, 70 on Medium);
+  plants about 250,000 triangles (430,000 with their shadows) on High, 157,000 on Medium; driving through it at
+  40 m/s plants cost 0.6 ms a frame on average on High (95% of frames under 2 ms), 0.1 ms on Medium. Refilling the
+  far shapes (2 ms) and working out new cells are spread over frames.
+- **Also:** trunks are solid (`nwPlantBoxes` in `gatherBoxes`; you slide round them, 40 s across a forest never
+  stuck); under a canopy the light and haze close in and you hear the forest, as in the jungle (`FO.cover`, `FO.amt`).
+- **Not yet:** trees in the reflection snapshot (lakes mirror bare hills); far forests beyond 1 km are only the
+  darker floor; cicadas sing in every forest, the Silverhorn's too (the jungle's sounds); towns keep a few trees until
+  they're built; farmland's trees are scattered until part 3 puts them in hedgerows.
+
 **L5. Maps and getting about for testing.** The big map and minimap draw the new world from the arrays and the
 plan (coast, relief shading, names, later roads); `pocketCity.place('Ashby')` jumps to any place on the plan; a
 debug fly-over.
@@ -696,3 +727,4 @@ Add as you go:
 | L1 ground you can walk on | done | 2026-12-14 | | js/nwland.js: new islands' tiles from the land arrays (5 m ground, shore and sea floor from the coast line, rock by slope, map colours), walking, driving, swimming, boats aground, minimap; 512 triangles a tile, about 2 ms |
 | L2 the far view | done | 2026-12-14 | | js/nwfar.js: the whole world's land in four levels of patches round you, coast by distance, the far sea, haze by distance (26 km clear) tied to the fog; Amber's volcano from Lone Peak, the Silverhorn from the strait; +5 draw calls |
 | L3 lakes and rivers | done | 2026-12-14 | | js/nwwater.js: lake levels from their beds and inflows, rivers downhill from source to mouth (checked, none uphill) in channels, valleys and gorges with pools and falls; water mesh with the sea's look; lakes mirror the far land; swimming |
+| L4 plants and ground by biome | part 1 of 3 done | 2026-12-14 | | js/nwplants.js: trees and undergrowth by landscape and island (19 tree kinds, 9 undergrowth), near models and far shapes out to 1 km from one layout, darker forest floor; next: grass kinds by landscape (2), farmland's fields and hedges (3) |
