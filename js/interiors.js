@@ -390,7 +390,7 @@ const nearExit=()=>curInt&&player.y<1&&Math.hypot(player.x-curInt.exit[0],player
 // each frame: from the deck, push the fog back; while inside, windows show the sky, and the ceiling lights fill the night-light slots
 function updateInterior(){
   if(player.deck){scene.fog.near+=150;scene.fog.far*=3.2;}  // up on the deck you can see across the city
-  else if(player.heli){const h=clamp(player.y/150,0,1);scene.fog.near+=300*h;scene.fog.far*=1+3*h;}  // (in a helicopter, likewise: js/helicopter.js)
+  else if(player.heli||player.fly){const h=clamp(player.y/150,0,1);scene.fog.near+=300*h;scene.fog.far*=1+3*h;}  // (in a helicopter, likewise: js/helicopter.js)
   else if(player.plane){const h=clamp(player.y/150,0,1);scene.fog.near+=300*h;scene.fog.far*=1+3*h;}  // flying: you see far across the city and the sea
   else if(player.wheel){const h=clamp((player.y-4)/30,0,1);scene.fog.near+=100*h;scene.fog.far*=1+1.6*h;}  // higher up the big wheel, you see further
   else if(!curInt&&!seaUnder()){const y=player.car?player.car.obj.position.y:player.y,h=clamp((y-40)/400,0,1),hi=v2Tile(Math.floor(player.x/CH),Math.floor(player.z/CH))||nwHere(player.x,player.z)?clamp((y-30)/130,0,1):0;scene.fog.near+=150*Math.max(h,hi);scene.fog.far*=1+1.2*h+2.4*hi;}  // up in the mountains (js/mountains.js); (hi: up the Sunset Islands' mountain, js/v2mount.js, where the view is the point)

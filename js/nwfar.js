@@ -8,6 +8,7 @@ import {SEA_Y} from './coast.js';
 import {terFar,terFarMat} from './terrain.js';
 import {player} from './player.js';
 import {night} from './daynight.js';
+import {fadeDark} from './interiors.js';
 import {V2_CLUSTER,V2_FAR,V2_TALL,V2_TALL_FAR,v2Color,v2Dist,v2H} from './v2.js';
 import {nwLakeNear,nwWaterAt} from './nwwater.js';
 import {NWL_SUN,nwGroundCol,nwH} from './nwland.js';
@@ -143,7 +144,7 @@ function updateNwFar(F){if(!NEW_WORLD)return;
   // work out a few patches (coarse first, then nearest), then choose what to draw
   const t0=performance.now();let made=0;
   if(NWF.queue.length){NWF.queue.sort((a,b)=>a[3]/NWF_LV[a[0]].c-b[3]/NWF_LV[b[0]].c);  // (nearest first, counted in each patch's own cells: the fine ones round you, then further and coarser)
-    while(NWF.queue.length&&performance.now()-t0<NWF_MS){const [L,i,j,,k]=NWF.queue.shift();NWF.patches.set(k,nwfPatch(L,i,j));NWF.want.delete(k);made++;}}
+    while(NWF.queue.length&&performance.now()-t0<(fadeDark?40:NWF_MS)){const [L,i,j,,k]=NWF.queue.shift();NWF.patches.set(k,nwfPatch(L,i,j));NWF.want.delete(k);made++;}}
   const key=Math.round(F.x/10)+','+Math.round(F.z/10)+','+r;
   // (one mesh a level, each merged again only when its own patches change: the fine level changes every few tens of
   // metres and is small, the coarse ones seldom)

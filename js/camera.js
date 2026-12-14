@@ -11,7 +11,7 @@ import {busCamera} from './bus.js';
 import {terH} from './terrain.js';
 import {MR_TH,mtnInTunnel} from './mountains.js';
 import {cam,player} from './player.js';
-import {boatCamera,heliCamera,intCeil,planeCamera,spaceCam,spaceTight,spaceUnder,tunIn,v2Ceil,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {boatCamera,heliCamera,intCeil,nwFlyCamera,planeCamera,spaceCam,spaceTight,spaceUnder,tunIn,v2Ceil,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 const camDir=new THREE.Vector3(),_camTgt=new THREE.Vector3();
 // How closely the camera follows you (the Camera setting, OPT.cam; V steps through them). Close: on foot `foot` m
 // behind you and `sh` m to your right, so you stand left of the middle and look past your shoulder (cam.sx: eased to
@@ -48,6 +48,7 @@ function updateCamera(dt,F,now){cam.fpOn=false;camMain(dt,F,now);
   camNear(cam.fpOn||seat?0.08:0.3);}
 function camMain(dt,F,now){
   if(player.boat){boatCamera(dt,now);return;}  // at the helm of a boat (js/v2boats.js)
+  if(player.fly){nwFlyCamera();return;}  // the debug fly-over (js/nwmap.js)
   if(player.heli){heliCamera(dt,now);return;}  // flying a helicopter (js/helicopter.js)
   if(player.ship){shipCamera(dt);return;}
   if(player.plane){planeCamera(dt);return;}  // on a flight (js/flights.js)  // aboard a cruise ship (js/cruise.js)

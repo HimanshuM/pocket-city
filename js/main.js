@@ -68,6 +68,7 @@ import {nwWaterSetup,updateNwWater} from './nwwater.js';
 import {updateNwFar} from './nwfar.js';
 import {updateForest} from './v2forest.js';
 import {updateNwPlants} from './nwplants.js';
+import {nwFly,nwFlyStep,nwPlaceGo,nwPlaceNames} from './nwmap.js';
 import {TUN} from './v2tunnel.js';
 import {CK_HOME,updateCoralFolk} from './v2coral.js';
 import {AZ_HELI,AZ_SITES,azW,updateAzureFolk} from './v2azure.js';
@@ -97,6 +98,7 @@ let saved=null;  // (a saved game, js/save.js: loaded during boot)
 window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{setDayT(t);},setRain,setFog,setStorm:on=>setRain(on,true),saveGame,ready:false,
   // jump somewhere on foot (for testing): goTo(x, z), portAmber() for the city across the sea, or airport()
   heliport(){return this.goTo((HELIPORT[0]+0.5)*CH+HELI_PADS[0][0]+3.2,(HELIPORT[1]+0.5)*CH+HELI_PADS[0][1]+1);},  // (beside the helicopter on its pad: js/helicopter.js)
+  place:q=>nwPlaceGo(q),places:q=>nwPlaceNames(q),fly:on=>nwFly(on),  // the new world: jump to a named place, list them, a debug fly-over (js/nwmap.js)
   goTo(x,z){if(player.boat||player.heli||player.board||player.taxi||player.plane||player.ship||player.car||player.inside||player.bus||player.train||player.wheel||player.deck)return 'only on foot, outdoors';player.x=x;player.z=z;player.y=groundY(x,z)+0.01;player.vy=0;return 'ok';},
   portAmber(){return this.goTo(FAR_OX,(FAR_CZ+1)*CH+12);},
   airport(){return this.goTo(AIR_X+150,AIR_Z);},
@@ -201,7 +203,7 @@ function loop(now){
   rigRest(player.man);  // (your body straight and your head level, unless walking says otherwise: js/people.js)
   OLD_WORLD&&updateShips(dt);  // (the old world's things: skipped in the new world, NEW_WORLD) (before you: aboard, you move with your ship)
   updateFerries(dt);  // (the Sunset Cay ferry: js/ferry.js)
-  if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.board)boardStep(dt);else if(player.boat)boatStep(dt,inp);else if(player.heli)heliStep(dt,inp);else if(player.car)drive(dt,inp);else if(player.fall)playerFallStep(dt,inp);else if(player.cart)cartStep();else if(player.sit)sitStep(dt,inp);else walk(dt,inp);
+  if(player.fly)nwFlyStep(dt,inp);else if(player.ship)shipStep(dt,inp);else if(player.plane)planeRideStep();else if(player.bus)busStep();else if(player.taxi)taxiStep();else if(player.train)rideStep();else if(player.wheel)wheelStep(dt);else if(player.board)boardStep(dt);else if(player.boat)boatStep(dt,inp);else if(player.heli)heliStep(dt,inp);else if(player.car)drive(dt,inp);else if(player.fall)playerFallStep(dt,inp);else if(player.cart)cartStep();else if(player.sit)sitStep(dt,inp);else walk(dt,inp);
   wrapPlayer();const F=focus();
   updateStreaming(F);updateRegions(F);OLD_WORLD&&updateSignals(dt);OLD_WORLD&&updateInterSched(dt);updateRideFast(dt);OLD_WORLD&&updateDepotRuns(dt,F);updateTraffic(dt,F);updateCayTraffic(dt,F);updateCayLights();updateNpcBoards(dt);updateDepartures(dt);updateDamage(dt);updateChimneySmoke(dt);updateBreakables(dt);OLD_WORLD&&updateHeliTraffic(dt);updateHelis(dt);updateTaxi(dt);OLD_WORLD&&updateTrains(F);OLD_WORLD&&updateMetro();OLD_WORLD&&updateGptGates(dt);OLD_WORLD&&updatePlanes();OLD_WORLD&&updateAirFolk(dt);OLD_WORLD&&updateCastleFolk(dt);updateTownFolk(dt);updateHotel(dt);updateSea(dt);updateBoats(dt);updateBeach(dt);updateCoralFolk(dt);updateAzureFolk(dt);updateAnimals(dt);updateSafari(dt);updateCarts(dt);updatePools(dt);updateTourists(dt);updateLight(dt);updateThings();updateService(dt);updateShopDoors(dt);updateUpstairs();updateCastle(dt);OLD_WORLD&&updateFlightBoards();OLD_WORLD&&updateDepotBoards();OLD_WORLD&&updateDrivenBus(dt,F);OLD_WORLD&&updateBusSigns();updateWheels(dt,F);OLD_WORLD&&updateParkGames(dt,F);updatePeds(dt,F);updateReactions(dt);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateClouds(dt);updateGrass();updateForest(dt);NEW_WORLD&&updateNwPlants(dt);updateShore(dt,F);updateSkyline(F);updateFarTerrain(F);NEW_WORLD&&updateNwFar(F);NEW_WORLD&&updateNwWater();OLD_WORLD&&updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);OLD_WORLD&&updatePlaneSound();updateWater(dt,F);OLD_WORLD&&updatePier(dt,F);OLD_WORLD&&updateTerminals(dt,F);OLD_WORLD&&shipLife(dt);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);

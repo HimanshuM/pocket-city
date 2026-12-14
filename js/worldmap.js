@@ -21,7 +21,7 @@ import {TER_HT,TER_W,terMapImage} from './terrain.js';
 import {MPR} from './mountains.js';
 import {player} from './player.js';
 import {keys,started} from './input.js';
-import {ferryOnMap,focus,homeSpot,v2OnMap} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ferryOnMap,focus,homeSpot,nwMapLayer,v2OnMap} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A full-screen map of the whole world, drawn from the world plan (not from the loaded blocks), so it shows places
 // you haven't been to yet: the islands and the sea, cities and towns, the roads (every street when you zoom in),
 // highways, railways and stations, airports, landmarks and where you are. North is up. Drag to move, scroll (or
@@ -31,7 +31,8 @@ const BM={open:false,x:0,z:0,s:0.15,dirty:true,base:null,dpr:1,last:0};  // view
 const BM_COL={estate:'#cfe2b0',castle:'#a9c98a',sea:'#3b7fae',land:'#b5d496',city:'#d9d1c1',town:'#e2dac9',downtown:'#c8bba6',residential:'#bcd59f',industrial:'#a7a9ad',park:'#8fc47a',
   oldtown:'#e3c29b',airport:'#9cc785',yard:'#b0a99c',road:'#5d616b',street:'#8a8e96',hwy:'#3f434c',rail:'#6b4f8a',text:'#14171f'};
 function showBigMap(on){
-  BM.open=on;$('bigmap').classList.toggle('hidden',!on);for(const k in keys)keys[k]=false;
+  BM.open=on;$('bigmap').classList.toggle('hidden',!on);if(NEW_WORLD)for(const e of document.querySelectorAll('.bmkey .oldkey'))e.style.display='none';  // (the new world has no old cities, highways or railways yet)
+  for(const k in keys)keys[k]=false;
   if(on){if(document.pointerLockElement)document.exitPointerLock();const F=focus();BM.x=F.x;BM.z=F.z;BM.dirty=true;sizeBigMap();if(player.taxi)taxiMapView();drawBigMap();}
   taxiBar();}  // (in a taxi: pick where to go, js/taxi.js)
 function sizeBigMap(){const c=$('bigmapC'),d=Math.min(2,devicePixelRatio||1),w=Math.round(c.clientWidth*d),h=Math.round(c.clientHeight*d);
@@ -61,6 +62,7 @@ function drawBigBase(g,W,H){
     nwOnMap(g,ox,oz,s);  // the new world's land from its arrays (js/nwworld.js: a debug view)
     v2OnMap(g,ox,oz);  // the new island's outline (js/v2.js)
     ferryOnMap(g,ox,oz);  // the Sunset Cay ferry's route (js/ferry.js)
+    nwMapLayer(g,ox,oz,s);  // the new world's lakes, rivers and names (js/nwmap.js)
     if(NEW_WORLD)continue;  // (everything below is the old world's: js/util.js)
     {const T=terMapImage();if(T){g.imageSmoothingEnabled=true;g.drawImage(T,bmX(WRAP_X0*CH+ox),bmZ(WRAP_Z0*CH+oz),TER_W*CH*s,TER_HT*CH*s);}}  // the hills, shaded (js/terrain.js)
     // cities and towns: one colour from afar; nearer, each block in its district's colour

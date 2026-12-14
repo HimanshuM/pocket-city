@@ -531,6 +531,25 @@ debug fly-over.
 - **The northern lake's cliff, on purpose (2026-12-14):** the owner liked the wall the seam had made and asked for it back, as a feature: `NWK_CLIFFS` (by bearing from the lake's middle, fading in and out) gives a shore its own profile (`nwLakeCliff`: the bed plunging, a shingle strip, a sheer face up to the natural ground). The far view's ground, where it's far steeper than a cell can show, takes the lowest ground within half a cell of each point (not under water), so it stays behind such a face instead of leaning out over its foot. A river leaving a lake no longer cuts its valley through the lake's rim (`NWK_RIM`). See Phase M.
 - **Not yet:** boats can't be put on a lake; no names in the plan's data yet (`NWK_NAMES`, `NWR_NAMES` in js/nwwater.js hold the proposals: Lake Aurel, Wendwater, the River Wend, Cinder Crater Lake); waterfalls are a flat sheet with moving streaks, no spray; rivers seen from afar aren't drawn (they're narrower than the far view's cells).
 
+**What L5 found (2026-12-14):**
+- **The big map** (N) already drew the new world's land from its arrays (the map's colours shaded by the relief,
+  `nwOnMap`); `nwMapLayer` (js/nwmap.js) adds the lakes and rivers as built (js/nwwater.js) and the names by zoom:
+  islands and seas from afar, cities always, towns from about 1:45,000, peaks (with heights closer), lakes and rivers,
+  villages, viewpoints close up. The mysteries and dive sites stay off the map (to be found). Its key hides the old
+  world's entries. Zoomed right out it shows the whole world and where you are.
+- **The minimap** draws the whole map's picture under the loaded tiles (`nwMiniBack`), so its corners aren't blank on
+  Low, where fewer tiles are loaded.
+- **Getting about:** `pocketCity.place('Ashby')` (any city, town, village, airport, peak, landmark, viewpoint, lake,
+  river, island, dive site or test spot; part of a name will do) puts you on dry, gentle ground near it, facing it,
+  behind the fade; `pocketCity.places('king')` lists names. `pocketCity.fly()` is a debug fly-over: you're a camera
+  flying where you look (W/S, A/D, Space up, Shift six times faster), the world streaming under you; again to land.
+- **Found on the way:** after a long jump the far view had a hole round the loaded ground for a second or two while
+  its fine patches were worked out (a coarse patch never stands in close up, since L3); it now works 40 ms a frame
+  behind the fade (`NWF_MS` otherwise), as the trees do. The Low preset does draw the far view (the note under L2
+  saying it doesn't is out of date).
+- **Not yet:** roads, railways and ferries on the maps (they come with R and S), a list of places to pick from in the
+  game (the console only), and a fly-over for the owner rather than for testing.
+
 ### Phase R: roads
 
 **R1. Trunk roads at scale.** Read `MAIN` for the pilot area, fit each road to the ground by region (grade limits
@@ -758,3 +777,4 @@ Add as you go:
 | L2 the far view | done | 2026-12-14 | | js/nwfar.js: the whole world's land in four levels of patches round you, coast by distance, the far sea, haze by distance (26 km clear) tied to the fog; Amber's volcano from Lone Peak, the Silverhorn from the strait; +5 draw calls |
 | L3 lakes and rivers | done | 2026-12-14 | | js/nwwater.js: lake levels from their beds and inflows, rivers downhill from source to mouth (checked, none uphill) in channels, valleys and gorges with pools and falls; water mesh with the sea's look; lakes mirror the far land; swimming |
 | L4 plants and ground by biome | done | 2026-12-14 | | js/nwplants.js: trees and undergrowth by landscape and island, near models and far shapes out to 1 km; js/grass.js: grass by landscape and by crop; js/nwfarm.js: farmland as fields (crops by island) with hedges, dry-stone walls or fences, vine rows, hedgerow trees |
+| L5 maps and getting about | done | 2026-12-14 | | js/nwmap.js: the big map names islands, seas, cities, towns, villages, peaks, lakes, rivers and viewpoints by zoom and draws the lakes and rivers as built; the minimap shows the whole map under the loaded tiles; pocketCity.place(name) / places(part) jump to any named place (behind the fade); pocketCity.fly() a debug fly-over |
