@@ -37,7 +37,7 @@ import {SIGNS,THINGS,drawSign,readSign} from './v2things.js';
 
 const TRL_STEP=RD_STEP;  // (the same spacing as a road's points, so js/v2tourists.js walks it like a road's side)
 const TRAIL_W=0.8,TRL_GRID=5,TRL_CELL=8;
-const TRL_EARTH=0x7a5d40,TRL_EDGE=0x5e4a33,TRL_LOG=0x5a3d24,TRL_ROPE=0xc9b48a,TRL_POST=0x6b4b2e,TRL_GRAVEL=0x9c968a,TRL_BAY=0xe8e4d8;
+const TRL_WALL=0x8c857a,TRL_EARTH=0x7a5d40,TRL_EDGE=0x5e4a33,TRL_LOG=0x5a3d24,TRL_ROPE=0xc9b48a,TRL_POST=0x6b4b2e,TRL_GRAVEL=0x9c968a,TRL_BAY=0xe8e4d8;
 const TRAIL={yc:null,pts:null,y:null,nrm:null,s:null,len:0,grid:null,box:null,planning:false,pad:null,benches:[],rails:[],lip:[],bridge:null,top:null,tiles:null,ms:0,stats:null};
 
 /* where it starts: on the coast road behind the mountain, the point of it nearest the shoulder */
@@ -116,16 +116,16 @@ function trailPlan(){if(TRAIL.pts||TRAIL.planning)return TRAIL;TRAIL.planning=tr
   // the tiles it crosses are drawn in 2.5 m cells, so the shelf across it is level (v2Fine)
   for(let i=0;i<pts.length;i+=10)v2FineAdd(pts[i][0],pts[i][1],8);
   // its height as drawn: on the ground's mesh, on the bridge its deck
-  const Cc=new Map(),y=pts.map(([x,z],i)=>{const d=trailSurf(x,z);return d!==null&&br&&i>br.i&&i<br.j?d:v2Drawn(x,z,Cc);}),
+  const y=pts.map(([x,z],i)=>{const d=trailSurf(x,z);return d!==null&&br&&i>br.i&&i<br.j?d:yc[i]+TRL_TH;}),
     nrm=pts.map((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l];});
   const s=[0];for(let i=1;i<pts.length;i++)s.push(s[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
-  Object.assign(TRAIL,{y,nrm,s,len:s[s.length-1]});TRAIL.top.y=v2Drawn(TOP[0],TOP[1]);
+  Object.assign(TRAIL,{y,nrm,s,len:s[s.length-1]});TRAIL.top.y=yc[yc.length-1]+TRL_TH;
   trFeatures();TRAIL.ms=performance.now()-t0;return TRAIL;}
 
 /* lookups: which segments are near a point (a TRL_CELL grid), the nearest one */
 function trIndex(){const T=TRAIL,g=new Map(),add=(key,v)=>{let l=g.get(key);if(!l)g.set(key,l=[]);if(l[l.length-1]!==v)l.push(v);};
   let bx0=1e9,bz0=1e9,bx1=-1e9,bz1=-1e9;
-  for(let i=0;i+1<T.pts.length;i++){const [ax,az]=T.pts[i],[bx,bz]=T.pts[i+1],m=6;
+  for(let i=0;i+1<T.pts.length;i++){const [ax,az]=T.pts[i],[bx,bz]=T.pts[i+1],m=8;
     bx0=Math.min(bx0,ax);bz0=Math.min(bz0,az);bx1=Math.max(bx1,ax);bz1=Math.max(bz1,az);
     for(let cx=Math.floor((Math.min(ax,bx)-m)/TRL_CELL);cx<=Math.floor((Math.max(ax,bx)+m)/TRL_CELL);cx++)for(let cz=Math.floor((Math.min(az,bz)-m)/TRL_CELL);cz<=Math.floor((Math.max(az,bz)+m)/TRL_CELL);cz++)add(cx+','+cz,i);}
   T.grid=g;T.box=[bx0-60,bz0-60,bx1+60,bz1+60];}
@@ -136,12 +136,30 @@ function trailNear(x,z){_tn.d=1e9;const T=TRAIL;if(!T.grid)return _tn;const l=T.
   return _tn;}
 // the ground as built along the trail (in v2H): level across it at its own height (TRAIL.yc), banked back to the
 // ground as it was beyond, the bank wider the further it has to go; and a little level spot round the top
-const TRL_LV=0.6;
+// (the path is a tread of its own, TRL_TH over the shelf's height yc, flat across; the ground is level TRL_LV beyond
+// its edge and banked back to the ground as it was beyond that; and within TRL_CL of the middle of any stretch of it
+// the ground is kept just under that stretch's tread, whichever is nearest: the ground is drawn in 2.5 m cells, so a
+// cell's corner that far off can still lift a triangle over the tread's edge, and at a hairpin, where the two legs
+// pass a few metres apart at different heights, the higher one would otherwise pull the ground up over the lower)
+const TRL_LV=1.0,TRL_CL=2.9,TRL_TH=0.05;
+const trBr=i=>TRAIL.bridge&&i>=TRAIL.bridge.i&&i<TRAIL.bridge.j;
 function trailLevel(x,z,h){const T=TRAIL;if(T.planning||!T.yc)return h;const b=T.box;if(x<b[0]||x>b[2]||z<b[1]||z>b[3])return h;
-  const n=trailNear(x,z);if(n.d>TRAIL_W+TRL_LV+14)return h;if(T.bridge&&n.i>=T.bridge.i&&n.i<T.bridge.j)return h;const yc=T.yc[n.i]+(T.yc[n.i+1]-T.yc[n.i])*n.f,B=3+Math.abs(h-yc)*0.8,k=smooth(TRAIL_W+TRL_LV,TRAIL_W+TRL_LV+B,n.d);
+  const n=trailNear(x,z);if(n.d>TRAIL_W+TRL_LV+16)return h;if(trBr(n.i))return h;const yc=T.yc[n.i]+(T.yc[n.i+1]-T.yc[n.i])*n.f,B=3+Math.abs(h-yc)*0.8,k=smooth(TRAIL_W+TRL_LV,TRAIL_W+TRL_LV+B,n.d);
   let g=yc+(h-yc)*k;
   if(T.top){const d=Math.hypot(x-T.top.x,z-T.top.z);if(d<16){const yt=T.yc[T.yc.length-1];g=yt+(g-yt)*smooth(5,5+3+Math.abs(g-yt)*0.8,d);}}
+  const l=T.grid.get(Math.floor(x/TRL_CELL)+','+Math.floor(z/TRL_CELL));
+  if(l)for(const i of l){if(trBr(i))continue;const [ax,az]=T.pts[i],[bx,bz]=T.pts[i+1],dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz||1,f=clamp(((x-ax)*dx+(z-az)*dz)/L2,0,1);
+    if(Math.hypot(ax+dx*f-x,az+dz*f-z)<TRAIL_W+TRL_CL){const y=T.yc[i]+(T.yc[i+1]-T.yc[i])*f-0.04;if(g>y)g=y;}}
   return g;}
+// the tread's height at (x, z) if it's on the path (not the bridge), else null: of every stretch whose tread is
+// there (at a hairpin the two legs' may overlap), the highest no more than a step over feet at y, like floors (without
+// y, the nearest stretch's)
+function trTread(x,z,y){const T=TRAIL;if(!T.yc||T.planning)return null;const b=T.box;if(!b||x<b[0]||x>b[2]||z<b[1]||z>b[3])return null;
+  if(y===undefined){const n=trailNear(x,z);if(n.d>TRAIL_W+0.1||trBr(n.i))return null;return T.yc[n.i]+(T.yc[n.i+1]-T.yc[n.i])*n.f+TRL_TH;}
+  const l=T.grid.get(Math.floor(x/TRL_CELL)+','+Math.floor(z/TRL_CELL));if(!l)return null;let best=null;
+  for(const i of l){if(trBr(i))continue;const [ax,az]=T.pts[i],[bx,bz]=T.pts[i+1],dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz||1,f=clamp(((x-ax)*dx+(z-az)*dz)/L2,0,1);
+    if(Math.hypot(ax+dx*f-x,az+dz*f-z)>TRAIL_W+0.1)continue;const t=T.yc[i]+(T.yc[i+1]-T.yc[i])*f+TRL_TH;if(t<=y+0.6&&(best===null||t>best))best=t;}
+  return best;}
 // is (x, z) clear of the trail (m metres beyond its edge), its car park, its benches' views and the top?
 function trailClear(x,z,m=2){const T=TRAIL;if(T.planning||!T.pts)return true;const b=T.box;if(!b||x<b[0]||x>b[2]||z<b[1]||z>b[3])return true;
   if(trailNear(x,z).d<TRAIL_W+m)return false;
@@ -149,9 +167,10 @@ function trailClear(x,z,m=2){const T=TRAIL;if(T.planning||!T.pts)return true;con
   for(const V of T.benches){const dx=x-V.x,dz=z-V.z,d=Math.hypot(dx,dz);if(d<3||(d<38&&(dx*V.fx+dz*V.fz)>d*0.72))return false;}
   return true;}
 
-// walking on the footbridge's deck (in v2Ground and v2Slope: js/v2.js): its height at (x, z), or null; not for
-// someone down in the gully under it (y, their feet)
-function trailSurf(x,z,y){const B=TRAIL.bridge;if(!B)return null;const dx=x-B.ax,dz=z-B.az,u=dx*B.ux+dz*B.uz,w=-dx*B.uz+dz*B.ux;
+// walking on the path's tread or the footbridge's deck (in v2Ground and v2Slope: js/v2.js): its height at (x, z),
+// or null; not for someone below it (y, their feet: in the gully under the bridge)
+function trailSurf(x,z,y){const t=trTread(x,z,y);if(t!==null)return t;
+  const B=TRAIL.bridge;if(!B)return null;const dx=x-B.ax,dz=z-B.az,u=dx*B.ux+dz*B.uz,w=-dx*B.uz+dz*B.ux;
   if(u<-0.3||u>B.L+0.3||Math.abs(w)>0.85)return null;const d=B.ya+(B.yb-B.ya)*clamp(u/B.L,0,1)+0.12;return y===undefined||d<=y+0.6?d:null;}
 
 /* what stands along it, worked out once the way is known */
@@ -209,16 +228,21 @@ function trailDraw(k,cx,cz){const T=TRAIL;if(!T.tiles)return;const key=wrapCX(cx
   const rope=(ax,ay,az,bx,by,bz)=>{const mx=(ax+bx)/2,mz=(az+bz)/2,my=(ay+by)/2-0.07;P.tube(ax-X,ay,az-Z,mx-X,my,mz-Z,0.022,0.022,TRL_ROPE,4,{top:false});P.tube(mx-X,my,mz-Z,bx-X,by,bz-Z,0.022,0.022,TRL_ROPE,4,{top:false});};
   // a solid fence between two posts, top above the ground at a: so you can't walk through a rail
   const fence=(ax,az,bx,bz,yb,yt)=>{const dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz);if(L<0.2)return;k.boxes.push(oBoxMake((ax+bx)/2,(az+bz)/2,Math.atan2(-dz,dx),L/2,0.07,yt,yb));};
-  // the path: packed earth, darker at its edges, pieces a metre long and five across laid exactly on the ground's
-  // triangles (trDrape); log steps where it's steep
-  const dr=(q,col,lift)=>trDrape(P,q,col,lift,X,Z,C);
-  for(const i of o.segs){const [ax,az]=Q[i],[bx,bz]=Q[i+1],na=T.nrm[i],nb=T.nrm[i+1],O=[-W-0.3,-W,-W/3,W/3,W,W+0.3],row=[];
-    for(let t=0;t<=2;t++){const f=t/2,px=ax+(bx-ax)*f,pz=az+(bz-az)*f,nx=na[0]+(nb[0]-na[0])*f,nz=na[1]+(nb[1]-na[1])*f,l=Math.hypot(nx,nz)||1;
-      row.push(O.map(e=>[px+nx/l*e,pz+nz/l*e]));}
-    for(let t=0;t<2;t++){for(let c=0;c<5;c++){const edge=c===0||c===4,sh=0.88+0.22*terVN((ax+t)*0.37+c,(az+t)*0.41);
-        dr([row[t][c],row[t][c+1],row[t+1][c+1],row[t+1][c]],edge?TRL_EDGE:shade(TRL_EARTH,sh),edge?0.025:0.04);}
-      const [mx0,mz0]=[(row[t][2][0]+row[t][3][0])/2,(row[t][2][1]+row[t][3][1])/2],[mx1,mz1]=[(row[t+1][2][0]+row[t+1][3][0])/2,(row[t+1][2][1]+row[t+1][3][1])/2],y0=gy(mx0,mz0),y1=gy(mx1,mz1);
-      if(Math.abs(y1-y0)>0.2){const lo=y1<y0?t+1:t,[ax2,az2]=row[lo][1],[bx2,bz2]=row[lo][4];P.tube(ax2-X,gy(ax2,az2)+0.07,az2-Z,bx2-X,gy(bx2,bz2)+0.07,bz2-Z,0.075,0.075,TRL_LOG,5);}}}
+  // the path: a tread of packed earth, flat across at its own height, a metre a piece; down each side an edge of darker
+  // earth to the ground (laid on its triangles: trDrape's v2Drawn), steeper where the ground falls away; where two
+  // legs of a hairpin overlap, a piece is drawn only by the leg it's nearest; log steps where it's steep
+  const two=(q,col)=>{const [a,b,c]=q,ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;
+    P.quad(q,[nx/l,ny/l,nz/l],col);P.quad(q.slice().reverse(),[-nx/l,-ny/l,-nz/l],col);};
+  for(const i of o.segs){const [ax,az]=Q[i],[bx,bz]=Q[i+1],na=T.nrm[i],nb=T.nrm[i+1],O=[-W,-W/3,W/3,W],row=[],eg=[],yt=[];
+    for(let t=0;t<=2;t++){const f=t/2,px=ax+(bx-ax)*f,pz=az+(bz-az)*f,nx=na[0]+(nb[0]-na[0])*f,nz=na[1]+(nb[1]-na[1])*f,l=Math.hypot(nx,nz)||1,y=T.yc[i]+(T.yc[i+1]-T.yc[i])*f+TRL_TH;
+      yt.push(y);row.push(O.map(e=>[px+nx/l*e,y,pz+nz/l*e]));
+      eg.push([-1,1].map(sd=>{const e=sd*(W+0.28),x=px+nx/l*e,z=pz+nz/l*e;return [x,Math.min(y-0.01,gy(x,z)+0.02),z];}));}
+    for(let t=0;t<2;t++){const mx=(row[t][1][0]+row[t+1][2][0])/2,mz=(row[t][1][2]+row[t+1][2][2])/2,nn=trailNear(mx,mz);if(Math.abs(nn.i-i)>2&&nn.d<W)continue;  // (another leg's piece here)
+      for(let c=0;c<3;c++){const sh=0.88+0.22*terVN((ax+t)*0.37+c,(az+t)*0.41),q=[row[t][c],row[t][c+1],row[t+1][c+1],row[t+1][c]].map(([x,y,z])=>[x-X,y,z-Z]);fq(q,shade(TRL_EARTH,sh));}
+      // (an edge more than half a metre high is a drystone retaining wall: grey stone, each metre a little different)
+      for(const [sd,c] of [[0,0],[1,3]]){const hgt=Math.max(row[t][c][1]-eg[t][sd][1],row[t+1][c][1]-eg[t+1][sd][1]),q=[row[t][c],row[t+1][c],eg[t+1][sd],eg[t][sd]].map(([x,y,z])=>[x-X,y,z-Z]);
+        two(q,hgt>0.5?shade(TRL_WALL,0.86+0.24*terVN((ax+t)*1.3+sd*5,(az+t)*1.1)):TRL_EDGE);}
+      if(Math.abs(yt[t+1]-yt[t])>0.2){const lo=yt[t+1]<yt[t]?t+1:t,A=row[lo][0],B=row[lo][3];P.tube(A[0]-X,A[1]+0.05,A[2]-Z,B[0]-X,B[1]+0.05,B[2]-Z,0.075,0.075,TRL_LOG,5);}}}
   // rope rails beside drops: a post every 4 m, two ropes, solid
   for(const [i,j,sd] of o.rails){const pa=[Q[i][0]+T.nrm[i][0]*sd*(W+0.35),Q[i][1]+T.nrm[i][1]*sd*(W+0.35)],pb=[Q[j][0]+T.nrm[j][0]*sd*(W+0.35),Q[j][1]+T.nrm[j][1]*sd*(W+0.35)],ya=gy(...pa),yb=gy(...pb);
     post(pa[0],pa[1],ya,1.05);post(pb[0],pb[1],yb,1.05);for(const hh of [0.5,0.95])rope(pa[0],ya+hh,pa[1],pb[0],yb+hh,pb[1]);fence(pa[0],pa[1],pb[0],pb[1],Math.min(ya,yb)-0.4,Math.max(ya,yb)+1.0);}
@@ -288,4 +312,5 @@ function trailCheck(){const T=trailPlan();if(!T.pts.length)return 'no trail';let
 
 export {TRL_STEP,TRAIL_W,TRL_GRID,TRL_CELL,TRAIL,trailHead,TRL_NB,trSearch,trailPlan,trIndex,trailNear,trailClear,
   trailCheck,TRL_EARTH,TRL_EDGE,TRL_LOG,TRL_ROPE,TRL_POST,TRL_GRAVEL,TRL_BAY,_tn,TRL_LV,trailLevel,TRL_TURN,TRL_ANG,
-  trailSurf,trFeatures,trailDraw,trBridge,TRL_CARS,trPad,trTop,TRL_HEAD,trRead,trailOnMap,trailOnMini,_tc,trDrape};
+  trailSurf,trFeatures,trailDraw,trBridge,TRL_CARS,trPad,trTop,TRL_HEAD,trRead,trailOnMap,trailOnMini,_tc,trDrape,
+  TRL_CL,TRL_TH,trBr,trTread,TRL_WALL};

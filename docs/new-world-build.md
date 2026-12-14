@@ -304,6 +304,13 @@ across the footbridge both ways (17 m long over a gully 5 m deep). Draw calls an
 - **Things laid on the ground must follow its triangles** (`trDrape`): a strip sampled at points dips under the
   mesh wherever the mesh bends between them. Roads still lie on their own levelled strip; for anything narrower or
   on slopes, clip to the mesh.
+- **Hairpins on steep ground (fixed after the owner noticed, 2026-12-14).** Laid on the ground, the path rode up
+  onto the rock round the bends: the ground rose up to 1.8 m over its edge there, since the shelf's level band was
+  narrower than the 2.5 m cells, and where a hairpin's legs pass 4 m apart at different heights the higher leg's
+  shelf pulled the ground up over the lower. Now the path is a tread of its own over a shelf that is kept under
+  every tread within 2.9 m; where legs are close the upper one stands on a drystone retaining wall. Measured: the
+  ground under the tread at 9,860 points, none above it. A new world's mountain roads will meet the same: plan
+  hairpins with room between the legs, and build the road as its own surface, not the ground's.
 - **Hooks for later files** (`V2_HOOK` in js/v2.js): the ground is worked out while the files load, so a file
   loaded later that changes it (or keeps things off it) must plug in through a hook, not be called directly.
 - **The view from the top is still the far view's** (decision I): the town and the other islands are the hazy
