@@ -60,6 +60,7 @@ import {updateHeliTraffic} from './helitraffic.js';
 import {loadGame,saveGame} from './save.js';
 import {sitStep} from './seats.js';
 import {tickFps} from './settings.js';
+import {MOUNT} from './v2mount.js';
 import {V2_ISLES,V2_START} from './v2.js';
 import {TUN} from './v2tunnel.js';
 import {CK_HOME,updateCoralFolk} from './v2coral.js';
@@ -99,6 +100,7 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{setD
   tunnel(){return this.goTo(TUN.P0-30,TUN.zc+5);},
   ruins(){return this.goTo(...caW(0,-34));},  // outside the castle ruins' gate on the sea cliff (js/v2castle.js)
   lighthouse(){return this.goTo(LIGHT.x-24,LIGHT.z+2);},
+  mountain(){return this.goTo(MOUNT.x+MOUNT.fx*300,MOUNT.z+MOUNT.fz*300);},summit(){return this.goTo(MOUNT.px,MOUNT.pz);},  // below the face of Lone Peak, the mountain on Sunset Cay, and on its top (js/v2mount.js)
   resort(i=0){const S=AZ_SITES.filter(S=>S.kind==='resort')[i];return S&&this.goTo(...azW(S,4,S.D/2-12));},  // inside the gate of one of Azure Isle's resorts (0 Azure Bay, 1 The Lagoon, 2 Palm Cove: js/v2azure.js)
   helipad(){return this.goTo(...azW(AZ_HELI,AZ_HELI.gate[0],AZ_HELI.D/2-4));},  // on Azure Isle's helipad, by its helicopter
   wildwood(){return this.goTo(...wdSpot());},  // on the plaza of Wildwood Safari Park, by the lodge (js/v2wild.js)

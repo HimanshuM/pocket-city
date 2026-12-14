@@ -12,8 +12,9 @@ import {castleTouch} from './castle.js';
 import {gptAt} from './terminus.js';
 import {ML_STB,ML_TB,mlDist,mlRail} from './mltrack.js';
 import {airportAt} from './airport.js';
-import {MPR,MPR_W,MR_W,MTN_BOX,MTN_RAIL,MTN_STREAMS,V2_FAR,V2_FAR_BUDGET,brFarBuild,mprCut,mprDist,mrKey,mtnFlights,
-  mtnH,mtnRailCut,mtnRailOnly,mtnRailSetup,mtnStreamDist,mtnTube,murk,player,rain,seaUnder,v2FarBlock,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {MPR,MPR_W,MR_W,MTN_BOX,MTN_RAIL,MTN_STREAMS,V2_FAR,V2_FAR_BUDGET,V2_TALL,V2_TALL_FAR,brFarBuild,mprCut,mprDist,
+  mrKey,mtnFlights,mtnH,mtnRailCut,mtnRailOnly,mtnRailSetup,mtnStreamDist,mtnTube,murk,player,rain,seaUnder,v2FarBlock,
+  v2Keep,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Everything built in the world sits on flat ground at y = 0 (0.2 on lots and grass), so the hills rise only in the
 // countryside where nothing is: no road on any side, no river, highway, main line, airport, castle, coast or town
 // (terFreeBlock). Each grid corner (a "node") knows how far it is from the nearest block that isn't free (TER_D, in
@@ -145,7 +146,7 @@ void main(){float d=distance(vW.xz,camP.xz);if(d<cut)discard;
   vec3 lit=vC*(0.62+0.38*max(0.0,dot(vN,normalize(vec3(-0.4,0.8,0.45)))))*light;
   float hz=clamp(haze*0.8+0.5*(1.0-exp(-vD/4000.0)),0.0,0.95);gl_FragColor=vec4(mix(lit,fogCol,hz),1.0);}`,
   polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
-function terFarUniforms(m,cut){const u=m.uniforms,f=scene.fog.color;u.fogCol.value.copy(f);u.camP.value.copy(camera.position);u.haze.value=0.45+0.5*murk;
+function terFarUniforms(m,cut){const u=m.uniforms,f=scene.fog.color;u.fogCol.value.copy(f);u.camP.value.copy(camera.position);u.haze.value=(0.45+0.5*murk)*(1-0.55*clamp((camera.position.y-30)/130,0,1));  // (less haze looking down from high up: a mountain's top, a helicopter)
   u.light.value=clamp((f.r*0.3+f.g*0.55+f.b*0.15)*1.5,0.04,1);u.cut.value=cut;}
 const terFar=new THREE.Mesh(new THREE.BufferGeometry(),terFarMat);terFar.frustumCulled=false;terFar.layers.enable(REFL_LAYER);scene.add(terFar);
 function terFarBlock(cx,cz){const key=cx+','+cz;let B=_terFarCache.get(key);if(B!==undefined)return B;
@@ -156,12 +157,14 @@ function terFarBlock(cx,cz){const key=cx+','+cz;let B=_terFarCache.get(key);if(B
 let terFarKey='',terFarWait=0;
 function updateFarTerrain(F){terFar.visible=OPT.skyline&&!player.inside&&!seaUnder();  // (not under the sea: its fog closes in at ~30 m, js/v2sea.js)
  if(!terFar.visible)return;
-  const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH),key=pcx+','+pcz+','+R;
+  const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH),keep=v2Keep(F),key=pcx+','+pcz+','+R+(keep?'k':'');  // (keep: tiles built whatever the distance, js/v2.js: not drawn here)
   V2_FAR_BUDGET.n=0;V2_FAR_BUDGET.t=performance.now();brFarBuild();  // (the Sunset Islands' bridges from afar: js/v2roads.js)
   if(key!==terFarKey){const L=[];let later=false;
     for(let i=-V2_FAR;i<=V2_FAR;i++)for(let j=-V2_FAR;j<=V2_FAR;j++){const ring=Math.max(Math.abs(i),Math.abs(j));if(ring<=R)continue;  // (the loaded blocks draw their own)
-      if(ring>TER_FAR&&!v2Tile(pcx+i,pcz+j))continue;  // (the Sunset Islands are seen further off: js/v2.js)
+      if(ring>TER_FAR&&!v2Tile(pcx+i,pcz+j)||keep&&keep.keys.has((pcx+i)+','+(pcz+j)))continue;  // (the Sunset Islands are seen further off: js/v2.js)
       const B=terFarBlock(pcx+i,pcz+j);if(B===undefined)later=true;else if(B)L.push(B);}
+    // (the Sunset Islands' mountain is seen from further still: js/v2.js)
+    for(const [tx,tz] of V2_TALL){const ring=Math.max(Math.abs(tx-pcx),Math.abs(tz-pcz));if(ring<=V2_FAR||ring>V2_TALL_FAR)continue;const B=terFarBlock(tx,tz);if(B===undefined)later=true;else if(B)L.push(B);}
     // some of the islands' tiles still to work out (a few each frame): the old mesh stays meanwhile, and it's built
     // again once they're all in (every 30 frames while they come in, so arriving you see them appear)
     if(!later||++terFarWait>=30){terFarWait=0;if(!later)terFarKey=key;
@@ -170,7 +173,8 @@ function updateFarTerrain(F){terFar.visible=OPT.skyline&&!player.inside&&!seaUnd
         for(let v=0;v<N;v++)for(let u=0;u<N;u++){const a=b+v*(N+1)+u,c=a+N+1;idx[q++]=a;idx[q++]=c;idx[q++]=c+1;idx[q++]=a;idx[q++]=c+1;idx[q++]=a+1;}});
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
       g.setAttribute('col',new THREE.BufferAttribute(col,3));g.setIndex(new THREE.BufferAttribute(idx,1));terFar.geometry.dispose();terFar.geometry=g;}}
-  terFarUniforms(terFarMat,0);TER_HAZE.value=0.45+0.5*rain;}
+  // (the terrain's own haze: less from high up, like the far view's, terFarUniforms)
+  terFarUniforms(terFarMat,0);TER_HAZE.value=(0.45+0.5*rain)*(1-0.55*clamp((camera.position.y-30)/130,0,1));}
 // the big map's shading: two pixels a block, lit from the north-west, made the first time the map is opened
 function terMapImage(){if(TER_IMG||!TER_D)return TER_IMG;const s=2,W=TER_W*s,H=TER_HT*s,cv=document.createElement('canvas');cv.width=W;cv.height=H;
   const g=cv.getContext('2d'),im=g.createImageData(W,H),h=new Float32Array((W+1)*(H+1));

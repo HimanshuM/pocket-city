@@ -81,7 +81,10 @@ const starMat = new THREE.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuatio
 // (half floats where the graphics card can draw into them, so things brighter than white aren't cut off before the
 // film look's soft highlights, below, squeeze them in)
 const FILM_HDR=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
-const blurRT=renderer.capabilities.isWebGL2?new THREE.WebGLMultisampleRenderTarget(1,1,{type:FILM_HDR?THREE.HalfFloatType:THREE.UnsignedByteType}):new THREE.WebGLRenderTarget(1,1);
+// (stencilBuffer: only for the depth it brings with it, 24 bits instead of three.js's 16 for a render target. With 16
+// a step of depth is 25 m at 700 m, so seen from above (the mountain's top, a helicopter) the far land lost to the
+// sea under it and the islands looked like open water; drawn straight to the screen it was always 24)
+const blurRT=renderer.capabilities.isWebGL2?new THREE.WebGLMultisampleRenderTarget(1,1,{type:FILM_HDR?THREE.HalfFloatType:THREE.UnsignedByteType,stencilBuffer:true}):new THREE.WebGLRenderTarget(1,1,{stencilBuffer:true});
 /* bloom (high quality only): the brightest parts of the frame are picked out at quarter size, blurred, blurred again at
    eighth size for a wide soft glow, and added back on top, so lit windows, lamps and headlights bleed light. */
 const bloomRT=[4,4,8,8].map(()=>new THREE.WebGLRenderTarget(1,1,{depthBuffer:false}));  // quarter A/B, eighth A/B

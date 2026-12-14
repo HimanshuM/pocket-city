@@ -73,9 +73,9 @@ function camMain(dt,F,now){
   const shW=open?M.sh:0,rx=Math.cos(cam.yaw),rz=-Math.sin(cam.yaw);let sideHit=false;  // (the shoulder's side: the camera's right)
   camDir.set(Math.sin(cam.yaw)*Math.cos(p),Math.sin(p),Math.cos(cam.yaw)*Math.cos(p));
   const boxes=player.inside?player.inside.boxes:ins?ins.boxes:gatherBoxes(F.x,F.z);let d=dist;
-  const step=tight?0.25:0.6;
+  const step=tight?0.25:0.6,land=!tight&&!player.swim;  // (land: out of doors the ground can be in the way too, a cliff behind you: the camera comes in rather than being lifted far up its face)
   for(let s=tight?0.3:1;s<=dist;s+=step){const x=F.x+camDir.x*s,y=ty+camDir.y*s,z=F.z+camDir.z*s;
-    if(boxes.some(b=>!b.noCam&&y<b[4]&&!(y<b[5])&&boxNear(b,x,z,0.3))||spaceCam(x,y,z)){d=tight?Math.max(0.3,s-0.3):Math.max(1.2,s-0.6);break;}  // (underground, in a car too: right up to the wall, never through it)
+    if(boxes.some(b=>!b.noCam&&y<b[4]&&!(y<b[5])&&boxNear(b,x,z,0.3))||spaceCam(x,y,z)||land&&camFloor(x,z)>y+2.2){d=tight?Math.max(0.3,s-0.3):Math.max(1.2,s-0.6);break;}  // (underground, in a car too: right up to the wall, never through it)
     if(shW&&!sideHit){const x2=x+rx*shW,z2=z+rz*shW;sideHit=boxes.some(b=>!b.noCam&&y<b[4]&&!(y<b[5])&&boxNear(b,x2,z2,0.3));}}  // (something beside that line, where the camera would be: back behind you)
   if(!c&&!player.swim&&!player.sit&&tight){cam.fp=cam.fp?d<FP_OUT:d<FP_IN;if(cam.fp){fpLook(F.x,F.y,F.z,true);return;}}  // (a tight spot: first person)
   cam.sx+=((sideHit?0:shW)-cam.sx)*(1-Math.exp(-dt*6));const px=F.x+rx*cam.sx,pz=F.z+rz*cam.sx;  // (the point the camera turns about and looks at)

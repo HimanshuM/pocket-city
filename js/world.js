@@ -16,7 +16,7 @@ import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCK
   oldTown,parkDrive,parkLife,parkwayAt,parkwayBlock,pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,
   propDepthMat,pwCover,quay,railCity,riverCity,riverCover,riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,
   shore,signalHead,streetClutter,structRaised,suburbHomes,surfMark,terBlock,terH,terMat,terminusBlock,tkLamp,townCar,
-  townHomes,townShops,trDoorFace,trStreetFaces,v2Chunk,v2Ground,v2Land,v2Slope,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
+  townHomes,townShops,trDoorFace,trStreetFaces,v2Chunk,v2Ground,v2Keep,v2Land,v2Slope,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
@@ -39,6 +39,17 @@ function raisedAt(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),a=chunks.ge
 // in the old world, the ground mesh and road surfaces on the islands (js/v2.js)
 const slopeY=(x,z,y)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH);return v2Tile(cx,cz)?v2Slope(x,z,y,cx,cz):terH(x,z);};
 // the lowest the camera may be at a point out of doors: above the hills, and above the islands' ground
+// Steep ground on foot (walk() in js/player.js). footSlope: the slope of the smooth ground under someone standing at
+// (x, z, y) as [rise per metre east, per metre south], or null if they aren't standing on it (in the air, on a floor,
+// steps, a deck, a kerb: g0 is groundY there if the caller has it). Each way it's the gentler of the slopes just
+// before and just after the point (0 if they go opposite ways), so the lip of a drop or the foot of a wall isn't a
+// slope: only ground that's steep on both sides counts. Above FOOT_SLOW (a rise of 0.62 a metre, about 32 degrees) a
+// climb gets slower; above FOOT_MAX (1.19, about 50) there's no way up and you slide down, faster and faster (up to
+// FOOT_SLIDE m/s), tumbling from FOOT_TUMBLE; landing faster than FOOT_FALL m/s (a drop of about 4 m) you tumble too.
+const FOOT_SLOW=0.62,FOOT_MAX=1.19,FOOT_SLIDE=9,FOOT_TUMBLE=5.5,FOOT_FALL=13,_fs=[0,0];
+function footSlope(x,z,y,g0){const h=slopeY(x,z,y);if(Math.abs((g0===undefined?groundY(x,z,y):g0)-h)>0.12||Math.abs(y-h)>0.6)return null;
+  const e=0.7,mm=(a,b)=>a*b<=0?0:Math.abs(a)<Math.abs(b)?a:b;
+  _fs[0]=mm(slopeY(x+e,z,y)-h,h-slopeY(x-e,z,y))/e;_fs[1]=mm(slopeY(x,z+e,y)-h,h-slopeY(x,z-e,y))/e;return _fs;}
 const camFloor=(x,z)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH);return v2Tile(cx,cz)?v2Land(x,z,cx,cz)+1:terH(x,z)+1.3;};
 const groundY=(x,z,y,car)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH-HALF,lz=z-cz*CH-HALF,quay=cz===FAR_CZ&&lz>-27&&isQuayCell(cx);
   if(v2Tile(cx,cz))return v2Ground(x,z,y,cx,cz);  // the new island (js/v2.js)
@@ -377,9 +388,13 @@ function updateStreaming(F){
   outer:for(let rr=0;rr<=R;rr++)for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
     if(Math.max(Math.abs(i),Math.abs(j))!==rr)continue;
     if(!chunks.has((pcx+i)+','+(pcz+j))){makeChunk(pcx+i,pcz+j);made++;if(performance.now()-t0>budget||(!fading&&made>=3))break outer;}}
-  for(const ch of chunks.values())if(Math.max(Math.abs(ch.cx-pcx),Math.abs(ch.cz-pcz))>R+1)unloadChunk(ch);
+  // (and tiles kept built as one while you're within reach of them, however far they are: the mountain's rock, js/v2.js)
+  const keep=v2Keep(F),hold=keep||v2Keep(F,80);
+  if(keep)for(const [cx,cz] of keep.tiles){if(performance.now()-t0>budget||(!fading&&made>=3))break;if(!chunks.has(cx+','+cz)){makeChunk(cx,cz);made++;}}
+  for(const ch of chunks.values())if(Math.max(Math.abs(ch.cx-pcx),Math.abs(ch.cz-pcz))>R+1&&!(hold&&hold.keys.has(ch.key)))unloadChunk(ch);
 }
-export {CUSTOM,chunks,surfH,raisedAt,groundY,outBlocked,raised,stairsOut,solidUp,bollard,solid,tree,posRand,leafTree,
-  leafTree0,shrub,pineTree,pineTree0,lamp,door,SHOP_KINDS,SHOP_COLS,shopKind,shopSign,shopAwning,towerDoor,officeRoof,
-  bench,pond,city,park,townSquare,cityHt,DCELL,isQuayCell,districtAt,residential,fence,industrial,meshOf,makeChunk,
-  streamReady,unloadChunk,updateStreaming,townCore,slopeY,camFloor};
+export {FOOT_SLOW,FOOT_MAX,FOOT_SLIDE,FOOT_TUMBLE,FOOT_FALL,footSlope,CUSTOM,chunks,surfH,raisedAt,groundY,outBlocked,
+  raised,stairsOut,solidUp,bollard,solid,tree,posRand,leafTree,leafTree0,shrub,pineTree,pineTree0,lamp,door,SHOP_KINDS,
+  SHOP_COLS,shopKind,shopSign,shopAwning,towerDoor,officeRoof,bench,pond,city,park,townSquare,cityHt,DCELL,isQuayCell,
+  districtAt,residential,fence,industrial,meshOf,makeChunk,streamReady,unloadChunk,updateStreaming,townCore,slopeY,
+  camFloor,_fs};

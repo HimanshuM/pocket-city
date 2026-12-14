@@ -38,6 +38,8 @@ coast road, traffic, people or painted roads. A few **switch points** hand its t
 | The big map (`drawBigBase`, js/worldmap.js) | island rectangles | `v2OnMap` (the outline) |
 | The minimap (js/hud.js) | blocks and streets | `v2OnMini` |
 | The HUD badge (js/hud.js) | `islandAt` | `v2Island` |
+| Tiles kept built beyond the streaming radius (`updateStreaming`, js/world.js) | none | `v2Keep` (the mountain's rock) |
+| The far view's reach (`updateFarTerrain`, js/terrain.js) | `TER_FAR` rings | `V2_FAR`, and `V2_TALL` further still |
 
 New switch points are added only when a step needs one, and each is listed here. Anything that isn't about the grid
 is shared as it is: rendering, sky, weather, clouds, wind, night lights, reflections, cars and driving, crashes and

@@ -7,6 +7,7 @@ import {npcBoard} from './carboard.js';
 import {crashSetVel,crashVel} from './crash.js';
 import {sparks} from './damage.js';
 import {carPt,crashEvent,fallMove,fwRejoin,fwStart,pedBorrow,roadAxis} from './reactions.js';
+import {carThud} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* ---------- falling off a bike ----------
    A bike that takes a hard enough jolt (a crash with a car, a wall, a heavy landing: BIKE_OFF, its change of speed)
    throws its rider: they fly on the way they were going, tumbling head over heels, land, slide, lie a moment and get
@@ -33,6 +34,10 @@ function bikeThrowPlayer(c){const q=c.throwQ;c.throwQ=null;const pos=c.obj.posit
   c.helm=false;c.v=c.vl=c.wy=0;player.car=null;player.helmBike=c;const hm=player.man;_helmet.position.set(0,0,0);_helmet.rotation.set(0,0,0);(hm.hat||hm.g).add(_helmet);crashSetVel(c,bvx,bvz,(R0()-0.5)*3);if(!c.down)c.down=(R0()<0.5?-1:1)*1.35;  // (you keep your helmet on as you tumble: js/carboard.js helmWorn)
   const f=riderFall(pos.x,pos.z,q.vx,q.vz);f.lie=1.4;f.you=true;player.fall=f;player.y=pos.y;
   const m=player.man;m.g.visible=true;m.g.rotation.order='YXZ';cam.shake=Math.max(cam.shake||0,0.8);crashEvent(pos.x,pos.z,9);}
+// on foot: a hard landing after a drop, or sliding too fast down steep ground (walk() in js/player.js): down you go,
+// rolling the way you were moving
+function footFall(vx,vz){const p=player,f=riderFall(p.x,p.z,vx/0.85,vz/0.85);f.hy=0.5;f.vy=1.5;f.lie=1.2;f.you=true;f.gy=p.y;p.fall=f;p.vy=p.sl=p.ws=0;
+  const m=p.man;m.g.visible=true;m.g.rotation.order='YXZ';cam.shake=Math.max(cam.shake||0,0.5);carThud(0.22);}
 // you, while you're down
 function playerFallStep(dt,inp){const f=player.fall,m=player.man;
   if((inp.x||inp.y)&&f.landed!==undefined&&f.t>f.landed+0.7)f.lie=Math.min(f.lie,f.t-f.landed);  // (in a hurry: up sooner)
@@ -63,4 +68,4 @@ function bikeToLane(c){const q=c.obj.position,[ax,az]=roadAxis(q.x,q.z),sg=Math.
   if(dx){const lz=Math.round(q.z/CH)*CH+dx*3;if(Math.abs(q.z-lz)>BIKE_WHEEL)return;q.z=lz;}
   else{const lx=Math.round(q.x/CH)*CH-dz*3;if(Math.abs(q.x-lx)>BIKE_WHEEL)return;q.x=lx;}
   c.h=Math.atan2(-dx,-dz);c.obj.rotation.y=c.h;}
-export {BIKE_OFF,BIKE_TIP,bikeHit,riderFall,bikeThrowPlayer,playerFallStep,riderThrown,bikeSlide,BIKE_WHEEL,bikeToLane};
+export {footFall,BIKE_OFF,BIKE_TIP,bikeHit,riderFall,bikeThrowPlayer,playerFallStep,riderThrown,bikeSlide,BIKE_WHEEL,bikeToLane};

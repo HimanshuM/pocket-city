@@ -1,6 +1,6 @@
 import {CH,R0,clamp,wrapA} from './util.js';
 import {camera} from './renderer.js';
-import {chunks,groundY} from './world.js';
+import {chunks,footSlope,groundY} from './world.js';
 import {blvdLoop} from './boulevard.js';
 import {gatherBoxes,obbDist,pushBoxes} from './collision.js';
 import {detach,freeCars} from './cars.js';
@@ -138,7 +138,8 @@ function knockDown(p,c,vx,vz){const o=p.man.g.position,sp=Math.hypot(vx,vz),dx=o
 function fallMove(f,m,dt){f.t+=dt;if(f.gy===undefined)f.gy=groundY(f.x,f.z);
   if(f.roll){f.vy-=20*dt;f.hy+=f.vy*dt;const air=f.hy>0.2;
     if(!air){f.hy=0.2;if(f.vy<-4){f.vy*=-0.25;const d=Math.hypot(f.x-camera.position.x,f.z-camera.position.z);if(d<40)carThud(0.3*(1-d/40));if(f.you)cam.shake=Math.max(cam.shake||0,0.5);}else f.vy=0;
-      if(f.landed===undefined){f.landed=f.t;f.ra=wrapA(f.ra);f.tgt=Math.sin(f.ra)>=0?1.5:-1.5;}}
+      if(f.steep&&Math.hypot(f.vx,f.vz)>2.5)f.landed=undefined;  // (still rolling down steep ground: fallSlide)
+      else if(f.landed===undefined){f.landed=f.t;f.ra=wrapA(f.ra);f.tgt=Math.sin(f.ra)>=0?1.5:-1.5;}}
     fallSlide(f,dt,air?0.3:2.2);
     if(f.landed===undefined)f.ra+=f.rw*dt;else f.ra+=clamp(f.tgt-f.ra,-9*dt,9*dt);
     if(f.landed===undefined)setPose(m,1.3,-1.8,1.5,1.4);  // (tucked, tumbling)
@@ -160,7 +161,10 @@ function fallMove(f,m,dt){f.t+=dt;if(f.gy===undefined)f.gy=groundY(f.x,f.z);
   if(up&&a<=0){m.g.rotation.x=0;return true;}
   return false;}
 // sliding along the ground (friction fr), the ground followed, bouncing off walls
-function fallSlide(f,dt,fr){const e=Math.exp(-fr*dt);f.vx*=e;f.vz*=e;const bx=f.x+f.vx*dt,bz=f.z+f.vz*dt,t={x:bx,z:bz};
+function fallSlide(f,dt,fr){
+  // (on ground steeper than about 40 degrees they roll on down it, hardly slowed: footSlope in js/world.js)
+  {const fs=footSlope(f.x,f.z,f.gy),g2=fs?fs[0]*fs[0]+fs[1]*fs[1]:0;f.steep=g2>0.7;if(f.steep){const k=9.8/(1+g2)*dt;f.vx-=fs[0]*k;f.vz-=fs[1]*k;fr*=clamp(1.5-Math.sqrt(g2),0.12,1);}}
+  const e=Math.exp(-fr*dt);f.vx*=e;f.vz*=e;const bx=f.x+f.vx*dt,bz=f.z+f.vz*dt,t={x:bx,z:bz};
   pushBoxes(t,0.35,gatherBoxes(bx,bz),f.gy);
   if(t.x!==bx||t.z!==bz){const nx=t.x-bx,nz=t.z-bz,n=Math.hypot(nx,nz),vn=(f.vx*nx+f.vz*nz)/n;if(vn<0){f.vx-=1.4*vn*nx/n;f.vz-=1.4*vn*nz/n;}}
   f.x=t.x;f.z=t.z;f.gy=groundY(f.x,f.z,f.gy+0.4);}

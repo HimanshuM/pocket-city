@@ -1,6 +1,6 @@
 /* ---------- player ---------- */
 import {clamp,lerp,wrapA} from './util.js';
-import {groundY,outBlocked,slopeY} from './world.js';
+import {FOOT_FALL,FOOT_MAX,FOOT_SLIDE,FOOT_SLOW,FOOT_TUMBLE,footSlope,groundY,outBlocked,slopeY} from './world.js';
 import {SEA_Y} from './coast.js';
 import {boardWheel,nearWheelGate,wheelExit} from './pier.js';
 import {boardShip,boardableShip,buyTicket,nearGangway,nearTicketDesk,noTicket,shipExit,validTicket} from './cruise.js';
@@ -21,10 +21,10 @@ import {boardTaxi,boardableTaxi,taxiExit} from './taxi.js';
 import {interBoardNo,nearDepotCounter,showBusTickets} from './intercity.js';
 import {BAIL_V,airFolkPush,azFolkPush,bailOut,beachFolkPush,bikeFoot,bikeThrowPlayer,boardIn,boardOut,boardPlane,
   boardablePlane,boatEnter,boatExit,buyFlight,canBoard,carDentWall,carThud,cartBoard,cartExit,castleFolkPush,
-  ckFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,heliEnter,heliExit,intBlocked,intBoxes,
-  intFloor,liftDown,liftUp,liftUse,nearBed,nearBoat,nearCart,nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,
-  nearLift,nearSafari,nearSeat,noFlight,npcBusy,planeExit,playing,safariBoard,seaUse,serviceUse,shopTalk,sitDown,sleep,
-  standUp,swimStep,thingUse,toast,touristPush,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+  ckFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,footFall,heliEnter,heliExit,intBlocked,
+  intBoxes,intFloor,liftDown,liftUp,liftUse,nearBed,nearBoat,nearCart,nearCheckIn,nearCounter,nearDoor,nearExit,
+  nearHeli,nearLift,nearSafari,nearSeat,noFlight,npcBusy,planeExit,playing,safariBoard,seaUse,serviceUse,shopTalk,
+  sitDown,sleep,standUp,swimStep,thingUse,toast,touristPush,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14,true)};
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
@@ -32,20 +32,31 @@ function walk(dt,inp){
   const p=player,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
   let mx=-sy*inp.y+cy*inp.x,mz=-cy*inp.y-sy*inp.x;const m=Math.hypot(mx,mz),want=(inp.run?7.5:3.4)*Math.min(1,m)*(p.y<SEA_Y-0.2&&!p.inside?0.55:1);  // (wading: slower)
   // you get up to speed and come to a stop over a few steps (p.ws, along the way you last went: p.wx, p.wz), not at once
-  const now=performance.now();if(now-(p.wt||0)>300)p.ws=0;p.wt=now;  // (not walking a moment ago: a car, a seat, a jump somewhere)
+  const now=performance.now();if(now-(p.wt||0)>300)p.ws=p.sl=0;p.wt=now;  // (not walking a moment ago: a car, a seat, a jump somewhere)
   let turn=0;if(m>0.01){mx/=m;mz/=m;p.wx=mx;p.wz=mz;turn=wrapA(Math.atan2(-mx,-mz)-p.h)*(1-Math.exp(-dt*12));p.h+=turn;}else{mx=p.wx||0;mz=p.wz||0;}
   const sp=p.ws=want===0&&(p.ws||0)<0.15?0:(p.ws||0)+(want-(p.ws||0))*(1-Math.exp(-dt*(want>(p.ws||0)?10:14)));
   const t={x:p.x+mx*sp*dt,z:p.z+mz*sp*dt};
   const ins=p.inside||p.deck;  // indoors or on the tower deck: only its own walls and furniture, a flat floor, no cars or people
+  // steep ground (footSlope in js/world.js): a climb gets slower from FOOT_SLOW; beyond FOOT_MAX there's no way up,
+  // and you slide down it (p.sl m/s along the slope, the way p.slx, p.slz), tumbling once it's fast (footFall)
+  const g0=ins?0:groundY(p.x,p.z,p.y),fs=ins?null:footSlope(p.x,p.z,p.y,g0);let steep=false;
+  if(fs){const g=Math.hypot(fs[0],fs[1]);
+    if(g>FOOT_SLOW){const ux=fs[0]/g,uz=fs[1]/g,up=(t.x-p.x)*ux+(t.z-p.z)*uz;
+      if(up>0){const cut=g>=FOOT_MAX?1:0.65*(g-FOOT_SLOW)/(FOOT_MAX-FOOT_SLOW);t.x-=ux*up*cut;t.z-=uz*up*cut;}
+      if(g>FOOT_MAX){steep=true;const l=Math.sqrt(1+g*g);p.sl=Math.min(FOOT_SLIDE,(p.sl||0)+9.8*(g-0.85)/l*dt);p.slx=-ux/l;p.slz=-uz/l;}}}
+  if(p.sl>0){if(!steep)p.sl=Math.max(0,p.sl-14*dt);t.x+=p.slx*p.sl*dt;t.z+=p.slz*p.sl*dt;if(p.sl>FOOT_TUMBLE){footFall(p.slx*p.sl,p.slz*p.sl);return;}}
   pushBoxes(t,0.4,p.inside?intBoxes(p.inside,p.y):ins?ins.boxes:gatherBoxes(t.x,t.z),p.inside?undefined:p.y);
   if(!ins&&outBlocked(t.x,t.z,p.y)){if(!outBlocked(t.x,p.z,p.y))t.z=p.z;else if(!outBlocked(p.x,t.z,p.y))t.x=p.x;else{t.x=p.x;t.z=p.z;}}
   if(p.inside&&intBlocked(p.inside,t.x,t.z,p.y)){  // the side of a staircase or the edge of a floor: slide along it, or stop
     if(!intBlocked(p.inside,t.x,p.z,p.y))t.z=p.z;else if(!intBlocked(p.inside,p.x,t.z,p.y))t.x=p.x;else{t.x=p.x;t.z=p.z;}}if(!ins)for(const c of nearCars(t.x,t.z,6))if(Math.abs(c.obj.position.y-p.y)<2)pushCarOBB(t,0.4,c);  // (not a car on the street below a platform)
   if(!ins)for(const q of peds)if(q.ok&&Math.abs(q.man.g.position.y-p.y)<2){const g=q.man.g.position,dx=t.x-g.x,dz=t.z-g.z,d=Math.hypot(dx,dz);if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}  // people are solid
   if(!ins){airFolkPush(t,p.y);castleFolkPush(t,p.y);townFolkPush(t,p.y);beachFolkPush(t,p.y);ckFolkPush(t,p.y);azFolkPush(t,p.y);touristPush(t,p.y);}  // (and the people at the airports: js/airfolk.js, at the castle: js/castlefolk.js, in Sunset Cay's town: js/v2folk.js)
-  const moved=Math.hypot(t.x-p.x,t.z-p.z)/Math.max(dt,1e-4);p.x=t.x;p.z=t.z;
-  const gy=p.inside?intFloor(p.inside,p.x,p.z,p.y):p.deck?p.deck.y:groundY(p.x,p.z,p.y);if(inp.jump&&p.y<=gy+0.01)p.vy=6.5;
-  p.vy-=20*dt;p.y+=p.vy*dt;if(p.y<=gy||(p.vy<=0&&p.y-gy<0.45)){p.y=gy;p.vy=0;}  // (you walk down stairs and kerbs instead of hopping)
+  // (off the ground, or on open ground: not into ground that stands more than a step over your feet, a cliff's face)
+  let gt=ins?0:groundY(t.x,t.z,p.y);if(!ins&&(fs||p.y>g0+0.05)&&gt>p.y+0.6+1.3*Math.hypot(t.x-p.x,t.z-p.z)){t.x=p.x;t.z=p.z;gt=g0;}
+  const moved=Math.hypot(t.x-p.x,t.z-p.z)/Math.max(dt,1e-4),vx=(t.x-p.x)/Math.max(dt,1e-4),vz=(t.z-p.z)/Math.max(dt,1e-4);p.x=t.x;p.z=t.z;
+  const gy=p.inside?intFloor(p.inside,p.x,p.z,p.y):p.deck?p.deck.y:gt;if(inp.jump&&p.y<=gy+0.01&&!steep)p.vy=6.5;
+  p.vy-=20*dt;p.y+=p.vy*dt;
+  if(p.y<=gy||(p.vy<=0&&p.y-gy<0.45&&!steep)){const hit=p.vy;p.y=gy;p.vy=0;if(hit<-FOOT_FALL&&!ins){footFall(vx,vz);return;}}  // (you walk down stairs and kerbs instead of hopping; not down a cliff: there you fall)
   // your model (js/people.js): a leap while you're off the ground, leaning into a turn, the head turning to where the camera looks
   const M=p.man,air=p.y>gy+0.05,dl=wrapA(cam.yaw-p.h);M.air=air?p.vy:null;M.rollT=clamp(turn/Math.max(dt,1e-3)*moved*0.006,-0.14,0.14);
   M.look=Math.abs(dl)<1.9?[clamp(dl,-1.1,1.1)*0.85,clamp((0.14-cam.pitch)*0.5,-0.35,0.35)]:null;
@@ -82,6 +93,16 @@ function drive(dt,inp){
   c.v=Vx*fx+Vz*fz;c.vl=Vx*rx+Vz*rz;
   c.vl*=Math.exp(-(hb?1.1:lerp(9,3.5,clamp((sp-14)/20,0,1)))*T.grip*dt);
   pos.x+=(fx*c.v+rx*c.vl)*dt;pos.z+=(fz*c.v+rz*c.vl)*dt;
+  // (a wall of ground, the foot of a cliff: where the smooth ground (slopeY, js/world.js) has risen more on the way
+  // than a slope of about 55 degrees would, with the car on it: the car is put back, and bounces off or scrapes along
+  // the face. Otherwise a fast car was carried up any cliff: its face is only a few metres across)
+  {const mx=(fx*c.v+rx*c.vl)*dt,mz=(fz*c.v+rz*c.vl)*dt,st=Math.hypot(mx,mz);
+    if(st>1e-4&&c.th!==undefined&&Math.abs(pos.y-c.th)<0.6&&slopeY(pos.x,pos.z,pos.y)>c.th+0.35+1.45*st){
+      const gx=slopeY(pos.x+1.5,pos.z,pos.y)-slopeY(pos.x-1.5,pos.z,pos.y),gz=slopeY(pos.x,pos.z+1.5,pos.y)-slopeY(pos.x,pos.z-1.5,pos.y),gl=Math.hypot(gx,gz)||1,nx=-gx/gl,nz=-gz/gl;
+      pos.x-=mx;pos.z-=mz;Vx=fx*c.v+rx*c.vl;Vz=fz*c.v+rz*c.vl;const vn=Vx*nx+Vz*nz;
+      if(vn<-2){Vx-=nx*vn*1.25;Vz-=nz*vn*1.25;cam.shake=Math.min(1,-vn/15);carThud(cam.shake);carDentWall(c,nx,nz,-vn*1.25);}
+      else{if(vn<0){Vx-=nx*vn;Vz-=nz*vn;}Vx*=0.96;Vz*=0.96;}
+      c.v=Vx*fx+Vz*fz;c.vl=Vx*rx+Vz*rz;}}
   {const hv=propHits(c,fx*c.v+rx*c.vl,fz*c.v+rz*c.vl);if(hv){c.v=hv[0]*fx+hv[1]*fz;c.vl=hv[0]*rx+hv[1]*rz;}}  // knocking down lamp posts, bins... (js/breakables.js)
   const [hx,hz]=carBoxPush(c);
   if(hx||hz){const n=Math.hypot(hx,hz),nx=hx/n,nz=hz/n;Vx=fx*c.v+rx*c.vl;Vz=fz*c.v+rz*c.vl;const vn=Vx*nx+Vz*nz;

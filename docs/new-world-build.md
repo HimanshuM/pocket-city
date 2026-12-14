@@ -222,6 +222,41 @@ Seen from afar from every island and bridge (`v2FarBlock`).
 *Done when:* the mountain reads as a mountain from the jetty, the hotel and the bridges; you cannot walk or drive
 up the cliff; walking off its top makes you fall; tile build time and triangles within budget.
 
+**T2 is done (2026-12-14): Lone Peak** (`js/v2mount.js`; `pocketCity.mountain()`, `pocketCity.summit()`,
+`mountCheck()`). The owner agreed the place (the open land in the cay's north-middle) and the height (about
+190 m, an 80 m face toward the town); the name is a placeholder of mine (`MOUNT.name`). What was built, and how it
+was checked, is in CLAUDE.md under "Lone Peak" and "Steep ground on foot". The numbers: top 189 m over the sea,
+the face about 85 degrees, the foot 50 m from the nearest road; walking at the face from below gains nothing
+(jumping neither), walking off the top you fall, tumble and get up at the foot 85 m below; a car driven at the face
+bounces off it and gets no higher than its foot, and up the gentle side it gets about a third of the way; 92% of the
+mountain is under 50 degrees and the top can be reached on foot by picking a way (straight up the back you meet a
+steep band, slide and tumble); a fine tile builds in about the same time as a 5 m one (its ground is 2,048
+triangles instead of 512; 16 fine tiles); draw calls 116 to 202 round it.
+
+**What T2 found, for the steps that follow:**
+- **The far view from above is the weak point** (design decision I, steps T3, T4 and V). From the top you look
+  down on the loaded tiles as a square of real ground with trees, and beyond it the far view: plain hazy colour in
+  20 m cells, no trees, roads or buildings, lit by one grey level, not the day's light (at sunset the real rock
+  glows and the far view doesn't). T4's summit is only worth the climb once this is better: trees and buildings
+  from afar, the far view lit by the sun's colour and direction, and no hard edge where the loaded tiles stop.
+- **The depth buffer was 16 bits** in the render target the frame is drawn into (three.js r128's default), which
+  hid distant low land under the sea from any height. Fixed (a stencil buffer, for the 24 bits of depth that come
+  with it): see CLAUDE.md, "The picture's depth". The far meshes' polygon offsets still push low land back a
+  little at grazing angles: watch for land vanishing near the horizon from high up.
+- **Half real, half far** on something big and near: a mountain 300 m away had its lower tiles real and its upper
+  ones the far view. `V2_KEEP` builds the rock's tiles as one within 700 m. The new world's mountains will need
+  the general form of this: levels of detail between the loaded tiles and the far view.
+- **Fine cells and the 5 m grid.** A tile is 5 m or 2.5 m as a whole (`v2Fine`); `ch.v2h` stays the 5 m corners
+  for old readers, `ch.v2f` is the drawn grid. Holes in the ground (tunnel mouths, the cave, the car park) only
+  exist in 5 m tiles. For L1/L4, decide the cell size per tile from the slope itself, and give holes a form that
+  doesn't depend on it.
+- **A heightfield can't overhang**: the face is about 85 degrees at best, its relief comes from ribs in plan and
+  from the shader. Caves, arches and overhangs need meshes of their own (as the castle's cave has).
+- **Rules on foot are everywhere now**, the old world too. A fall of 4 m or more ends in a tumble wherever you are
+  out of doors; watch for places where the game itself drops you from a height.
+- **Not done here:** parked cars still stand level on slopes; bikes untested on slopes; people other than you
+  don't know about steep ground; nothing stops a car being parked half way up by the handbrake's grip.
+
 **T3. The forest.** Dense jungle round the mountain's foot and up its flanks: trees as instances with a cheap far
 form, undergrowth, ferns, vines, a darker light under the canopy, its own sounds; trees kept off roads, plots and
 the trail (`v2Open`).
@@ -509,4 +544,5 @@ Add as you go:
 |---|---|---|---|---|
 | The map, draft 2 | done | 2026-12-13 | e0be39a | Being refined with the owner |
 | T1 cars on slopes | done | 2026-12-13 | | Tilt and follow island ground; camera above it |
-| T2 | | | | |
+| T2 the mountain as ground | done | 2026-12-14 | | Lone Peak (js/v2mount.js): shape, rock by slope, fine tiles, rules on foot, cars stopped by cliffs, far view, maps; 24-bit depth |
+| T3 | | | | |

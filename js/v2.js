@@ -1,6 +1,6 @@
 /* ---------- world v2: Sunset Cay ---------- */
 import * as THREE from 'three';
-import {CH,GREENS,HALF,clamp,hash2,pick,rng,shade} from './util.js';
+import {CH,GREENS,HALF,clamp,hash2,pick,rng,shade,smooth} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {REFL_LAYER,scene} from './renderer.js';
 import {facadeMat,glowMat,propMat} from './textures.js';
@@ -13,6 +13,7 @@ import {MAP_COLS} from './hud.js';
 import {BM_COL,bmLabel,bmX,bmZ} from './worldmap.js';
 import {AO} from './contact.js';
 import {poolFloor,poolMeshes} from './pools.js';
+import {MOUNT,mountAt,mountBare,mountH,mountOnMap,mountOnMini} from './v2mount.js';
 import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,cartStopDraw,castleClear,castleHole,
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,hotelClear,
   hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,marinaOnMap,marinaOnMini,rdClear,
@@ -104,29 +105,55 @@ function v2Cliff(x,z,h){const C=V2_CLIFF,w=1-clamp((Math.hypot(x-C.x,z-C.z)-C.R)
 // to R; it fades out within 12 m of the coast, so its seaward side is a steep bank down to the shore
 const V2_KNOLL={x:15873,z:-2080,R:55,r:20,H:9};
 function v2Knoll(x,z){const K=V2_KNOLL,dd=Math.hypot(x-K.x,z-K.z);if(dd>=K.R)return 0;const t=clamp((K.R-dd)/(K.R-K.r),0,1);return K.H*t*t*(3-2*t)*clamp(v2Dist(x,z)/12,0,1);}
-const v2Hn=(x,z)=>v2Cliff(x,z,v2Hn0(x,z)+v2Ridge(x,z)+v2Knoll(x,z));
-function v2Color(h,d,ny){
-  if(d<0||h<SEA_Y+0.15)return [0.74,0.7,0.56];  // wet sand under the water
+// (and Lone Peak, the mountain in the cay's north-middle: js/v2mount.js)
+const v2Hn=(x,z)=>v2Cliff(x,z,v2Hn0(x,z)+v2Ridge(x,z)+v2Knoll(x,z)+mountH(x,z));
+// Steep ground is rock: from a slope of about 44 degrees (ny, the normal's y, 0.72) grass gives way to bare limestone,
+// all rock by about 56 (0.56); and wherever the mountain says it's bare (its top, the scree under its face: mountBare).
+// v2Rock: [how much rock 0..1, how much of that is scree]; the tile's mesh carries the first in its uv.x, which the
+// terrain's shader draws as rock (rockDetail in js/surface.js). Grey, darker and lighter in patches, ochre stains.
+const V2_ROCK=[[0.61,0.595,0.56],[0.45,0.44,0.42],[0.67,0.55,0.4],[0.68,0.65,0.59]],_v2Rk=[0,0];
+function v2Rock(ny,x,z){let w=smooth(0.72,0.56,ny),sc=0;if(x!==undefined&&mountAt(x,z)){const b=mountBare(x,z);if(b[0]>w){w=b[0];sc=b[1];}}_v2Rk[0]=w;_v2Rk[1]=sc;return _v2Rk;}
+function v2Color(h,d,ny,x,z){
+  if(d<0||h<SEA_Y+0.15){_v2Rk[0]=_v2Rk[1]=0;return [0.74,0.7,0.56];}  // wet sand under the water
   const sand=[0.86,0.79,0.6],grass=[0.5,0.7,0.37],t=clamp((d-30)/18,0,1),dry=clamp((1-ny)*5,0,0.35);
-  return [0,1,2].map(i=>(sand[i]*(1-t)+grass[i]*t)*(1-dry)+[0.55,0.5,0.4][i]*dry);}
+  const c=[0,1,2].map(i=>(sand[i]*(1-t)+grass[i]*t)*(1-dry)+[0.55,0.5,0.4][i]*dry),[w,sc]=v2Rock(ny,x,z);if(w<=0)return c;
+  const n1=x===undefined?0.5:terVN(x/33+7.1,z/33+3.9),n2=x===undefined?0.2:terVN(x/13+1.2,z/13+8.8),dk=smooth(0.35,0.75,n1)*0.7*(1-sc),oc=smooth(0.55,0.8,n2)*0.55*(1-sc);
+  return c.map((v,i)=>{let k=V2_ROCK[0][i];k+=(V2_ROCK[1][i]-k)*dk;k+=(V2_ROCK[2][i]-k)*oc;k+=(V2_ROCK[3][i]-k)*sc;return v+(k-v)*w;});}
 // open natural ground, nothing built there? For trees, bushes and grass (js/grass.js); the margins: how far to keep
 // from a road's edge, the town's buildings, Coral Key's plots, Azure Isle's sites, the safari park's things
 const v2Open=(x,z,rm,tm,cm,am,wm)=>rdClear(x,z,rm)&&twClear(x,z,tm)&&hotelClear(x,z)&&castleClear(x,z)&&lightClear(x,z)&&ckClear(x,z,cm)&&azClear(x,z,am)&&wildClear(x,z,wm);
 // the ground as built: the natural ground levelled under the roads (js/v2roads.js)
 const v2H=(x,z)=>twCut(x,z,hotelLevel(x,z,castleLevel(x,z,wdLevel(x,z,azLevel(x,z,ckLevel(x,z,v2Flatten(x,z,v2Hn(x,z))))))));  // (and the safari park's water holes: js/v2wild.js)  // (and under the castle's ruins: js/v2castle.js)  // (levelled under the hotel, js/v2hotel.js, and cut down under the shops' floors: js/v2shops.js)
 const V2_N=16;  // ground cells across a tile (5 m)
+// tiles of steep ground are drawn in cells half that size: every tile that reaches within r of a point in V2_FINE
+// (so far the mountain's cliff and top). A fine tile has none of the holes the 5 m grid knows (tunnel mouths, the
+// castle's cave, the hotel's car park): keep them apart.
+const V2_FINE=[{x:MOUNT.x,z:MOUNT.z,r:125}];
+const v2Fine=(cx,cz)=>V2_FINE.some(f=>Math.hypot(clamp(f.x,cx*CH,(cx+1)*CH)-f.x,clamp(f.z,cz*CH,(cz+1)*CH)-f.z)<f.r);
 // a tile of the island: its own little builder, then the same chunk record makeChunk keeps
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),I:new GB(),GL:new GB(),U:new GB(),PL:new GB(),PW:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
-  const N=V2_N,S=CH/N,T=k.T,hs=new Float32Array((N+1)*(N+1));let top=-1e9;
-  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const lx=-HALF+i*S,lz=-HALF+j*S,x=ox+lx,z=oz+lz,h=v2H(x,z);hs[j*(N+1)+i]=h;top=Math.max(top,h);}
-  {const b=T.p.length/3,H=(i,j)=>hs[clamp(j,0,N)*(N+1)+clamp(i,0,N)],
-      nAt=(i,j)=>{const gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz);return [-gx/l,1/l,-gz/l];};
-    for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const h=H(i,j),n=nAt(i,j);
-      T.p.push(-HALF+i*S,h,-HALF+j*S);T.n.push(...n);T.c.push(...v2Color(h,v2Dist(ox-HALF+i*S,oz-HALF+j*S),n[1]));T.uv.push(0.02,0.48);}
-    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x0=ox-HALF+i*S,z0=oz-HALF+j*S;if(caveCell(x0,z0)){caveSkin(T,i,j,nAt);continue;}
-      if(tunHole(x0,z0)||castleHole(x0,z0)||hotelHole(x0,z0))continue;const a=b+j*(N+1)+i,c=a+N+1;T.i.push(a,c,c+1,a,c+1,a+1);}}  // (holes in front of the tunnel's mouths: js/v2tunnel.js)
+  // The ground: a grid of F x F cells, 5 m each (V2_N across), or 2.5 m in a tile of steep ground (v2Fine: the
+  // mountain's cliff and top), with a ring of points beyond the tile's edge so the shading at its edges is its
+  // neighbour's too. hs: the heights at the 5 m grid's corners (what the grass and the shore read); hf: the grid as
+  // drawn (the same thing in a 5 m tile), which everything stands on (v2Grid).
+  const N=V2_N,S=CH/N,T=k.T,hs=new Float32Array((N+1)*(N+1)),fine=v2Fine(cx,cz),F=fine?N*2:N,s=CH/F,W=F+3,e=new Float32Array(W*W);
+  for(let j=-1;j<=F+1;j++)for(let i=-1;i<=F+1;i++)e[(j+1)*W+i+1]=v2H(ox-HALF+i*s,oz-HALF+j*s);
+  const H=(i,j)=>e[(j+1)*W+i+1];
+  if(fine){const set=(i,j,v)=>{e[(j+1)*W+i+1]=v;};  // (an edge shared with a 5 m tile: its odd points on the line between their neighbours, so the two meshes meet)
+    if(!v2Fine(cx,cz-1))for(let i=1;i<F;i+=2)set(i,0,(H(i-1,0)+H(i+1,0))/2);
+    if(!v2Fine(cx,cz+1))for(let i=1;i<F;i+=2)set(i,F,(H(i-1,F)+H(i+1,F))/2);
+    if(!v2Fine(cx-1,cz))for(let j=1;j<F;j+=2)set(0,j,(H(0,j-1)+H(0,j+1))/2);
+    if(!v2Fine(cx+1,cz))for(let j=1;j<F;j+=2)set(F,j,(H(F,j-1)+H(F,j+1))/2);}
+  const q=F/N;for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)hs[j*(N+1)+i]=H(i*q,j*q);
+  let hf=hs;if(fine){hf=new Float32Array((F+1)*(F+1));hf.N=F;for(let j=0;j<=F;j++)for(let i=0;i<=F;i++)hf[j*(F+1)+i]=H(i,j);}
+  {const b=T.p.length/3,nAt=(i,j)=>{const gx=(H(i+1,j)-H(i-1,j))/(2*s),gz=(H(i,j+1)-H(i,j-1))/(2*s),l=Math.hypot(gx,1,gz);return [-gx/l,1/l,-gz/l];};
+    for(let j=0;j<=F;j++)for(let i=0;i<=F;i++){const h=H(i,j),n=nAt(i,j),x=ox-HALF+i*s,z=oz-HALF+j*s;
+      T.p.push(-HALF+i*s,h,-HALF+j*s);T.n.push(...n);T.c.push(...v2Color(h,v2Dist(x,z),n[1],x,z));T.uv.push(0.02+_v2Rk[0],0.48);}  // (uv.x: how much of it is rock, for the shader)
+    for(let j=0;j<F;j++)for(let i=0;i<F;i++){const x0=ox-HALF+i*s,z0=oz-HALF+j*s;
+      if(!fine){if(caveCell(x0,z0)){caveSkin(T,i,j,nAt);continue;}if(tunHole(x0,z0)||castleHole(x0,z0)||hotelHole(x0,z0))continue;}  // (holes in front of the tunnel's mouths: js/v2tunnel.js; none in a fine tile)
+      const a=b+j*(F+1)+i,c=a+F+1;T.i.push(a,c,c+1,a,c+1,a+1);}}
   // a cell of the cliff over the castle's cave, in fine cells (js/v2castle.js: caveSkinH): its edges are the ground's
   // as the 5 m grid draws it, so it meets the cells round it; no faces between the mouth's roof and the way out
   function caveSkin(T,i,j,nAt){const M=16,s=S/M,b=T.p.length/3,kd=[],n00=nAt(i,j),n10=nAt(i+1,j),n01=nAt(i,j+1),n11=nAt(i+1,j+1),hv=[];
@@ -136,18 +163,18 @@ function v2Chunk(cx,cz){
       if(k===1||k===3){const gx=(at(p+1,q)-at(p-1,q))/((Math.min(p+1,M)-Math.max(p-1,0))*s),gz=(at(p,q+1)-at(p,q-1))/((Math.min(q+1,M)-Math.max(q-1,0))*s),l=Math.hypot(gx,1,gz);n=[-gx/l,1/l,-gz/l];}
       else n=[0,1,2].map(c=>fz>fx?n00[c]+fz*(n01[c]-n00[c])+fx*(n11[c]-n01[c]):n00[c]+fx*(n10[c]-n00[c])+fz*(n11[c]-n10[c]));  // (as the grid's corners shade it)
       const x=-HALF+(i+fx)*S,z=-HALF+(j+fz)*S,w=0.85+0.15*Math.sin(x*2.3+z*1.7)*Math.sin(z*2.9-x*0.8);
-      T.p.push(x,h,z);T.n.push(...n);const cl=v2Color(h,v2Dist(ox+x,oz+z),k===1||k===3?0:n[1]);T.c.push(...(k===1||k===3?cl.map(c=>c*w):cl));T.uv.push(0.02,0.48);}
+      T.p.push(x,h,z);T.n.push(...n);const cl=v2Color(h,v2Dist(ox+x,oz+z),k===1||k===3?0:n[1]);T.c.push(...(k===1||k===3?cl.map(c=>c*w):cl));T.uv.push(0.02+_v2Rk[0],0.48);}
     const tri=(a,c,d)=>{const ks=[kd[a],kd[c],kd[d]];if(ks.includes(2)&&ks.includes(3))return;T.i.push(b+a,b+c,b+d);};
     for(let q=0;q<M;q++)for(let p=0;p<M;p++){const a=q*(M+1)+p,c=a+M+1;tri(a,c,c+1);tri(a,c+1,a+1);}}
-  const Y=(lx,lz)=>v2Grid(hs,lx,lz);
+  const Y=(lx,lz)=>v2Grid(hf,lx,lz);
   const wood=terVN(ox/400+3.1,oz/400+9.4),nt=Math.round(2+30*clamp((wood-0.45)/0.3,0,1));  // trees: woods in some parts, a few lone ones elsewhere
   for(let i=0;i<nt;i++){const x=(r()-0.5)*76,z=(r()-0.5)*76,s=0.9+r()*0.6,g=pick(GREENS,r),y=Y(x,z)-0.15;
-    if(v2Dist(ox+x,oz+z)<55||!v2Open(ox+x,oz+z,RD_FLAT+2,2,3,3,1))continue;
+    if(v2Dist(ox+x,oz+z)<55||!v2Open(ox+x,oz+z,RD_FLAT+2,2,3,3,1)||v2Steep(hf,x,z,ox,oz)>0.3)continue;  // (not on rock)
     if(r()<0.25)pineTree(T,x,y,z,s);else leafTree(T,x,y,z,s,g);solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
   // bushes: more in the woods (their own random numbers, so the tile's layout stays as it was; you walk through them)
   {const rb=rng(hash2(cx,cz)^0x51ed),nb=Math.round(5+22*clamp((wood-0.4)/0.3,0,1));
     for(let i=0;i<nb;i++){const x=(rb()-0.5)*78,z=(rb()-0.5)*78,s=0.7+rb()*0.8,g=pick(GREENS,rb);
-      if(v2Dist(ox+x,oz+z)<52||!v2Open(ox+x,oz+z,2.2,1.5,2,2,0))continue;shrub(T,x,Y(x,z)-0.12,z,s,shade(g,0.92));}}
+      if(v2Dist(ox+x,oz+z)<52||!v2Open(ox+x,oz+z,2.2,1.5,2,2,0)||v2Steep(hf,x,z,ox,oz)>0.6)continue;shrub(T,x,Y(x,z)-0.12,z,s,shade(g,0.92));}}
   rdDraw(k,cx,cz);  // the roads, junctions, lamps and the car hire lot (js/v2roads.js)
   twDraw(k,cx,cz);  // the harbour town's pavements and buildings (js/v2town.js)
   ckDraw(k,cx,cz);  // Coral Key's estates, its gate and the lamps along Coral Drive (js/v2coral.js)
@@ -161,28 +188,42 @@ function v2Chunk(cx,cz){
   const mP=meshOf(k.P,propMat,true),mPL=poolMeshes(k.PL,k.PW,meshOf),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(T,terMat,true),meshOf(k.G,glowMat,false),mI,mGL,mU,...mPL].filter(Boolean);  // (mPL: swimming pools' basins, js/pools.js)
   meshes.forEach(m=>{if(m.material!==propMat&&m!==mGL&&m!==mU&&!mPL.includes(m))m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:k.cars,signals:[],lamps:k.lamps,hlamps:k.hlamps,lanes:[],doors:[],raised:k.raised,rails:[],paved:[],glows:k.glows,
-    type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs,inner:mI};  // (inner: the shops' insides, drawn only near: updateShopFolk in js/v2shops.js)
+    type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs,v2f:hf,inner:mI};  // (inner: the shops' insides, drawn only near: updateShopFolk in js/v2shops.js)
   for(const c of k.cars)c.src=ch;
   ch.ao=new Float32Array(k.ao);AO.v++;
   chunks.set(key,ch);}
 // The islands from afar: beyond the loaded tiles, each tile's ground in 20 m cells joins the far hills' mesh
 // (terFarBlock, updateFarTerrain in js/terrain.js), out to V2_FAR blocks, so you see the other islands across the
 // water; woods darker; a tile that's all sea has none (null)
+// (V2_TALL: tiles seen from further still, out to V2_TALL_FAR blocks, so the mountain shows from every island and bridge)
+const V2_TALL=[],V2_TALL_FAR=80;
+{const M=MOUNT;for(let cx=Math.floor((M.x-M.RX)/CH);cx<=Math.floor((M.x+M.RX)/CH);cx++)for(let cz=Math.floor((M.z-M.RX)/CH);cz<=Math.floor((M.z+M.RX)/CH);cz++)
+  if(Math.hypot(clamp(M.x,cx*CH,(cx+1)*CH)-M.x,clamp(M.z,cz*CH,(cz+1)*CH)-M.z)<M.RX)V2_TALL.push([cx,cz]);}
+// V2_KEEP: tiles kept built, all of them, while you're within its r of its middle, however far the streaming reaches
+// (updateStreaming in js/world.js; the far view leaves them out): the mountain's cliff and top (its fine tiles), so
+// from the roads round it the rock is the real thing in the day's light, not half real and half the far view's plain
+// shape. v2Keep(F, m): V2_KEEP if F is within reach (and m more), else null.
+const V2_KEEP={x:MOUNT.x,z:MOUNT.z,r:700,tiles:V2_TALL.filter(([cx,cz])=>v2Fine(cx,cz)),keys:new Set()};V2_KEEP.tiles.forEach(([cx,cz])=>V2_KEEP.keys.add(cx+','+cz));
+const v2Keep=(F,m=0)=>Math.hypot(F.x-V2_KEEP.x,F.z-V2_KEEP.z)<V2_KEEP.r+m?V2_KEEP:null;  // (m: a margin, so they aren't built and thrown away over and over at the edge)
 const V2_FAR=24,V2_FAR_BUDGET={n:0,t:0};  // (V2_FAR_BUDGET: tiles worked out this frame and when it began: at most 2 ms of them a frame, the rest the next, so arriving doesn't stall)
 function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>0&&performance.now()-V2_FAR_BUDGET.t>2)return undefined;V2_FAR_BUDGET.n++;const N=4,S=CH/N,hs=[],p=[],n=[],c=[];let land=false;
   for(let j=0;j<=N+2;j++)for(let i=0;i<=N+2;i++)hs.push(v2H(cx*CH+(i-1)*S,cz*CH+(j-1)*S));const H=(i,j)=>hs[(j+1)*(N+3)+i+1];
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=cx*CH+i*S,z=cz*CH+j*S,h=H(i,j),gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz),d=v2Dist(x,z);
-    if(h>SEA_Y-0.3)land=true;p.push(x,h-0.4,z);n.push(-gx/l,1/l,-gz/l);let col=v2Color(h,d,1/l);
-    const wood=clamp((terVN(x/400+3.1,z/400+9.4)-0.45)/0.3,0,1)*clamp((d-55)/30,0,1);col=col.map((v,k)=>v*(1-0.55*wood)+[0.16,0.3,0.14][k]*0.55*wood);c.push(...col);}
+    if(h>SEA_Y-0.3)land=true;p.push(x,h-0.4,z);n.push(-gx/l,1/l,-gz/l);let col=v2Color(h,d,1/l,x,z);
+    const wood=clamp((terVN(x/400+3.1,z/400+9.4)-0.45)/0.3,0,1)*clamp((d-55)/30,0,1)*(1-_v2Rk[0]);col=col.map((v,k)=>v*(1-0.55*wood)+[0.16,0.3,0.14][k]*0.55*wood);c.push(...col);}
   return land?{p,n,c}:null;}
-// the height of a tile's ground mesh at (lx, lz) round its middle, on the same triangles it's drawn with
-function v2Grid(hs,lx,lz){const N=V2_N,S=CH/N,u=clamp((lx+HALF)/S,0,N-1e-6),v=clamp((lz+HALF)/S,0,N-1e-6),i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j,
+// how much rock there is at (lx, lz) of a tile, by the slope of its ground there and what the mountain says (0..1)
+function v2Steep(hs,lx,lz,ox,oz){const d=1.5,gx=(v2Grid(hs,lx+d,lz)-v2Grid(hs,lx-d,lz))/(2*d),gz=(v2Grid(hs,lx,lz+d)-v2Grid(hs,lx,lz-d))/(2*d);
+  return v2Rock(1/Math.hypot(gx,1,gz),ox+lx,oz+lz)[0];}
+// the height of a tile's ground mesh at (lx, lz) round its middle, on the same triangles it's drawn with (hs: a
+// tile's heights, V2_N cells across, or hs.N in a tile of steep ground)
+function v2Grid(hs,lx,lz){const N=hs.N||V2_N,S=CH/N,u=clamp((lx+HALF)/S,0,N-1e-6),v=clamp((lz+HALF)/S,0,N-1e-6),i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j,
     h=(a,b)=>hs[(j+b)*(N+1)+i+a];
   return fz>fx?h(0,0)+fz*(h(0,1)-h(0,0))+fx*(h(1,1)-h(0,1)):h(0,0)+fx*(h(1,0)-h(0,0))+fz*(h(1,1)-h(1,0));}
 // groundY on the island: the ground mesh (worked out if its tile isn't built), and anything raised on it (its
 // tiles', and structures': the ferry jetty)
 // the bare ground as its mesh draws it (worked out if its tile isn't built)
-function v2Land(x,z,cx,cz){const ch=chunks.get(cx+','+cz);return ch&&ch.v2h?v2Grid(ch.v2h,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);}
+function v2Land(x,z,cx,cz){const ch=chunks.get(cx+','+cz);return ch&&ch.v2f?v2Grid(ch.v2f,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);}
 // the smooth ground a car tilts with: the mesh, a road's or the tunnel's surface; no kerbs, steps or floors
 function v2Slope(x,z,y,cx,cz){let g=v2Land(x,z,cx,cz);const t=tunAt(x,z,y);if(t!==null)g=t;const rs=rdSurf(x,z,y);if(rs!==null&&rs>g)g=rs;return g;}
 function v2Ground(x,z,y,cx,cz){
@@ -196,12 +237,12 @@ function v2Ground(x,z,y,cx,cz){
   return g;}
 // the big map: the island's outline, filled as land
 function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;for(const I of V2_ISLES){g.beginPath();I.seg.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();}
-  rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);lightOnMap(g,ox,oz);ckOnMap(g,ox,oz);azOnMap(g,ox,oz);wildOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
+  mountOnMap(g,ox,oz);rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);lightOnMap(g,ox,oz);ckOnMap(g,ox,oz);azOnMap(g,ox,oz);wildOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
   for(const I of V2_ISLES)bmLabel(g,I.name,bmX(I.label[0]+ox),bmZ(I.label[1]+oz),I===V2_ISLAND?16:13,'800','rgba(20,23,31,.6)');}
 // the minimap: the island's land over its tiles' sea
 // (only what's within MINI_R of the minimap's middle: the whole town is thousands of shapes)
 const MINI_R=180;
-function v2OnMini(mg,F){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){const [a,b,c,d]=I.box,m=MINI_R/CH;if(F.x/CH<a-m||F.x/CH>c+1+m||F.z/CH<b-m||F.z/CH>d+1+m)continue;mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}rdOnMini(mg,F);tunOnMini(mg);twOnMini(mg,F);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);azOnMini(mg);wildOnMini(mg);cartOnMini(mg);safariOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
+function v2OnMini(mg,F){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){const [a,b,c,d]=I.box,m=MINI_R/CH;if(F.x/CH<a-m||F.x/CH>c+1+m||F.z/CH<b-m||F.z/CH>d+1+m)continue;mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}mountOnMini(mg,F);rdOnMini(mg,F);tunOnMini(mg);twOnMini(mg,F);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);azOnMini(mg);wildOnMini(mg);cartOnMini(mg);safariOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
 // where the game starts while World v2 is being built (js/main.js): on foot at the car hire lot by Sunset Cay's
 // jetty, your car in a free bay beside you (the lot's own hire cars take every other bay from its west end)
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
@@ -210,4 +251,4 @@ const v2Island=(cx,cz)=>v2Tile(cx,cz)?v2IsleAt((cx+0.5)*CH,(cz+0.5)*CH)[1]:null;
 export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,V2_CLUSTER,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,
   V2_NEAR,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,
   V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET,MINI_R,v2Open,v2Land,
-  v2Slope};
+  v2Slope,V2_ROCK,_v2Rk,v2Rock,V2_FINE,v2Fine,v2Steep,V2_TALL,V2_TALL_FAR,V2_KEEP,v2Keep};

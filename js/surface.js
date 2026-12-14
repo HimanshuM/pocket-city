@@ -207,6 +207,26 @@ vec3 surfDetail(vec3 c,float m){
     sdGrad+=wC*(jg.x*jx+jg.y*jz);}
   sdGrad+=sg.x*(vec3(1.0,0.0,0.0)-n*n.x)+sg.y*(vec3(0.0,0.0,1.0)-n*n.z);
   return c;}
+/* Rock: the terrain's steep ground. js/v2.js gives each point of a tile's ground how much of it is rock (uv.x, from
+   its slope and what the mountain says is bare), and here it gets a rock face's look. The detail is laid on from
+   three sides (looking along x, along z and down) and blended by which way the face looks, so nothing is stretched
+   down a cliff: on a face, level beds of lighter and darker rock, joints, dark streaks where water runs down, grain;
+   from above, stones (scree, ledges). Its relief the same way (gr: the slope, in the world). */
+float rockFace(vec2 q,out vec2 sg){  // (q: along the face, up)
+  vec4 t=texture2D(sdTex,q*0.06),nn=texture2D(sdNrm,q*0.06);
+  float bed=texture2D(sdTex,vec2(q.x*0.007,q.y*0.085)+0.23).g-0.5,run=texture2D(sdTex,vec2(q.x*0.021,q.y*0.0017)+0.4).g;
+  sg=sdSl(nn)*1.5+(nn.ba-0.5)*${(2*SD_SLOPE).toFixed(1)}*t.b;
+  return (1.0+(t.r-0.5)*0.2+(t.g-0.5)*0.24+(t.a-0.5)*0.1+bed*0.38)*(1.0-0.36*t.b)*(1.0-0.34*smoothstep(0.52,0.8,run));}
+float rockTop(vec2 q,out vec2 sg){
+  vec4 t=texture2D(sdTex,q*0.21),t2=texture2D(sdTex,q*0.045+0.6);sg=sdSl(texture2D(sdNrm,q*0.21))*1.6;
+  return (1.0+(t.r-0.5)*0.34+(t.g-0.5)*0.26+(t2.g-0.5)*0.2)*(1.0-0.2*t2.b);}
+vec3 rockDetail(vec3 c,out vec3 gr){
+  vec3 n=normalize(vNlN),P=vNlW,w=abs(n);w*=w;w*=w;float k=0.0,ws=0.0;vec2 sg;gr=vec3(0.0);
+  vec3 ex=vec3(1.0,0.0,0.0)-n*n.x,ey=vec3(0.0,1.0,0.0)-n*n.y,ez=vec3(0.0,0.0,1.0)-n*n.z;w/=w.x+w.y+w.z;
+  if(w.x>0.03){k+=w.x*rockFace(P.zy,sg);gr+=w.x*(sg.x*ez+sg.y*ey);ws+=w.x;}
+  if(w.z>0.03){k+=w.z*rockFace(P.xy+17.3,sg);gr+=w.z*(sg.x*ex+sg.y*ey);ws+=w.z;}
+  if(w.y>0.03){k+=w.y*rockTop(P.xz,sg);gr+=w.y*(sg.x*ex+sg.y*ez);ws+=w.y;}
+  gr/=ws;return c*k/ws;}
 /* Trees (the sixth step: plants; setting OPT.plants, sdFol). A tree's crown is a few lumpy blobs or cones: here each
    gets leaves. Its colour is broken into clumps and single leaves (the noise picture looked up on two slanted planes
    through the tree as it stands before the wind bends it, P, so the leaves ride with the branch), lighter and
@@ -239,6 +259,11 @@ const BUMP_MAX=3,BUMP_SKY=[0.6,0.45],BUMP_LIGHT=lambert=>`{vec3 bD=nlBump;float 
 #endif
   reflectedLight.indirectDiffuse*=clamp(bK,0.5,1.6);}
 `;
+// the terrain: its usual detail, and rock's where a point is rock (uv.x - 0.02: 0..1, its edge broken up by noise)
+const ROCK_MIX=`{float rk=clamp(vSdU-0.02,0.0,1.0);vec3 c0=diffuseColor.rgb;
+  if(rk>0.02)rk=smoothstep(0.2,0.8,rk+(texture2D(sdTex,vNlW.xz*0.052).g-0.5)*0.6*(1.0-abs(2.0*rk-1.0)));
+  if(rk<0.98)diffuseColor.rgb=surfDetail(c0,vSd);
+  if(rk>0.02){vec3 g0=sdGrad,g1;vec3 c1=rockDetail(c0,g1);diffuseColor.rgb=mix(diffuseColor.rgb,c1,rk);sdGrad=mix(g0,g1,rk);}}`;
 // which: 'prop' (only marked shapes), 'ter' (all but trees), 'all'; ground: the old cities' road plane (its paint is whatever is bright)
 function addSurface(mat,which,ground){
   const prev=mat.onBeforeCompile,tr=which!=='all';
@@ -248,7 +273,7 @@ function addSurface(mat,which,ground){
     if(tr)sh.vertexShader='varying float vSd,vSdU;varying vec3 vSdP;\n'+sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvSdU=uv.x;vSd=uv.x<-9.5?(uv.y<0.4?-1.0:-0.5):'+(which==='prop'?'uv.y':'0.9')+';vSdP=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vSdV;\n'+(tr?'varying float vSd,vSdU;varying vec3 vSdP;\n'+(which==='prop'?RAIL_GLSL:''):'')+(which==='prop'?'#define SD_PROP\n':'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+'#define SD_LEAF 0.085\n'+SD_GLSL+'void main() {')
-      .replace('#include <color_fragment>','#include <color_fragment>\n  '+(which==='prop'?'if(vSd>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vSd<'+(SD_RAIL[1]+0.005).toFixed(3)+'){if(railGap(vSdU,vSd))discard;}else ':'')+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.61)diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);'
+      .replace('#include <color_fragment>','#include <color_fragment>\n  '+(which==='prop'?'if(vSd>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vSd<'+(SD_RAIL[1]+0.005).toFixed(3)+'){if(railGap(vSdU,vSd))discard;}else ':'')+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.61)'+(which==='ter'?ROCK_MIX:'diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);')
         :'if(sdOn>0.5)diffuseColor.rgb=surfDetail(diffuseColor.rgb,0.9);'));
     const ph=mat.isMeshPhongMaterial;
     if(ph)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{'+BUMP_N+'normal=normalize((viewMatrix*vec4(bN,0.0)).xyz);}');
@@ -269,4 +294,5 @@ function sdPave(P,c){const u=P.uv,n=u.length-8;for(let i=0;i<4;i++){u[n+i*2]=64+
 // a builder's own shapes get the detail (not models copied in with GB.geo): before it's built into a mesh
 // (a builder of insides, marked by evenLight in js/v2shops.js, gets SD_IN: plain grain, no weather or wear)
 function surfMark(gb){const u=gb.uv,v=gb.indoor?SD_IN:SD_UV;for(let i=1;i<u.length;i+=2)if(u[i]===0.48)u[i]=v;}
-export {SD_LUMP,SD_SLOPE,SD_TEX,SD_NRM,BUMP_N,BUMP_MAX,BUMP_SKY,BUMP_LIGHT,SD_N,SD_UV,SD_SLAB,sdTexture,SD_U,SD_DERIV,SD_PAINT,SD_ROAD,SD_IN,SD_RAIL,RAIL_GLSL,SD_PAVE,sdPave,SD_GLSL,addSurface,surfMark};
+export {SD_LUMP,SD_SLOPE,SD_TEX,SD_NRM,BUMP_N,BUMP_MAX,BUMP_SKY,BUMP_LIGHT,SD_N,SD_UV,SD_SLAB,sdTexture,SD_U,SD_DERIV,
+  SD_PAINT,SD_ROAD,SD_IN,SD_RAIL,RAIL_GLSL,SD_PAVE,sdPave,SD_GLSL,addSurface,surfMark,ROCK_MIX};
