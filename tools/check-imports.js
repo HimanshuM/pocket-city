@@ -11,7 +11,7 @@ const BROWSER = new Set([...Object.getOwnPropertyNames(globalThis), 'window', 'd
   'sessionStorage', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'AudioContext', 'webkitAudioContext',
   'Image', 'HTMLCanvasElement', 'innerWidth', 'innerHeight', 'devicePixelRatio', 'location', 'matchMedia', 'getComputedStyle',
   'screen', 'history', 'ResizeObserver', 'KeyboardEvent', 'PointerEvent', 'OffscreenCanvas', 'ImageData', 'Path2D',
-  'visualViewport', 'pocketCity', 'alert', 'addEventListener']);
+  'visualViewport', 'pocketCity', 'alert', 'addEventListener', 'indexedDB']);
 const mods = {}, exportsOf = {};
 for (const f of files) {
   const src = fs.readFileSync(ROOT + f, 'utf8');

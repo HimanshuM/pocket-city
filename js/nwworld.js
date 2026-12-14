@@ -14,12 +14,38 @@ import {BM,bmX,bmZ} from './index.js';  // (files loaded later: index.js runs ev
 
 const NWW={ready:false,overlay:true,img:null};
 const nwTick=()=>new Promise(r=>setTimeout(r,0));
-// the boot step (new world only): the relief, then the distance to the coast
-async function nwBuild(){const t0=performance.now(),R=await NW.relief(nwTick),t1=performance.now();await nwTick();
+// the boot step (new world only): the arrays from the browser's store if they were made from this very plan and code
+// (step G5), else the relief, then the distance to the coast, and they're stored for next time
+const NW_KEEP=['dist','hgt','col','cls','flags','urb','down','dock','flat','lake','river','Fq','segs','AREA'];
+async function nwBuild(){const t0=performance.now(),hash=nwHash();
+  const got=await nwStoreGet().catch(()=>null);
+  if(got&&got.hash===hash&&got.v===NW_STORE_V){Object.assign(NWW,got.data,{W:NW.W,H:NW.H,S:NW.S,ready:true,from:'store',hash,ms:{store:Math.round(performance.now()-t0)}});nwBytes();return;}
+  const R=await NW.relief(nwTick),t1=performance.now();await nwTick();
   const dist=NW.coast(R),t2=performance.now();R.canvas.width=1;  // (the map page's picture: the big map draws its own from the arrays)
   Object.assign(NWW,{W:NW.W,H:NW.H,S:NW.S,dist,hgt:R.hgt,col:R.col,cls:R.cls,flags:R.flags,urb:R.urb,down:R.down,dock:R.dock,flat:R.flat,
-    lake:R.lake,river:R.river,segs:R.coastSegs,Fq:R.Fq,AREA:R.AREA,ready:true,ms:{relief:Math.round(t1-t0),coast:Math.round(t2-t1)}});
-  NWW.bytes=['dist','hgt','col','cls','flags','urb','down','dock','flat','lake','river','Fq'].reduce((a,k)=>a+NWW[k].byteLength,0)+NWW.segs.segs.byteLength+NWW.segs.head.byteLength+NWW.segs.next.byteLength;}
+    lake:R.lake,river:R.river,segs:R.coastSegs,Fq:R.Fq,AREA:R.AREA,ready:true,from:'made',hash,ms:{relief:Math.round(t1-t0),coast:Math.round(t2-t1)}});
+  nwBytes();
+  // (copying them out happens now, writing them to disk after: a fraction of a second, only when they've been made)
+  const data={};for(const k of NW_KEEP)data[k]=NWW[k];const t3=performance.now();
+  NWW.saved=await nwStorePut({v:NW_STORE_V,hash,data}).then(()=>true,()=>false);NWW.ms.store=Math.round(performance.now()-t3);}
+function nwBytes(){NWW.bytes=['dist','hgt','col','cls','flags','urb','down','dock','flat','lake','river','Fq'].reduce((a,k)=>a+NWW[k].byteLength,0)+NWW.segs.segs.byteLength+NWW.segs.head.byteLength+NWW.segs.next.byteLength;}
+
+/* the browser's store (IndexedDB): one record, the arrays and the fingerprint of what made them */
+const NW_DB='pocketCity.newWorld',NW_STORE_V=1;
+// a fingerprint of the plan and the code that turns it into land: every list in NW and every function's source
+// (so changing a town's place or the relief's noise makes the store out of date, and the arrays are made again)
+function nwHash(){let a=0x811c9dc5,b=0x01000193^NW_STORE_V;
+  const eat=t=>{for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,0x5bd1e995)^(b>>>15);}};
+  for(const k of Object.keys(NW).sort()){const v=NW[k];eat(k);eat(typeof v==='function'?String(v):JSON.stringify(v)||'');}
+  return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');}
+function nwStoreOpen(){return new Promise((res,rej)=>{if(typeof indexedDB==='undefined')return rej(new Error('no IndexedDB'));
+  const r=indexedDB.open(NW_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('arrays');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'));});}
+async function nwStoreGet(){const db=await nwStoreOpen();
+  return new Promise((res,rej)=>{const q=db.transaction('arrays','readonly').objectStore('arrays').get('world');q.onsuccess=()=>{db.close();res(q.result||null);};q.onerror=()=>{db.close();rej(q.error);};});}
+async function nwStorePut(rec){const db=await nwStoreOpen();
+  return new Promise((res,rej)=>{const t=db.transaction('arrays','readwrite');t.objectStore('arrays').put(rec,'world');t.oncomplete=()=>{db.close();res();};t.onerror=t.onabort=()=>{db.close();rej(t.error);};});}
+// forget the stored arrays (console: nwForget(); the next start of the new world makes them again)
+function nwForget(){return nwStoreOpen().then(db=>new Promise(res=>{const t=db.transaction('arrays','readwrite');t.objectStore('arrays').delete('world');t.oncomplete=()=>{db.close();res('forgotten');};}));}
 
 // world metres -> the arrays' points (fractional, wrapped)
 const _nwp=[0,0];
@@ -68,5 +94,5 @@ function nwOnMap(g,ox,oz,s){if(!NWW.ready||!NWW.overlay)return;g.imageSmoothingE
   g.drawImage(nwMapImage(),bmX(-NW.MX0*1000+ox),bmZ(-NW.MY0*1000+oz),NW.KW*1000*s,NW.KH*1000*s);g.imageSmoothingEnabled=true;}
 function nwOverlay(on=!NWW.overlay){NWW.overlay=!!on;BM.dirty=true;return NWW.overlay;}
 
-export {NWW,nwTick,nwBuild,nwP,nwBil,nwNear,nwDist,nwHeight,nwColor,nwCover,nwFlags,nwBuilt,nwAt,nwMapImage,nwOnMap,
+export {NWW,nwTick,NW_KEEP,nwBuild,nwBytes,NW_DB,NW_STORE_V,nwHash,nwStoreOpen,nwStoreGet,nwStorePut,nwForget,nwP,nwBil,nwNear,nwDist,nwHeight,nwColor,nwCover,nwFlags,nwBuilt,nwAt,nwMapImage,nwOnMap,
   nwOverlay,_nwp,NW_NEAR,NW_BLEND};

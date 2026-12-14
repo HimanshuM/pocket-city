@@ -402,6 +402,11 @@ script into files the build bundles; whichever keeps `dist/index.html` opening f
 - **Being "in" a settlement** needs land that's built up (the town mask, over 0.3) near its middle: the mask spills over harbours, so water never counts.
 - **Cheap enough for the HUD, not for every plant:** `nwPlace` is about 45 us; something asked thousands of times a tile should use `biomeAt` and the region (`nwRegion(x, z).look`) instead.
 
+**What G5 found, for the steps that follow:**
+- **IndexedDB, not baked files:** the arrays are about 64 MB, too big to bundle into `dist/index.html`, and IndexedDB works from file:// in Chrome. Stored once (0.4 s, the first time), read back in about 0.3 s. A browser that won't store them (a private window) makes them every start, as in G3.
+- **The fingerprint covers the plan and every function on NW**, so the store can never be stale after an edit; the built game and the dev server have different fingerprints (the built code is compressed) and so keep a copy each. Anything new the arrays come to depend on (code outside NW) must go into `nwHash` or bump `NW_STORE_V`.
+- **Boot in the new world is now about 3 s, of which the trail up Lone Peak's planning is 2 to 2.5 s**: the next thing to cache, if boot matters again.
+
 ### Phase L: land
 
 **L1. Ground you can walk on.** New islands' tiles through the existing switch points (`v2Tile`, `v2Chunk`,
@@ -654,3 +659,4 @@ Add as you go:
 | G2 the new-world mode | done | 2026-12-14 | | `?world=new`; old places off, old boot steps and updates skipped; boot ~3 s against ~9.5 s; boats sail anywhere at sea and across the seams; 40 old blocks fingerprinted identical before and after |
 | G3 the world arrays | done | 2026-12-14 | | js/nwrelief.js (the map's relief, shared), js/nwworld.js (`NWW`, `nwDist`, `nwHeight`, `nwAt`...); map page pixel-identical; 64 MB; coast distance exact within 180 m; boot step 3.9–5.8 s on a loaded machine (G5) |
 | G4 regions | done | 2026-12-14 | | `NW.LOOKS`, `NW.BIOMES` (js/nwdata.js); js/nwregion.js: 2 km regions, `nwPlace`, `nwBadge` (HUD), `nwPath()`; a region 0.14 ms, `nwPlace` about 45 us |
+| G5 boot time | done | 2026-12-14 | | IndexedDB keyed by a fingerprint of the plan and its code (`nwHash`); second start: the land in 0.3 s, boot 3.0 s (before G3: 3.2 s); first start +0.4 s to store it; also from file:// |
