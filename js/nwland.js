@@ -10,6 +10,7 @@ import {SEA_Y} from './coast.js';
 import {terMat,terVN} from './terrain.js';
 import {AO} from './contact.js';
 import {V2_CLUSTER,V2_N,v2Grid} from './v2.js';
+import {nwCarve,nwWaterAt} from './nwwater.js';
 // The new world's islands as ground you can walk on (docs/new-world-build.md, step L1). Every 80 m tile near one of
 // the new islands (nwTile: its middle within NWL_SHELF m of their coast, not the Sunset Islands' own tiles) is built
 // here instead of as an empty sea block: makeChunk -> nwChunk, groundY -> nwGround, slopeY -> nwSlope, camFloor ->
@@ -37,7 +38,10 @@ function nwTile(cx,cz){if(!NEW_WORLD||!NWW.ready)return false;cx=wrapCX(cx);cz=w
 const NWL_SUN=8,nwSunset=(cx,cz)=>{const b=V2_CLUSTER;return cx>=b[0]-NWL_SUN&&cx<=b[2]+NWL_SUN&&cz>=b[1]-NWL_SUN&&cz<=b[3]+NWL_SUN;};
 
 // the ground's height at (x, z): land, shore, sea floor
-function nwH(x,z,d=nwDist(x,z)){let hb=Math.max(nwHeight(x,z),0);
+// (and the lakes and rivers cut into it: nwCarve, js/nwwater.js)
+function nwH(x,z,d=nwDist(x,z)){return nwCarve(x,z,nwH0(x,z,d));}
+// the ground before the water's cut into it
+function nwH0(x,z,d=nwDist(x,z)){let hb=Math.max(nwHeight(x,z),0);
   if(d<0)return Math.max(SEA_Y+d*(0.05+0.6*clamp(hb/200,0,1)),-45);  // (the sea floor: steeper where the land's high)
   const shore=SEA_Y+(0.6-SEA_Y)*Math.min(d/40,1)**0.8,s=smooth(9,64,d);if(s<=0)return shore;
   // (near the shore the land may rise only so steeply: gently behind a beach, a little more elsewhere, a cliff only where
@@ -53,10 +57,10 @@ function nwFlagW(x,z,bit){const W=NWW.W,H=NWW.H,[fx,fy]=nwP(x,z),ix=Math.floor(f
     a=F[iy*W+ix]&bit?1:0,b=F[iy*W+ix1]&bit?1:0,c=F[iy1*W+ix]&bit?1:0,e=F[iy1*W+ix1]&bit?1:0;
   return (a*(1-u)+b*u)*(1-v)+(c*(1-u)+e*u)*v;}
 // the ground's colour [r, g, b] (0..1) at a point h high, d from the coast, ny its normal's y; NWL_RK[0]: how much is rock
-const NWL_SAND=[0.86,0.79,0.6],NWL_WET=[0.74,0.7,0.56],NWL_SHINGLE=[0.5,0.48,0.43],NWL_ROCK=[0.52,0.5,0.47],NWL_LAKE=[0.33,0.45,0.52],NWL_GRASS=[0.5,0.66,0.36],NWL_DRY=[0.72,0.64,0.48],NWL_RK=[0];
+const NWL_SAND=[0.86,0.79,0.6],NWL_WET=[0.74,0.7,0.56],NWL_SHINGLE=[0.5,0.48,0.43],NWL_ROCK=[0.52,0.5,0.47],NWL_LAKE=[0.3,0.3,0.25],NWL_GRASS=[0.5,0.66,0.36],NWL_DRY=[0.72,0.64,0.48],NWL_RK=[0];
 function nwGroundCol(x,z,h,d,ny){const f=nwFlags(x,z),F=NW.FLAG,beach=!!(f&F.beach);NWL_RK[0]=0;
   if(d<0||h<SEA_Y+0.15)return beach||h>SEA_Y-6?(beach?NWL_WET:NWL_SHINGLE):NWL_SHINGLE.map(v=>v*0.85);  // (under the water: wet sand off a beach, else shingle)
-  if(f&F.lake)return NWL_LAKE;  // (a lake's floor, until it has water: step L3)
+  {const wl=nwWaterAt(x,z);if(wl!==null&&h<wl+0.2){const k=clamp((wl-h)/4,0,1);return NWL_LAKE.map((v,i)=>v+([0.62,0.58,0.47][i]-v)*(1-k));}}  // (under a lake or a river: sand at the edge, darker mud deeper, js/nwwater.js)
   let c=nwColor(x,z).map(v=>v/255);
   // (towns and cities aren't built yet: under them the natural ground, not the map's pale built-up colour)
   {const u=nwBil(NWW.urb,x,z)/255;if(u>0.02){const t=f&F.arid?NWL_DRY:NWL_GRASS,k=Math.min(1,u*1.3)*0.85;c=c.map((v,i)=>v+(t[i]-v)*k);}}
@@ -103,5 +107,5 @@ const nwHere=(x,z)=>nwTile(Math.floor(x/CH),Math.floor(z/CH));
 // a few places to look at the land (console: nwLook('summit') etc., on foot; also pocketCity.nwSpot(name))
 const NWL_SPOTS={field:[50.2,12.3],fjord:[12.659,13.073],summit:[10.9,10.9],crater:[13.6,33.9],sound:[46.03,39.2],beach:[39.74,41.76]};
 function nwSpot(name){const s=NWL_SPOTS[name];if(!s)return Object.keys(NWL_SPOTS).join(', ');return NW.toWorld(s[0],s[1]);}
-export {NWL_SUN,nwSunset,NWL_SHELF,_nwT,nwTile,nwH,NWL_SAND,NWL_WET,NWL_SHINGLE,NWL_ROCK,NWL_LAKE,NWL_GRASS,NWL_DRY,NWL_RK,nwFlagW,nwGroundCol,nwChunk,NWL_STAT,nwStats,nwLand,nwSlope,nwGround,isleDist,nwHere,
+export {nwH0,NWL_SUN,nwSunset,NWL_SHELF,_nwT,nwTile,nwH,NWL_SAND,NWL_WET,NWL_SHINGLE,NWL_ROCK,NWL_LAKE,NWL_GRASS,NWL_DRY,NWL_RK,nwFlagW,nwGroundCol,nwChunk,NWL_STAT,nwStats,nwLand,nwSlope,nwGround,isleDist,nwHere,
   NWL_SPOTS,nwSpot};

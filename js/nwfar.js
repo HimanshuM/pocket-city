@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import {CH,NEW_WORLD,OPT,R,clamp} from './util.js';
 import {nwDist} from './nwworld.js';
-import {camera,scene,skyMat} from './renderer.js';
+import {REFL_LAYER,REFL_PASS,camera,scene,skyMat} from './renderer.js';
 import {chunks} from './world.js';
 import {SEA_Y} from './coast.js';
 import {terFar,terFarMat} from './terrain.js';
 import {player} from './player.js';
 import {night} from './daynight.js';
 import {V2_CLUSTER,V2_FAR,V2_TALL,V2_TALL_FAR,v2Color,v2Dist,v2H} from './v2.js';
+import {nwLakeNear} from './nwwater.js';
 import {NWL_SUN,nwGroundCol,nwH} from './nwland.js';
 import {seaUnder} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Seeing far in the new world (docs/new-world-build.md, step L2): beyond the loaded tiles the whole world's land is one
@@ -36,20 +37,23 @@ import {seaUnder} from './index.js';  // (files loaded later: index.js runs ever
 
 const NWF_N=16,NWF_LV=[{c:20,reach:900},{c:80,reach:5000},{c:320,reach:26000},{c:1280,reach:Infinity}];
 const NWF_HX=32000,NWF_HZ=24000;  // half the world's width and height: nothing further than this either way (it would be drawn twice)
-const NWF_MS=3,NWF_CLEAR=26000,NWF_SEA0=1250;
+const NWF_LAKE=[0.36,0.55,0.66],NWF_MS=3,NWF_CLEAR=26000,NWF_SEA0=1250;
 const NWF={L:NWF_CLEAR,patches:new Map(),queue:[],key:'',dirty:false,mergeT:0,land:null,sea:null,box:null,stat:{built:0,ms:0,worst:0}};
 
 /* the shader: the far hills', plus the coast distance and what's left out */
 const NWF_U=Object.assign({},terFarMat.uniforms,{fb:{value:new THREE.Vector4(0,0,-1,0)},v2b:{value:new THREE.Vector4()},v2t:{value:new THREE.Vector4()},
-  ext:{value:new THREE.Vector2(NWF_HX,NWF_HZ)}});
+  ext:{value:new THREE.Vector2(NWF_HX,NWF_HZ)},reflPass:REFL_PASS});
 const nwfMat=new THREE.ShaderMaterial({uniforms:NWF_U,
-  vertexShader:terFarMat.vertexShader.replace('attribute float win;','attribute float win;attribute float cd;varying float vCd;').replace('vWin=win;','vWin=win;vCd=cd;'),
-  fragmentShader:terFarMat.fragmentShader.replace('varying float vD,vWin;','varying float vD,vWin;uniform vec4 fb,v2b,v2t;uniform vec2 ext;varying float vCd;')
+  vertexShader:terFarMat.vertexShader.replace('attribute float win;','attribute float win;attribute float cd;varying float vCd;uniform float reflPass;').replace('vWin=win;','vWin=win;vCd=cd;')
+    .replace('if(d>950.0)w.xyz=cameraPosition+r*((950.0+300.0*(1.0-exp(-(d-950.0)/5000.0)))/d);','float P0=reflPass>0.5?380.0:950.0,P1=reflPass>0.5?120.0:300.0;if(d>P0)w.xyz=cameraPosition+r*((P0+P1*(1.0-exp(-(d-P0)/5000.0)))/d);'),  // (in the reflection snapshot, whose camera sees only 520 m, pulled in nearer: js/renderer.js)
+  fragmentShader:terFarMat.fragmentShader.replace('varying float vD,vWin;','varying float vD,vWin;uniform vec4 fb,v2b,v2t;uniform vec2 ext;uniform float reflPass;varying float vCd;')
     .replace('void main(){float d=distance(vW.xz,camP.xz);if(d<cut)discard;',
       // (fb: the focus's tile x, z, the rings round it that are built, the Sunset Islands' far view's rings; v2b, v2t: the
       // Sunset Islands' tiles and their mountain's, which their own far view draws within those rings)
       `void main(){if(vCd<0.0)discard;if(abs(vW.x-camP.x)>ext.x||abs(vW.z-camP.z)>ext.y)discard;
-  vec2 tb=floor(vW.xz/${CH}.0);float rg=max(abs(tb.x-fb.x),abs(tb.y-fb.y));if(rg<=fb.z)discard;
+  vec2 tb=floor(vW.xz/${CH}.0);float rg=max(abs(tb.x-fb.x),abs(tb.y-fb.y));
+  if(reflPass>0.5){if(distance(vW.xz,cameraPosition.xz)<170.0)discard;}else if(rg<=fb.z)discard;  // (the snapshot draws only the tiles within 180 m: js/renderer.js)
+ 
   if(tb.x>=v2b.x&&tb.x<=v2b.z&&tb.y>=v2b.y&&tb.y<=v2b.w&&(rg<=fb.w||tb.x>=v2t.x&&tb.x<=v2t.z&&tb.y>=v2t.y&&tb.y<=v2t.w&&rg<=${V2_TALL_FAR}.0))discard;
   float d=0.0;`),
   polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
@@ -58,13 +62,14 @@ const nwfMat=new THREE.ShaderMaterial({uniforms:NWF_U,
 /* a patch: level L, index (i, j) on that level's grid of patches; null if it's all sea */
 const nwfKey=(L,i,j)=>L+':'+i+':'+j;
 function nwfSun(x,z){const b=V2_CLUSTER,m=NWL_SUN*CH;return x>=b[0]*CH-m&&x<(b[2]+1)*CH+m&&z>=b[1]*CH-m&&z<(b[3]+1)*CH+m;}
-function nwfPatch(L,i,j){const t0=performance.now(),c=NWF_LV[L].c,N=NWF_N,P=c*N,x0=i*P,z0=j*P,W=N+3,hs=new Float32Array(W*W),ds=new Float32Array(W*W);let land=false;
+function nwfPatch(L,i,j){const t0=performance.now(),c=NWF_LV[L].c,N=NWF_N,P=c*N,x0=i*P,z0=j*P,W=N+3,hs=new Float32Array(W*W),ds=new Float32Array(W*W),wm=new Uint8Array(W*W);let land=false;
   for(let b=-1;b<=N+1;b++)for(let a=-1;a<=N+1;a++){const x=x0+a*c,z=z0+b*c,q=(b+1)*W+a+1;
-    if(nwfSun(x,z)){const d=v2Dist(x,z);ds[q]=d;hs[q]=v2H(x,z);}else{const d=nwDist(x,z);ds[q]=d;hs[q]=d>0?nwH(x,z,d):SEA_Y;}
+    if(nwfSun(x,z)){const d=v2Dist(x,z);ds[q]=d;hs[q]=v2H(x,z);}else{const d=nwDist(x,z);ds[q]=d;hs[q]=d>0?nwH(x,z,d):SEA_Y;if(d>0){const lk=nwLakeNear(x,z,0);if(lk){hs[q]=lk[0].level-1.5;wm[q]=1;}}}  // (in a lake: flat water, just under the real one's surface where that's drawn)
     if(ds[q]>0&&a>=0&&a<=N&&b>=0&&b<=N)land=true;}
   if(!land)return null;
   const H=(a,b)=>hs[(b+1)*W+a+1],D=(a,b)=>ds[(b+1)*W+a+1],p=[],n=[],col=[],cd=[],idx=[];
   for(let b=0;b<=N;b++)for(let a=0;a<=N;a++){const x=x0+a*c,z=z0+b*c,h=H(a,b),d=D(a,b),gx=(H(a+1,b)-H(a-1,b))/(2*c),gz=(H(a,b+1)-H(a,b-1))/(2*c),l=Math.hypot(gx,1,gz);
+    if(wm[(b+1)*W+a+1]){p.push(x,h,z);n.push(0,1,0);col.push(...NWF_LAKE);cd.push(d);continue;}  // (a lake from afar)
     p.push(x,h,z);n.push(-gx/l,1/l,-gz/l);col.push(...(nwfSun(x,z)?v2Color(h,d,1/l,x,z):nwGroundCol(x,z,h,d,1/l)));cd.push(d);}
   for(let b=0;b<N;b++)for(let a=0;a<N;a++){const q=b*(N+1)+a,r=q+N+1;idx.push(q,r,r+1,q,r+1,q+1);}
   // the skirt: each edge's points again, hanging down, both ways round (so it shows from either side)
@@ -96,11 +101,11 @@ function nwfRing(F){const cx=Math.floor(F.x/CH),cz=Math.floor(F.z/CH);let r=-1;
   return [cx,cz,r];}
 
 /* the far sea: rings round the camera */
-const NWF_SEA_U={fogCol:NWF_U.fogCol,camP:NWF_U.camP,nwL:NWF_U.nwL,hor:skyMat.uniforms.hor,top:skyMat.uniforms.top,deep:{value:new THREE.Color(0x2b7ea8)},lit:{value:1}};
+const NWF_SEA_U={reflPass:REFL_PASS,fogCol:NWF_U.fogCol,camP:NWF_U.camP,nwL:NWF_U.nwL,hor:skyMat.uniforms.hor,top:skyMat.uniforms.top,deep:{value:new THREE.Color(0x2b7ea8)},lit:{value:1}};
 const nwfSeaMat=new THREE.ShaderMaterial({uniforms:NWF_SEA_U,
-  vertexShader:`uniform vec3 camP;varying vec3 vW;varying float vD;
+  vertexShader:`uniform vec3 camP;uniform float reflPass;varying vec3 vW;varying float vD;
 void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vD=-(viewMatrix*w).z;vec3 r=w.xyz-cameraPosition;float d=length(r);
-  if(d>950.0)w.xyz=cameraPosition+r*((950.0+300.0*(1.0-exp(-(d-950.0)/5000.0)))/d);gl_Position=projectionMatrix*viewMatrix*w;}`,
+  float P0=reflPass>0.5?380.0:950.0,P1=reflPass>0.5?120.0:300.0;if(d>P0)w.xyz=cameraPosition+r*((P0+P1*(1.0-exp(-(d-P0)/5000.0)))/d);gl_Position=projectionMatrix*viewMatrix*w;}`,
   // (as the real sea's shader in js/coast.js has it, without the ripples: the water's own colour, and the sky reflected
   // more the lower you look across it)
   fragmentShader:`uniform vec3 fogCol,camP,hor,top,deep;uniform float nwL,lit;varying vec3 vW;varying float vD;
@@ -115,8 +120,8 @@ function nwfSeaGeo(){const K=56,S=96,R0=NWF_SEA0,R1=200000,p=[],idx=[];
 
 /* each frame (main loop, new world, after updateFarTerrain) */
 function updateNwFar(F){if(!NEW_WORLD)return;
-  if(!NWF.land){NWF.want=new Set();NWF.land=NWF_LV.map(()=>{const m=new THREE.Mesh(new THREE.BufferGeometry(),nwfMat);m.frustumCulled=false;scene.add(m);return m;});NWF.sel=NWF_LV.map(()=>'');NWF.dirty=NWF_LV.map(()=>false);NWF.tris=NWF_LV.map(()=>0);
-    NWF.sea=new THREE.Mesh(nwfSeaGeo(),nwfSeaMat);NWF.sea.frustumCulled=false;NWF.sea.position.y=SEA_Y;scene.add(NWF.sea);}
+  if(!NWF.land){NWF.want=new Set();NWF.land=NWF_LV.map(()=>{const m=new THREE.Mesh(new THREE.BufferGeometry(),nwfMat);m.frustumCulled=false;m.layers.enable(REFL_LAYER);scene.add(m);return m;});NWF.sel=NWF_LV.map(()=>'');NWF.dirty=NWF_LV.map(()=>false);NWF.tris=NWF_LV.map(()=>0);  // (land and sea are seen by the reflection snapshot: lakes and the sea mirror the far land)
+    NWF.sea=new THREE.Mesh(nwfSeaGeo(),nwfSeaMat);NWF.sea.frustumCulled=false;NWF.sea.layers.enable(REFL_LAYER);NWF.sea.position.y=SEA_Y;scene.add(NWF.sea);}
   const on=OPT.skyline&&!player.inside&&!seaUnder();for(const m of NWF.land)m.visible=on;NWF.sea.visible=on;
   // the haze: from the scene's fog at the loaded tiles' edge (set by the weather: nwHazeL), so near and far meet there
   {const d0=R*CH,f=scene.fog,fr=clamp((d0-f.near)/Math.max(1,f.far-f.near),0.0005,0.999);NWF.L=-d0/Math.log(1-fr);NWF_U.nwL.value=NWF.L;}
@@ -147,4 +152,5 @@ function nwHazeL(){const y=camera.position.y;return NWF_CLEAR*(1-0.6*night)*(1+1
 // console: nwFarStats()
 const nwFarStats=()=>({patches:NWF.patches.size,drawn:NWF.sel?NWF.sel.map(s=>s?s.split('|').length:0):0,queued:NWF.queue.length,triangles:NWF.tris&&NWF.tris.reduce((a,b)=>a+b,0),haze:Math.round(NWF.L),
   built:NWF.stat.built,mean:+(NWF.stat.ms/Math.max(1,NWF.stat.built)).toFixed(2),worst:+NWF.stat.worst.toFixed(1),merge:+(NWF.stat.merge||0).toFixed(1)});
-export {NWF_N,NWF_LV,NWF_HX,NWF_HZ,NWF_MS,NWF_CLEAR,NWF_SEA0,NWF,NWF_U,nwfMat,nwfKey,nwfSun,nwfPatch,nwfGet,nwfSelect,nwfRing,NWF_SEA_U,nwfSeaMat,nwfSeaGeo,updateNwFar,nwfMerge,nwHazeL,nwFarStats};
+export {NWF_N,NWF_LV,NWF_HX,NWF_HZ,NWF_MS,NWF_CLEAR,NWF_SEA0,NWF,NWF_U,nwfMat,nwfKey,nwfSun,nwfPatch,nwfGet,nwfSelect,
+  nwfRing,NWF_SEA_U,nwfSeaMat,nwfSeaGeo,updateNwFar,nwfMerge,nwHazeL,nwFarStats,NWF_LAKE};

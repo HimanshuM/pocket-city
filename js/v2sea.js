@@ -13,6 +13,7 @@ import {dayLit} from './daynight.js';
 import {poolAt} from './pools.js';
 import {toast} from './save.js';
 import {V2_CLUSTER,v2Dist,v2H} from './v2.js';
+import {nwWaterAt} from './nwwater.js';
 import {isleDist,nwTile} from './nwland.js';
 import {spaceUnder} from './v2space.js';
 import {WALLET,walletSave} from './v2shops.js';
@@ -40,8 +41,8 @@ const seaHere=(x,z)=>{const cx=wrapCX(Math.floor(x/CH)),cz=wrapCZ(Math.floor(z/C
 /* swimming */
 function swimStep(dt,inp){const p=player;
   if(p.inside||p.deck||p.car||p.sit)return false;
-  if(!p.swim){const P=poolAt(p.x,p.z),wl=P?P.top-0.12:SEA_Y;  // (a swimming pool's water, js/pools.js; else the sea's)
-    if(!P&&(!seaHere(p.x,p.z)||isleDist(p.x,p.z,v2Dist)>4))return false;  // (only in the sea, never down a level under the island)
+  if(!p.swim){const P=poolAt(p.x,p.z),Lw=P?null:nwWaterAt(p.x,p.z),wl=P?P.top-0.12:Lw!==null?Lw:SEA_Y;  // (a swimming pool's water, js/pools.js; a lake's or a river's in the new world, js/nwwater.js; else the sea's)
+    if(!P&&Lw===null&&(!seaHere(p.x,p.z)||isleDist(p.x,p.z,v2Dist)>4))return false;  // (only in the sea, never down a level under the island)
     const g=groundY(p.x,p.z,p.y);if(!(g<wl-SW_DEEP&&p.y<wl-SW_DEEP+0.4))return false;
     p.swim={air:1,t:0,low:false,pool:P,wl};p.vy=Math.min(0,p.vy);p.man.g.rotation.order='YXZ';}
   const S=p.swim,top=S.wl-1.72,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),under=p.y<top-0.3;S.t+=dt;  // (top: your feet's height floating at the surface)
