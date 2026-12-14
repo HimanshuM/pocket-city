@@ -19,6 +19,7 @@ import {fmEdgeKind,fmPieces,nwField} from './nwfarm.js';
 import {nwWaterAt} from './nwwater.js';
 import {nwFlagW,nwH,nwSunset,nwTreeDens} from './nwland.js';
 import {FO,foA,foB,foBush,foFern,foFernlet,foLeafy,foMid,foPalm,forestSound} from './v2forest.js';
+import {nrdClear} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step L4 of docs/new-world-build.md (2026-12-14), first part: trees and undergrowth on the new islands, by landscape.
    What grows where comes from the plan: each landscape (NW.BIOMES: woodland, pine forest, moorland, desert, cloud
    forest...) says how thickly trees grow and which kinds ('island': the island's own, NW.LOOKS[island].trees); NWP_NAMES
@@ -188,7 +189,7 @@ function* nwpCellGen(C){const {i,j,x0,z0}=C;
     const fl=nwFlags(x,z);if(fl&(F.rock|F.snow|F.lake))continue;
     const y=nwH(x,z,d);if(y<SEA_Y+0.5)continue;
     if(y>line-300){const t=smooth(line-300,line,y);if(rk<t)continue;if(M.some(([kk])=>CONIFER.has(kk))&&!CONIFER.has(k)&&r()<t*2){const c=M.find(([kk])=>CONIFER.has(kk));k=c[0];}}
-    if(nwWaterAt(x,z)!==null)continue;
+    if(nwWaterAt(x,z)!==null||!nrdClear(x,z,7))continue;  // (not on a road or its verge: js/nwroads.js)
     const e=2,gx=(nwH(x+e,z)-y)/e,gz=(nwH(x,z+e)-y)/e;if(gx*gx+gz*gz>1.1)continue;  // (no trees over ~46 degrees)
     if(nwBuilt(x,z).urban>0.35&&rk>0.3)continue;  // (towns aren't built yet: a few trees only)
     const K=NWP_KINDS[NWP_KEYS[k]],sz=K.size[0]+(K.size[1]-K.size[0])*s;T.push(x,y-0.25,z,sz,an*6.2832,k,rk,0.85+0.3*nwpHash(x,z),0.88+0.24*nwpHash(z,x));}}
@@ -199,7 +200,7 @@ function* nwpUnderGen(C){const r=rng((Math.imul(C.i,2654435761)^Math.imul(C.j,40
   for(let b=0;b<n;b++){if(b&&performance.now()>NWP.until)yield;for(let a=0;a<n;a++){const x=C.x0+(a+r())*NWP_UC,z=C.z0+(b+r())*NWP_UC,u=r(),q=r(),s=r(),an=r(),rk=r();
     const bm=biomeAt(x,z),[M,den]=nwpUnder(bm);if(!den)continue;
     if(u>den*clamp(0.25+1.2*terVN(x/60+1.7,z/60+9.3),0,1.2))continue;
-    const d=nwDist(x,z);if(d<20)continue;if(nwFlags(x,z)&(F.rock|F.snow|F.lake))continue;
+    const d=nwDist(x,z);if(d<20)continue;if(nwFlags(x,z)&(F.rock|F.snow|F.lake)||!nrdClear(x,z,1.5))continue;
     const k=nwpPick(M,q),reed=NWP_KEYS[k]==='reeds',wl=nwWaterAt(x,z),y=nwH(x,z,d);if(wl!==null&&!(reed&&y>wl-0.6))continue;
     U.push(x,Math.max(y,wl??-1e9)-0.05,z,0.7+0.6*s,an*6.2832,k,rk);}}
   C.U=new Float32Array(U);}
@@ -209,6 +210,7 @@ const NWP_HS=7,_fp=[];
 function* nwpHedgeGen(C){const P=fmPieces(C.x0,C.z0,C.x0+CH,C.z0+CH,_fp).slice(),H=[],F=NW.FLAG;
   for(let q=0;q<P.length;q+=6){if(q&&(q%120===0)&&performance.now()>NWP.until)yield;const x=P[q],z=P[q+1],ux=P[q+2],uz=P[q+3],len=P[q+4],vine=P[q+5];
     if(nwFlagW(x,z,F.farm)<0.5||nwDist(x,z)<30||nwFlags(x,z)&(F.rock|F.snow|F.lake)||nwWaterAt(x,z)!==null)continue;
+    if(!nrdClear(x,z,len/2+3)||!nrdClear(x-ux*len/2,z-uz*len/2,3)||!nrdClear(x+ux*len/2,z+uz*len/2,3))continue;  // (field boundaries stop short of a road: js/nwroads.js)
     const h0=nwH(x-ux*len/2,z-uz*len/2),h1=nwH(x+ux*len/2,z+uz*len/2),rise=(h1-h0)/len;if(Math.abs(rise)>0.7)continue;
     const Fd=nwField(x,z),kind=vine?'vine':fmEdgeKind(Fd.E,(h0+h1)/2,Fd.crop==='vines');
     // (across the slope: sunk to the lower side's ground)

@@ -12,7 +12,7 @@ import {fadeDark} from './interiors.js';
 import {V2_CLUSTER,V2_FAR,V2_TALL,V2_TALL_FAR,v2Color,v2Dist,v2H} from './v2.js';
 import {nwLakeNear,nwWaterAt} from './nwwater.js';
 import {NWL_SUN,nwGroundCol,nwH} from './nwland.js';
-import {seaUnder} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {nrdTint,seaUnder} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Seeing far in the new world (docs/new-world-build.md, step L2): beyond the loaded tiles the whole world's land is one
 // mesh a level (NWF.land) drawn from the land arrays, finer near you and coarser far off, and the sea beyond the real sea
 // plane is one more (NWF.sea): 5 draw calls, so from a mountain or across a strait you see the other islands 30 km off.
@@ -78,7 +78,7 @@ function nwfPatch(L,i,j){const t0=performance.now(),c=NWF_LV[L].c,N=NWF_N,P=c*N,
   const H=(a,b)=>hs[(b+1)*W+a+1],D=(a,b)=>ds[(b+1)*W+a+1],p=[],n=[],col=[],cd=[],idx=[];
   for(let b=0;b<=N;b++)for(let a=0;a<=N;a++){const x=x0+a*c,z=z0+b*c,h=H(a,b),d=D(a,b),gx=(H(a+1,b)-H(a-1,b))/(2*c),gz=(H(a,b+1)-H(a,b-1))/(2*c),l=Math.hypot(gx,1,gz);
     if(wm[(b+1)*W+a+1]){p.push(x,h,z);n.push(0,1,0);col.push(...NWF_LAKE);cd.push(d);continue;}  // (a lake from afar)
-    p.push(x,h,z);n.push(-gx/l,1/l,-gz/l);col.push(...(nwfSun(x,z)?v2Color(h,d,1/l,x,z):nwGroundCol(x,z,h,d,1/l)));cd.push(d);}
+    p.push(x,h,z);n.push(-gx/l,1/l,-gz/l);col.push(...(nwfSun(x,z)?v2Color(h,d,1/l,x,z):nrdTint(x,z,nwGroundCol(x,z,h,d,1/l))));cd.push(d);}  // (a road's line tinted in: nrdTint, js/nwroads.js)
   for(let b=0;b<N;b++)for(let a=0;a<N;a++){const q=b*(N+1)+a,r=q+N+1;idx.push(q,r,r+1,q,r+1,q+1);}
   // the skirt: each edge's points again, hanging down, both ways round (so it shows from either side)
   const drop=c*0.6+2;

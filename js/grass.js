@@ -14,8 +14,8 @@ import {terColor,terMat,terVN} from './terrain.js';
 import {MPR,MPR_W,MR_W,MTN_STREAMS,mprDist,mrKey,mtnStreamDist} from './mountains.js';
 import {addNightLights} from './nightlights.js';
 import {WIND_GLSL,WIND_U,addClouds} from './clouds.js';
-import {NWL_RK,castleHole,caveCell,hotelHole,nwField,nwGroundCol,nwWaterAt,tunHole,v2Dist,v2Grid,v2IsleAt,v2Open,
-  v2Rock} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {NWL_RK,castleHole,caveCell,hotelHole,nrdClear,nwField,nwGroundCol,nwWaterAt,tunHole,v2Dist,v2Grid,v2IsleAt,
+  v2Open,v2Rock} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Open ground was a flat sheet of green. Near the camera it now grows: tufts of grass (a few blades each, leaning
    every way, darker at the foot) and here and there drifts of wild flowers, swaying in the wind (js/clouds.js).
    The sixth step toward a more realistic look (2026-12-11); setting: Plants (OPT.plants: 0 off, 1 some, 2 lush).
@@ -159,6 +159,7 @@ function grCellNw(ch,i,j,L,r,g){const hs=g.hs,S=5,ox=(ch.cx+0.5)*CH,oz=(ch.cz+0.
   for(let b=0;b<GR_N;b++)for(let a=0;a<GR_N;a++){const x=x0+(a+r())*S/GR_N,z=z0+(b+r())*S/GR_N,q=r(),dens=terVN(x/11+3.3,z/11+7.7);
     if(q>(0.2+1.2*dens)*G)continue;
     if(wl!==null&&nwWaterAt(x,z)!==null)continue;
+    if(!nrdClear(x,z,0.3))continue;  // (not on a road: js/nwroads.js)
     const y=v2Grid(hs,x-ox,z-oz);if(y<SEA_Y+0.3)continue;
     const v=0.86+0.26*r(),dry=r()<K.dry,fl=K.fl&&terVN(x/17+40.1,z/17+11.3)>1-K.fl*0.9&&r()<0.25+K.fl*0.4?K.pal[Math.floor(terVN(x/70+5.3,z/70+9.1)*K.pal.length*0.999)]:0;
     L.push(x,y,z,K.size*(0.65+0.4*r()+0.45*dens),r(),-gx/l,-gz/l,col[0]*v*(dry?1.18:1),col[1]*v*(dry?1.04:1),col[2]*v*(dry?0.78:1),fl);}}

@@ -6,13 +6,16 @@ import {NWW,nwBil,nwColor,nwCover,nwDist,nwFlags,nwHeight,nwP} from './nwworld.j
 import {biomeAt} from './nwregion.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {REFL_LAYER,scene} from './renderer.js';
-import {chunks,raisedAt,surfH} from './world.js';
+import {propMat} from './textures.js';
+import {GB} from './geometry.js';
+import {chunks,meshOf,raisedAt,surfH} from './world.js';
 import {SEA_Y} from './coast.js';
 import {terMat,terVN} from './terrain.js';
 import {AO} from './contact.js';
 import {V2_CLUSTER,V2_N,v2Grid} from './v2.js';
 import {FM_COL,nwField} from './nwfarm.js';
 import {nwCarve,nwWaterAt} from './nwwater.js';
+import {nrdDraw,nrdLevel,nrdSurf,nrdWallTop} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The new world's islands as ground you can walk on (docs/new-world-build.md, step L1). Every 80 m tile near one of
 // the new islands (nwTile: its middle within NWL_SHELF m of their coast, not the Sunset Islands' own tiles) is built
 // here instead of as an empty sea block: makeChunk -> nwChunk, groundY -> nwGround, slopeY -> nwSlope, camFloor ->
@@ -40,8 +43,8 @@ function nwTile(cx,cz){if(!NEW_WORLD||!NWW.ready)return false;cx=wrapCX(cx);cz=w
 const NWL_SUN=8,nwSunset=(cx,cz)=>{const b=V2_CLUSTER;return cx>=b[0]-NWL_SUN&&cx<=b[2]+NWL_SUN&&cz>=b[1]-NWL_SUN&&cz<=b[3]+NWL_SUN;};
 
 // the ground's height at (x, z): land, shore, sea floor
-// (and the lakes and rivers cut into it: nwCarve, js/nwwater.js)
-function nwH(x,z,d=nwDist(x,z)){return nwCarve(x,z,nwH0(x,z,d));}
+// (and the lakes and rivers cut into it: nwCarve, js/nwwater.js; the ground levelled to the roads: nrdLevel, js/nwroads.js)
+function nwH(x,z,d=nwDist(x,z)){return nrdLevel(x,z,nwCarve(x,z,nwH0(x,z,d)));}
 // the ground before the water's cut into it
 function nwH0(x,z,d=nwDist(x,z)){let hb=Math.max(nwHeight(x,z),0);
   if(d<0)return Math.max(SEA_Y+d*(0.05+0.6*clamp(hb/200,0,1)),-45);  // (the sea floor: steeper where the land's high)
@@ -99,12 +102,16 @@ function nwChunk(cx,cz){const t0=performance.now(),key=cx+','+cz,ox=(cx+0.5)*CH,
     hs[j*(N+1)+i]=h;p.push(-HALF+i*s,h,-HALF+j*s);n.push(-gx/l,1/l,-gz/l);const col=nwGroundCol(x,z,h,nwDist(x,z),1/l);c.push(...col);uv.push(0.02+NWL_RK[0],0.48);  // (uv.x: how much is rock, for the terrain's shader)
     if(i<N&&j<N){const o=(j*N+i)*4,sea=h<SEA_Y;img.data[o]=sea?120:col[0]*230;img.data[o+1]=sea?178:col[1]*230;img.data[o+2]=sea?214:col[2]*230;img.data[o+3]=255;}}
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+N+1;idx.push(a,b,b+1,a,b+1,a+1);}
+  // (the roads on the minimap's picture: js/nwroads.js)
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(nrdSurf(ox-HALF+(i+0.5)*s,oz-HALF+(j+0.5)*s)!==null){const o=(j*N+i)*4;img.data[o]=img.data[o+1]=58;img.data[o+2]=64;}
   mg.putImageData(img,0,0);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
   const m=new THREE.Mesh(g,terMat);m.castShadow=m.receiveShadow=true;m.layers.enable(REFL_LAYER);
   const grp=new THREE.Group();grp.position.set(ox,0,oz);grp.add(m);scene.add(grp);
-  const ch={key,cx,cz,grp,meshes:[m],boxes:[],parked:[],signals:[],lamps:[],hlamps:[],lanes:[],doors:[],raised:[],rails:[],paved:[],glows:[],
+  // the roads through it (js/nwroads.js): their own props mesh, and their solid parts
+  const P=new GB(),boxes=[];nrdDraw(P,boxes,cx,cz);const mP=meshOf(P,propMat,false),meshes=[m];if(mP){grp.add(mP);meshes.push(mP);}
+  const ch={key,cx,cz,grp,meshes,boxes,parked:[],signals:[],lamps:[],hlamps:[],lanes:[],doors:[],raised:[],rails:[],paved:[],glows:[],
     type:'nw',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:[],v2h:hs,v2f:hs,mini,ao:new Float32Array(0)};
   chunks.set(key,ch);AO.v++;NWL_STAT.n++;const ms=performance.now()-t0;NWL_STAT.ms+=ms;NWL_STAT.worst=Math.max(NWL_STAT.worst,ms);}
 const NWL_STAT={n:0,ms:0,worst:0};  // tiles built, their time in all and the slowest (nwStats() in the console)
@@ -112,9 +119,9 @@ const nwStats=()=>({tiles:NWL_STAT.n,mean:+(NWL_STAT.ms/Math.max(1,NWL_STAT.n)).
 
 // the bare ground as its mesh draws it (worked out if its tile isn't built): for the camera, a car's tilt, footSlope
 function nwLand(x,z,cx,cz){const ch=chunks.get(cx+','+cz);return ch&&ch.v2f?v2Grid(ch.v2f,x-(cx+0.5)*CH,z-(cz+0.5)*CH):nwH(x,z);}
-const nwSlope=(x,z,y,cx,cz)=>nwLand(x,z,cx,cz);
-// groundY on the new islands: the ground, and anything raised on it (structures; nothing yet of the tiles' own)
-function nwGround(x,z,y,cx,cz){let g=nwLand(x,z,cx,cz);const lim=y===undefined?1.5:y+0.5;
+const nwSlope=(x,z,y,cx,cz)=>{const r=nrdSurf(x,z);return r!==null?r:nwLand(x,z,cx,cz);};  // (on a road: its asphalt)
+// groundY on the new islands: the ground, a road's asphalt, and anything raised on it (structures)
+function nwGround(x,z,y,cx,cz){let g=nwLand(x,z,cx,cz);const lim=y===undefined?1.5:y+0.5;{const r=nrdSurf(x,z);if(r!==null&&r>g)g=r;const w=y===undefined?null:nrdWallTop(x,z);if(w!==null&&w>g&&w<=lim)g=w;}  // (a road's asphalt, or the top of a retaining wall beside it: js/nwroads.js)
   for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}return g;}
 // the distance to the nearest coast for the islands' sea code (swimming, under water): the new islands' or the Sunset Islands'
 const isleDist=(x,z,v2d)=>nwTile(Math.floor(x/CH),Math.floor(z/CH))?nwDist(x,z):v2d(x,z);

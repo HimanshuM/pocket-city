@@ -27,8 +27,8 @@ import {dayT} from './daynight.js';
 import {keys,playing,runBtn} from './input.js';
 import {TF,boardablePlane,boatHint,boatMode,cartHint,cartMode,cartStopped,checkInHint,cityName,counterHint,curInt,
   ferryHint,ferryOnMini,flightMode,flightName,flightTicket,focus,heliMode,homeSpot,liftHint,nearBed,nearBoat,
-  nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,nwFlyMode,nwMiniBack,oth,planesOnMap,safariHint,
-  seaHint,serviceHint,swimMode,thingHint,v2Island,v2OnMini,v2Tile,validFlight,wildGateHint} from './index.js';  // (files loaded later: index.js runs every module in order)
+  nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,nrdOnMini,nwFlyMode,nwMiniBack,oth,planesOnMap,
+  safariHint,seaHint,serviceHint,swimMode,thingHint,v2Island,v2OnMini,v2Tile,validFlight,wildGateHint} from './index.js';  // (files loaded later: index.js runs every module in order)
 const map=$('map'),mg=map.getContext('2d');
 const MAP_COLS={boulevard:'#d8cdb8',estate:'#c9dfae',causeway:'#9cc27a',country:'#9cc27a',hills:'#93b86f',oldtown:'#e3c29b',park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',terminus:'#b9b1a2',airport:'#86b86a',railland:'#8fbf72',riverside:'#cfc6b4',castle:'#93c47a',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
@@ -62,6 +62,7 @@ function drawMap(F){
     mg.fillStyle='#867a6b';for(const b of ch.boxes)if(b[4]>6){if(!b.o){mg.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);continue;}
       const [x,z,c,s,hu,hv]=b.o;mg.beginPath();for(const [u,v] of [[-hu,-hv],[hu,-hv],[hu,hv],[-hu,hv]])mg.lineTo(x+u*c+v*s,z-u*s+v*c);mg.fill();}}  // (a turned box: World v2)
   if(v2m)v2OnMini(mg,F);  // (js/v2.js)
+  nrdOnMini(mg,F);  // the new world's roads (js/nwroads.js)
   // rivers, and the streets that bridge them (js/river.js)
   mg.strokeStyle=SEA_COL;mg.lineCap='round';mg.lineJoin='round';
   for(const ch of chunks.values())for(const l of ch.river){if(!l.p)continue;mg.lineWidth=l.w;mg.beginPath();l.p.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.stroke();}

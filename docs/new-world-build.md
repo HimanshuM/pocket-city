@@ -559,6 +559,23 @@ bank would be too long.
 check (`rdCheck`, grown) reports no grade over the limit, no bend tighter than the class allows, nothing in the
 sea; no grass through the asphalt (the sampling test in CLAUDE.md).
 
+*Done 2026-12-14* (js/nwroads.js; CLAUDE.md, "The new world", **Roads**):
+- **The plan:** the free road from the Great Strait Bridge's landing to Ashby wasn't on the map (only the
+  expressway), so `MAIN` has one more line, about 400 m west of the expressway; with the old line on from Ashby it
+  makes one road of 5.0 km to Kingsford's edge. Built: the plan's main roads lying wholly inside `NRD_AREA`.
+- **Measured** (`nrdCheck()`): steepest grade 7.8% (main roads: 8%), tightest bend 400 m (wanted: 150), never
+  nearer the sea than 41 m, deepest cutting and highest embankment 3 m (so no retaining walls here: they were
+  tried with `NRD.wallH` 1.2, fifteen of them, and looked right), the ground as drawn at least 9 cm under the
+  asphalt everywhere. Laid out in 0.06 s at boot.
+- **Driven** from the landing's turning circle to Kingsford's at 80 km/h by a test driver (`drive()` in a loop,
+  steering for the lane): never off its lane, never off the ground.
+- **Cost:** a tile with road has one more mesh (its asphalt, lines, shoulders); `nwH` is about 17% slower away from
+  roads (the grid lookup) and 33% near them; a far-view patch about 6% (compared against a build of the step
+  before: the far view fills in at the same pace).
+- **Not yet:** junctions (the plan's lines that meet three ways), other roads than the pilot's, bridges (R2), lamps,
+  signs and barriers (R5), traffic (R4). Beyond the loaded tiles a road is only a grey tint in the far view's
+  ground.
+
 **R2. Bridges, viaducts, tunnels.** Generalise the bridge and the Ridge Tunnel: a road above the ground by more
 than a few metres becomes a bridge or viaduct (several kinds by region and span: stone arches, girders, one great
 suspension bridge for the Great Strait, high enough for ships); a road under too much ground becomes a tunnel
@@ -778,3 +795,4 @@ Add as you go:
 | L3 lakes and rivers | done | 2026-12-14 | | js/nwwater.js: lake levels from their beds and inflows, rivers downhill from source to mouth (checked, none uphill) in channels, valleys and gorges with pools and falls; water mesh with the sea's look; lakes mirror the far land; swimming |
 | L4 plants and ground by biome | done | 2026-12-14 | | js/nwplants.js: trees and undergrowth by landscape and island, near models and far shapes out to 1 km; js/grass.js: grass by landscape and by crop; js/nwfarm.js: farmland as fields (crops by island) with hedges, dry-stone walls or fences, vine rows, hedgerow trees |
 | L5 maps and getting about | done | 2026-12-14 | | js/nwmap.js: the big map names islands, seas, cities, towns, villages, peaks, lakes, rivers and viewpoints by zoom and draws the lakes and rivers as built; the minimap shows the whole map under the loaded tiles; pocketCity.place(name) / places(part) jump to any named place (behind the fade); pocketCity.fly() a debug fly-over |
+| R1 trunk roads at scale | done | 2026-12-14 | | js/nwroads.js: the pilot's main road (bridge landing, Ashby, Kingsford's edge, 5 km; one new line in `MAIN`) fitted to the ground: 8% grade, 400 m tightest bend, cuttings and embankments up to 3 m, retaining walls where deeper; drivable end to end; maps |

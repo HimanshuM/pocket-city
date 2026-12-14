@@ -9,6 +9,7 @@ import {BM,bmLabel,bmX,bmZ} from './worldmap.js';
 import {fadeSwap} from './interiors.js';
 import {NWK_NAMES,NWR_NAMES,NWWAT,nwWaterAt} from './nwwater.js';
 import {NWL_SPOTS,nwH} from './nwland.js';
+import {nrdOnMap} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step L5 of docs/new-world-build.md (2026-12-14): the maps and getting about the new world for testing.
    The big map (N): the land as before (nwOnMap, js/nwworld.js: the arrays' colours shaded by the relief), and over it
    (nwMapLayer) the lakes and rivers as built (js/nwwater.js), the names: islands and seas from afar, cities always,
@@ -26,6 +27,7 @@ function nwMapLayer(g,ox,oz,s){if(!NEW_WORLD||!NWW.ready)return;const d=BM.dpr,z
     g.strokeStyle='#4f8fbf';g.lineCap='round';g.lineJoin='round';
     for(const R of NWWAT.rivers){g.lineWidth=Math.max(1.1*d,2*R.W[R.W.length>>1]*s);g.beginPath();const st=Math.max(1,Math.round(6/(z*10)));
       R.pts.forEach(([x,zz],i)=>{if(i%st&&i<R.pts.length-1)return;i?g.lineTo(bmX(x+ox),bmZ(zz+oz)):g.moveTo(bmX(x+ox),bmZ(zz+oz));});g.stroke();}}
+  nrdOnMap(g,ox,oz,s);  // the roads as built (js/nwroads.js)
   const at=(mx,my)=>{const [x,zz]=NW.toWorld(mx,my);return [bmX(x+ox),bmZ(zz+oz)];};
   // seas and islands from afar
   if(z<0.08)for(const S of NW.SEAS){const [px,pz]=at(S[1],S[2]);bmLabel(g,S[0],px,pz,S[4]?11:13,'italic 700','#1d4f78');}

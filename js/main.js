@@ -69,6 +69,7 @@ import {updateNwFar} from './nwfar.js';
 import {updateForest} from './v2forest.js';
 import {updateNwPlants} from './nwplants.js';
 import {nwFly,nwFlyStep,nwPlaceGo,nwPlaceNames} from './nwmap.js';
+import {nrdSetup} from './nwroads.js';
 import {TUN} from './v2tunnel.js';
 import {CK_HOME,updateCoralFolk} from './v2coral.js';
 import {AZ_HELI,AZ_SITES,azW,updateAzureFolk} from './v2azure.js';
@@ -148,7 +149,7 @@ const BOOT=[
   ['Opening the bus depots',0.3,setupDepots,'old'],
   ['Planning the coach routes',1,setupIntercity,'old'],
   ['Planning the metro',0.3,setupMetro,'old'],
-  ['Shaping the new world',40,async()=>{await nwBuild();nwWaterSetup();},'new'],  // (and its lakes and rivers: js/nwwater.js)  // (the whole world's land from the plan: js/nwworld.js)
+  ['Shaping the new world',40,async()=>{await nwBuild();nwWaterSetup();nrdSetup();},'new'],  // (and its lakes and rivers: js/nwwater.js; its roads: js/nwroads.js)  // (the whole world's land from the plan: js/nwworld.js)
   ['Clearing the trail up Lone Peak',0.7,trailPlan],  // (js/v2trail.js)
   // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
   ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){setDayT(saved.t);if(saved.home==='coral'&&CK_HOME){player.home='coral';return;}if(NEW_WORLD)return;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
