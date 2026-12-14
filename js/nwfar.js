@@ -9,7 +9,7 @@ import {terFar,terFarMat} from './terrain.js';
 import {player} from './player.js';
 import {night} from './daynight.js';
 import {V2_CLUSTER,V2_FAR,V2_TALL,V2_TALL_FAR,v2Color,v2Dist,v2H} from './v2.js';
-import {nwLakeNear} from './nwwater.js';
+import {nwLakeNear,nwWaterAt} from './nwwater.js';
 import {NWL_SUN,nwGroundCol,nwH} from './nwland.js';
 import {seaUnder} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Seeing far in the new world (docs/new-world-build.md, step L2): beyond the loaded tiles the whole world's land is one
@@ -67,6 +67,13 @@ function nwfPatch(L,i,j){const t0=performance.now(),c=NWF_LV[L].c,N=NWF_N,P=c*N,
     if(nwfSun(x,z)){const d=v2Dist(x,z);ds[q]=d;hs[q]=v2H(x,z);}else{const d=nwDist(x,z);ds[q]=d;hs[q]=d>0?nwH(x,z,d):SEA_Y;if(d>0){const lk=nwLakeNear(x,z,0);if(lk){hs[q]=lk[0].level-1.5;wm[q]=1;}}}  // (in a lake: flat water, just under the real one's surface where that's drawn)
     if(ds[q]>0&&a>=0&&a<=N&&b>=0&&b<=N)land=true;}
   if(!land)return null;
+  // (where the ground is far steeper than a cell can show, a cliff, each point takes the lowest ground within half a cell of it,
+  // so the far view's slope stays behind the real face rather than leaning out over its foot: the Silverhorn's northern lake's
+  // cliff stood out over its shingle as green strands where the loaded tiles ended)
+  {const lo=new Float32Array(hs);for(let b=0;b<=N;b++)for(let a=0;a<=N;a++){const q=(b+1)*W+a+1;if(wm[q]||ds[q]<=0)continue;
+      const st=Math.max(Math.abs(hs[q+1]-hs[q]),Math.abs(hs[q-1]-hs[q]),Math.abs(hs[q+W]-hs[q]),Math.abs(hs[q-W]-hs[q]));if(st<c*2)continue;
+      const x=x0+a*c,z=z0+b*c;let m=hs[q];for(const [ox,oz] of [[0.5,0],[-0.5,0],[0,0.5],[0,-0.5],[0.35,0.35],[-0.35,0.35],[0.35,-0.35],[-0.35,-0.35]]){const X=x+ox*c,Z=z+oz*c;if(nwfSun(X,Z)||nwLakeNear(X,Z,2)||nwWaterAt(X,Z)!==null)continue;m=Math.min(m,nwH(X,Z));}lo[q]=m;}  // (not the bed of a lake or a river: the shore would sink)
+    hs.set(lo);}
   const H=(a,b)=>hs[(b+1)*W+a+1],D=(a,b)=>ds[(b+1)*W+a+1],p=[],n=[],col=[],cd=[],idx=[];
   for(let b=0;b<=N;b++)for(let a=0;a<=N;a++){const x=x0+a*c,z=z0+b*c,h=H(a,b),d=D(a,b),gx=(H(a+1,b)-H(a-1,b))/(2*c),gz=(H(a,b+1)-H(a,b-1))/(2*c),l=Math.hypot(gx,1,gz);
     if(wm[(b+1)*W+a+1]){p.push(x,h,z);n.push(0,1,0);col.push(...NWF_LAKE);cd.push(d);continue;}  // (a lake from afar)
