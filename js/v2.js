@@ -18,8 +18,8 @@ import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,car
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,forestFar,
   forestOnMap,forestOnMini,hotelClear,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,
   marinaOnMap,marinaOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
-  thingsDraw,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,twOnMini,twPave,v2Flatten,
-  wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
+  thingsDraw,trailOnMap,trailOnMini,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,
+  twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
 // points hand it to this file instead:
@@ -121,15 +121,21 @@ function v2Color(h,d,ny,x,z){
   return c.map((v,i)=>{let k=V2_ROCK[0][i];k+=(V2_ROCK[1][i]-k)*dk;k+=(V2_ROCK[2][i]-k)*oc;k+=(V2_ROCK[3][i]-k)*sc;return v+(k-v)*w;});}
 // open natural ground, nothing built there? For trees, bushes and grass (js/grass.js); the margins: how far to keep
 // from a road's edge, the town's buildings, Coral Key's plots, Azure Isle's sites, the safari park's things
-const v2Open=(x,z,rm,tm,cm,am,wm)=>rdClear(x,z,rm)&&twClear(x,z,tm)&&hotelClear(x,z)&&castleClear(x,z)&&lightClear(x,z)&&ckClear(x,z,cm)&&azClear(x,z,am)&&wildClear(x,z,wm);
+const v2Open=(x,z,rm,tm,cm,am,wm)=>rdClear(x,z,rm)&&twClear(x,z,tm)&&hotelClear(x,z)&&castleClear(x,z)&&lightClear(x,z)&&ckClear(x,z,cm)&&azClear(x,z,am)&&wildClear(x,z,wm)&&(!V2_HOOK.clear||V2_HOOK.clear(x,z));
+// hooks for files loaded later that change the ground or keep things off it, set once they've loaded (the ground is
+// worked out while the files load, before they have): level (x, z, h) -> h, clear (x, z) -> open? (the trail up
+// Lone Peak: js/v2trail.js)
+const V2_HOOK={level:null,clear:null,surf:null,draw:null},v2Lv=(x,z,h)=>V2_HOOK.level?V2_HOOK.level(x,z,h):h;
 // the ground as built: the natural ground levelled under the roads (js/v2roads.js)
-const v2H=(x,z)=>twCut(x,z,hotelLevel(x,z,castleLevel(x,z,wdLevel(x,z,azLevel(x,z,ckLevel(x,z,v2Flatten(x,z,v2Hn(x,z))))))));  // (and the safari park's water holes: js/v2wild.js)  // (and under the castle's ruins: js/v2castle.js)  // (levelled under the hotel, js/v2hotel.js, and cut down under the shops' floors: js/v2shops.js)
+const v2H=(x,z)=>twCut(x,z,hotelLevel(x,z,castleLevel(x,z,wdLevel(x,z,azLevel(x,z,ckLevel(x,z,v2Lv(x,z,v2Flatten(x,z,v2Hn(x,z)))))))));  // (and the safari park's water holes: js/v2wild.js)  // (and under the castle's ruins: js/v2castle.js)  // (levelled under the hotel, js/v2hotel.js, and cut down under the shops' floors: js/v2shops.js)
 const V2_N=16;  // ground cells across a tile (5 m)
 // tiles of steep ground are drawn in cells half that size: every tile that reaches within r of a point in V2_FINE
 // (so far the mountain's cliff and top). A fine tile has none of the holes the 5 m grid knows (tunnel mouths, the
 // castle's cave, the hotel's car park): keep them apart.
 const V2_FINE=[{x:MOUNT.x,z:MOUNT.z,r:125}];
-const v2Fine=(cx,cz)=>V2_FINE.some(f=>Math.hypot(clamp(f.x,cx*CH,(cx+1)*CH)-f.x,clamp(f.z,cz*CH,(cz+1)*CH)-f.z)<f.r);
+const _v2F=new Map(),v2Fine=(cx,cz)=>{const q=cx+','+cz;let f=_v2F.get(q);if(f===undefined)_v2F.set(q,f=V2_FINE.some(f=>Math.hypot(clamp(f.x,cx*CH,(cx+1)*CH)-f.x,clamp(f.z,cz*CH,(cz+1)*CH)-f.z)<f.r));return f;};
+// (more fine tiles, before any of them is built: the trail up Lone Peak's, js/v2trail.js)
+const v2FineAdd=(x,z,r)=>{V2_FINE.push({x,z,r});_v2F.clear();};
 // a tile of the island: its own little builder, then the same chunk record makeChunk keeps
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
@@ -175,6 +181,7 @@ function v2Chunk(cx,cz){
   {const rb=rng(hash2(cx,cz)^0x51ed),nb=Math.round(5+22*clamp((wood-0.4)/0.3,0,1));
     for(let i=0;i<nb;i++){const x=(rb()-0.5)*78,z=(rb()-0.5)*78,s=0.7+rb()*0.8,g=pick(GREENS,rb);
       if(v2Dist(ox+x,oz+z)<52||!v2Open(ox+x,oz+z,2.2,1.5,2,2,0)||v2Steep(hf,x,z,ox,oz)>0.6)continue;shrub(T,x,Y(x,z)-0.12,z,s,shade(g,0.92));}}
+  V2_HOOK.draw&&V2_HOOK.draw(k,cx,cz);  // (the trail up Lone Peak: js/v2trail.js)
   rdDraw(k,cx,cz);  // the roads, junctions, lamps and the car hire lot (js/v2roads.js)
   twDraw(k,cx,cz);  // the harbour town's pavements and buildings (js/v2town.js)
   ckDraw(k,cx,cz);  // Coral Key's estates, its gate and the lamps along Coral Drive (js/v2coral.js)
@@ -221,16 +228,27 @@ function v2Steep(hs,lx,lz,ox,oz){const d=1.5,gx=(v2Grid(hs,lx+d,lz)-v2Grid(hs,lx
 function v2Grid(hs,lx,lz){const N=hs.N||V2_N,S=CH/N,u=clamp((lx+HALF)/S,0,N-1e-6),v=clamp((lz+HALF)/S,0,N-1e-6),i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j,
     h=(a,b)=>hs[(j+b)*(N+1)+i+a];
   return fz>fx?h(0,0)+fz*(h(0,1)-h(0,0))+fx*(h(1,1)-h(0,1)):h(0,0)+fx*(h(1,0)-h(0,0))+fz*(h(1,1)-h(1,0));}
+// the ground exactly as a tile's mesh draws it, whether or not that tile is built: its 5 m or 2.5 m grid's corners
+// from v2H (a fine tile's odd edge points beside a 5 m tile on the line between their neighbours, as v2Chunk does),
+// the same triangles. C: an optional Map to keep the corners in (for many points close together)
+function v2Drawn(x,z,C){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),fine=v2Fine(cx,cz),F=fine?V2_N*2:V2_N,s=CH/F,
+    u=clamp((x-cx*CH)/s,0,F-1e-6),v=clamp((z-cz*CH)/s,0,F-1e-6),i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j;
+  const raw=(a,b)=>{const px=cx*CH+a*s,pz=cz*CH+b*s;if(!C)return v2H(px,pz);const q=px+','+pz;let h=C.get(q);if(h===undefined)C.set(q,h=v2H(px,pz));return h;};
+  const H=(a,b)=>{if(fine){if((b===0&&a%2&&!v2Fine(cx,cz-1))||(b===F&&a%2&&!v2Fine(cx,cz+1)))return (raw(a-1,b)+raw(a+1,b))/2;
+      if((a===0&&b%2&&!v2Fine(cx-1,cz))||(a===F&&b%2&&!v2Fine(cx+1,cz)))return (raw(a,b-1)+raw(a,b+1))/2;}return raw(a,b);};
+  const h00=H(i,j),h11=H(i+1,j+1);
+  return fz>fx?h00+fz*(H(i,j+1)-h00)+fx*(h11-H(i,j+1)):h00+fx*(H(i+1,j)-h00)+fz*(h11-H(i+1,j));}
 // groundY on the island: the ground mesh (worked out if its tile isn't built), and anything raised on it (its
 // tiles', and structures': the ferry jetty)
 // the bare ground as its mesh draws it (worked out if its tile isn't built)
 function v2Land(x,z,cx,cz){const ch=chunks.get(cx+','+cz);return ch&&ch.v2f?v2Grid(ch.v2f,x-(cx+0.5)*CH,z-(cz+0.5)*CH):v2H(x,z);}
 // the smooth ground a car tilts with: the mesh, a road's or the tunnel's surface; no kerbs, steps or floors
-function v2Slope(x,z,y,cx,cz){let g=v2Land(x,z,cx,cz);const t=tunAt(x,z,y);if(t!==null)g=t;const rs=rdSurf(x,z,y);if(rs!==null&&rs>g)g=rs;return g;}
+function v2Slope(x,z,y,cx,cz){let g=v2Land(x,z,cx,cz);const t=tunAt(x,z,y);if(t!==null)g=t;const rs=rdSurf(x,z,y);if(rs!==null&&rs>g)g=rs;const ts=V2_HOOK.surf?V2_HOOK.surf(x,z,y):null;if(ts!==null&&ts>g)g=ts;return g;}
 function v2Ground(x,z,y,cx,cz){
   let g=v2Land(x,z,cx,cz);
   {const t=tunAt(x,z,y);if(t!==null)g=t;}  // (in the tunnel, or on the apron at a mouth: js/v2tunnel.js)
   {const rs=rdSurf(x,z,y);if(rs!==null&&rs>g)g=rs;}  // (on the asphalt: js/v2roads.js)
+  {const ts=V2_HOOK.surf?V2_HOOK.surf(x,z,y):null;if(ts!==null&&ts>g)g=ts;}  // (on the footbridge up Lone Peak: js/v2trail.js)
   {const pv=twPave(x,z);if(pv!==null&&pv>g)g=pv;}  // (on a pavement: js/v2town.js)
   g=spaceFloor(x,z,y,g);  // (the floors of every place you go into: shops, the hotel, the castle, the lighthouse; js/v2space.js)
   {const lim=y===undefined?1.5:y+0.5;for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}}
@@ -238,12 +256,12 @@ function v2Ground(x,z,y,cx,cz){
   return g;}
 // the big map: the island's outline, filled as land
 function v2OnMap(g,ox,oz){g.fillStyle=BM_COL.land;for(const I of V2_ISLES){g.beginPath();I.seg.forEach(([x,z],i)=>i?g.lineTo(bmX(x+ox),bmZ(z+oz)):g.moveTo(bmX(x+ox),bmZ(z+oz)));g.closePath();g.fill();}
-  mountOnMap(g,ox,oz);forestOnMap(g,ox,oz);rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);lightOnMap(g,ox,oz);ckOnMap(g,ox,oz);azOnMap(g,ox,oz);wildOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
+  mountOnMap(g,ox,oz);forestOnMap(g,ox,oz);trailOnMap(g,ox,oz);rdOnMap(g,ox,oz);tunOnMap(g,ox,oz);twOnMap(g,ox,oz);hotelOnMap(g,ox,oz);castleOnMap(g,ox,oz);marinaOnMap(g,ox,oz);lightOnMap(g,ox,oz);ckOnMap(g,ox,oz);azOnMap(g,ox,oz);wildOnMap(g,ox,oz);  // its roads (js/v2roads.js) and the town's buildings (js/v2town.js)
   for(const I of V2_ISLES)bmLabel(g,I.name,bmX(I.label[0]+ox),bmZ(I.label[1]+oz),I===V2_ISLAND?16:13,'800','rgba(20,23,31,.6)');}
 // the minimap: the island's land over its tiles' sea
 // (only what's within MINI_R of the minimap's middle: the whole town is thousands of shapes)
 const MINI_R=180;
-function v2OnMini(mg,F){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){const [a,b,c,d]=I.box,m=MINI_R/CH;if(F.x/CH<a-m||F.x/CH>c+1+m||F.z/CH<b-m||F.z/CH>d+1+m)continue;mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}mountOnMini(mg,F);forestOnMini(mg,F);rdOnMini(mg,F);tunOnMini(mg);twOnMini(mg,F);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);azOnMini(mg);wildOnMini(mg);cartOnMini(mg);safariOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
+function v2OnMini(mg,F){mg.fillStyle=MAP_COLS.country;for(const I of V2_ISLES){const [a,b,c,d]=I.box,m=MINI_R/CH;if(F.x/CH<a-m||F.x/CH>c+1+m||F.z/CH<b-m||F.z/CH>d+1+m)continue;mg.beginPath();I.seg.forEach(([x,z],i)=>i?mg.lineTo(x,z):mg.moveTo(x,z));mg.closePath();mg.fill();}mountOnMini(mg,F);forestOnMini(mg,F);trailOnMini(mg,F);rdOnMini(mg,F);tunOnMini(mg);twOnMini(mg,F);hotelOnMini(mg);castleOnMini(mg);marinaOnMini(mg);lightOnMini(mg);azOnMini(mg);wildOnMini(mg);cartOnMini(mg);safariOnMini(mg);}  // (and its roads: js/v2roads.js; the town: js/v2town.js)
 // where the game starts while World v2 is being built (js/main.js): on foot at the car hire lot by Sunset Cay's
 // jetty, your car in a free bay beside you (the lot's own hire cars take every other bay from its west end)
 const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
@@ -252,4 +270,5 @@ const v2Island=(cx,cz)=>v2Tile(cx,cz)?v2IsleAt((cx+0.5)*CH,(cz+0.5)*CH)[1]:null;
 export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,V2_CLUSTER,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,
   V2_NEAR,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,
   V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET,MINI_R,v2Open,v2Land,
-  v2Slope,V2_ROCK,_v2Rk,v2Rock,V2_FINE,v2Fine,v2Steep,V2_TALL,V2_TALL_FAR,V2_KEEP,v2Keep};
+  v2Slope,V2_ROCK,_v2Rk,v2Rock,V2_FINE,v2Fine,v2Steep,V2_TALL,V2_TALL_FAR,V2_KEEP,v2Keep,v2Drawn,V2_HOOK,v2Lv,_v2F,
+  v2FineAdd};

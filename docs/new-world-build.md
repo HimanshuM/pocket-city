@@ -272,10 +272,9 @@ crickets, birds, owls and frogs; trunks solid; the far ground tinted with canopy
 it and liked it (the birds especially) and asked to commit and move on.
 
 **What T3 left open:**
-- **Not measured after the cuts.** The first version drew about 580,000 triangles near the forest; view culling,
-  a simpler far crown, thinning beyond `FO_THIN` and shorter near reach followed, but the headless test that
-  should have counted draw calls and triangles again hung (its browser ran on for an hour). Measure on Medium
-  and High at the start of T4, with a time limit on every test run.
+- **Measured in T4** (one frame on the trail in the middle of the forest, looking at the mountain): Medium 93
+  draw calls and 241,000 triangles (the forest 84,000 of them), High 119 and 451,000 (the forest 191,000, of
+  which its shadows are about a third). The first version drew about 580,000 for the forest alone.
 - **Instanced trees and the shared shaders:** the wind's sway (`WIND_SWAY`) and the leaves' pattern (`vSdP`)
   now allow for `instanceMatrix`, so any instanced plant can use them.
 - **The trail's corridor:** `FOREST_KEEP` is a list of functions saying where trees must not stand; T4 adds the
@@ -285,6 +284,32 @@ it and liked it (the birds especially) and asked to commit and move on.
 switchbacks with steps on the steep parts, rope rails at drops, a footbridge over a gully, benches at viewpoints,
 a summit with a marker and the view; hikers on it by day (js/v2tourists.js); on the maps.
 *Done when:* you can walk from the trailhead to the summit and back without leaving the path or being blocked.
+
+**T4 is done (2026-12-14): the trail up Lone Peak** (`js/v2trail.js`; `pocketCity.trail()`, `trailCheck()`). The
+owner chose the trailhead behind the mountain and to leave the distant view for a step of its own. What was built
+is in CLAUDE.md under "The trail up Lone Peak". The numbers: about 1,010 m from the car park (10 m up) to the top
+(188 m), average grade 19%, the steepest 2 m about 30 degrees (on log steps), 250 m of it steeper than 25%;
+planning it takes about 0.5 s of the boot (1.5 s in the test browser). Walked with the game's own walking code
+from the car park to the top and back down: no slides, falls or stops, never more than 0.9 m off the middle,
+across the footbridge both ways (17 m long over a gully 5 m deep). Draw calls and triangles: as T3's above.
+
+**What T4 found, for the steps that follow:**
+- **A peak's top is hard to reach.** A cone steeper toward its top is ringed by ground over 45 degrees near the
+  summit; the only way in was a narrow ridge, so the last part is steep steps. The new world's mountains should be
+  shaped with their trails in mind (a ridge or shoulder that rises gently to the top), not have trails fitted
+  afterwards.
+- **A search for a path must pay for turning**, or on steep ground it makes zig-zags a few metres long, and a shelf
+  cut along those becomes a staircase of terraces. A state of a point and the way it was reached, with a cost per
+  turn, gives long legs and real hairpins.
+- **Things laid on the ground must follow its triangles** (`trDrape`): a strip sampled at points dips under the
+  mesh wherever the mesh bends between them. Roads still lie on their own levelled strip; for anything narrower or
+  on slopes, clip to the mesh.
+- **Hooks for later files** (`V2_HOOK` in js/v2.js): the ground is worked out while the files load, so a file
+  loaded later that changes it (or keeps things off it) must plug in through a hook, not be called directly.
+- **The view from the top is still the far view's** (decision I): the town and the other islands are the hazy
+  far colour unless their tiles are loaded. Next up as its own step.
+- **Not done here:** no shoulder on the way (the search found the east side gentler; the shoulder is a dead end);
+  hikers don't sit on the benches; the trailhead has no toilets or map board.
 
 ### Phase G: groundwork (nothing new to see yet)
 
@@ -564,5 +589,5 @@ Add as you go:
 | The map, draft 2 | done | 2026-12-13 | e0be39a | Being refined with the owner |
 | T1 cars on slopes | done | 2026-12-13 | | Tilt and follow island ground; camera above it |
 | T2 the mountain as ground | done | 2026-12-14 | | Lone Peak (js/v2mount.js): shape, rock by slope, fine tiles, rules on foot, cars stopped by cliffs, far view, maps; 24-bit depth |
-| T3 the forest | done | 2026-12-14 | | Jungle round Lone Peak (js/v2forest.js): 9 kinds as instances with a far form, canopy light, sounds, trunks solid, maps; triangles to re-measure |
-| T4 the trail | | | | |
+| T3 the forest | done | 2026-12-14 | 493cfa4 | Jungle round Lone Peak (js/v2forest.js): 9 kinds as instances with a far form, canopy light, sounds, trunks solid, maps; Medium 93 calls, 241k triangles |
+| T4 the trail | done | 2026-12-14 | | Lone Peak trail (js/v2trail.js): car park, 1 km path cut as a shelf, steps, footbridge, benches, summit, hikers, maps; walked up and down |

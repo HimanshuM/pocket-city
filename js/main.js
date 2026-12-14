@@ -83,6 +83,7 @@ import {updateShopDoors} from './v2doors.js';
 import {MARINA,boatStep,updateBoats} from './v2boats.js';
 import {updateBeach} from './v2beach.js';
 import {LIGHT,updateLight} from './v2light.js';
+import {TRAIL,trailPlan} from './v2trail.js';
 import {updateTourists} from './v2tourists.js';
 import {updateFerries} from './ferry.js';
 // the point the city streams and simulates around: you, your car, or (indoors) the door you came in by
@@ -101,7 +102,8 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{setD
   tunnel(){return this.goTo(TUN.P0-30,TUN.zc+5);},
   ruins(){return this.goTo(...caW(0,-34));},  // outside the castle ruins' gate on the sea cliff (js/v2castle.js)
   lighthouse(){return this.goTo(LIGHT.x-24,LIGHT.z+2);},
-  mountain(){return this.goTo(MOUNT.x+MOUNT.fx*300,MOUNT.z+MOUNT.fz*300);},summit(){return this.goTo(MOUNT.px,MOUNT.pz);},forest(){return this.goTo(MOUNT.x-MOUNT.fx*250,MOUNT.z-MOUNT.fz*250);},  // below the face of Lone Peak, the mountain on Sunset Cay, and on its top (js/v2mount.js)
+  mountain(){return this.goTo(MOUNT.x+MOUNT.fx*300,MOUNT.z+MOUNT.fz*300);},summit(){return this.goTo(MOUNT.px,MOUNT.pz);},trail(){const D=TRAIL.pad;return this.goTo(D.x+D.nx*3.8,D.z+D.nz*3.8);},  // (at the foot of the trail up Lone Peak, by its sign: js/v2trail.js)
+  forest(){return this.goTo(MOUNT.x-MOUNT.fx*250,MOUNT.z-MOUNT.fz*250);},  // below the face of Lone Peak, the mountain on Sunset Cay, and on its top (js/v2mount.js)
   resort(i=0){const S=AZ_SITES.filter(S=>S.kind==='resort')[i];return S&&this.goTo(...azW(S,4,S.D/2-12));},  // inside the gate of one of Azure Isle's resorts (0 Azure Bay, 1 The Lagoon, 2 Palm Cove: js/v2azure.js)
   helipad(){return this.goTo(...azW(AZ_HELI,AZ_HELI.gate[0],AZ_HELI.D/2-4));},  // on Azure Isle's helipad, by its helicopter
   wildwood(){return this.goTo(...wdSpot());},  // on the plaza of Wildwood Safari Park, by the lodge (js/v2wild.js)
@@ -132,6 +134,7 @@ const BOOT=[
   ['Opening the bus depots',0.3,setupDepots],
   ['Planning the coach routes',1,setupIntercity],
   ['Planning the metro',0.3,setupMetro],
+  ['Clearing the trail up Lone Peak',0.7,trailPlan],  // (js/v2trail.js)
   // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
   ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){setDayT(saved.t);if(saved.home==='coral'&&CK_HOME){player.home='coral';return;}player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
     $('introNote').textContent="Welcome back! You're outside your home, and your car is waiting in your yellow parking bay.";}}],

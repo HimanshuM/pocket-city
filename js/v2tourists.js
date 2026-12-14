@@ -7,6 +7,7 @@ import {boxNear} from './collision.js';
 import {animPerson,drawCrowd,makeCrowd,makePed,standPose} from './people.js';
 import {dayT} from './daynight.js';
 import {rain} from './weather.js';
+import {MOUNT} from './v2mount.js';
 import {v2Dist,v2Tile} from './v2.js';
 import {RD_EDGES,RD_HW,RD_STEP,rdNear} from './v2roads.js';
 import {tunStrip} from './v2tunnel.js';
@@ -17,6 +18,7 @@ import {CA,caW} from './v2castle.js';
 import {MARINA} from './v2boats.js';
 import {inView} from './v2beach.js';
 import {LIGHT} from './v2light.js';
+import {trailPlan} from './v2trail.js';
 // The islands are a busy holiday spot. Two kinds of tourist besides the town's walkers, the beaches' people and Coral
 // Key's residents:
 //  - sightseers walking the roads outside the town: on the verges of the coast road, the Hill Road and the lanes,
@@ -45,9 +47,11 @@ function trRuns(){const out=[];
         if(ok){const r=rdNear(x,z);ok=!r||r.E===E||(r.E&&r.d>RD_HW+1.5)||(!r.E&&r.d>2);}
         if(ok){if(!cur)cur={E,side,i0:i,i1:i};cur.i1=i;}else if(cur){if(cur.i1-cur.i0>=15)out.push(cur);cur=null;}}
       if(cur&&cur.i1-cur.i0>=15)out.push(cur);}}
+  // and the trail up Lone Peak (js/v2trail.js): one run along its middle, hikers keeping a little to either side
+  {const T=trailPlan();if(T.pts&&T.pts.length>20)out.push({E:{pts:T.pts,nrm:T.nrm},side:1,off:0,i0:0,i1:T.pts.length-1,trail:true});}
   for(const R of out)R.len=(R.i1-R.i0)*RD_STEP;return out;}
 // a point on a run, t points along from its start (fractional)
-function tourAt(R,t,lo){const E=R.E,i=clamp(Math.floor(t),R.i0,R.i1-1),f=clamp(t-i,0,1),dk=E.deck&&E.deck[i],o=R.side*((dk?RD_HW+0.65:RD_HW+2.4)+lo);
+function tourAt(R,t,lo){const E=R.E,i=clamp(Math.floor(t),R.i0,R.i1-1),f=clamp(t-i,0,1),dk=E.deck&&E.deck[i],o=R.side*((R.off!==undefined?R.off:dk?RD_HW+0.65:RD_HW+2.4)+(R.trail?lo*0.45:lo));
   const a=E.pts[i],b=E.pts[i+1],n=E.nrm[i];return [a[0]+(b[0]-a[0])*f+n[0]*o,a[1]+(b[1]-a[1])*f+n[1]*o];}
 // somewhere out of view between 60 m and TR_SEE from the camera (anywhere at all when `fresh`)
 function trPlace(p,fresh){const c=camera.position,tot=TR_RUNS.reduce((a,R)=>a+R.len,0);
@@ -62,6 +66,7 @@ function trSights(){const S=[];const face=(x,z,tx,tz)=>Math.atan2(-(tx-x),-(tz-z
   if(CA.built!==false)for(let u=-26;u<=26;u+=5){const [x,z]=caW(u,-44-(u%10?2:0)),[tx,tz]=caW(u*0.5,0);S.push({x,z,h:face(x,z,tx,tz),k:'castle'});}
   if(HOTEL.built)for(let u=-W2+4;u<=W2-4;u+=3.5){if(Math.abs(u)<3)continue;const [x,z]=htW(u,D2+HT_FC*(u%7<3.5?0.45:0.62)),[tx,tz]=htW(u*0.7,0);S.push({x,z,h:face(x,z,tx,tz),k:'hotel'});}
   if(MARINA.built){const M=MARINA;for(let x=M.XE+3;x<M.x0-3;x+=3.2)for(const sg of [-1,1])if(R0()<0.6)S.push({x,z:M.zc+sg*0.95,h:face(x,M.zc+sg*0.95,x,M.zc+sg*10),k:'marina'});}
+  {const T=trailPlan();if(T.top&&T.pts.length)for(let a=0;a<360;a+=40){const t=a*Math.PI/180,r=4.5+(a%80?1:0),x=T.top.x+Math.cos(t)*r,z=T.top.z+Math.sin(t)*r;S.push({x,z,h:face(x,z,T.top.x+MOUNT.fx*60,T.top.z+MOUNT.fz*60),k:'summit'});}}  // (the top of Lone Peak, looking out over the town: js/v2trail.js)
   return S;}
 // is a sight spot clear to stand on: its tile there, nothing solid, off the roads, not in the sea
 function trClear(q){const cx=Math.floor(q.x/CH),cz=Math.floor(q.z/CH);if(!chunks.get(cx+','+cz))return null;
