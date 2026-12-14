@@ -13,7 +13,7 @@ import {player} from './player.js';
 import {dayLit,dayT,night} from './daynight.js';
 import {thunder} from './audio.js';
 import {haloMat,nlU} from './nightlights.js';
-import {curInt,forestDim,seaFx,seaUnder,toast,tunDim,tunIn,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {curInt,forestDim,seaFx,seaUnder,toast,tunDim,tunIn,v2Indoor,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
 // rain (0..1) is how hard it's raining now; it eases toward rainTarget over ~20 s. Showers come and go by themselves
 // (dry spells of 4-10 min, showers of 2-5 min), and R switches it by hand. wet (0..1) is how wet the ground is: it
 // soaks up quickly once it rains and dries slowly afterwards.
@@ -195,7 +195,11 @@ function updateWeather(dt){
   // wet roads are shinier in daylight too
   groundMat.specular.setScalar(lerp(0.067,0.3,wet));groundMat.shininess=lerp(8,50,wet);
   updateSpray(dt);
-  scene.fog.near=70;scene.fog.far=R*CH-12;skyMat.uniforms.mist.value=mist;haloMat.uniforms.mist.value=mist;
+  scene.fog.near=70;scene.fog.far=R*CH-12;skyMat.uniforms.mist.value=mist;
+  // on the Sunset Islands the far view stands in for what isn't loaded (its trees, buildings and roads: js/v2far.js),
+  // so the fog needn't close at the loaded tiles' edge: it's as thick there as the far view's own haze (terFarMat),
+  // and the two meet without a band of fog between them
+  {const c=camera.position;if(OPT.skyline&&v2Tile(Math.floor(c.x/CH),Math.floor(c.z/CH))){const d0=R*CH,hz=Math.min(0.9,0.8*(0.45+0.5*murk)+0.5*(1-Math.exp(-d0/4000)));scene.fog.far=Math.max(scene.fog.far,70+(d0-70)/hz);}}haloMat.uniforms.mist.value=mist;
   if(rain<=0.001)rainLines.visible=splashes.visible=false;else rainFx(dt);
   if(mist>0.001)mistFx(mist);
   storm+=clamp(stormTarget-storm,-dt/20,dt/20);rainMat.uniforms.wind.value.set(1.5,0.8);

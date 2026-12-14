@@ -125,7 +125,7 @@ const v2Open=(x,z,rm,tm,cm,am,wm)=>rdClear(x,z,rm)&&twClear(x,z,tm)&&hotelClear(
 // hooks for files loaded later that change the ground or keep things off it, set once they've loaded (the ground is
 // worked out while the files load, before they have): level (x, z, h) -> h, clear (x, z) -> open? (the trail up
 // Lone Peak: js/v2trail.js)
-const V2_HOOK={level:null,clear:null,surf:null,draw:null},v2Lv=(x,z,h)=>V2_HOOK.level?V2_HOOK.level(x,z,h):h;
+const V2_HOOK={level:null,clear:null,surf:null,draw:null,far:null},v2Lv=(x,z,h)=>V2_HOOK.level?V2_HOOK.level(x,z,h):h;
 // the ground as built: the natural ground levelled under the roads (js/v2roads.js)
 const v2H=(x,z)=>twCut(x,z,hotelLevel(x,z,castleLevel(x,z,wdLevel(x,z,azLevel(x,z,ckLevel(x,z,v2Lv(x,z,v2Flatten(x,z,v2Hn(x,z)))))))));  // (and the safari park's water holes: js/v2wild.js)  // (and under the castle's ruins: js/v2castle.js)  // (levelled under the hotel, js/v2hotel.js, and cut down under the shops' floors: js/v2shops.js)
 const V2_N=16;  // ground cells across a tile (5 m)
@@ -219,7 +219,34 @@ function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>0&&performance.now()-V2_FAR_BUDGET
     if(h>SEA_Y-0.3)land=true;p.push(x,h-0.4,z);n.push(-gx/l,1/l,-gz/l);let col=v2Color(h,d,1/l,x,z);
     const wood=clamp((terVN(x/400+3.1,z/400+9.4)-0.45)/0.3,0,1)*clamp((d-55)/30,0,1)*(1-_v2Rk[0]);col=col.map((v,k)=>v*(1-0.55*wood)+[0.16,0.3,0.14][k]*0.55*wood);
     const fo=_v2Rk[0]<0.3?clamp(forestFar(x,z)*1.5,0,1)*0.8:0;if(fo>0)col=col.map((v,k)=>v*(1-fo)+[0.12,0.24,0.11][k]*fo);c.push(...col);}  // (Lone Peak's forest: canopy green, js/v2forest.js)
-  return land?{p,n,c}:null;}
+  if(!land)return null;
+  // the grid's triangles, then what stands on it: trees in the woods (their own random numbers, about as many as the
+  // tile itself grows, as plain crowns) and the buildings whose middle is in this tile (V2_HOOK.far: js/v2far.js)
+  const I=[],w=new Array(p.length/3).fill(0);for(let v=0;v<N;v++)for(let u=0;u<N;u++){const a=v*(N+1)+u,b=a+N+1;I.push(a,b,b+1,a,b+1,a+1);}
+  const F={p,n,c,i:I,w};
+  {const r=rng(hash2(cx,cz)^0x2f7a1),wood=clamp((terVN((cx+0.5)*CH/400+3.1,(cz+0.5)*CH/400+9.4)-0.45)/0.3,0,1),nt=Math.round(0.6+12*wood),nc=1+Math.round(2*wood+r());
+    // (in clumps: a grove or two in the woods, a few together in the open)
+    const cl=[];for(let q=0;q<nc;q++)cl.push([cx*CH+10+r()*(CH-20),cz*CH+10+r()*(CH-20),6+r()*8]);
+    for(let k=0;k<nt;k++){const [gx0,gz0,sp]=cl[k%nc],x=gx0+(r()+r()-1)*sp,z=gz0+(r()+r()-1)*sp,s=0.8+r()*0.6,g=r(),a=r()*1.6;
+      if(v2Dist(x,z)<55||!v2Open(x,z,RD_FLAT+2,2,3,3,1)||forestFar(x,z)>0.15)continue;
+      const gi=clamp(Math.floor((x-cx*CH)/S),0,N-1),gj=clamp(Math.floor((z-cz*CH)/S),0,N-1),sl=Math.abs(H(gi+1,gj)-H(gi,gj))+Math.abs(H(gi,gj+1)-H(gi,gj));if(sl>S*0.9)continue;
+      const fx=(x-cx*CH)/S-gi,fz=(z-cz*CH)/S-gj,gy=fz>fx?H(gi,gj)+fz*(H(gi,gj+1)-H(gi,gj))+fx*(H(gi+1,gj+1)-H(gi,gj+1)):H(gi,gj)+fx*(H(gi+1,gj)-H(gi,gj))+fz*(H(gi+1,gj+1)-H(gi+1,gj));
+      v2FarTree(F,x,gy-0.7,z,s,g,a);}}  // (on the far ground as its 20 m grid draws it, which on a ridge is lower than the real ground)
+  if(V2_HOOK.far)V2_HOOK.far(F,cx,cz);
+  return F;}
+// a plain tree for the far view (into a far block F): a round crown (a ball of 20 faces, shaded round) on a trunk
+const V2_FT=[[0.27,0.47,0.19],[0.22,0.41,0.16],[0.3,0.51,0.21],[0.24,0.44,0.23]];
+function v2FarTree(F,x,y,z,s,g,a){const c=V2_FT[Math.floor(g*V2_FT.length)],R=2.9*s,cy=y+4.8*s,ry=2.7*s,K=5;
+  const at=(k,t)=>{const q=a+k*Math.PI*2/K,r=Math.cos(t)*R;return [x+Math.cos(q)*r,cy+Math.sin(t)*ry,z+Math.sin(q)*r];};
+  const nrm=P=>{const dx=(P[0]-x)/R,dy=(P[1]-cy)/ry+0.35,dz=(P[2]-z)/R,l=Math.hypot(dx,dy,dz)||1;return [dx/l,dy/l,dz/l];};
+  const tri=(A,B,C,col,n)=>{const b=F.p.length/3;for(const P of [A,B,C]){F.p.push(...P);F.n.push(...(n||nrm(P)));F.c.push(...col);F.w.push(0);}F.i.push(b,b+1,b+2);};
+  const T=[Math.PI/2,0.5,-0.55,-Math.PI/2],lo=c.map(v=>v*0.9);
+  for(let k=0;k<K;k++)for(let j=0;j<3;j++){const A=at(k,T[j]),B=at(k+1,T[j]),C=at(k+1,T[j+1]),D=at(k,T[j+1]),col=j===2?lo:c;
+    if(j===0)tri(A,C,D,col);else if(j===2)tri(A,B,D,col);else{tri(A,B,C,col);tri(A,C,D,col);}}
+  // (the trunk: two faces crossed, dark)
+  const tc=[0.3,0.24,0.18],tw=0.35*s,yt=cy-ry*0.6;
+  for(const [dx,dz] of [[tw,0],[0,tw]]){tri([x-dx,y,z-dz],[x+dx,y,z+dz],[x+dx,yt,z+dz],tc,[dz/tw,0.3,-dx/tw]);tri([x-dx,y,z-dz],[x+dx,yt,z+dz],[x-dx,yt,z-dz],tc,[dz/tw,0.3,-dx/tw]);
+    tri([x+dx,y,z+dz],[x-dx,y,z-dz],[x-dx,yt,z-dz],tc,[-dz/tw,0.3,dx/tw]);tri([x+dx,y,z+dz],[x-dx,yt,z-dz],[x+dx,yt,z+dz],tc,[-dz/tw,0.3,dx/tw]);}}
 // how much rock there is at (lx, lz) of a tile, by the slope of its ground there and what the mountain says (0..1)
 function v2Steep(hs,lx,lz,ox,oz){const d=1.5,gx=(v2Grid(hs,lx+d,lz)-v2Grid(hs,lx-d,lz))/(2*d),gz=(v2Grid(hs,lx,lz+d)-v2Grid(hs,lx,lz-d))/(2*d);
   return v2Rock(1/Math.hypot(gx,1,gz),ox+lx,oz+lz)[0];}
@@ -271,4 +298,4 @@ export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,V2_CLUSTER,v2Smooth,v2Isle,inBox,v2DistI,v2
   V2_NEAR,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,
   V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET,MINI_R,v2Open,v2Land,
   v2Slope,V2_ROCK,_v2Rk,v2Rock,V2_FINE,v2Fine,v2Steep,V2_TALL,V2_TALL_FAR,V2_KEEP,v2Keep,v2Drawn,V2_HOOK,v2Lv,_v2F,
-  v2FineAdd};
+  v2FineAdd,V2_FT,v2FarTree};

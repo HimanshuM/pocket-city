@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {CH,GREENS,HALF,OPT,R,clamp,hash2,pick,rng,shade} from './util.js';
 import {ISLANDS,WORLD_CH,WORLD_CW,WRAP_X0,WRAP_Z0,isCountry,isLand,wrapCX,wrapCZ} from './worldplan.js';
-import {REFL_LAYER,camera,scene} from './renderer.js';
+import {REFL_LAYER,camera,hemi,scene,sun} from './renderer.js';
 import {CUSTOM,leafTree,pineTree,shrub,solidUp} from './world.js';
 import {parkwayAt,pwCover} from './parkway.js';
 import {HW_BLOCKS} from './highway.js';
@@ -13,8 +13,8 @@ import {gptAt} from './terminus.js';
 import {ML_STB,ML_TB,mlDist,mlRail} from './mltrack.js';
 import {airportAt} from './airport.js';
 import {MPR,MPR_W,MR_W,MTN_BOX,MTN_RAIL,MTN_STREAMS,V2_FAR,V2_FAR_BUDGET,V2_TALL,V2_TALL_FAR,brFarBuild,mprCut,mprDist,
-  mrKey,mtnFlights,mtnH,mtnRailCut,mtnRailOnly,mtnRailSetup,mtnStreamDist,mtnTube,murk,player,rain,seaUnder,v2FarBlock,
-  v2Keep,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
+  mrKey,mtnFlights,mtnH,mtnRailCut,mtnRailOnly,mtnRailSetup,mtnStreamDist,mtnTube,murk,night,player,rain,seaUnder,
+  v2FarBlock,v2Keep,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Everything built in the world sits on flat ground at y = 0 (0.2 on lots and grass), so the hills rise only in the
 // countryside where nothing is: no road on any side, no river, highway, main line, airport, castle, coast or town
 // (terFreeBlock). Each grid corner (a "node") knows how far it is from the nearest block that isn't free (TER_D, in
@@ -134,20 +134,37 @@ function hills(k,cx,cz){const {r}=k,P=k.T,Y=(lx,lz)=>0.2+terH(k.ox+lx,k.oz+lz);k
 // block (each block's piece is kept), drawn like the skyline as a hazy shape in the fog colour
 const TER_FAR=8,_terFarCache=new Map();
 // (its colours, light and haze are the mountains' far mesh's: js/mountains.js, terFarSetup)
-const TER_FAR_GLSL=`uniform vec3 fogCol,camP;uniform float haze,light,cut;varying vec3 vW,vN,vC;varying float vD;`;
+// Lit like the ground near you (terFarUniforms copies the lights each frame): the sky's light (the hemisphere's two
+// colours by which way a face looks) and the sun's (its direction and colour, dimmed under the clouds' shadow:
+// js/clouds.js), added the way every lit material adds them (lcLight in js/renderer.js), so at the edge of the
+// loaded tiles the two meet in the same light, and at sunset the far hills glow too. win (an attribute, 0 for most):
+// a far building's wall, whose windows light up at night (js/v2far.js); its number gives each its own pattern.
+const TER_FAR_GLSL=`uniform vec3 fogCol,camP,sunD,sunC,skyC,gndC;uniform float haze,light,cut,night,fN,fF;varying vec3 vW,vN,vC;varying float vD,vWin;`;
 const terFarMat=new THREE.ShaderMaterial({
-  uniforms:{fogCol:{value:new THREE.Color()},camP:{value:new THREE.Vector3()},haze:{value:0.45},light:{value:1},cut:{value:0}},
-  vertexShader:TER_FAR_GLSL+`attribute vec3 col;
-void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vN=normal;vC=col;vD=-(viewMatrix*w).z;vec3 r=w.xyz-cameraPosition;float d=length(r);
+  uniforms:{fogCol:{value:new THREE.Color()},camP:{value:new THREE.Vector3()},haze:{value:0.45},light:{value:1},cut:{value:0},night:{value:0},fN:{value:70},fF:{value:228},
+    sunD:{value:new THREE.Vector3(0,1,0)},sunC:{value:new THREE.Color(1,1,1)},skyC:{value:new THREE.Color(0.6,0.6,0.6)},gndC:{value:new THREE.Color(0.3,0.3,0.3)}},
+  vertexShader:TER_FAR_GLSL+`attribute vec3 col;attribute float win;
+void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vN=normal;vC=col;vWin=win;vD=-(viewMatrix*w).z;vec3 r=w.xyz-cameraPosition;float d=length(r);
   if(d>950.0)w.xyz=cameraPosition+r*((950.0+300.0*(1.0-exp(-(d-950.0)/5000.0)))/d);
   gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:TER_FAR_GLSL+`
-void main(){float d=distance(vW.xz,camP.xz);if(d<cut)discard;
-  vec3 lit=vC*(0.62+0.38*max(0.0,dot(vN,normalize(vec3(-0.4,0.8,0.45)))))*light;
-  float hz=clamp(haze*0.8+0.5*(1.0-exp(-vD/4000.0)),0.0,0.95);gl_FragColor=vec4(mix(lit,fogCol,hz),1.0);}`,
+void main(){float d=distance(vW.xz,camP.xz);if(d<cut)discard;vec3 n=normalize(vN);
+  float sh=1.0;
+  vec3 id=vC*mix(gndC,skyC,0.5+0.5*n.y),dd=vC*sunC*max(0.0,dot(n,sunD))*sh;
+  vec3 lit=sqrt(max(id*id+dd*(2.0*id+vC*sunC),vec3(0.0)));
+  // (the haze: no more than the scene's own fog at that distance, so where the loaded tiles end the two meet; further
+  // off it stops at the far view's own haze, so distant land stays in sight beyond where the fog would hide it)
+  float hz=min(clamp(haze*0.8+0.5*(1.0-exp(-vD/4000.0)),0.0,0.95),clamp((vD-fN)/max(fF-fN,1.0),0.0,1.0));vec3 c=mix(lit,fogCol,hz);
+  if(vWin>0.0&&night>0.0&&abs(n.y)<0.5){float a=dot(vW.xz,vec2(-n.z,n.x));vec2 q=vec2(a/3.2,vW.y/3.5),f=fract(q);
+    float h=fract(sin(dot(floor(q)+vec2(vWin*17.0,vWin*29.0),vec2(12.9898,78.233)))*43758.5453);
+    float on=step(h,0.42)*step(0.22,f.x)*step(f.x,0.78)*step(0.28,f.y)*step(f.y,0.78);c+=vec3(1.0,0.74,0.42)*on*night*(1.0-0.7*hz);}
+  gl_FragColor=vec4(c,1.0);}`,
   polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
+const _tfD=new THREE.Vector3();
 function terFarUniforms(m,cut){const u=m.uniforms,f=scene.fog.color;u.fogCol.value.copy(f);u.camP.value.copy(camera.position);u.haze.value=(0.45+0.5*murk)*(1-0.55*clamp((camera.position.y-30)/130,0,1));  // (less haze looking down from high up: a mountain's top, a helicopter)
-  u.light.value=clamp((f.r*0.3+f.g*0.55+f.b*0.15)*1.5,0.04,1);u.cut.value=cut;}
+  u.light.value=clamp((f.r*0.3+f.g*0.55+f.b*0.15)*1.5,0.04,1);u.cut.value=cut;u.night.value=night;u.fN.value=scene.fog.near;u.fF.value=scene.fog.far;
+  _tfD.copy(sun.position).sub(sun.target.position).normalize();u.sunD.value.copy(_tfD);u.sunC.value.copy(sun.color).multiplyScalar(sun.intensity);
+  u.skyC.value.copy(hemi.color).multiplyScalar(hemi.intensity);u.gndC.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);}
 const terFar=new THREE.Mesh(new THREE.BufferGeometry(),terFarMat);terFar.frustumCulled=false;terFar.layers.enable(REFL_LAYER);scene.add(terFar);
 function terFarBlock(cx,cz){const key=cx+','+cz;let B=_terFarCache.get(key);if(B!==undefined)return B;
   B=null;if(v2Tile(cx,cz)){B=v2FarBlock(cx,cz);if(B===undefined)return undefined;}else if(terBlock(cx,cz)){const N=4,S=CH/N,p=[],n=[],c=[];
@@ -168,10 +185,16 @@ function updateFarTerrain(F){terFar.visible=OPT.skyline&&!player.inside&&!seaUnd
     // some of the islands' tiles still to work out (a few each frame): the old mesh stays meanwhile, and it's built
     // again once they're all in (every 30 frames while they come in, so arriving you see them appear)
     if(!later||++terFarWait>=30){terFarWait=0;if(!later)terFarKey=key;
-      const N=4,nv=(N+1)*(N+1),pos=new Float32Array(L.length*nv*3),nor=new Float32Array(L.length*nv*3),col=new Float32Array(L.length*nv*3),idx=new Uint32Array(L.length*N*N*6);
-      let q=0;L.forEach((B,k)=>{pos.set(B.p,k*nv*3);nor.set(B.n,k*nv*3);col.set(B.c,k*nv*3);const b=k*nv;
-        for(let v=0;v<N;v++)for(let u=0;u<N;u++){const a=b+v*(N+1)+u,c=a+N+1;idx[q++]=a;idx[q++]=c;idx[q++]=c+1;idx[q++]=a;idx[q++]=c+1;idx[q++]=a+1;}});
+      // (each block's ground is a grid of (N+1)^2 points; one from the islands may bring its own triangles, i, with
+      // more points after the grid's (far buildings and trees, js/v2.js), and windows, w)
+      const N=4;let nv=0,ni=0;for(const B of L){nv+=B.p.length/3;ni+=B.i?B.i.length:N*N*6;}
+      const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),col=new Float32Array(nv*3),win=new Float32Array(nv),idx=new Uint32Array(ni);
+      let q=0,b=0;for(const B of L){pos.set(B.p,b*3);nor.set(B.n,b*3);col.set(B.c,b*3);if(B.w)win.set(B.w,b);
+        if(B.i)for(const k of B.i)idx[q++]=b+k;
+        else for(let v=0;v<N;v++)for(let u=0;u<N;u++){const a=b+v*(N+1)+u,c=a+N+1;idx[q++]=a;idx[q++]=c;idx[q++]=c+1;idx[q++]=a;idx[q++]=c+1;idx[q++]=a+1;}
+        b+=B.p.length/3;}
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+      g.setAttribute('win',new THREE.BufferAttribute(win,1));
       g.setAttribute('col',new THREE.BufferAttribute(col,3));g.setIndex(new THREE.BufferAttribute(idx,1));terFar.geometry.dispose();terFar.geometry=g;}}
   // (the terrain's own haze: less from high up, like the far view's, terFarUniforms)
   terFarUniforms(terFarMat,0);TER_HAZE.value=(0.45+0.5*rain)*(1-0.55*clamp((camera.position.y-30)/130,0,1));}
@@ -190,5 +213,5 @@ function terGridH(x,z){const S=5,i=Math.floor(x/S),j=Math.floor(z/S),u=x/S-i,v=z
   return v>=u?h00+(h11-terH(X,Z+S))*u+(terH(X,Z+S)-h00)*v:h00+(terH(X+S,Z)-h00)*u+(h11-terH(X+S,Z))*v;}
 export {TER_W,TER_HT,TER_MAX,TER_D,TER_FREE,TER_CAP,TER_IMG,TER_GREEN,TER_HAZE,TER_HZ_GLSL,terMat,_terHash,terVN,
   _terCR,terDist,terH,terCap,setupTerCap,terFreeBlock,setupTerrain,terBlock,terNormal,_sstep,terColor,terGround,hills,
-  TER_FAR,_terFarCache,TER_FAR_GLSL,terFarMat,terFarUniforms,terFar,terFarBlock,terFarKey,terFarWait,updateFarTerrain,terMapImage,
-  terGridH};
+  TER_FAR,_terFarCache,TER_FAR_GLSL,terFarMat,terFarUniforms,terFar,terFarBlock,terFarKey,terFarWait,updateFarTerrain,
+  terMapImage,terGridH,_tfD};

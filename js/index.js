@@ -114,6 +114,7 @@ export * from './v2light.js';
 export * from './v2trail.js';
 export * from './v2tourists.js';
 export * from './v2taxi.js';
+export * from './v2far.js';
 export * from './ferry.js';
 export * from './main.js';
 import './globals.js';

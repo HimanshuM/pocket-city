@@ -311,6 +311,35 @@ across the footbridge both ways (17 m long over a gully 5 m deep). Draw calls an
 - **Not done here:** no shoulder on the way (the search found the east side gentler; the shoulder is a dead end);
   hikers don't sit on the benches; the trailhead has no toilets or map board.
 
+**T5. The view from the top** (added 2026-12-14, the owner's choice after T4: the summit is only worth the climb
+once the far view is better). The islands from afar lit by the sun's colour and direction; trees, roads and buildings
+in the far view; no band of fog where the loaded tiles end.
+*Done when:* from the summit the town reads as a town at noon, sunset and night; no visible edge between the loaded
+tiles and the far view; no new draw calls.
+
+**T5 is done (2026-12-14): the islands from afar** (`js/v2far.js`, the far mesh's light in js/terrain.js, the
+islands' fog in js/weather.js; CLAUDE.md "The islands from afar"). From the summit, 900 m from the town: its streets
+of houses with their roof colours, the roads, groves of trees, the hotel, the coast; at sunset the far land warmed
+by the low sun; at night the town's windows lit across the hillside. The old world's far hills and the Northern
+Range take the same light (checked from Kingsford at noon and sunset: the same by day, shaded from the west at
+sunset). Draw calls unchanged; the far mesh about 130,000 triangles over the cluster; from the summit Medium 84
+draw calls and 476,000 triangles. A far tile takes about 1 ms to work out (in the test browser), within the far
+view's 2 ms a frame.
+
+**What T5 found, for the steps that follow:**
+- **The fog was the hard edge.** At ground level the fog reached full strength exactly where the loaded tiles end
+  (228 m), and the far view beyond had its own lighter haze, so a band of fog stood between them. With stand-ins in
+  the far view the fog can follow the far view's haze instead. For L2, one haze for everything: the near tiles'
+  fog and the far view's as one curve of distance, opened with height.
+- **Stand-ins need the same light as the real thing.** The far mesh had a fixed light; lit by the sun and sky as
+  every lit material is, it meets the loaded tiles without a change of colour.
+- **A far mesh's own grid is lower than the real ground on ridges**: anything stood on it must use the grid's
+  height, not the ground's, or it floats.
+- **The test browser builds the far view slowly** (a frame or two a second, 2 ms of far tiles a frame): tests must
+  finish it (`updateFarTerrain` in a loop) before judging the view.
+- **Not done here:** Azure Isle's resorts and Wildwood's park from afar; the jungle beyond 1250 m only a tint; far
+  water (the reef's colour, the marina) and moving things (traffic, boats) not in the far view.
+
 ### Phase G: groundwork (nothing new to see yet)
 
 **G1. Share the plan.** Move the map page's data lists to one plain script file (suggested `js/nwdata.js`, setting
@@ -590,4 +619,5 @@ Add as you go:
 | T1 cars on slopes | done | 2026-12-13 | | Tilt and follow island ground; camera above it |
 | T2 the mountain as ground | done | 2026-12-14 | | Lone Peak (js/v2mount.js): shape, rock by slope, fine tiles, rules on foot, cars stopped by cliffs, far view, maps; 24-bit depth |
 | T3 the forest | done | 2026-12-14 | 493cfa4 | Jungle round Lone Peak (js/v2forest.js): 9 kinds as instances with a far form, canopy light, sounds, trunks solid, maps; Medium 93 calls, 241k triangles |
-| T4 the trail | done | 2026-12-14 | | Lone Peak trail (js/v2trail.js): car park, 1 km path cut as a shelf, steps, footbridge, benches, summit, hikers, maps; walked up and down |
+| T4 the trail | done | 2026-12-14 | 23e54ff | Lone Peak trail (js/v2trail.js): car park, 1 km path cut as a shelf, steps, footbridge, benches, summit, hikers, maps; walked up and down |
+| T5 the view from the top | done | 2026-12-14 | | Islands from afar (js/v2far.js): sun-lit far view, far trees, roads, buildings with lit windows; fog meets the far haze |

@@ -81,7 +81,7 @@ function updateWind(dt){windT=(windT+dt)%(Math.PI*2000);const u=WIND_U;u.wT.valu
 
 // the far hills and mountains (js/terrain.js: their own simple light)
 for(const m of [terFarMat,mtnFarMat]){Object.assign(m.uniforms,CLD_U);
-  m.fragmentShader=CLD_GLSL+m.fragmentShader.replace('*light;','*light*mix(1.0,cloudShade(vW),0.8);');m.needsUpdate=true;}
+  m.fragmentShader=CLD_GLSL+m.fragmentShader.replace('float sh=1.0;','float sh=mix(1.0,cloudShade(vW),0.8);');m.needsUpdate=true;}
 
 // the sky: where the line of sight crosses the layer, cloud lit by the light of the moment (the horizon's colour,
 // whiter by day, warm toward the sun at dusk), thinning out far off so the horizon stays clear and doesn't shimmer
