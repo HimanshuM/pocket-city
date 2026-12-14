@@ -469,6 +469,18 @@ region, the farmland's trees in its hedgerows.
   darker floor; cicadas sing in every forest, the Silverhorn's too (the jungle's sounds); towns keep a few trees until
   they're built; farmland's trees are scattered until part 3 puts them in hedgerows.
 
+**What L4 part 2 found (2026-12-14):**
+- **Grass by landscape** (js/grass.js, `grCellNw`, `GR_NW`): the grass system (tufts and wild flowers, 2 draw calls, the
+  Plants setting) now grows on the new islands' tiles, as thick as the landscape's `grass` in `NW.BIOMES` says, each
+  landscape with its own look: green meadow and farmland grass with mixed flowers, bluebells in the woods, sparse
+  needle-litter grass under pines, short alpine turf thick with flowers, olive-brown moor grass among heather in
+  bloom, tall marsh grass, straw-coloured bunch grass in scrub and desert, marram on beaches and dunes, a little moss
+  on lava. None on rock, snow, the beach's sand, under water or steeper than about 35 degrees. The tufts' colour is the
+  ground's mixed with the landscape's own (two more flower colours: blue, heather).
+- **Ground by landscape:** the map paints moorland a sandy colour that read as desert close up; the ground there is now
+  olive-brown (`NWL_MOOR` in `nwGroundCol`). Heather is now clumps of small purple and dark mounds (big ones looked
+  like boulders), gorse's flowers small.
+
 **L5. Maps and getting about for testing.** The big map and minimap draw the new world from the arrays and the
 plan (coast, relief shading, names, later roads); `pocketCity.place('Ashby')` jumps to any place on the plan; a
 debug fly-over.
@@ -727,4 +739,4 @@ Add as you go:
 | L1 ground you can walk on | done | 2026-12-14 | | js/nwland.js: new islands' tiles from the land arrays (5 m ground, shore and sea floor from the coast line, rock by slope, map colours), walking, driving, swimming, boats aground, minimap; 512 triangles a tile, about 2 ms |
 | L2 the far view | done | 2026-12-14 | | js/nwfar.js: the whole world's land in four levels of patches round you, coast by distance, the far sea, haze by distance (26 km clear) tied to the fog; Amber's volcano from Lone Peak, the Silverhorn from the strait; +5 draw calls |
 | L3 lakes and rivers | done | 2026-12-14 | | js/nwwater.js: lake levels from their beds and inflows, rivers downhill from source to mouth (checked, none uphill) in channels, valleys and gorges with pools and falls; water mesh with the sea's look; lakes mirror the far land; swimming |
-| L4 plants and ground by biome | part 1 of 3 done | 2026-12-14 | | js/nwplants.js: trees and undergrowth by landscape and island (19 tree kinds, 9 undergrowth), near models and far shapes out to 1 km from one layout, darker forest floor; next: grass kinds by landscape (2), farmland's fields and hedges (3) |
+| L4 plants and ground by biome | parts 1 and 2 of 3 done | 2026-12-14 | | js/nwplants.js: trees and undergrowth by landscape and island (19 tree kinds, 9 undergrowth), near models and far shapes out to 1 km from one layout, darker forest floor; js/grass.js: grass by landscape on the new islands; next: farmland's fields and hedges (3) |

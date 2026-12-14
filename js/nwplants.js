@@ -86,8 +86,8 @@ function tBanana(P,g){swayed(0,4.6,0.14,()=>{P.cyl(0,0,0,0.18,2.6,0x6e7a42,6,0.1
   for(let f=0;f<7;f++){const a=f/7*Math.PI*2,c=Math.cos(a),s=Math.sin(a),L=2.2+0.3*(f%2);
     P.leaf([0,0.4,0.8,1].map(t=>[c*L*t,2.5+1.6*t-1.4*t*t,s*L*t]),[0.15,0.75,0.65,0.2],f%2?g:0x6a9a3a,0.05);}});}
 // undergrowth
-function uHeather(P,g){swayed(0,0.6,0.03,()=>{P.blob(0,-0.1,0,1.4,0.6,1.3,g,{seg:7,rings:4,lump:0.18,dark:0.7});P.blob(0.25,0.12,0.15,1,0.42,0.95,0x8e5a86,{seg:6,rings:3,lump:0.2});
-  P.blob(-0.35,0.08,-0.25,0.7,0.36,0.7,0x7a4e74,{seg:6,rings:3,lump:0.2});});}
+function uHeather(P,g){swayed(0,0.5,0.03,()=>{const M=[[0,0,0.7],[0.45,0.2,0.55],[-0.4,0.3,0.5],[0.15,-0.45,0.55],[-0.3,-0.35,0.45],[0.5,-0.3,0.4]],C=[0x8a5a86,0x5a5438,0x74506a,0x8e6090,0x4e4c30,0x7a5276];
+  M.forEach(([x,z,w],i)=>P.blob(x,-0.08,z,w,w*0.6,w*0.95,C[i],{seg:6,rings:3,lump:0.3,dark:0.85}));});}
 function uBracken(P,g){swayed(0,1.2,0.06,()=>{for(let f=0;f<7;f++){const a=f/7*Math.PI*2+0.3,c=Math.cos(a),s=Math.sin(a),L=0.8+0.2*(f%3);
   P.leaf([[0,0,0],[c*L*0.4,0.9,s*L*0.4],[c*L,0.75,s*L],[c*L*1.2,0.4,s*L*1.2]],[0.04,0.4,0.36,0.05],f%2?g:0x8a8a3a,0.05);}});}
 function uReeds(P,g){swayed(0,2,0.12,()=>{for(let f=0;f<9;f++){const a=f*2.4,r=0.15+0.12*(f%3),c=Math.cos(a)*r,s=Math.sin(a)*r,h=1.5+0.3*(f%4);
@@ -96,7 +96,7 @@ function uReeds(P,g){swayed(0,2,0.12,()=>{for(let f=0;f<9;f++){const a=f*2.4,r=0
 function uAgave(P,g){swayed(0,1.2,0.005,()=>{for(let f=0;f<11;f++){const a=f/11*Math.PI*2+(f%2)*0.3,c=Math.cos(a),s=Math.sin(a),L=0.9+0.2*(f%2),up=f%2?0.9:0.6;
   P.leaf([[0,0.05,0],[c*L*0.45,up*0.6,s*L*0.45],[c*L,up,s*L]],[0.24,0.18,0.02],f%3?g:0x8aa090,0.2);}});}
 function uGorse(P,g){swayed(0,1.4,0.04,()=>{P.blob(0,0,0,1.8,1.3,1.7,g,{seg:7,rings:4,lump:0.3,dark:0.6});
-  for(const [x,y,z] of [[0.5,1,0.3],[-0.4,0.9,-0.4],[0.1,1.2,-0.1],[-0.6,0.6,0.4],[0.7,0.6,-0.5]])P.blob(x,y,z,0.42,0.3,0.42,0xe0c030,{seg:5,rings:3,lump:0.3});});}
+  for(const [x,y,z] of [[0.5,1,0.3],[-0.4,0.9,-0.4],[0.1,1.2,-0.1],[-0.6,0.6,0.4],[0.7,0.6,-0.5],[-0.1,1.1,0.5],[0.3,0.8,-0.6],[-0.7,0.9,-0.1]])P.blob(x,y,z,0.24,0.18,0.24,0xe0c030,{seg:5,rings:2,lump:0.3});});}
 function uDwarf(P,g){swayed(0,0.9,0.03,()=>{P.blob(0,0,0,1.4,0.8,1.3,g,{seg:6,rings:3,lump:0.28,dark:0.6});P.blob(0.3,0.3,0.1,0.8,0.6,0.8,0x5a7040,{seg:5,rings:3,lump:0.25});});}
 
 // the far shapes, height and width 1 (scaled per tree), white so each tree's own colour tints them

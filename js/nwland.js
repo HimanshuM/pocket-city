@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {CH,HALF,NEW_WORLD,clamp,smooth} from './util.js';
 import {NW} from './nwplan.js';
-import {NWW,nwBil,nwColor,nwDist,nwFlags,nwHeight,nwP} from './nwworld.js';
+import {NWW,nwBil,nwColor,nwCover,nwDist,nwFlags,nwHeight,nwP} from './nwworld.js';
 import {biomeAt} from './nwregion.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {REFL_LAYER,scene} from './renderer.js';
@@ -62,7 +62,7 @@ function nwFlagW(x,z,bit){const W=NWW.W,H=NWW.H,[fx,fy]=nwP(x,z),ix=Math.floor(f
 // forest reads as one canopy
 function nwTreeDens(x,z,bm=biomeAt(x,z)){const B=NW.BIOMES[bm];if(!B||!B.dense)return 0;
   return B.dense*clamp(B.dense>0.5?0.3+1.1*terVN(x/140+3.3,z/140+7.1):0.1+1.6*(terVN(x/90+5.1,z/90+2.7)-0.25),0,1.15);}
-const NWL_FLOOR=[0.2,0.26,0.14];
+const NWL_FLOOR=[0.2,0.26,0.14],NWL_MOOR=[0.4,0.38,0.24];
 // the ground's colour [r, g, b] (0..1) at a point h high, d from the coast, ny its normal's y; NWL_RK[0]: how much is rock
 const NWL_SAND=[0.86,0.79,0.6],NWL_WET=[0.74,0.7,0.56],NWL_SHINGLE=[0.5,0.48,0.43],NWL_ROCK=[0.52,0.5,0.47],NWL_LAKE=[0.3,0.3,0.25],NWL_GRASS=[0.5,0.66,0.36],NWL_DRY=[0.72,0.64,0.48],NWL_RK=[0];
 function nwGroundCol(x,z,h,d,ny){const f=nwFlags(x,z),F=NW.FLAG,beach=!!(f&F.beach);NWL_RK[0]=0;
@@ -73,6 +73,8 @@ function nwGroundCol(x,z,h,d,ny){const f=nwFlags(x,z),F=NW.FLAG,beach=!!(f&F.bea
   {const u=nwBil(NWW.urb,x,z)/255;if(u>0.02){const t=f&F.arid?NWL_DRY:NWL_GRASS,k=Math.min(1,u*1.3)*0.85;c=c.map((v,i)=>v+(t[i]-v)*k);}}
   // sand or shingle along the shore (wider on a beach)
   {const w=beach?32:7,t=1-smooth(w*0.6,w,d);if(t>0)c=c.map((v,i)=>v+((beach?NWL_SAND:NWL_SHINGLE)[i]-v)*t);}
+  // the ground by landscape where the map's colour reads wrong close up: moorland olive-brown (the map's is sandy)
+  {const cv=nwCover(x,z);if(cv==='moor'||cv==='heath'){const k=0.6*smooth(20,60,d);c=c.map((v,i)=>v+(NWL_MOOR[i]-v)*k);}}
   // the forest floor: darker and browner under thick trees
   {const td=nwTreeDens(x,z);if(td>0.25){const k=0.55*smooth(0.25,0.8,td);c=c.map((v,i)=>v+(NWL_FLOOR[i]-v)*k);}}
   // bare rock where it's steep (and some on the map's rocky high ground), darker and lighter in patches; snow stays only
@@ -118,4 +120,4 @@ const NWL_SPOTS={field:[50.2,12.3],fjord:[12.659,13.073],summit:[10.9,10.9],crat
 function nwSpot(name){const s=NWL_SPOTS[name];if(!s)return Object.keys(NWL_SPOTS).join(', ');return NW.toWorld(s[0],s[1]);}
 export {nwH0,NWL_SUN,nwSunset,NWL_SHELF,_nwT,nwTile,nwH,NWL_SAND,NWL_WET,NWL_SHINGLE,NWL_ROCK,NWL_LAKE,NWL_GRASS,
   NWL_DRY,NWL_RK,nwFlagW,nwGroundCol,nwChunk,NWL_STAT,nwStats,nwLand,nwSlope,nwGround,isleDist,nwHere,NWL_SPOTS,nwSpot,
-  nwTreeDens,NWL_FLOOR};
+  nwTreeDens,NWL_FLOOR,NWL_MOOR};

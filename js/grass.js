@@ -1,16 +1,20 @@
 /* ---------- grass: tufts and wild flowers round the camera ---------- */
 import * as THREE from 'three';
 import {CH,HALF,OPT,clamp,hash2,rng} from './util.js';
+import {NW} from './nwplan.js';
+import {nwDist,nwFlags} from './nwworld.js';
+import {biomeAt} from './nwregion.js';
 import {camera,scene} from './renderer.js';
 import {propMat} from './textures.js';
 import {chunks} from './world.js';
+import {SEA_Y} from './coast.js';
 import {mlDist,mlRail} from './mltrack.js';
 import {PG_FL,PG_FS} from './parklife.js';
 import {terColor,terMat,terVN} from './terrain.js';
 import {MPR,MPR_W,MR_W,MTN_STREAMS,mprDist,mrKey,mtnStreamDist} from './mountains.js';
 import {addNightLights} from './nightlights.js';
 import {WIND_GLSL,WIND_U,addClouds} from './clouds.js';
-import {castleHole,caveCell,hotelHole,tunHole,v2Dist,v2Grid,v2IsleAt,v2Open,v2Rock} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {NWL_RK,castleHole,caveCell,hotelHole,nwGroundCol,nwWaterAt,tunHole,v2Dist,v2Grid,v2IsleAt,v2Open,v2Rock} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Open ground was a flat sheet of green. Near the camera it now grows: tufts of grass (a few blades each, leaning
    every way, darker at the foot) and here and there drifts of wild flowers, swaying in the wind (js/clouds.js).
    The sixth step toward a more realistic look (2026-12-11); setting: Plants (OPT.plants: 0 off, 1 some, 2 lush).
@@ -34,7 +38,7 @@ import {castleHole,caveCell,hotelHole,tunHole,v2Dist,v2Grid,v2IsleAt,v2Open,v2Ro
    that, so nothing pops in. Their normals all point up, so they take the light exactly as the ground under them. */
 const GR_N=7,GR_S=11,GR_MOVE=3,GR_MS=1.4,GR_MAX=8000,GR_FMAX=800;
 const GR={R:34,k:1,m:null,f:null,x:1e9,z:1e9,dirty:false,n:0,nf:0,lvl:-1};
-const GR_FLOWERS=[[0.96,0.95,0.88],[0.97,0.82,0.2],[0.93,0.52,0.68],[0.62,0.5,0.86],[0.88,0.27,0.22]];
+const GR_FLOWERS=[[0.96,0.95,0.88],[0.97,0.82,0.2],[0.93,0.52,0.68],[0.62,0.5,0.86],[0.88,0.27,0.22],[0.36,0.5,0.95],[0.66,0.38,0.62]];  // (white, yellow, pink, mauve, red, blue, heather)
 const GR_U={grCam:{value:new THREE.Vector2()}};
 const grassMat=new THREE.MeshLambertMaterial({vertexColors:true});
 addNightLights(grassMat,0.55);addClouds(grassMat);
@@ -122,7 +126,35 @@ function grCellFlat(ch,i,j,L,r,g){const S=5,M=GR_M,ox=(ch.cx+0.5)*CH,oz=(ch.cz+0
     if(pt&&Math.abs(x-pt[0])<(pt[2]?PG_FL:PG_FS)+0.6&&Math.abs(z-pt[1])<(pt[2]?PG_FS:PG_FL)+0.6)continue;  // (the kickabout's pitch: js/parklife.js)
     if(sol&&sol(x,y,z))continue;
     grPut(L,r,x,y,z,0,0,GR_GCOL[g.kind[e]-1],park?dens*0.25-0.12:dens);}}
-const GR_KINDS={v2:grCellV2,hills:grCellHill,park:grCellFlat,country:grCellFlat};
+/* the new islands' tiles (step L4, part 2): grass by landscape (NW.BIOMES' grass: how thick, 0..1), each with its own
+   look (GR_NW): k more or fewer tufts, tint (mixed with the ground's own colour), how tall (size), how much of it is dry, which flowers (pal,
+   GR_FLOWERS' numbers) and how often (fl). Heather on the moors, straw-coloured bunch grass in scrub and desert, short
+   turf thick with flowers on the alpine meadows, bluebells in the woods, tall marsh grass, marram on the beaches, none
+   on rock, snow, lava, the beach's sand, under water or steeper than about 35 degrees. */
+const GR_NW={meadow:{tint:[0.48,0.68,0.34],size:1,dry:0.1,pal:[1,2,3,4,5],fl:0.4},farmland:{tint:[0.5,0.7,0.34],size:0.9,dry:0.08,pal:[1,2,5],fl:0.25},
+  woodland:{tint:[0.36,0.54,0.27],size:0.8,dry:0.05,pal:[6,6,1],fl:0.35},pine:{tint:[0.38,0.5,0.3],size:0.75,dry:0.15,pal:[1],fl:0.08},
+  moor:{k:1.35,tint:[0.48,0.42,0.3],size:1,dry:0.35,pal:[7],fl:0.75},marsh:{tint:[0.46,0.62,0.36],size:1.6,dry:0.1,pal:[1,2],fl:0.15},
+  alpine:{k:1.3,tint:[0.5,0.7,0.36],size:0.65,dry:0.05,pal:[1,2,4,6],fl:0.65},scrub:{tint:[0.72,0.64,0.4],size:1.35,dry:0.6,pal:[2],fl:0.1},
+  desert:{tint:[0.8,0.7,0.46],size:1.3,dry:0.8,pal:[2],fl:0.05},canyon:{tint:[0.78,0.64,0.44],size:1.2,dry:0.8,pal:[2],fl:0.05},
+  dunes:{tint:[0.74,0.74,0.52],size:1.6,dry:0.5,pal:[],fl:0},beach:{tint:[0.7,0.72,0.5],size:1.5,dry:0.5,pal:[],fl:0},
+  tundra:{tint:[0.52,0.56,0.42],size:0.6,dry:0.3,pal:[1],fl:0.1},cloud:{tint:[0.3,0.52,0.26],size:1.1,dry:0,pal:[3,5],fl:0.1},
+  tropic:{tint:[0.36,0.6,0.28],size:1.1,dry:0,pal:[3,5,2],fl:0.15},vineyard:{tint:[0.6,0.62,0.38],size:1,dry:0.35,pal:[2,5],fl:0.25},
+  volcanic:{tint:[0.32,0.38,0.26],size:0.5,dry:0.2,pal:[],fl:0},town:{tint:[0.46,0.66,0.34],size:0.7,dry:0.05,pal:[1,2],fl:0.15},
+  city:{tint:[0.46,0.66,0.34],size:0.7,dry:0.05,pal:[1],fl:0.1}};
+function grCellNw(ch,i,j,L,r,g){const hs=g.hs,S=5,ox=(ch.cx+0.5)*CH,oz=(ch.cz+0.5)*CH,x0=ox-HALF+i*S,z0=oz-HALF+j*S,xm=x0+S/2,zm=z0+S/2;
+  const bm=biomeAt(xm,zm),B=NW.BIOMES[bm],K=GR_NW[bm];if(!B||!B.grass||!K)return;
+  const d=nwDist(xm,zm),F=NW.FLAG;if(d<(bm==='beach'||bm==='dunes'?14:30))return;if(nwFlags(xm,zm)&(F.rock|F.snow|F.lake))return;
+  const h=(a,b)=>hs[(j+b)*17+i+a],hm=(h(0,0)+h(1,0)+h(0,1)+h(1,1))/4,gx=((h(1,0)+h(1,1))-(h(0,0)+h(0,1)))/(2*S),gz=((h(0,1)+h(1,1))-(h(0,0)+h(1,0)))/(2*S),l=Math.hypot(gx,1,gz);
+  if(1/l<0.82||hm<SEA_Y+0.4)return;const wl=nwWaterAt(xm,zm);
+  const gc=nwGroundCol(xm,zm,hm,d,1/l);if(NWL_RK[0]>0.3)return;  // (rock showing: bare)
+  const col=gc.map((v,q)=>v*0.45+K.tint[q]*0.55),G=B.grass*(K.k||1);
+  for(let b=0;b<GR_N;b++)for(let a=0;a<GR_N;a++){const x=x0+(a+r())*S/GR_N,z=z0+(b+r())*S/GR_N,q=r(),dens=terVN(x/11+3.3,z/11+7.7);
+    if(q>(0.2+1.2*dens)*G)continue;
+    if(wl!==null&&nwWaterAt(x,z)!==null)continue;
+    const y=v2Grid(hs,x-ox,z-oz);if(y<SEA_Y+0.3)continue;
+    const v=0.86+0.26*r(),dry=r()<K.dry,fl=K.fl&&terVN(x/17+40.1,z/17+11.3)>1-K.fl*0.9&&r()<0.25+K.fl*0.4?K.pal[Math.floor(terVN(x/70+5.3,z/70+9.1)*K.pal.length*0.999)]:0;
+    L.push(x,y,z,K.size*(0.65+0.4*r()+0.45*dens),r(),-gx/l,-gz/l,col[0]*v*(dry?1.18:1),col[1]*v*(dry?1.04:1),col[2]*v*(dry?0.78:1),fl);}}
+const GR_KINDS={v2:grCellV2,hills:grCellHill,park:grCellFlat,country:grCellFlat,nw:grCellNw};
 // work on a block's tufts until `until` (performance.now); true once they're all there
 function grBuild(ch,until){let g=ch.gr;const f=GR_KINDS[ch.type];
   if(!g){g=ch.gr={c:0,L:[],off:new Uint32Array(257),a:null,r:rng(hash2(ch.cx,ch.cz)^0x2f6b),hs:ch.v2h,hf:ch.v2f};
@@ -164,4 +196,4 @@ function updateGrass(){const lv=OPT.plants|0;
   for(const ch of _grNear)if(!(ch.gr&&ch.gr.a)){if(grBuild(ch,until))GR.dirty=true;if(performance.now()>until)break;}
   if(GR.dirty||Math.hypot(c.x-GR.x,c.z-GR.z)>GR_MOVE)grFill(c.x,c.z);}
 export {GR_N,GR_S,GR_MOVE,GR_MS,GR_MAX,GR_FMAX,GR,GR_FLOWERS,GR_U,grassMat,grGeo,grMesh,grPut,grSolid,grCellV2,
-  grCellHill,GR_KINDS,grBuild,grFill,updateGrass,_grNear,GR_M,GR_GREENS,GR_GCOL,grFlatScan,grCellFlat};
+  grCellHill,GR_KINDS,grBuild,grFill,updateGrass,_grNear,GR_M,GR_GREENS,GR_GCOL,grFlatScan,grCellFlat,GR_NW,grCellNw};
