@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {smooth} from './util.js';
 import {NW} from './nwplan.js';
 import {NWW,nwDist} from './nwworld.js';
-import {REFL,REFL_GLSL,scene,skyMat} from './renderer.js';
+import {REFL,REFL_GLSL,REFL_LAYER,scene,skyMat} from './renderer.js';
 import {SEA_Y,WATER_U} from './coast.js';
 import {nwH0} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Water above the sea in the new world (docs/new-world-build.md, step L3): the plan's LAKES (outlines) and RIVERS
@@ -26,8 +26,8 @@ import {nwH0} from './index.js';  // (files loaded later: index.js runs every mo
 // Names (proposals, as on the map): NWK_NAMES, NWR_NAMES. nwWaterCheck() in the console walks every river.
 
 
-const NWK_P=0.25,NWK_DEEP=22,NWK_SILL=0.35,NWK_RISE=0.5;  // a lake's level from its shore's lowest fifth; deepest; how steeply a sill falls away
-const NWR_STEP=10,NWR_FALL=3,NWR_BANK=0.8,NWR_BANK_H=3,NWR_CELL=100;
+const NWK_P=0.25,NWK_DEEP=22,NWK_SILL=0.35,NWK_RISE=0.5,NWK_CURVE=0.0015,NWK_REACH=600;  // a lake's level from its shore's lowest fifth; deepest; how steeply a sill falls away
+const NWR_STEP=10,NWR_FALL=3,NWR_BANK=0.8,NWR_BANK_H=3,NWR_BLEND=150,NWR_MIX=40,NWR_NB=8,NWR_CELL=100;
 const NWK_NAMES={0:'Lake Aurel',3:'Wendwater',7:'Cinder Crater Lake'},NWR_NAMES={5:'River Wend'};
 const NWWAT={ready:false,lakes:[],rivers:[],grid:new Map(),mesh:null};
 
@@ -41,11 +41,15 @@ const _nk=[null,0];
 function nwLakeNear(x,z,reach){for(const L of NWWAT.lakes){const b=L.box;if(x<b[0]-reach||x>b[2]+reach||z<b[1]-reach||z>b[3]+reach)continue;const d=polyDistW(L.P,x,z);if(d<reach){_nk[0]=L;_nk[1]=d;return _nk;}}return null;}
 
 /* the ground with the lakes cut and held (g: the natural ground there) */
-function nwLakeCut(x,z,g){const q=nwLakeNear(x,z,260);if(!q)return g;const [L,d]=q;
-  if(d<0)return Math.min(g,L.level-Math.min(0.4+(-d)*0.1,NWK_DEEP));  // (the bed: shelving down from the shore)
+// (reach NWK_REACH: the slope up from the shore steepens with distance (NWK_RISE + NWK_CURVE d) until it meets the natural
+// ground, and what's cut or raised blends back into the natural ground over the last 250 m, so nothing changes in a step: a
+// cut that stopped dead at 260 m left a 286 m wall south of the Silverhorn's northern lake, 2026-12-14)
+function nwLakeCut(x,z,g){const q=nwLakeNear(x,z,NWK_REACH);if(!q)return g;const [L,d]=q;
+  if(d<0)return Math.max(Math.min(g,L.level-Math.min(0.4+(-d)*0.1,NWK_DEEP)),L.level-0.4-(-d)*0.6);  // (the bed: shelving down from the shore, and where the ground's deeper still, falling away no steeper than 0.6 a metre)
   if(d<6)g=Math.min(g,L.level+0.25+d*0.1);  // (the shore: just over the water)
-  g=Math.min(g,L.level+0.6+d*NWK_RISE);  // (higher ground cut back to a slope up from the shore, never a wall at the water)
-  return Math.max(g,L.level+0.4-Math.max(0,d-12)*NWK_SILL);}  // (a sill where the ground's lower than the water)
+  // (higher ground cut back to a slope up from the shore, never a wall at the water; a sill where the ground's lower)
+  const c=Math.max(Math.min(g,L.level+0.6+d*NWK_RISE+d*d*NWK_CURVE),L.level+0.4-Math.max(0,d-12)*NWK_SILL-d*d*NWK_CURVE);
+  return c+(g-c)*smooth(NWK_REACH-250,NWK_REACH,d);}  // (a sill where the ground's lower than the water)
 
 /* setup: lakes' levels, rivers' courses and levels, the grid that finds them */
 function nwWaterSetup(){if(NWWAT.ready||!NWW.ready)return NWWAT.ready;NWWAT.ready=true;const t0=performance.now();
@@ -53,7 +57,7 @@ function nwWaterSetup(){if(NWWAT.ready||!NWW.ready)return NWWAT.ready;NWWAT.read
     for(const [x,z] of P){cx+=x;cz+=z;x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}cx/=P.length;cz/=P.length;
     const ring=P.map(([x,z])=>{const dx=x-cx,dz=z-cz,l=Math.hypot(dx,dz)||1;return nwH0(x+dx/l*40,z+dz/l*40);}).sort((a,b)=>a-b);
     const inner=[];for(let i=0;i<=8;i++)for(const [x,z] of P)inner.push(nwH0(cx+(x-cx)*i/9,cz+(z-cz)*i/9));inner.sort((a,b)=>a-b);const bed=inner[0];
-    const level=Math.max(SEA_Y+0.5,inner[Math.floor(inner.length*NWK_P)]);
+    const level=Math.max(SEA_Y+0.5,Math.min(inner[Math.floor(inner.length*NWK_P)],ring[Math.floor(ring.length*0.15)]+2));  // (and not far over its shore's low ground: no high dam round a lake)
     return {k,name:NWK_NAMES[k]||null,P,box:[x0,z0,x1,z1],cx,cz,level,ring:[ring[0],ring[ring.length-1]],bed};});
   const lakeG=(x,z)=>nwLakeCut(x,z,nwH0(x,z));
   const plan=NW.RIVERS.map((cp,k)=>{let P=NW.spline(cp,false,8).map(([a,b])=>NW.toWorld(a,b));
@@ -86,7 +90,7 @@ function nwWaterSetup(){if(NWWAT.ready||!NWW.ready)return NWWAT.ready;NWWAT.read
     const inL=new Uint8Array(n);for(let i=0;i<n;i++)inL[i]=nwLakeNear(pts[i][0],pts[i][1],0)?1:0;  // (where it's in a lake: the lake's water)
     const R={k,name:NWR_NAMES[k]||null,pts,w,W,g0,inL,src:src.lake?'lake '+src.lake.k:'spring',mouth:mouth.sea?'sea':mouth.lake?'lake '+mouth.lake.k:'land',reach:new Float32Array(n)};
     // (the valley's sides beyond a steep bank NWR_BANK_H high: gentle where the cut is shallow, steeper where it's a deep gorge)
-    R.bk=new Float32Array(n);for(let i=0;i<n;i++){const cut=Math.max(0,g0[i]-w[i]);R.bk[i]=0.3+0.5*smooth(30,150,cut);R.reach[i]=W[i]+NWR_BANK_H/NWR_BANK+Math.max(0,cut-NWR_BANK_H)/R.bk[i]+70;}
+    R.bk=new Float32Array(n);for(let i=0;i<n;i++){const cut=Math.max(0,g0[i]-w[i]);R.bk[i]=0.3+0.5*smooth(30,150,cut);R.reach[i]=W[i]+NWR_BANK_H/NWR_BANK+Math.max(0,cut-NWR_BANK_H)/R.bk[i]+70+NWR_BLEND;}  // (and NWR_BLEND m over which it blends into the natural ground)
     return R;});
   // the grid: each piece of river in every cell within its reach
   for(const R of NWWAT.rivers)for(let i=0;i<R.pts.length-1;i++){const [ax,az]=R.pts[i],[bx,bz]=R.pts[i+1],r=Math.max(R.reach[i],R.reach[i+1]);
@@ -101,11 +105,24 @@ function nwRiverEach(x,z,f){const L=NWWAT.grid.get(Math.floor(x/NWR_CELL)+','+Ma
 
 /* the ground as the water leaves it: lakes, then rivers (from nwH, js/nwland.js) */
 function nwCarve(x,z,g){if(!NWWAT.ready&&!nwWaterSetup())return g;
-  g=nwLakeCut(x,z,g);let cap=1e9,flo=-1e9;
-  nwRiverEach(x,z,(R,i,e,s)=>{if(R.inL[i]&&R.inL[i+1])return;const w=s<0.5?R.w[i]:R.w[i+1],W=R.W[i];  // (the level of the nearer sample: steps stay steps)
-    const o=Math.max(0,e-W),ob=Math.min(o,NWR_BANK_H/NWR_BANK);let c=w+0.4+ob*NWR_BANK+(o-ob)*R.bk[i];if(e<W)c=Math.min(c,w-(1.2+0.25*W)*(1-(e/W)**2));if(c<cap)cap=c;  // (the channel and its banks)
-    const f=e<W?-1e9:w+0.3-Math.max(0,e-W-2)*0.5;if(f>flo)flo=f;});  // (an embankment where the land's lower than the water)
-  if(flo>g)g=flo;if(cap<g)g=cap;return g;}
+  g=nwLakeCut(x,z,g);
+  // (the pieces of river near shape the ground: their banks and valley sides from the level read smoothly along each, and an
+  // embankment where the land's lower than the water, blended back into the ground toward the edge of each one's reach
+  // (t); the pieces within NWR_MIX m of the nearest averaged, nearer ones counting more, so the valley has no step where
+  // the nearest piece changes (a bend doubling back). The channel comes from the nearest piece alone, at the level of its
+  // nearer sample, so a fall stays a step and the channel isn't averaged with its banks. Taking the lowest cut of every
+  // piece in reach and the highest raise instead let a stretch below a fall and one above it fight over the same spot)
+  const C=_nwC;C.length=0;let em=1e9,qn=0;nwRiverEach(x,z,(R,i,e,s)=>{if(R.inL[i]&&R.inL[i+1])return;C.push(R,i,e,s);if(e<em){em=e;qn=C.length-4;}});if(!C.length)return g;
+  let sw=0,sv=0;
+  for(let q=0;q<C.length;q+=4){const R=C[q],i=C[q+1],e=C[q+2],s=C[q+3];if(e>em+NWR_MIX)continue;const k=(1-(e-em)/NWR_MIX)**2;
+    const W=R.W[i],wl=R.w[i]+(R.w[i+1]-R.w[i])*s,o=Math.max(0,e-W),ob=Math.min(o,NWR_BANK_H/NWR_BANK),t=smooth(R.reach[i]-NWR_BLEND,R.reach[i],e);
+    let v=Math.min(g,wl+0.4+ob*NWR_BANK+(o-ob)*R.bk[i]);  // (banks and valley sides)
+    v=Math.max(v,wl+0.3-Math.max(0,e-W-2)*0.5);  // (an embankment)
+    sv+=k*(v+(g-v)*t);sw+=k;}
+  let v=sv/sw;
+  {const R=C[qn],i=C[qn+1],e=C[qn+2],s=C[qn+3],W=R.W[i];if(e<W){const ws=s<0.5?R.w[i]:R.w[i+1];v=Math.min(v,ws-(1.2+0.25*W)*(1-(e/W)**2));}}  // (the channel)
+  return v;}
+const _nwC=[];
 
 /* the water's surface at (x, z), if it's in a lake or a river (for swimming): its level, else null */
 function nwWaterAt(x,z){if(!NWWAT.ready)return null;const q=nwLakeNear(x,z,0);if(q)return q[0].level;let lv=null,be=1e9;
@@ -118,7 +135,7 @@ nwWaterMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,NWW_U,REFL.u);
   sh.vertexShader='attribute vec2 fl;varying vec3 vNwW;varying vec2 vFl;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvNwW=(modelMatrix*vec4(transformed,1.0)).xyz;vFl=fl;');
   sh.fragmentShader='uniform vec3 wTop,wHor;uniform float wT;varying vec3 vNwW;varying vec2 vFl;\n'+REFL_GLSL+sh.fragmentShader.replace('#include <envmap_fragment>',`{
   // (as the sea's shader, js/coast.js: ripples, the sky and the reflection snapshot by the angle; a river's ripples run
-  // downstream; lk: a lake, calmer, and mirroring the far land further off, which the snapshot sees by direction)
+  // downstream; lk: a lake, calmer)
   float lk=step(dot(vFl,vFl),1e-6);vec2 p=vNwW.xz-vFl*wT;float a=mix(0.022,0.008,lk);vec2 g=vec2(0.0);
   g+=vec2(0.8,0.6)*cos(dot(p,vec2(0.8,0.6))*0.9+wT*1.7)*0.9;g+=vec2(-0.5,0.85)*cos(dot(p,vec2(-0.5,0.85))*1.7+wT*2.3)*0.6;
   g+=vec2(0.95,-0.3)*cos(dot(p,vec2(0.95,-0.3))*3.1+wT*3.1)*0.4;g+=vec2(-0.2,-0.98)*cos(dot(p,vec2(-0.2,-0.98))*5.3+wT*4.0)*0.25;
@@ -126,6 +143,8 @@ nwWaterMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,NWW_U,REFL.u);
   float c=max(dot(n,cv),0.0),fr=0.04+0.96*pow(1.0-c,5.0),foam=clamp((vColor.r-0.5)*2.0,0.0,1.0),k=clamp(0.1+0.85*fr,0.0,0.92)*(1.0-foam);
   vec3 sky=mix(wHor,wTop,smoothstep(0.0,0.5,rf.y));float rw=reflAmt*(1.0-smoothstep(mix(420.0,1300.0,lk),mix(700.0,2200.0,lk),distance(P,reflPos)));
   vec3 env=mix(sky,reflAt(P,normalize(rf),0.25),rw);outgoingLight=mix(outgoingLight,env,k);
+  // (seen from below, swimming: the surface a plain bright sheet, as the sea's from under it, js/v2sea.js)
+  if(cameraPosition.y<P.y)outgoingLight=vec3(0.3,0.58,0.52)*(0.25+0.75*clamp(dot(wHor,vec3(0.33)),0.0,1.0));
   // (a fall's foam: streaks pouring down)
   if(foam>0.0){float st=sin(dot(vNwW.xz,vec2(1.7,2.3))*3.0)*0.5+0.5;outgoingLight*=mix(1.0,0.72+0.28*fract(st+vNwW.y*0.6+wT*1.6),foam);}}
 #include <envmap_fragment>`);};
@@ -147,7 +166,8 @@ function nwWaterMesh(){const p=[],c=[],fl=[],idx=[];
       const e=row(bx,bz,drop>0.8?R.w[i+1]:(R.w[i]+R.w[i+1])/2,nx,nz,R.W[i+1],NWW_COL,ux*sp,uz*sp);idx.push(prev,prev+1,e+1,prev,e+1,e);prev=e;}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
   g.setAttribute('fl',new THREE.Float32BufferAttribute(fl,2));g.setIndex(idx);g.computeVertexNormals();
-  const m=new THREE.Mesh(g,nwWaterMat);m.frustumCulled=false;m.receiveShadow=true;return m;}
+  // (in the reflection snapshot too, as the sea is: else it saw the dark bed under a lake, and mirrored that)
+  const m=new THREE.Mesh(g,nwWaterMat);m.frustumCulled=false;m.receiveShadow=true;m.layers.enable(REFL_LAYER);return m;}
 // (main loop, new world: the water's mesh once the lakes and rivers are worked out)
 function updateNwWater(){if(NWWAT.mesh||!nwWaterSetup())return;NWWAT.mesh=nwWaterMesh();scene.add(NWWAT.mesh);}
 
@@ -158,5 +178,5 @@ function nwWaterCheck(){nwWaterSetup();const out=NWWAT.lakes.map(L=>`lake ${L.k}
     for(let i=0;i<R.w.length;i++){if(R.inL[i])continue;cut=Math.max(cut,R.g0[i]-R.w[i]);bank=Math.max(bank,R.w[i]-R.g0[i]);}
     out.push(`river ${R.k}${R.name?' ('+R.name+')':''}: ${R.src} to ${R.mouth}, ${(R.pts.length*NWR_STEP/1000).toFixed(1)} km, ${R.w[0].toFixed(0)} m down to ${R.w[R.w.length-1].toFixed(1)}, ${falls} falls, gorge up to ${cut.toFixed(0)} m, embankment up to ${bank.toFixed(1)} m, uphill: ${up}`);}
   return out.join('\n');}
-export {NWR_BANK_H,NWK_RISE,NWK_P,NWK_DEEP,NWK_SILL,NWR_STEP,NWR_FALL,NWR_BANK,NWR_CELL,NWK_NAMES,NWR_NAMES,NWWAT,polyDistW,_nk,nwLakeNear,nwLakeCut,nwWaterSetup,nwRiverEach,
+export {NWR_NB,NWR_MIX,_nwC,NWR_BLEND,NWK_CURVE,NWK_REACH,NWR_BANK_H,NWK_RISE,NWK_P,NWK_DEEP,NWK_SILL,NWR_STEP,NWR_FALL,NWR_BANK,NWR_CELL,NWK_NAMES,NWR_NAMES,NWWAT,polyDistW,_nk,nwLakeNear,nwLakeCut,nwWaterSetup,nwRiverEach,
   nwCarve,nwWaterAt,NWW_U,nwWaterMat,NWW_COL,NWW_FOAM,nwWaterMesh,updateNwWater,nwWaterCheck};

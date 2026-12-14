@@ -1,6 +1,6 @@
 /* ---------- world v2: the sea round Sunset Cay (swimming, diving, the reef) ---------- */
 import * as THREE from 'three';
-import {CH,clamp,hash2,lerp,pick,rng} from './util.js';
+import {CH,NEW_WORLD,clamp,hash2,lerp,pick,rng} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {camera,hemi,scene,sky,starMat,sun} from './renderer.js';
 import {GB} from './geometry.js';
@@ -101,16 +101,19 @@ addDry(HOTEL.x,HOTEL.z,HOTEL.h,31,25);  // (the hotel, its ramp, car park and ci
 /* underwater: the look of it */
 const UNDER=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshBasicMaterial({color:0x5fb8c4,transparent:true,opacity:0.85,depthWrite:false}));
 UNDER.rotation.x=Math.PI/2;UNDER.visible=false;scene.add(UNDER);  // (facing down: the surface from below)
-const SEA_FOG=new THREE.Color(0x167884),_sf=new THREE.Color();
-const seaUnder=()=>{const c=camera.position;return c.y<SEA_Y-0.02&&seaHere(c.x,c.z)&&isleDist(c.x,c.z,v2Dist)<4&&!dryAt(c.x,c.z)&&!poolAt(c.x,c.z);};
+const SEA_FOG=new THREE.Color(0x167884),LAKE_FOG=new THREE.Color(0x2a5e52),_sf=new THREE.Color();  // (a lake's or a river's water: greener)
+// (or under a lake's or a river's surface in the new world, js/nwwater.js: UL is the surface's level, UL_LAKE whether it's one)
+const UL={y:SEA_Y,lake:false};
+const seaUnder=()=>{const c=camera.position,lw=NEW_WORLD?nwWaterAt(c.x,c.z):null;if(lw!==null){UL.y=lw;UL.lake=true;return c.y<lw-0.02;}UL.y=SEA_Y;UL.lake=false;
+  return c.y<SEA_Y-0.02&&seaHere(c.x,c.z)&&isleDist(c.x,c.z,v2Dist)<4&&!dryAt(c.x,c.z)&&!poolAt(c.x,c.z);};
 // after the weather has set the fog and light: under the surface, the sea's own
 // underground (the camera in the hotel's car park or cinema, the tunnel, the castle's passage): no sea at all. It can't be
 // seen from there, and with the camera near sea level its plane, seen edge-on, came through the walls
 const camUnderground=()=>{const c=camera.position;return spaceUnder(c.x,c.z,c.y);};
 function seaFx(){const u=seaUnder();water.visible=!camUnderground();sky.visible=!u;UNDER.visible=u;if(!u){scene.background=null;return;}
-  const c=camera.position,k=clamp((SEA_Y-c.y)/10,0,1),l=0.12+0.88*dayLit;
-  _sf.copy(SEA_FOG).multiplyScalar(l*(1-0.5*k));scene.fog.color.copy(_sf);scene.fog.near=0.5;scene.fog.far=lerp(36,22,k);scene.background=_sf;
-  sun.intensity*=0.55*(1-0.45*k);hemi.intensity*=0.85;starMat.opacity=0;UNDER.position.set(c.x,SEA_Y-0.01,c.z);UNDER.material.color.copy(_sf).multiplyScalar(1.55);}
+  const c=camera.position,k=clamp((UL.y-c.y)/10,0,1),l=0.12+0.88*dayLit;
+  _sf.copy(UL.lake?LAKE_FOG:SEA_FOG).multiplyScalar(l*(1-0.5*k));scene.fog.color.copy(_sf);scene.fog.near=0.5;scene.fog.far=lerp(36,22,k);scene.background=_sf;
+  sun.intensity*=0.55*(1-0.45*k);hemi.intensity*=0.85;starMat.opacity=0;UNDER.position.set(c.x,UL.y-0.01,c.z);UNDER.material.color.copy(_sf).multiplyScalar(1.55);}
 
 /* the reef: off the hotel's cove, 3 to 9 m down */
 const REEF=(()=>{let x=HOTEL.x,z=HOTEL.z;const dx=-HOTEL.s,dz=-HOTEL.c;  // (out to sea: the hotel's -v)
@@ -184,6 +187,6 @@ function updateSea(dt){const c=camera.position,on=seaUnder()&&Math.hypot(c.x-REE
     const hx=-Math.sin(th)*Math.sign(S.w),hz=Math.cos(th)*Math.sign(S.w);
     _fishE.set(0,Math.atan2(-hx,-hz)+Math.sin(t*9+f.ph)*0.18,0);_fishQ.setFromEuler(_fishE);_fishS.setScalar(S.s);_fishM.compose(_fishP.set(x,y,z),_fishQ,_fishS);FISH.mesh.setMatrixAt(f.k,_fishM);}
   FISH.mesh.instanceMatrix.needsUpdate=true;}
-export {camUnderground,SW_DEEP,SW_TOP,SW_AIR,seaHere,swimStep,swimMode,UNDER,SEA_FOG,_sf,seaUnder,seaFx,REEF,CORAL,seaDraw,
+export {UL,LAKE_FOG,camUnderground,SW_DEEP,SW_TOP,SW_AIR,seaHere,swimStep,swimMode,UNDER,SEA_FOG,_sf,seaUnder,seaFx,REEF,CORAL,seaDraw,
   SEA_FIND_KEY,SEA_FOUND,SEA_FINDS,PEARL_M,seaShells,pearlsShow,seaNear,seaHint,seaUse,FISH,_fishM,_fishQ,_fishE,
   _fishP,_fishS,updateSea,DRY_N,DRY_A,DRY_B,DRY,addDry,dryAt};

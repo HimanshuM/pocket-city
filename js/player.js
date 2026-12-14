@@ -1,6 +1,6 @@
 /* ---------- player ---------- */
 import {clamp,lerp,wrapA} from './util.js';
-import {FOOT_FALL,FOOT_MAX,FOOT_SLIDE,FOOT_SLOW,FOOT_TUMBLE,footSlope,groundY,outBlocked,slopeY} from './world.js';
+import {FOOT_DROP,FOOT_FALL,FOOT_MAX,FOOT_OFF,FOOT_SLIDE,FOOT_SLOW,FOOT_TUMBLE,footSlope,groundY,outBlocked,slopeY} from './world.js';
 import {SEA_Y} from './coast.js';
 import {boardWheel,nearWheelGate,wheelExit} from './pier.js';
 import {boardShip,boardableShip,buyTicket,nearGangway,nearTicketDesk,noTicket,shipExit,validTicket} from './cruise.js';
@@ -41,6 +41,7 @@ function walk(dt,inp){
   // and you slide down it (p.sl m/s along the slope, the way p.slx, p.slz), tumbling once it's fast (footFall)
   const g0=ins?0:groundY(p.x,p.z,p.y),fs=ins?null:footSlope(p.x,p.z,p.y,g0);let steep=false;
   if(fs){const g=Math.hypot(fs[0],fs[1]);
+    if(g>FOOT_DROP){t.x-=fs[0]/g*FOOT_OFF*dt;t.z-=fs[1]/g*FOOT_OFF*dt;}  // (too steep to hold you: pushed off it, you fall: FOOT_DROP in js/world.js)
     if(g>FOOT_SLOW){const ux=fs[0]/g,uz=fs[1]/g,up=(t.x-p.x)*ux+(t.z-p.z)*uz;
       if(up>0){const cut=g>=FOOT_MAX?1:0.65*(g-FOOT_SLOW)/(FOOT_MAX-FOOT_SLOW);t.x-=ux*up*cut;t.z-=uz*up*cut;}
       if(g>FOOT_MAX){steep=true;const l=Math.sqrt(1+g*g);p.sl=Math.min(FOOT_SLIDE,(p.sl||0)+9.8*(g-0.85)/l*dt);p.slx=-ux/l;p.slz=-uz/l;}}}

@@ -1,6 +1,6 @@
 import {CH,R0,clamp,wrapA} from './util.js';
 import {camera} from './renderer.js';
-import {chunks,footSlope,groundY} from './world.js';
+import {FOOT_DROP,FOOT_OFF,chunks,footSlope,groundY} from './world.js';
 import {blvdLoop} from './boulevard.js';
 import {gatherBoxes,obbDist,pushBoxes} from './collision.js';
 import {detach,freeCars} from './cars.js';
@@ -163,7 +163,8 @@ function fallMove(f,m,dt){f.t+=dt;if(f.gy===undefined)f.gy=groundY(f.x,f.z);
 // sliding along the ground (friction fr), the ground followed, bouncing off walls
 function fallSlide(f,dt,fr){
   // (on ground steeper than about 40 degrees they roll on down it, hardly slowed: footSlope in js/world.js)
-  {const fs=footSlope(f.x,f.z,f.gy),g2=fs?fs[0]*fs[0]+fs[1]*fs[1]:0;f.steep=g2>0.7;if(f.steep){const k=9.8/(1+g2)*dt;f.vx-=fs[0]*k;f.vz-=fs[1]*k;fr*=clamp(1.5-Math.sqrt(g2),0.12,1);}}
+  {const fs=footSlope(f.x,f.z,f.gy),g2=fs?fs[0]*fs[0]+fs[1]*fs[1]:0;f.steep=g2>0.7;if(f.steep){const k=9.8/(1+g2)*dt;f.vx-=fs[0]*k;f.vz-=fs[1]*k;fr*=clamp(1.5-Math.sqrt(g2),0.12,1);
+    if(g2>FOOT_DROP*FOOT_DROP){const s=Math.sqrt(g2),vo=-(f.vx*fs[0]+f.vz*fs[1])/s;if(vo<FOOT_OFF){f.vx-=fs[0]/s*(FOOT_OFF-vo);f.vz-=fs[1]/s*(FOOT_OFF-vo);}}}}  // (too steep to roll on: off it and falling, FOOT_DROP in js/world.js)
   const e=Math.exp(-fr*dt);f.vx*=e;f.vz*=e;const bx=f.x+f.vx*dt,bz=f.z+f.vz*dt,t={x:bx,z:bz};
   pushBoxes(t,0.35,gatherBoxes(bx,bz),f.gy);
   if(t.x!==bx||t.z!==bz){const nx=t.x-bx,nz=t.z-bz,n=Math.hypot(nx,nz),vn=(f.vx*nx+f.vz*nz)/n;if(vn<0){f.vx-=1.4*vn*nx/n;f.vz-=1.4*vn*nz/n;}}

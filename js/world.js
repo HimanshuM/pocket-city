@@ -48,6 +48,11 @@ const slopeY=(x,z,y)=>{const cx=Math.floor(x/CH),cz=Math.floor(z/CH);return v2Ti
 // climb gets slower; above FOOT_MAX (1.19, about 50) there's no way up and you slide down, faster and faster (up to
 // FOOT_SLIDE m/s), tumbling from FOOT_TUMBLE; landing faster than FOOT_FALL m/s (a drop of about 4 m) you tumble too.
 const FOOT_SLOW=0.62,FOOT_MAX=1.19,FOOT_SLIDE=9,FOOT_TUMBLE=5.5,FOOT_FALL=13,_fs=[0,0];
+// Ground steeper than FOOT_DROP (a rise of 2.75 a metre, about 70 degrees) can't hold anyone: on it you're pushed off it
+// at FOOT_OFF m/s and fall free (walk(), fallSlide in js/reactions.js). Sliding is measured along the slope, so on a
+// near-vertical face it crept outward a few centimetres a second and down at a walking pace, tumbling and sliding again
+// all the way down (2026-12-14: a minute down a 286 m face).
+const FOOT_DROP=2.75,FOOT_OFF=2.5;
 function footSlope(x,z,y,g0){const h=slopeY(x,z,y);if(Math.abs((g0===undefined?groundY(x,z,y):g0)-h)>0.12||Math.abs(y-h)>0.6)return null;
   const e=0.7,mm=(a,b)=>a*b<=0?0:Math.abs(a)<Math.abs(b)?a:b;
   _fs[0]=mm(slopeY(x+e,z,y)-h,h-slopeY(x-e,z,y))/e;_fs[1]=mm(slopeY(x,z+e,y)-h,h-slopeY(x,z-e,y))/e;return _fs;}
@@ -396,7 +401,7 @@ function updateStreaming(F){
   if(keep)for(const [cx,cz] of keep.tiles){if(performance.now()-t0>budget||(!fading&&made>=3))break;if(!chunks.has(cx+','+cz)){makeChunk(cx,cz);made++;}}
   for(const ch of chunks.values())if(Math.max(Math.abs(ch.cx-pcx),Math.abs(ch.cz-pcz))>R+1&&!(hold&&hold.keys.has(ch.key)))unloadChunk(ch);
 }
-export {FOOT_SLOW,FOOT_MAX,FOOT_SLIDE,FOOT_TUMBLE,FOOT_FALL,footSlope,CUSTOM,chunks,surfH,raisedAt,groundY,outBlocked,
+export {FOOT_DROP,FOOT_OFF,FOOT_SLOW,FOOT_MAX,FOOT_SLIDE,FOOT_TUMBLE,FOOT_FALL,footSlope,CUSTOM,chunks,surfH,raisedAt,groundY,outBlocked,
   raised,stairsOut,solidUp,bollard,solid,tree,posRand,leafTree,leafTree0,shrub,pineTree,pineTree0,lamp,door,SHOP_KINDS,
   SHOP_COLS,shopKind,shopSign,shopAwning,towerDoor,officeRoof,bench,pond,city,park,townSquare,cityHt,DCELL,isQuayCell,
   districtAt,residential,fence,industrial,meshOf,makeChunk,streamReady,unloadChunk,updateStreaming,townCore,slopeY,

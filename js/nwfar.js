@@ -19,7 +19,7 @@ import {seaUnder} from './index.js';  // (files loaded later: index.js runs ever
 //     patches of 320 m to 20 km), chosen as a quadtree round you: a patch splits into its four children while you're
 //     nearer than its level's reach. Each patch is worked out once (nwfPatch: heights from nwH, the ground as the tiles
 //     draw it, colours from nwGroundCol; on the Sunset Islands their own v2H and v2Color) and kept; a few each frame
-//     (NWF_MS), coarse ones first, a parent standing in until its children are in. Every patch has a skirt hanging
+//     (NWF_MS), nearest first counted in their own cells, a parent standing in until its children are in (not close up). Every patch has a skirt hanging
 //     down its edges, so where a fine one meets a coarse one there's no crack.
 //   - Each point carries its signed distance to the coast (attribute cd): the shader leaves out whatever is at sea, so
 //     the coast is where the distance is zero, not where a coarse triangle happens to cross the water.
@@ -90,7 +90,10 @@ function nwfSelect(F){const out=[],LT=NWF_LV.length-1,PT=NWF_LV[LT].c*NWF_N,box=
     // (a patch of level L covers 4 x 4 of level L-1's: its cells are 4 times as wide)
     if(L>0&&d<NWF_LV[L-1].reach){const kids=[];let ready=true;for(let a=0;a<4;a++)for(let b=0;b<4;b++)kids.push([i*4+a,j*4+b]);
       for(const [a,b] of kids)if(!inside(L-1,a,b)&&nwfGet(L-1,a,b,dist(L-1,a,b))===undefined)ready=false;
-      if(ready){for(const [a,b] of kids)sel(L-1,a,b);return;}}
+      if(ready){for(const [a,b] of kids)sel(L-1,a,b);return;}
+      // (a coarse patch stands in for its children only while you're well away from it: close up, in a deep valley, its big
+      // triangles cut straight across the valley over your head, 2026-12-14; better a moment of haze there)
+      if(d<0.35*NWF_LV[L-1].reach)return;}
     if(B)out.push(nwfKey(L,i,j));}
   for(let i=Math.floor((F.x-NWF_HX)/PT);i<=Math.floor((F.x+NWF_HX)/PT);i++)for(let j=Math.floor((F.z-NWF_HZ)/PT);j<=Math.floor((F.z+NWF_HZ)/PT);j++)sel(LT,i,j);
   return out;}
@@ -120,7 +123,7 @@ function nwfSeaGeo(){const K=56,S=96,R0=NWF_SEA0,R1=200000,p=[],idx=[];
 
 /* each frame (main loop, new world, after updateFarTerrain) */
 function updateNwFar(F){if(!NEW_WORLD)return;
-  if(!NWF.land){NWF.want=new Set();NWF.land=NWF_LV.map(()=>{const m=new THREE.Mesh(new THREE.BufferGeometry(),nwfMat);m.frustumCulled=false;m.layers.enable(REFL_LAYER);scene.add(m);return m;});NWF.sel=NWF_LV.map(()=>'');NWF.dirty=NWF_LV.map(()=>false);NWF.tris=NWF_LV.map(()=>0);  // (land and sea are seen by the reflection snapshot: lakes and the sea mirror the far land)
+  if(!NWF.land){NWF.want=new Set();NWF.land=NWF_LV.map(()=>{const m=new THREE.Mesh(new THREE.BufferGeometry(),nwfMat);m.frustumCulled=false;m.layers.enable(REFL_LAYER);scene.add(m);return m;});NWF.sel=NWF_LV.map(()=>'');NWF.dirty=NWF_LV.map(()=>false);NWF.tris=NWF_LV.map(()=>0);  // (land and sea are seen by the reflection snapshot, pulled into its camera's reach: lakes and the sea mirror the far land)
     NWF.sea=new THREE.Mesh(nwfSeaGeo(),nwfSeaMat);NWF.sea.frustumCulled=false;NWF.sea.layers.enable(REFL_LAYER);NWF.sea.position.y=SEA_Y;scene.add(NWF.sea);}
   const on=OPT.skyline&&!player.inside&&!seaUnder();for(const m of NWF.land)m.visible=on;NWF.sea.visible=on;
   // the haze: from the scene's fog at the loaded tiles' edge (set by the weather: nwHazeL), so near and far meet there
@@ -132,7 +135,7 @@ function updateNwFar(F){if(!NEW_WORLD)return;
   const [cx,cz,r]=nwfRing(F);NWF_U.fb.value.set(cx,cz,r,terFar.visible?V2_FAR:-1);NWF.box=r>=0?[(cx-r)*CH,(cz-r)*CH,(cx+r+1)*CH,(cz+r+1)*CH]:null;
   // work out a few patches (coarse first, then nearest), then choose what to draw
   const t0=performance.now();let made=0;
-  if(NWF.queue.length){NWF.queue.sort((a,b)=>b[0]-a[0]||a[3]-b[3]);
+  if(NWF.queue.length){NWF.queue.sort((a,b)=>a[3]/NWF_LV[a[0]].c-b[3]/NWF_LV[b[0]].c);  // (nearest first, counted in each patch's own cells: the fine ones round you, then further and coarser)
     while(NWF.queue.length&&performance.now()-t0<NWF_MS){const [L,i,j,,k]=NWF.queue.shift();NWF.patches.set(k,nwfPatch(L,i,j));NWF.want.delete(k);made++;}}
   const key=Math.round(F.x/10)+','+Math.round(F.z/10)+','+r;
   // (one mesh a level, each merged again only when its own patches change: the fine level changes every few tens of
