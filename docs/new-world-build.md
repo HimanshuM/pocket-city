@@ -287,9 +287,9 @@ a summit with a marker and the view; hikers on it by day (js/v2tourists.js); on 
 
 **T4 is done (2026-12-14): the trail up Lone Peak** (`js/v2trail.js`; `pocketCity.trail()`, `trailCheck()`). The
 owner chose the trailhead behind the mountain and to leave the distant view for a step of its own. What was built
-is in CLAUDE.md under "The trail up Lone Peak". The numbers: about 1,010 m from the car park (10 m up) to the top
-(188 m), average grade 19%, the steepest 2 m about 30 degrees (on log steps), 250 m of it steeper than 25%;
-planning it takes about 0.5 s of the boot (1.5 s in the test browser). Walked with the game's own walking code
+is in CLAUDE.md under "The trail up Lone Peak". The numbers (after the hairpin fixes): about 730 m from the car park (10 m up) to the top
+(188 m), average grade 25%, the steepest 2 m about 37 degrees (on log steps), 220 m of it steeper than 25%;
+planning it takes about 1 s of the boot (2.8 s in the test browser). Walked with the game's own walking code
 from the car park to the top and back down: no slides, falls or stops, never more than 0.9 m off the middle,
 across the footbridge both ways (17 m long over a gully 5 m deep). Draw calls and triangles: as T3's above.
 
@@ -304,13 +304,17 @@ across the footbridge both ways (17 m long over a gully 5 m deep). Draw calls an
 - **Things laid on the ground must follow its triangles** (`trDrape`): a strip sampled at points dips under the
   mesh wherever the mesh bends between them. Roads still lie on their own levelled strip; for anything narrower or
   on slopes, clip to the mesh.
-- **Hairpins on steep ground (fixed after the owner noticed, 2026-12-14).** Laid on the ground, the path rode up
-  onto the rock round the bends: the ground rose up to 1.8 m over its edge there, since the shelf's level band was
-  narrower than the 2.5 m cells, and where a hairpin's legs pass 4 m apart at different heights the higher leg's
-  shelf pulled the ground up over the lower. Now the path is a tread of its own over a shelf that is kept under
-  every tread within 2.9 m; where legs are close the upper one stands on a drystone retaining wall. Measured: the
-  ground under the tread at 9,860 points, none above it. A new world's mountain roads will meet the same: plan
-  hairpins with room between the legs, and build the road as its own surface, not the ground's.
+- **Hairpins on steep ground (fixed after the owner noticed, 2026-12-14, in two goes).** Laid on the ground, the path
+  rode up onto the rock round the bends: the shelf's level band was narrower than the 2.5 m cells, and where a
+  hairpin's legs passed 4 m apart at different heights the higher leg's shelf pulled the ground over the lower. The
+  first fix (a tread of its own, the ground kept under every tread within 2.9 m) left the path standing on walls up
+  to 4 m high, which the owner found unrealistic: the ground beside steep steps was kept under the steps a few metres
+  further down, and crammed hairpins undercut each other. Now the planner keeps a hairpin's legs 8 m apart (searching
+  again with those places made dearer) and prefers going straight up steep ground on steps to cramming hairpins
+  in; the ground is kept only under the tread it's beside. Measured every half metre: the ground beside the tread
+  under 25 cm below it at 343 of 355 points, over its edge by 18 cm at most. The route is now about 730 m. A new
+  world's mountain roads will meet the same: plan hairpins with room between the legs, and build the road as its
+  own surface, not the ground's.
 - **Hooks for later files** (`V2_HOOK` in js/v2.js): the ground is worked out while the files load, so a file
   loaded later that changes it (or keeps things off it) must plug in through a hook, not be called directly.
 - **The view from the top is still the far view's** (decision I): the town and the other islands are the hazy

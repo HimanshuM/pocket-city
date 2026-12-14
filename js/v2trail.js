@@ -53,22 +53,25 @@ function trailHead(){const M=MOUNT,SH=[M.x+M.sx*M.su,M.z+M.sz*M.su];let best=nul
 const TRL_NB=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,1],[1,2],[-1,2],[-2,1],[-2,-1],[-1,-2],[1,-2],[2,-1]];
 // (the state is a point and the way it was reached: a turn costs TRL_TURN m per 45 degrees, and more than about 100
 // degrees at once isn't allowed, so it makes long legs with wide hairpins rather than many tiny zig-zags)
-const TRL_TURN=6,TRL_ANG=TRL_NB.map(([i,j])=>Math.atan2(j,i));
+const TRL_SEP=8,TRL_TURN=6,TRL_ANG=TRL_NB.map(([i,j])=>Math.atan2(j,i));
 function trSearch(G,a,b){const {nx,nz,h,nc}=G,N=nx*nz,D=TRL_NB.length,S=N*D,cost=new Float32Array(S).fill(1e30),from=new Int32Array(S).fill(-1),done=new Uint8Array(S);
-  const heap=[],push=(n,f)=>{heap.push([f,n]);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}},
-    pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){const c1=2*i+1,c2=c1+1;let m=i;if(c1<heap.length&&heap[c1][0]<heap[m][0])m=c1;if(c2<heap.length&&heap[c2][0]<heap[m][0])m=c2;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return t;};
+  // (a binary heap in typed arrays: keys and states)
+  let HK=new Float64Array(1<<16),HV=new Int32Array(1<<16),hn=0;
+  const push=(v,f)=>{if(hn===HK.length){const k=new Float64Array(hn*2),w=new Int32Array(hn*2);k.set(HK);w.set(HV);HK=k;HV=w;}let i=hn++;
+      while(i>0){const p=(i-1)>>1;if(HK[p]<=f)break;HK[i]=HK[p];HV[i]=HV[p];i=p;}HK[i]=f;HV[i]=v;},
+    pop=()=>{const v=HV[0],f=HK[--hn],w=HV[hn];let i=0;for(;;){let c=2*i+1;if(c>=hn)break;if(c+1<hn&&HK[c+1]<HK[c])c++;if(HK[c]>=f)break;HK[i]=HK[c];HV[i]=HV[c];i=c;}HK[i]=f;HV[i]=w;return v;};
   const bi=b%nx,bj=(b/nx)|0,hz=n=>Math.hypot(n%nx-bi,((n/nx)|0)-bj)*TRL_GRID;
   // the turn between two ways, 0..pi
   const turn=new Float32Array(D*D);for(let p=0;p<D;p++)for(let q=0;q<D;q++){let t=Math.abs(TRL_ANG[p]-TRL_ANG[q]);if(t>Math.PI)t=2*Math.PI-t;turn[p*D+q]=t;}
   for(let d=0;d<D;d++){cost[a*D+d]=0;push(a*D+d,hz(a));}
   let end=-1;
-  while(heap.length){const [,st]=pop();if(done[st])continue;done[st]=1;const n=(st/D)|0,dw=st%D;if(n===b){end=st;break;}const i=n%nx,j=(n/nx)|0;
+  while(hn>0){const st=pop();if(done[st])continue;done[st]=1;const n=(st/D)|0,dw=st%D;if(n===b){end=st;break;}const i=n%nx,j=(n/nx)|0;
     for(let d=0;d<D;d++){const [di,dj]=TRL_NB[d],p=i+di,q=j+dj;if(p<0||q<0||p>=nx||q>=nz)continue;const m=q*nx+p;if(nc[m]<=0)continue;
       const tn=n===a?0:turn[dw*D+d];if(tn>2.4)continue;const ms=m*D+d;if(done[ms])continue;
       // (a knight's move: the two points it passes between must be open too)
       if(Math.abs(di)+Math.abs(dj)===3){const ci=i+Math.sign(di)*(Math.abs(di)>1?1:0),cj=j+Math.sign(dj)*(Math.abs(dj)>1?1:0);if(nc[cj*nx+ci]<=0)continue;}
       const L=Math.hypot(di,dj)*TRL_GRID,g=Math.abs(h[m]-h[n])/L;if(g>0.72)continue;
-      const c=cost[st]+L*0.5*(nc[n]+nc[m])*(1+60*Math.max(0,g-0.12)**2)+TRL_TURN*tn/(Math.PI/4);
+      const c=cost[st]+L*0.5*(nc[n]+nc[m])*(1+60*Math.min(Math.max(0,g-0.12),0.24)**2+8*Math.max(0,g-0.36))+TRL_TURN*tn/(Math.PI/4);  // (steeper than 0.36 is steps: dearer, but less so than winding up a ridge with no room for it)
       if(c<cost[ms]){cost[ms]=c;from[ms]=st;push(ms,c+hz(m));}}}
   if(end<0){let bn=a,bd=1e9;for(let st=0;st<S;st++)if(done[st]){const d=hz((st/D)|0);if(d<bd){bd=d;bn=(st/D)|0;}}TRAIL.dbg={reached:Math.round(bd),h:h[bn]};return null;}
   const out=[];for(let st=end;st>=0;st=from[st])out.push((st/D)|0);return out.reverse();}
@@ -89,7 +92,17 @@ function trailPlan(){if(TRAIL.pts||TRAIL.planning)return TRAIL;TRAIL.planning=tr
   const G={nx,nz,h,nc,x0,z0},at=(x,z)=>clamp(Math.round((z-z0)/TRL_GRID),0,nz-1)*nx+clamp(Math.round((x-x0)/TRL_GRID),0,nx-1);
   const nearOpen=(x,z)=>{let best=-1,bd=1e9;for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const n=j*nx+i;if(nc[n]<=0)continue;const d=Math.hypot(x0+i*TRL_GRID-x,z0+j*TRL_GRID-z);if(d<bd){bd=d;best=n;}}return best;};
   const A=at(hd.sx,hd.sz),C=nearOpen(...TOP);nc[A]=Math.max(nc[A],1);
-  const l1=trSearch(G,A,C);
+  // the search, then again where two legs of it would pass within TRL_SEP m of each other at different heights
+  // (a hairpin crammed in: the shelf for one would undercut the other), those places made dearer, up to three times
+  const legsClose=l=>{const P=[];for(let k=0;k+1<l.length;k++){const a=l[k],b=l[k+1],ax=x0+(a%nx)*TRL_GRID,az=z0+((a/nx)|0)*TRL_GRID,bx=x0+(b%nx)*TRL_GRID,bz=z0+((b/nx)|0)*TRL_GRID,L=Math.hypot(bx-ax,bz-az),m=Math.max(1,Math.round(L/2));
+      for(let q=0;q<m;q++){const f=q/m;P.push([ax+(bx-ax)*f,az+(bz-az)*f,h[a]+(h[b]-h[a])*f,f<0.5?a:b]);}}
+    const S=[0];for(let i=1;i<P.length;i++)S.push(S[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const out=new Set();
+    for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){if(S[j]-S[i]<14)continue;if(Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1])<TRL_SEP&&Math.abs(P[i][2]-P[j][2])>1.2){out.add(P[i][3]);out.add(P[j][3]);}}
+    return [...out];};
+  let l1=trSearch(G,A,C),bestN=l1?legsClose(l1).length:0,best=l1;
+  for(let it=0;it<4&&l1&&bestN>0;it++){for(const n of legsClose(l1)){const ci=n%nx,cj=(n/nx)|0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const m=(cj+dj)*nx+ci+di;if(m>=0&&m<nx*nz&&nc[m]>0&&m!==A&&m!==C)nc[m]*=1.6;}}
+    l1=trSearch(G,A,C);if(!l1)break;const k=legsClose(l1).length;if(k<bestN){bestN=k;best=l1;}}
+  l1=best;TRAIL.close=bestN;
   if(!l1){console.warn('Lone Peak trail: no way found');TRAIL.pts=[];TRAIL.planning=false;return TRAIL;}
   let way=l1.map(n=>[x0+(n%nx)*TRL_GRID,z0+((n/nx)|0)*TRL_GRID]);{let bi=0,bd=1e9;way.forEach(([x,z],i)=>{const d=Math.hypot(x-TOP[0],z-TOP[1]);if(d<bd){bd=d;bi=i;}});way=way.slice(0,bi+1);if(bd<4)way.pop();}  // (it ends where it comes nearest the top, then straight to it)
   let raw=[[hd.x+hd.nx*3.1,hd.z+hd.nz*3.1],...way,TOP];
@@ -137,19 +150,20 @@ function trailNear(x,z){_tn.d=1e9;const T=TRAIL;if(!T.grid)return _tn;const l=T.
 // the ground as built along the trail (in v2H): level across it at its own height (TRAIL.yc), banked back to the
 // ground as it was beyond, the bank wider the further it has to go; and a little level spot round the top
 // (the path is a tread of its own, TRL_TH over the shelf's height yc, flat across; the ground is level TRL_LV beyond
-// its edge and banked back to the ground as it was beyond that; and within TRL_CL of the middle of any stretch of it
-// the ground is kept just under that stretch's tread, whichever is nearest: the ground is drawn in 2.5 m cells, so a
-// cell's corner that far off can still lift a triangle over the tread's edge, and at a hairpin, where the two legs
-// pass a few metres apart at different heights, the higher one would otherwise pull the ground up over the lower)
-const TRL_LV=1.0,TRL_CL=2.9,TRL_TH=0.05;
+// its edge and banked back to the ground as it was beyond that; and within TRL_CL of the path's middle the ground is
+// kept just under the tread beside it: the ground is drawn in 2.5 m cells, so a cell's corner that far off can still
+// lift a triangle over the tread's edge. Only the nearest stretch's tread counts: on steep steps the stretches a few
+// metres further down would dig a trench beside them. Legs of a hairpin are kept TRL_SEP apart by the planner)
+const TRL_LV=1.0,TRL_CL=2.9,TRL_TH=0.08;
 const trBr=i=>TRAIL.bridge&&i>=TRAIL.bridge.i&&i<TRAIL.bridge.j;
 function trailLevel(x,z,h){const T=TRAIL;if(T.planning||!T.yc)return h;const b=T.box;if(x<b[0]||x>b[2]||z<b[1]||z>b[3])return h;
   const n=trailNear(x,z);if(n.d>TRAIL_W+TRL_LV+16)return h;if(trBr(n.i))return h;const yc=T.yc[n.i]+(T.yc[n.i+1]-T.yc[n.i])*n.f,B=3+Math.abs(h-yc)*0.8,k=smooth(TRAIL_W+TRL_LV,TRAIL_W+TRL_LV+B,n.d);
   let g=yc+(h-yc)*k;
   if(T.top){const d=Math.hypot(x-T.top.x,z-T.top.z);if(d<16){const yt=T.yc[T.yc.length-1];g=yt+(g-yt)*smooth(5,5+3+Math.abs(g-yt)*0.8,d);}}
-  const l=T.grid.get(Math.floor(x/TRL_CELL)+','+Math.floor(z/TRL_CELL));
-  if(l)for(const i of l){if(trBr(i))continue;const [ax,az]=T.pts[i],[bx,bz]=T.pts[i+1],dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz||1,f=clamp(((x-ax)*dx+(z-az)*dz)/L2,0,1);
-    if(Math.hypot(ax+dx*f-x,az+dz*f-z)<TRAIL_W+TRL_CL){const y=T.yc[i]+(T.yc[i+1]-T.yc[i])*f-0.04;if(g>y)g=y;}}
+  if(n.d<TRAIL_W+TRL_CL){if(g>yc-0.04)g=yc-0.04;  // (under the tread of the stretch it's beside, not those further up or down a straight slope)
+    // (on the inside of a bend, also under the stretches either side whose span it's beside: their tread may be lower)
+    const i0=n.i,ni=n.i;for(let i=Math.max(0,ni-3);i<=Math.min(T.pts.length-2,ni+3);i++){if(i===i0||trBr(i))continue;const [ax,az]=T.pts[i],[bx,bz]=T.pts[i+1],dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz||1,f=((x-ax)*dx+(z-az)*dz)/L2;
+      if(f<=0.02||f>=0.98)continue;if(Math.hypot(ax+dx*f-x,az+dz*f-z)<TRAIL_W+TRL_CL){const y=T.yc[i]+(T.yc[i+1]-T.yc[i])*f-0.04;if(g>y)g=y;}}}
   return g;}
 // the tread's height at (x, z) if it's on the path (not the bridge), else null: of every stretch whose tread is
 // there (at a hairpin the two legs' may overlap), the highest no more than a step over feet at y, like floors (without
@@ -313,4 +327,4 @@ function trailCheck(){const T=trailPlan();if(!T.pts.length)return 'no trail';let
 export {TRL_STEP,TRAIL_W,TRL_GRID,TRL_CELL,TRAIL,trailHead,TRL_NB,trSearch,trailPlan,trIndex,trailNear,trailClear,
   trailCheck,TRL_EARTH,TRL_EDGE,TRL_LOG,TRL_ROPE,TRL_POST,TRL_GRAVEL,TRL_BAY,_tn,TRL_LV,trailLevel,TRL_TURN,TRL_ANG,
   trailSurf,trFeatures,trailDraw,trBridge,TRL_CARS,trPad,trTop,TRL_HEAD,trRead,trailOnMap,trailOnMini,_tc,trDrape,
-  TRL_CL,TRL_TH,trBr,trTread,TRL_WALL};
+  TRL_CL,TRL_TH,trBr,trTread,TRL_WALL,TRL_SEP};
