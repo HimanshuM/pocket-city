@@ -296,172 +296,19 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
 </div>
 
 <script src="../js/nwdata.js"></script>
+<script src="../js/nwrelief.js"></script>
 <script>
 (()=>{'use strict';
 /* ---------- sizes: the world in km, the picture in pixels ---------- */
-const KW=64,KH=48,S=32,W=KW*S,H=KH*S;
-const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
-const sst=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
-function h2(ix,iy,s){let n=Math.imul(ix,374761393)^Math.imul(iy,668265263)^Math.imul(s+101,1274126177);n=Math.imul(n^(n>>>13),1274126177);n^=n>>>16;return (n>>>0)/4294967296;}
-function vn(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
-  const a=h2(ix,iy,s),b=h2(ix+1,iy,s),c=h2(ix,iy+1,s),d=h2(ix+1,iy+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
-function fbm(x,y,s,o){let a=0,w=0.5,t=0;for(let i=0;i<o;i++){a+=w*vn(x,y,s+i*17);t+=w;const nx=1.62*x-1.22*y+3.1;y=1.22*x+1.62*y+7.7;x=nx;w*=0.5;}return a/t;}
-function ridged(x,y,s,o){let a=0,w=0.5,t=0;for(let i=0;i<o;i++){const n=1-Math.abs(2*vn(x,y,s+i*31)-1);a+=w*n*n;t+=w;const nx=1.62*x-1.22*y+5.3;y=1.22*x+1.62*y+1.9;x=nx;w*=0.5;}return a/t;}
-function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-/* a smooth line through points (Catmull-Rom) */
-function spline(P,closed,den){const n=P.length,out=[],g=i=>closed?P[(i%n+n)%n]:P[clamp(i,0,n-1)],m=closed?n:n-1;
-  for(let i=0;i<m;i++){const a=g(i-1),b=g(i),c=g(i+1),d=g(i+2),L=Math.hypot(c[0]-b[0],c[1]-b[1]),k=Math.max(2,Math.ceil(L*(den||8)));
-    for(let j=0;j<k;j++){const t=j/k,t2=t*t,t3=t2*t;out.push([0,1].map(q=>0.5*(2*b[q]+(c[q]-a[q])*t+(2*a[q]-5*b[q]+4*c[q]-d[q])*t2+(3*b[q]-a[q]-3*c[q]+d[q])*t3)));}}
-  if(!closed)out.push(P[n-1].slice());return out;}
-function blob(cx,cy,rx,ry,rot,seed,n,jag){const r=rng(seed),P=[];n=n||9;jag=jag==null?0.26:jag;
-  for(let i=0;i<n;i++){const a=i/n*Math.PI*2+(r()-0.5)*0.3,k=1+(r()-0.5)*2*jag,x=Math.cos(a)*rx*k,y=Math.sin(a)*ry*k;P.push([cx+x*Math.cos(rot)-y*Math.sin(rot),cy+x*Math.sin(rot)+y*Math.cos(rot)]);}return P;}
-const ell=(cx,cy,rx,ry,rot)=>blob(cx,cy,rx,ry,rot||0,1,14,0);
+const KW=64,KH=48,{S,W,H,clamp,spline}=NW;  /* (the relief and its helpers: js/nwrelief.js, shared with the game) */
 
 /* ---------- the plan: every list below comes from js/nwdata.js (one source for the map and the game) ---------- */
 const {C,SUN,ISLES,ATOLL,arcPts,RIDGES,FLOORS,VOLC,LAKES,RIVERS,PATCH,URBAN,DOWNTOWN,DOCKS,CITIES,TOWNS,VILLS,AIRPORTS,PEAKS,MARKS,ARCH,SEAS,MWAY,MAIN,TUNNELS,RAIL,BRANCH,SCENIC,VIEWS,DIVES,MYST,CABLE,FERRY,FERRYP,FLY,HOP}=NW;
 
-/* ================================================================================================================
-   Drawing the land: the outlines are painted into small pictures (land, mountains, what covers it), blurred and
-   mixed with noise into heights; the heights are shaded as if lit from the north-west.
-   ================================================================================================================ */
-function layer(mode){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
-  x.fillStyle='#000';x.fillRect(0,0,W,H);x.lineJoin=x.lineCap='round';x.globalCompositeOperation=mode||'lighten';return x;}
-function trace(x,p,closed){x.beginPath();x.moveTo(p[0][0]*S,p[0][1]*S);for(let i=1;i<p.length;i++)x.lineTo(p[i][0]*S,p[i][1]*S);if(closed)x.closePath();}
-function ink(x,ch,v){const a=[0,0,0];a[ch]=Math.round(clamp(v,0,255));x.fillStyle=x.strokeStyle='rgb('+a+')';}
-function fillP(x,ch,v,p,grow){ink(x,ch,v);trace(x,p,true);x.fill();if(grow){x.lineWidth=grow*2*S;x.stroke();}}
-function strokeP(x,ch,v,p,wkm){ink(x,ch,v);trace(x,p,false);x.lineWidth=wkm*S;x.stroke();}
-function grab(x){const d=x.getImageData(0,0,W,H).data,n=W*H,o=[new Float32Array(n),new Float32Array(n),new Float32Array(n)];
-  for(let i=0,j=0;i<n;i++,j+=4){o[0][i]=d[j];o[1][i]=d[j+1];o[2][i]=d[j+2];}x.canvas.width=1;return o;}
-/* a soft blur (three box passes); the wide ones are done on a picture a quarter the size (shrink, lo) */
-let TMP=null,TMPL=null;const LW=W>>2,LH=H>>2;
-function blur(a,r,w,h){w=w||W;h=h||H;const t=w===W?(TMP||(TMP=new Float32Array(W*H))):(TMPL||(TMPL=new Float32Array(w*h))),inv=1/(2*r+1),col=new Float64Array(w);
-  for(let p=0;p<3;p++){
-    for(let y=0;y<h;y++){const o=y*w,e=o+w-1,m2=w-r-1;let acc=(r+1)*a[o],x=1;for(;x<=r;x++)acc+=a[o+Math.min(x,w-1)];
-      for(x=0;x<=r&&x<w;x++){t[o+x]=acc*inv;acc+=a[Math.min(o+x+r+1,e)]-a[o];}
-      for(;x<m2;x++){t[o+x]=acc*inv;acc+=a[o+x+r+1]-a[o+x-r];}
-      for(;x<w;x++){t[o+x]=acc*inv;acc+=a[e]-a[o+x-r];}}
-    for(let x=0;x<w;x++)col[x]=(r+1)*t[x];
-    for(let y=1;y<=r;y++){const o=Math.min(y,h-1)*w;for(let x=0;x<w;x++)col[x]+=t[o+x];}
-    for(let y=0;y<h;y++){const o=y*w,oa=Math.min(y+r+1,h-1)*w,os=Math.max(y-r,0)*w;for(let x=0;x<w;x++){a[o+x]=col[x]*inv;col[x]+=t[oa+x]-t[os+x];}}}
-  return a;}
-function shrink(a){const o=new Float32Array(LW*LH);for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){const b=y*4*W+x*4;let q=0;for(let j=0;j<4;j++){const c=b+j*W;q+=a[c]+a[c+1]+a[c+2]+a[c+3];}o[y*LW+x]=q/16;}return o;}
-function lo(a,x,y){let fx=x/4-0.375,fy=y/4-0.375;if(fx<0)fx=0;else if(fx>LW-1.001)fx=LW-1.001;if(fy<0)fy=0;else if(fy>LH-1.001)fy=LH-1.001;
-  const ix=fx|0,iy=fy|0,u=fx-ix,v=fy-iy,i=iy*LW+ix;return (a[i]*(1-u)+a[i+1]*u)*(1-v)+(a[i+LW]*(1-u)+a[i+LW+1]*u)*v;}
-const wide=(a,r)=>blur(shrink(a),r,LW,LH);
+/* ---------- the land: worked out by js/nwrelief.js (the game makes the same land from it) ---------- */
 const tick=()=>new Promise(r=>setTimeout(r,0));
 let HGT=null,LAND=null;const AREA={};
-
-async function relief(){
-  const OUT=ISLES.map(I=>spline(I.cp,true,10));
-  /* 1. paint */
-  const cM=layer(),cA=layer(),cB=layer(),cC=layer('source-over'),cD=layer(),cE=layer(),cF=layer();
-  cC.fillStyle='rgb('+C.grass+')';cC.fillRect(0,0,W,H);
-  ISLES.forEach((I,i)=>{const o=OUT[i];
-    fillP(cM,0,255,o);
-    fillP(cA,0,I.rough*255,o,1.2);fillP(cA,1,I.hill,o,0.6);
-    fillP(cF,0,I.beach*255,o,1.2);
-    if(I.warm)fillP(cB,2,255,o,2.6);
-    if(I.arid)fillP(cD,2,255,o,0.8);
-    cC.fillStyle=cC.strokeStyle='rgb('+I.base+')';trace(cC,o,true);cC.fill();cC.lineWidth=1.6*S;cC.stroke();});
-  for(const a of ATOLL.arcs){const p=arcPts(ATOLL.c,ATOLL.r,a[0],a[1]);strokeP(cM,0,255,p,0.42);strokeP(cA,0,40,p,2);strokeP(cA,1,3,p,1);strokeP(cF,0,255,p,2);
-    cC.strokeStyle='rgb('+C.sandy+')';trace(cC,p,false);cC.lineWidth=1.4*S;cC.stroke();}
-  {ink(cB,2,255);cB.beginPath();cB.arc(ATOLL.c[0]*S,ATOLL.c[1]*S,(ATOLL.r+1.4)*S,0,7);cB.fill();
-   ink(cM,0,255);cM.beginPath();cM.arc(61.75*S,39.25*S,0.34*S,0,7);cM.fill();cC.fillStyle='rgb('+C.tropic+')';cC.beginPath();cC.arc(61.75*S,39.25*S,0.3*S,0,7);cC.fill();}
-  for(const R of RIDGES){if(!R.h)continue;const p=spline(R.p,false,8);strokeP(cB,0,R.h*0.42/8,p,R.w*2);strokeP(cB,0,R.h/8,p,R.w*0.8);}
-  for(const F of FLOORS){const p=spline(F.p,true,8);fillP(cB,0,F.h/8,p);if(!F.rough)fillP(cA,2,200,p);}
-  for(const [col,p,farm] of PATCH){const q=spline(p,true,8);cC.fillStyle='rgb('+col+')';trace(cC,q,true);cC.fill();if(farm)fillP(cB,1,255,q);}
-  for(const p of LAKES){const q=spline(p,true,12);fillP(cD,0,255,q);fillP(cA,2,255,q,0.25);}
-  for(const p of RIVERS)strokeP(cD,1,255,spline(p,false,8),0.4);
-  for(const [v,p] of URBAN){const q=spline(p,true,8);fillP(cE,0,v*255,q);fillP(cA,2,170,q,0.3);}
-  for(const p of DOWNTOWN)fillP(cE,1,255,spline(p,true,10));
-  for(const p of DOCKS)fillP(cE,2,255,spline(p,true,10));
-  for(const t of TOWNS){ink(cE,0,215);cE.beginPath();cE.arc(t[1]*S,t[2]*S,0.3*S,0,7);cE.fill();}
-  for(const t of VILLS){ink(cE,0,190);cE.beginPath();cE.arc(t[1]*S,t[2]*S,0.17*S,0,7);cE.fill();}
-  for(const a of AIRPORTS){ink(cA,2,230);cA.beginPath();cA.arc(a[1]*S,a[2]*S,(a[3]?1.0:0.5)*S,0,7);cA.fill();ink(cE,2,a[3]?150:90);cE.beginPath();cE.ellipse(a[1]*S,a[2]*S,(a[3]?0.85:0.4)*S,(a[3]?0.3:0.16)*S,a[0].length%3*0.5,0,7);cE.fill();}
-  await tick();
-  /* 2. read back, soften */
-  const m0=grab(cM)[0],near=wide(m0,5),soft=blur(m0,4);
-  const gA=grab(cA),rough=wide(gA[0],3),hillA=wide(gA[1],3),flat=blur(gA[2],5);
-  const gB=grab(cB),ridge=blur(gB[0],13),farm=blur(gB[1],4),warm=wide(gB[2],6);
-  const [alR,alG,alB]=grab(cC);blur(alR,4);blur(alG,4);blur(alB,4);
-  const gD=grab(cD),lake=blur(gD[0],2),valley=blur(gD[1],6),arid=wide(gD[2],3);
-  const [urb,down,dock]=grab(cE);blur(urb,3);blur(down,3);blur(dock,3);
-  const beach=wide(grab(cF)[0],3);
-  await tick();
-  /* 3. the coast: the outline wanders (more on rocky coasts) and its edge is broken up by noise */
-  const land=new Uint8Array(W*H),N=W*H,wx=new Float32Array(LW*LH),wy=new Float32Array(LW*LH);
-  for(let y=0,i=0;y<LH;y++)for(let x=0;x<LW;x++,i++){if(near[i]<1||near[i]>254)continue;const kx=(x*4+2)/S,ky=(y*4+2)/S,a=(0.22+0.78*rough[i]/255)*S*1.32;
-    wx[i]=(fbm(kx*0.4,ky*0.4,13,3)-0.5)*a;wy[i]=(fbm(kx*0.4+31,ky*0.4+17,14,3)-0.5)*a;}
-  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const nr=near[(y>>2)*LW+(x>>2)];if(nr<1)continue;if(nr>254){land[i]=1;continue;}
-    const kx=x/S,ky=y/S,r=lo(rough,x,y)/255;
-    const qx=clamp(Math.round(x+lo(wx,x,y)),0,W-1),qy=clamp(Math.round(y+lo(wy,x,y)),0,H-1),s=soft[qy*W+qx]/255;
-    if(s<0.02)continue;if(s>0.98){land[i]=1;continue;}
-    const n=fbm(kx*1.15,ky*1.15,11,5)-0.5;land[i]=s+n*(0.2+1.9*r)>0.5&&s>0.1?1:0;}
-  const lf=new Float32Array(N);for(let i=0;i<N;i++)lf[i]=land[i]*255;
-  const b2=wide(lf,8),b3=blur(b2.slice(),21,LW,LH),b1=blur(lf,6);
-  await tick();
-  /* 4. heights in metres */
-  const hgt=new Float32Array(N);
-  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){if(!land[i])continue;const kx=x/S,ky=y/S;
-    const inl=sst(0.5,0.98,lo(b2,x,y)/255),c1=sst(0.45,0.85,b1[i]/255),fl=flat[i]/255,v=clamp(valley[i]/255*1.3,0,1);
-    const n1=fbm(kx*0.55,ky*0.55,21,5),hills=lo(hillA,x,y)*inl*Math.pow(n1,1.5)*2.4*(1-fl)*(1-0.6*v);
-    let m=0;const R=ridge[i]*8;if(R>6){const rn=ridged(kx*0.42,ky*0.42,33,5);m=R*(0.52+0.8*rn*(1-0.85*fl))*c1*(1-0.5*v);}
-    hgt[i]=2+16*inl+hills+m;}
-  for(const V of VOLC){const x0=Math.max(0,Math.floor((V.c[0]-V.R)*S)),x1=Math.min(W-1,Math.ceil((V.c[0]+V.R)*S)),y0=Math.max(0,Math.floor((V.c[1]-V.R)*S)),y1=Math.min(H-1,Math.ceil((V.c[1]+V.R)*S));
-    const rim=V.H*Math.pow(1-V.rc/V.R,1.7);
-    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*W+x;if(!land[i])continue;const kx=x/S,ky=y/S,d=Math.hypot(kx-V.c[0],ky-V.c[1]),t=d/V.R;if(t>=1)continue;
-      let cone=V.H*Math.pow(1-t,1.7);cone*=1+0.22*(ridged(kx*0.9,ky*0.9,55,3)-0.42)*sst(0.12,0.5,t);
-      if(d<V.rc*1.2)cone=lerp(rim-V.deep,Math.min(cone,rim+40),sst(V.rc*0.72,V.rc*1.15,d));
-      hgt[i]+=cone*sst(0.45,0.85,b1[i]/255);}}
-  await tick();
-  /* 5. colour and shade */
-  const img=new ImageData(W,H),px=img.data,Lx=-0.55,Ly=-0.62,Lz=0.56,EX=1.9/(2*1000/S);
-  const FIELD=[[186,208,124],[206,214,138],[166,198,110],[218,208,140],[176,204,132],[150,188,104]];
-  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const kx=x/S,ky=y/S,o=i*4;let r,g,b;
-    const isLake=land[i]&&lake[i]>120;
-    if(!land[i]||isLake){
-      if(isLake){r=96;g=160;b=206;}
-      else{const s2=lo(b2,x,y)/255,s3=lo(b3,x,y)/255,w=lo(warm,x,y)/255,t3=sst(0.01,0.34,s3),t2=sst(0.03,0.46,s2);
-        r=lerp(48,80,t3);g=lerp(112,148,t3);b=lerp(168,196,t3);
-        r=lerp(r,lerp(134,112,w),t2);g=lerp(g,lerp(196,218,w),t2);b=lerp(b,lerp(220,208,w),t2);
-        const sn=fbm(kx*0.3,ky*0.3,81,3)-0.5;r+=sn*10;g+=sn*10;b+=sn*8;}
-      const e=(x>0&&land[i-1]&&!(lake[i-1]>120))||(x<W-1&&land[i+1]&&!(lake[i+1]>120))||(y>0&&land[i-W]&&!(lake[i-W]>120))||(y<H-1&&land[i+W]&&!(lake[i+W]>120));
-      if(e){r=lerp(r,36,0.5);g=lerp(g,82,0.5);b=lerp(b,122,0.5);}
-      px[o]=r;px[o+1]=g;px[o+2]=b;px[o+3]=255;continue;}
-    /* what covers the land, looked up a little to one side so patches have ragged edges */
-    const wx=clamp(Math.round(x+18*(vn(kx*1.9,ky*1.9,61)-0.5)),0,W-1),wy=clamp(Math.round(y+18*(vn(kx*1.9+9,ky*1.9+4,62)-0.5)),0,H-1),j=wy*W+wx;
-    r=alR[j];g=alG[j];b=alB[j];
-    const tn=fbm(kx*5,ky*5,71,3),h=hgt[i],ar=lo(arid,x,y)/255,fm=farm[j]/255;
-    if(fm>0.5&&h<260){const ux=kx+0.3*(vn(kx*0.8,ky*0.8,91)-0.5),uy=ky+0.3*(vn(kx*0.8+7,ky*0.8+3,92)-0.5),u=(ux*0.88+uy*0.47)/0.27,vv=(-ux*0.47+uy*0.88)/0.2,
-        iu=Math.floor(u),iv=Math.floor(vv),f=FIELD[Math.floor(h2(iu,iv,5)*FIELD.length)],k=0.55*sst(0.5,0.8,fm);r=lerp(r,f[0],k);g=lerp(g,f[1],k);b=lerp(b,f[2],k);
-        if(Math.min(u-iu,vv-iv)<0.13){r*=0.9;g*=0.92;b*=0.88;}}
-    const tex=0.9+0.2*tn;r*=tex;g*=tex;b*=tex;
-    /* slopes */
-    const hl=x>0?hgt[i-1]:h,hr=x<W-1?hgt[i+1]:h,hu=y>0?hgt[i-W]:h,hd=y<H-1?hgt[i+W]:h;
-    const hL=land[i-1]?hl:0,hR=land[i+1]?hr:0,hU=land[i-W]?hu:0,hD=land[i+W]?hd:0;
-    const sx=(hR-hL)*EX,sy=(hD-hU)*EX,slope=Math.hypot(sx,sy)/1.9;
-    /* high ground: rock, then snow */
-    if(ar>0.5){const t=sst(650,1250,h)*0.75;r=lerp(r,124,t);g=lerp(g,104,t);b=lerp(b,98,t);const q=sst(0.5,1.1,slope)*0.5;r=lerp(r,150,q);g=lerp(g,108,q);b=lerp(b,88,q);}
-    else{const t=sst(640,1000,h);r=lerp(r,150,t*0.85);g=lerp(g,146,t*0.85);b=lerp(b,138,t*0.85);const q=sst(0.45,1.0,slope)*0.6;r=lerp(r,140,q);g=lerp(g,136,q);b=lerp(b,130,q);
-      const sn=sst(1090,1290,h+190*(tn-0.5));r=lerp(r,246,sn);g=lerp(g,249,sn);b=lerp(b,252,sn);}
-    /* beaches */
-    const bt=sst(0.62,0.5,b1[i]/255)*lo(beach,x,y)/255*(h<60?1:0);r=lerp(r,240,bt);g=lerp(g,228,bt);b=lerp(b,186,bt);
-    /* towns and cities */
-    const ub=urb[i]/255;if(ub>0.1){const k=clamp(ub*1.25,0,0.94),dn=down[i]/255,dk=dock[i]/255;
-      const ux=kx+0.95*(fbm(kx*0.6,ky*0.6,95,2)-0.5),uy=ky+0.95*(fbm(kx*0.6+5,ky*0.6+2,96,2)-0.5),u=(ux*0.94+uy*0.34)/0.19,vv=(-ux*0.34+uy*0.94)/0.15,iu=Math.floor(u),iv=Math.floor(vv),hh=h2(iu,iv,7);
-      let cr=214+hh*18,cg=205+hh*16,cb=194+hh*14;
-      if(hh>0.9&&dn<0.3){cr=150;cg=186;cb=120;}
-      cr=lerp(cr,186,dn*0.8);cg=lerp(cg,160,dn*0.8);cb=lerp(cb,150,dn*0.8);cr=lerp(cr,176,dk*0.85);cg=lerp(cg,172,dk*0.85);cb=lerp(cb,188,dk*0.85);
-      if(Math.min(u-iu,vv-iv)<0.2){cr=246;cg=242;cb=234;}
-      const kk=ub<0.7?k*(h2(x>>1,y>>1,9)<ub*1.25?1:0.35):k;r=lerp(r,cr,kk);g=lerp(g,cg,kk);b=lerp(b,cb,kk);}
-    /* light from the north-west */
-    const nl=1/Math.hypot(sx,sy,1),sh=clamp((-sx*Lx-sy*Ly+Lz)*nl/Lz,0.42,1.38);r*=sh;g*=sh;b*=sh;
-    px[o]=clamp(r,0,255);px[o+1]=clamp(g,0,255);px[o+2]=clamp(b,0,255);px[o+3]=255;}
-  /* how much land each big island has */
-  for(const I of ISLES){if(!I.name)continue;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,n=0;for(const p of I.cp){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
-    for(let y=Math.floor((y0-0.6)*S);y<(y1+0.6)*S;y++)for(let x=Math.floor((x0-0.6)*S);x<(x1+0.6)*S;x++)n+=land[y*W+x];AREA[I.id]={km2:n/(S*S),w:x1-x0,h:y1-y0};}
-  HGT=hgt;LAND=land;
-  const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').putImageData(img,0,0);return c;}
+async function relief(){const R=await NW.relief(tick);HGT=R.hgt;LAND=R.land;Object.assign(AREA,R.AREA);return R.canvas;}
 
 /* ================================================================================================================
    What's drawn on top: roads, railways, ferries, flights, places and names (one tile of it, repeated as needed)

@@ -1,5 +1,6 @@
 /* ---------- boot ---------- */
 import {$,CH,FAR_CZ,NEW_WORLD,OLD_WORLD,OPT,R,WORLD_KEY,clamp} from './util.js';
+import {nwBuild,nwOverlay} from './nwworld.js';
 import {WORLD_CH,WORLD_CW,WRAP_X0,WRAP_Z0} from './worldplan.js';
 import {camera,renderFrame,sky,stars} from './renderer.js';
 import {ground} from './textures.js';
@@ -117,6 +118,7 @@ window.pocketCity={player,chunks,traffic,peds,freeCars,interact,setTime:t=>{setD
 // the old world's places aren't in the new world; setWorld('new' | 'old') switches world and reloads (js/util.js)
 if(NEW_WORLD)for(const k of ['heliport','portAmber','airport','castle','goldcrest','regAirport','kingsford'])pocketCity[k]=()=>'not in the new world';
 pocketCity.world=NEW_WORLD?'new':'old';
+pocketCity.nwOverlay=nwOverlay;  // (the new world's land on the big map from its arrays: js/nwworld.js)
 pocketCity.setWorld=w=>{if(w!=='new'&&w!=='old')return "'new' or 'old'";localStorage.setItem(WORLD_KEY,w);const u=new URL(location.href);u.searchParams.delete('world');location.href=u.href;return 'reloading';};
 // the blocks round you to start with, nearest first: ring rr (0: the one you're in)
 function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
@@ -125,7 +127,8 @@ function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
 // (#loader) and a share of its bar (w: roughly how long it takes, in tenths of a second as measured), letting the page redraw between them. Before any
 // block is built: the highways and country roads (js/highway.js), the rivers (js/river.js), the main lines
 // (js/mainline.js, js/mltrack.js, js/trains.js), then bus stops.
-// (a step marked 'old' is the old world's alone: skipped in the new world, NEW_WORLD)
+// (a step marked 'old' is the old world's alone: skipped in the new world, NEW_WORLD; 'new' the other way round. A step
+// may be async (it returns a promise): boot waits for it)
 const BOOT=[
   ['Laying out the highways and country roads',16,()=>{setupHighways();gcSetup();},'old'],  // (and the Goldcrest Bridge: js/estate.js)
   ['Digging the rivers',12,setupRivers,'old'],
@@ -139,6 +142,7 @@ const BOOT=[
   ['Opening the bus depots',0.3,setupDepots,'old'],
   ['Planning the coach routes',1,setupIntercity,'old'],
   ['Planning the metro',0.3,setupMetro,'old'],
+  ['Shaping the new world',40,nwBuild,'new'],  // (the whole world's land from the plan: js/nwworld.js)
   ['Clearing the trail up Lone Peak',0.7,trailPlan],  // (js/v2trail.js)
   // a saved game: start outside your home at the saved time of day, with your car in your bay (js/save.js)
   ['Opening your saved game',0.2,()=>{saved=loadGame();if(saved){setDayT(saved.t);if(saved.home==='coral'&&CK_HOME){player.home='coral';return;}if(NEW_WORLD)return;player.x=HOME.door[0];player.z=HOME.door[1]-2.5;
@@ -158,12 +162,12 @@ const BOOT=[
     if(OLD_WORLD)initBuses();
     player.man.g.position.set(player.x,player.y,player.z);
     camera.position.set(player.x,4,player.z+7);}]];
-const BOOT_NOW=BOOT.filter(s=>OLD_WORLD||s[3]!=='old');
+const BOOT_NOW=BOOT.filter(s=>s[3]!==(OLD_WORLD?'new':'old'));
 const bootPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));  // (the next frame drawn)
 async function boot(){const total=BOOT_NOW.reduce((a,s)=>a+s[1],0);let done=0;pocketCity.bootTimes=[];
   for(const [text,w,f] of BOOT_NOW){$('ldStep').textContent=text+'…';$('ldFill').style.width=Math.round(100*done/total)+'%';await bootPaint();
     const t0=performance.now();
-    try{f();}catch(e){$('loader').classList.add('err');$('ldStep').textContent='Something went wrong: '+e.message;$('ldNote').textContent='Reloading the page may help. Details are in the browser console (F12).';throw e;}
+    try{const res=f();if(res&&typeof res.then==='function')await res;}catch(e){$('loader').classList.add('err');$('ldStep').textContent='Something went wrong: '+e.message;$('ldNote').textContent='Reloading the page may help. Details are in the browser console (F12).';throw e;}
     pocketCity.bootTimes.push([text,Math.round(performance.now()-t0)]);done+=w;}
   $('ldStep').textContent='Ready!';$('ldFill').style.width='100%';
   last=performance.now();requestAnimationFrame(loop);pocketCity.ready=true;

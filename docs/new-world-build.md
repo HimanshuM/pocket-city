@@ -390,6 +390,12 @@ script into files the build bundles; whichever keeps `dist/index.html` opening f
 - **Precision at the far corner** (x 50 km): 32-bit numbers there are 4 mm apart (1 mm at Sunset Cay). Your model and car bodies are placed on the CPU at full precision; instanced things (crowds, wheels, grass) snap to a 4 mm grid, under a pixel at a normal camera distance. Look again by eye once there is land there (L1).
 - **Boot in the new world** is about 3 s, most of it the trail up Lone Peak (`trailPlan`, 2 to 3.5 s): a candidate for G5's cache.
 
+**What G3 found, for the steps that follow:**
+- **The map page and the game share the relief code** (js/nwrelief.js), so the game's land is the map's to the pixel; the map page's picture is unchanged (compared pixel for pixel). The arrays are 2048 x 1536 (31.25 m), about 64 MB kept.
+- **The coast is a line, not the pixels:** the land field F crosses zero along it, traced as straight pieces per cell (about 20,000 of them for the whole world). `nwDist` measures to those pieces exactly within 180 m of the shore (checked against a brute-force search at 12,000 points: median 0, worst 2.2 m at the blend's edge), blending to the stored grid by 250 m (the grid alone is out by about 8 m median, 24 m worst, at 250 to 400 m). Right on the line, which side a point is on (from F read smoothly) can differ from the traced line by under a metre: the distance jumps by up to 1.5 m there. Fine for a shore; if a later step needs better, orient the pieces and take the side from the nearest one.
+- **Heights are 0 at sea and at least 2 m on land**, so `nwHeight` steps at the coast: L1 has to shape the shore (beach, sea bed) from `nwDist`, not from the height array.
+- **Boot:** "Shaping the new world" takes 3.9 to 5.8 s on a loaded 12-core machine (the relief 3.9 to 4.8, the coast 0.6 to 1.0; the map page's own relief alone took 2.7 to 4.2 s in the same session): over the 3 s this step allowed. Most is reading back seven 2048 x 1536 canvases and twelve full-size blurs, and the colour pass's noise. G5's cache removes all of it on later visits.
+
 ### Phase L: land
 
 **L1. Ground you can walk on.** New islands' tiles through the existing switch points (`v2Tile`, `v2Chunk`,
@@ -640,3 +646,4 @@ Add as you go:
 | T5 the view from the top | done | 2026-12-14 | | Islands from afar (js/v2far.js): sun-lit far view, far trees, roads, buildings with lit windows; fog meets the far haze |
 | G1 share the plan | done | 2026-12-14 | 7c4837e | js/nwdata.js (global `NW`, the map page loads it by script tag), js/nwplan.js (`nwWorld`, `nwMap`, `nwPlaces`, `nwCities()`); map page pixel-identical; check-imports allows bare side-effect imports |
 | G2 the new-world mode | done | 2026-12-14 | | `?world=new`; old places off, old boot steps and updates skipped; boot ~3 s against ~9.5 s; boats sail anywhere at sea and across the seams; 40 old blocks fingerprinted identical before and after |
+| G3 the world arrays | done | 2026-12-14 | | js/nwrelief.js (the map's relief, shared), js/nwworld.js (`NWW`, `nwDist`, `nwHeight`, `nwAt`...); map page pixel-identical; 64 MB; coast distance exact within 180 m; boot step 3.9–5.8 s on a loaded machine (G5) |

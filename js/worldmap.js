@@ -1,5 +1,6 @@
 /* ---------- the big map (N, or click the round minimap) ---------- */
 import {$,CH,FAR_Z,NEW_WORLD,OLD_WORLD,clamp} from './util.js';
+import {nwOnMap} from './nwworld.js';
 import {CITIES,ISLANDS,WORLD_CH,WORLD_CW,WRAP_X0,WRAP_Z0,countryRoad,isLand,roadLand} from './worldplan.js';
 import {streetName} from './streets.js';
 import {districtAt} from './world.js';
@@ -57,6 +58,7 @@ function drawBigBase(g,W,H){
   const rect=(r,ox,oz,col)=>{g.fillStyle=col;g.fillRect(bmX(r[0]*CH+ox),bmZ(r[1]*CH+oz),(r[2]-r[0]+1)*CH*s,(r[3]-r[1]+1)*CH*s);};
   for(const [ox,oz] of copies){
     for(const I of ISLANDS){for(const r of I.land)rect(r,ox,oz,BM_COL.land);for(const r of I.cut)rect(r,ox,oz,BM_COL.sea);}
+    nwOnMap(g,ox,oz,s);  // the new world's land from its arrays (js/nwworld.js: a debug view)
     v2OnMap(g,ox,oz);  // the new island's outline (js/v2.js)
     ferryOnMap(g,ox,oz);  // the Sunset Cay ferry's route (js/ferry.js)
     if(NEW_WORLD)continue;  // (everything below is the old world's: js/util.js)

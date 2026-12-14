@@ -3,6 +3,7 @@
 // (docs/world-map.html); importing it sets globalThis.NW. This module hands it on to the game, with each place in
 // world metres. In the console: nwCities() lists the cities (and towns, villages, airports with nwPlaces(kind)).
 import './nwdata.js';
+import './nwrelief.js';  // (adds NW.relief and NW.coast: the land, js/nwworld.js)
 
 const NW = globalThis.NW;
 // map km -> world metres, and back ([x, z])
