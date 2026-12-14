@@ -2,6 +2,7 @@
 // The page loads this one file. It runs every module in this order (the order the old <script> tags had), and other
 // modules import names from files that load later through it, so importing never changes that order.
 export * from './util.js';
+export * from './nwplan.js';
 export * from './worldplan.js';
 export * from './streets.js';
 export * from './renderer.js';

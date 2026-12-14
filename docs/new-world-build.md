@@ -632,3 +632,4 @@ Add as you go:
 | T3 the forest | done | 2026-12-14 | 493cfa4 | Jungle round Lone Peak (js/v2forest.js): 9 kinds as instances with a far form, canopy light, sounds, trunks solid, maps; Medium 93 calls, 241k triangles |
 | T4 the trail | done | 2026-12-14 | 23e54ff | Lone Peak trail (js/v2trail.js): car park, 1 km path cut as a shelf, steps, footbridge, benches, summit, hikers, maps; walked up and down |
 | T5 the view from the top | done | 2026-12-14 | | Islands from afar (js/v2far.js): sun-lit far view, far trees, roads, buildings with lit windows; fog meets the far haze |
+| G1 share the plan | done | 2026-12-14 | | js/nwdata.js (global `NW`, the map page loads it by script tag), js/nwplan.js (`nwWorld`, `nwMap`, `nwPlaces`, `nwCities()`); map page pixel-identical; check-imports allows bare side-effect imports |

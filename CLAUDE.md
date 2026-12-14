@@ -332,7 +332,7 @@ The game targets a modest PC and phones.
 
 ## The new world (2026-12-13)
 
-The owner has decided to replace the old grid world with four large irregular islands and small island groups. The map is `docs/world-map.html` (http://localhost:8000/docs/world-map.html); **the build plan, step by step, is `docs/new-world-build.md`**: read it before any new-world work, do one step at a time, and keep its status table up to date.
+The owner has decided to replace the old grid world with four large irregular islands and small island groups. The map is `docs/world-map.html` (http://localhost:8000/docs/world-map.html); **the build plan, step by step, is `docs/new-world-build.md`**: read it before any new-world work, do one step at a time, and keep its status table up to date. **The plan's data is one file** (step G1): `js/nwdata.js`, a plain script (not a module, not in `js/index.js`) that sets the global `NW` (every list the map draws, in map km: `ISLES`, `RIDGES`, `CITIES`, `TOWNS`, `MWAY`, `RAIL`, ...; `NW.toWorld(mx, my)`/`NW.toMap(x, z)`: world x = (map x − 14) × 1000, z = (map y − 41.36) × 1000). The map page loads it with a script tag; the game through `js/nwplan.js` (`NW`, `nwWorld`, `nwMap`, `nwPlaces(kind)`, `nwCities()` in the console). Change the plan there and both follow.
 
 ## Roadmap (suggested order, confirm with the owner before starting each)
 

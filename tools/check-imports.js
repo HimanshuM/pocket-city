@@ -32,6 +32,11 @@ for (const f of files) {
     if (!BROWSER.has(n)) { bad++; console.log(`${f}:${r.identifier.loc.start.line}  ${n} is used but not declared or imported`); }
   }
   for (const n of ast.body) if (n.type === 'ImportDeclaration' && n.source.value.startsWith('./')) {
+    // a plain script imported only for what it does (js/nwdata.js, shared with the map page): it need only exist
+    if (!n.specifiers.length && !exportsOf['js/' + n.source.value.slice(2)]) {
+      if (!fs.existsSync(ROOT + 'js/' + n.source.value.slice(2))) { bad++; console.log(`${f}:${n.loc.start.line}  imports ${n.source.value}, which doesn't exist`); }
+      continue;
+    }
     const from = 'js/' + n.source.value.slice(2), have = from === 'js/index.js' ? all : exportsOf[from];
     if (!have) { bad++; console.log(`${f}:${n.loc.start.line}  imports from ${n.source.value}, which isn't in js/index.js`); continue; }
     for (const s of n.specifiers) if (s.type === 'ImportSpecifier' && !have.has(s.imported.name)) {
