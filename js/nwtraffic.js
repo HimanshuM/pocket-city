@@ -93,9 +93,9 @@ function ntfRing(P,Q,cx,cz,R){const n=P.n,a=[P.x[n-1],P.z[n-1]],b=[Q.x[0],Q.z[0]
 // the network, from the built roads
 function ntfSetup(){const t0=performance.now();NTF.paths.length=0;NTF.nodes.length=0;NTF.spawn.length=0;NTF.grid.clear();
   for(const c of NTF.cars.slice())ntfDrop(c);
-  const R=NRD.roads,add=P=>{NTF.paths.push(P);return P;},slip=NRD_CLS.slip;
+  const R=NRD.roads.filter(E=>!E.city),add=P=>{NTF.paths.push(P);return P;},slip=NRD_CLS.slip;  // (not a city's streets yet: js/nwcity.js)
   // junction nodes: the side roads meeting one road at one point (a crossroads where two meet it from either side)
-  for(const J of NRD.juncs){let N=NTF.nodes.find(N=>N.M===J.M&&Math.abs(N.im-J.im)<=3);if(!N)NTF.nodes.push(N={M:J.M,im:J.im,x:J.x,z:J.z,y:J.y,J:[],ins:[],outs:[]});N.J.push(J);}
+  for(const J of NRD.juncs){if(J.S.city||J.M.city)continue;let N=NTF.nodes.find(N=>N.M===J.M&&Math.abs(N.im-J.im)<=3);if(!N)NTF.nodes.push(N={M:J.M,im:J.im,x:J.x,z:J.z,y:J.y,J:[],ins:[],outs:[]});N.J.push(J);}
   // (no two-wheelers on an expressway, its slip roads or a road to one)
   const nob=E=>E.C.dual||E.C===slip||E.jn.some(j=>j.M.C===slip);
   const ends=[];  // (dead ends: [road, the way in, the way out])

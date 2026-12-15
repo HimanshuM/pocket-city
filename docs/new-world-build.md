@@ -865,6 +865,27 @@ the same streets, district by district, when they're first needed.
 - **Not yet:** the game growing it (part 2), squares and parks, the station and its forecourt, bridges for streets, the
   docks' layout, the other cities' rules.
 
+*Part 2 done 2026-12-15: Kingsford's streets in the game* (js/nwcity.js; CLAUDE.md, **The street grower**). The owner
+approved the plan ("Let's go"); the questions asked with it (block size, footbridges, squares and parks) are still open.
+- **Grown when you come near**, not at boot: within 1.6 km of the outline the city's job starts and runs a few milliseconds a
+  frame (all of it behind the fade if you jump there): about 4.5 s of work in all; the worst single step about 50 ms (the
+  roadside's signs), 15 steps over 16 ms. At boot only the road from Ashby is carried on into the market along its radial.
+- **About 760 roads, 138 km, 1,080 junctions:** avenues (the market square's ring, radials, rings, riverside roads) and
+  streets with pavements, kerbs, corners and town lamps; a crossroads is two T-junctions at one point; 17 bridges where main
+  roads cross the rivers' valleys; the farmland gone from the city.
+- **The plan learned the game's ground** (the map page's plan changed with it): the river valleys the game carves (20 to
+  30 m deep under Kingsford: streets kept out, riverside roads along their tops, a green strip down each), rivers carried
+  on to the sea as the game carries them, the slope down to the shore, dead ends cut back off steep ground.
+- **Checked:** the map page and the game grow the same plan (the same fingerprint); the ground under every city road
+  (the worst 1.4 m, at 9 junctions and dead ends; 4 m to 24 m before the fixes above); grades (2 roads a little over:
+  a ring's half-metre step at a junction, a street at 17%); a four-minute traffic simulation near the middle (clean: city
+  streets have no traffic yet); Ashby's checks; pictures from the air, of the market square, a crossroads, a bridge; the old
+  world. A city tile about 8 ms, the worst 24 (the budget's ceiling is 20); `nrdLevel` made faster for it.
+- **Ashby changed a little:** the road through it is longer now (on into Kingsford), its heights moved by millimetres and
+  its streets grew differently (32 instead of 35); its checks pass.
+- **Not yet:** traffic on the city's streets (who goes first at a crossroads), growing one district at a time instead of
+  the whole city, the roadside's rebuild cheaper (its signs), buildings, people, the station (P4).
+
 **P4. A city: Kingsford.** Districts (old centre, market, riverside, industry by the docks, suburbs) from the
 plan's `URBAN`, `DOWNTOWN`, `DOCKS`; buildings by district from the kits (`bldFront` fronts, `bldTrim`, towers
 only where the region allows; `sbRow` suburbs); pavements, crossings, lights at busy junctions, walkers at city
@@ -1045,4 +1066,4 @@ Add as you go:
 | R5 the roadside | done | 2026-12-15 | | js/nwroadside.js: direction and distance signs with real places and road distances, speed limits (traffic keeps to them), crash barriers, marker posts, lamps by road and place, power lines; lay-bys at viewpoints (the first, Strait View, added to the plan) |
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
-| P3 the street grower | part 1 of 2 | 2026-12-15 | | js/nwstreets.js: the street grower, shared by the map page and the game; Kingsford's plan (arterials, rings, riverside roads, 370 streets in 34 districts) on the map page for the owner to review |
+| P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |

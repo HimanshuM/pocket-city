@@ -35,12 +35,15 @@ const NRS_DROP=2.0,NRS_POST=50,NRS_LAMP=32,NRS_POLE=44,NRS_GREEN=0x1d6a3b,NRS_BR
 const NRS={ver:-1,items:new Map(),places:[],byPath:new Map(),n:{}};
 
 const nrsKey=(x,z)=>wrapCX(Math.floor(x/CH))+','+wrapCZ(Math.floor(z/CH));
-function nrsAdd(x,z,it){const k=nrsKey(x,z);let L=NRS.items.get(k);if(!L)NRS.items.set(k,L=[]);L.push(it);NRS.n[it.k]=(NRS.n[it.k]||0)+1;}
+function nrsAdd(x,z,it){const M=NRS.build||NRS.items,N=NRS.build?NRS.bn:NRS.n,k=nrsKey(x,z);let L=M.get(k);if(!L)M.set(k,L=[]);L.push(it);N[it.k]=(N[it.k]||0)+1;}  // (into the new list while nrsSetupG works: js/nwcity.js)
 // a traffic path's point s as a point of its road: [road index, the way traffic goes along the road's points (+1/-1)]
 function nrsRi(P,s){const k=ntfIdx(P,s);if(P.lanes>1)return [nrdAt(P.E.s,P.xs[k]),P.xd];return [P.dir>0?P.a+k:P.b-k,P.dir];}
 // is road E's point i somewhere nothing should stand beside (on a bridge, in a tunnel, by a junction, a lay-by, a slip road beside its expressway)?
 function nrsBusy(E,i,si,jr=30){const [x,z]=E.pts[i];return E.bk[i]||E.tn[i]||E.mouth[si][i]||E.noSh[si][i]||E.attL[si][i]||(E.lay&&E.lay[si][i]>0)||E.s[i]<E.t0+6||E.s[i]>E.t1-6||
-  (E.att&&!isNaN(E.att.o[i]))||NRD.juncs.some(J=>Math.abs(J.x-x)<jr&&Math.abs(J.z-z)<jr&&Math.hypot(J.x-x,J.z-z)<jr);}
+  (E.att&&!isNaN(E.att.o[i]))||nrsNearJ(x,z,jr);}
+// is a junction within jr (at most 64 m) of (x, z)? (by NRS.jg, a 64 m grid of them made by nrsSetup: a city has thousands)
+function nrsNearJ(x,z,jr){if(!NRS.jg)return NRD.juncs.some(J=>Math.hypot(J.x-x,J.z-z)<jr);const gi=Math.floor(x/64),gj=Math.floor(z/64);
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const J of NRS.jg.get((gi+a)*65536+gj+b)||[])if(Math.abs(J.x-x)<jr&&Math.abs(J.z-z)<jr&&Math.hypot(J.x-x,J.z-z)<jr)return true;return false;}
 // the shortest way along the traffic network from path P0's point s0 to every place (no U-turns): place -> {d, via: the way out at P0's end}
 function nrsRoute(P0,s0){const best=new Map(),done=new Map(),Q=[];
   const reach=(P,d0,s1,via)=>{for(const [pl,s] of NRS.byPath.get(P)||[])if(s>=s1){const d=d0+s;const b=best.get(pl);if(!b||d<b.d)best.set(pl,{d,via});}};
@@ -52,10 +55,14 @@ const nrsKm=d=>d<950?'':d<9950?' '+(Math.round(d/100)/10).toFixed(1).replace('.0
 // a place's route kept only if it doesn't double back: ahead of the sign, or not much longer than as the crow flies
 const nrsAhead=(pl,r,x,z,tx,tz)=>(pl.x-x)*tx+(pl.z-z)*tz>0||r.d<Math.hypot(pl.x-x,pl.z-z)*1.35+600;
 
-function nrsSetup(){if(NTF.ver!==NRD.ms)ntfSetup();NRS.items.clear();NRS.n={};NRS.ver=NRD.ms;
+// (at once: the first tile to ask after the roads have changed; or a step at a time, nrsSetupG, the tiles meanwhile using
+// the list there was: a city's streets, js/nwcity.js)
+function nrsSetup(){const g=nrsSetupG();while(!g.next().done);}
+function* nrsSetupG(){if(NTF.ver!==NRD.ms)ntfSetup();NRS.ver=NRD.ms;NRS.build=new Map();NRS.bn={};let cnt=0;
+  NRS.jg=new Map();NRS.jm=new Map();for(const J of NRD.juncs){const k=Math.floor(J.x/64)*65536+Math.floor(J.z/64);let L=NRS.jg.get(k);if(!L)NRS.jg.set(k,L=[]);L.push(J);let M=NRS.jm.get(J.M);if(!M)NRS.jm.set(J.M,M=[]);M.push(J);}  // (the junctions by grid cell, and by the road they're on)
   // the places, and the paths each is reached on
   NRS.places.length=0;NRS.byPath.clear();
-  for(const [kind,L] of [['city',NW.CITIES],['town',NW.TOWNS],['village',NW.VILLS]])for(const q of L){const [x,z]=NW.toWorld(q[1],q[2]),R=NRS_REACH[kind],pl={name:q[0].toUpperCase(),kind,x,z};let any=false;
+  for(const [kind,L] of [['city',NW.CITIES],['town',NW.TOWNS],['village',NW.VILLS]])for(const q of L){yield 'roadside places';const [x,z]=NW.toWorld(q[1],q[2]),R=NRS_REACH[kind],pl={name:q[0].toUpperCase(),kind,x,z};let any=false;
     // (reached where the network comes nearest it: on each path whose nearest point is within 60 m of that, both ways of one road)
     const near=[];let dm=R;
     for(const P of NTF.paths){if(P.turn||P.lanes>1||P.E.C===NRD_CLS.slip)continue;let bd=R,bk=-1;for(let k=0;k<P.n;k+=2){const dx=P.x[k]-x,dz=P.z[k]-z;if(Math.abs(dx)<bd&&Math.abs(dz)<bd){const d=Math.hypot(dx,dz);if(d<bd){bd=d;bk=k;}}}
@@ -67,7 +74,7 @@ function nrsSetup(){if(NTF.ver!==NRD.ms)ntfSetup();NRS.items.clear();NRS.n={};NR
   const board=(P,o,lines,col)=>{const E=P.E,[x,z]=E.pts[o.i],[nx,nz]=E.nrm[o.i],off=o.d*(E.C.hw+E.C.sh+1.6),p={nx,nz,y:E.y[o.i]};
     const S=nxwSpec(x+nx*off,z+nz*off,E.y[o.i],o.d,p,lines,col,0.2);nrsAdd(S.x,S.z,{k:'board',S});};
   const tan=(P,s)=>{const k=Math.min(ntfIdx(P,s),P.n-2),tx=P.x[k+1]-P.x[k],tz=P.z[k+1]-P.z[k],l=Math.hypot(tx,tz)||1;return [tx/l,tz/l];};
-  for(const P of NTF.paths){if(P.turn)continue;const E=P.E,C=E.C;
+  for(const P of NTF.paths){if(++cnt%60===0)yield 'roadside signs';if(P.turn)continue;const E=P.E,C=E.C;
     // after a junction, a road's start or an expressway's join: where the places ahead are, and the speed limit
     const between=P.lanes>1&&NTF.paths.some(Q=>Q.div&&Q.next.some(x=>x.P===P));  // (an expressway's stretch beside a slip road)
     if(P.len>=300&&C!==NRD_CLS.slip&&!C.pv&&!between){const o=spot(P,P.lanes>1?320:150);if(o){const R=nrsRoute(P,o.s),[tx,tz]=tan(P,o.s),px=P.x[ntfIdx(P,o.s)],pz=P.z[ntfIdx(P,o.s)];
@@ -85,11 +92,11 @@ function nrsSetup(){if(NTF.ver!==NRD.ms)ntfSetup();NRS.items.clear();NRS.n={};NR
       const lines=[];for(const r of rows.sort((a,b)=>a.o-b.o))for(const t of r.to)if(lines.length<4)lines.push(r.arrow+' '+t);
       if(lines.length)board(P,o,lines,NRS_GREEN);}}
   // crash barriers, marker posts, lamps, power lines, by road
-  for(const E of NRD.roads){const C=E.C,n=E.n,slipSide=E.att?E.att.sg:-1;
+  for(const E of NRD.roads){if(++cnt%(E.city?30:2)===0)yield 'roadside roads';const C=E.C,n=E.n,slipSide=E.att?E.att.sg:-1;
     for(const si of [0,1]){const sg=si?1:-1,ob=C.hw+C.sh+0.45,fe=C.hw+C.sh+C.fl;
       // barriers: where the bank falls away, and on to each bridge
       const need=new Uint8Array(n),busy=new Uint8Array(n);
-      for(let i=0;i<n;i++){busy[i]=nrsBusy(E,i,si,25)||E.pv[si][i]>0?1:0;if(busy[i])continue;const [x,z]=E.pts[i],[nx,nz]=E.nrm[i];
+      for(let i=0;i<n;i++){if(i%300===299)yield 'roadside points';busy[i]=E.pv[si][i]>0||nrsBusy(E,i,si,25)?1:0;if(busy[i])continue;const [x,z]=E.pts[i],[nx,nz]=E.nrm[i];
         if(E.y[i]-nwH(x+nx*sg*(fe+4),z+nz*sg*(fe+4))>NRS_DROP)need[i]=1;
         for(let k=Math.max(0,i-20);k<=Math.min(n-1,i+20);k++)if(E.bk[k]){need[i]=1;break;}}
       for(let i=1;i<n;){if(need[i]||!need[i-1]){i++;continue;}let j=i;while(j<n&&!need[j]&&!busy[j])j++;if(j<n&&need[j]&&j-i<8)need.fill(1,i,j);i=j+1;}  // (short gaps closed)
@@ -97,8 +104,8 @@ function nrsSetup(){if(NTF.ver!==NRD.ms)ntfSetup();NRS.items.clear();NRS.n={};NR
       // marker posts: every NRS_POST m where there's no barrier
       for(let i=1;i<n;i++)if(Math.floor(E.s[i]/NRS_POST)!==Math.floor(E.s[i-1]/NRS_POST)&&!need[i]&&!busy[i]&&C!==NRD_CLS.slip){const [x,z]=E.pts[i],[nx,nz]=E.nrm[i],o=C.hw+C.sh+0.9;nrsAdd(x+nx*sg*o,z+nz*sg*o,{k:'post',E,i,sg,o});}
       // lamps (one side): all along slip roads and the roads between junctions, round junctions, through settlements
-      if(sg===(E.att?slipSide:-1)&&!C.dual)for(let i=0;i<n;i+=Math.round(NRS_LAMP/2)){if(E.bk[i]||E.tn[i]||E.mouth[si][i]||E.lay&&E.lay[si][i]>0||E.s[i]<E.t0+4||E.s[i]>E.t1-4)continue;
-        const [x,z]=E.pts[i],jun=E.att||E.jn.length||NRD.juncs.some(J=>J.M===E&&Math.hypot(J.x-x,J.z-z)<90),pv=E.pv[si][i]>0;let town=pv;
+      if(sg===(E.att?slipSide:-1)&&!C.dual)for(let i=0;i<n;i+=Math.round(NRS_LAMP/2)){if(i%600<Math.round(NRS_LAMP/2))yield 'roadside lamps';if(E.bk[i]||E.tn[i]||E.mouth[si][i]||E.lay&&E.lay[si][i]>0||E.s[i]<E.t0+4||E.s[i]>E.t1-4)continue;
+        const [x,z]=E.pts[i],jun=E.att||E.jn.length||(NRS.jm.get(E)||[]).some(J=>Math.hypot(J.x-x,J.z-z)<90),pv=E.pv[si][i]>0;let town=pv;
         if(pv&&nrsBusy(E,i,si,14))continue;  // (in a town: not in a junction's mouth or corners)
         if(!town){const pl=nwPlace(x,z);town=!!(pl&&pl.settlement&&pl.settlement.inside);if(!town&&!jun)continue;}
         if(E.att&&!isNaN(E.att.o[i])&&Math.abs(E.att.o[i])-C.hw-E.att.X.C.hw<3)continue;  // (not in the gore beside the expressway)
@@ -120,7 +127,8 @@ function nrsSetup(){if(NTF.ver!==NRD.ms)ntfSetup();NRS.items.clear();NRS.n={};NR
       THINGS.push({kind:'nrs',x:x-E.nrm[k][0]*sg*1.2,z:z-E.nrm[k][1]*sg*1.2,y:E.y[k]-0.03,r:2.4,h:0,name:'read the board',use:()=>readSign(id)});}
     nrsLimit(E,{i:clamp(i-sg*32,0,E.n-1),d:sg},'P');  // (the P sign where the lay-by starts for traffic on its side)
     for(const d of [1,-1]){const kk=clamp(i-d*150,0,E.n-1),[x,z]=E.pts[kk],off=d*(E.C.hw+E.C.sh+1.6);if(nrsBusy(E,kk,d>0?1:0,40))continue;
-      const S=nxwSpec(x+E.nrm[kk][0]*off,z+E.nrm[kk][1]*off,E.y[kk],d,{nx:E.nrm[kk][0],nz:E.nrm[kk][1]},[L.name.toUpperCase(),'P  300 M'],NRS_BROWN,0.2);nrsAdd(S.x,S.z,{k:'board',S});}}}
+      const S=nxwSpec(x+E.nrm[kk][0]*off,z+E.nrm[kk][1]*off,E.y[kk],d,{nx:E.nrm[kk][0],nz:E.nrm[kk][1]},[L.name.toUpperCase(),'P  300 M'],NRS_BROWN,0.2);nrsAdd(S.x,S.z,{k:'board',S});}}
+  NRS.items=NRS.build;NRS.n=NRS.bn;NRS.build=null;}  // (the new list in place of the old)
 const nrsNx=(E,i)=>E.nrm[i][0],nrsNz=(E,i)=>E.nrm[i][1];
 // a roundel (a speed limit) or a P sign beside road E at o = {i, d}: on the traffic's right, facing it
 function nrsLimit(E,o,what){const [x,z]=E.pts[o.i],off=o.d*(E.C.hw+E.C.sh+1.4);nrsAdd(x+nrsNx(E,o.i)*off,z+nrsNz(E,o.i)*off,{k:'limit',E,i:o.i,d:o.d,off,what});}
@@ -187,4 +195,4 @@ function nrsText(B,str,x,cy,z,fx,fz,rx,rz,c,col,v){const w=str.length*4-1;let a=
 function nrsCheck(){if(NRS.ver!==NRD.ms)nrsSetup();const signs=[];for(const L of NRS.items.values())for(const it of L)if(it.k==='board')signs.push(it.S.lines.join(' / '));
   const r={counts:NRS.n,places:NRS.places.map(p=>p.name),laybys:NRD.laybys.map(L=>L.name),signs};console.log('new world roadside',r);return r;}
 export {NRS_REACH,NRS_LIMIT,NRS_DROP,NRS_POST,NRS_LAMP,NRS_POLE,NRS_GREEN,NRS_BROWN,NRS,nrsKey,nrsAdd,nrsRi,nrsBusy,
-  nrsRoute,nrsKm,nrsAhead,nrsSetup,nrsLimit,NRS_ABOUT,nrsDraw,nrsText,nrsCheck,nrsNx,nrsNz};
+  nrsRoute,nrsKm,nrsAhead,nrsSetup,nrsLimit,NRS_ABOUT,nrsDraw,nrsText,nrsCheck,nrsNx,nrsNz,nrsNearJ,nrsSetupG};

@@ -13,11 +13,11 @@ import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCK
   castleInner,castleNode,castleTouch,chimney,coastBlock,coastY,countryBlock,depotBlock,disposeCar,drawBusStops,
   drawHighways,drawPylons,estateBlock,fading,farDistrict,gcDraw,gcKeep,gcNear,gptAt,hwBillboard,hwGround,kerbX,
   laneDist,laneHouses,lanePlaza,makeCar,mlDraw,mlGround,mlLot,mlRail,mprDraw,mtDraw,mtKeep,mtnRailDraw,mtnStreamDraw,
-  ntwPending,nwChunk,nwGround,nwLand,nwSlope,nwTile,oldTown,parkDrive,parkLife,parkwayAt,parkwayBlock,pickCarType,
-  pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,propDepthMat,pwCover,quay,railCity,riverCity,riverCover,
-  riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,shore,signalHead,streetClutter,structRaised,suburbHomes,
-  surfMark,terBlock,terH,terMat,terminusBlock,tkLamp,townCar,townHomes,townShops,trDoorFace,trStreetFaces,v2Chunk,
-  v2Ground,v2Keep,v2Land,v2Slope,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
+  ncyPending,ntwPending,nwChunk,nwGround,nwLand,nwSlope,nwTile,oldTown,parkDrive,parkLife,parkwayAt,parkwayBlock,
+  pickCarType,pitchGateMake,placeCar,poolFloor,poolMeshes,powerLines,propDepthMat,pwCover,quay,railCity,riverCity,
+  riverCover,riverCurbs,riverGround,riverUnderMat,roadCovers,roofKit,seat,shore,signalHead,streetClutter,structRaised,
+  suburbHomes,surfMark,terBlock,terH,terMat,terminusBlock,tkLamp,townCar,townHomes,townShops,trDoorFace,trStreetFaces,
+  v2Chunk,v2Ground,v2Keep,v2Land,v2Slope,v2Tile,villageGreen,wallAd} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Hand-built blocks override the generator. Add your own: CUSTOM['x,z'] = k => { ... }
 const CUSTOM={'0,0':townSquare};
 const chunks=new Map();
@@ -386,7 +386,7 @@ function makeChunk(cx,cz){
 }
 // is every block within the draw distance of F built?
 function streamReady(F){const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH);
-  for(let i=-R;i<=R;i++)for(let j=-R;j<=R;j++)if(!chunks.has((pcx+i)+','+(pcz+j)))return false;return !ntwPending(F);}  // (and the towns' buildings: js/nwtown.js)
+  for(let i=-R;i<=R;i++)for(let j=-R;j<=R;j++)if(!chunks.has((pcx+i)+','+(pcz+j)))return false;return !ntwPending(F)&&!ncyPending(F);}  // (and the towns' buildings: js/nwtown.js; a city's streets: js/nwcity.js)
 function unloadChunk(ch){brkUnload(ch);scene.remove(ch.grp);ch.meshes.forEach(m=>m.geometry.dispose());ch.parked.forEach(disposeCar);chunks.delete(ch.key);AO.v++;}
 // blocks are built nearest first, as many as fit in a few milliseconds a frame (at least one, at most three), so a
 // heavy block doesn't stall a frame on top of another; while the screen is faded out after a jump (fadeSwap in

@@ -18,7 +18,7 @@ import {nwWaterAt} from './nwwater.js';
 import {nwH} from './nwland.js';
 import {NRD,NRD_CLS,NRD_PVH,NRD_STEP,NRD_Y,nrdCornerAt,nrdJs,nrdNear,nrdProfile,nrdPt,nrdRoad,nrdSurf} from './nwroads.js';
 import {nxwJoin} from './nwxway.js';
-import {twFrame} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ncyLand,twFrame} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step P1 of docs/new-world-build.md (2026-12-15), part 1: a town's streets. A town of the plan (NTW_BUILT: for now
    Ashby) is laid out at boot (ntwLayout, from nrdSetup in js/nwroads.js, once the plan's roads have their heights):
    - Its high street is the plan's main road through it: pavements NTW_HSW wide each side within the town (E.pv), traffic
@@ -184,7 +184,7 @@ function ntwPins(E,L){const m=Math.ceil((NRD_CLS.street.hw+NTW_RF+1)/NRD_STEP),G
     const vv=v,ss=sl,si=s[i];E.pins.push({i0:a,i1:b,f:k=>vv+ss*(s[k]-si)});E.jgs.set(i,sl);prev={i,a,b,v,sl};}}
 // how much (x, z) is in a town (0..1): its disc, fading out over 50 m at its edge (no farmland, few wild trees: js/nwland.js,
 // js/nwplants.js, js/grass.js)
-function ntwIn(x,z){let w=0;for(const T of NTW.towns){const dx=x-T.x,dz=z-T.z;if(Math.abs(dx)>T.R+40||Math.abs(dz)>T.R+40)continue;const d=Math.hypot(dx,dz);w=Math.max(w,clamp((T.R+40-d)/50,0,1));}return w;}
+function ntwIn(x,z){let w=0;for(const T of NTW.towns){const dx=x-T.x,dz=z-T.z;if(Math.abs(dx)>T.R+40||Math.abs(dz)>T.R+40)continue;const d=Math.hypot(dx,dz);w=Math.max(w,clamp((T.R+40-d)/50,0,1));}return Math.max(w,ncyLand(x,z));}  // (and a built city's land: js/nwcity.js)
 // the towns' plots (from nrdSetup, once every road is finished and found by its grid)
 function ntwFinish(){const t0=performance.now();NTW.lg.clear();NTW.tiles.clear();for(const T of NTW.towns)ntwSides(T,T.r);NTW.ms+=performance.now()-t0;}
 // every town built so far (from nrdSetup)
