@@ -50,7 +50,7 @@ const NRD_CLS={main:{name:'main road',hw:3.6,sh:1.0,fl:5,grade:0.08,rmin:150,rt:
 // (step P1: `street` a town's street (js/nwtown.js): `pv`, a raised pavement NRD_PVH high on its whole shoulder; `v` its
 // traffic's speed, `lane` its lanes' middles from its own. Any road can have pavements in stretches: E.pv[side][i] their
 // width (0: none), E.pcut[side] the stretches [s0, s1] left out at junctions, where a corner piece (J.cn) takes over)
-const NRD_PVH=0.15,NRD_PVW=3.0,NRD_PVC=0xbdb8ad,NRD_KERB=0xd3cfc5;  // (NRD_PVW: the widest pavement)
+const NRD_TRF=5,NRD_PVH=0.15,NRD_PVW=3.0,NRD_PVC=0xbdb8ad,NRD_KERB=0xd3cfc5;  // (NRD_PVW: the widest pavement)
 // the expressways built so far (step R3): the plan's MWAY line `line`, from its point nearest `from` to its point nearest
 // `to` (map km; null: its end), and only inside NRD_AREAS
 const NRD_XWAYS=[{line:1,from:[46.11,25.15],to:[45.85,13.97],share:6,shareTo:[46.29,19.4]}];  // (share: across the strait it takes the very points of the road built from MAIN[6], the free lower deck's line, from its start to the point nearest shareTo, so it lies over it)
@@ -476,6 +476,8 @@ function nrdDraw(P,G,U,boxes,hl,gl,cx,cz,seats=[]){if(!NRD.ready)return;const ke
         if(gap>0&&gap<A.X.C.sh+C.sh+0.2){const qa=A.sg>0?hX-ao:-hX-ao,qb=A.sg>0?-hw:hw;stripT(i,ta,tb,qa,qb,NRD_Y-0.002,NRD_ASPH);if(i%3===0)stripT(i,0,0.25,qa,qb,NRD_Y+0.01,NRD_LINE);}}
       if(o1>o0+0.01)stripT(i,ta,tb,o1,o0,NRD_Y,NRD_ASPH,mk(o1),mk(o0));
       // (into the road it joins a little, just under its asphalt: where it meets it at a slant, no wedge of ground between)
+      // (and a metre wider just under its corners where it bends as it meets the road, so no sliver of ground shows between its edge and the corner)
+      if(C.pv)for(const [c,lo] of [[c0,true],[c1,false]])if(c>=0){const L=c+NRD_TRF+4,[xa,xb]=lo?share(i,c,L):share(i,E.len-L,c);if(xb>xa)for(const sg of [-1,1])stripT(i,xa,xb,sg*(hw-0.1),sg*(hw+1.1),NRD_Y-0.006,NRD_ASPH);}
       for(const [c,lo] of [[c0,true],[c1,false]])if(c>=0&&!A){const ext=C.hw+1,[xa,xb]=lo?share(i,c-ext,c):share(i,c,c+ext);if(xb>xa)stripT(i,xa,xb,hw,-hw,NRD_Y-0.005,NRD_ASPH);}
       const bk=E.bk[i]&&E.bk[i+1]?E.bk[i]:0;if(bk){nrdDeck(E,i,bk,at,strip,wq,P,G,boxes,hl,gl,v);}
       else for(const sg of [-1,1]){const si=sg>0?1:0;if(E.pv[si][i]>0||E.pv[si][i+1]>0){pave(i,si,sg);continue;}if(E.mouth[si][i]||E.noSh[si][i])continue;
@@ -756,7 +758,7 @@ export {NRD_AREAS,NRD_CLS,NRD_STEP,NRD_Y,NRD_RT,NRD_CELL,NRD_SHORE,NRD_MINY,NRD_
   NRD_TKB,nrdTunLine,nrdTunnels,nrdHole,nrdVault,nrdTubeAt,nrdTunFloor,nrdTunCeil,nrdTunIn,NRD_TL,nrdTube,NRD_HEAD,
   NRD_HEADD,nrdPortal,nrdLedge,nrdTunMap,nrdVaultP,NRD_XWAYS,NRD_RF,nrdRoad,nrdProfile,nrdFinish,nrdNearOther,_LV,
   nrdJunc,NRD_VC,NRD_DDY,nrdNearOn,_SF,nrdDeckOver,NRD_LBR,NRD_LBW,NRD_LBL,NRD_LBT,nrdLaybys,NRD_PVH,NRD_PVW,NRD_PVC,
-  NRD_KERB,nrdCut,nrdRingOut,nrdCornerAt,nrdCorners,nrdRing,nrdPt,nrdJy,nrdMini,_nrdJ0,nrdJs};
+  NRD_KERB,nrdCut,nrdRingOut,nrdCornerAt,nrdCorners,nrdRing,nrdPt,nrdJy,nrdMini,_nrdJ0,nrdJs,NRD_TRF};
 // a tunnel's tube is a space (js/v2space.js): its ceiling keeps the camera under the vault; in it you're indoors (no rain)
 // and underground (no sun, no sea; the camera close)
 addSpace({name:'new world tunnels',ceil:nrdTunCeil,indoor:nrdTunIn,under:nrdTunIn});

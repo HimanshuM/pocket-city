@@ -23,8 +23,8 @@ import {BAIL_V,airFolkPush,azFolkPush,bailOut,beachFolkPush,bikeFoot,bikeThrowPl
   boardablePlane,boatEnter,boatExit,buyFlight,canBoard,carDentWall,carThud,cartBoard,cartExit,castleFolkPush,
   ckFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,footFall,heliEnter,heliExit,intBlocked,
   intBoxes,intFloor,liftDown,liftUp,liftUse,nearBed,nearBoat,nearCart,nearCheckIn,nearCounter,nearDoor,nearExit,
-  nearHeli,nearLift,nearSafari,nearSeat,noFlight,npcBusy,planeExit,playing,safariBoard,seaUse,serviceUse,shopTalk,
-  sitDown,sleep,standUp,swimStep,thingUse,toast,touristPush,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+  nearHeli,nearLift,nearSafari,nearSeat,nfkPush,noFlight,npcBusy,planeExit,playing,safariBoard,seaUse,serviceUse,
+  shopTalk,sitDown,sleep,standUp,swimStep,thingUse,toast,touristPush,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14,true)};
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
@@ -51,7 +51,7 @@ function walk(dt,inp){
   if(p.inside&&intBlocked(p.inside,t.x,t.z,p.y)){  // the side of a staircase or the edge of a floor: slide along it, or stop
     if(!intBlocked(p.inside,t.x,p.z,p.y))t.z=p.z;else if(!intBlocked(p.inside,p.x,t.z,p.y))t.x=p.x;else{t.x=p.x;t.z=p.z;}}if(!ins)for(const c of nearCars(t.x,t.z,6))if(Math.abs(c.obj.position.y-p.y)<2)pushCarOBB(t,0.4,c);  // (not a car on the street below a platform)
   if(!ins)for(const q of peds)if(q.ok&&Math.abs(q.man.g.position.y-p.y)<2){const g=q.man.g.position,dx=t.x-g.x,dz=t.z-g.z,d=Math.hypot(dx,dz);if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}  // people are solid
-  if(!ins){airFolkPush(t,p.y);castleFolkPush(t,p.y);townFolkPush(t,p.y);beachFolkPush(t,p.y);ckFolkPush(t,p.y);azFolkPush(t,p.y);touristPush(t,p.y);}  // (and the people at the airports: js/airfolk.js, at the castle: js/castlefolk.js, in Sunset Cay's town: js/v2folk.js)
+  if(!ins){airFolkPush(t,p.y);castleFolkPush(t,p.y);townFolkPush(t,p.y);nfkPush(t,p.y);beachFolkPush(t,p.y);ckFolkPush(t,p.y);azFolkPush(t,p.y);touristPush(t,p.y);}  // (and the people at the airports: js/airfolk.js, at the castle: js/castlefolk.js, in Sunset Cay's town: js/v2folk.js)
   // (off the ground, or on open ground: not into ground that stands more than a step over your feet, a cliff's face)
   let gt=ins?0:groundY(t.x,t.z,p.y);if(!ins&&(fs||p.y>g0+0.05)&&gt>p.y+0.6+1.3*Math.hypot(t.x-p.x,t.z-p.z)){t.x=p.x;t.z=p.z;gt=g0;}
   const moved=Math.hypot(t.x-p.x,t.z-p.z)/Math.max(dt,1e-4),vx=(t.x-p.x)/Math.max(dt,1e-4),vz=(t.z-p.z)/Math.max(dt,1e-4);p.x=t.x;p.z=t.z;

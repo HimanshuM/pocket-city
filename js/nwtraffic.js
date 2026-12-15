@@ -37,7 +37,7 @@ import {NXW,nxwAt} from './nwxway.js';
 const NTF_LW=3.65,NTF_OL=NRD_CLS.mway.med+NRD_CLS.mway.lw*1.5,NTF_ML=1.8;  // (lanes: an expressway's lane width and its outer lane's middle from its middle; a two-way road's lanes from its middle)
 const NTF_TOWN=50/3.6,NTF_V={main:80/3.6,mway:110/3.6,slip:60/3.6},NTF_LAT=2.4,NTF_ACC=2.3,NTF_BRK=4.5,NTF_PLAN=450;  // (cruising speeds m/s; sideways acceleration round bends; accelerating and braking; how far ahead a car's way is chosen)
 const NTF_R0=280,NTF_R1=900,NTF_FAR=1000,NTF_DROP=1300,NTF_PER=110;  // (where new cars appear; out of view beyond NTF_FAR they go; a car for every NTF_PER m of lane near you)
-const NTF={cars:[],paths:[],nodes:[],spawn:[],cum:null,grid:new Map(),ver:-1,n:0,want:0,tw:0,id:0,ms:0};
+const NTF={walk:[],cars:[],paths:[],nodes:[],spawn:[],cum:null,grid:new Map(),ver:-1,n:0,want:0,tw:0,id:0,ms:0};
 let _ntfnfFresh=true;
 
 // a path through points D ([x, z, y] each): distances, and a speed limit at each point from the bend there (at most v);
@@ -268,6 +268,8 @@ function updateNwTraffic(dt,F){
       if(gap>1e8&&C.lov&&Math.abs(C.lo-C.loT)>0.3){ntfAhead(c,d,_ntfav,C.loT);for(const o of nb)if(hit(_ntfav,o)){gap=d-c.T.hl;blk=o;break;}}}  // (changing lane: the lane it's going into too)
     for(let k=1;k<=30&&gap>1e8&&onFoot&&Math.abs(player.x-q.x)<look+5&&Math.abs(player.z-q.z)<look+5;k++){const d=k*st;ntfAhead(c,d,_ntfah);
       if(Math.abs(player.y-_ntfah.y)<3&&Math.hypot(_ntfah.x-player.x,_ntfah.z-player.z)<1.6){gap=d-c.T.hl;blk='you';}}
+    // (people crossing a town's street: js/nwfolk.js)
+    if(NTF.walk&&NTF.walk.length)for(let k=1;k<=30&&gap>1e8;k++){const d=k*st;ntfAhead(c,d,_ntfah);for(const w of NTF.walk)if(Math.abs(w.x-_ntfah.x)<2.2&&Math.abs(w.z-_ntfah.z)<2.2&&Math.abs(w.y-_ntfah.y)<2&&Math.hypot(w.x-_ntfah.x,w.z-_ntfah.z)<c.T.hw+0.9){gap=d-c.T.hl;blk='ped';break;}}
     if(P.lanes>1&&C.lo<NTF_LW*0.6&&mg.length){const xme=P.xs[ntfIdx(P,C.s)];for(let m=0;m<mg.length;m+=2){const o=mg[m];if(o===c||o.nwt.q[0].X!==P.X||o.nwt.q[0].xd!==P.xd)continue;
       const dx=(mg[m+1]-xme)*P.xd,g=dx-c.T.hl-o.T.hl;if(dx>0&&dx<look&&g<gap){gap=Math.max(0,g);blk=o;}}}  // (one joining ahead: as if in its lane already)
     C.bgap=gap;C.blk=blk;C.blv=blk&&blk.obj?Math.max(0,blk.v||0):blk?0:undefined;

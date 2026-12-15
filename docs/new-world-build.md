@@ -791,7 +791,20 @@ cottages, old shops with their insides, parked plain cars, bunting), 3 walkers.
   traffic (two four-minute simulations, clean: in town a side street's car now waits till nothing's coming along the road
   it joins; before, a slow turn out could meet a car on the high street inside the junction); the old world as before.
 - **Not yet:** buildings from afar (the far view shows the town's ground only), houses round turning circles and on
-  corners, the station, cars parked on the street (the streets are too narrow), walkers (part 3).
+  corners, the station, cars parked on the street (the streets are too narrow).
+
+*Part 3 done 2026-12-15: people* (js/nwfolk.js). People walk Ashby's pavements (110 by day, fewer at night, by the Crowd
+setting), round its corners and turning circles, go into its old shops and come out again, go home through house doors,
+and cross the streets where a town's people do (no zebras): over a side street a car's length back from its give-way
+line, and over the road at a junction, waiting at the kerb until no car is close; the traffic stops for anyone on the road.
+- **Checked:** three-minute simulations of traffic and people together: about 100 crossings each, no car within 0.9 m of
+  anyone crossing (found on the way: the first crossings over side streets were where a car waits at the give-way line, and
+  a car could stand on one: moved a car's length back), no car stuck; pictures on the pavements and from above; the slivers
+  of grass at junction corners where a side street bends as it meets the road are covered now.
+- **Cost:** 0.45 ms a frame for 110 people, 8 draw calls; the map (2,500 points, 92 crossings) is made in a few ms the
+  first time you come near.
+- **Not yet:** people stopping to chat or talking to you (the cay's `talk`), people at the green or in the gardens, dogs and
+  children (js/pedkinds.js is the grid's), walkers reacting to crashes.
 
 **P2. Building on slopes.** Plots stepped down a hill: each building level on its own platform with a plinth or
 a retaining wall, steps to the door, terraces of houses that stair-step, gardens on banks. Needed lightly on
@@ -986,4 +999,4 @@ Add as you go:
 | R3 expressways | done | 2026-12-15 | | Greenholm's expressway, 11.5 km from Pocket Island over the Great Strait Bridge's upper deck (9.5 m over the free road's) to near Kingsford: dual carriageway, central barrier; diamond junctions at Ashby (over) and Kingsford (under); toll plazas ($4, two-wheelers refused); signs |
 | R4 traffic | done | 2026-12-15 | | js/nwtraffic.js: one traffic system for the new roads: lanes, junctions with give-way, U-turns at dead ends, tolls, joining into gaps, overtaking lanes, exits; island car mix, no bikes on the expressway; crash recovery; 10-min simulations at Kingsford and Ashby clean; 0.3 ms a frame with 30 cars |
 | R5 the roadside | done | 2026-12-15 | | js/nwroadside.js: direction and distance signs with real places and road distances, speed limits (traffic keeps to them), crash barriers, marker posts, lamps by road and place, power lines; lay-bys at viewpoints (the first, Strait View, added to the plan) |
-| P1 a town: Ashby | parts 1, 2 of 3 done | 2026-12-15 | | js/nwtown.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting. Next: walkers |
+| P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
