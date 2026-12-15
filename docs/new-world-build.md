@@ -562,7 +562,7 @@ sea; no grass through the asphalt (the sampling test in CLAUDE.md).
 *Done 2026-12-14* (js/nwroads.js; CLAUDE.md, "The new world", **Roads**):
 - **The plan:** the free road from the Great Strait Bridge's landing to Ashby wasn't on the map (only the
   expressway), so `MAIN` has one more line, about 400 m west of the expressway; with the old line on from Ashby it
-  makes one road of 5.0 km to Kingsford's edge. Built: the plan's main roads lying wholly inside `NRD_AREA`.
+  makes one road of 5.0 km to Kingsford's edge. Built: the plan's main roads lying wholly inside `NRD_AREA` (now `NRD_AREAS`).
 - **Measured** (`nrdCheck()`): steepest grade 7.8% (main roads: 8%), tightest bend 400 m (wanted: 150), never
   nearer the sea than 41 m, deepest cutting and highest embankment 3 m (so no retaining walls here: they were
   tried with `NRD.wallH` 1.2, fifteen of them, and looked right), the ground as drawn at least 9 cm under the
@@ -604,8 +604,29 @@ with portals. The map's `TUNNELS` are the planned ones.
   asphalt as before. A tile at a tower builds in 17 ms, about 4,000 triangles.
 - **From afar:** each bridge is also one plain shape on the far hills' material (`NRD_FAR`): deck, piers, towers,
   cables.
-- **Not yet:** tunnels (part 2: the plan's `TUNNELS`, the Silverhorn's first), the expressway's upper deck, the ship
-  being solid or boardable (Phase S).
+- **Not yet:** the expressway's upper deck, the ship being solid or boardable (Phase S).
+
+*Part 2 done 2026-12-15: tunnels* (js/nwroads.js; CLAUDE.md, **Tunnels**):
+- **The owner's choice:** the Silverhorn's planned tunnel (`TUNNELS[0]`) can't get from Whitecombe (693 m) down to
+  Deepwater on the fjord's shore in its 2.5 km (that needs about 8.6 km at 8%). Agreed: keep the map's line, slope
+  down at 5% and come out high on the fjord's wall onto a viewpoint ledge; Deepwater itself is reached later (boat,
+  cliff road or lift). Built as a test of tunnels: the area round it is in `NRD_AREAS`; no other roads meet it yet.
+- **A tunnel road from the plan** (`nrdTunLine`): a steady grade from its first point toward the ground just beyond
+  its last (at most `NRD_TG`), stopping 18 m past where the rock falls away, a turning circle on a platform there.
+- **Where any road is a tunnel** (`nrdTunnels`): the ground `NRD_TC` (9 m) or more over it all across the tube,
+  carried on outward while rock still stands over any part of the roof. Here 2.48 km, up to 617 m of rock overhead.
+- **Drawn:** the tube on its own unlit mesh with its lamps' light baked in (asphalt, lines, walkways, walls, vault,
+  lamps every 8 m on alternate sides, green exit signs); at each mouth a stone headwall with the arch, a block over
+  the mouth, wing walls, an apron; the ground's cells across the headwall's line left out (`nrdHole`, and height
+  lookups there give the apron: `nrdHoleAt` in `nwLand`), the headwall carried down as a buttress where the ground
+  falls away in front (the cliff). The ledge: a deck platform with a railing all round and struts into the rock.
+- **A space** (js/v2space.js): in the tube you stand and drive on its road, not the hill over it (`nrdTunFloor` in
+  `nwGround`, `nwSlope`); the camera stays under the vault; no rain; daylight dims (`tunDim`).
+- **Checked:** a test car drove from Whitecombe through the tunnel onto the ledge without leaving its lane or the
+  road (first it was lifted 18 m at the west mouth by the ground under the cut-away cells: fixed with `nrdHoleAt`);
+  walking inside: feet on the road with 136 m of hill over it, the ceiling 5 m up, under and indoors; someone on the
+  hill above stays on the hill. Grade 5%. A tile at a mouth builds in 17 ms, ~1,500 triangles. The Great Strait
+  drive still passes end to end; the old world loads as before.
 
 **R3. Expressways.** Dual carriageways with two or three lanes each way, a central barrier, slip roads and
 interchanges with the roads they cross (bridges, never flat junctions), toll plazas at entries (a gate that
@@ -821,4 +842,4 @@ Add as you go:
 | L4 plants and ground by biome | done | 2026-12-14 | | js/nwplants.js: trees and undergrowth by landscape and island, near models and far shapes out to 1 km; js/grass.js: grass by landscape and by crop; js/nwfarm.js: farmland as fields (crops by island) with hedges, dry-stone walls or fences, vine rows, hedgerow trees |
 | L5 maps and getting about | done | 2026-12-14 | | js/nwmap.js: the big map names islands, seas, cities, towns, villages, peaks, lakes, rivers and viewpoints by zoom and draws the lakes and rivers as built; the minimap shows the whole map under the loaded tiles; pocketCity.place(name) / places(part) jump to any named place (behind the fade); pocketCity.fly() a debug fly-over |
 | R1 trunk roads at scale | done | 2026-12-14 | | js/nwroads.js: the pilot's main road (bridge landing, Ashby, Kingsford's edge, 5 km; one new line in `MAIN`) fitted to the ground: 8% grade, 400 m tightest bend, cuttings and embankments up to 3 m, retaining walls where deeper; drivable end to end; maps |
-| R2 bridges, viaducts, tunnels | part 1 done | 2026-12-15 | | Bridges and viaducts: girder, stone arch, suspension; the Great Strait Bridge (5.2 km, main span 1,100 m, 62 m clear) drivable from Pocket Island to Kingsford; a ship passing under; far shape. Tunnels: part 2 |
+| R2 bridges, viaducts, tunnels | done | 2026-12-15 | | Bridges and viaducts: girder, stone arch, suspension; the Great Strait Bridge (5.2 km, main span 1,100 m, 62 m clear) drivable from Pocket Island to Kingsford; a ship passing under. Tunnels: the Silverhorn's from Whitecombe, 2.5 km, out onto a ledge on the fjord's wall; portals, lit tube, walking and driving inside |
