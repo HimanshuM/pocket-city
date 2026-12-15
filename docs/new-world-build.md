@@ -770,8 +770,28 @@ cottages, old shops with their insides, parked plain cars, bunting), 3 walkers.
   touching, none off the road, the longest wait 2 s (found on the way: two cars could meet inside a junction, both
   having pulled in; now a car waits while one stands in its way there); pictures by day and night; the old world as
   before.
-- **Not yet:** buildings (part 2), walkers (part 3), street names, zebra crossings (towns have none, as the rule says),
-  traffic lights (none needed yet), the green's and station's contents.
+- **Not yet:** walkers (part 3), street names, zebra crossings (towns have none, as the rule says), traffic lights
+  (none needed yet), the station itself (step S1).
+
+*Part 2 done 2026-12-15: the buildings.*
+- **Plots along every street side**, each in its own frame at the pavement's height where it stands, so rows follow bends
+  and step down slopes: about 360 plots of homes (terraces and cottages near the high street, pairs, cottages and villas
+  further out, each with front and back gardens) and 16 stretches of shop-houses on the high street near the middle (old
+  trades: a greengrocer's, provisions, a chop house, a bootmaker's... with their insides behind real doors). 5.1 km of
+  frontage built of 9.8 km; the rest is junction corners (1.9 km), and plots too shallow between streets or with another
+  plot in the way (2.8 km). The green: lawn, paths, trees, benches, a bandstand, the town's sign, the town hall facing it.
+  Bunting over the high street.
+- **The ground is levelled under each plot**, banked back at its sides and back, held under the pavement in front; the
+  check under every street, pavement and junction now finds 3 cm at worst (it found 85 cm before the banks were kept off
+  the roads).
+- **Cost:** laid out at boot in about 0.35 s (with the streets, 0.5 s; P3 must make this lazy, by region); a town tile's
+  ground and roads about 8 ms, its buildings about 9 ms more, built in the next frame (worst seen 27 ms, the town hall's);
+  in town about 200 to 250 draw calls a frame and 430,000 triangles (with shadows).
+- **Checked:** pictures from the air, the high street, a residential street, a 10% street, into an old shop and out;
+  traffic (two four-minute simulations, clean: in town a side street's car now waits till nothing's coming along the road
+  it joins; before, a slow turn out could meet a car on the high street inside the junction); the old world as before.
+- **Not yet:** buildings from afar (the far view shows the town's ground only), houses round turning circles and on
+  corners, the station, cars parked on the street (the streets are too narrow), walkers (part 3).
 
 **P2. Building on slopes.** Plots stepped down a hill: each building level on its own platform with a plinth or
 a retaining wall, steps to the door, terraces of houses that stair-step, gardens on banks. Needed lightly on
@@ -966,4 +986,4 @@ Add as you go:
 | R3 expressways | done | 2026-12-15 | | Greenholm's expressway, 11.5 km from Pocket Island over the Great Strait Bridge's upper deck (9.5 m over the free road's) to near Kingsford: dual carriageway, central barrier; diamond junctions at Ashby (over) and Kingsford (under); toll plazas ($4, two-wheelers refused); signs |
 | R4 traffic | done | 2026-12-15 | | js/nwtraffic.js: one traffic system for the new roads: lanes, junctions with give-way, U-turns at dead ends, tolls, joining into gaps, overtaking lanes, exits; island car mix, no bikes on the expressway; crash recovery; 10-min simulations at Kingsford and Ashby clean; 0.3 ms a frame with 30 cars |
 | R5 the roadside | done | 2026-12-15 | | js/nwroadside.js: direction and distance signs with real places and road distances, speed limits (traffic keeps to them), crash barriers, marker posts, lamps by road and place, power lines; lay-bys at viewpoints (the first, Strait View, added to the plan) |
-| P1 a town: Ashby | part 1 of 3 done | 2026-12-15 | | js/nwtown.js: Ashby's streets grown off the high street (35 streets, 4.9 km, 46 junctions), pavements with curved corners, turning circles, town lanterns, traffic on them; sites kept for the green and the station; the railway moved to the town's west edge. Next: buildings, then walkers |
+| P1 a town: Ashby | parts 1, 2 of 3 done | 2026-12-15 | | js/nwtown.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting. Next: walkers |

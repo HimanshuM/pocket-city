@@ -15,7 +15,8 @@ import {AO} from './contact.js';
 import {V2_CLUSTER,V2_N,v2Grid} from './v2.js';
 import {FM_COL,nwField} from './nwfarm.js';
 import {nwCarve,nwWaterAt} from './nwwater.js';
-import {nrdDraw,nrdHole,nrdHoleAt,nrdLevel,nrdSurf,nrdTileHas,nrdTunFloor,nrdWallTop,ntwIn,tunMat} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {nrdDraw,nrdHole,nrdHoleAt,nrdLevel,nrdMini,nrdSurf,nrdTileHas,nrdTunFloor,nrdWallTop,ntwHas,ntwIn,ntwLevel,
+  tunMat} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The new world's islands as ground you can walk on (docs/new-world-build.md, step L1). Every 80 m tile near one of
 // the new islands (nwTile: its middle within NWL_SHELF m of their coast, not the Sunset Islands' own tiles) is built
 // here instead of as an empty sea block: makeChunk -> nwChunk, groundY -> nwGround, slopeY -> nwSlope, camFloor ->
@@ -44,7 +45,7 @@ const NWL_SUN=8,nwSunset=(cx,cz)=>{const b=V2_CLUSTER;return cx>=b[0]-NWL_SUN&&c
 
 // the ground's height at (x, z): land, shore, sea floor
 // (and the lakes and rivers cut into it: nwCarve, js/nwwater.js; the ground levelled to the roads: nrdLevel, js/nwroads.js)
-function nwH(x,z,d=nwDist(x,z)){return nrdLevel(x,z,nwCarve(x,z,nwH0(x,z,d)));}
+function nwH(x,z,d=nwDist(x,z)){return ntwLevel(x,z,nrdLevel(x,z,nwCarve(x,z,nwH0(x,z,d))));}  // (and the towns' plots: js/nwtown.js)
 // the ground before the water's cut into it
 function nwH0(x,z,d=nwDist(x,z)){let hb=Math.max(nwHeight(x,z),0);
   if(d<0)return Math.max(SEA_Y+d*(0.05+0.6*clamp(hb/200,0,1)),-45);  // (the sea floor: steeper where the land's high)
@@ -81,10 +82,11 @@ function nwGroundCol(x,z,h,d,ny){const f=nwFlags(x,z),F=NW.FLAG,beach=!!(f&F.bea
   {const cv=nwCover(x,z);if(cv==='moor'||cv==='heath'){const k=0.6*smooth(20,60,d);c=c.map((v,i)=>v+(NWL_MOOR[i]-v)*k);}}
   // farmland as fields (js/nwfarm.js): each field its crop's colour, a touch lighter or darker, a grass margin round it and
   // a dark line where its hedge or wall stands (so fields read as a patchwork from afar, where the boundaries aren't drawn)
-  {const fw=nwFlagW(x,z,F.farm)*(1-ntwIn(x,z));if(fw>0.02&&d>25){const Fd=nwField(x,z),cc=FM_COL[Fd.crop],t=0.9+0.2*Fd.tone,k=0.85*fw*smooth(25,60,d)*smooth(1.5,6,Fd.edge);
+  const tw=ntwIn(x,z);
+  {const fw=tw>0.98?0:nwFlagW(x,z,F.farm)*(1-tw);if(fw>0.02&&d>25){const Fd=nwField(x,z),cc=FM_COL[Fd.crop],t=0.9+0.2*Fd.tone,k=0.85*fw*smooth(25,60,d)*smooth(1.5,6,Fd.edge);
     if(k>0)c=c.map((v,i)=>v+(cc[i]*t-v)*k);const hk=0.5*fw*(1-smooth(1,4.5,Fd.edge));if(hk>0)c=c.map((v,i)=>v+(NWL_HEDGE[i]-v)*hk);}}
   // the forest floor: darker and browner under thick trees
-  {const td=nwTreeDens(x,z);if(td>0.25){const k=0.55*smooth(0.25,0.8,td);c=c.map((v,i)=>v+(NWL_FLOOR[i]-v)*k);}}
+  {const td=tw>0.98?0:nwTreeDens(x,z);if(td>0.25){const k=0.55*smooth(0.25,0.8,td);c=c.map((v,i)=>v+(NWL_FLOOR[i]-v)*k);}}
   // bare rock where it's steep (and some on the map's rocky high ground), darker and lighter in patches; snow stays only
   // where it's gentle enough to lie
   let w=smooth(0.72,0.56,ny);if(f&F.rock&&!(f&F.snow))w=Math.max(w,0.35);
@@ -103,17 +105,19 @@ function nwChunk(cx,cz){const t0=performance.now(),key=cx+','+cz,ox=(cx+0.5)*CH,
     if(i<N&&j<N){const o=(j*N+i)*4,sea=h<SEA_Y;img.data[o]=sea?120:col[0]*230;img.data[o+1]=sea?178:col[1]*230;img.data[o+2]=sea?214:col[2]*230;img.data[o+3]=255;}}
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(nrdHole(ox-HALF+i*s,oz-HALF+j*s,ox-HALF+(i+1)*s,oz-HALF+(j+1)*s))continue;const a=j*(N+1)+i,b=a+N+1;idx.push(a,b,b+1,a,b+1,a+1);}  // (not across a tunnel's portal: js/nwroads.js)
   // (the roads on the minimap's picture: js/nwroads.js)
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(nrdSurf(ox-HALF+(i+0.5)*s,oz-HALF+(j+0.5)*s)!==null){const o=(j*N+i)*4;img.data[o]=img.data[o+1]=58;img.data[o+2]=64;}
+  nrdMini(cx,cz,(i,j)=>{if(i<0||j<0||i>=N||j>=N)return;const o=(j*N+i)*4;img.data[o]=img.data[o+1]=58;img.data[o+2]=64;});
   mg.putImageData(img,0,0);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
   const m=new THREE.Mesh(g,terMat);m.castShadow=m.receiveShadow=true;m.layers.enable(REFL_LAYER);
   const grp=new THREE.Group();grp.position.set(ox,0,oz);grp.add(m);scene.add(grp);
   // the roads through it (js/nwroads.js): their own props mesh, and their solid parts
-  const P=new GB(),G=new GB(),U=new GB(),boxes=[],hlamps=[],glows=[],seats=[];nrdDraw(P,G,U,boxes,hlamps,glows,cx,cz,seats);const mP=meshOf(P,propMat,true),mG=meshOf(G,glowMat,false),mU=meshOf(U,tunMat,false),meshes=[m];
+  const P=new GB(),G=new GB(),U=new GB(),boxes=[],hlamps=[],glows=[],seats=[];nrdDraw(P,G,U,boxes,hlamps,glows,cx,cz,seats);
+  const mP=meshOf(P,propMat,true),mG=meshOf(G,glowMat,false),mU=meshOf(U,tunMat,false),meshes=[m];
   if(mU)mU.receiveShadow=false;for(const q of [mP,mG,mU])if(q){grp.add(q);meshes.push(q);}  // (mU: tunnels' tubes, their own light baked in)
   const ch={key,cx,cz,grp,meshes,boxes,parked:[],signals:[],lamps:[],hlamps,lanes:[],doors:[],raised:[],rails:[],paved:[],glows,
     type:'nw',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats,v2h:hs,v2f:hs,mini,ao:new Float32Array(0)};
+  ch.ntw=ntwHas(cx,cz);  // (a town's buildings here: built a frame or more later, ntwBuild in js/nwtown.js)
   chunks.set(key,ch);AO.v++;NWL_STAT.n++;const ms=performance.now()-t0;NWL_STAT.ms+=ms;NWL_STAT.worst=Math.max(NWL_STAT.worst,ms);}
 const NWL_STAT={n:0,ms:0,worst:0};  // tiles built, their time in all and the slowest (nwStats() in the console)
 const nwStats=()=>({tiles:NWL_STAT.n,mean:+(NWL_STAT.ms/Math.max(1,NWL_STAT.n)).toFixed(2),worst:+NWL_STAT.worst.toFixed(2),triangles:V2_N*V2_N*2});

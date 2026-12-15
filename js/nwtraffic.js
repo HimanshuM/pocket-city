@@ -174,10 +174,11 @@ function ntfTimes(c,N,v){const C=c.nwt,q=C.q,out=[];v=Math.max(v,3);
 function ntfIn(A,o){const q=o.obj.position;for(let i=0;i<A.length;i+=3)if(Math.abs(A[i]-q.x)<4.2&&Math.abs(A[i+1]-q.z)<4.2)return true;return false;}
 function ntfClash(A,B){for(let i=0;i<A.length;i+=3)for(let j=0;j<B.length;j+=3)if(Math.abs(A[i+2]-B[j+2])<2.4&&Math.abs(A[i]-B[j])<3.4&&Math.abs(A[i+1]-B[j+1])<3.4)return true;return false;}
 // may car c go into the junction its way ends at?
-function ntfCanGo(c){const C=c.nwt,P=C.q[0],N=P.node,rem=P.len-C.s,mine=ntfTimes(c,N,Math.max(c.v,4)),eta=rem/Math.max(c.v,4);
+function ntfCanGo(c){const C=c.nwt,P=C.q[0],N=P.node,rem=P.len-C.s,mine=ntfTimes(c,N,Math.max(c.v,4)),eta=rem/Math.max(c.v,4),town=N.J.some(J=>J.S.C.pv);
   for(const o of NTF.cars){if(o===c||!o.nwt)continue;const O=o.nwt,Q=O.q[0];
     if(Q.turn){if(Q.node===N&&(ntfClash(mine,ntfTimes(o,N,o.v))||ntfIn(mine,o)))return false;continue;}
     if(Q.node!==N)continue;const orem=Q.len-O.s;if(orem>Math.max(45,o.v*7))continue;  // (a car coming fast counts from further off)
+    if(town&&Q.pri>P.pri)return false;  // (a town's junction: a side street's car waits till nothing's coming along the road it joins)
     const oeta=orem/Math.max(o.v,3),first=Q.pri>P.pri||Q.pri===P.pri&&(O.go||oeta<eta-0.3||Math.abs(oeta-eta)<=0.3&&O.id<C.id);
     if(first&&ntfClash(mine,ntfTimes(o,N,o.v)))return false;}
   return true;}
