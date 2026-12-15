@@ -841,6 +841,30 @@ shore; Zenith a strip and sweeping crescents; Highvale along the valley).
 *Done when:* Kingsford's whole street plan can be seen on the map page, the owner likes it, and the game grows
 the same streets region by region within the layout budget.
 
+*Part 1 done 2026-12-15: the grower and Kingsford's plan on the map, for the owner to review* (js/nwstreets.js; CLAUDE.md,
+"The new world", **The street grower**). P3 is in two parts: 1 the grower and the plan on the map page; 2 the game growing
+the same streets, district by district, when they're first needed.
+- **One grower for the map and the game:** a plain script like js/nwrelief.js (global `NSG`), reading only the plan and
+  the relief's own height and water grids, so the map page and the game grow exactly the same streets (checked: the same
+  fingerprint over every point in both).
+- **Arterials:** each of the plan's main roads into the city carried on to a market square in the middle; an inner ring
+  (about 430 m out: where the old walls would have been) and an outer ring (about 1 km, pulled in where the expressway runs
+  close, so the two don't run side by side); riverside roads along both banks of each river through the city. They keep to
+  land and the outline and round Rivermeet Castle's grounds.
+- **Districts:** the city cut along the arterials, rivers, railways, the expressway, the castle and the market (34 of
+  them); each grows its own streets from its own random numbers, so the game can grow one at a time.
+- **Streets:** traced along a field of directions (round the market and along the arterials, along the contours on a
+  slope), a block apart: about 66 m inside the inner ring (the old town, radial and concentric round the market) and 92 m
+  outside; joined to the arterials square on (50 degrees or more) and at least 40 m from other junctions there; short tails
+  cut back; streets don't cross rivers, railways or the expressway (only arterials do).
+- **Kingsford:** 25 km of arterials, 370 streets (129 km), 833 junctions, the sharpest 76 degrees; 296 dead ends (about half
+  at the city's edge, the water and the railway; a third streets refused a junction too near another on an arterial);
+  6 pairs of junctions under 40 m apart. Grown in about half a second.
+- **On the map page:** a "City streets" layer, shown from about 38 pixels a km; the map now zooms in to 1,500 pixels a km
+  (a street is drawn as wide as it is).
+- **Not yet:** the game growing it (part 2), squares and parks, the station and its forecourt, bridges for streets, the
+  docks' layout, the other cities' rules.
+
 **P4. A city: Kingsford.** Districts (old centre, market, riverside, industry by the docks, suburbs) from the
 plan's `URBAN`, `DOWNTOWN`, `DOCKS`; buildings by district from the kits (`bldFront` fronts, `bldTrim`, towers
 only where the region allows; `sbRow` suburbs); pavements, crossings, lights at busy junctions, walkers at city
@@ -1021,3 +1045,4 @@ Add as you go:
 | R5 the roadside | done | 2026-12-15 | | js/nwroadside.js: direction and distance signs with real places and road distances, speed limits (traffic keeps to them), crash barriers, marker posts, lamps by road and place, power lines; lay-bys at viewpoints (the first, Strait View, added to the plan) |
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
+| P3 the street grower | part 1 of 2 | 2026-12-15 | | js/nwstreets.js: the street grower, shared by the map page and the game; Kingsford's plan (arterials, rings, riverside roads, 370 streets in 34 districts) on the map page for the owner to review |

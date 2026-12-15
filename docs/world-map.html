@@ -43,6 +43,10 @@ label.tg{display:inline-flex;gap:5px;align-items:center;cursor:pointer;user-sele
 #ov text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;paint-order:stroke;stroke:rgba(255,255,255,.88);stroke-width:3px;stroke-linejoin:round;fill:#1c2329}
 .rv{stroke:#4a93c2;stroke-width:calc(1.5px*var(--g))}
 .mc{stroke:#8a3b14;stroke-width:calc(4.6px*var(--g))}.mf{stroke:#f7a63c;stroke-width:calc(2.6px*var(--g))}
+/* the streets the grower lays out (js/nwstreets.js): as wide as they are, at least a pixel */
+.sac{stroke:#6b5d49;stroke-width:max(2.4px,calc(var(--m)*18px))}.saf{stroke:#fff6d2;stroke-width:max(1.4px,calc(var(--m)*13px))}
+.ssc{stroke:#7d7466;stroke-width:max(1.3px,calc(var(--m)*10px))}.ssf{stroke:#fbf8f1;stroke-width:max(0.6px,calc(var(--m)*7px))}
+#ov:not(.z2) .L-streets{display:none}
 .ac{stroke:#6b5d49;stroke-width:calc(3px*var(--g))}.af{stroke:#fff6d2;stroke-width:calc(1.5px*var(--g))}
 #ov path.tun{stroke:#fff6d2;stroke-width:calc(1.6px*var(--g));stroke-dasharray:5 5;stroke-linecap:butt}
 #ov path.tunc{stroke:#6b5d49;stroke-width:calc(3px*var(--g));stroke-dasharray:5 5;stroke-linecap:butt}
@@ -76,7 +80,7 @@ label.tg{display:inline-flex;gap:5px;align-items:center;cursor:pointer;user-sele
 #ov text.t-ghost{font-size:12px;font-weight:600;fill:#111}
 #ov:not(.z1):not(.z2) .lod1{display:none}
 #ov:not(.z2) .lod2{display:none}
-#ov.no-roads .L-roads,#ov.no-rail .L-rail,#ov.no-ferry .L-ferry,#ov.no-air .L-air,#ov.no-names .L-names,#ov.no-grid .L-grid,#ov.no-ghost .L-ghost,#ov.no-sights .L-sights,#ov.no-dive .L-dive,#ov.no-myst .L-myst{display:none}
+#ov.no-streets .L-streets,#ov.no-roads .L-roads,#ov.no-rail .L-rail,#ov.no-ferry .L-ferry,#ov.no-air .L-air,#ov.no-names .L-names,#ov.no-grid .L-grid,#ov.no-ghost .L-ghost,#ov.no-sights .L-sights,#ov.no-dive .L-dive,#ov.no-myst .L-myst{display:none}
 /* ----- the text below the map ----- */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
@@ -113,6 +117,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
   <div class="sep"></div>
   <div class="grp" id="layers">
     <label class="tg"><input type="checkbox" data-l="roads" checked> Roads</label>
+    <label class="tg"><input type="checkbox" data-l="streets" checked> City streets</label>
     <label class="tg"><input type="checkbox" data-l="rail" checked> Railways</label>
     <label class="tg"><input type="checkbox" data-l="ferry" checked> Ferries</label>
     <label class="tg"><input type="checkbox" data-l="air"> Flights</label>
@@ -297,6 +302,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
 
 <script src="../js/nwdata.js"></script>
 <script src="../js/nwrelief.js"></script>
+<script src="../js/nwstreets.js"></script>
 <script>
 (()=>{'use strict';
 /* ---------- sizes: the world in km, the picture in pixels ---------- */
@@ -308,7 +314,8 @@ const {C,SUN,ISLES,ATOLL,arcPts,RIDGES,FLOORS,VOLC,LAKES,RIVERS,PATCH,URBAN,DOWN
 /* ---------- the land: worked out by js/nwrelief.js (the game makes the same land from it) ---------- */
 const tick=()=>new Promise(r=>setTimeout(r,0));
 let HGT=null,LAND=null;const AREA={};
-async function relief(){const R=await NW.relief(tick);HGT=R.hgt;LAND=R.land;Object.assign(AREA,R.AREA);return R.canvas;}
+let REL=null;
+async function relief(){const R=await NW.relief(tick);REL=R;HGT=R.hgt;LAND=R.land;Object.assign(AREA,R.AREA);return R.canvas;}
 
 /* ================================================================================================================
    What's drawn on top: roads, railways, ferries, flights, places and names (one tile of it, repeated as needed)
@@ -359,6 +366,13 @@ function overlay(){let s='';
   s+=ex+'<g class="L-names">'+n+'</g>';
   return s;}
 
+/* the streets the grower lays out for each city it knows (js/nwstreets.js: what the game will grow), drawn under the roads */
+let STREETS='';const GROWN={};
+function streetsSvg(){let c='',f='';const P=p=>pth(p.map(q=>NW.toMap(q[0],q[1])));
+  for(const k in GROWN){const G=GROWN[k];for(const L of G.streets){c+='<path class="ssc" d="'+P(L.pts)+'"/>';f+='<path class="ssf" d="'+P(L.pts)+'"/>';}
+    for(const A of G.arterials){c+='<path class="sac" d="'+P(A.pts)+'"/>';f+='<path class="saf" d="'+P(A.pts)+'"/>';}}
+  return '<g class="L-streets">'+c+f+'</g>';}
+
 /* ================================================================================================================
    The view: drag to move, scroll to zoom; the world repeats, so you can go on past its edge
    ================================================================================================================ */
@@ -367,7 +381,7 @@ const V={x:KW/2,y:KH/2,p:14};let TILE=null,raf=0,OVER='';
 const fitP=()=>Math.min(stage.clientWidth/(KW*1.06),stage.clientHeight/(KH*1.06));
 function draw(){raf=0;const w=stage.clientWidth,h=stage.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
   if(view.width!==Math.round(w*dpr)||view.height!==Math.round(h*dpr)){view.width=Math.round(w*dpr);view.height=Math.round(h*dpr);}
-  V.p=clamp(V.p,fitP()*0.8,170);const x0=V.x-w/2/V.p,y0=V.y-h/2/V.p,x1=x0+w/V.p,y1=y0+h/V.p;
+  V.p=clamp(V.p,fitP()*0.8,1500);const x0=V.x-w/2/V.p,y0=V.y-h/2/V.p,x1=x0+w/V.p,y1=y0+h/V.p;
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#3474aa';ctx.fillRect(0,0,w,h);ctx.imageSmoothingQuality='high';
   const i0=Math.floor(x0/KW),i1=Math.floor(x1/KW),j0=Math.floor(y0/KH),j1=Math.floor(y1/KH);let uses='';
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(TILE)ctx.drawImage(TILE,(i*KW-x0)*V.p,(j*KH-y0)*V.p,KW*V.p+0.5,KH*V.p+0.5);
@@ -378,7 +392,7 @@ function draw(){raf=0;const w=stage.clientWidth,h=stage.clientHeight,dpr=Math.mi
   ctx.fillStyle='rgba(16,34,54,0.26)';const ax=(0-x0)*V.p,ay=(0-y0)*V.p,bx=(KW-x0)*V.p,by=(KH-y0)*V.p;
   if(ax>0)ctx.fillRect(0,0,ax,h);if(bx<w)ctx.fillRect(bx,0,w-bx,h);if(ay>0)ctx.fillRect(Math.max(0,ax),0,Math.min(w,bx)-Math.max(0,ax),ay);if(by<h)ctx.fillRect(Math.max(0,ax),by,Math.min(w,bx)-Math.max(0,ax),h-by);
   ov.setAttribute('viewBox',f3(x0)+' '+f3(y0)+' '+f3(w/V.p)+' '+f3(h/V.p));
-  ov.style.setProperty('--u',(1/V.p).toFixed(5));ov.style.setProperty('--g',clamp(Math.pow(V.p/14,0.3),0.85,1.9).toFixed(3));
+  ov.style.setProperty('--u',(1/V.p).toFixed(5));ov.style.setProperty('--m',(V.p/1000).toFixed(4));ov.style.setProperty('--g',clamp(Math.pow(V.p/14,0.3),0.85,1.9).toFixed(3));
   ov.classList.toggle('z1',V.p>=20);ov.classList.toggle('z2',V.p>=38);
   /* the scale bar: a round number of km about 110 pixels long */
   let km=1;for(const k of [0.5,1,2,5,10,20])if(k*V.p<=130)km=k;
@@ -417,6 +431,8 @@ window.addEventListener('resize',redraw);
     for(const q of parts)if(/^[+-][a-z]/.test(q)){const on=q[0]==='+',l=q.slice(1);ov.classList.toggle('no-'+l,!on);const b=document.querySelector('[data-l="'+l+'"]');if(b)b.checked=on;}}
   await tick();await tick();
   TILE=await relief();
+  for(const name in NSG.CITIES){const g=NSG.grow(name,REL);if(g)GROWN[name]=g;}
+  OVER=overlay().replace('<g class="L-roads">',streetsSvg()+'<g class="L-roads">');ov.dataset.u='';
   document.getElementById('busy').remove();redraw();
   const big=['sil','gre','poc','amb'];let tot=0;
   for(const id of big){const a=AREA[id];tot+=a.km2;document.querySelectorAll('[data-area="'+id+'"]').forEach(e=>e.textContent='about '+Math.round(a.w)+' × '+Math.round(a.h)+' km, '+Math.round(a.km2/5)*5+' km² of land');}
@@ -429,7 +445,7 @@ window.addEventListener('resize',redraw);
     for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
     for(let y=Math.floor(y0*S);y<=y1*S;y++)for(let x=Math.floor(x0*S);x<=x1*S;x++)if(LAND[y*W+x]&&inside(P,(x+0.5)/S,(y+0.5)/S)){n++;a0=Math.min(a0,x);a1=Math.max(a1,x);b0=Math.min(b0,y);b1=Math.max(b1,y);}
     const km2=n/(S*S);e.textContent=(km2<10?km2.toFixed(1):Math.round(km2))+' km², about '+Math.round((a1-a0)/S)+' × '+Math.round((b1-b0)/S)+' km';});
-  window.worldMap={V,go,HGT,LAND,S,W,H,URBAN,ready:true,VIEWS,DIVES,MYST,places:{CITIES,TOWNS,VILLS,AIRPORTS,MARKS},lines:{MWAY,MAIN,RAIL,BRANCH,TUNNELS},spline};
+  window.worldMap={GROWN,V,go,HGT,LAND,S,W,H,URBAN,ready:true,VIEWS,DIVES,MYST,places:{CITIES,TOWNS,VILLS,AIRPORTS,MARKS},lines:{MWAY,MAIN,RAIL,BRANCH,TUNNELS},spline};
 })();
 })();
 </script>
