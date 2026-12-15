@@ -33,7 +33,7 @@ const HELI_LIV={
   police:{body:0x1f3a6b,trim:0xf4f1ea,text:'POLICE',tcol:0xf4f1ea},
   news:{body:0xf4f1ea,trim:0xf28a1e,text:'NEWS 7',tcol:0xf28a1e},
   azure:{body:0x1f6fb2,trim:0xf4f1ea,text:'AZURE AIR',tcol:0xf4f1ea}};  // (on Azure Isle's helipad: js/v2azure.js)
-const HELI_MAXV=50,HELI_R=2.3,HELI_CEIL=900,HELIS=[];
+const HELI_MAXV=250/3.6,HELI_R=2.3,HELI_CEIL=900,HELIS=[];
 const HELI_GLASS=0x1d2a3a,HELI_DARK=0x2b2f36;
 function heliModel(liv){const L=HELI_LIV[liv],B=new GB(),G=new GB(),C=L.body,T=L.trim;
   // skids, on two struts each, curving up at the front
