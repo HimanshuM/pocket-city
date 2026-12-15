@@ -12,7 +12,7 @@ import {oBoxMake} from './collision.js';
 import {AGLYPH} from './airport.js';
 import {player} from './player.js';
 import {toast} from './save.js';
-import {NRD,NRD_CLS,NRD_DDY,NRD_RF,NRD_STEEL,NRD_STEP,NRD_Y,nrdAt,nrdObox,nrdProfile,nrdRoad} from './nwroads.js';
+import {NRD,NRD_CLS,NRD_DDY,NRD_PVW,NRD_RF,NRD_STEEL,NRD_STEP,NRD_Y,nrdAt,nrdObox,nrdProfile,nrdRoad} from './nwroads.js';
 import {WALLET,money,walletSave} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step R3 of docs/new-world-build.md (2026-12-15): expressways. The expressway itself is a road of class `mway`
    (js/nwroads.js: a dual carriageway, two lanes each way, hard shoulders, a concrete barrier down the middle); this
@@ -49,10 +49,10 @@ function nxwStraight(a,b){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(2,M
 // the nearest point of road E to (x, z)
 function nxwNearest(E,x,z){let b=0,bd=1e18;for(let i=0;i<E.n;i++){const d=(E.pts[i][0]-x)**2+(E.pts[i][1]-z)**2;if(d<bd){bd=d;b=i;}}return b;}
 // side road S's end k joins road M at its point im: a junction (drawn by the tile it's in), M's edge broken there
-function nxwJoin(S,k,M,im){S.live.add(k);S.jn.push({k,M,im});const [x,z]=M.pts[im];S.pts[k]=[x,z];
+function nxwJoin(S,k,M,im,rf=NRD_RF){S.live.add(k);S.jn.push({k,M,im});const [x,z]=M.pts[im];S.pts[k]=[x,z];
   const q=S.pts[clamp(k+(k===0?6:-6),0,S.n-1)],si=(q[0]-x)*M.nrm[im][0]+(q[1]-z)*M.nrm[im][1]>0?1:0;
-  for(let i=0;i<M.n;i++)if(Math.abs(M.s[i]-M.s[im])<S.C.hw+NRD_RF+1)M.mouth[si][i]=1;
-  const J={S,k,M,im,x,z,y:0,R:S.C.hw+M.C.hw+NRD_RF,key:wrapCX(Math.floor(x/CH))+','+wrapCZ(Math.floor(z/CH))};NRD.juncs.push(J);return J;}
+  for(let i=0;i<M.n;i++)if(Math.abs(M.s[i]-M.s[im])<S.C.hw+rf+1)M.mouth[si][i]=1;
+  const J={S,k,M,im,x,z,y:0,rf,side:si*2-1,R:S.C.hw+M.C.hw+rf+(S.C.pv||M.C.pv||M.pv[si][im]>0?NRD_PVW:0),key:wrapCX(Math.floor(x/CH))+','+wrapCZ(Math.floor(z/CH))};NRD.juncs.push(J);return J;}
 // pin a road level at its point im over h metres either side (at its height there now), and work its height out again
 function nxwLevel(E,im,h){const v=E.y[im],m=Math.ceil(h/NRD_STEP);E.pins.push({i0:im-m,i1:im+m,f:()=>v});nrdProfile(E);}
 

@@ -35,7 +35,7 @@ import {NXW,nxwAt} from './nwxway.js';
      crash its driver finds its lane again here (ntfFit, ntfPlan, ntfRecover: from js/crash.js) or leaves it in the road.
    ntfCheck() in the console: the network's paths, nodes and joins. */
 const NTF_LW=3.65,NTF_OL=NRD_CLS.mway.med+NRD_CLS.mway.lw*1.5,NTF_ML=1.8;  // (lanes: an expressway's lane width and its outer lane's middle from its middle; a two-way road's lanes from its middle)
-const NTF_V={main:80/3.6,mway:110/3.6,slip:60/3.6},NTF_LAT=2.4,NTF_ACC=2.3,NTF_BRK=4.5,NTF_PLAN=450;  // (cruising speeds m/s; sideways acceleration round bends; accelerating and braking; how far ahead a car's way is chosen)
+const NTF_TOWN=50/3.6,NTF_V={main:80/3.6,mway:110/3.6,slip:60/3.6},NTF_LAT=2.4,NTF_ACC=2.3,NTF_BRK=4.5,NTF_PLAN=450;  // (cruising speeds m/s; sideways acceleration round bends; accelerating and braking; how far ahead a car's way is chosen)
 const NTF_R0=280,NTF_R1=900,NTF_FAR=1000,NTF_DROP=1300,NTF_PER=110;  // (where new cars appear; out of view beyond NTF_FAR they go; a car for every NTF_PER m of lane near you)
 const NTF={cars:[],paths:[],nodes:[],spawn:[],cum:null,grid:new Map(),ver:-1,n:0,want:0,tw:0,id:0,ms:0};
 let _ntfnfFresh=true;
@@ -51,7 +51,11 @@ function ntfPath(D,v,o){const n=D.length,x=new Float32Array(n),z=new Float32Arra
   return Object.assign({n,x,z,y,s,vl,len:s[n-1],next:[],node:null,lanes:1,nob:false},o);}
 // (a road's lane between its points a and b, going dir (+1: up its points), l m to the right of the way it goes)
 function ntfWay(E,dir,a,b,l,v,o){const D=[];for(let i=dir>0?a:b;dir>0?i<=b:i>=a;i+=dir)D.push([E.pts[i][0]+E.nrm[i][0]*dir*l,E.pts[i][1]+E.nrm[i][1]*dir*l,E.y[i]+NRD_Y]);
-  return ntfPath(D,v,Object.assign({E,dir,a,b},o));}  // (a, b: its first and last points' numbers on the road, a < b, whichever way it goes)
+  const P=ntfPath(D,v,Object.assign({E,dir,a,b},o));
+  // (through a town, where the road has pavements: a town's pace, eased in and out over 40 m)
+  if(E.pv&&!E.C.pv){const n=P.n,inT=new Uint8Array(n);let any=false;for(let k=0;k<n;k++){const i=dir>0?a+k:b-k;if(E.pv[0][i]>0||E.pv[1][i]>0){inT[k]=1;any=true;}}
+    if(any)for(let k=0;k<n;k++){let d=1e9;for(let j=Math.max(0,k-20);j<=Math.min(n-1,k+20);j++)if(inT[j])d=Math.min(d,Math.abs(P.s[j]-P.s[k]));if(d<1e8)P.vl[k]=Math.min(P.vl[k],NTF_TOWN+(v-NTF_TOWN)*clamp(d/40,0,1));}}
+  return P;}  // (a, b: its first and last points' numbers on the road, a < b, whichever way it goes)
 // a point in an expressway's frame: xs metres along it, off to the right of its middle
 function ntfXf(X,xs,off){const p=nxwAt(X,xs);return [p.x+p.nx*off,p.z+p.nz*off,p.y+NRD_Y];}
 // an expressway's outer lane going d from xs xa to xb (xa < xb), its end points exactly there
@@ -105,7 +109,7 @@ function ntfSetup(){const t0=performance.now();NTF.paths.length=0;NTF.nodes.leng
     const isSlip=E.C===slip,lanes=isSlip?[E.att.sg]:[1,-1];
     for(const [ra,rb,NA,NB] of rng){if(rb-ra<2)continue;
       for(const dir of lanes){
-        const P=add(isSlip?ntfSlipWay(E,dir,ra,rb):ntfWay(E,dir,ra,rb,NTF_ML,NTF_V.main,{nob:nob(E)}));P.nob=nob(E);
+        const P=add(isSlip?ntfSlipWay(E,dir,ra,rb):ntfWay(E,dir,ra,rb,E.C.lane||NTF_ML,E.C.v||NTF_V.main,{nob:nob(E)}));P.nob=nob(E);
         const Nin=dir>0?NB:NA,Nout=dir>0?NA:NB;P.node=Nin;
         if(Nin)Nin.ins.push(P);if(Nout)Nout.outs.push(P);
         if(isSlip){if(dir>0?ra===e0.c&&!NA:rb===n-1-e1.c&&!NB)P.exit=true;if(dir>0?rb===n-1&&!NB:ra===0&&!NA)P.merge=true;}
@@ -136,7 +140,7 @@ function ntfSetup(){const t0=performance.now();NTF.paths.length=0;NTF.nodes.leng
   // where a car joining from a slip road must have its gap: where its lane starts into the outer lane (|o| under NTF_B1)
   for(const P of NTF.paths)if(P.merge){const E=P.E;let k=P.n-1;while(k>0){const i=P.dir>0?P.a+k:P.b-k,oi=E.att.o[i];if(isNaN(oi)||Math.abs(oi)>=NTF_B1)break;k--;}P.sB=P.s[k];}
   // where new cars may appear (every 25 m of every lane, by how busy its kind of road is), and a grid of the lanes' points (ntfFit)
-  for(const P of NTF.paths){if(P.turn)continue;const w=P.lanes>1?2:P.E.C===slip?0.35:P.E.jn.length?0.4:0.6;  // (an expressway busiest, a main road less, slip roads and the roads to them least)
+  for(const P of NTF.paths){if(P.turn)continue;const w=P.lanes>1?2:P.E.C===slip?0.35:P.E.C.pv?0.2:P.E.jn.length?0.4:0.6;  // (an expressway busiest, a main road less, slip roads and the roads to them least)
     for(let s=12;s<P.len-12;s+=25){const k=ntfIdx(P,s);NTF.spawn.push({P,s,x:P.x[k],z:P.z[k],w});}
     for(let k=0;k<P.n;k+=2){const key=Math.floor(P.x[k]/40)+','+Math.floor(P.z[k]/40);let L=NTF.grid.get(key);if(!L)NTF.grid.set(key,L=[]);L.push(P,k);}}
   NTF.ver=NRD.ms;NTF.ms=performance.now()-t0;}
@@ -166,11 +170,13 @@ function ntfTimes(c,N,v){const C=c.nwt,q=C.q,out=[];v=Math.max(v,3);
   if(!q[0].turn&&q[0].node===N&&q[1]&&q[1].turn){const rem=q[0].len-C.s,T=q[1];for(let i=0;i<T.n;i+=2)out.push(T.x[i],T.z[i],(rem+T.s[i])/v);}
   else if(q[0].turn&&q[0].node===N){const T=q[0];for(let i=0;i<T.n;i+=2)if(T.s[i]>=C.s-2)out.push(T.x[i],T.z[i],Math.max(0,T.s[i]-C.s)/v);}
   return out;}
+// is car o (in a junction) where it is now within reach of way A? (whenever we'd get there: it may be held up there)
+function ntfIn(A,o){const q=o.obj.position;for(let i=0;i<A.length;i+=3)if(Math.abs(A[i]-q.x)<4.2&&Math.abs(A[i+1]-q.z)<4.2)return true;return false;}
 function ntfClash(A,B){for(let i=0;i<A.length;i+=3)for(let j=0;j<B.length;j+=3)if(Math.abs(A[i+2]-B[j+2])<2.4&&Math.abs(A[i]-B[j])<3.4&&Math.abs(A[i+1]-B[j+1])<3.4)return true;return false;}
 // may car c go into the junction its way ends at?
 function ntfCanGo(c){const C=c.nwt,P=C.q[0],N=P.node,rem=P.len-C.s,mine=ntfTimes(c,N,Math.max(c.v,4)),eta=rem/Math.max(c.v,4);
   for(const o of NTF.cars){if(o===c||!o.nwt)continue;const O=o.nwt,Q=O.q[0];
-    if(Q.turn){if(Q.node===N&&ntfClash(mine,ntfTimes(o,N,o.v)))return false;continue;}
+    if(Q.turn){if(Q.node===N&&(ntfClash(mine,ntfTimes(o,N,o.v))||ntfIn(mine,o)))return false;continue;}
     if(Q.node!==N)continue;const orem=Q.len-O.s;if(orem>Math.max(45,o.v*7))continue;  // (a car coming fast counts from further off)
     const oeta=orem/Math.max(o.v,3),first=Q.pri>P.pri||Q.pri===P.pri&&(O.go||oeta<eta-0.3||Math.abs(oeta-eta)<=0.3&&O.id<C.id);
     if(first&&ntfClash(mine,ntfTimes(o,N,o.v)))return false;}
@@ -333,4 +339,4 @@ export {NTF_LW,NTF_OL,NTF_ML,NTF_V,NTF_LAT,NTF_ACC,NTF_BRK,NTF_PLAN,NTF_R0,NTF_R
   ntfPath,ntfWay,ntfXf,ntfXWay,ntfBlend,ntfSlipWay,ntfTurn,ntfRing,ntfSetup,ntfIdx,ntfAt,ntfAhead,ntfChoose,ntfPlan,
   ntfTimes,ntfClash,ntfCanGo,ntfNearBuild,ntfNear,ntfLaneClear,ntfMergeOk,ntfSeen,ntfSpawn,ntfDrop,ntfPose,
   updateNwTraffic,ntfPick,ntfFit,ntfRecover,ntfPlanBack,ntfCheck,_ntfnfFresh,_ntfnb,_ntflc,_ntfmg,_ntfpo,_ntfah,_ntfav,
-  _ntfcand,ntfBack,ntfFwd,_ntfnb2,_ntfmgl};
+  _ntfcand,ntfBack,ntfFwd,_ntfnb2,_ntfmgl,NTF_TOWN,ntfIn};

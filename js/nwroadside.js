@@ -7,7 +7,7 @@ import {oBoxMake} from './collision.js';
 import {AGLYPH} from './airport.js';
 import {seat} from './seats.js';
 import {nwH} from './nwland.js';
-import {NRD,NRD_CLS,NRD_LBW,nrdAt,nrdNearOther} from './nwroads.js';
+import {NRD,NRD_CLS,NRD_LBW,NRD_PVH,NRD_Y,nrdAt,nrdNearOther} from './nwroads.js';
 import {NXW_BLUE,NXW_RED,NXW_WHITE,nxwBoard,nxwQ,nxwSpec} from './nwxway.js';
 import {NTF,ntfIdx,ntfSetup} from './nwtraffic.js';
 import {SIGNS,THINGS,readSign} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -70,13 +70,14 @@ function nrsSetup(){if(NTF.ver!==NRD.ms)ntfSetup();NRS.items.clear();NRS.n={};NR
   for(const P of NTF.paths){if(P.turn)continue;const E=P.E,C=E.C;
     // after a junction, a road's start or an expressway's join: where the places ahead are, and the speed limit
     const between=P.lanes>1&&NTF.paths.some(Q=>Q.div&&Q.next.some(x=>x.P===P));  // (an expressway's stretch beside a slip road)
-    if(P.len>=300&&C!==NRD_CLS.slip&&!between){const o=spot(P,P.lanes>1?320:150);if(o){const R=nrsRoute(P,o.s),[tx,tz]=tan(P,o.s),px=P.x[ntfIdx(P,o.s)],pz=P.z[ntfIdx(P,o.s)];
+    if(P.len>=300&&C!==NRD_CLS.slip&&!C.pv&&!between){const o=spot(P,P.lanes>1?320:150);if(o){const R=nrsRoute(P,o.s),[tx,tz]=tan(P,o.s),px=P.x[ntfIdx(P,o.s)],pz=P.z[ntfIdx(P,o.s)];
       const L=[...R].filter(([pl,r])=>r.d>150&&nrsAhead(pl,r,px,pz,tx,tz)).sort((a,b)=>a[1].d-b[1].d).slice(0,3).map(([pl,r])=>pl.name+nrsKm(r.d));
       if(L.length)board(P,o,L,P.lanes>1?NXW_BLUE:NRS_GREEN);
       const q=spot(P,o.s-35,true);if(q)nrsLimit(E,q,NRS_LIMIT[C.dual?'mway':'main']);}}
     if(P.exit){const o=spot(P,170);if(o)nrsLimit(E,o,NRS_LIMIT.slip);}
     // before a junction: each way out and where it goes
-    if(P.node){const o=spot(P,P.len-clamp(P.len*0.5,70,200),true);if(!o)continue;const R=nrsRoute(P,o.s),[tx,tz]=tan(P,P.len-1),k0=ntfIdx(P,o.s),px=P.x[k0],pz=P.z[k0],rows=[];
+    // (not on a town's streets, nor before a junction with only a town's streets off it: js/nwtown.js)
+    if(P.node&&!C.pv&&P.next.some(x=>!(x.T&&x.T.uturn)&&x.P.E!==P.E&&!x.P.E.C.pv)){const o=spot(P,P.len-clamp(P.len*0.5,70,200),true);if(!o)continue;const R=nrsRoute(P,o.s),[tx,tz]=tan(P,P.len-1),k0=ntfIdx(P,o.s),px=P.x[k0],pz=P.z[k0],rows=[];
       P.next.forEach((x,j)=>{if(x.T&&x.T.uturn)return;const Q=x.P,[ux,uz]=tan(Q,1),l=ux*tz-uz*tx,arrow=l>0.4?'<':l<-0.4?'>':'^';  // (left of the way it goes: (tz, -tx))
         const to=[...R].filter(([pl,r])=>r.via===j&&nrsAhead(pl,r,px,pz,tx,tz)).sort((a,b)=>a[1].d-b[1].d).slice(0,2).map(([pl,r])=>pl.name+nrsKm(r.d));
         const xw=Q.nob&&P.E.C!==NRD_CLS.slip&&!P.nob;if(xw)to.unshift('EXPRESSWAY');
@@ -88,7 +89,7 @@ function nrsSetup(){if(NTF.ver!==NRD.ms)ntfSetup();NRS.items.clear();NRS.n={};NR
     for(const si of [0,1]){const sg=si?1:-1,ob=C.hw+C.sh+0.45,fe=C.hw+C.sh+C.fl;
       // barriers: where the bank falls away, and on to each bridge
       const need=new Uint8Array(n),busy=new Uint8Array(n);
-      for(let i=0;i<n;i++){busy[i]=nrsBusy(E,i,si,25)?1:0;if(busy[i])continue;const [x,z]=E.pts[i],[nx,nz]=E.nrm[i];
+      for(let i=0;i<n;i++){busy[i]=nrsBusy(E,i,si,25)||E.pv[si][i]>0?1:0;if(busy[i])continue;const [x,z]=E.pts[i],[nx,nz]=E.nrm[i];
         if(E.y[i]-nwH(x+nx*sg*(fe+4),z+nz*sg*(fe+4))>NRS_DROP)need[i]=1;
         for(let k=Math.max(0,i-20);k<=Math.min(n-1,i+20);k++)if(E.bk[k]){need[i]=1;break;}}
       for(let i=1;i<n;){if(need[i]||!need[i-1]){i++;continue;}let j=i;while(j<n&&!need[j]&&!busy[j])j++;if(j<n&&need[j]&&j-i<8)need.fill(1,i,j);i=j+1;}  // (short gaps closed)
@@ -97,10 +98,11 @@ function nrsSetup(){if(NTF.ver!==NRD.ms)ntfSetup();NRS.items.clear();NRS.n={};NR
       for(let i=1;i<n;i++)if(Math.floor(E.s[i]/NRS_POST)!==Math.floor(E.s[i-1]/NRS_POST)&&!need[i]&&!busy[i]&&C!==NRD_CLS.slip){const [x,z]=E.pts[i],[nx,nz]=E.nrm[i],o=C.hw+C.sh+0.9;nrsAdd(x+nx*sg*o,z+nz*sg*o,{k:'post',E,i,sg,o});}
       // lamps (one side): all along slip roads and the roads between junctions, round junctions, through settlements
       if(sg===(E.att?slipSide:-1)&&!C.dual)for(let i=0;i<n;i+=Math.round(NRS_LAMP/2)){if(E.bk[i]||E.tn[i]||E.mouth[si][i]||E.lay&&E.lay[si][i]>0||E.s[i]<E.t0+4||E.s[i]>E.t1-4)continue;
-        const [x,z]=E.pts[i],jun=E.att||E.jn.length||NRD.juncs.some(J=>J.M===E&&Math.hypot(J.x-x,J.z-z)<90);let town=false;
-        if(!jun){const pl=nwPlace(x,z);town=!!(pl&&pl.settlement&&pl.settlement.inside);if(!town)continue;}
+        const [x,z]=E.pts[i],jun=E.att||E.jn.length||NRD.juncs.some(J=>J.M===E&&Math.hypot(J.x-x,J.z-z)<90),pv=E.pv[si][i]>0;let town=pv;
+        if(pv&&nrsBusy(E,i,si,14))continue;  // (in a town: not in a junction's mouth or corners)
+        if(!town){const pl=nwPlace(x,z);town=!!(pl&&pl.settlement&&pl.settlement.inside);if(!town&&!jun)continue;}
         if(E.att&&!isNaN(E.att.o[i])&&Math.abs(E.att.o[i])-C.hw-E.att.X.C.hw<3)continue;  // (not in the gore beside the expressway)
-        const o=C.hw+C.sh+0.7;nrsAdd(x+nrsNx(E,i)*sg*o,z+nrsNz(E,i)*sg*o,{k:'lamp',E,i,sg,o,town});}
+        const o=pv?C.hw+0.45:C.hw+C.sh+0.7;nrsAdd(x+nrsNx(E,i)*sg*o,z+nrsNz(E,i)*sg*o,{k:'lamp',E,i,sg,o,town,pv});}
       // power lines: poles on the left (of the road's way) of main roads in the country
       if(sg<0&&C===NRD_CLS.main&&!E.jn.length){const o=fe-0.9,ok=i=>{if(i<4||i>n-5)return false;for(let k=Math.max(0,i-8);k<=Math.min(n-1,i+8);k++)if(E.bk[k]||E.tn[k]||E.lay&&(E.lay[0][k]>0||E.lay[1][k]>0))return false;
           const [x,z]=E.pts[i];if(E.s[i]<E.t0+30||E.s[i]>E.t1-30||NRD.juncs.some(J=>Math.hypot(J.x-x,J.z-z)<130))return false;const px=x-E.nrm[i][0]*o,pz=z-E.nrm[i][1]*o,r=nrdNearOther(px,pz,E);if(r&&r.d<r.C.hw+r.C.sh+3)return false;
@@ -128,7 +130,7 @@ const NRS_ABOUT={'Strait View':'<h3>Strait View</h3><p>Below you is the Great St
 function nrsDraw(key,P,G,boxes,hl,gl,seats,v,wq){if(!NRD.ready)return;if(NRS.ver!==NRD.ms)nrsSetup();
   for(const it of NRS.items.get(key)||[]){
     if(it.k==='board'){nxwBoard(it.S,P,G,boxes,v,wq);continue;}
-    const E=it.E,i=it.i,[px,pz]=E.pts[i],[ex,ez]=E.nrm[i],y=E.y[i]-0.03;
+    const E=it.E,i=it.i,[px,pz]=E.pts[i],[ex,ez]=E.nrm[i];let y=E.y[i]-0.03;
     if(it.k==='bar'){const j=i+1,o=it.o,sg=it.sg,n=[-E.nrm[i][0]*sg,0,-E.nrm[i][1]*sg],p=(k,h)=>v(E.pts[k][0]+E.nrm[k][0]*sg*o,E.y[k]+h,E.pts[k][1]+E.nrm[k][1]*sg*o);
       const lo0=it.e0?0.05:0.48,hi0=it.e0?0.2:0.8,lo1=it.e1?0.05:0.48,hi1=it.e1?0.2:0.8;  // (each end sloping down into the ground)
       wq([p(i,lo0),p(j,lo1),p(j,hi1),p(i,hi0)],n,0xaeb4ba);wq([p(i,lo0),p(j,lo1),p(j,hi1),p(i,hi0)],[-n[0],0,-n[2]],0x8d939a);
@@ -136,6 +138,7 @@ function nrsDraw(key,P,G,boxes,hl,gl,seats,v,wq){if(!NRD.ready)return;if(NRS.ver
       if(i%2===0){const k=Math.min(i+2,E.n-1),[ax,az]=E.pts[i],[bx,bz]=E.pts[k];boxes.push(oBoxMake((ax+bx)/2+E.nrm[i][0]*sg*o,(az+bz)/2+E.nrm[i][1]*sg*o,Math.atan2(-(bz-az),bx-ax),Math.hypot(bx-ax,bz-az)/2+0.05,0.15,Math.max(E.y[i],E.y[k])+0.8,Math.min(E.y[i],E.y[k])-1));}
       continue;}
     const sg=it.sg,x=px+ex*sg*it.o,z=pz+ez*sg*it.o,[lx,,lz]=v(x,0,z);
+    if(it.pv)y+=0.03+NRD_Y+NRD_PVH;  // (on a pavement)
     if(it.k==='post'){P.box(lx,y,lz,0.12,0.9,0.12,0xf2f0ea);P.box(lx,y+0.75,lz,0.125,0.12,0.125,0x222222);
       const ux=ez,uz=-ex;for(const d of [1,-1]){const [gx,,gz]=v(x+ux*d*0.065,0,z+uz*d*0.065);G.box(gx,y+0.62,gz,0.06,0.09,0.06,d*sg>0?0xffffff:0xff3020);}  // (a reflector facing each way: white for traffic on this side, red for the other)
       continue;}

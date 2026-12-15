@@ -19,7 +19,7 @@ import {fmEdgeKind,fmPieces,nwField} from './nwfarm.js';
 import {nwWaterAt} from './nwwater.js';
 import {nwFlagW,nwH,nwSunset,nwTreeDens} from './nwland.js';
 import {FO,foA,foB,foBush,foFern,foFernlet,foLeafy,foMid,foPalm,forestSound} from './v2forest.js';
-import {nrdClear} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {nrdClear,ntwIn} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step L4 of docs/new-world-build.md (2026-12-14), first part: trees and undergrowth on the new islands, by landscape.
    What grows where comes from the plan: each landscape (NW.BIOMES: woodland, pine forest, moorland, desert, cloud
    forest...) says how thickly trees grow and which kinds ('island': the island's own, NW.LOOKS[island].trees); NWP_NAMES
@@ -182,7 +182,7 @@ function* nwpCellGen(C){const {i,j,x0,z0}=C;
   for(let b=0;b<n;b++){if(b&&performance.now()>NWP.until)yield;for(let a=0;a<n;a++){const x=x0+(a+r())*NWP_TC,z=z0+(b+r())*NWP_TC,u=r(),q=r(),s=r(),an=r(),rk=r();
     const bm=biomeAt(x,z),B=NW.BIOMES[bm];if(!B||!B.dense)continue;
     // (glades in thick forest, clumps where it's thin)
-    if(bm==='farmland'){if(nwField(x,z).edge>2.2||u>nwTreeDens(x,z,bm)*5)continue;}  // (farmland's trees stand in its hedgerows)
+    if(bm==='farmland'&&ntwIn(x,z)<0.4){if(nwField(x,z).edge>2.2||u>nwTreeDens(x,z,bm)*5)continue;}  // (farmland's trees stand in its hedgerows)
     else if(u>nwTreeDens(x,z,bm))continue;
     const d=nwDist(x,z),M=nwpMix(bm,isle);if(!M.length)continue;let k=nwpPick(M,q);
     if(d<30&&NWP_KEYS[k]!=='palm')continue;
@@ -192,6 +192,7 @@ function* nwpCellGen(C){const {i,j,x0,z0}=C;
     if(nwWaterAt(x,z)!==null||!nrdClear(x,z,7))continue;  // (not on a road or its verge: js/nwroads.js)
     const e=2,gx=(nwH(x+e,z)-y)/e,gz=(nwH(x,z+e)-y)/e;if(gx*gx+gz*gz>1.1)continue;  // (no trees over ~46 degrees)
     if(nwBuilt(x,z).urban>0.35&&rk>0.3)continue;  // (towns aren't built yet: a few trees only)
+    if(rk>0.12&&ntwIn(x,z)>0.4)continue;  // (in a town that is laid out (js/nwtown.js): hardly any wild trees)
     const K=NWP_KINDS[NWP_KEYS[k]],sz=K.size[0]+(K.size[1]-K.size[0])*s;T.push(x,y-0.25,z,sz,an*6.2832,k,rk,0.85+0.3*nwpHash(x,z),0.88+0.24*nwpHash(z,x));}}
   const n9=T.length/9,ord=new Uint32Array(n9).map((_,q)=>q).sort((a,b)=>T[a*9+6]-T[b*9+6]);C.T=new Float32Array(T.length);ord.forEach((o,q)=>{for(let e=0;e<9;e++)C.T[q*9+e]=T[o*9+e];});
   C.isle=isle;}
@@ -201,7 +202,7 @@ function* nwpUnderGen(C){if(nwSunset(C.i,C.j)){C.U=new Float32Array(0);return;} 
   for(let b=0;b<n;b++){if(b&&performance.now()>NWP.until)yield;for(let a=0;a<n;a++){const x=C.x0+(a+r())*NWP_UC,z=C.z0+(b+r())*NWP_UC,u=r(),q=r(),s=r(),an=r(),rk=r();
     const bm=biomeAt(x,z),[M,den]=nwpUnder(bm);if(!den)continue;
     if(u>den*clamp(0.25+1.2*terVN(x/60+1.7,z/60+9.3),0,1.2))continue;
-    const d=nwDist(x,z);if(d<20)continue;if(nwFlags(x,z)&(F.rock|F.snow|F.lake)||!nrdClear(x,z,1.5))continue;
+    const d=nwDist(x,z);if(d<20||ntwIn(x,z)>0.3)continue;if(nwFlags(x,z)&(F.rock|F.snow|F.lake)||!nrdClear(x,z,1.5))continue;
     const k=nwpPick(M,q),reed=NWP_KEYS[k]==='reeds',wl=nwWaterAt(x,z),y=nwH(x,z,d);if(wl!==null&&!(reed&&y>wl-0.6))continue;
     U.push(x,Math.max(y,wl??-1e9)-0.05,z,0.7+0.6*s,an*6.2832,k,rk);}}
   C.U=new Float32Array(U);}
@@ -211,7 +212,7 @@ const NWP_HS=7,_fp=[];
 function* nwpHedgeGen(C){if(nwSunset(C.i,C.j)){C.H=new Float32Array(0);return;}
   const P=fmPieces(C.x0,C.z0,C.x0+CH,C.z0+CH,_fp).slice(),H=[],F=NW.FLAG;
   for(let q=0;q<P.length;q+=6){if(q&&(q%120===0)&&performance.now()>NWP.until)yield;const x=P[q],z=P[q+1],ux=P[q+2],uz=P[q+3],len=P[q+4],vine=P[q+5];
-    if(nwFlagW(x,z,F.farm)<0.5||nwDist(x,z)<30||nwFlags(x,z)&(F.rock|F.snow|F.lake)||nwWaterAt(x,z)!==null)continue;
+    if(nwFlagW(x,z,F.farm)<0.5||ntwIn(x,z)>0.2||nwDist(x,z)<30||nwFlags(x,z)&(F.rock|F.snow|F.lake)||nwWaterAt(x,z)!==null)continue;
     if(!nrdClear(x,z,len/2+3)||!nrdClear(x-ux*len/2,z-uz*len/2,3)||!nrdClear(x+ux*len/2,z+uz*len/2,3))continue;  // (field boundaries stop short of a road: js/nwroads.js)
     const h0=nwH(x-ux*len/2,z-uz*len/2),h1=nwH(x+ux*len/2,z+uz*len/2),rise=(h1-h0)/len;if(Math.abs(rise)>0.7)continue;
     const Fd=nwField(x,z),kind=vine?'vine':fmEdgeKind(Fd.E,(h0+h1)/2,Fd.crop==='vines');

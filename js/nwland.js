@@ -15,7 +15,7 @@ import {AO} from './contact.js';
 import {V2_CLUSTER,V2_N,v2Grid} from './v2.js';
 import {FM_COL,nwField} from './nwfarm.js';
 import {nwCarve,nwWaterAt} from './nwwater.js';
-import {nrdDraw,nrdHole,nrdHoleAt,nrdLevel,nrdSurf,nrdTileHas,nrdTunFloor,nrdWallTop,tunMat} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {nrdDraw,nrdHole,nrdHoleAt,nrdLevel,nrdSurf,nrdTileHas,nrdTunFloor,nrdWallTop,ntwIn,tunMat} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The new world's islands as ground you can walk on (docs/new-world-build.md, step L1). Every 80 m tile near one of
 // the new islands (nwTile: its middle within NWL_SHELF m of their coast, not the Sunset Islands' own tiles) is built
 // here instead of as an empty sea block: makeChunk -> nwChunk, groundY -> nwGround, slopeY -> nwSlope, camFloor ->
@@ -81,7 +81,7 @@ function nwGroundCol(x,z,h,d,ny){const f=nwFlags(x,z),F=NW.FLAG,beach=!!(f&F.bea
   {const cv=nwCover(x,z);if(cv==='moor'||cv==='heath'){const k=0.6*smooth(20,60,d);c=c.map((v,i)=>v+(NWL_MOOR[i]-v)*k);}}
   // farmland as fields (js/nwfarm.js): each field its crop's colour, a touch lighter or darker, a grass margin round it and
   // a dark line where its hedge or wall stands (so fields read as a patchwork from afar, where the boundaries aren't drawn)
-  {const fw=nwFlagW(x,z,F.farm);if(fw>0.02&&d>25){const Fd=nwField(x,z),cc=FM_COL[Fd.crop],t=0.9+0.2*Fd.tone,k=0.85*fw*smooth(25,60,d)*smooth(1.5,6,Fd.edge);
+  {const fw=nwFlagW(x,z,F.farm)*(1-ntwIn(x,z));if(fw>0.02&&d>25){const Fd=nwField(x,z),cc=FM_COL[Fd.crop],t=0.9+0.2*Fd.tone,k=0.85*fw*smooth(25,60,d)*smooth(1.5,6,Fd.edge);
     if(k>0)c=c.map((v,i)=>v+(cc[i]*t-v)*k);const hk=0.5*fw*(1-smooth(1,4.5,Fd.edge));if(hk>0)c=c.map((v,i)=>v+(NWL_HEDGE[i]-v)*hk);}}
   // the forest floor: darker and browner under thick trees
   {const td=nwTreeDens(x,z);if(td>0.25){const k=0.55*smooth(0.25,0.8,td);c=c.map((v,i)=>v+(NWL_FLOOR[i]-v)*k);}}

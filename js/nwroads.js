@@ -10,13 +10,13 @@ import {SEA_Y} from './coast.js';
 import {oBoxMake} from './collision.js';
 import {terFar,terFarMat} from './terrain.js';
 import {BM,bmX,bmZ} from './worldmap.js';
-import {SD_PAINT,SD_ROAD} from './surface.js';
+import {SD_PAINT,SD_ROAD,sdPave} from './surface.js';
 import {MINI_R} from './v2.js';
 import {nwWaterAt} from './nwwater.js';
 import {_nwT,nwGroundCol,nwH} from './nwland.js';
 import {addSpace} from './v2space.js';
 import {rdSpline} from './v2roads.js';
-import {nrsDraw,nxwDecks,nxwDraw,nxwLayout} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {nrsDraw,ntwLayout,nxwDecks,nxwDraw,nxwLayout} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step R1 of docs/new-world-build.md (2026-12-14): trunk roads at scale. The plan's main roads (NW.MAIN) inside the
    area being built (NRD_AREAS, map km: for now the pilot, Greenholm's south from the Great Strait Bridge's landing
    through Ashby to Kingsford's edge) are laid on the new islands' ground at boot (nrdSetup, about 0.1 s for 5 km):
@@ -45,7 +45,12 @@ const NRD_AREAS=[[45.0,14.0,47.2,25.0],[10.5,9.5,13.2,11.0],[45.6,13.62,46.3,14.
 // `slip` a slip road, one lane; `rt`: a dead end's turning circle's radius)
 const NRD_CLS={main:{name:'main road',hw:3.6,sh:1.0,fl:5,grade:0.08,rmin:150,rt:11},
   mway:{name:'expressway',dual:true,lanes:2,lw:3.65,med:1.35,hs:3.0,hw:11.65,sh:1.2,fl:6,grade:0.05,rmin:600,rt:12.8},
-  slip:{name:'slip road',hw:3.0,sh:1.0,fl:3,grade:0.07,rmin:45,rt:11}};
+  slip:{name:'slip road',hw:3.0,sh:1.0,fl:3,grade:0.07,rmin:45,rt:11},
+  street:{name:'street',hw:3.0,sh:2.4,fl:5,grade:0.1,rmin:25,rt:9,pv:true,v:30/3.6,lane:1.5}};
+// (step P1: `street` a town's street (js/nwtown.js): `pv`, a raised pavement NRD_PVH high on its whole shoulder; `v` its
+// traffic's speed, `lane` its lanes' middles from its own. Any road can have pavements in stretches: E.pv[side][i] their
+// width (0: none), E.pcut[side] the stretches [s0, s1] left out at junctions, where a corner piece (J.cn) takes over)
+const NRD_PVH=0.15,NRD_PVW=3.0,NRD_PVC=0xbdb8ad,NRD_KERB=0xd3cfc5;  // (NRD_PVW: the widest pavement)
 // the expressways built so far (step R3): the plan's MWAY line `line`, from its point nearest `from` to its point nearest
 // `to` (map km; null: its end), and only inside NRD_AREAS
 const NRD_XWAYS=[{line:1,from:[46.11,25.15],to:[45.85,13.97],share:6,shareTo:[46.29,19.4]}];  // (share: across the strait it takes the very points of the road built from MAIN[6], the free lower deck's line, from its start to the point nearest shareTo, so it lies over it)
@@ -102,6 +107,8 @@ function nrdSetup(){if(!NEW_WORLD||!NWW.ready)return;const t0=performance.now();
     const E=nrdRoad(P.slice(a,e+1),NRD_CLS.mway,{keep:true});if(E)NRD.roads.push(E);}
   for(const E of NRD.roads)nrdProfile(E);
   nxwLayout();  // (the expressways' junctions: their slip roads and link roads, js/nwxway.js)
+  ntwLayout();  // (the towns' streets: js/nwtown.js)
+  for(const J of NRD.juncs)nrdCorners(J);  // (each junction's corners, and where pavements stop for them)
   for(const E of NRD.roads)nrdFinish(E);
   nxwDecks();  // (which points of a lower deck an upper one covers: js/nwxway.js)
   nrdLaybys();  // (lay-bys at the plan's viewpoints)
@@ -129,7 +136,7 @@ function nrdRoad(P,C,o={}){
   const E={C,pts:P,n,name:o.name||(o.tun?'tunnel road':C.name),tun:!!o.tun,ty:o.ty||null,pins:[],live:new Set(),jn:[],att:null,fb:null,nb:null},s=new Float64Array(n);for(let i=1;i<n;i++)s[i]=s[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);E.s=s;E.len=s[n-1];
   E.nrm=P.map((p,i)=>{const q=P[Math.max(0,i-1)],r=P[Math.min(n-1,i+1)],dx=r[0]-q[0],dz=r[1]-q[1],l=Math.hypot(dx,dz)||1;return [-dz/l,dx/l];});  // (the right of the way it runs)
   E.g0=P.map(([x,z])=>nwH(x,z));E.g=E.g0.map(v=>Math.max(NRD_MINY,v));
-  E.mouth=[new Uint8Array(n),new Uint8Array(n)];E.noSh=[new Uint8Array(n),new Uint8Array(n)];E.attL=[new Uint8Array(n),new Uint8Array(n)];  // (by side, 0 left 1 right: a side road's mouth; no shoulder (a slip road beside it); the edge line broken)
+  E.mouth=[new Uint8Array(n),new Uint8Array(n)];E.pv=[new Float32Array(n).fill(C.pv?C.sh:0),new Float32Array(n).fill(C.pv?C.sh:0)];E.pcut=[[],[]];E.noSh=[new Uint8Array(n),new Uint8Array(n)];E.attL=[new Uint8Array(n),new Uint8Array(n)];  // (by side, 0 left 1 right: a side road's mouth; no shoulder (a slip road beside it); the edge line broken)
   return E;}
 // a road's height (E.y): the natural ground along it, smoothed over about 200 m, held to its class's grade, smoothed again
 // over 40 m; over water raised to clear it (and a great span's ships), eased back at NRD_BG; then the pins (E.pins: {i0,
@@ -364,17 +371,54 @@ function nrdSurf(x,z,y){if(!NRD.ready)return null;const L=NRD.grid.get(nrdKey(Ma
   let best=null,me=1e9;
   for(let j=0;j<m;j++){const N=V.N[j],E=N?N.E:V.k[j],C=E.C,d=V.d[j],ry=V.y[j],k=N?N.k:V.i[j]+(V.t[j]>0.5?1:0);let sf=null;me=Math.min(me,d-C.hw-C.sh);
     if(!N&&E.bk[k]){if(d<C.hw+NRD_WW-0.25&&(y===undefined||ry+NRD_Y<=y+1.2))sf=ry+NRD_Y+(d>C.hw?0.15:0);}  // (a bridge's deck: the walkways a kerb up; not for someone under it)
+    else if(N?C.pv:E.pv[V.sg[j]>0?1:0][k]>0){  // (a pavement: the asphalt, then the pavement a kerb up, but not where it stops for a junction or round a turning circle)
+      if(N){const r=Math.hypot(x-N.x,z-N.z);if(r<C.rt)sf=ry+NRD_Y;else if(r<C.rt+C.sh&&nrdRingOut(N,x,z))sf=ry+NRD_Y+NRD_PVH;}
+      else if(d<C.hw)sf=ry+NRD_Y;else{const si=V.sg[j]>0?1:0,ss=E.s[V.i[j]]+(E.s[V.i[j]+1]-E.s[V.i[j]])*V.t[j];if(d<C.hw+E.pv[si][k]&&ss>E.t0&&ss<E.t1&&!nrdCut(E,si,ss))sf=ry+NRD_Y+NRD_PVH;}}
     else if(d<C.hw+C.sh+(!N&&E.lay?E.lay[V.sg[j]>0?1:0][k]:0))sf=ry+NRD_Y;  // (a lay-by's asphalt too)
     if(sf!==null&&(best===null||sf>best))best=sf;}
   if(best!==null)return best;
-  for(const J of NRD.juncs)if(Math.abs(x-J.x)<J.R&&Math.abs(z-J.z)<J.R&&Math.hypot(x-J.x,z-J.z)<J.R&&me<NRD_RF*0.45)return J.y+NRD_Y;  // (a junction's corners)
+  for(const J of NRD.juncs)if(Math.abs(x-J.x)<J.R&&Math.abs(z-J.z)<J.R&&Math.hypot(x-J.x,z-J.z)<J.R){  // (a junction's corners)
+    if(J.pave){const c=nrdCornerAt(J,x,z);if(c!==null)return c;}else if(me<(J.rf||NRD_RF)*0.45)return J.y+NRD_Y;}
   return null;}
+// is s along road E's side si in a stretch where its pavement stops for a junction?
+const nrdCut=(E,si,s)=>{for(const c of E.pcut[si])if(s>c[0]&&s<c[1])return true;return false;};
+// is (x, z) outside the way into dead end N's turning circle (where the road's own pavement is)?
+function nrdRingOut(N,x,z){const E=N.E,q=E.pts[clamp(N.k+N.dir*3,0,E.n-1)],ux=q[0]-N.x,uz=q[1]-N.z,dx=x-N.x,dz=z-N.z;
+  return (ux*dx+uz*dz)/((Math.hypot(ux,uz)*Math.hypot(dx,dz))||1)<Math.cos(Math.asin(clamp(N.C.hw/N.C.rt,0,1)));}
+// the surface at (x, z) in junction J's corners (a junction with pavements): the asphalt between the corner's point Q and its
+// kerb's curve, the pavement beyond the curve (its width at that point); null elsewhere
+function nrdCornerAt(J,x,z){for(const K of J.cn){const C=K.C;let bd=1e9,bi=0;
+    for(let e=0;e+1<C.length;e++){const ax=C[e][0],az=C[e][1],dx=C[e+1][0]-ax,dz=C[e+1][1]-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1),d=Math.hypot(ax+dx*t-x,az+dz*t-z);if(d<bd){bd=d;bi=e;}}
+    const N=K.N[bi],sd=(x-C[bi][0])*N[0]+(z-C[bi][1])*N[1],qa=(x-K.Q[0])*K.a[0]+(z-K.Q[1])*K.a[1],qb=(x-K.Q[0])*K.b[0]+(z-K.Q[1])*K.b[1];
+    if(qa<-0.05||qb<-0.05||qa>K.R+NRD_PVW+0.5||qb>K.R+NRD_PVW+0.5)continue;
+    if(sd<0)return nrdJy(J,x,z)+NRD_Y;if(K.w>0&&sd<K.w&&qa<K.R+0.05&&qb<K.R+0.05)return nrdJy(J,x,z)+NRD_Y+NRD_PVH;}
+  return null;}
+// a junction's height at (x, z): level, or on the grade of the road it's on (J.gs, J.dm: its way there; a town's: js/nwtown.js)
+const nrdJy=(J,x,z)=>J.y+(J.gs?J.gs*((x-J.x)*J.dm[0]+(z-J.z)*J.dm[1]):0);
+// a junction's corners (nrdSetup, once every road is joined): J.cn, one each side of the side road, where its edge meets the road
+// it joins (Q), a along that road away from the side road, b along the side road away from it, the kerb's curve from R along a
+// to R along b bowed toward Q (C, its points; N, each one's normal away from Q: into the land), its pavement's width w; the
+// pavements of both roads stop where the curve takes over (E.pcut)
+function nrdCorners(J){const S=J.S,M=J.M,k=J.k,dir=k===0?1:-1,q=S.pts[clamp(k+dir*6,0,S.n-1)],jx=J.x,jz=J.z,R=J.rf||NRD_RF;
+  let bx=q[0]-jx,bz=q[1]-jz;{const l=Math.hypot(bx,bz)||1;bx/=l;bz/=l;}
+  const [nx,nz]=M.nrm[J.im],side=bx*nx+bz*nz>0?1:-1,tx=-nz,tz=nx,hm=M.C.hw,hs=S.C.hw,px=-bz,pz=bx,msi=side>0?1:0,sm=M.s[J.im];  // (t: back along M (its way is -t); p across the side road)
+  J.cn=[];J.dm=[-tx,-tz];let ma=1e9,mb=-1e9;
+  for(const sd of [-1,1]){const rx=px*sd*hs-nx*side*hm,rz=pz*sd*hs-nz*side*hm,det=tx*(-bz)-(-bx)*tz;if(Math.abs(det)<0.2)continue;
+    const l=(rx*(-bz)-(-bx)*rz)/det,cx=jx+nx*side*hm+tx*l,cz=jz+nz*side*hm+tz*l,sa=Math.sign((px*tx+pz*tz)*sd)||1,ax=tx*sa,az=tz*sa;
+    const p1=[cx+ax*R,cz+az*R],p2=[cx+bx*R,cz+bz*R],m=(cx-jx)*bx+(cz-jz)*bz,ssi=(k===0)===(sd>0)?1:0,wM=M.pv[msi][J.im],wS=S.pv[ssi][k],C=[],Nn=[];
+    for(let e=0;e<=8;e++){const t=e/8,u=1-t;C.push([u*u*p1[0]+2*u*t*cx+t*t*p2[0],u*u*p1[1]+2*u*t*cz+t*t*p2[1]]);
+      let gx=2*u*(cx-p1[0])+2*t*(p2[0]-cx),gz=2*u*(cz-p1[1])+2*t*(p2[1]-cz),g=Math.hypot(gx,gz)||1;let ox=-gz/g,oz=gx/g;if(ox*(ax+bx)+oz*(az+bz)<0){ox=-ox;oz=-oz;}Nn.push([ox,oz]);}
+    const K={sd,Q:[cx,cz],a:[ax,az],b:[bx,bz],R,C,N:Nn,w:Math.max(wM,wS),wM,wS,ssi};J.cn.push(K);
+    const s1=sm-((p1[0]-jx)*tx+(p1[1]-jz)*tz);ma=Math.min(ma,s1);mb=Math.max(mb,s1);
+    if(wS>0){const L=m+R;S.pcut[ssi].push(k===0?[-1,L]:[S.len-L,S.len+1]);}}
+  if(mb>ma)M.pcut[msi].push([ma,mb]);
+  J.pave=J.cn.some(K=>K.w>0);}
 // the top of a retaining wall at (x, z) (you can stand on it, coming from the hill behind), or null
 function nrdWallTop(x,z){if(!NRD.ready)return null;const r=nrdNear(x,z);if(!r||r.N)return null;const C=r.C,f=C.hw+C.sh+C.fl,si=r.sg>0?1:0;
   if(r.d<=f||r.d>f+NRD_WT+NRD_SK||!r.E.wl[si][r.i]||!r.E.wl[si][r.i+1])return null;const t=r.E.wt[si][r.i]+(r.E.wt[si][r.i+1]-r.E.wt[si][r.i])*r.t-0.06;
   return r.d<=f+NRD_WT?t:t-0.24*(r.d-f-NRD_WT)/NRD_SK;}  // (on the grassed slope behind it too)
 // is (x, z) m metres or more beyond a road's shoulder? (trees, plants, grass, hedges)
-function nrdClear(x,z,m){if(!NRD.ready)return true;const r=nrdNear(x,z);return !r||r.d>r.C.hw+r.C.sh+m+(!r.N&&r.E.lay?r.E.lay[r.sg>0?1:0][r.i]+1.5:0)||!r.N&&r.E.tn[r.i]&&r.E.tn[r.i+1];}  // (over a tunnel: the hill's own)
+function nrdClear(x,z,m){if(!NRD.ready)return true;for(const J of NRD.juncs)if(J.pave&&Math.abs(x-J.x)<J.R+m&&Math.abs(z-J.z)<J.R+m&&Math.hypot(x-J.x,z-J.z)<J.R+m)return false;const r=nrdNear(x,z);return !r||r.d>r.C.hw+Math.max(r.C.sh,r.N?0:r.E.pv[r.sg>0?1:0][r.i])+m+(!r.N&&r.E.lay?r.E.lay[r.sg>0?1:0][r.i]+1.5:0)||!r.N&&r.E.tn[r.i]&&r.E.tn[r.i+1];}  // (over a tunnel: the hill's own)
 // the far view's ground colour c ([r, g, b] 0..1) tinted by a road through it, softly (its cells are 20 m and more)
 function nrdTint(x,z,c){if(!NRD.ready)return c;const r=nrdNear(x,z);if(!r||!r.N&&(r.E.bk[r.i]||r.E.tn[r.i]))return c;const k=0.8*(1-smooth(r.C.hw,r.C.hw+12,r.d));if(k<=0)return c;
   const a=[0.31,0.32,0.34];return c.map((v,i)=>v+(a[i]-v)*k);}
@@ -385,6 +429,8 @@ function nrdDraw(P,G,U,boxes,hl,gl,cx,cz,seats=[]){if(!NRD.ready)return;const ke
   // (a face up, its corners turned anticlockwise seen from above; m: each corner's mark across the road for the surface detail)
   const fq=(q,col,m)=>{let a=0;for(let i=0;i<4;i++){const p=q[i],n=q[(i+1)%4];a+=p[0]*n[2]-n[0]*p[2];}if(col===NRD_LINE)P.uvy=SD_PAINT;P.quad(a>0?q.reverse():q,[0,1,0],col);P.uvy=undefined;
     if(m){const u=P.uv,n=u.length;if(a>0)m.reverse();for(let i=0;i<4;i++)u[n-7+i*2]=m[i];}};
+  // (a pavement's face up, its corners' marks [along, in from the kerb] for the slabs: js/surface.js)
+  const pq=(q,mk,col=NRD_PVC)=>{let a=0;for(let i=0;i<4;i++){const p=q[i],n=q[(i+1)%4];a+=p[0]*n[2]-n[0]*p[2];}if(a>0){q=q.slice().reverse();mk=mk.slice().reverse();}P.quad(q,[0,1,0],col);sdPave(P,mk);};
   // (a face wound to face n)
   const wq=(q,n,col)=>{const e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
     if((e1[1]*e2[2]-e1[2]*e2[1])*n[0]+(e1[2]*e2[0]-e1[0]*e2[2])*n[1]+(e1[0]*e2[1]-e1[1]*e2[0])*n[2]<0)q=[q[0],q[3],q[2],q[1]];P.quad(q,n,col);};
@@ -395,6 +441,17 @@ function nrdDraw(P,G,U,boxes,hl,gl,cx,cz,seats=[]){if(!NRD.ready)return;const ke
     const atT=(i,t,o,dy)=>{const j=i+1,l=(a,b)=>a+(b-a)*t,nx=l(E.nrm[i][0],E.nrm[j][0]),nz=l(E.nrm[i][1],E.nrm[j][1]);return v(l(E.pts[i][0],E.pts[j][0])+nx*o,l(E.y[i],E.y[j])+dy,l(E.pts[i][1],E.pts[j][1])+nz*o);};
     const stripT=(i,ta,tb,o0,o1,dy,col,m0,m1)=>{if(tb-ta<1e-4)return;fq([atT(i,ta,o0,dy),atT(i,ta,o1,dy),atT(i,tb,o1,dy),atT(i,tb,o0,dy)],col,m0!==undefined&&[m0,m1,m1,m0]);};
     const mk=o=>SD_ROAD[0]+(SD_ROAD[1]-SD_ROAD[0])*(o+hw)/(2*hw);
+    // a pavement (E.pv) along point i to i+1 on side si: its top a kerb up, the kerb's face, its outer edge down into the ground; not
+    // where it stops for a junction (E.pcut) or a turning circle; an end face where it begins or ends along the road
+    const pave=(i,si,sg)=>{const w0=E.pv[si][i]||E.pv[si][i+1],w1=E.pv[si][i+1]||w0,s0=E.s[i],s1=E.s[i+1],l=s1-s0;let pcs=[[Math.max(s0,E.t0),Math.min(s1,E.t1)]];
+      for(const c of E.pcut[si]){const o=[];for(const [a,b] of pcs){if(c[1]<=a||c[0]>=b){o.push([a,b]);continue;}if(c[0]>a)o.push([a,c[0]]);if(c[1]<b)o.push([c[1],b]);}pcs=o;}
+      const yk=NRD_Y+NRD_PVH,nO=[E.nrm[i][0]*sg,0,E.nrm[i][1]*sg],nI=[-nO[0],0,-nO[2]],ux=E.pts[i+1][0]-E.pts[i][0],uz=E.pts[i+1][1]-E.pts[i][1],ul=Math.hypot(ux,uz)||1;
+      for(const [a,b] of pcs){if(b-a<0.02)continue;const ta=(a-s0)/l,tb=(b-s0)/l,wa=w0+(w1-w0)*ta,wb=w0+(w1-w0)*tb;
+        pq([atT(i,ta,sg*hw,yk),atT(i,ta,sg*(hw+wa),yk),atT(i,tb,sg*(hw+wb),yk),atT(i,tb,sg*hw,yk)],[[a,0],[a,wa],[b,wb],[b,0]]);
+        wq([atT(i,ta,sg*hw,NRD_Y-0.01),atT(i,tb,sg*hw,NRD_Y-0.01),atT(i,tb,sg*hw,yk),atT(i,ta,sg*hw,yk)],nI,NRD_KERB);
+        wq([atT(i,ta,sg*(hw+wa),-0.3),atT(i,tb,sg*(hw+wb),-0.3),atT(i,tb,sg*(hw+wb),yk),atT(i,ta,sg*(hw+wa),yk)],nO,NRD_PVC);
+        for(const [e,t,w,d] of [[a===s0&&i>0&&!E.pv[si][i-1],ta,wa,-1],[b===s1&&i+2<E.n&&!E.pv[si][i+2],tb,wb,1]])if(e)
+          wq([atT(i,t,sg*hw,NRD_Y-0.01),atT(i,t,sg*(hw+w),-0.3),atT(i,t,sg*(hw+w),yk),atT(i,t,sg*hw,yk)],[ux/ul*d,0,uz/ul*d],NRD_KERB);}};
     // (a junction end: nothing within the asphalt of the road it joins (cut), no lines or shoulders until its corners have turned out (cut + NRD_RF))
     let c0=-1,c1=-1;for(const J of E.jn){const c=J.M.C.hw;if(J.k===0)c0=c;else c1=E.len-c;}
     const share=(i,a,b)=>{const s0=E.s[i],l=E.s[i+1]-s0;return [clamp((a-s0)/l,0,1),clamp((b-s0)/l,0,1)];};
@@ -408,8 +465,10 @@ function nrdDraw(P,G,U,boxes,hl,gl,cx,cz,seats=[]){if(!NRD.ready)return;const ke
         // (the gore while it's narrow: asphalt between the two, hatched)
         if(gap>0&&gap<A.X.C.sh+C.sh+0.2){const qa=A.sg>0?hX-ao:-hX-ao,qb=A.sg>0?-hw:hw;stripT(i,ta,tb,qa,qb,NRD_Y-0.002,NRD_ASPH);if(i%3===0)stripT(i,0,0.25,qa,qb,NRD_Y+0.01,NRD_LINE);}}
       if(o1>o0+0.01)stripT(i,ta,tb,o1,o0,NRD_Y,NRD_ASPH,mk(o1),mk(o0));
+      // (into the road it joins a little, just under its asphalt: where it meets it at a slant, no wedge of ground between)
+      for(const [c,lo] of [[c0,true],[c1,false]])if(c>=0&&!A){const ext=C.hw+1,[xa,xb]=lo?share(i,c-ext,c):share(i,c,c+ext);if(xb>xa)stripT(i,xa,xb,hw,-hw,NRD_Y-0.005,NRD_ASPH);}
       const bk=E.bk[i]&&E.bk[i+1]?E.bk[i]:0;if(bk){nrdDeck(E,i,bk,at,strip,wq,P,G,boxes,hl,gl,v);}
-      else for(const sg of [-1,1]){const si=sg>0?1:0;if(E.mouth[si][i]||E.noSh[si][i])continue;
+      else for(const sg of [-1,1]){const si=sg>0?1:0;if(E.pv[si][i]>0||E.pv[si][i+1]>0){pave(i,si,sg);continue;}if(E.mouth[si][i]||E.noSh[si][i])continue;
         if(!isNaN(ao)&&(si===inner?gap<A.X.C.sh+C.sh+0.2:Math.abs(ao)+hw<A.X.C.hw))continue;
         if(E.lay&&(E.lay[si][i]>0.02||E.lay[si][i+1]>0.02)){const w0=sh+E.lay[si][i],w1=sh+E.lay[si][i+1];  // (a lay-by: asphalt out to its edge, a kerb down to the verge)
           fq([atT(i,la,sg*hw,NRD_Y-0.002),atT(i,la,sg*w0,NRD_Y-0.002),atT(i,lb,sg*w1,NRD_Y-0.002),atT(i,lb,sg*hw,NRD_Y-0.002)],NRD_ASPH);
@@ -421,7 +480,7 @@ function nrdDraw(P,G,U,boxes,hl,gl,cx,cz,seats=[]){if(!NRD.ready)return;const ke
       if(s>E.t0+2&&s<E.t1-2&&lb>la){const ln=(a,b)=>stripT(i,la,lb,a,b,NRD_Y+0.012,NRD_LINE);
         if(C.dual){const eo=hw-C.hs,lo=C.med+C.lw;
           for(const sg of [-1,1]){const si=sg>0?1:0;if(!E.attL[si][i]||s%6<3)ln(sg*(eo+0.1),sg*(eo-0.1));ln(sg*(C.med+0.2),sg*C.med);if(s%18<6)ln(sg*(lo+0.07),sg*(lo-0.07));}}
-        else{for(const sg of [-1,1]){const si=sg>0?1:0;if(E.mouth[si][i])continue;if(!isNaN(ao)&&si===inner&&gap<-0.3)continue;if(E.lay&&E.lay[si][i]>0.02&&s%6>=3)continue;ln(sg*(hw-0.2),sg*(hw-0.35));}
+        else{for(const sg of [-1,1]){const si=sg>0?1:0;if(E.mouth[si][i]||E.pv[si][i]>0)continue;if(!isNaN(ao)&&si===inner&&gap<-0.3)continue;if(E.lay&&E.lay[si][i]>0.02&&s%6>=3)continue;ln(sg*(hw-0.2),sg*(hw-0.35));}
           if(C===NRD_CLS.main&&s%12<3)ln(0.07,-0.07);}}
       // an expressway's middle: a concrete barrier (stopping short of a dead end's turning circle); solid in 8 m pieces
       if(C.dual&&s>E.t0+30&&s<E.t1-30){const bh=0.85,b0=0.3,b1=0.1,bc=0xbab6ad,j=i+1;
@@ -444,8 +503,10 @@ function nrdDraw(P,G,U,boxes,hl,gl,cx,cz,seats=[]){if(!NRD.ready)return;const ke
   for(const N of NRD.ends){if(wrapCX(Math.floor(N.x/CH))+','+wrapCZ(Math.floor(N.z/CH))!==key)continue;const y=N.y+NRD_Y-0.006,seg=36,RT=N.C.rt;
     for(let a=0;a<seg;a++){const t0=a/seg*Math.PI*2,t1=(a+1)/seg*Math.PI*2,R=RT,r1=RT-0.35,r2=RT-0.5;
       fq([v(N.x,y,N.z),v(N.x+Math.cos(t0)*R,y,N.z+Math.sin(t0)*R),v(N.x+Math.cos(t1)*R,y,N.z+Math.sin(t1)*R),v(N.x+Math.cos(t1)*R,y,N.z+Math.sin(t1)*R)],NRD_ASPH);
+      if(N.C.pv)continue;
       fq([v(N.x+Math.cos(t0)*r2,y+0.016,N.z+Math.sin(t0)*r2),v(N.x+Math.cos(t0)*r1,y+0.016,N.z+Math.sin(t0)*r1),v(N.x+Math.cos(t1)*r1,y+0.016,N.z+Math.sin(t1)*r1),v(N.x+Math.cos(t1)*r2,y+0.016,N.z+Math.sin(t1)*r2)],NRD_LINE);}
     if(N.E.bk[N.k]){nrdLedge(N,P,boxes,v,wq);continue;}  // (on a bridge's deck: a platform with a railing all round)
+    if(N.C.pv){nrdRing(N,pq,wq,v);continue;}  // (a street's: a pavement round it, no barrier)
     // the barrier: red and white boards on posts across the far side of the circle
     const E=N.E,k=N.k,j=clamp(k+N.dir*4,0,E.n-1),dx=(E.pts[k][0]-E.pts[j][0]),dz=(E.pts[k][1]-E.pts[j][1]),l=Math.hypot(dx,dz)||1,fx=dx/l,fz=dz/l,rx=-fz,rz=fx;
     const bx=N.x+fx*(RT+1.2),bz=N.z+fz*(RT+1.2),nq=Math.round(RT*0.4);
@@ -453,13 +514,23 @@ function nrdDraw(P,G,U,boxes,hl,gl,cx,cz,seats=[]){if(!NRD.ready)return;const ke
       if(q<nq)for(const sd of [-1,1]){const p=(a,y)=>v(bx+rx*a+fx*sd*0.05,N.y+y,bz+rz*a+fz*sd*0.05);wq([p(q*1.1,0.62),p(q*1.1+1.1,0.62),p(q*1.1+1.1,0.95),p(q*1.1,0.95)],[fx*sd,0,fz*sd],(q+8)%2?0xd8342c:0xf2f0ea);}}
     boxes.push(oBoxMake(bx,bz,Math.atan2(-rz,rx),nq*1.1+0.6,0.3,N.y+1.2,N.y-1));}
   // junctions: the corners where a side road's edges turn out to meet the road it joins, and a give-way line across it
-  for(const J of NRD.juncs)if(J.key===key)nrdJunc(J,fq,v);
+  for(const J of NRD.juncs)if(J.key===key)nrdJunc(J,fq,v,pq,wq);
   nxwDraw(key,P,G,boxes,hl,gl,v,wq);  // (an expressway's toll plazas and signs: js/nwxway.js)
   nrsDraw(key,P,G,boxes,hl,gl,seats,v,wq);}  // (signs, barriers, posts, lamps, power lines, lay-bys' furniture: js/nwroadside.js)
 // a junction's corners (nrdDraw): J.S the side road ending (its end J.k) on J.M's middle at J.im. At each corner Q, where
 // the side road's edge crosses the main road's asphalt edge, the asphalt is filled out to a curve from NRD_RF along the
 // main road's edge to NRD_RF along the side road's (a fan from Q); and a give-way line across the side road
-function nrdJunc(J,fq,v){const S=J.S,M=J.M,y=J.y+NRD_Y-0.003,k=J.k,dir=k===0?1:-1,q=S.pts[clamp(k+dir*6,0,S.n-1)],jx=J.x,jz=J.z;
+function nrdJunc(J,fq,v,pq,wq){const S=J.S,M=J.M,y=J.y+NRD_Y-0.003,k=J.k,dir=k===0?1:-1,q=S.pts[clamp(k+dir*6,0,S.n-1)],jx=J.x,jz=J.z;
+  if(J.cn){const Y=(x,z,dy)=>nrdJy(J,x,z)+dy,V=(p,dy)=>v(p[0],Y(p[0],p[1],dy),p[1]),ya=NRD_Y-0.003,yp=NRD_Y+NRD_PVH;  // (from nrdCorners: the fan of asphalt, and a pavement round the kerb's curve; on the grade of the road it's on)
+    for(const K of J.cn){const C=K.C,Q=V(K.Q,ya);for(let e=0;e+1<C.length;e++)fq([Q,V(C[e],ya),V(C[e+1],ya),V(C[e+1],ya)],NRD_ASPH);
+      if(K.w>0){let al=0;const W=e=>{const t=e/(C.length-1);return K.wM>0&&K.wS>0?K.wM+(K.wS-K.wM)*t:K.w;};
+        for(let e=0;e+1<C.length;e++){const a=C[e],b=C[e+1],na=K.N[e],nb=K.N[e+1],wa=W(e),wb=W(e+1),l=Math.hypot(b[0]-a[0],b[1]-a[1]),oa=[a[0]+na[0]*wa,a[1]+na[1]*wa],ob=[b[0]+nb[0]*wb,b[1]+nb[1]*wb];
+          pq([V(a,yp),V(oa,yp),V(ob,yp),V(b,yp)],[[al,0],[al,wa],[al+l,wb],[al+l,0]]);
+          const nm=[(na[0]+nb[0])/2,0,(na[1]+nb[1])/2];wq([V(a,ya-0.01),V(b,ya-0.01),V(b,yp),V(a,yp)],[-nm[0],0,-nm[2]],NRD_KERB);
+          wq([V(oa,-0.3),V(ob,-0.3),V(ob,yp),V(oa,yp)],nm,NRD_PVC);al+=l;}}}
+    const ql=Math.hypot(q[0]-jx,q[1]-jz)||1,bx=(q[0]-jx)/ql,bz=(q[1]-jz)/ql,px=-bz,pz=bx,hm=M.C.hw,hs=S.C.hw,d=hm+0.6;
+    for(let w=-hs+0.3;w<hs-0.3;w+=1.0){const p=(o,dd)=>V([jx+bx*dd+px*o,jz+bz*dd+pz*o],ya+0.015);fq([p(w,d),p(w+0.6,d),p(w+0.6,d+0.3),p(w,d+0.3)],NRD_LINE);}
+    return;}
   let bx=q[0]-jx,bz=q[1]-jz;{const l=Math.hypot(bx,bz)||1;bx/=l;bz/=l;}  // (b: along the side road away from the main road)
   const [nx,nz]=M.nrm[J.im],side=bx*nx+bz*nz>0?1:-1,tx=-nz,tz=nx,hm=M.C.hw,hs=S.C.hw,R=NRD_RF,px=-bz,pz=bx;  // (t along the main road; p across the side road)
   for(const sd of [-1,1]){
@@ -471,6 +542,20 @@ function nrdJunc(J,fq,v){const S=J.S,M=J.M,y=J.y+NRD_Y-0.003,k=J.k,dir=k===0?1:-
     for(let e=0;e<seg;e++)fq([Q,C[e],C[e+1],C[e+1]],NRD_ASPH);}
   // (the give-way line: broken, across the side road just outside the main road's asphalt)
   const d=hm+0.6;for(let w=-hs+0.3;w<hs-0.3;w+=1.0){const p=(o,dd)=>v(jx+bx*dd+px*o,y+0.015,jz+bz*dd+pz*o);fq([p(w,d),p(w+0.6,d),p(w+0.6,d+0.3),p(w,d+0.3)],NRD_LINE);}}
+// a street's turning circle (nrdDraw): a pavement round it, from where its road's kerbs meet the circle on round the far side,
+// joined to the road's own pavements by a triangle each side
+function nrdRing(N,pq,wq,v){const E=N.E,C=N.C,q=E.pts[clamp(N.k+N.dir*3,0,E.n-1)],ti=Math.atan2(q[1]-N.z,q[0]-N.x),te=Math.asin(clamp(C.hw/C.rt,0,1)),w=C.sh,R=C.rt,y0=N.y+NRD_Y,yp=y0+NRD_PVH;
+  const seg=28,a0=ti+te,a1=ti+Math.PI*2-te,P=(a,r,y)=>v(N.x+Math.cos(a)*r,y,N.z+Math.sin(a)*r);
+  for(let e=0;e<seg;e++){const a=a0+(a1-a0)*e/seg,b=a0+(a1-a0)*(e+1)/seg,ca=Math.cos((a+b)/2),sa=Math.sin((a+b)/2);
+    pq([P(a,R,yp),P(a,R+w,yp),P(b,R+w,yp),P(b,R,yp)],[[a*R,0],[a*R,w],[b*R,w],[b*R,0]]);
+    wq([P(a,R,y0-0.01),P(b,R,y0-0.01),P(b,R,yp),P(a,R,yp)],[-ca,0,-sa],NRD_KERB);wq([P(a,R+w,N.y-0.3),P(b,R+w,N.y-0.3),P(b,R+w,yp),P(a,R+w,yp)],[ca,0,sa],NRD_PVC);}
+  // (the gap between the ring's end and the road's own pavement's end, each side)
+  const se=N.dir>0?E.t0:E.t1,p=nrdPt(E,se);
+  for(const [a,sg] of [[a0,1],[a1,-1]]){const side=((Math.cos(a)*(p.nx)+Math.sin(a)*(p.nz))>0)?1:-1,o=[p.x+p.nx*side*(C.hw+w),p.z+p.nz*side*(C.hw+w)];
+    pq([P(a,R,yp),P(a,R+w,yp),v(o[0],yp,o[1]),v(o[0],yp,o[1])],[[0,0],[0,w],[0,w],[0,w]]);}}
+// a point s along road E: where, its right, its height
+function nrdPt(E,s){const i=clamp(nrdAt(E.s,s)-(E.s[nrdAt(E.s,s)]>s?1:0),0,E.n-2),t=clamp((s-E.s[i])/(E.s[i+1]-E.s[i]),0,1),l=(a,b)=>a+(b-a)*t;
+  return {x:l(E.pts[i][0],E.pts[i+1][0]),z:l(E.pts[i][1],E.pts[i+1][1]),nx:l(E.nrm[i][0],E.nrm[i+1][0]),nz:l(E.nrm[i][1],E.nrm[i+1][1]),y:l(E.y[i],E.y[i+1]),i};}
 // a turned box in a tile (v: world to the tile's own coordinates): middle (x, z), u its way along (unit), half lengths
 // along and across, from y0 to y1; sides and top (bottom too if `bot`)
 function nrdObox(wq,v,x,z,ux,uz,hu,hv,y0,y1,col,bot){const vx=-uz,vz=ux,c=(a,b,y)=>v(x+ux*a*hu+vx*b*hv,y,z+uz*a*hu+vz*b*hv);
@@ -660,7 +745,8 @@ export {NRD_AREAS,NRD_CLS,NRD_STEP,NRD_Y,NRD_RT,NRD_CELL,NRD_SHORE,NRD_MINY,NRD_
   nrdBridges,nrdCable,nrdObox,nrdDeck,nrdSupport,NRD_FAR,nrdFarMake,NRD_RISE,NRD_TC,NRD_TW,NRD_TWH,NRD_TTH,NRD_TG,
   NRD_TKB,nrdTunLine,nrdTunnels,nrdHole,nrdVault,nrdTubeAt,nrdTunFloor,nrdTunCeil,nrdTunIn,NRD_TL,nrdTube,NRD_HEAD,
   NRD_HEADD,nrdPortal,nrdLedge,nrdTunMap,nrdVaultP,NRD_XWAYS,NRD_RF,nrdRoad,nrdProfile,nrdFinish,nrdNearOther,_LV,
-  nrdJunc,NRD_VC,NRD_DDY,nrdNearOn,_SF,nrdDeckOver,NRD_LBR,NRD_LBW,NRD_LBL,NRD_LBT,nrdLaybys};
+  nrdJunc,NRD_VC,NRD_DDY,nrdNearOn,_SF,nrdDeckOver,NRD_LBR,NRD_LBW,NRD_LBL,NRD_LBT,nrdLaybys,NRD_PVH,NRD_PVW,NRD_PVC,
+  NRD_KERB,nrdCut,nrdRingOut,nrdCornerAt,nrdCorners,nrdRing,nrdPt,nrdJy};
 // a tunnel's tube is a space (js/v2space.js): its ceiling keeps the camera under the vault; in it you're indoors (no rain)
 // and underground (no sun, no sea; the camera close)
 addSpace({name:'new world tunnels',ceil:nrdTunCeil,indoor:nrdTunIn,under:nrdTunIn});

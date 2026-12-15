@@ -14,8 +14,8 @@ import {terColor,terMat,terVN} from './terrain.js';
 import {MPR,MPR_W,MR_W,MTN_STREAMS,mprDist,mrKey,mtnStreamDist} from './mountains.js';
 import {addNightLights} from './nightlights.js';
 import {WIND_GLSL,WIND_U,addClouds} from './clouds.js';
-import {NWL_RK,castleHole,caveCell,hotelHole,nrdClear,nwField,nwGroundCol,nwWaterAt,tunHole,v2Dist,v2Grid,v2IsleAt,
-  v2Open,v2Rock} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {NWL_RK,castleHole,caveCell,hotelHole,nrdClear,ntwIn,nwField,nwGroundCol,nwWaterAt,tunHole,v2Dist,v2Grid,
+  v2IsleAt,v2Open,v2Rock} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Open ground was a flat sheet of green. Near the camera it now grows: tufts of grass (a few blades each, leaning
    every way, darker at the foot) and here and there drifts of wild flowers, swaying in the wind (js/clouds.js).
    The sixth step toward a more realistic look (2026-12-11); setting: Plants (OPT.plants: 0 off, 1 some, 2 lush).
@@ -150,7 +150,7 @@ const GR_CROP={pasture:null,wheat:{k:2.4,tint:[0.84,0.7,0.36],size:2.7,dry:0.3,p
   vines:{k:0.6,tint:[0.6,0.6,0.38],size:0.9,dry:0.4,pal:[2,5],fl:0.2},plough:'none',redplough:'none'};
 function grCellNw(ch,i,j,L,r,g){const hs=g.hs,S=5,ox=(ch.cx+0.5)*CH,oz=(ch.cz+0.5)*CH,x0=ox-HALF+i*S,z0=oz-HALF+j*S,xm=x0+S/2,zm=z0+S/2;
   const bm=biomeAt(xm,zm),B=NW.BIOMES[bm];let K=GR_NW[bm];if(!B||!B.grass||!K)return;
-  if(bm==='farmland'||bm==='vineyard'){const Fd=nwField(xm,zm);if(Fd.edge>3.5){const c=GR_CROP[Fd.crop];if(c==='none')return;if(c)K=c;}}
+  if((bm==='farmland'||bm==='vineyard')&&ntwIn(xm,zm)<0.5){const Fd=nwField(xm,zm);if(Fd.edge>3.5){const c=GR_CROP[Fd.crop];if(c==='none')return;if(c)K=c;}}
   const d=nwDist(xm,zm),F=NW.FLAG;if(d<(bm==='beach'||bm==='dunes'?14:30))return;if(nwFlags(xm,zm)&(F.rock|F.snow|F.lake))return;
   const h=(a,b)=>hs[(j+b)*17+i+a],hm=(h(0,0)+h(1,0)+h(0,1)+h(1,1))/4,gx=((h(1,0)+h(1,1))-(h(0,0)+h(0,1)))/(2*S),gz=((h(0,1)+h(1,1))-(h(0,0)+h(1,0)))/(2*S),l=Math.hypot(gx,1,gz);
   if(1/l<0.82||hm<SEA_Y+0.4)return;const wl=nwWaterAt(xm,zm);

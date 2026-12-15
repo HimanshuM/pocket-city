@@ -754,6 +754,25 @@ Generalise js/v2town.js from one town to any settlement, laid out by region when
 *Done when:* Ashby looks like a town from the air and from the pavement, at any angle, on gently sloping ground;
 walkers and traffic share it without touching; a tile stays within budget.
 
+*Part 1 done 2026-12-15: the streets* (js/nwtown.js; CLAUDE.md, "The new world", **Towns**). Ashby is split in
+three parts, each playable and committed: 1 the streets, 2 the buildings (high street, green and town hall, terraces and
+cottages, old shops with their insides, parked plain cars, bunting), 3 walkers.
+- **The plan:** the main line of the railway ran straight down Ashby's high street; it now passes the town's west edge
+  (moved about 260 m), where Ashby's station will be, and the branch to Seabrook leaves it north of the town. To confirm
+  with the owner.
+- **Streets grown, not drawn:** 35 streets, 4.9 km, 46 junctions, 24 cul-de-sacs, laid out in about 0.13 s at boot from
+  the town's own random numbers (the same every time); a Station Road to the station's site; a site kept for the green.
+  Steepest street 9.8% (the class allows 10%).
+- **Pavements** on the streets and on the high street through the town, with kerbs, slabs, curved corners at every
+  junction and round every turning circle; town lanterns at the kerb, lit at night; no road signs on the streets.
+- **Checked:** the ground as drawn stays under every street, pavement, junction and turning circle (156,000 points, the
+  worst 3 mm); four minutes of fast traffic simulation with 30 cars, a sixth of them on the town's streets: no two
+  touching, none off the road, the longest wait 2 s (found on the way: two cars could meet inside a junction, both
+  having pulled in; now a car waits while one stands in its way there); pictures by day and night; the old world as
+  before.
+- **Not yet:** buildings (part 2), walkers (part 3), street names, zebra crossings (towns have none, as the rule says),
+  traffic lights (none needed yet), the green's and station's contents.
+
 **P2. Building on slopes.** Plots stepped down a hill: each building level on its own platform with a plinth or
 a retaining wall, steps to the door, terraces of houses that stair-step, gardens on banks. Needed lightly on
 Greenholm, heavily on Silverhorn and the cliff villages.
@@ -947,3 +966,4 @@ Add as you go:
 | R3 expressways | done | 2026-12-15 | | Greenholm's expressway, 11.5 km from Pocket Island over the Great Strait Bridge's upper deck (9.5 m over the free road's) to near Kingsford: dual carriageway, central barrier; diamond junctions at Ashby (over) and Kingsford (under); toll plazas ($4, two-wheelers refused); signs |
 | R4 traffic | done | 2026-12-15 | | js/nwtraffic.js: one traffic system for the new roads: lanes, junctions with give-way, U-turns at dead ends, tolls, joining into gaps, overtaking lanes, exits; island car mix, no bikes on the expressway; crash recovery; 10-min simulations at Kingsford and Ashby clean; 0.3 ms a frame with 30 cars |
 | R5 the roadside | done | 2026-12-15 | | js/nwroadside.js: direction and distance signs with real places and road distances, speed limits (traffic keeps to them), crash barriers, marker posts, lamps by road and place, power lines; lay-bys at viewpoints (the first, Strait View, added to the plan) |
+| P1 a town: Ashby | part 1 of 3 done | 2026-12-15 | | js/nwtown.js: Ashby's streets grown off the high street (35 streets, 4.9 km, 46 junctions), pavements with curved corners, turning circles, town lanterns, traffic on them; sites kept for the green and the station; the railway moved to the town's west edge. Next: buildings, then walkers |
