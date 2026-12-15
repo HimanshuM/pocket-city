@@ -660,8 +660,28 @@ opens, a charge from the purse), signs. Two-wheelers are refused at the plaza.
   the arm. The 10.9 km free road from Pocket Island still drives end to end past both junctions, the tunnel road
   too; the old world loads as before. Tiles at the junctions build in 4 to 23 ms (800 to 3,700 triangles); road setup
   at boot 0.43 s; the ground is 7 us a point near a junction, 0.8 us away from roads.
-- **Not yet:** the expressway's upper deck on the Great Strait Bridge and its run on to Kingsford's city and Linden
-  (part 2), traffic (R4), lamps and crash barriers along it (R5).
+- **Not yet:** its run on to Kingsford's city and Linden, traffic (R4), lamps and crash barriers along it (R5).
+
+*Part 2 done 2026-12-15: the Great Strait Bridge's double deck* (js/nwxway.js, js/nwroads.js; CLAUDE.md, **Expressways**):
+- **The expressway crosses the strait on an upper deck**, 9.5 m over the free road, from Pocket Island's shore to the
+  Greenholm landing: 5.5 km stacked. Across the strait it takes the free road's very points (its own line joined on by
+  a 200 m blend at each end, so no bend under 900 m). At the landing the two split: the free road turns west on the
+  ground, the expressway stays up over it until it's clear and comes down; on Pocket Island it carries on past the free
+  road's end and comes down onto the island, ending (for now) at a turning circle with a barrier about 300 m inland
+  (the island climbs to 155 m behind; its roads are a later step). 11.5 km in all.
+- **The structure:** the suspension span's towers and cables now carry the upper deck (71.5 m over the sea; the lower
+  deck keeps its 62 m for ships); the lower deck hangs on struts every 12 m; on the viaducts the expressway's
+  two-column piers carry both decks with a beam under each; the towers' lowest beam is under the lower deck; lights
+  under the upper deck instead of the lower deck's lamp posts.
+- **On the lower deck** you stay on it (the surface lookup takes the highest deck within reach of your feet), the
+  upper deck is your ceiling, and it's dry under it in the rain.
+- **Found on the way:** the far view's stand-in for a pier was a slab as wide as the road; under the 25 m expressway
+  it showed as a wall. Now two columns, like the real pier.
+- **Checked:** every road within its grade and bend and the ground under every asphalt; the expressway at least 9.5 m
+  over the free road wherever they overlap; driven from Pocket Island across the upper deck and off at Ashby, and the
+  free road end to end on the lower deck; Kingsford to Ashby with the toll, the motorbike refused, the tunnel road and
+  the old world as before. Double-deck tiles build in 8 to 13 ms (about 5,800 triangles); road setup at boot 0.6 s.
+  This completes step R3.
 
 **R4. Traffic on the big network.** One traffic system for new-world roads: cars appear and vanish out of sight
 along the network round you, in numbers by road class and the Traffic setting; lanes, lane changes and slip
@@ -873,4 +893,4 @@ Add as you go:
 | L5 maps and getting about | done | 2026-12-14 | | js/nwmap.js: the big map names islands, seas, cities, towns, villages, peaks, lakes, rivers and viewpoints by zoom and draws the lakes and rivers as built; the minimap shows the whole map under the loaded tiles; pocketCity.place(name) / places(part) jump to any named place (behind the fade); pocketCity.fly() a debug fly-over |
 | R1 trunk roads at scale | done | 2026-12-14 | | js/nwroads.js: the pilot's main road (bridge landing, Ashby, Kingsford's edge, 5 km; one new line in `MAIN`) fitted to the ground: 8% grade, 400 m tightest bend, cuttings and embankments up to 3 m, retaining walls where deeper; drivable end to end; maps |
 | R2 bridges, viaducts, tunnels | done | 2026-12-15 | | Bridges and viaducts: girder, stone arch, suspension; the Great Strait Bridge (5.2 km, main span 1,100 m, 62 m clear) drivable from Pocket Island to Kingsford; a ship passing under. Tunnels: the Silverhorn's from Whitecombe, 2.5 km, out onto a ledge on the fjord's wall; portals, lit tube, walking and driving inside |
-| R3 expressways | part 1 done | 2026-12-15 | | Greenholm's expressway (5.2 km, dual carriageway, central barrier); diamond junctions at Ashby (over) and Kingsford (under) with slip roads; toll plazas ($4, two-wheelers refused); signs. Part 2: the strait's upper deck |
+| R3 expressways | done | 2026-12-15 | | Greenholm's expressway, 11.5 km from Pocket Island over the Great Strait Bridge's upper deck (9.5 m over the free road's) to near Kingsford: dual carriageway, central barrier; diamond junctions at Ashby (over) and Kingsford (under); toll plazas ($4, two-wheelers refused); signs |

@@ -12,7 +12,7 @@ import {oBoxMake} from './collision.js';
 import {AGLYPH} from './airport.js';
 import {player} from './player.js';
 import {toast} from './save.js';
-import {NRD,NRD_CLS,NRD_RF,NRD_STEEL,NRD_STEP,NRD_Y,nrdAt,nrdObox,nrdProfile,nrdRoad} from './nwroads.js';
+import {NRD,NRD_CLS,NRD_DDY,NRD_RF,NRD_STEEL,NRD_STEP,NRD_Y,nrdAt,nrdObox,nrdProfile,nrdRoad} from './nwroads.js';
 import {WALLET,money,walletSave} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step R3 of docs/new-world-build.md (2026-12-15): expressways. The expressway itself is a road of class `mway`
    (js/nwroads.js: a dual carriageway, two lanes each way, hard shoulders, a concrete barrier down the middle); this
@@ -71,7 +71,8 @@ function nxwLayout(){NXW.plazas.length=0;NXW.signs.length=0;
   for(const M of made){let n=0,sx=0,sy=0,sxx=0,sxy=0;const i0=nrdAt(X.s,M.sc-NXW_LD-60),i1=nrdAt(X.s,M.sc+NXW_LD+60);
     for(let i=i0;i<=i1;i++){const u=X.s[i]-M.sc,g=X.y[i];n++;sx+=u;sy+=g;sxx+=u*u;sxy+=u*g;}
     const bb=clamp((n*sxy-sx*sy)/(n*sxx-sx*sx||1),-NXW_GJ,NXW_GJ),aa=(sy-bb*sx)/n;X.pins.push({i0,i1,f:i=>aa+bb*(X.s[i]-M.sc)});}
-  if(made.length){nrdProfile(X);for(const M of made)M.c=nxwAt(X,M.sc);}
+  nxwDouble(X);  // (over the free road across the strait: its upper deck)
+  nrdProfile(X);for(const M of made)M.c=nxwAt(X,M.sc);
   // the free roads level where a road leaves them (before anything takes its height from them)
   for(const M of made)nxwLevel(M.Fr,M.iF,NRD_CLS.main.hw+NRD_RF+14);
   for(const M of made){const {J,sc,c,side,Fr,iF}=M,under=c.y-X.g0[M.ic]>3,yB=c.y+(under?-NXW_CLR:NXW_CLR),col={};  // (under: where the expressway is up on an embankment the link road goes under it, the expressway on a short bridge over it)
@@ -110,6 +111,18 @@ function nxwLayout(){NXW.plazas.length=0;NXW.signs.length=0;
       const s0=sc-sg*(NXW_LD+220);if(s0>30&&s0<X.len-30)nxwSign(X,s0,sg,[J.name.toUpperCase(),'EXIT 200 M']);
       let ig=-1;for(let i=0;i<E.n;i++){const k=sg>0?i:E.n-1-i,o=E.att.o[k];if(!isNaN(o)&&Math.abs(o)-S.hw-hX>3.4){ig=k;break;}}
       if(ig>=0){const o=E.att.o[ig],gap=Math.abs(o)-S.hw-hX,p=nxwAt(X,E.xs[ig]),off=sg*(hX+gap/2);NXW.signs.push(nxwSpec(p.x+p.nx*off,p.z+p.nz*off,p.y,sg,p,['EXIT','/'],NXW_BLUE,0.16));}}}}
+// an expressway that lies over a free road (step R3, part 2: the Great Strait Bridge's upper deck): the free road with most
+// of its points within 4 m of X's is its lower road; wherever X is within 22 m of it X is pinned NRD_DDY over it (so it
+// stays up until it's clear of it at the ends, then comes down at its grade), and where it's within 4 m it's stacked over
+// it (X.ovk: the lower road's point under each of X's, or -1): the lower deck hangs from it on struts, X's piers and towers
+// carry both, X's cables, and the lower road has no towers or cables of its own (lowDeck)
+function nxwDouble(X){let F=null,fn=0;for(const E of NRD.roads){if(E===X||E.C!==NRD_CLS.main)continue;let c=0;for(let i=0;i<X.n;i+=5){const q=nxwNearest(E,...X.pts[i]);if(Math.hypot(E.pts[q][0]-X.pts[i][0],E.pts[q][1]-X.pts[i][1])<4)c++;}if(c>fn){fn=c;F=E;}}
+  if(!F||fn<20)return;X.lowRoad=F;F.lowDeck=X;X.ovk=new Int32Array(X.n).fill(-1);let q=nxwNearest(F,...X.pts[0]);
+  for(let i=0;i<X.n;i++){const [x,z]=X.pts[i];let bd=1e18;for(let j=Math.max(0,q-60);j<Math.min(F.n,q+60);j++){const d=(F.pts[j][0]-x)**2+(F.pts[j][1]-z)**2;if(d<bd){bd=d;q=j;}}
+    if(i%200===0){const j=nxwNearest(F,x,z);if((F.pts[j][0]-x)**2+(F.pts[j][1]-z)**2<bd){q=j;bd=(F.pts[j][0]-x)**2+(F.pts[j][1]-z)**2;}}  // (now and then the whole road, in case the cursor lost it)
+    const d=Math.sqrt(bd);if(d<22){const k=q;X.pins.push({i0:i,i1:i,f:()=>F.y[k]+NRD_DDY});}if(d<4)X.ovk[i]=q;}}
+// after the roads' bridges are worked out: the lower road's points an upper deck covers (F.uv: no lamps or piers of its own there)
+function nxwDecks(){for(const X of NRD.roads){if(!X.ovk)continue;const F=X.lowRoad;F.uv=new Uint8Array(F.n);for(let i=0;i<X.n;i++){const q=X.ovk[i];if(q>=0&&X.bk[i])for(let k=Math.max(0,q-2);k<=Math.min(F.n-1,q+2);k++)F.uv[k]=1;}}}
 // a sign beside road E at distance s along it, for traffic going way dir (+1 along it): on that traffic's right, facing it
 function nxwSign(E,s,dir,lines,col=NXW_BLUE){if(s<5||s>E.len-5)return;const p=nxwAt(E,s),o=dir*(E.C.hw+E.C.sh+1.6);NXW.signs.push(nxwSpec(p.x+p.nx*o,p.z+p.nz*o,p.y,dir,p,lines,col,0.2));}
 // (facing back along the way its traffic comes: the road's direction is (nz, -nx) from its right (nx, nz))
@@ -188,5 +201,5 @@ function updateTolls(dt){if(!NXW.plazas.length)return;const c=player.car,px=play
 // the arms that are down, near (x, z): solid (gatherBoxes)
 function tollBoxes(x,z){const out=[];for(const Z of NXW.plazas){if(Z.ang>0.9||Z.x===undefined||Math.abs(x-Z.x)>40||Math.abs(z-Z.z)>40)continue;
   const mx=Z.x+Z.rx*0.3,mz=Z.z+Z.rz*0.3;out.push(oBoxMake(mx,mz,Math.atan2(-Z.rz,Z.rx),Z.L/2+0.6,0.2,Z.y+1.3,Z.y-1));}return out;}
-export {NXW_GJ,NXW_JUNCS,NXW_OC,NXW_LD,NXW_LT,NXW_CLR,NXW_PLZ,NXW_TOLL,NXW,NXW_BLUE,NXW_WHITE,NXW_RED,nxwAt,nxwResample,nxwStraight,
+export {nxwDouble,nxwDecks,NXW_GJ,NXW_JUNCS,NXW_OC,NXW_LD,NXW_LT,NXW_CLR,NXW_PLZ,NXW_TOLL,NXW,NXW_BLUE,NXW_WHITE,NXW_RED,nxwAt,nxwResample,nxwStraight,
   nxwNearest,nxwJoin,nxwLevel,nxwLayout,nxwSign,nxwSpec,nxwDraw,nxwQ,nxwBoard,nxwPlaza,nxwArm,updateTolls,tollBoxes};

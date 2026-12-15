@@ -13,7 +13,7 @@ import {player} from './player.js';
 import {dayLit,dayT,night} from './daynight.js';
 import {thunder} from './audio.js';
 import {haloMat,nlU} from './nightlights.js';
-import {curInt,forestDim,nwHazeL,seaFx,seaUnder,spaceUnder,toast,tunDim,tunIn,v2Indoor,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {curInt,forestDim,nrdDeckOver,nwHazeL,seaFx,seaUnder,spaceUnder,toast,tunDim,tunIn,v2Indoor,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
 // rain (0..1) is how hard it's raining now; it eases toward rainTarget over ~20 s. Showers come and go by themselves
 // (dry spells of 4-10 min, showers of 2-5 min), and R switches it by hand. wet (0..1) is how wet the ground is: it
 // soaks up quickly once it rains and dries slowly afterwards.
@@ -232,7 +232,7 @@ function rainFx(dt){const u=skyMat.uniforms,k=rain;
   // the drops: a little lighter than the haze, so they show against it day and night
   rainTime+=dt;const m=rainMat.uniforms;m.t.value=rainTime;m.camP.value.copy(camera.position);
   m.col.value.copy(scene.fog.color).multiplyScalar(1.5).addScalar(0.1);m.alpha.value=0.45*k;
-  const roof=!player.car&&rainIndoor(player.x,player.z)||tunIn(camera.position.x,camera.position.z,camera.position.y)||spaceUnder(camera.position.x,camera.position.z,camera.position.y)||seaUnder();  // (or the camera in Sunset Cay's tunnel)
+  const roof=!player.car&&rainIndoor(player.x,player.z)||tunIn(camera.position.x,camera.position.z,camera.position.y)||spaceUnder(camera.position.x,camera.position.z,camera.position.y)||nrdDeckOver(camera.position.x,camera.position.z,camera.position.y)!==null||seaUnder();  // (or the camera in Sunset Cay's tunnel, or under a bridge's upper deck: js/nwroads.js)
   rainLines.visible=!(player.bus&&player.bus.view==="in")&&!(player.train&&player.train.view==="in")&&!roof&&!(player.plane&&player.plane.view==="in");  // (no rain inside the bus, a terminal or a station hall)
   rainGeo.setDrawRange(0,Math.round((OPT.weather?RAIN_N:RAIN_N*0.45)*(0.35+0.65*k))*2);
   splashes.visible=!roof;  // (nor splashes on its floor)
