@@ -180,7 +180,7 @@ function v2Chunk(cx,cz){
   // bushes: more in the woods (their own random numbers, so the tile's layout stays as it was; you walk through them)
   {const rb=rng(hash2(cx,cz)^0x51ed),nb=Math.round(5+22*clamp((wood-0.4)/0.3,0,1));
     for(let i=0;i<nb;i++){const x=(rb()-0.5)*78,z=(rb()-0.5)*78,s=0.7+rb()*0.8,g=pick(GREENS,rb);
-      if(v2Dist(ox+x,oz+z)<52||!v2Open(ox+x,oz+z,2.2,1.5,2,2,0)||v2Steep(hf,x,z,ox,oz)>0.6)continue;shrub(T,x,Y(x,z)-0.12,z,s,shade(g,0.92));}}
+      if(v2Dist(ox+x,oz+z)<52||!v2Open(ox+x,oz+z,2.4+1.6*s,1.5,2,2,0)||v2Steep(hf,x,z,ox,oz)>0.6)continue;shrub(T,x,Y(x,z)-0.12,z,s,shade(g,0.92));}}
   V2_HOOK.draw&&V2_HOOK.draw(k,cx,cz);  // (the trail up Lone Peak: js/v2trail.js)
   rdDraw(k,cx,cz);  // the roads, junctions, lamps and the car hire lot (js/v2roads.js)
   twDraw(k,cx,cz);  // the harbour town's pavements and buildings (js/v2town.js)

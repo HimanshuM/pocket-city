@@ -196,7 +196,8 @@ function* nwpCellGen(C){const {i,j,x0,z0}=C;
   const n9=T.length/9,ord=new Uint32Array(n9).map((_,q)=>q).sort((a,b)=>T[a*9+6]-T[b*9+6]);C.T=new Float32Array(T.length);ord.forEach((o,q)=>{for(let e=0;e<9;e++)C.T[q*9+e]=T[o*9+e];});
   C.isle=isle;}
 function nwpUnderMake(C){const g=nwpUnderGen(C);while(!g.next().done);}
-function* nwpUnderGen(C){const r=rng((Math.imul(C.i,2654435761)^Math.imul(C.j,40503)^0x1234567)|0),U=[],n=CH/NWP_UC,F=NW.FLAG;
+function* nwpUnderGen(C){if(nwSunset(C.i,C.j)){C.U=new Float32Array(0);return;}  // (the Sunset Islands grow their own: js/v2.js, js/v2forest.js)
+  const r=rng((Math.imul(C.i,2654435761)^Math.imul(C.j,40503)^0x1234567)|0),U=[],n=CH/NWP_UC,F=NW.FLAG;
   for(let b=0;b<n;b++){if(b&&performance.now()>NWP.until)yield;for(let a=0;a<n;a++){const x=C.x0+(a+r())*NWP_UC,z=C.z0+(b+r())*NWP_UC,u=r(),q=r(),s=r(),an=r(),rk=r();
     const bm=biomeAt(x,z),[M,den]=nwpUnder(bm);if(!den)continue;
     if(u>den*clamp(0.25+1.2*terVN(x/60+1.7,z/60+9.3),0,1.2))continue;
@@ -207,7 +208,8 @@ function* nwpUnderGen(C){const r=rng((Math.imul(C.i,2654435761)^Math.imul(C.j,40
 // a cell's field boundaries and vine rows (C.H: [x, y, z, along x, along z, rise a metre, kind] NWP_HS numbers each): the
 // pieces nwfarm.js gives for its square, those that stand on farmland (not at the shore, in water, on rock or steep ground)
 const NWP_HS=7,_fp=[];
-function* nwpHedgeGen(C){const P=fmPieces(C.x0,C.z0,C.x0+CH,C.z0+CH,_fp).slice(),H=[],F=NW.FLAG;
+function* nwpHedgeGen(C){if(nwSunset(C.i,C.j)){C.H=new Float32Array(0);return;}
+  const P=fmPieces(C.x0,C.z0,C.x0+CH,C.z0+CH,_fp).slice(),H=[],F=NW.FLAG;
   for(let q=0;q<P.length;q+=6){if(q&&(q%120===0)&&performance.now()>NWP.until)yield;const x=P[q],z=P[q+1],ux=P[q+2],uz=P[q+3],len=P[q+4],vine=P[q+5];
     if(nwFlagW(x,z,F.farm)<0.5||nwDist(x,z)<30||nwFlags(x,z)&(F.rock|F.snow|F.lake)||nwWaterAt(x,z)!==null)continue;
     if(!nrdClear(x,z,len/2+3)||!nrdClear(x-ux*len/2,z-uz*len/2,3)||!nrdClear(x+ux*len/2,z+uz*len/2,3))continue;  // (field boundaries stop short of a road: js/nwroads.js)
