@@ -89,7 +89,7 @@ function* nfkWalker(p,node){const G=NFK.G;
     let to=-1;for(let t=0;t<8&&to<0;t++){const id=G.id[pick(G.walk,R0)],q=G.nodes[id];if(Math.hypot(q[0]-c.x,q[1]-c.z)<NFK_R1)to=id;}
     if(to<0)to=G.id[pick(G.walk,R0)];yield* nfkGo(p,node,to);node=to;if(R0()<0.35)yield {wait:1+R0()*5};}
   // (home: in at a house's door near, if there is one)
-  const D=nfkDoors(p.x,p.z,120).filter(d=>d.kind==='house');if(D.length){const d=pick(D,R0),nd=nfkNode(d.x,d.z);if(nd>=0){yield* nfkGo(p,node,nd);yield {walk:[[d.x,d.z,G.nodes[nd][2]]]};}}}
+  const D=nfkDoors(p.x,p.z,120).filter(d=>d.kind==='house');if(D.length){const d=pick(D,R0),nd=nfkNode(d.x,d.z);if(nd>=0){yield* nfkGo(p,node,nd);yield {walk:[...(d.way||[]),[d.x,d.z,d.y??G.nodes[nd][2]]]};}}}  // (by its gate and up its steps, on a slope: d.way, js/nwtown.js)
 function nfkNew(id){if(NFK.people.length>=NFK_MAX)return null;const G=NFK.G,[x,z,y]=G.nodes[id];
   const p={man:null,x,z,y,h:R0()*6.3,v:1.0+R0()*0.5,lo:(R0()-0.5)*0.8,gen:null,cmd:null,pose:'stand',hidden:false,zb:null};
   p.man=makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0));p.gen=nfkWalker(p,id);NFK.people.push(p);return p;}

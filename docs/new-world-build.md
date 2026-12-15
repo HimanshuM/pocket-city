@@ -758,8 +758,8 @@ walkers and traffic share it without touching; a tile stays within budget.
 three parts, each playable and committed: 1 the streets, 2 the buildings (high street, green and town hall, terraces and
 cottages, old shops with their insides, parked plain cars, bunting), 3 walkers.
 - **The plan:** the main line of the railway ran straight down Ashby's high street; it now passes the town's west edge
-  (moved about 260 m), where Ashby's station will be, and the branch to Seabrook leaves it north of the town. To confirm
-  with the owner.
+  (moved about 260 m), where Ashby's station will be, and the branch to Seabrook leaves it north of the town. Confirmed by
+  the owner, 2026-12-15.
 - **Streets grown, not drawn:** 35 streets, 4.9 km, 46 junctions, 24 cul-de-sacs, laid out in about 0.13 s at boot from
   the town's own random numbers (the same every time); a Station Road to the station's site; a site kept for the green.
   Steepest street 9.8% (the class allows 10%).
@@ -810,6 +810,26 @@ line, and over the road at a junction, waiting at the kerb until no car is close
 a retaining wall, steps to the door, terraces of houses that stair-step, gardens on banks. Needed lightly on
 Greenholm, heavily on Silverhorn and the cliff villages.
 *Done when:* a terrace on a 12% street looks right from both ends and nobody walks into a wall.
+
+*Done 2026-12-15* (js/nwtown.js `ntwSteps`, `ntwKit`, `ntwFloor`; js/townkit.js `tkRowPlan`). A plot of homes whose
+pavement rises 0.3 m or more along its front is stepped: each house of a terrace or pair, each cottage, each villa stands
+on its own level, a step (15 cm) over the pavement at its higher end. Under each a platform whose sides are a stone
+retaining wall (to the pavement, to the next house down, at the back); steps up from the pavement at every gate; a terrace
+built a house at a time, so its roofs, chimneys and gardens step down the hill; drives and passages between groups laid on
+the slope. 144 of Ashby's 333 plots are stepped (it has no 12% street, so the test was a steeper Ashby in the test browser
+only: streets to 12.3%, a five-house terrace on 11%). Homes are no longer kept narrow on a slope (up to 24 m again).
+- **Walking:** the platforms and steps are floors (`ntwFloor`, in `nwGround`) and solid from below: from the pavement you go
+  up through the gate and the steps to the door; walking at a garden wall stops at it. Walkers going home go by the gate
+  and up the steps (a door's `way`).
+- **The ground:** under a stepped plot it follows the pavement along its front (sampled every 2 m: on a 24 m plot a
+  straight line rose through the pavement in a dip); the check under every street and pavement finds 1.8 cm at worst (3 cm
+  before). Under the platforms it can come up through their last few metres at the back or sides, where a 5 m triangle of
+  ground reaches out to the bank behind: grass rising to the back fence (1 m at worst, 1.6 m on the steep test; plots on one
+  level have always had the same).
+- **Cost:** a town tile's buildings 6.6 ms on average (6.3 before), the worst 24 (20), 6% more triangles; walkers and
+  traffic together clean (no car within 0.9 m of anyone crossing); the old world's towns as before.
+- **Not yet:** shops step (the high street's plots are kept narrow on a slope, so one level each: Ashby's high street is
+  gentle), houses whose floor is a storey below the street at the back (cliff villages), terraced back gardens.
 
 **P3. The street grower.** The planning tool for arterials (draws onto the map; the owner reviews), and the
 in-game grower for local streets inside districts. Suggested method: streets follow a direction field blended
@@ -1000,3 +1020,4 @@ Add as you go:
 | R4 traffic | done | 2026-12-15 | | js/nwtraffic.js: one traffic system for the new roads: lanes, junctions with give-way, U-turns at dead ends, tolls, joining into gaps, overtaking lanes, exits; island car mix, no bikes on the expressway; crash recovery; 10-min simulations at Kingsford and Ashby clean; 0.3 ms a frame with 30 cars |
 | R5 the roadside | done | 2026-12-15 | | js/nwroadside.js: direction and distance signs with real places and road distances, speed limits (traffic keeps to them), crash barriers, marker posts, lamps by road and place, power lines; lay-bys at viewpoints (the first, Strait View, added to the plan) |
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
+| P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |

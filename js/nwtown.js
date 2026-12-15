@@ -1,5 +1,5 @@
 /* ---------- new world towns ---------- */
-import {CH,PALS,R,clamp,hash2,rng,smooth} from './util.js';
+import {CH,PALS,R,clamp,hash2,rng,shade,smooth} from './util.js';
 import {NW} from './nwplan.js';
 import {nwDist} from './nwworld.js';
 import {nwPlace} from './nwregion.js';
@@ -11,7 +11,7 @@ import {chunks,meshOf} from './world.js';
 import {oBoxMake} from './collision.js';
 import {terVN} from './terrain.js';
 import {AO} from './contact.js';
-import {TK_Y,tkBandstand,tkBunting,tkKit,tkPal,tkRow,tkShopRow,tkTownHall,tkTownSign,tkTree} from './townkit.js';
+import {TK_Y,tkBandstand,tkBunting,tkKit,tkPal,tkRow,tkRowPlan,tkShopRow,tkTownHall,tkTownSign,tkTree} from './townkit.js';
 import {fadeDark} from './interiors.js';
 import {seat} from './seats.js';
 import {nwWaterAt} from './nwwater.js';
@@ -230,7 +230,7 @@ function ntwSides(T,r){const why=T.pwhy={},W1=(k,m)=>{why[k]=(why[k]||0)+m;},plo
       const [cx,cz]=ntwOff(E,s,0,1);if(hs&&Math.hypot(cx-T.x,cz-T.z)>T.R+10){s+=8;continue;}
       const shops=hs&&Math.hypot(cx-T.x,cz-T.z)<NTW_CORE;
       // (its width: shops 8 to 20 m, homes 8 to 24; narrower on a slope or a bend, so it doesn't stand far off the pavement at its ends)
-      const g=Math.abs(nrdPt(E,Math.min(s1,s+8)).y-nrdPt(E,s).y)/8;let w=Math.round(clamp(Math.min(shops?8+r()*12:8+r()*16,0.9/Math.max(g,0.01)),8,24)/4)*4;
+      const g=Math.abs(nrdPt(E,Math.min(s1,s+8)).y-nrdPt(E,s).y)/8;let w=Math.round(clamp(shops?Math.min(8+r()*12,0.9/Math.max(g,0.01)):8+r()*16,8,24)/4)*4;  // (homes step down a slope: ntwSteps)
       let F=null;
       for(;w>=8;w-=4){if(s+w>s1||bad.some(([p,q])=>s+w>p&&s<q))continue;const a=ntwOff(E,s,W,sg),b=ntwOff(E,s+w,W,sg),m=ntwOff(E,s+w/2,W,sg),ch=Math.hypot(b[0]-a[0],b[1]-a[1]);
         const dev=Math.abs((m[0]-(a[0]+b[0])/2)*(b[1]-a[1])-(m[1]-(a[1]+b[1])/2)*(b[0]-a[0]))/ch;if(dev>0.7)continue;F=ntwFrame(a,b,sg,E,s+w/2,nrdPt(E,s+w/2).y+NRD_Y+NRD_PVH-0.02);break;}
@@ -250,7 +250,7 @@ function ntwSides(T,r){const why=T.pwhy={},W1=(k,m)=>{why[k]=(why[k]||0)+m;},plo
         F.bk=[-1,1].map(sd=>Math.min(...[2,F.dep*0.5,F.dep-1].map(v=>clr(F.x+F.ux*sd*F.hu+F.nx*v,F.z+F.uz*sd*F.hu+F.nz*v,F.ux*sd,F.uz*sd))));
         F.bb=Math.min(...[-0.9,0,0.9].map(t=>clr(F.x+F.ux*t*F.hu+F.nx*F.dep,F.z+F.uz*t*F.hu+F.nz*F.dep,F.nx,F.nz)));
         F.ya=nrdPt(E,s).y+NRD_Y+NRD_PVH-0.04;F.yb=nrdPt(E,s+w).y+NRD_Y+NRD_PVH-0.04;}
-      Object.assign(F,{kind:shops?'shops':'homes',E,sg,s,w,seed:Math.floor(r()*1e9),num,near:hs||E.jn.some(j=>j.M===T.HS)&&s<70});num+=Math.round(w/4)*2;
+      Object.assign(F,{kind:shops?'shops':'homes',E,sg,s,w,seed:Math.floor(r()*1e9),num,near:hs||E.jn.some(j=>j.M===T.HS)&&s<70});num+=Math.round(w/4)*2;if(!shops)ntwSteps(F);
       plots.push(F);{const k=pkey(F.x,F.z);let L=pg.get(k);if(!L)pg.set(k,L=[]);L.push(F);}
       W1('built',w);s+=w+NTW_GAP+(shops?0:r()*2.5);}}
   // the green: levelled like a plot (its front on the high street's pavement), drawn by its own tile
@@ -274,18 +274,56 @@ function ntwSides(T,r){const why=T.pwhy={},W1=(k,m)=>{why[k]=(why[k]||0)+m;},plo
 function ntwLevel(x,z,h){if(!NTW.lg.size)return h;const L=NTW.lg.get(Math.floor(x/16)*100003+Math.floor(z/16));if(!L)return h;let sw=0,sv=0,fm=0,core=null;
   for(const P of L){const dx=x-P.x,dz=z-P.z,u=dx*P.ux+dz*P.uz,v=dx*P.nx+dz*P.nz;if(v<-0.05)continue;
     // (near its front no higher than the pavement beside it, so none of the ground's 5 m triangles rises through the pavement)
-    let y=P.y;if(P.ya!==undefined&&v<7){const yp=P.ya+(P.yb-P.ya)*clamp((u+P.hu)/(2*P.hu),0,1);if(yp<y)y=yp+(y-yp)*smooth(4,7,v);}
+    let y=P.units?ntwPav(P,P.sg*u)-0.06:P.y;if(P.ya!==undefined&&v<7){const yp=P.ya+(P.yb-P.ya)*clamp((u+P.hu)/(2*P.hu),0,1);if(yp<y)y=yp+(y-yp)*smooth(4,7,v);}
     const eu=Math.abs(u)-P.hu,ev=v-P.dep,bu=P.bk?P.bk[u<0?0:1]:NTW_BANK,bv=P.bb??NTW_BANK;
     if(eu<=0&&ev<=0){core=core===null?y:Math.max(core,y);continue;}
     const t=Math.max(eu>0?eu/Math.max(bu,0.01):0,ev>0?ev/Math.max(bv,0.01):0);if(t>=1)continue;const f=1-t*t*(3-2*t);sw+=f;sv+=f*(y-h);fm=Math.max(fm,f);}
   if(core!==null)return core;return sw?h+sv/sw*fm:h;}
 // a frame for building plot P in tile k: the town kit's (js/townkit.js) at the plot's height (everything it builds lifted to it,
 // its solids turned boxes), turned to face the street (v toward it)
-function ntwKit(k,P){const h=Math.atan2(-P.nx,-P.nz),K=tkKit(k,P.x-k.ox,P.z-k.oz,h,rng(P.seed)),y=P.y-TK_Y,W=K.W;
-  K.sol=(u,v,hu,hv,top,bot)=>{const [X,Z]=W(u,v);k.boxes.push(oBoxMake(k.ox+X,k.oz+Z,h,hu,hv,top+y,(bot===undefined?TK_Y-1.5:bot)+y));};
-  K.smoke=(u,yy,v)=>{const [X,Z]=W(u,v);(k.chimneys||(k.chimneys=[])).push(k.ox+X,yy+y,k.oz+Z);};
-  K.run=f=>{const gbs=[k.B,k.P,k.G],st=gbs.map(g=>g.p.length);twFrame(gbs,P.x-k.ox,P.z-k.oz,h,f);gbs.forEach((g,j)=>{for(let i=st[j]+1;i<g.p.length;i+=3)g.p[i]+=y;});};
+function ntwKit(k,P){const h=Math.atan2(-P.nx,-P.nz),K=tkKit(k,P.x-k.ox,P.z-k.oz,h,rng(P.seed)),y=P.y-TK_Y,W=K.W,gbs=[k.B,k.P,k.G],U=P.units;
+  // (on a slope, dy: how far the unit being built stands over P.y; marks: where in the builders each unit's shapes start)
+  let dy=0,marks=[];const lv=(a,b)=>{let m=-1e9;for(const q of U)if(q[0]<b-0.01&&q[1]>a+0.01)m=Math.max(m,q[2]);return m>-1e9?m-P.y:dy;};
+  K.at=(a,b)=>{dy=lv(a,b);marks.push([gbs.map(g=>g.p.length),dy]);};
+  K.sol=(u,v,hu,hv,top,bot)=>{const [X,Z]=W(u,v);k.boxes.push(oBoxMake(k.ox+X,k.oz+Z,h,hu,hv,top+y+dy,(bot===undefined?TK_Y-1.5:bot)+y+dy));};
+  K.smoke=(u,yy,v)=>{const [X,Z]=W(u,v);(k.chimneys||(k.chimneys=[])).push(k.ox+X,yy+y+dy,k.oz+Z);};
+  if(U){const pav=u=>ntwPav(P,u),fl=u=>{const rise=P.y+dy-pav(u),n=rise<0.08?0:Math.max(1,Math.ceil(rise/NTW_RISE));return {rise,n,L:n*NTW_TREAD};},notch=[];
+    // (a house's door: its floor's height, and the way to it from the pavement through its gate and up its steps, for walkers)
+    const d0=K.door;K.door=(u,v,kind,floors)=>{const d=d0(u,v,kind,floors);if(d){d.y=P.y+dy;const f=fl(u),A=W(u,0.6),B=W(u,-f.L-0.2);d.way=[[k.ox+A[0],k.oz+A[1],pav(u)],[k.ox+B[0],k.oz+B[1],P.y+dy]];}return d;};
+    // (steps up from the pavement at a gate: each tread from its riser back to the flight's top, over a stone base; returns its length)
+    K.flight=(u,vf,c)=>{const f=fl(u);if(!f.n)return 0;notch.push([u,f.L,dy]);const b=TK_Y-f.rise-0.3;
+      for(let i=0;i<f.n;i++){const t=TK_Y-f.rise+f.rise*(i+1)/f.n,d=f.L-i*NTW_TREAD;K.P.box(u,b,-i*NTW_TREAD-d/2,1.1,t-b,d,i%2?P.rc:shade(P.rc,1.06));}
+      return f.L;};  // (walked on: ntwFloor)
+    // (a passage or drive between groups laid on the ground's slope (ntwLevel), whatever level it's built at)
+    K.ramp=(a,b,v0,v1,c)=>{const yr=u=>TK_Y+pav(u)-0.03-P.y-dy,q=[[a,yr(a),v0],[b,yr(b),v0],[b,yr(b),v1],[a,yr(a),v1]];K.P.quad(v1<v0?[q[0],q[3],q[2],q[1]]:q,[0,1,0],c);};
+    // (each unit's platform: its top just under what's on it, its sides a retaining wall down to under the ground, cut at its steps)
+    K.post=()=>{for(const [u0,u1] of U){K.at(u0,u1);const top=TK_Y-0.03,lo=TK_Y-(P.y+dy-Math.min(pav(u0),pav(u1)))-0.45,D=P.dep-0.1,c=P.rc,ns=notch.filter(n=>n[0]>u0&&n[0]<u1).sort((p,q)=>p[0]-q[0]);
+      // (each piece solid, so its front and sides stop you from below; walked on from above: ntwFloor)
+      const box=(a,b,v0,v1)=>{if(b-a>0.02&&v0-v1>0.02){K.P.box((a+b)/2,lo,(v0+v1)/2,b-a,top-lo,v0-v1,c);K.sol((a+b)/2,(v0+v1)/2,(b-a)/2,(v0-v1)/2,TK_Y-0.02,lo);}},Lm=ns.reduce((m,n)=>Math.max(m,n[1]),0);
+      box(u0,u1,-Lm,-D);let a=u0;for(const [u,L] of ns){box(a,u-0.55,0,-Lm);box(u-0.55,u+0.55,-L,-Lm);a=u+0.55;}box(a,u1,0,-Lm);}};}
+  K.run=f=>{const st=gbs.map(g=>g.p.length);dy=0;marks=[[st,0]];twFrame(gbs,P.x-k.ox,P.z-k.oz,h,()=>{f();if(K.post)K.post();});
+    for(let m=0;m<marks.length;m++){const [s0,d]=marks[m],s1=m+1<marks.length?marks[m+1][0]:gbs.map(g=>g.p.length);gbs.forEach((g,j)=>{for(let i=s0[j]+1;i<s1[j];i+=3)g.p[i]+=y+d;});}};
   K.y=y;return K;}
+// a plot of homes on a slope: the stretches that stand at a level of their own (tkRowPlan's units, js/townkit.js) and their
+// levels (a step over the pavement at its higher end), the pavement's height along its front (P.pf, ntwPav) and the
+// colour of its retaining walls (P.rc); a plot whose pavement rises less than NTW_FLAT along it stays at one level
+const NTW_PF=2,NTW_FLAT=0.3,NTW_RISE=0.19,NTW_TREAD=0.3,NTW_STEP=0.15,NTW_WALLS=[0x8f8a80,0xa39b8c,0x8c6a58,0x9a8f7a,0x7f7a72];
+function ntwKinds(P){return P.near?[['terrace',3],['cots',3],['semi',1],['cottage',1]]:[['semi',3],['cottage',2],['villa',2],['cots',2],['terrace',1]];}
+function ntwSteps(P){if(Math.abs(P.yb-P.ya)<NTW_FLAT)return;const {units}=tkRowPlan(rng(P.seed),P.w,ntwKinds(P));if(!units.length)return;
+  // (the pavement's top along the plot's front every NTW_PF m: P.pf, read by ntwPav; P.sg: the frame's u against the plot's)
+  P.sg=P.ux*-P.nz+P.uz*P.nx;const m=Math.max(2,Math.ceil(2*P.hu/NTW_PF));P.pf=[];for(let i=0;i<=m;i++)P.pf.push(nrdPt(P.E,P.s+P.w*i/m).y+NRD_Y+NRD_PVH);
+  P.units=units.map(([a,c])=>{let y=-1e9;for(let u=a;u<=c+0.01;u+=0.5)y=Math.max(y,ntwPav(P,Math.min(u,c)));return [a,c,y+NTW_STEP];});P.rc=NTW_WALLS[P.seed%NTW_WALLS.length];}
+// the pavement's top in front of a stepped plot at u along its frame (the town kit's u)
+function ntwPav(P,u){const m=P.pf.length-1,t=clamp((P.sg*u+P.hu)/(2*P.hu),0,1)*m,i=Math.min(m-1,Math.floor(t));return P.pf[i]+(P.pf[i+1]-P.pf[i])*(t-i);}
+// the floor at (x, z) on a stepped plot's platforms and steps (from nwGround, js/nwland.js): the highest no higher than lim, or null
+function ntwFloor(x,z,lim){if(!NTW.lg.size)return null;const L=NTW.lg.get(Math.floor(x/16)*100003+Math.floor(z/16));if(!L)return null;let best=null;
+  for(const P of L){if(!P.units)continue;const dx=x-P.x,dz=z-P.z,ku=-dx*P.nz+dz*P.nx,kv=-(dx*P.nx+dz*P.nz);if(kv>0||kv<-P.dep+0.1)continue;
+    for(const [u0,u1,l] of P.units){if(ku<u0||ku>u1)continue;let y=l;
+      // (on a flight: from the pavement up, a tread at a time; the gates are where tkFront put its paths, in the middle of a house)
+      const pu=(u0+u1)/2;if(Math.abs(ku-pu)<0.55){const pv=ntwPav(P,pu),rise=l-pv,n=rise<0.08?0:Math.max(1,Math.ceil(rise/NTW_RISE));
+        if(n&&-kv<n*NTW_TREAD)y=pv+rise*Math.min(n,Math.floor(-kv/NTW_TREAD)+1)/n;}
+      if(y<=lim&&(best===null||y>best))best=y;}}
+  return best;}
 // does tile (cx, cz) have a town's buildings? (nwChunk marks it: ch.ntw)
 const ntwHas=(cx,cz)=>NTW.tiles.has(wrapCX(cx)+','+wrapCZ(cz));
 // a loaded tile's buildings (its own meshes in its group, its solids, doors, cars, seats and chimneys added to the tile's): built
@@ -306,7 +344,7 @@ function ntwDraw(k,cx,cz){const L=NTW.tiles.get(wrapCX(cx)+','+wrapCZ(cz));if(!L
   for(const it of L){if(it.bunt){const [A,B]=it.bunt,v=p=>[p[0]-wx-k.ox,p[1],p[2]-wz-k.oz];tkBunting(k.P,v(A),v(B),22,1.0);continue;}
     const t0=performance.now(),{P,T}=it,K=ntwKit(k,P),o=T.pal;
     if(P.kind==='shops')K.run(()=>tkShopRow(K,P.w,P.dep,{...o,pShop:0.8,num:P.num,yard:P.dep>=12}));
-    else if(P.kind==='homes')K.run(()=>tkRow(K,P.w,P.dep,{...o,num:P.num,kinds:P.near?[['terrace',3],['cots',3],['semi',1],['cottage',1]]:[['semi',3],['cottage',2],['villa',2],['cots',2],['terrace',1]]}));
+    else if(P.kind==='homes')K.run(()=>tkRow(K,P.w,P.dep,{...o,num:P.num,kinds:ntwKinds(P),step:!!P.units}));
     else if(P.kind==='green')ntwGreen(K,P,T,k);
     const ms=performance.now()-t0,S=NTW.stat[P.kind]||(NTW.stat[P.kind]={n:0,ms:0,worst:0});S.n++;S.ms+=ms;S.worst=Math.max(S.worst,ms);}}
 // the green (plot P: u along the high street, v toward it, its front on the pavement): a lawn with paths, trees round it,
@@ -330,11 +368,15 @@ function ntwGround(T){const S=CH/16,C=new Map(),gh=(i,j)=>{const k=i*1e6+j;let h
   for(const N of NRD.ends)if(N.E.town===T)for(let a=0;a<6.28;a+=0.2)for(let r=0;r<N.C.rt+N.C.sh-0.1;r+=0.7)pts.push([N.x+Math.cos(a)*r,N.z+Math.sin(a)*r]);
   for(const J of NRD.juncs)if(J.S.town===T)for(let dx=-J.R;dx<=J.R;dx+=0.7)for(let dz=-J.R;dz<=J.R;dz+=0.7)pts.push([J.x+dx,J.z+dz]);
   for(const [x,z] of pts){const sf=nrdSurf(x,z);if(sf===null)continue;const g=drawn(x,z)-(sf-0.002);if(g>worst){worst=g;at=[Math.round(x),Math.round(z)];}}
-  return {worst:+worst.toFixed(3),at,points:pts.length};}
+  // (and under every stepped plot's platforms: the ground must stay under their tops, every 0.5 m)
+  let pw=-1e9,pat=null,pn=0;for(const P of T.plots)if(P.units)for(const [u0,u1,l] of P.units)for(let u=u0+0.1;u<u1;u+=0.5)for(let v=0.1;v<P.dep-0.2;v+=0.5){
+    const x=P.x-P.nz*u+P.nx*v,z=P.z+P.nx*u+P.nz*v,g=drawn(x,z)-(l-0.03);pn++;if(g>pw){pw=g;pat=[Math.round(x),Math.round(z)];}}
+  return {worst:+worst.toFixed(3),at,points:pts.length,platforms:{worst:+pw.toFixed(3),at:pat,points:pn}};}
 // (console) each town: its streets, their lengths, junctions, dead ends, the steepest, the ground under them, how long it took
 function ntwCheck(){return NTW.towns.map(T=>{const S=T.streets;let len=0,g=0,dead=0;for(const E of S){len+=E.len;for(let i=1;i<E.n;i++)g=Math.max(g,Math.abs(E.y[i]-E.y[i-1])/NRD_STEP);dead+=E.ends?E.ends.length:0;}
   return {town:T.name,streets:S.length,km:+(len/1000).toFixed(2),junctions:NRD.juncs.filter(J=>S.includes(J.S)).length,deadEnds:dead,steepest:+(g*100).toFixed(1)+'%',ground:ntwGround(T),sites:T.sites.map(s=>s.kind).join(','),ms:+T.ms.toFixed(1)};});}
 export {NTW_BUILT,NTW_R,NTW_HSW,NTW_RF,NTW_LEVELS,NTW_STEEP,NTW_JGAP,NTW_CLEAR,NTW_PAR,NTW_MIN,NTW_GREEN,NTW_STN,NTW,
   ntwResample,ntwSmooth,ntwSeg,ntwInRect,ntwLines,ntwTown,ntwLayout,ntwCheck,ntwIn,NTW_JG,ntwPins,ntwGround,ntwFinish,
   NTW_CORE,NTW_DMIN,NTW_DMAX,NTW_BANK,NTW_GAP,ntwOff,ntwFrame,ntwOver,ntwSides,ntwLevel,ntwKit,ntwDraw,ntwGreen,ntwHas,
-  ntwBuild,updateNwTown,ntwPending};
+  ntwBuild,updateNwTown,ntwPending,NTW_FLAT,NTW_RISE,NTW_TREAD,NTW_STEP,NTW_WALLS,ntwKinds,ntwSteps,ntwFloor,NTW_PF,
+  ntwPav};

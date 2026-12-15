@@ -106,7 +106,7 @@ function tkBack(K,u0,u1,v0,v1){const {P,r}=K,w=u1-u0,dep=v0-v1,uc=(u0+u1)/2;if(w
 function tkFront(K,u0,u1,vf,kind,col,paths,drive){const {P,r}=K,dep=-vf,uc=(u0+u1)/2;if(dep<0.9)return;
   const g=pick(GREENS,r),pc=pick([0xcfc7b8,0xa5694f,0xb9ad93,0x8e8a84],r);P.box(uc,TK_Y,vf/2,u1-u0,0.06,dep,dep<2.2&&r()<0.35?0xb9ad93:g);
   const gaps=paths.map(u=>[u-u0-0.55,u-u0+0.55]);if(drive){gaps.push([drive[0]-u0,drive[1]-u0]);P.box((drive[0]+drive[1])/2,TK_Y+0.06,vf/2,drive[1]-drive[0],0.03,dep,0x8e8a84);}
-  for(const u of paths)P.box(u,TK_Y+0.06,vf/2,0.95,0.035,dep,pc);
+  for(const u of paths){P.box(u,TK_Y+0.06,vf/2,0.95,0.035,dep,pc);if(K.flight)K.flight(u,vf,pc);}  // (on a slope, steps up from the pavement: js/nwtown.js)
   tkBound(K,u0,-0.14,u1,-0.14,kind,col,gaps);
   // flowers under the windows, a shrub, the bins
   const free=(a,b)=>!paths.some(u=>u>a-0.6&&u<b+0.6)&&!(drive&&drive[0]<b&&drive[1]>a);
@@ -117,34 +117,50 @@ function tkFront(K,u0,u1,vf,kind,col,paths,drive){const {P,r}=K,dep=-vf,uc=(u0+u
    to pick from, brick, render: colours for each, roofs, kinds: what to build ('terrace', 'cots', 'semi', 'cottage',
    'villa') with each kind's share, num: the first house number}. Each group of houses gets its front garden, its
    boundary, the fences between its gardens and what's in them. */
-function tkRow(K,len,dep,o){const {r,P}=K,groups=[];let tot=0,guard=0;
-  const kinds=o.kinds,sum=kinds.reduce((a,q)=>a+q[1],0),roll=()=>{let t=r()*sum;for(const q of kinds){t-=q[1];if(t<=0)return q[0];}return kinds[0][0];};
+/* the groups of houses tkRow builds along len (its first rolls of r, so a caller can know them beforehand with a fresh
+   rng of the same seed: js/nwtown.js): [{kd, w, n, gap}], their total length tot; and on a slope (o.step) the stretches
+   that each stand at a level of their own, units: [[u0, u1], ...] from u = -tot/2 (each house of a terrace or a pair, each
+   cottage, a villa) */
+function tkRowPlan(r,len,kinds){const groups=[];let tot=0,guard=0;
+  const sum=kinds.reduce((a,q)=>a+q[1],0),roll=()=>{let t=r()*sum;for(const q of kinds){t-=q[1];if(t<=0)return q[0];}return kinds[0][0];};
   while(tot<len-4&&guard++<40){const rem=len-tot,kd=roll();let w=0,g={kd};
     if(kd==='terrace'){g.n=Math.min(Math.floor(rem/4),3+Math.floor(r()*4));w=g.n*4;}
     else if(kd==='cots'){g.n=Math.min(Math.floor(rem/8),1+Math.floor(r()*3));w=g.n*8;}
     else if(kd==='semi')w=16;else if(kd==='villa')w=12;else w=8;
     if(w<4||w>rem){if(rem<8)break;continue;}
     g.w=w;g.gap=kd==='terrace'||kd==='cots'?(r()<0.5?1.1:3.2):3.2;if(tot+w+g.gap>len)g.gap=Math.max(0,len-tot-w);groups.push(g);tot+=w+g.gap;}
-  if(!groups.length)return;tot-=groups[groups.length-1].gap;groups[groups.length-1].gap=0;
+  if(groups.length){tot-=groups[groups.length-1].gap;groups[groups.length-1].gap=0;}
+  const units=[];let u=-tot/2;for(const g of groups){const p=g.kd==='terrace'?4:g.kd==='cots'||g.kd==='semi'?8:g.w;for(let a=0;a<g.w-0.01;a+=p)units.push([u+a,u+a+p]);u+=g.w+g.gap;}
+  return {groups,tot,units};}
+/* one side of a street (see above). On a slope (o.step) each unit of tkRowPlan stands at its own level: K.at(u0, u1) before
+   its things are built (the frame lifts them: ntwKit), each house of a terrace or a pair built on its own so its roof steps
+   with it, the front garden deep enough for the steps up from the pavement (K.flight at each gate), the passages and drives
+   between groups laid on the slope (K.ramp) and the back fence one piece a house */
+function tkRow(K,len,dep,o){const {r,P}=K,st=!!o.step,{groups,tot}=tkRowPlan(r,len,o.kinds);
+  if(!groups.length)return;const at=(a,b)=>{if(st)K.at(a,b);},fmin=st?2.4:0;
   let u=-tot/2,num=o.num||1;const bk=pick(['wall','wall','hedge','picket','rail','stone'],r);
   groups.forEach((g,gi)=>{const [fs,col0,trim]=tkWall(o,r),brick=fs==='brick'||fs==='rubble',roof=pick(o.roofs,r),u0=u,u1=u+g.w;
     const kind=r()<0.7?bk:pick(['wall','hedge','picket','rail','stone'],r),bcol=kind==='hedge'?pick([0x3d6b3a,0x477a3f,0x386334],r):kind==='picket'?0xf4f1ea:kind==='rail'?0x2b2e34:kind==='stone'?TK_STONE:fs==='brick'?shade(col0,0.92):fs==='rubble'?shade(col0,0.9):0xb9b2a4;
-    const back=(a,b,v0)=>{tkBack(K,a,b,v0,-dep+0.2);tkBound(K,a,v0,a,-dep+0.2,'fence',TK_FENCE);};
-    if(g.kd==='terrace'){const vf=-(1.6+r()*1.6),d=8,fl=2,doors=[],chim=[];  // one long house, a door every 4 m
+    const back=(a,b,v0)=>{tkBack(K,a,b,v0,-dep+0.2);tkBound(K,a,v0,a,-dep+0.2,'fence',TK_FENCE);if(st)tkBound(K,a,-dep+0.1,b,-dep+0.1,'fence',TK_FENCE);};
+    if(g.kd==='terrace'){const vf=Math.min(-(1.6+r()*1.6),-fmin),d=8,fl=2,doors=[],chim=[],porch=r()<0.3?1:0;  // one long house, a door every 4 m
       for(let i=0;i<g.n;i++){doors.push(i*4+2);if(i)chim.push(u0+i*4);}
-      tkHouse(K,u0,vf,g.w,d,fl,{fs,col:col0,roof,doors,chim,trim,num,porch:r()<0.3?1:0});num+=g.n*2;
-      for(let i=0;i<g.n;i++){const a=u0+i*4;tkFront(K,a,a+4,vf,kind,bcol,[a+2]);if(i)tkBound(K,a,vf,a,-0.3,kind==='hedge'?'hedge':'wall',bcol);back(a,a+4,vf-d);}}
-    else if(g.kd==='cots'){for(let i=0;i<g.n;i++){const a=u0+i*8,vf=-(2+r()*2.2),d=8,fl=r()<0.8?2:1,[fs2,col2,trim2]=tkWall(o,r);  // cottages side by side, each its own wall, colour and height
+      if(!st){tkHouse(K,u0,vf,g.w,d,fl,{fs,col:col0,roof,doors,chim,trim,num,porch});num+=g.n*2;}
+      for(let i=0;i<g.n;i++){const a=u0+i*4;at(a,a+4);if(st){tkHouse(K,a,vf,4,d,fl,{fs,col:col0,roof,doors:[2],chim:i?[a]:[],trim,num,porch,rh:2});num+=2;}
+        tkFront(K,a,a+4,vf,kind,bcol,[a+2]);if(i)tkBound(K,a,vf,a,-0.3,kind==='hedge'?'hedge':'wall',bcol);back(a,a+4,vf-d);}}
+    else if(g.kd==='cots'){for(let i=0;i<g.n;i++){const a=u0+i*8,vf=Math.min(-(2+r()*2.2),-fmin),d=8,fl=r()<0.8?2:1,[fs2,col2,trim2]=tkWall(o,r);at(a,a+8);  // cottages side by side, each its own wall, colour and height
         tkHouse(K,a,vf,8,d,fl,{fs:fs2,col:col2,roof:pick(o.roofs,r),doors:[4],chim:[a+(r()<0.5?0.6:7.4)],trim:trim2,num,porch:Math.floor(r()*3),rh:fl===1?2.6:0});num+=2;
         tkFront(K,a,a+8,vf,kind,bcol,[a+4]);if(i)tkBound(K,a,vf,a,-0.3,kind,bcol);back(a,a+8,vf-d);}}
-    else{const semi=g.kd==='semi',vf=-(3.2+r()*2.4),d=8,fl=g.kd==='cottage'&&r()<0.3?1:2,col=col0,across=!semi&&r()<0.3;  // a pair, a cottage or a villa, a drive beside it
-      tkHouse(K,u0,vf,g.w,d,fl,{fs,col,roof,doors:semi?[4,12]:[g.w/2],chim:semi?[u0+8]:[u0+(r()<0.5?0.7:g.w-0.7)],trim,num,porch:1+Math.floor(r()*2),across,rh:fl===1?2.6:0});num+=semi?4:2;
-      const drv=g.gap>=3?[u1,u1+g.gap]:null;tkFront(K,u0,u1+(drv?g.gap:0),vf,kind,bcol,semi?[u0+4,u0+12]:[u0+g.w/2],drv);
-      if(drv&&r()<0.4)K.car(u1+g.gap/2,vf-1.5-r()*2,Math.PI);
-      if(semi){back(u0,u0+8,vf-d);back(u0+8,u1,vf-d);}else back(u0,u1,vf-d);}
-    if(g.gap>0.5&&g.gap<3)P.box(u1+g.gap/2,TK_Y,-dep/2,g.gap,0.05,dep,0xb9ad93);  // a passage through to the back
+    else{const semi=g.kd==='semi',vf=-(3.2+r()*2.4),d=8,fl=g.kd==='cottage'&&r()<0.3?1:2,col=col0,across=!semi&&r()<0.3,rh=fl===1?2.6:0;  // a pair, a cottage or a villa, a drive beside it
+      const chim=semi?[u0+8]:[u0+(r()<0.5?0.7:g.w-0.7)],porch=1+Math.floor(r()*2),drv=g.gap>=3?[u1,u1+g.gap]:null;
+      if(st&&semi){for(const i of [0,1]){const a=u0+i*8;at(a,a+8);tkHouse(K,a,vf,8,d,fl,{fs,col,roof,doors:[4],chim:[u0+8],trim,num:num+i*2,porch,rh:rh||2.2});tkFront(K,a,a+8,vf,kind,bcol,[a+4]);if(i)tkBound(K,a,vf,a,-0.3,kind,bcol);back(a,a+8,vf-d);}num+=4;}
+      else{at(u0,u1);tkHouse(K,u0,vf,g.w,d,fl,{fs,col,roof,doors:semi?[4,12]:[g.w/2],chim,trim,num,porch,across,rh});num+=semi?4:2;
+        tkFront(K,u0,u1+(drv&&!st?g.gap:0),vf,kind,bcol,semi?[u0+4,u0+12]:[u0+g.w/2],drv&&!st?drv:null);
+        if(semi){back(u0,u0+8,vf-d);back(u0+8,u1,vf-d);}else back(u0,u1,vf-d);}
+      if(drv&&st)K.ramp(u1,u1+g.gap,0,vf-0.5,0x8e8a84);
+      if(drv&&r()<0.4)K.car(u1+g.gap/2,vf-1.5-r()*2,Math.PI);}
+    if(g.gap>0.5&&g.gap<3){if(st)K.ramp(u1,u1+g.gap,0,-dep,0xb9ad93);else P.box(u1+g.gap/2,TK_Y,-dep/2,g.gap,0.05,dep,0xb9ad93);}  // a passage through to the back
     u=u1+g.gap;});
-  tkBound(K,u,-13.8,u,-dep+0.2,'fence',TK_FENCE);tkBound(K,-tot/2,-dep+0.1,tot/2,-dep+0.1,'fence',TK_FENCE);}
+  tkBound(K,u,-13.8,u,-dep+0.2,'fence',TK_FENCE);if(!st)tkBound(K,-tot/2,-dep+0.1,tot/2,-dep+0.1,'fence',TK_FENCE);}
 /* one side of a high street: shops with rooms over them and town houses in an unbroken row straight on the pavement,
    each its own width (4, 8 or 12 m), height, wall and roof, their yards behind. A shop's front is frShops' (js/fronts.js)
    and its door a real one. o as tkRow's, and pShop: the share that are shops; yard: false for no yards behind (the
@@ -265,4 +281,6 @@ function townHomes(k,C){const {P}=k,r0=rng(hash2(Math.round(k.ox)+17,Math.round(
   if(r0()<0.5){for(let i=0;i<3;i++)leafTree(P,(r0()-0.5)*(mw-4),TK_Y,(r0()-0.5)*(md-4),0.7+r0()*0.4,pick(GREENS,r0));}
   else for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j+=2){const x=(ns?i*5:j*4),z=(ns?j*4:i*5);P.box(x,TK_Y+0.06,z,ns?4:3.2,0.07,ns?3.2:4,TK_SOIL);
       for(let q=-1;q<=1;q++)P.box(x+(ns?q*1.2:0),TK_Y+0.13,z+(ns?0:q*1.2),ns?0.2:2.6,0.2+r0()*0.25,ns?2.6:0.2,r0()<0.3?0x7aa83a:0x4f8a43);}}
-export {TK_Y,TK_SOIL,TK_FENCE,TK_STONE,TK_COBBLE,TK_BLOOMS,tkBin,tkKit,tkTree,tkBound,tkBorder,tkDoor,tkHouse,tkShed,tkBack,tkFront,tkRow,tkShopRow,TK_WASH,TK_RUBBLE,TK_GRIT,TK_PANEL,tkWall,tkTownHall,tkBandstand,tkLamp,TK_FLAGS,tkBunting,tkTownSign,townShops,tkPal,townHomes};
+export {TK_Y,TK_SOIL,TK_FENCE,TK_STONE,TK_COBBLE,TK_BLOOMS,tkBin,tkKit,tkTree,tkBound,tkBorder,tkDoor,tkHouse,tkShed,
+  tkBack,tkFront,tkRow,tkShopRow,TK_WASH,TK_RUBBLE,TK_GRIT,TK_PANEL,tkWall,tkTownHall,tkBandstand,tkLamp,TK_FLAGS,
+  tkBunting,tkTownSign,townShops,tkPal,townHomes,tkRowPlan};
