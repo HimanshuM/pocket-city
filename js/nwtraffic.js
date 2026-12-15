@@ -35,7 +35,7 @@ import {NXW,nxwAt} from './nwxway.js';
      crash its driver finds its lane again here (ntfFit, ntfPlan, ntfRecover: from js/crash.js) or leaves it in the road.
    ntfCheck() in the console: the network's paths, nodes and joins. */
 const NTF_LW=3.65,NTF_OL=NRD_CLS.mway.med+NRD_CLS.mway.lw*1.5,NTF_ML=1.8;  // (lanes: an expressway's lane width and its outer lane's middle from its middle; a two-way road's lanes from its middle)
-const NTF_V={main:21,mway:30,slip:17},NTF_LAT=2.4,NTF_ACC=2.3,NTF_BRK=4.5,NTF_PLAN=450;  // (cruising speeds m/s; sideways acceleration round bends; accelerating and braking; how far ahead a car's way is chosen)
+const NTF_V={main:80/3.6,mway:110/3.6,slip:60/3.6},NTF_LAT=2.4,NTF_ACC=2.3,NTF_BRK=4.5,NTF_PLAN=450;  // (cruising speeds m/s; sideways acceleration round bends; accelerating and braking; how far ahead a car's way is chosen)
 const NTF_R0=280,NTF_R1=900,NTF_FAR=1000,NTF_DROP=1300,NTF_PER=110;  // (where new cars appear; out of view beyond NTF_FAR they go; a car for every NTF_PER m of lane near you)
 const NTF={cars:[],paths:[],nodes:[],spawn:[],cum:null,grid:new Map(),ver:-1,n:0,want:0,tw:0,id:0,ms:0};
 let _ntfnfFresh=true;
@@ -332,4 +332,5 @@ function ntfCheck(){if(NTF.ver!==NRD.ms)ntfSetup();const bad=[];let L=0;
 export {NTF_LW,NTF_OL,NTF_ML,NTF_V,NTF_LAT,NTF_ACC,NTF_BRK,NTF_PLAN,NTF_R0,NTF_R1,NTF_FAR,NTF_DROP,NTF_PER,NTF,NTF_B1,
   ntfPath,ntfWay,ntfXf,ntfXWay,ntfBlend,ntfSlipWay,ntfTurn,ntfRing,ntfSetup,ntfIdx,ntfAt,ntfAhead,ntfChoose,ntfPlan,
   ntfTimes,ntfClash,ntfCanGo,ntfNearBuild,ntfNear,ntfLaneClear,ntfMergeOk,ntfSeen,ntfSpawn,ntfDrop,ntfPose,
-  updateNwTraffic,ntfPick,ntfFit,ntfRecover,ntfPlanBack,ntfCheck,_ntfnfFresh,_ntfnb,_ntflc,_ntfmg,_ntfpo,_ntfah,_ntfav,_ntfcand};
+  updateNwTraffic,ntfPick,ntfFit,ntfRecover,ntfPlanBack,ntfCheck,_ntfnfFresh,_ntfnb,_ntflc,_ntfmg,_ntfpo,_ntfah,_ntfav,
+  _ntfcand,ntfBack,ntfFwd,_ntfnb2,_ntfmgl};

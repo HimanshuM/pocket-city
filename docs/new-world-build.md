@@ -719,6 +719,31 @@ road; frame time for traffic under 1 ms with the High setting's car count.
 **R5. The roadside.** Direction signs with real place names and distances, speed limits, crash barriers, verges,
 lamps by road class and region, power lines, lay-bys at the plan's viewpoints (`VIEWS`).
 
+*Done 2026-12-15* (js/nwroadside.js, js/nwroads.js; CLAUDE.md, "The new world", **The roadside**):
+- **Signs with real places:** every city, town and village of the plan the roads reach (Kingsford, Ashby, Northgate,
+  and on the Silverhorn Whitecombe and Deepwater) is reached where the network comes nearest it. After every junction
+  a distance sign lists the places ahead and how far by road (the shortest way along the traffic network, one-way slip
+  roads included, never by turning back); before every junction a direction sign shows an arrow for each way out and
+  where it leads ("< EXPRESSWAY", "^ NORTHGATE 9.2"); places under a kilometre away by name alone. Green on main roads,
+  blue on the expressway, letters lit at night. 24 boards on the pilot.
+- **Speed limits:** a roundel with each distance sign and on each exit: 80 km/h on main roads, 110 on the expressway,
+  60 on slip roads; traffic now keeps to them.
+- **Crash barriers** where the bank falls more than 2 m beyond the verge and leading on to every bridge (solid, the
+  ends sloping into the ground); **marker posts** every 50 m elsewhere, with reflectors; **lamps** along slip roads and
+  junction roads, round every junction and through settlements (an iron lantern in a town, a steel column elsewhere),
+  lighting the road at night; **power lines** on wooden poles along the main roads in the country.
+- **A lay-by at a viewpoint:** none of the plan's viewpoints was by a built road, so (the owner's choice) the plan has
+  a new one, **Strait View**, on the free road above Ashby: the one stretch on Greenholm with a clear sight of the
+  Great Strait Bridge's main span (Halfway Island hides it from lower down), 5.5 km off. The road widens into a lay-by
+  (its edge line broken), with a P sign, brown signs 300 m before it each way, a bench facing the most open view (you
+  can sit on it), a bin and an information board about the bridge you read with E. Lay-bys come by themselves wherever
+  a built road passes a viewpoint.
+- **Checked:** pictures of each by day and the lamps and signs at night; the ground under every road's asphalt and the
+  lay-by's (at least 1.6 cm, 15 cm at the lay-by); the board opens, the bench is a seat; a four-minute traffic
+  simulation at the new speeds clean; the old world as before. Tiles at the junctions build in 9 to 12 ms on average
+  (worst 31 ms); the roadside is worked out in about 0.3 s the first time a tile with a road is built.
+- **Not yet:** road numbers on signs (the plan has none), lamps and signs on the islands' other roads as they're built.
+
 ### Phase P: places
 
 **P1. A town: Ashby.** A settlement plan from the map's point and size: where the high street, the green and the
@@ -921,3 +946,4 @@ Add as you go:
 | R2 bridges, viaducts, tunnels | done | 2026-12-15 | | Bridges and viaducts: girder, stone arch, suspension; the Great Strait Bridge (5.2 km, main span 1,100 m, 62 m clear) drivable from Pocket Island to Kingsford; a ship passing under. Tunnels: the Silverhorn's from Whitecombe, 2.5 km, out onto a ledge on the fjord's wall; portals, lit tube, walking and driving inside |
 | R3 expressways | done | 2026-12-15 | | Greenholm's expressway, 11.5 km from Pocket Island over the Great Strait Bridge's upper deck (9.5 m over the free road's) to near Kingsford: dual carriageway, central barrier; diamond junctions at Ashby (over) and Kingsford (under); toll plazas ($4, two-wheelers refused); signs |
 | R4 traffic | done | 2026-12-15 | | js/nwtraffic.js: one traffic system for the new roads: lanes, junctions with give-way, U-turns at dead ends, tolls, joining into gaps, overtaking lanes, exits; island car mix, no bikes on the expressway; crash recovery; 10-min simulations at Kingsford and Ashby clean; 0.3 ms a frame with 30 cars |
+| R5 the roadside | done | 2026-12-15 | | js/nwroadside.js: direction and distance signs with real places and road distances, speed limits (traffic keeps to them), crash barriers, marker posts, lamps by road and place, power lines; lay-bys at viewpoints (the first, Strait View, added to the plan) |

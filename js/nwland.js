@@ -110,10 +110,10 @@ function nwChunk(cx,cz){const t0=performance.now(),key=cx+','+cz,ox=(cx+0.5)*CH,
   const m=new THREE.Mesh(g,terMat);m.castShadow=m.receiveShadow=true;m.layers.enable(REFL_LAYER);
   const grp=new THREE.Group();grp.position.set(ox,0,oz);grp.add(m);scene.add(grp);
   // the roads through it (js/nwroads.js): their own props mesh, and their solid parts
-  const P=new GB(),G=new GB(),U=new GB(),boxes=[],hlamps=[],glows=[];nrdDraw(P,G,U,boxes,hlamps,glows,cx,cz);const mP=meshOf(P,propMat,true),mG=meshOf(G,glowMat,false),mU=meshOf(U,tunMat,false),meshes=[m];
+  const P=new GB(),G=new GB(),U=new GB(),boxes=[],hlamps=[],glows=[],seats=[];nrdDraw(P,G,U,boxes,hlamps,glows,cx,cz,seats);const mP=meshOf(P,propMat,true),mG=meshOf(G,glowMat,false),mU=meshOf(U,tunMat,false),meshes=[m];
   if(mU)mU.receiveShadow=false;for(const q of [mP,mG,mU])if(q){grp.add(q);meshes.push(q);}  // (mU: tunnels' tubes, their own light baked in)
   const ch={key,cx,cz,grp,meshes,boxes,parked:[],signals:[],lamps:[],hlamps,lanes:[],doors:[],raised:[],rails:[],paved:[],glows,
-    type:'nw',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:[],v2h:hs,v2f:hs,mini,ao:new Float32Array(0)};
+    type:'nw',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats,v2h:hs,v2f:hs,mini,ao:new Float32Array(0)};
   chunks.set(key,ch);AO.v++;NWL_STAT.n++;const ms=performance.now()-t0;NWL_STAT.ms+=ms;NWL_STAT.worst=Math.max(NWL_STAT.worst,ms);}
 const NWL_STAT={n:0,ms:0,worst:0};  // tiles built, their time in all and the slowest (nwStats() in the console)
 const nwStats=()=>({tiles:NWL_STAT.n,mean:+(NWL_STAT.ms/Math.max(1,NWL_STAT.n)).toFixed(2),worst:+NWL_STAT.worst.toFixed(2),triangles:V2_N*V2_N*2});

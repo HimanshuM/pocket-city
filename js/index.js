@@ -101,6 +101,7 @@ export * from './nwroads.js';
 export * from './nwships.js';
 export * from './nwxway.js';
 export * from './nwtraffic.js';
+export * from './nwroadside.js';
 export * from './v2tunnel.js';
 export * from './v2town.js';
 export * from './v2coral.js';

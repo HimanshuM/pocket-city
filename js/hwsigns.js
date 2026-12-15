@@ -19,7 +19,7 @@ import {AGLYPH,oBox} from './index.js';  // (files loaded later: index.js runs e
 const HW_SIGNS=new Map();  // 'cx,cz' -> [sign]
 const HWS_GANTRY=220,HWS_GREEN=0x1f6a43,HWS_WHITE=0xf4f6f2;
 // arrows in a 5 x 5 grid (the letters are AGLYPH's 3 x 5)
-const HWS_ARROW={'^':'0010001110101010010000100','/':'0111100011001010100010000'};
+const HWS_ARROW={'<':'0010001000111110100000100','>':'0010000010111110001000100','^':'0010001110101010010000100','/':'0111100011001010100010000'};
 // the city at the end a highway leads to going along its points (fw) or back, and the town nearest a junction
 function hwDest(H,fw){const n=H.nodes[fw?H.nodes.length-1:0];let best=null,bd=1e9;
   for(const C of CITIES){if(C.town)continue;for(const [x0,z0,x1,z1] of C.rects){const d=Math.hypot(Math.max(x0-n[0],0,n[0]-x1-1),Math.max(z0-n[1],0,n[1]-z1-1));if(d<bd){bd=d;best=C.name;}}}
