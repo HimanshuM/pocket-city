@@ -98,6 +98,7 @@ export * from './nwmap.js';
 export * from './v2space.js';
 export * from './v2roads.js';
 export * from './nwroads.js';
+export * from './nwships.js';
 export * from './v2tunnel.js';
 export * from './v2town.js';
 export * from './v2coral.js';

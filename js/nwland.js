@@ -6,7 +6,7 @@ import {NWW,nwBil,nwColor,nwCover,nwDist,nwFlags,nwHeight,nwP} from './nwworld.j
 import {biomeAt} from './nwregion.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {REFL_LAYER,scene} from './renderer.js';
-import {propMat} from './textures.js';
+import {glowMat,propMat} from './textures.js';
 import {GB} from './geometry.js';
 import {chunks,meshOf,raisedAt,surfH} from './world.js';
 import {SEA_Y} from './coast.js';
@@ -15,7 +15,7 @@ import {AO} from './contact.js';
 import {V2_CLUSTER,V2_N,v2Grid} from './v2.js';
 import {FM_COL,nwField} from './nwfarm.js';
 import {nwCarve,nwWaterAt} from './nwwater.js';
-import {nrdDraw,nrdLevel,nrdSurf,nrdWallTop} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {nrdDraw,nrdLevel,nrdSurf,nrdTileHas,nrdWallTop} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The new world's islands as ground you can walk on (docs/new-world-build.md, step L1). Every 80 m tile near one of
 // the new islands (nwTile: its middle within NWL_SHELF m of their coast, not the Sunset Islands' own tiles) is built
 // here instead of as an empty sea block: makeChunk -> nwChunk, groundY -> nwGround, slopeY -> nwSlope, camFloor ->
@@ -37,7 +37,7 @@ const NWL_SHELF=300;  // how far out to sea (m) a tile still gets the sea floor 
 // is tile (cx, cz) one of the new islands'? (worked out once a tile, kept; never before the land arrays are there)
 const _nwT=new Map();
 function nwTile(cx,cz){if(!NEW_WORLD||!NWW.ready)return false;cx=wrapCX(cx);cz=wrapCZ(cz);const q=cx+','+cz;let t=_nwT.get(q);
-  if(t===undefined){t=!nwSunset(cx,cz)&&nwDist((cx+0.5)*CH,(cz+0.5)*CH)>-(NWL_SHELF+HALF*1.42);_nwT.set(q,t);}return t;}
+  if(t===undefined){t=!nwSunset(cx,cz)&&(nwDist((cx+0.5)*CH,(cz+0.5)*CH)>-(NWL_SHELF+HALF*1.42)||nrdTileHas(cx,cz));_nwT.set(q,t);}return t;}
 // the Sunset Islands' tiles and NWL_SUN tiles round them: the map has its own (flatter, older) copy of the islands, which
 // is left out here; the islands as built are js/v2.js's
 const NWL_SUN=8,nwSunset=(cx,cz)=>{const b=V2_CLUSTER;return cx>=b[0]-NWL_SUN&&cx<=b[2]+NWL_SUN&&cz>=b[1]-NWL_SUN&&cz<=b[3]+NWL_SUN;};
@@ -110,8 +110,8 @@ function nwChunk(cx,cz){const t0=performance.now(),key=cx+','+cz,ox=(cx+0.5)*CH,
   const m=new THREE.Mesh(g,terMat);m.castShadow=m.receiveShadow=true;m.layers.enable(REFL_LAYER);
   const grp=new THREE.Group();grp.position.set(ox,0,oz);grp.add(m);scene.add(grp);
   // the roads through it (js/nwroads.js): their own props mesh, and their solid parts
-  const P=new GB(),boxes=[];nrdDraw(P,boxes,cx,cz);const mP=meshOf(P,propMat,false),meshes=[m];if(mP){grp.add(mP);meshes.push(mP);}
-  const ch={key,cx,cz,grp,meshes,boxes,parked:[],signals:[],lamps:[],hlamps:[],lanes:[],doors:[],raised:[],rails:[],paved:[],glows:[],
+  const P=new GB(),G=new GB(),boxes=[],hlamps=[],glows=[];nrdDraw(P,G,boxes,hlamps,glows,cx,cz);const mP=meshOf(P,propMat,true),mG=meshOf(G,glowMat,false),meshes=[m];for(const q of [mP,mG])if(q){grp.add(q);meshes.push(q);}
+  const ch={key,cx,cz,grp,meshes,boxes,parked:[],signals:[],lamps:[],hlamps,lanes:[],doors:[],raised:[],rails:[],paved:[],glows,
     type:'nw',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:[],v2h:hs,v2f:hs,mini,ao:new Float32Array(0)};
   chunks.set(key,ch);AO.v++;NWL_STAT.n++;const ms=performance.now()-t0;NWL_STAT.ms+=ms;NWL_STAT.worst=Math.max(NWL_STAT.worst,ms);}
 const NWL_STAT={n:0,ms:0,worst:0};  // tiles built, their time in all and the slowest (nwStats() in the console)
@@ -119,9 +119,9 @@ const nwStats=()=>({tiles:NWL_STAT.n,mean:+(NWL_STAT.ms/Math.max(1,NWL_STAT.n)).
 
 // the bare ground as its mesh draws it (worked out if its tile isn't built): for the camera, a car's tilt, footSlope
 function nwLand(x,z,cx,cz){const ch=chunks.get(cx+','+cz);return ch&&ch.v2f?v2Grid(ch.v2f,x-(cx+0.5)*CH,z-(cz+0.5)*CH):nwH(x,z);}
-const nwSlope=(x,z,y,cx,cz)=>{const r=nrdSurf(x,z);return r!==null?r:nwLand(x,z,cx,cz);};  // (on a road: its asphalt)
+const nwSlope=(x,z,y,cx,cz)=>{const r=nrdSurf(x,z,y);return r!==null?r:nwLand(x,z,cx,cz);};  // (on a road: its asphalt)
 // groundY on the new islands: the ground, a road's asphalt, and anything raised on it (structures)
-function nwGround(x,z,y,cx,cz){let g=nwLand(x,z,cx,cz);const lim=y===undefined?1.5:y+0.5;{const r=nrdSurf(x,z);if(r!==null&&r>g)g=r;const w=y===undefined?null:nrdWallTop(x,z);if(w!==null&&w>g&&w<=lim)g=w;}  // (a road's asphalt, or the top of a retaining wall beside it: js/nwroads.js)
+function nwGround(x,z,y,cx,cz){let g=nwLand(x,z,cx,cz);const lim=y===undefined?1.5:y+0.5;{const r=nrdSurf(x,z,y);if(r!==null&&r>g)g=r;const w=y===undefined?null:nrdWallTop(x,z);if(w!==null&&w>g&&w<=lim)g=w;}  // (a road's asphalt, or the top of a retaining wall beside it: js/nwroads.js)
   for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}return g;}
 // the distance to the nearest coast for the islands' sea code (swimming, under water): the new islands' or the Sunset Islands'
 const isleDist=(x,z,v2d)=>nwTile(Math.floor(x/CH),Math.floor(z/CH))?nwDist(x,z):v2d(x,z);

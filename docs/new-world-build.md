@@ -582,6 +582,31 @@ suspension bridge for the Great Strait, high enough for ships); a road under too
 with portals. The map's `TUNNELS` are the planned ones.
 *Done when:* the Great Strait Bridge can be driven end to end over Halfway Island with a ship passing under.
 
+*Part 1 done 2026-12-15: bridges and viaducts* (js/nwroads.js, js/nwships.js; CLAUDE.md, "The new world", **Roads**):
+- **The plan:** one more `MAIN` line, the Great Strait Bridge's free lower deck (along the expressway's line from
+  Pocket Island to the landing); with R1's road it is one road of 10.9 km from Pocket Island to Kingsford's edge.
+  The expressway's own deck above it comes with R3.
+- **Which points are a bridge** is worked out, not drawn: more than `NRD_BH` (6 m) over the ground or over water.
+  Over the sea the deck's underside clears it by 12 m, over a lake or river by 4 m; a great span (`NRD_MAIN`)
+  sets its own clearance; the deck is raised to that and eased back at 5% at most. **Kinds:** stone arches
+  (short, low, inland, on Greenholm, Halfway Island and the Silverhorn), concrete girders on piers every ~42 m
+  (two round columns, a crosshead, a footing in the sea), and the suspension main span: towers, main cables,
+  hangers, anchorages, red lights on top. Abutments close the embankments, walkways and parapets (solid), lamps.
+- **The Great Strait Bridge:** a 5.2 km continuous bridge: girder viaduct from Pocket Island's shore, the 1,100 m
+  suspension main span 62 m over the south channel (towers 88 m over the deck), girders over Halfway Island (15 to
+  25 m up) and on a low viaduct over the north channel. On Greenholm the road crosses a valley on a 244 m stone
+  arch viaduct, 11 m high.
+- **A ship:** the Coral Star (the cruise ships' model) sails to and fro along the strait on the game's clock and
+  passes under the main span (its top 25 m over the sea); `nwShipAt(46.22)` puts it there.
+- **Checked:** a test driver drove the whole 10.9 km at 80 km/h without leaving its lane or the deck (it found a
+  real fault first: over the sea, tiles the road's width only just reaches weren't built, so a car fell through;
+  now every tile its width touches is: `NRD.cover`); grade 5% at most, no bend under 400 m; the ground under the
+  asphalt as before. A tile at a tower builds in 17 ms, about 4,000 triangles.
+- **From afar:** each bridge is also one plain shape on the far hills' material (`NRD_FAR`): deck, piers, towers,
+  cables.
+- **Not yet:** tunnels (part 2: the plan's `TUNNELS`, the Silverhorn's first), the expressway's upper deck, the ship
+  being solid or boardable (Phase S).
+
 **R3. Expressways.** Dual carriageways with two or three lanes each way, a central barrier, slip roads and
 interchanges with the roads they cross (bridges, never flat junctions), toll plazas at entries (a gate that
 opens, a charge from the purse), signs. Two-wheelers are refused at the plaza.
@@ -796,3 +821,4 @@ Add as you go:
 | L4 plants and ground by biome | done | 2026-12-14 | | js/nwplants.js: trees and undergrowth by landscape and island, near models and far shapes out to 1 km; js/grass.js: grass by landscape and by crop; js/nwfarm.js: farmland as fields (crops by island) with hedges, dry-stone walls or fences, vine rows, hedgerow trees |
 | L5 maps and getting about | done | 2026-12-14 | | js/nwmap.js: the big map names islands, seas, cities, towns, villages, peaks, lakes, rivers and viewpoints by zoom and draws the lakes and rivers as built; the minimap shows the whole map under the loaded tiles; pocketCity.place(name) / places(part) jump to any named place (behind the fade); pocketCity.fly() a debug fly-over |
 | R1 trunk roads at scale | done | 2026-12-14 | | js/nwroads.js: the pilot's main road (bridge landing, Ashby, Kingsford's edge, 5 km; one new line in `MAIN`) fitted to the ground: 8% grade, 400 m tightest bend, cuttings and embankments up to 3 m, retaining walls where deeper; drivable end to end; maps |
+| R2 bridges, viaducts, tunnels | part 1 done | 2026-12-15 | | Bridges and viaducts: girder, stone arch, suspension; the Great Strait Bridge (5.2 km, main span 1,100 m, 62 m clear) drivable from Pocket Island to Kingsford; a ship passing under; far shape. Tunnels: part 2 |
