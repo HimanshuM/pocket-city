@@ -183,7 +183,7 @@ function nxwArm(Z){const E=Z.E,i=Z.i,[x,z]=E.pts[i],[nx,nz]=E.nrm[i],d=Z.dir,ux=
   const m=meshOf(B,propMat,true),g=new THREE.Group();g.add(m);g.position.set(x-rx*(hw+0.35),Z.y+1.05,z-rz*(hw+0.35));g.rotation.y=Math.atan2(-rz,rx);  // (its +x across the lane, to the traffic's right)
   return g;}
 function updateTolls(dt){if(!NXW.plazas.length)return;const c=player.car,px=player.x,pz=player.z;
-  for(const Z of NXW.plazas){const E=Z.E,[x,z]=E.pts[Z.i],far=Math.hypot(px-x,pz-z)>300;
+  for(const Z of NXW.plazas){const E=Z.E,[x,z]=E.pts[Z.i],far=Math.hypot(px-x,pz-z)>300;if(Z.tq>0)Z.tq-=dt;  // (Z.tq: lifted for a traffic car that has paid, js/nwtraffic.js)
     if(far){if(Z.m)Z.m.visible=false;continue;}
     if(!Z.m){Z.m=nxwArm(Z);scene.add(Z.m);}Z.m.visible=true;
     let near=false;
@@ -197,7 +197,7 @@ function updateTolls(dt){if(!NXW.plazas.length)return;const c=player.car,px=play
           else{WALLET.cash=Math.round((WALLET.cash-Z.price)*100)/100;walletSave();Z.open=true;Z.t=0;toast('Toll paid: '+money(Z.price)+' · you have '+money(WALLET.cash)+' left. Have a good journey.');}}}
       if(Z.open&&a>5)Z.t+=dt;}
     if(Z.open&&(!near||Z.t>1.5)){Z.open=false;}
-    Z.ang+=clamp((Z.open?1.45:0)-Z.ang,-dt*1.6,dt*1.6);Z.m.rotation.z=0;Z.m.children[0].rotation.z=Z.ang;}}
+    Z.ang+=clamp((Z.open||Z.tq>0?1.45:0)-Z.ang,-dt*1.6,dt*1.6);Z.m.rotation.z=0;Z.m.children[0].rotation.z=Z.ang;}}
 // the arms that are down, near (x, z): solid (gatherBoxes)
 function tollBoxes(x,z){const out=[];for(const Z of NXW.plazas){if(Z.ang>0.9||Z.x===undefined||Math.abs(x-Z.x)>40||Math.abs(z-Z.z)>40)continue;
   const mx=Z.x+Z.rx*0.3,mz=Z.z+Z.rz*0.3;out.push(oBoxMake(mx,mz,Math.atan2(-Z.rz,Z.rx),Z.L/2+0.6,0.2,Z.y+1.3,Z.y-1));}return out;}

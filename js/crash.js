@@ -7,7 +7,7 @@ import {propHits} from './breakables.js';
 import {nearCars,obbDist,obbLocal} from './collision.js';
 import {chooseNext,detach,freeCars,traffic} from './cars.js';
 import {cam,carBoxPush,player} from './player.js';
-import {bikeSlide,carDent,carDentWall,carHorn,carThud,crashEvent,driverAtRest,roadAxis} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {bikeSlide,carDent,carDentWall,carHorn,carThud,crashEvent,driverAtRest,ntfFit,ntfPlanBack,ntfRecover,roadAxis} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* ---------- crashes between cars ----------
    Cars are rigid bodies with a mass and a spin when they hit each other. A hit is an impulse (a sudden shove)
    at the point where they touch, along the line between them: both cars change speed by the same push divided
@@ -102,11 +102,12 @@ function updateKnocked(dt){
 // a traffic car at rest after a crash (true if it got going again): back into its lane if it's in one (on a grid street, between the junctions,
 // within a few metres of the lane and facing within ~35° of its way), easing back straight; otherwise left in the road
 function crashRecover(c,loMin=-1.5){if(c.eng==='dead'){detach(c);c.src='free';c.wreck=true;freeCars.push(c);return false;}c.eng=null;  // (a wrecked engine: left where it is)
+  if(c.nwr)return ntfRecover(c);  // (one of the new world's traffic: back into a lane there, js/nwtraffic.js)
   const L=laneFit(c,loMin);if(L){const {node,d,s,lo,off}=L;Object.assign(c,{mode:'road',node,d,s,lo,loT:lo,lov:0,v:0,stuck:0,ignore:0,held:0,link:null,goJ:null,hOff:off,shook:0});chooseNext(c);return true;}
   detach(c);c.src='free';c.wreck=true;freeCars.push(c);return false;}  // (its driver stays in it: carLod)
 // where car c would join its lane, or null: on a grid street, mid-block, within a few metres of the lane (loMin: how far
 // toward the kerb it may be; a car parked at the kerb is about 2 m in) and facing within ~35° of its way
-function laneFit(c,loMin=-1.5){const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h);
+function laneFit(c,loMin=-1.5){if(c.nwr)return ntfFit(c);const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h);
   const d=Math.abs(fx)>Math.abs(fz)?[Math.sign(fx),0]:[0,Math.sign(fz)],[dx,dz]=d;
   let node,s,lo;
   if(dx){const nz=Math.round(p.z/CH),nx=dx>0?Math.floor(p.x/CH):Math.ceil(p.x/CH);node=[nx,nz];s=(p.x-nx*CH)*dx-6;lo=(nz*CH+dx*3-p.z)/dx;}
@@ -118,7 +119,7 @@ function laneFit(c,loMin=-1.5){const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math
    in its lane, else it crawls along a curve (rjPlan: a cubic Bezier from where it stands to a point on the lane
    10-20 m ahead, the way it faces most) and joins the traffic there (rjJoin). Something in front holds it up;
    a knock, you getting in or someone at its door ends it. Three failed tries and it stays where it is. */
-function rjPlan(c){if(c.link)return null;const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h),[ax,az]=roadAxis(p.x,p.z);
+function rjPlan(c){if(c.nwr)return ntfPlanBack(c);if(c.link)return null;const p=c.obj.position,fx=-Math.sin(c.h),fz=-Math.cos(c.h),[ax,az]=roadAxis(p.x,p.z);
   const sg=ax*fx+az*fz>=0?1:-1,dx=ax*sg,dz=az*sg,line=Math.round((dx?p.z:p.x)/CH);
   const u=dx?p.x*dx:p.z*dz,lat=dx?line*CH+dx*3-p.z:line*CH-dz*3-p.x;  // u: along the lane (signed, the way it runs); lat: across to it
   let tu=u+Math.max(12,Math.abs(lat)*2.2+8),k=Math.floor(tu/CH);

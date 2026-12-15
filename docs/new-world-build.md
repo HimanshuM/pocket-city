@@ -690,6 +690,32 @@ bikes on expressways, crashes and recovery, the regional car mix (`trafficCar`'s
 *Done when:* a ten-minute fast simulation near Kingsford shows no car stuck, none through another, none off the
 road; frame time for traffic under 1 ms with the High setting's car count.
 
+*Done 2026-12-15* (js/nwtraffic.js; CLAUDE.md, "The new world", **Traffic**):
+- **One system for every new-world road:** each lane is a path with its own speed limits from its bends; roads are cut
+  at their junctions and joined by turning curves, dead ends by a U-turn round the turning circle. On the expressway
+  the outer lane is the path and the inner lane an offset from it; slip roads ease out of and back into the outer lane.
+- **What the cars do:** keep a gap that grows with speed, slow for bends, give way at T-junctions and the slip roads'
+  crossroads (to the main road, to whoever arrives first, never into a car already crossing), stop at the toll barrier,
+  pay and wait for the arm to lift, join the expressway only into a gap wide enough for the speed of the car behind,
+  overtake in the inner lane and move back when there's room, and get into the outer lane in good time for their exit
+  (or carry on if they can't). Expressway cars ease off for a car that has started joining.
+- **Numbers and kinds:** up to the Traffic setting (30 on High), appearing and vanishing out of view between 280 m and
+  1 km from you, more on the expressway than on main roads, fewest on slip roads; the mix is the island's (on Greenholm:
+  hatchbacks, city cars, saloons, estates, vans); no motorbikes or scooters on the expressway or the roads to it.
+- **Crashes:** they're ordinary traffic cars, so they dent, stall and burn; a car knocked out of its lane comes to a
+  stop, its driver waits a moment and drives back into the nearest lane (or leaves it in the road).
+- **Checked:** ten minutes of fast simulation each near Kingsford and Ashby: no car through another, none off the
+  asphalt (within 0.6 m of the road surface at its own deck's height), none stuck (the longest wait 12 s, at a toll or a
+  give-way line); 31 and 45 tolls paid, 19 and 24 exits, 31 and 50 joins, 100 and 245 lane changes. Found on the way: a
+  car that appeared on a long stretch never chose its way on (it stopped dead at the end), the slip roads going the
+  expressway's other way had their ends swapped (no gap check, no toll), a merging car or a car changing lane cut in
+  front of faster traffic (gaps now allow for speed), a side road's car pulled out in front of a fast one 50 m off (it
+  now looks 7 s ahead). Also on the tunnel road; a crash and recovery; the old world as before.
+- **Cost:** with 30 cars, 0.3 ms a frame typically, under 0.9 ms in 95% of frames (spikes are a new car's model being
+  made the first time). The network is made in about 35 ms when first needed.
+- **Not yet:** traffic lights (no signalled junction yet), buses, taxis and departures from parked cars on the new
+  roads, indicators, cars moving over for joining traffic.
+
 **R5. The roadside.** Direction signs with real place names and distances, speed limits, crash barriers, verges,
 lamps by road class and region, power lines, lay-bys at the plan's viewpoints (`VIEWS`).
 
@@ -894,3 +920,4 @@ Add as you go:
 | R1 trunk roads at scale | done | 2026-12-14 | | js/nwroads.js: the pilot's main road (bridge landing, Ashby, Kingsford's edge, 5 km; one new line in `MAIN`) fitted to the ground: 8% grade, 400 m tightest bend, cuttings and embankments up to 3 m, retaining walls where deeper; drivable end to end; maps |
 | R2 bridges, viaducts, tunnels | done | 2026-12-15 | | Bridges and viaducts: girder, stone arch, suspension; the Great Strait Bridge (5.2 km, main span 1,100 m, 62 m clear) drivable from Pocket Island to Kingsford; a ship passing under. Tunnels: the Silverhorn's from Whitecombe, 2.5 km, out onto a ledge on the fjord's wall; portals, lit tube, walking and driving inside |
 | R3 expressways | done | 2026-12-15 | | Greenholm's expressway, 11.5 km from Pocket Island over the Great Strait Bridge's upper deck (9.5 m over the free road's) to near Kingsford: dual carriageway, central barrier; diamond junctions at Ashby (over) and Kingsford (under); toll plazas ($4, two-wheelers refused); signs |
+| R4 traffic | done | 2026-12-15 | | js/nwtraffic.js: one traffic system for the new roads: lanes, junctions with give-way, U-turns at dead ends, tolls, joining into gaps, overtaking lanes, exits; island car mix, no bikes on the expressway; crash recovery; 10-min simulations at Kingsford and Ashby clean; 0.3 ms a frame with 30 cars |
