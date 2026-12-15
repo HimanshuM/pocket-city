@@ -633,6 +633,36 @@ interchanges with the roads they cross (bridges, never flat junctions), toll pla
 opens, a charge from the purse), signs. Two-wheelers are refused at the plaza.
 *Done when:* Kingsford to Ashby by expressway and by the free road both work; a motorbike is turned away.
 
+*Part 1 done 2026-12-15: the expressway on Greenholm, its junctions and tolls* (js/nwxway.js, js/nwroads.js; CLAUDE.md,
+"The new world", **Expressways**):
+- **The expressway:** the plan's `MWAY` line from the Great Strait Bridge's landing to near Kingsford (5.2 km; the
+  building area grew by a small box so it reaches past the Kingsford junction). Two lanes each way, hard shoulders,
+  a concrete barrier down the middle, 5% at most, bends no tighter than 915 m, cuttings banked with grass (no retaining
+  walls: a 16 m cutting between walls looked like a canyon). Both ends closed by a barrier for now.
+- **Two junctions, diamonds:** a slip road each side (off before the crossing, on after it) and a link road across.
+  Each junction chose by the ground: at **Ashby** (north of the town, moved off the hollow east of it, where the
+  expressway would have needed a 1.2 km viaduct) the link road bridges over the expressway; at **Kingsford** (moved
+  south to where the ground falls steadily) the expressway is on an embankment, so the link road goes under it on a
+  short bridge. Round each junction the expressway is held to a straight line no steeper than 3% so the slip roads
+  can climb to the bridge (7% at most). Roads meet at T-junctions with curved corners and give-way lines; no flat
+  junction on the expressway.
+- **Tolls:** a plaza on each way on (4 in all): stop at the barrier in a car and $4 comes out of your purse and the
+  arm lifts; a motorbike, scooter or cruiser is told two-wheelers aren't allowed and the arm stays down (it's solid),
+  and so is a car without the money.
+- **Signs:** blue boards: the exit 200 m ahead, EXIT in the gore, EXPRESSWAY TOLL on the roads to the slip roads, NO
+  MOTORCYCLES before the plazas; letters lit at night.
+- **Shared machinery** grown for it: road classes, the nearest road by its edge, ground blended between roads near
+  each other, heights pinned where roads meet (with exact grade bounds and vertical curves from level stretches),
+  forced or forbidden bridges, piers kept off other roads.
+- **Checked:** `nrdCheck()`: every road within its grade and bend, the ground at least 2.6 cm under every asphalt
+  (11 roads). A test car drove from the Kingsford junction road through the toll (paid $4) down the expressway, off
+  at Ashby and onto the free road there without leaving the asphalt; a motorbike was turned away and couldn't get past
+  the arm. The 10.9 km free road from Pocket Island still drives end to end past both junctions, the tunnel road
+  too; the old world loads as before. Tiles at the junctions build in 4 to 23 ms (800 to 3,700 triangles); road setup
+  at boot 0.43 s; the ground is 7 us a point near a junction, 0.8 us away from roads.
+- **Not yet:** the expressway's upper deck on the Great Strait Bridge and its run on to Kingsford's city and Linden
+  (part 2), traffic (R4), lamps and crash barriers along it (R5).
+
 **R4. Traffic on the big network.** One traffic system for new-world roads: cars appear and vanish out of sight
 along the network round you, in numbers by road class and the Traffic setting; lanes, lane changes and slip
 roads on expressways (carry over the highway code's behaviour), give-way and lights at junctions, tolls, no
@@ -843,3 +873,4 @@ Add as you go:
 | L5 maps and getting about | done | 2026-12-14 | | js/nwmap.js: the big map names islands, seas, cities, towns, villages, peaks, lakes, rivers and viewpoints by zoom and draws the lakes and rivers as built; the minimap shows the whole map under the loaded tiles; pocketCity.place(name) / places(part) jump to any named place (behind the fade); pocketCity.fly() a debug fly-over |
 | R1 trunk roads at scale | done | 2026-12-14 | | js/nwroads.js: the pilot's main road (bridge landing, Ashby, Kingsford's edge, 5 km; one new line in `MAIN`) fitted to the ground: 8% grade, 400 m tightest bend, cuttings and embankments up to 3 m, retaining walls where deeper; drivable end to end; maps |
 | R2 bridges, viaducts, tunnels | done | 2026-12-15 | | Bridges and viaducts: girder, stone arch, suspension; the Great Strait Bridge (5.2 km, main span 1,100 m, 62 m clear) drivable from Pocket Island to Kingsford; a ship passing under. Tunnels: the Silverhorn's from Whitecombe, 2.5 km, out onto a ledge on the fjord's wall; portals, lit tube, walking and driving inside |
+| R3 expressways | part 1 done | 2026-12-15 | | Greenholm's expressway (5.2 km, dual carriageway, central barrier); diamond junctions at Ashby (over) and Kingsford (under) with slip roads; toll plazas ($4, two-wheelers refused); signs. Part 2: the strait's upper deck |
