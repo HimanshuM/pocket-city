@@ -18,7 +18,7 @@ import {nwWaterAt} from './nwwater.js';
 import {nwH} from './nwland.js';
 import {NRD,NRD_CLS,NRD_PVH,NRD_STEP,NRD_Y,nrdCornerAt,nrdJs,nrdNear,nrdProfile,nrdPt,nrdRoad,nrdSurf} from './nwroads.js';
 import {nxwJoin} from './nwxway.js';
-import {ncyLand,twFrame} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ncbWorks,ncyLand,twFrame} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step P1 of docs/new-world-build.md (2026-12-15), part 1: a town's streets. A town of the plan (NTW_BUILT: for now
    Ashby) is laid out at boot (ntwLayout, from nrdSetup in js/nwroads.js, once the plan's roads have their heights):
    - Its high street is the plan's main road through it: pavements NTW_HSW wide each side within the town (E.pv), traffic
@@ -262,13 +262,14 @@ function ntwSides(T,r){const why=T.pwhy={},W1=(k,m)=>{why[k]=(why[k]||0)+m;},plo
       const ends=[-1,1].map(sd=>{const px=Q.x+ux*sd*Q.hu,pz=Q.z+uz*sd*Q.hu;let bi=G.hi,bd=1e9;for(let i=Math.max(0,G.hi-40);i<Math.min(E.n,G.hi+40);i++){const d=Math.hypot(E.pts[i][0]-px,E.pts[i][1]-pz);if(d<bd){bd=d;bi=i;}}return E.y[bi]+NRD_Y+NRD_PVH-0.04;});
       Q.ya=ends[0];Q.yb=ends[1];}
     plots.push(Q);}
-  // into the grids: levelling (16 m cells, all the plot and its bank reach) and drawing (the tile its front's middle is in)
-  for(const P of plots){const R=Math.hypot(P.hu,P.dep)+NTW_BANK+1,cx=P.x+P.nx*P.dep/2,cz=P.z+P.nz*P.dep/2;
-    for(let gx=Math.floor((cx-R)/16);gx<=Math.floor((cx+R)/16);gx++)for(let gz=Math.floor((cz-R)/16);gz<=Math.floor((cz+R)/16);gz++){const k=gx*100003+gz;let L=NTW.lg.get(k);if(!L)NTW.lg.set(k,L=[]);L.push(P);}
-    const key=wrapCX(Math.floor(P.x/CH))+','+wrapCZ(Math.floor(P.z/CH));let L=NTW.tiles.get(key);if(!L)NTW.tiles.set(key,L=[]);L.push({P,T});}
+  for(const P of plots)ntwAddPlot(P,T);
   // bunting across the high street near the middle, every 28 m or so (each drawn by its middle's tile)
   {const E=T.HS;for(let i=0;i<E.n;i+=14){const [x,z]=E.pts[i];if(Math.hypot(x-T.x,z-T.z)>NTW_CORE-20||NRD.juncs.some(J=>Math.hypot(J.x-x,J.z-z)<12))continue;const [nx,nz]=E.nrm[i],o=E.C.hw+NTW_HSW-0.4,y=E.y[i]+6.2,dz=(i%28?2.5:-2.5);
     const A=[x+nx*o-nz*dz,y,z+nz*o+nx*dz],B=[x-nx*o+nz*dz,y,z-nz*o-nx*dz],key=wrapCX(Math.floor(x/CH))+','+wrapCZ(Math.floor(z/CH));let L=NTW.tiles.get(key);if(!L)NTW.tiles.set(key,L=[]);L.push({bunt:[A,B]});}}}
+// a plot into the grids: levelling (16 m cells, all the plot and its bank reach) and drawing (the tile its front's middle is in)
+function ntwAddPlot(P,T){const R=Math.hypot(P.hu,P.dep)+NTW_BANK+1,cx=P.x+P.nx*P.dep/2,cz=P.z+P.nz*P.dep/2;
+  for(let gx=Math.floor((cx-R)/16);gx<=Math.floor((cx+R)/16);gx++)for(let gz=Math.floor((cz-R)/16);gz<=Math.floor((cz+R)/16);gz++){const k=gx*100003+gz;let L=NTW.lg.get(k);if(!L)NTW.lg.set(k,L=[]);L.push(P);}
+  const key=wrapCX(Math.floor(P.x/CH))+','+wrapCZ(Math.floor(P.z/CH));let L=NTW.tiles.get(key);if(!L)NTW.tiles.set(key,L=[]);L.push({P,T});}
 // the ground levelled to the plots (from nwH, js/nwland.js; h the ground there otherwise): a plot's level inside it, banked back
 // to h over NTW_BANK at its sides and back (never in front of it: that's the pavement)
 function ntwLevel(x,z,h){if(!NTW.lg.size)return h;const L=NTW.lg.get(Math.floor(x/16)*100003+Math.floor(z/16));if(!L)return h;let sw=0,sv=0,fm=0,core=null;
@@ -329,24 +330,29 @@ const ntwHas=(cx,cz)=>NTW.tiles.has(wrapCX(cx)+','+wrapCZ(cz));
 // a loaded tile's buildings (its own meshes in its group, its solids, doors, cars, seats and chimneys added to the tile's): built
 // after the tile itself, one tile a frame (updateNwTown), nearest first, so a town's tiles don't stall a frame each (about 6 ms
 // of buildings on top of their ground and roads)
-function ntwBuild(ch){const {cx,cz}=ch,ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,k={B:new GB(),P:new GB(),G:new GB(),boxes:ch.boxes,cars:[],doors:ch.doors,lamps:[],hlamps:ch.hlamps,glows:ch.glows,seats:ch.seats,raised:[],chimneys:null,ox,oz,r:rng(hash2(cx,cz)),ao:[],town:true};
-  ntwDraw(k,cx,cz);
+function* ntwBuild(ch){const {cx,cz}=ch,ox=(cx+0.5)*CH,oz=(cz+0.5)*CH,k={B:new GB(),P:new GB(),G:new GB(),boxes:ch.boxes,cars:[],doors:ch.doors,lamps:[],hlamps:ch.hlamps,glows:ch.glows,seats:ch.seats,raised:[],chimneys:null,ox,oz,r:rng(hash2(cx,cz)),ao:[],town:true};
+  yield* ntwDraw(k,cx,cz);
   const mB=meshOf(k.B,facadeMat,true),mP=meshOf(k.P,propMat,true),mG=meshOf(k.G,glowMat,false);for(const m of [mB,mP,mG])if(m){ch.grp.add(m);ch.meshes.push(m);}if(mB)mB.layers.enable(REFL_LAYER);
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}if(k.chimneys)ch.chimneys=(ch.chimneys||[]).concat(k.chimneys);ch.ntw=false;AO.v++;}
-// (main loop) the nearest loaded tile still waiting for its buildings: one a frame, as many as fit in 60 ms while the screen is dark
-function updateNwTown(F){if(!NTW.tiles.size)return;const t0=performance.now();
-  for(let n=0;n<40;n++){let best=null,bd=1e18;for(const ch of chunks.values())if(ch.ntw){const d=((ch.cx+0.5)*CH-F.x)**2+((ch.cz+0.5)*CH-F.z)**2;if(d<bd){bd=d;best=ch;}}
-    if(!best)return;ntwBuild(best);if(!fadeDark||performance.now()-t0>60)return;}}
+// (main loop) the nearest loaded tile still waiting for its buildings, a plot at a time (a city's tile has dozens) for up to
+// NTW_MS a frame (60 ms while the screen is dark); a tile's meshes go in once all its plots are built (ch.ntwJ: the job)
+const NTW_MS=6;
+function updateNwTown(F){if(!NTW.tiles.size)return;const t0=performance.now(),lim=fadeDark?60:NTW_MS;
+  for(let n=0;n<400;n++){let best=null,bd=1e18;for(const ch of chunks.values())if(ch.ntw){const d=((ch.cx+0.5)*CH-F.x)**2+((ch.cz+0.5)*CH-F.z)**2;if(d<bd){bd=d;best=ch;}}
+    if(!best)return;if(!best.ntwJ)best.ntwJ=ntwBuild(best);
+    while(performance.now()-t0<lim){if(best.ntwJ.next().done){best.ntwJ=null;break;}}
+    if(performance.now()-t0>=lim)return;}}
 // (streamReady) is any tile within reach of F still waiting for its buildings?
 function ntwPending(F){if(!NTW.tiles.size)return false;const pcx=Math.floor(F.x/CH),pcz=Math.floor(F.z/CH);for(const ch of chunks.values())if(ch.ntw&&Math.abs(ch.cx-pcx)<=R&&Math.abs(ch.cz-pcz)<=R)return true;return false;}
 // a tile's share of the towns (from ntwBuild): k as a block's builders (B, P, G, boxes, doors, cars, seats...)
-function ntwDraw(k,cx,cz){const L=NTW.tiles.get(wrapCX(cx)+','+wrapCZ(cz));if(!L)return;const wx=(wrapCX(cx)-cx)*CH,wz=(wrapCZ(cz)-cz)*CH;
+function* ntwDraw(k,cx,cz){const L=NTW.tiles.get(wrapCX(cx)+','+wrapCZ(cz));if(!L)return;const wx=(wrapCX(cx)-cx)*CH,wz=(wrapCZ(cz)-cz)*CH;
   for(const it of L){if(it.bunt){const [A,B]=it.bunt,v=p=>[p[0]-wx-k.ox,p[1],p[2]-wz-k.oz];tkBunting(k.P,v(A),v(B),22,1.0);continue;}
     const t0=performance.now(),{P,T}=it,K=ntwKit(k,P),o=T.pal;
-    if(P.kind==='shops')K.run(()=>tkShopRow(K,P.w,P.dep,{...o,pShop:0.8,num:P.num,yard:P.dep>=12}));
+    if(P.kind==='shops')K.run(()=>tkShopRow(K,P.w,P.dep,{...o,pShop:P.ps??0.8,num:P.num,yard:P.dep>=12,modern:!!T.city,floors:P.fl&&(r=>P.fl[0]+Math.floor(r()*(P.fl[1]-P.fl[0]+1)))}));
+    else if(P.kind==='works')K.run(()=>ncbWorks(K,P.w,P.dep,o));
     else if(P.kind==='homes')K.run(()=>tkRow(K,P.w,P.dep,{...o,num:P.num,kinds:ntwKinds(P),step:!!P.units}));
     else if(P.kind==='green')ntwGreen(K,P,T,k);
-    const ms=performance.now()-t0,S=NTW.stat[P.kind]||(NTW.stat[P.kind]={n:0,ms:0,worst:0});S.n++;S.ms+=ms;S.worst=Math.max(S.worst,ms);}}
+    const ms=performance.now()-t0,S=NTW.stat[P.kind]||(NTW.stat[P.kind]={n:0,ms:0,worst:0});S.n++;S.ms+=ms;S.worst=Math.max(S.worst,ms);yield;}}
 // the green (plot P: u along the high street, v toward it, its front on the pavement): a lawn with paths, trees round it,
 // benches, a bandstand and the town's sign, and the town hall at its back facing across it (in a frame of its own there)
 function ntwGreen(K,P,T,k){const {r}=K,L=P.hu,D=P.dep,y0=TK_Y,vb=-D+13;  // (vb: the town hall's front)
@@ -379,4 +385,4 @@ export {NTW_BUILT,NTW_R,NTW_HSW,NTW_RF,NTW_LEVELS,NTW_STEEP,NTW_JGAP,NTW_CLEAR,N
   ntwResample,ntwSmooth,ntwSeg,ntwInRect,ntwLines,ntwTown,ntwLayout,ntwCheck,ntwIn,NTW_JG,ntwPins,ntwGround,ntwFinish,
   NTW_CORE,NTW_DMIN,NTW_DMAX,NTW_BANK,NTW_GAP,ntwOff,ntwFrame,ntwOver,ntwSides,ntwLevel,ntwKit,ntwDraw,ntwGreen,ntwHas,
   ntwBuild,updateNwTown,ntwPending,NTW_FLAT,NTW_RISE,NTW_TREAD,NTW_STEP,NTW_WALLS,ntwKinds,ntwSteps,ntwFloor,NTW_PF,
-  ntwPav};
+  ntwPav,ntwAddPlot,NTW_MS};

@@ -9,7 +9,7 @@ import {NWP} from './nwplants.js';
 import {NRD,NRD_CLS,NRD_STEP,nrdCorners,nrdFinishG,nrdIndex,nrdIndexEnd,nrdIndexJunc,nrdProfile,nrdRoad,nrdUnindexEnd} from './nwroads.js';
 import {nxwJoin} from './nwxway.js';
 import {ntwPins} from './nwtown.js';
-import {nrsSetupG} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ncbPlots,nrsSetupG} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Step P3, part 2 of docs/new-world-build.md: a city's streets in the game. The plan is the street grower's (js/nwstreets.js,
 // NSG: the same the map page draws). Its roads are made when you first come within NCY_NEAR of the city's outline, a few
 // milliseconds a frame (NCY_MS; NCY_DARK behind the fade: streamReady waits, ncyPending), not at boot:
@@ -23,8 +23,8 @@ import {nrsSetupG} from './index.js';  // (files loaded later: index.js runs eve
 //    stops short of it; the market square's ring is a road whose two ends meet (E.closed);
 //  - then the junctions' corners, each road finished (bridges, walls, how far its levelling reaches), the grids, the
 //    roadside (lamps); and the tiles, far view and plants over the city made again from the ground as it is now.
-// Not yet: traffic on them (E.city: js/nwtraffic.js leaves them out, a crossroads has no rule for who goes first yet),
-// buildings and people (step P4).
+// Then the buildings' plots (js/nwcityb.js, step P4). Not yet: traffic on them (E.city: js/nwtraffic.js leaves them out),
+// people (step P4).
 
 const NSG=globalThis.NSG;  // (the street grower: a plain script, js/nwstreets.js, set up by js/nwplan.js before this runs)
 const NCY_RING=2.5,NCY_TJ2=14,NCY_CLR=22,NCY_NEAR=1600,NCY_MS=4,NCY_DARK=45,NCY_RF=6,NCY_HSW=3.0,NCY_TJ=6,NCY_CUT=14,NCY_MIN=12;
@@ -129,6 +129,7 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
     if(ya!==null&&yb!==null){const L=ncyCum(pc.pts).pop(),room=q.C.grade*0.9*Math.max(0,L-2*(NRD_CLS.avenue.hw+NCY_RF+2));
       if(Math.abs(ya-yb)>room){const a=pc.pts[0],b=pc.pts[pc.pts.length-1];drop(pc,Math.abs(ya-nwH(a[0],a[1]))>Math.abs(yb-nwH(b[0],b[1]))?0:1);C.dropped=(C.dropped||0)+1;}}
     if(pc.skip)continue;
+    if(!pc.t0&&!pc.t1&&!q.closed&&ncyCum(pc.pts).pop()<40)continue;  // (a stub dead at both ends: left out)
     const E=nrdRoad(pc.pts,q.C,{keep:true,min:6,name:q.kind==='street'?name+' street '+(++ns):name+' '+q.kind});pc.E=E;if(!E)continue;
     E.city=name;E.kind=q.kind;if(q.C===NRD_CLS.street)E.nb=new Uint8Array(E.n).fill(1);
     const ok=t=>t&&t.pc.E&&t.im<t.pc.E.n;
@@ -136,7 +137,7 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
     if(q.closed&&pc.s0===0&&pc.s1>=q.len-0.5){E.closed=true;E.live.add(0);E.live.add(E.n-1);let m=0;for(const v of E.g)m+=v;m/=E.n;if(sqY!==null)m=sqY;E.pins.push({i0:0,i1:E.n-1,f:()=>m});}
     // (a dead end level with the ground there: the profile's moving average would otherwise end it in a cutting on a slope)
     // (no further from the height it meets the road at its other end than its grade allows over the way between)
-    for(const k of [0,E.n-1]){if(E.live.has(k))continue;const m=Math.ceil((q.C.rt+4)/NRD_STEP),a=k?E.n-1-m:0,b=k?E.n-1:m;let v=0;for(let i=a;i<=b;i++)v+=E.g[i];v/=b-a+1;
+    for(const k of [0,E.n-1]){if(E.live.has(k))continue;const m=Math.min(E.n-1,Math.ceil((q.C.rt+4)/NRD_STEP)),a=k?E.n-1-m:0,b=k?E.n-1:m;let v=0;for(let i=a;i<=b;i++)v+=E.g[i];v/=b-a+1;
       const o=k?0:E.n-1,po=E.pins.find(P=>P.i0<=o&&P.i1>=o);if(po&&!E.closed){const yo=po.f(o),room=q.C.grade*0.85*Math.max(0,Math.abs(E.s[k]-E.s[o])-2*m*NRD_STEP);v=clamp(v,yo-room,yo+room);}
       E.pins.push({i0:a,i1:b,f:()=>v});}
     nrdProfile(E);if(pc.jl.length){ntwPins(E,pc.jl);nrdProfile(E);}
@@ -155,6 +156,8 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
   for(let i=0;i<made.length;i++){NRD.roads.push(made[i]);nrdIndex(made[i]);if(i%25===24)yield 'index';}for(let i=e0;i<NRD.ends.length;i++)nrdIndexEnd(NRD.ends[i]);for(const J of newJ)nrdIndexJunc(J);
   NRD.ms+=1e-6;  // (the network has changed: traffic and the roadside are worked out again, js/nwtraffic.js, js/nwroadside.js)
   yield 'indexed';yield* nrsSetupG();yield 'roadside';
+  // the buildings' plots (js/nwcityb.js), before the tiles are made again: the ground is levelled to them
+  yield* ncbPlots(C);yield 'buildings';
   // what was worked out from the ground before: the tiles, the far view's patches and the plants over the city
   const m=120,X0=b[0]-m,Z0=b[1]-m,X1=b[2]+m,Z1=b[3]+m;
   for(const ch of [...chunks.values()]){const x0=ch.cx*CH,z0=ch.cz*CH;if(x0+CH>X0&&x0<X1&&z0+CH>Z0&&z0<Z1)unloadChunk(ch);}

@@ -911,6 +911,32 @@ site in its own frame (the old one's kit is reusable: `wallRun`, `tower`, `stair
 *Done when:* you can cross Kingsford on foot and by car with the budgets held; a fast simulation of traffic and
 walkers is clean.
 
+*In three parts* (the owner, 2026-12-16: "Yes, please"): 1 the buildings; 2 traffic on the city's streets, lights at busy
+junctions; 3 people, the parks' paths and footbridges, the market square, the station, the castle.
+
+*Part 1 done 2026-12-16: the buildings* (js/nwcityb.js; CLAUDE.md, **The street grower**, "Buildings").
+- **Plots along every city road's sides** (`ncbPlots`, a step at a time at the end of the city's job, before its tiles are
+  made again): as a town's (js/nwtown.js: frames, levelling `ntwLevel`, stepped homes on slopes `ntwSteps`, the town kit),
+  into the same grids (`ntwAddPlot`). A plot reaches straight back only half way to the road behind it (`nrdNear`), its
+  sides to the next road's pavement, so a corner's plots meet (the later one shallower); never into the river valleys,
+  parks, the station, the airport, the castle (the grower's raster).
+- **By district:** the old town (within `NCB_OLD`, 470 m of the market) and the market square: shop-houses of three or
+  four floors (most shops on the main roads), deeper yards; the main roads out to `NCB_OUT` (1,150 m): shops of two or three
+  floors; other streets in there terraces and cottages; beyond, semis, villas, cottages; by the plan's docks: works
+  (`ncbWorks`: brick sheds behind a yard). Modern shopfronts (it's a city); real shop and house doors.
+- **Built a plot at a time** now (`ntwBuild` is a job; `updateNwTown` gives it `NTW_MS`, 6 ms a frame, 60 behind the
+  fade), in towns too: a city tile has dozens of plots.
+- **Numbers:** about 8,800 plots (6,900 homes, 1,800 shops, 100 works), 134 km of frontage; laid out in about 2.5 s of the
+  city's job (now 6 to 10 s of work in all, the worst step about 50 ms as before); a plot about 1.5 ms to build (the worst
+  16); a street view about 275 draw calls and 400,000 to 530,000 triangles.
+- **Fixed on the way:** a 15 m stub of a radial, dead at both ends, gave its turning circle no height (NaN in a tile's
+  mesh): such stubs are left out, and a short road's dead-end pins stay inside it. The grower's park search uses a grid.
+- **Checked:** the ground through the inner city's roads and pavements (11 points over 5 cm in 430,000, all at junctions,
+  the worst 0.17 m), the stepped plots' platforms (1.5 m at a plot's back, as Ashby's), grades, Ashby (unchanged), the old
+  world, pictures from the air, of a shopping street and the suburbs.
+- **Not yet:** the market square's middle is grass; the blocks' insides are open grass behind the gardens and yards;
+  no traffic or walkers in the city (parts 2, 3).
+
 **P5. Insides.** As decided with the owner (decision H).
 
 **P6. The countryside between.** Farms, barns, lanes to farms and hamlets, field boundaries by region, villages
@@ -1084,3 +1110,4 @@ Add as you go:
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
+| P4 a city: Kingsford | part 1 of 3 | 2026-12-16 | | js/nwcityb.js: plots and buildings along every city street by district (shops in the old town and on the main roads, terraces, semis and villas further out, works by the docks); tiles build a plot at a time |

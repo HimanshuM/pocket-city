@@ -165,12 +165,12 @@ function tkRow(K,len,dep,o){const {r,P}=K,st=!!o.step,{groups,tot}=tkRowPlan(r,l
    each its own width (4, 8 or 12 m), height, wall and roof, their yards behind. A shop's front is frShops' (js/fronts.js)
    and its door a real one. o as tkRow's, and pShop: the share that are shops; yard: false for no yards behind (the
    row backs onto a street); pub: true makes the first wide building a pub, with tables out in front; modern: true for
-   the cities' shopfronts instead of an old town's painted timber ones */
+   the cities' shopfronts instead of an old town's painted timber ones; floors(r): how many floors each (else 2 or 3) */
 function tkShopRow(K,len,dep,o){const {r,P,k}=K,items=[];const yard=o.yard!==false;let tot=0,lane=yard&&r()<0.6?1:0,pub=!!o.pub;
   while(tot<len-3.9){const rem=len-tot,q=r();let w=q<0.4?4:q<0.9?8:12;if(w>rem)w=rem>=8?8:4;if(lane&&tot>len*0.3&&r()<0.3&&rem>w+3.4){items.push({gap:3.2});tot+=3.2;lane=0;continue;}items.push({w});tot+=w;}
   let u=-tot/2;if(yard)P.box(0,TK_Y,-dep/2-4,tot,0.04,dep-8,0xa9a59b);  // the yards' paving
   for(const it of items){if(it.gap){P.box(u+1.6,TK_Y,-dep/2,3.2,0.05,dep,0x8e8a84);u+=3.2;continue;}
-    const w=it.w,fl=r()<0.3?3:2,[fs,col,trim]=tkWall(o,r,true),roof=pick(o.roofs,r),inn=pub&&w>=8,shop=inn||r()<(o.pShop??0.7),vf=shop?-0.3:-1.1,d=9;if(inn)pub=false;
+    const w=it.w,fl=o.floors?o.floors(r):r()<0.3?3:2,[fs,col,trim]=tkWall(o,r,true),roof=pick(o.roofs,r),inn=pub&&w>=8,shop=inn||r()<(o.pShop??0.7),vf=shop?-0.3:-1.1,d=9;if(inn)pub=false;
     const chim=[u+(r()<0.5?0.5:w-0.5)];
     if(shop){tkHouse(K,u,vf,w,d,fl,{fs,col,roof,chim,shop:true});const dr=K.door(u+w/2,vf,'shop'),[X,Z]=K.W(u+w/2,vf);if(inn)dr.shop='cafe';frShops(k,frKit(k,trFace(u+w/2,vf-d/2,w,d,2)),dr,fs,col,k.ox+X,k.oz+Z,inn?'pub':undefined,!o.modern);
       if(inn)for(const s of [-1,1]){const tu=u+w/2+s*2.6;P.box(tu,TK_Y+0.66,2.2,1.7,0.07,0.75,0x8a6a45);P.box(tu,TK_Y,2.2,1.3,0.66,0.1,0x6f5436);for(const q of [-1,1])P.box(tu,TK_Y+0.36,2.2+q*0.62,1.7,0.06,0.28,0x8a6a45);K.sol(tu,2.2,0.85,0.75,TK_Y+0.75);}}  // (tables out in front)

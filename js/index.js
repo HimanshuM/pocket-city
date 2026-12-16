@@ -102,6 +102,7 @@ export * from './nwships.js';
 export * from './nwxway.js';
 export * from './nwtown.js';
 export * from './nwcity.js';
+export * from './nwcityb.js';
 export * from './nwtraffic.js';
 export * from './nwroadside.js';
 export * from './nwfolk.js';

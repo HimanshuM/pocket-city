@@ -113,11 +113,13 @@ function arterials(P,K,sm,r){const A=[],c=[P.x,P.z],inO=(x,z)=>x<1e8&&inPoly(P.o
   // footbridge across it in the middle, from one valley top to the other (bridge). P.parks: {ri, i, q, span, bridge, poly}
   P.parks=[];for(const Rv of P.rivers)Rv.park=new Float32Array(Rv.pts.length);
   const nrm=(Q,i,sd)=>{const q=Q[Math.min(Q.length-1,i+1)],o=Q[Math.max(0,i-1)],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1;return [-dz/l*(sd?1:-1),dx/l*(sd?1:-1)];};
-  if(K.parks){const h=Math.round(K.parkL/20),cands=[],xs=A.filter(a=>a.kind!=='bank').concat(P.rail.concat(P.mway).map(L=>({pts:resample(L,10)})));
+  if(K.parks){const h=Math.round(K.parkL/20),cands=[],xs=A.filter(a=>a.kind!=='bank').concat(P.rail.concat(P.mway).map(L=>({pts:resample(L,10)}))),xg=new Map(),XC=40;
+    for(const a of xs)for(const p of a.pts){const k=Math.floor(p[0]/XC)*65536+Math.floor(p[1]/XC);let L=xg.get(k);if(!L)xg.set(k,L=[]);L.push(p);}
+    const xnear=(q,R)=>{const n=Math.ceil(R/XC),i=Math.floor(q[0]/XC),j=Math.floor(q[1]/XC);for(let u=-n;u<=n;u++)for(let v=-n;v<=n;v++)for(const p of xg.get((i+u)*65536+j+v)||[])if(Math.hypot(p[0]-q[0],p[1]-q[1])<R)return true;return false;};
     P.rivers.forEach((Rv,ri)=>{const Q=Rv.pts,n=Q.length;
       for(let i=h;i<n-h;i+=2){const q=Q[i],d=Math.hypot(q[0]-c[0],q[1]-c[1]);if(d<K.plaza+250)continue;let ok=true;
         for(let k=Math.max(0,i-h-6);k<=Math.min(n-1,i+h+6)&&ok;k++){const p=Q[k];if(!inO(p[0],p[1])||sm.wet(p[0],p[1])||P.sites.some(S=>Math.hypot(p[0]-S.x,p[1]-S.z)<S.r+80))ok=false;}
-        if(!ok||xs.some(a=>a.pts.some(p=>Math.abs(p[0]-q[0])<K.parkL&&Math.hypot(p[0]-q[0],p[1]-q[1])<K.parkL/2+60)))continue;
+        if(!ok||xnear(q,K.parkL/2+60))continue;
         const span=Rv.lip[0][i]+Rv.lip[1][i];cands.push({ri,i,q,span,sc:span+Math.abs(d-K.parkR)*0.08});}});
     cands.sort((a,b)=>a.sc-b.sc);
     for(const C of cands){if(P.parks.length>=K.parks)break;if(!P.parks.some(o=>Math.hypot(o.q[0]-C.q[0],o.q[1]-C.q[1])<K.parkGap))P.parks.push(C);}
@@ -261,7 +263,7 @@ function* tidy(all,A,sm){const J=[],ends=[];
 
 /* ---------- the whole city ---------- */
 function* growSteps(name,R){const t0=(globalThis.performance||Date).now(),K=NSG_CITIES[name],P=cityPlan(name,R);if(!K||!P)return null;
-  const sm=sampler(R),r=rng(hash(name)^K.seed),A=arterials(P,K,sm,r);yield;const G=yield* raster(P,A,K,sm),t1=(globalThis.performance||Date).now();
+  yield 'city plan';const sm=sampler(R),r=rng(hash(name)^K.seed),A=arterials(P,K,sm,r);yield 'arterials';const G=yield* raster(P,A,K,sm),t1=(globalThis.performance||Date).now();
   const all=[],per=[];for(const D of G.D){if(D.ha<1.2)continue;const t=(globalThis.performance||Date).now(),g=yield* grow(P,A,K,sm,G,D.id,rng(hash(name+'/'+D.id)^K.seed));for(const L of g.lines)all.push(L);per.push({id:D.id,ha:+D.ha.toFixed(1),dsep:g.dsep,streets:g.lines.length,ms:+((globalThis.performance||Date).now()-t).toFixed(1)});yield 'district '+D.id;}
   const T=yield* tidy(all,A,sm),t2=(globalThis.performance||Date).now();
   // (numbers to judge it by: lengths, junction angles, how far apart junctions are along a street)
