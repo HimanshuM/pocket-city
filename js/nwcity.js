@@ -106,7 +106,8 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
     let s1=L,j1=q.ends[1]&&!q.ends[1].cut?q.ends[1]:null;if(q.ends[1]&&q.ends[1].cut)s1=L-NCY_CUT;close(s1,j1);}
   // (a dead end within NCY_CLR of another road: cut back till its turning circle stands clear of it, or left out)
   const nearRoad=(x,z,q)=>{const gi=Math.floor(x/16),gj=Math.floor(z/16),R=2;for(let u=-R;u<=R;u++)for(let v=-R;v<=R;v++)for(const [jd,j] of g.get((gi+u)*65536+gj+v)||[]){if(jd===q.id)continue;const o=S[jd],c=o.pts[j-1],d=o.pts[j],dx=d[0]-c[0],dz=d[1]-c[1],t=clamp(((x-c[0])*dx+(z-c[1])*dz)/(dx*dx+dz*dz||1),0,1);if(Math.hypot(c[0]+dx*t-x,c[1]+dz*t-z)<NCY_CLR)return true;}return false;};
-  for(const pc of pieces){for(const k of [0,1]){if(k?pc.j1:pc.j0)continue;for(let g2=0;g2<10;g2++){const P=pc.pts,e=k?P[P.length-1]:P[0];if(!nearRoad(e[0],e[1],pc.q))break;const c=ncyCum(P),L=c[c.length-1];if(L<NCY_MIN+8){pc.skip=true;break;}pc.pts=k?ncySlice(P,c,0,L-6):ncySlice(P,c,6,L);}}}
+  const clearEnd=(pc,k)=>{for(let g2=0;g2<10;g2++){const P=pc.pts,e=k?P[P.length-1]:P[0];if(!nearRoad(e[0],e[1],pc.q))break;const c=ncyCum(P),L=c[c.length-1];if(L<NCY_MIN+8){pc.skip=true;break;}pc.pts=k?ncySlice(P,c,0,L-6):ncySlice(P,c,6,L);}};
+  for(const pc of pieces)for(const k of [0,1])if(!(k?pc.j1:pc.j0))clearEnd(pc,k);
   // (and a dead end on ground the game has made steep (a river's valley, the slope down to the sea, js/nwwater.js, nwH0):
   // cut back while the ground round its turning circle varies by more than NCY_RING m)
   const steep=p=>{const h=nwH(p[0],p[1]);for(let a=0;a<6.28;a+=0.785)if(Math.abs(nwH(p[0]+Math.cos(a)*14,p[1]+Math.sin(a)*14)-h)>NCY_RING)return true;return false;};
@@ -116,7 +117,9 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
   // (which piece of the road it meets each join is on, and the point on it: for that piece's pins before it's worked out)
   const target=(J)=>{if(!J)return null;const o=J.o,pc=o.pieces.find(p=>J.s>=p.s0-0.5&&J.s<=p.s1+0.5);if(!pc)return null;const P=pc.E?pc.E.pts:pc.pts;let bi=0,bd=1e18;for(let i=0;i<P.length;i++){const d=(P[i][0]-J.x)**2+(P[i][1]-J.z)**2;if(d<bd){bd=d;bi=i;}}
     if(bi<2||bi>P.length-3)return null;return {pc,im:bi};};
-  let tn=0;for(const pc of pieces){if(++tn%120===0)yield 'targets';pc.t0=target(pc.j0);pc.t1=target(pc.j1);for(const t of [pc.t0,pc.t1])if(t)t.pc.jl.push(t.im);}
+  let tn=0;for(const pc of pieces){if(++tn%120===0)yield 'targets';pc.t0=target(pc.j0);pc.t1=target(pc.j1);
+    for(const k of [0,1])if((k?pc.j1:pc.j0)&&!(k?pc.t1:pc.t0)&&!pc.skip)clearEnd(pc,k);  // (a join that can't be made: a dead end, clear of other roads)
+    if(pc.skip){pc.t0=pc.t1=null;continue;}for(const t of [pc.t0,pc.t1])if(t)t.pc.jl.push(t.im);}
   yield 'targets';
   // the roads, in order (the market square level with the end of a built radial that meets it, if one does)
   const made=[],newJ=[];let ns=0,sqY=null;
@@ -124,7 +127,7 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
   // (a piece that can't meet both ends' roads within its grade gives up the join at the end further from the natural
   // ground there, and stops short of that road: a dead end)
   const tY=t=>t&&t.pc.E&&t.im<t.pc.E.n?t.pc.E.y[t.im]:null;
-  const drop=(pc,k)=>{const P=pc.pts,c=ncyCum(P),L=c[c.length-1],cut=NCY_CUT+8;if(L<cut+NCY_MIN){pc.skip=true;return;}pc.pts=k?ncySlice(P,c,0,L-cut):ncySlice(P,c,cut,L);if(k)pc.t1=null;else pc.t0=null;};
+  const drop=(pc,k)=>{const P=pc.pts,c=ncyCum(P),L=c[c.length-1],cut=NCY_CUT+8;if(L<cut+NCY_MIN){pc.skip=true;return;}pc.pts=k?ncySlice(P,c,0,L-cut):ncySlice(P,c,cut,L);if(k)pc.t1=null;else pc.t0=null;clearEnd(pc,k);};  // (a new dead end: clear of other roads too)
   for(const pc of pieces){const q=pc.q,ya=tY(pc.t0),yb=tY(pc.t1);
     if(ya!==null&&yb!==null){const L=ncyCum(pc.pts).pop(),room=q.C.grade*0.9*Math.max(0,L-2*(NRD_CLS.avenue.hw+NCY_RF+2));
       if(Math.abs(ya-yb)>room){const a=pc.pts[0],b=pc.pts[pc.pts.length-1];drop(pc,Math.abs(ya-nwH(a[0],a[1]))>Math.abs(yb-nwH(b[0],b[1]))?0:1);C.dropped=(C.dropped||0)+1;}}

@@ -7,8 +7,10 @@ import {CAR_TYPES,detach,disposeCar,freeCars,makeCar,pickCarType,traffic} from '
 import {bikeLean} from './bikes.js';
 import {player} from './player.js';
 import {carHorn} from './audio.js';
-import {NRD,NRD_CLS,NRD_STEP,NRD_Y,nrdAt} from './nwroads.js';
+import {fadeDark} from './interiors.js';
+import {NRD,NRD_CLS,NRD_STEP,NRD_Y,nrdAt,nrdSurf} from './nwroads.js';
 import {NXW,nxwAt} from './nwxway.js';
+import {NSL,nslLight,nslOff,nslWants} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step R4 of docs/new-world-build.md (2026-12-15): traffic on the new world's roads (js/nwroads.js, js/nwxway.js).
    - The network (ntfSetup, made once the roads are): every lane of every road is a path (ntfPath: points about 2 m
      apart with distances, heights and a speed limit at each from its bends); a road is cut into pieces where junctions
@@ -36,7 +38,7 @@ import {NXW,nxwAt} from './nwxway.js';
    ntfCheck() in the console: the network's paths, nodes and joins. */
 const NTF_LW=3.65,NTF_OL=NRD_CLS.mway.med+NRD_CLS.mway.lw*1.5,NTF_ML=1.8;  // (lanes: an expressway's lane width and its outer lane's middle from its middle; a two-way road's lanes from its middle)
 const NTF_TOWN=50/3.6,NTF_V={main:80/3.6,mway:110/3.6,slip:60/3.6},NTF_LAT=2.4,NTF_ACC=2.3,NTF_BRK=4.5,NTF_PLAN=450;  // (cruising speeds m/s; sideways acceleration round bends; accelerating and braking; how far ahead a car's way is chosen)
-const NTF_R0=280,NTF_R1=900,NTF_FAR=1000,NTF_DROP=1300,NTF_PER=110;  // (where new cars appear; out of view beyond NTF_FAR they go; a car for every NTF_PER m of lane near you)
+const NTF_R0=280,NTF_R1=900,NTF_FAR=1000,NTF_DROP=1300,NTF_PER=110,NTF_SR0=120,NTF_SR1=420,NTF_SFAR=520;  // (a city's or town's streets keep their cars nearer you: NTF_SR0..NTF_SR1, gone beyond NTF_SFAR)  // (where new cars appear; out of view beyond NTF_FAR they go; a car for every NTF_PER m of lane near you)
 const NTF={walk:[],cars:[],paths:[],nodes:[],spawn:[],cum:null,grid:new Map(),ver:-1,n:0,want:0,tw:0,id:0,ms:0};
 let _ntfnfFresh=true;
 
@@ -80,7 +82,13 @@ function ntfTurn(P,Q,N){const n=P.n,ax=P.x[n-1],az=P.z[n-1],ay=P.y[n-1],bx=Q.x[0
   let tx=ax-P.x[n-2],tz=az-P.z[n-2],l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;let ux=Q.x[1]-bx,uz=Q.z[1]-bz;l=Math.hypot(ux,uz)||1;ux/=l;uz/=l;
   const k=Math.hypot(bx-ax,bz-az)*0.45,p1=[ax+tx*k,az+tz*k],p2=[bx-ux*k,bz-uz*k],D=[];
   for(let i=0;i<=24;i++){const t=i/24,m=1-t,w=[m*m*m,3*m*m*t,3*m*t*t,t*t*t];D.push([w[0]*ax+w[1]*p1[0]+w[2]*p2[0]+w[3]*bx,w[0]*az+w[1]*p1[1]+w[2]*p2[1]+w[3]*bz,ay+(by-ay)*t]);}
+  ntfOnSurf(D);
   return ntfPath(D,Math.min(P.vl[n-1],Q.vl[0]),{node:N,turn:true,to:Q,nob:Q.nob});}
+// (a turn's points lifted or lowered onto the road's surface: on a slope a junction or turning circle isn't the straight line
+// between its ends. The surface looked up at a few points, what it adds to the line spread between them)
+function ntfOnSurf(D){const n=D.length,K=[0],add=[0];for(let i=Math.max(1,Math.round(n/6));i<n-1;i+=Math.max(1,Math.round(n/6)))K.push(i);K.push(n-1);
+  for(let j=1;j<K.length-1;j++){const q=D[K[j]],sf=nrdSurf(q[0],q[1],q[2]+1.5);add.push(sf!==null&&Math.abs(sf-q[2])<2.5?sf-q[2]:0);}add.push(0);
+  for(let j=0;j+1<K.length;j++)for(let i=K[j];i<=K[j+1];i++){const t=(i-K[j])/((K[j+1]-K[j])||1);D[i][2]+=add[j]+(add[j+1]-add[j])*t;}}
 // round a dead end's turning circle (centre cx, cz, radius R), anticlockwise as traffic on the right does, from P's end to Q's start
 function ntfRing(P,Q,cx,cz,R){const n=P.n,a=[P.x[n-1],P.z[n-1]],b=[Q.x[0],Q.z[0]],ta=[a[0]-P.x[n-2],a[1]-P.z[n-2]],tb=[Q.x[1]-b[0],Q.z[1]-b[1]];
   {const l=Math.hypot(...ta)||1;ta[0]/=l;ta[1]/=l;const m=Math.hypot(...tb)||1;tb[0]/=m;tb[1]/=m;}
@@ -88,21 +96,23 @@ function ntfRing(P,Q,cx,cz,R){const n=P.n,a=[P.x[n-1],P.z[n-1]],b=[Q.x[0],Q.z[0]
   let raw=[a,[a[0]+ta[0]*3,a[1]+ta[1]*3]];for(let t=t1-0.3;t>t1-D+0.3;t-=0.05)raw.push([cx+Math.cos(t)*R,cz+Math.sin(t)*R]);raw.push([b[0]-tb[0]*3,b[1]-tb[1]*3],b);
   for(let pass=0;pass<3;pass++){const o=raw;raw=[o[0]];for(let i=0;i+1<o.length;i++){const p=o[i],q=o[i+1];raw.push([p[0]*0.75+q[0]*0.25,p[1]*0.75+q[1]*0.25],[p[0]*0.25+q[0]*0.75,p[1]*0.25+q[1]*0.75]);}raw.push(o[o.length-1]);}  // (corners rounded: Chaikin)
   const y=P.y[n-1],D2=[raw[0].concat(y)];for(let i=1;i<raw.length;i++){const q=D2[D2.length-1];if(Math.hypot(raw[i][0]-q[0],raw[i][1]-q[1])<0.8&&i<raw.length-1)continue;D2.push([raw[i][0],raw[i][1],y]);}
+  {const yb=Q.y[0],m=D2.length-1;D2.forEach((q,i)=>q[2]=y+(yb-y)*i/Math.max(1,m));ntfOnSurf(D2);}
   return ntfPath(D2,6,{turn:true,uturn:true,to:Q,nob:P.nob});}
 
 // the network, from the built roads
-function ntfSetup(){const t0=performance.now();NTF.paths.length=0;NTF.nodes.length=0;NTF.spawn.length=0;NTF.grid.clear();
-  for(const c of NTF.cars.slice())ntfDrop(c);
-  const R=NRD.roads.filter(E=>!E.city),add=P=>{NTF.paths.push(P);return P;},slip=NRD_CLS.slip;  // (not a city's streets yet: js/nwcity.js)
+function* ntfSetupG(){let t0=performance.now(),work=0;const paths=[],nodes=[],spawn=[],grid=new Map();
+  const pause=function*(){work+=performance.now()-t0;yield;t0=performance.now();};
+  const R=NRD.roads,add=P=>{paths.push(P);return P;},slip=NRD_CLS.slip;  // (a city's streets too: js/nwcity.js)
   // junction nodes: the side roads meeting one road at one point (a crossroads where two meet it from either side)
-  for(const J of NRD.juncs){if(J.S.city||J.M.city)continue;let N=NTF.nodes.find(N=>N.M===J.M&&Math.abs(N.im-J.im)<=3);if(!N)NTF.nodes.push(N={M:J.M,im:J.im,x:J.x,z:J.z,y:J.y,J:[],ins:[],outs:[]});N.J.push(J);}
+  for(const J of NRD.juncs){let N=nodes.find(N=>N.M===J.M&&Math.abs(N.im-J.im)<=3);if(!N)nodes.push(N={M:J.M,im:J.im,x:J.x,z:J.z,y:J.y,J:[],ins:[],outs:[]});N.J.push(J);}
+  for(const N of nodes)N.sig=nslWants(N.M,N.J)?{off:nslOff(N.x,N.z)}:null;  // (traffic lights at a city's busy junctions: js/nwsignals.js)
   // (no two-wheelers on an expressway, its slip roads or a road to one)
   const nob=E=>E.C.dual||E.C===slip||E.jn.some(j=>j.M.C===slip);
   const ends=[];  // (dead ends: [road, the way in, the way out])
-  for(const E of R){if(E.C.dual)continue;const n=E.n,g=N=>Math.ceil((Math.max(...N.J.map(J=>J.S.C.hw))+5)/NRD_STEP);
+  let ny=0;for(const E of R){if(++ny%25===0)yield* pause();if(E.C.dual)continue;const n=E.n,g=N=>Math.ceil((Math.max(...N.J.map(J=>J.S.C.hw))+5)/NRD_STEP);
     // where its pieces end: at the junctions on it, at the junctions it ends in, at its turning circles
-    const cuts=NTF.nodes.filter(N=>N.M===E).map(N=>[N.im-g(N),N.im+g(N),N]).sort((p,q)=>p[0]-q[0]);
-    const endOf=k=>{const j=E.jn.find(j=>j.k===k);if(j){const N=NTF.nodes.find(N=>N.M===j.M&&Math.abs(N.im-j.im)<=3);return {N,c:Math.ceil((j.M.C.hw+1.8)/NRD_STEP)};}
+    const cuts=nodes.filter(N=>N.M===E).map(N=>[N.im-g(N),N.im+g(N),N]).sort((p,q)=>p[0]-q[0]);
+    const endOf=k=>{const j=E.jn.find(j=>j.k===k);if(j){const N=nodes.find(N=>N.M===j.M&&Math.abs(N.im-j.im)<=3);return {N,c:Math.ceil((j.M.C.hw+1.8)/NRD_STEP)};}
       if(E.live.has(k))return {live:true,c:0};const t=Math.sqrt(E.C.rt*E.C.rt-E.C.hw*E.C.hw);return {dead:true,c:Math.ceil(t/NRD_STEP)};};
     const e0=endOf(0),e1=endOf(n-1),rng=[];let a=e0.c,sN=e0.N||null;
     for(const [u,w,N] of cuts){rng.push([a,u,sN,N]);a=w;sN=N;}rng.push([a,n-1-e1.c,sN,e1.N||null]);
@@ -114,7 +124,9 @@ function ntfSetup(){const t0=performance.now();NTF.paths.length=0;NTF.nodes.leng
         if(Nin)Nin.ins.push(P);if(Nout)Nout.outs.push(P);
         if(isSlip){if(dir>0?ra===e0.c&&!NA:rb===n-1-e1.c&&!NB)P.exit=true;if(dir>0?rb===n-1&&!NB:ra===0&&!NA)P.merge=true;}
         else{if(dir>0&&rb===n-1-e1.c&&e1.dead)ends.push({E,k:n-1,inn:P});if(dir<0&&ra===e0.c&&e0.dead)ends.push({E,k:0,inn:P});
-          if(dir<0&&rb===n-1-e1.c&&e1.dead)ends.push({E,k:n-1,out:P});if(dir>0&&ra===e0.c&&e0.dead)ends.push({E,k:0,out:P});}}}}
+          if(dir<0&&rb===n-1-e1.c&&e1.dead)ends.push({E,k:n-1,out:P});if(dir>0&&ra===e0.c&&e0.dead)ends.push({E,k:0,out:P});}}}
+    // (a ring whose two ends meet, the market square's: on round past its seam)
+    if(E.closed){const W=paths.filter(P=>P.E===E&&!P.turn);for(const d of [1,-1]){const A=W.find(P=>P.dir===d&&(d>0?P.b===n-1:P.a===0)),B=W.find(P=>P.dir===d&&(d>0?P.a===0:P.b===n-1));if(A&&B&&A!==B&&!A.node)A.next.push({P:B,w:1});}}}
   // the expressways: their outer lanes cut where slip roads leave and join
   for(const X of R){if(!X.C.dual)continue;const S=R.filter(E=>E.att&&E.att.X===X),t=Math.sqrt(X.C.rt*X.C.rt-X.C.hw*X.C.hw);
     const xa0=X.live.has(0)?0:t,xb0=X.live.has(X.n-1)?X.len:X.len-t;
@@ -124,26 +136,30 @@ function ntfSetup(){const t0=performance.now();NTF.paths.length=0;NTF.nodes.leng
       for(let i=0;i+1<seq.length;i++){const lo=Math.min(seq[i],seq[i+1]),hi=Math.max(seq[i],seq[i+1]);pcs.push(add(ntfXWay(X,d,lo,hi)));}
       for(let i=0;i+1<pcs.length;i++)pcs[i].next.push({P:pcs[i+1],w:1});
       for(const [x,kind,E] of ev){const k=pcs.findIndex((P,i)=>i>0&&Math.abs((d>0?P.xs[0]:P.xs[0])-x)<0.5);if(k<0)continue;
-        const W=NTF.paths.find(P=>P.E===E&&(kind==='off'?P.exit:P.merge));if(!W)continue;
+        const W=paths.find(P=>P.E===E&&(kind==='off'?P.exit:P.merge));if(!W)continue;
         if(kind==='off'){pcs[k-1].next.push({P:W,w:0.3});pcs[k-1].div=W;}else{W.next.push({P:pcs[k],w:1});W.xm=W.xs[W.n-1];}}
       ends.push(d>0?{E:X,k:X.n-1,inn:pcs[pcs.length-1]}:{E:X,k:0,inn:pcs[pcs.length-1]});ends.push(d>0?{E:X,k:0,out:pcs[0]}:{E:X,k:X.n-1,out:pcs[0]});}}
   // the U-turns round each dead end's turning circle
-  for(const e of ends){if(!e.inn)continue;const o=ends.find(f=>f.out&&f.E===e.E&&f.k===e.k);if(!o)continue;const E=e.E,[cx,cz]=E.pts[e.k],r=E.C.dual?NTF_OL+1.6:E.C.rt-4;
+  yield* pause();ny=0;for(const e of ends){if(++ny%40===0)yield* pause();if(!e.inn)continue;const o=ends.find(f=>f.out&&f.E===e.E&&f.k===e.k);if(!o)continue;const E=e.E,[cx,cz]=E.pts[e.k],r=E.C.dual?NTF_OL+1.6:E.C.rt-4;
     e.inn.next.push({P:o.out,T:ntfRing(e.inn,o.out,cx,cz,r),w:1});}
   // the turns through each junction: from every way in to every way out but back the way it came, or straight on along a slip road
-  for(const N of NTF.nodes)for(const P of N.ins){P.pri=P.E===N.M?1:0;
+  ny=0;for(const N of nodes){if(++ny%15===0)yield* pause();for(const P of N.ins){P.pri=P.E===N.M?1:0;
     for(const Q of N.outs){if(Q.E===P.E&&(Q.dir!==P.dir||P.E.C===slip))continue;
       const w=Q.E===P.E?3:P.E.C===slip?(Q.E.jn.some(j=>j.M.C!==slip)?3:0.3):Q.E.jn.some(j=>j.M.C===slip)&&P.E.C!==slip&&N.M.C!==slip?0.5:1;
-      P.next.push({P:Q,T:ntfTurn(P,Q,N),w});}}
+      P.next.push({P:Q,T:ntfTurn(P,Q,N),w});}}}
   // the toll plazas on the ways on
-  for(const Z of NXW.plazas){const P=NTF.paths.find(P=>P.E===Z.E&&!P.turn&&Z.i>=P.a&&Z.i<=P.b);if(P){const k=P.dir>0?Z.i-P.a:P.b-Z.i;P.toll={s:P.s[clamp(k,0,P.n-1)],Z};}}
+  for(const Z of NXW.plazas){const P=paths.find(P=>P.E===Z.E&&!P.turn&&Z.i>=P.a&&Z.i<=P.b);if(P){const k=P.dir>0?Z.i-P.a:P.b-Z.i;P.toll={s:P.s[clamp(k,0,P.n-1)],Z};}}
   // where a car joining from a slip road must have its gap: where its lane starts into the outer lane (|o| under NTF_B1)
-  for(const P of NTF.paths)if(P.merge){const E=P.E;let k=P.n-1;while(k>0){const i=P.dir>0?P.a+k:P.b-k,oi=E.att.o[i];if(isNaN(oi)||Math.abs(oi)>=NTF_B1)break;k--;}P.sB=P.s[k];}
+  for(const P of paths)if(P.merge){const E=P.E;let k=P.n-1;while(k>0){const i=P.dir>0?P.a+k:P.b-k,oi=E.att.o[i];if(isNaN(oi)||Math.abs(oi)>=NTF_B1)break;k--;}P.sB=P.s[k];}
   // where new cars may appear (every 25 m of every lane, by how busy its kind of road is), and a grid of the lanes' points (ntfFit)
-  for(const P of NTF.paths){if(P.turn)continue;const w=P.lanes>1?2:P.E.C===slip?0.35:P.E.C.pv?0.2:P.E.jn.length?0.4:0.6;  // (an expressway busiest, a main road less, slip roads and the roads to them least)
-    for(let s=12;s<P.len-12;s+=25){const k=ntfIdx(P,s);NTF.spawn.push({P,s,x:P.x[k],z:P.z[k],w});}
-    for(let k=0;k<P.n;k+=2){const key=Math.floor(P.x[k]/40)+','+Math.floor(P.z[k]/40);let L=NTF.grid.get(key);if(!L)NTF.grid.set(key,L=[]);L.push(P,k);}}
-  NTF.ver=NRD.ms;NTF.ms=performance.now()-t0;}
+  ny=0;for(const P of paths){if(++ny%300===0)yield* pause();if(P.turn)continue;const w=P.lanes>1?2:P.E.C===slip?0.35:P.E.C.pv?0.2:P.E.jn.length?0.4:0.6;  // (an expressway busiest, a main road less, slip roads and the roads to them least)
+    for(let s=12;s<P.len-12;s+=25){const k=ntfIdx(P,s);spawn.push({P,s,x:P.x[k],z:P.z[k],w});}
+    for(let k=0;k<P.n;k+=2){const key=Math.floor(P.x[k]/40)+','+Math.floor(P.z[k]/40);let L=grid.get(key);if(!L)grid.set(key,L=[]);L.push(P,k);}}
+  // swapped in: the cars already about find their lanes on it again (else they go)
+  Object.assign(NTF,{paths,nodes,spawn,grid,cum:null,ver:NRD.ms,ms:work+performance.now()-t0});
+  for(const c of NTF.cars.slice()){const f=ntfFit(c);if(!f){ntfDrop(c);continue;}const C=c.nwt;Object.assign(C,{q:[f.P],s:f.s,lo:f.lo,loT:f.lo,lov:0,go:false,sgo:false,wait:0,prev:null});ntfPlan(c);}}
+// the whole network at once (the console, the first time); in play it's worked out a few milliseconds a frame (NTF.job)
+function ntfSetup(){const g=ntfSetupG();while(!g.next().done);NTF.job=null;}
 // (the point before distance s on path P: a few steps on from where the last search on it ended, which is nearly always
 // close, else a binary search)
 const ntfIdx=(P,s)=>{const S=P.s,n=P.n;s=clamp(s,0,P.len);let k=P._k||0;if(k>n-2)k=Math.max(0,n-2);
@@ -174,10 +190,12 @@ function ntfTimes(c,N,v){const C=c.nwt,q=C.q,out=[];v=Math.max(v,3);
 function ntfIn(A,o){const q=o.obj.position;for(let i=0;i<A.length;i+=3)if(Math.abs(A[i]-q.x)<4.2&&Math.abs(A[i+1]-q.z)<4.2)return true;return false;}
 function ntfClash(A,B){for(let i=0;i<A.length;i+=3)for(let j=0;j<B.length;j+=3)if(Math.abs(A[i+2]-B[j+2])<2.4&&Math.abs(A[i]-B[j])<3.4&&Math.abs(A[i+1]-B[j+1])<3.4)return true;return false;}
 // may car c go into the junction its way ends at?
-function ntfCanGo(c){const C=c.nwt,P=C.q[0],N=P.node,rem=P.len-C.s,mine=ntfTimes(c,N,Math.max(c.v,4)),eta=rem/Math.max(c.v,4),town=N.J.some(J=>J.S.C.pv);
+function ntfCanGo(c,force){const C=c.nwt,P=C.q[0],N=P.node,rem=P.len-C.s,mine=ntfTimes(c,N,Math.max(c.v,4)),eta=rem/Math.max(c.v,4),town=!N.sig&&N.J.some(J=>J.S.C.pv);
   for(const o of NTF.cars){if(o===c||!o.nwt)continue;const O=o.nwt,Q=O.q[0];
     if(Q.turn){if(Q.node===N&&(ntfClash(mine,ntfTimes(o,N,o.v))||ntfIn(mine,o)))return false;continue;}
     if(Q.node!==N)continue;const orem=Q.len-O.s;if(orem>Math.max(45,o.v*7))continue;  // (a car coming fast counts from further off)
+    if(force){if(orem/Math.max(o.v,1)<3.5&&ntfClash(mine,ntfTimes(o,N,Math.max(o.v,4))))return false;continue;}  // (after a long wait: only nothing in the junction in its way, nothing about to cross its path)
+    if(N.sig&&!O.sgo&&nslLight(Q)!=='g')continue;  // (one held by its red light)
     if(town&&Q.pri>P.pri)return false;  // (a town's junction: a side street's car waits till nothing's coming along the road it joins)
     const oeta=orem/Math.max(o.v,3),first=Q.pri>P.pri||Q.pri===P.pri&&(O.go||oeta<eta-0.3||Math.abs(oeta-eta)<=0.3&&O.id<C.id);
     if(first&&ntfClash(mine,ntfTimes(o,N,o.v)))return false;}
@@ -228,17 +246,20 @@ function ntfPose(c,dt){const C=c.nwt,p=ntfAt(C.q[0],C.s,C.q[0].lanes>1?C.lo:0,_n
 const _ntfah={},_ntfav={},_ntfcand=[],_ntfnb2=[],_ntfmgl=[];
 function updateNwTraffic(dt,F){
   if(!NEW_WORLD||!NRD.ready){return;}
-  if(NTF.ver!==NRD.ms)ntfSetup();if(!NTF.paths.length)return;
+  if(NTF.ver!==NRD.ms){if(!NTF.paths.length)ntfSetup();else{if(!NTF.job||NTF.jv!==NRD.ms){NTF.job=ntfSetupG();NTF.jv=NRD.ms;}
+    const t0=performance.now(),lim=fadeDark?40:4;while(performance.now()-t0<lim)if(NTF.job.next().done){NTF.job=null;break;}}}  // (the network changed, a city's streets made: worked out again over frames, the old one used meanwhile)
+  if(!NTF.paths.length)return;
+  NSL.t+=dt;  // (the traffic lights' clock: js/nwsignals.js)
   // cars that crashed, were taken, or went to the grid's traffic stop being ours
   for(let i=NTF.cars.length-1;i>=0;i--){const c=NTF.cars[i];if(c.knock||c.src!=='traffic'||!c.nwt||c===player.car){if(c.nwt)c.nwt=null;NTF.cars.splice(i,1);}}
   // how many: as the Traffic setting allows, for the lanes within NTF_R1 of you (worked out every 2 s)
   NTF.tw-=dt;if(NTF.tw<=0){NTF.tw=2;let w=0;for(const A of NTF.spawn)if(Math.abs(A.x-F.x)<NTF_R1&&Math.abs(A.z-F.z)<NTF_R1&&Math.hypot(A.x-F.x,A.z-F.z)<NTF_R1)w+=A.w;NTF.want=Math.min(OPT.traffic,Math.round(w*25/NTF_PER));}
   // the far ones go (out of view beyond NTF_FAR; any beyond NTF_DROP)
-  for(const c of NTF.cars.slice()){const q=c.obj.position,d=Math.hypot(q.x-F.x,q.z-F.z);if(d>NTF_DROP||d>NTF_FAR&&!ntfSeen(q.x,q.z)||NTF.cars.length>NTF.want&&d>NTF_R0&&!ntfSeen(q.x,q.z))ntfDrop(c);}
+  for(const c of NTF.cars.slice()){const q=c.obj.position,d=Math.hypot(q.x-F.x,q.z-F.z),P0=c.nwt.q[0];if(d>NTF_DROP||d>(P0.E&&P0.E.C.pv?NTF_SFAR:NTF_FAR)&&!ntfSeen(q.x,q.z)||NTF.cars.length>NTF.want&&d>NTF_R0&&!ntfSeen(q.x,q.z))ntfDrop(c);}
   // new ones out of view (just after a jump or the start: anywhere but right by you)
   {const jump=_ntfnfFresh||NTF.lx===undefined||Math.hypot(F.x-NTF.lx,F.z-NTF.lz)>300;NTF.lx=F.x;NTF.lz=F.z;if(jump)_ntfnfFresh=true;
     for(let rep=0;rep<(_ntfnfFresh?NTF.want:1)&&NTF.cars.length<NTF.want;rep++){let A=null;
-      for(let tr=0;tr<16;tr++){const B=ntfPick();if(!B)break;const d=Math.hypot(B.x-F.x,B.z-F.z);if(d>NTF_R1||d<(_ntfnfFresh?50:NTF_R0))continue;if(!_ntfnfFresh&&ntfSeen(B.x,B.z))continue;
+      for(let tr=0;tr<16;tr++){const B=ntfPick();if(!B)break;const d=Math.hypot(B.x-F.x,B.z-F.z),st=!!B.P.E.C.pv;if(d>(st?NTF_SR1:NTF_R1)||d<(_ntfnfFresh?50:st?NTF_SR0:NTF_R0))continue;if(!_ntfnfFresh&&ntfSeen(B.x,B.z))continue;
         if(NTF.cars.some(o=>Math.abs(o.obj.position.x-B.x)<40&&Math.abs(o.obj.position.z-B.z)<40))continue;if(Math.hypot(player.x-B.x,player.z-B.z)<40)continue;A=B;break;}
       if(A)ntfSpawn(A);else break;}
     _ntfnfFresh=false;}
@@ -262,7 +283,7 @@ function updateNwTraffic(dt,F){
     if(P.lanes<2||Math.abs(C.lo-C.loT)<0.01)C.lov=0;
     // the first thing in the way along where it's going: any car close to its lane, you on foot
     // (in the way: any part of it within the car's own width and a little more of the lane's middle)
-    let gap=1e9,blk=null;const wd=c.T.hw+0.25,hit=(a,o)=>{const op=o.obj.position;return Math.abs(op.x-a.x)<7&&Math.abs(op.z-a.z)<7&&Math.abs(op.y-a.y)<3&&obbDist(a.x,a.z,o)<wd;};
+    let gap=1e9,blk=null;const wd=c.T.hw+0.25,hit=(a,o)=>{const op=o.obj.position;if(C.stuck>3&&o.nwt&&o.nwt.blk===c&&o.nwt.stuck>3&&C.id<o.nwt.id)return false;return Math.abs(op.x-a.x)<7&&Math.abs(op.z-a.z)<7&&Math.abs(op.y-a.y)<3&&obbDist(a.x,a.z,o)<wd;};
     if(nb.length)for(let k=1;k<=30&&gap>1e8;k++){const d=k*st;ntfAhead(c,d,_ntfah);
       for(const o of nb)if(hit(_ntfah,o)){gap=d-c.T.hl;blk=o;break;}
       if(gap>1e8&&C.lov&&Math.abs(C.lo-C.loT)>0.3){ntfAhead(c,d,_ntfav,C.loT);for(const o of nb)if(hit(_ntfav,o)){gap=d-c.T.hl;blk=o;break;}}}  // (changing lane: the lane it's going into too)
@@ -281,7 +302,10 @@ function updateNwTraffic(dt,F){
     let hold=1e9;  // (a point on its piece it may not pass yet)
     // a junction at the end of its piece: decide whether to go as it comes up to it
     if(!P.turn&&P.node){const rem=P.len-C.s;
-      if(!C.go&&rem<Math.max(16,c.v*c.v/(2*NTF_BRK)+8)){C.go=ntfCanGo(c)||C.wait>12;if(!C.go){hold=Math.min(hold,P.len-1.2);if(c.v<0.5)C.wait+=dt;}}}
+      // (traffic lights: on red, and on amber if it can stop, it waits at the line; past the line it's committed, C.sgo)
+      const L=P.node.sig?nslLight(P):null;if(L){const at=P.len-c.T.hl-0.6;if(C.s>at+0.2)C.sgo=true;
+        if(!C.sgo&&(L==='r'||L==='y'&&at-C.s>c.v*c.v/(2*NTF_BRK*1.3)-0.5)){C.go=false;C.wait=0;hold=Math.min(hold,at);}}
+      if(!C.go&&rem<Math.max(16,c.v*c.v/(2*NTF_BRK)+8)){C.go=ntfCanGo(c)||C.wait>12&&ntfCanGo(c,true);if(!C.go){hold=Math.min(hold,P.len-c.T.hl-0.4);if(c.v<0.5)C.wait+=dt;}}}
     // a toll plaza: stop at the barrier, pay, wait for the arm
     if(P.toll&&C.paid!==P){const Z=P.toll.Z,sx=P.toll.s-c.T.hl-0.8;if(C.s<sx+1){hold=Math.min(hold,sx);
       if(c.v<0.3&&C.s>sx-1.5){C.tt=(C.tt||0)+dt;if(C.tt>1.6){Z.tq=Math.max(Z.tq||0,4);if(!Z.m||!Z.m.visible||Z.ang>1.2){C.paid=P;C.tt=0;}}}}else C.paid=P;}
@@ -296,7 +320,7 @@ function updateNwTraffic(dt,F){
     C.stuck=c.v<0.2?C.stuck+dt:0;
     // move along its way
     C.s+=c.v*dt;if(C.s>hold){C.s=hold;c.v=0;}
-    while(C.s>=C.q[0].len&&C.q.length>1){const Q=C.q.shift();C.s-=Q.len;C.prev=Q;if(!Q.turn){C.go=false;C.wait=0;}if(C.q[0].lanes<2)C.lo=C.loT=0;ntfPlan(c);}
+    while(C.s>=C.q[0].len&&C.q.length>1){const Q=C.q.shift();C.s-=Q.len;C.prev=Q;if(!Q.turn){C.go=false;C.wait=0;C.sgo=false;}if(C.q[0].lanes<2)C.lo=C.loT=0;ntfPlan(c);}
     if(C.s>C.q[0].len)C.s=C.q[0].len;
     ntfPose(c,dt);}}
 // a random point to put a car (by its weight)
@@ -342,4 +366,4 @@ export {NTF_LW,NTF_OL,NTF_ML,NTF_V,NTF_LAT,NTF_ACC,NTF_BRK,NTF_PLAN,NTF_R0,NTF_R
   ntfPath,ntfWay,ntfXf,ntfXWay,ntfBlend,ntfSlipWay,ntfTurn,ntfRing,ntfSetup,ntfIdx,ntfAt,ntfAhead,ntfChoose,ntfPlan,
   ntfTimes,ntfClash,ntfCanGo,ntfNearBuild,ntfNear,ntfLaneClear,ntfMergeOk,ntfSeen,ntfSpawn,ntfDrop,ntfPose,
   updateNwTraffic,ntfPick,ntfFit,ntfRecover,ntfPlanBack,ntfCheck,_ntfnfFresh,_ntfnb,_ntflc,_ntfmg,_ntfpo,_ntfah,_ntfav,
-  _ntfcand,ntfBack,ntfFwd,_ntfnb2,_ntfmgl,NTF_TOWN,ntfIn};
+  _ntfcand,ntfBack,ntfFwd,_ntfnb2,_ntfmgl,NTF_TOWN,ntfIn,ntfSetupG,NTF_SR0,NTF_SR1,NTF_SFAR};

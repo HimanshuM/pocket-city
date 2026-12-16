@@ -937,6 +937,35 @@ junctions; 3 people, the parks' paths and footbridges, the market square, the st
 - **Not yet:** the market square's middle is grass; the blocks' insides are open grass behind the gardens and yards;
   no traffic or walkers in the city (parts 2, 3).
 
+*Part 2 done 2026-12-16: traffic and lights* (js/nwtraffic.js, js/nwsignals.js; CLAUDE.md, **Traffic**, "Traffic lights").
+- **The city's roads join the traffic network** (`ntfSetup` no longer leaves `E.city` out): its crossroads are one node
+  with two side roads, as before; the market square's ring, where its two ends meet, runs on round past the seam.
+- **Traffic lights** where two main roads meet (avenues, and the road from Ashby; not round the market square): 25 in
+  Kingsford (`nslWants`). The road's own ways go together, the side roads half a cycle later: green 14 s, amber 3, all
+  red 2 (`NSL_*`), on the lights' own clock (`NSL.t`, run by `updateNwTraffic`: the old world's `signalT` doesn't run in
+  the new world). Cars stop at the line on red and on amber if they can, and once past it they go (`C.sgo`); cars held by
+  their red don't count for others' giving way. A pole at the kerb of each way in with a head facing it and a stop line
+  (`nslDraw`, from `nrdDraw`); every lamp near the camera is one instanced mesh (`updateNwLights`).
+- **Fixed in the traffic code on the way** (everywhere, not only the city): a car waiting to give way stops with its
+  front, not its middle, at the end of its lane (its nose stuck into the junction and a turning car could neither pass
+  nor be passed); after 12 s of waiting it goes only if nothing in the junction or about to reach it crosses its way
+  (it used to go anyway: two cars met head on and stood there for good); two cars in a junction each blocked by the
+  other for 3 s: the one there first goes on; a turn's and a U-turn's heights follow the road's surface (`ntfOnSurf`), not the straight
+  line between their ends (on a slope a car ran 0.7 m under the road).
+- **The network is worked out again over frames** (`ntfSetupG`, a few milliseconds a frame, the old one in use meanwhile;
+  the cars already about find their lanes on the new one): with the city it's about 0.4 s of work (the worst step 7 ms).
+- **Fixed in the city's streets** (js/nwcity.js): a dead end made where a join had to be given up (too near the other
+  road's end, or too steep to meet) is now cut back clear of other roads too: a street's turning circle lay over the
+  expressway's slip road.
+- **A city's streets keep their cars near you** (`NTF_SR0`..`NTF_SR1`, gone beyond `NTF_SFAR`): the Traffic setting's
+  22 to 30 cars spread over 900 m made a city look empty.
+- **Checked:** six minutes of the city's traffic, fast: no two cars touching, none off the road, none stuck longer than a
+  red light (21 s); three minutes by the expressway's Kingsford junction, clean; the ground under the city's roads as
+  before (0.54 m at worst); Ashby unchanged; pictures of a junction
+  by day and night and of a light close up. Lights' lamps: their colours are made full size when the mesh is (three.js
+  r128 makes them only as long as `count` is).
+- **Not yet:** walkers and crossings in the city (part 3); turning arrows, filter lights, a light for the walkers.
+
 **P5. Insides.** As decided with the owner (decision H).
 
 **P6. The countryside between.** Farms, barns, lanes to farms and hamlets, field boundaries by region, villages
@@ -1110,4 +1139,4 @@ Add as you go:
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
-| P4 a city: Kingsford | part 1 of 3 | 2026-12-16 | | js/nwcityb.js: plots and buildings along every city street by district (shops in the old town and on the main roads, terraces, semis and villas further out, works by the docks); tiles build a plot at a time |
+| P4 a city: Kingsford | part 2 of 3 | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |

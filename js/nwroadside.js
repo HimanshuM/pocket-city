@@ -9,7 +9,7 @@ import {seat} from './seats.js';
 import {nwH} from './nwland.js';
 import {NRD,NRD_CLS,NRD_LBW,NRD_PVH,NRD_Y,nrdAt,nrdNearOther} from './nwroads.js';
 import {NXW_BLUE,NXW_RED,NXW_WHITE,nxwBoard,nxwQ,nxwSpec} from './nwxway.js';
-import {NTF,ntfIdx,ntfSetup} from './nwtraffic.js';
+import {NTF,ntfIdx,ntfSetupG} from './nwtraffic.js';
 import {SIGNS,THINGS,readSign} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step R5 of docs/new-world-build.md (2026-12-15): what stands beside the new world's roads (js/nwroads.js), worked out
    once from the roads and the traffic network (nrsSetup, the first time a tile asks, after the roads are made) and
@@ -58,7 +58,7 @@ const nrsAhead=(pl,r,x,z,tx,tz)=>(pl.x-x)*tx+(pl.z-z)*tz>0||r.d<Math.hypot(pl.x-
 // (at once: the first tile to ask after the roads have changed; or a step at a time, nrsSetupG, the tiles meanwhile using
 // the list there was: a city's streets, js/nwcity.js)
 function nrsSetup(){const g=nrsSetupG();while(!g.next().done);}
-function* nrsSetupG(){if(NTF.ver!==NRD.ms)ntfSetup();NRS.ver=NRD.ms;NRS.build=new Map();NRS.bn={};let cnt=0;
+function* nrsSetupG(){if(NTF.ver!==NRD.ms)yield* ntfSetupG();NRS.ver=NRD.ms;NRS.build=new Map();NRS.bn={};let cnt=0;
   NRS.jg=new Map();NRS.jm=new Map();for(const J of NRD.juncs){const k=Math.floor(J.x/64)*65536+Math.floor(J.z/64);let L=NRS.jg.get(k);if(!L)NRS.jg.set(k,L=[]);L.push(J);let M=NRS.jm.get(J.M);if(!M)NRS.jm.set(J.M,M=[]);M.push(J);}  // (the junctions by grid cell, and by the road they're on)
   // the places, and the paths each is reached on
   NRS.places.length=0;NRS.byPath.clear();

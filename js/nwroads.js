@@ -16,7 +16,7 @@ import {nwWaterAt} from './nwwater.js';
 import {_nwT,nwGroundCol,nwH} from './nwland.js';
 import {addSpace} from './v2space.js';
 import {rdSpline} from './v2roads.js';
-import {ncyExtend,nrsDraw,ntwFinish,ntwLayout,nxwDecks,nxwDraw,nxwLayout} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ncyExtend,nrsDraw,nslDraw,ntwFinish,ntwLayout,nxwDecks,nxwDraw,nxwLayout} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step R1 of docs/new-world-build.md (2026-12-14): trunk roads at scale. The plan's main roads (NW.MAIN) inside the
    area being built (NRD_AREAS, map km: for now the pilot, Greenholm's south from the Great Strait Bridge's landing
    through Ashby to Kingsford's edge) are laid on the new islands' ground at boot (nrdSetup, about 0.1 s for 5 km):
@@ -542,7 +542,7 @@ function nrdDraw(P,G,U,boxes,hl,gl,cx,cz,seats=[]){if(!NRD.ready)return;const ke
   // junctions: the corners where a side road's edges turn out to meet the road it joins, and a give-way line across it
   for(const J of NRD.juncs)if(J.key===key)nrdJunc(J,fq,v,pq,wq);
   nxwDraw(key,P,G,boxes,hl,gl,v,wq);  // (an expressway's toll plazas and signs: js/nwxway.js)
-  nrsDraw(key,P,G,boxes,hl,gl,seats,v,wq);}  // (signs, barriers, posts, lamps, power lines, lay-bys' furniture: js/nwroadside.js)
+  nrsDraw(key,P,G,boxes,hl,gl,seats,v,wq);nslDraw(key,P,boxes,v);}  // (and the traffic lights' poles: js/nwsignals.js)  // (signs, barriers, posts, lamps, power lines, lay-bys' furniture: js/nwroadside.js)
 // a junction's corners (nrdDraw): J.S the side road ending (its end J.k) on J.M's middle at J.im. At each corner Q, where
 // the side road's edge crosses the main road's asphalt edge, the asphalt is filled out to a curve from NRD_RF along the
 // main road's edge to NRD_RF along the side road's (a fan from Q); and a give-way line across the side road
