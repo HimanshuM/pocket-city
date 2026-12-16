@@ -17,7 +17,8 @@ const NW=globalThis.NW,clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const NSG_RING=2,NSG_BACK=22,NSG_COAST=0.4,NSG_TURN=0.06,NSG_BANK=20,NSG_XW=200,NSG_XIN=0.7,NSG_JGAP=40,NSG_TAIL=60,NSG_CELL=8,NSG_STEP=4,NSG_MIN=36,NSG_ANG=50*Math.PI/180;
 // each city's character (only Kingsford so far): rings (radius, wobble), how strongly streets run round its middle, its blocks
 const NSG_CITIES={
-  Kingsford:{rings:[[430,0.07],[1060,0.09]],radial:1.4,radR:900,dsep:92,dsepIn:66,inR:520,plaza:46,seed:7}};
+  Kingsford:{rings:[[430,0.07],[1060,0.09]],radial:1.4,radR:900,dsep:92,dsepIn:66,inR:520,plaza:46,seed:7,
+    parks:4,parkL:220,parkW:90,parkGap:600,parkR:650}};  // (riverside parks: how many, how long, how much wider each side, how far apart, the distance from the market they're best at)
 // the barriers in the raster, by kind (a street stops at any; only at an arterial does it join)
 const B_ART=1,B_WATER=2,B_OUT=3,B_SITE=4,B_LINE=5,B_STEEP=6;
 
@@ -45,7 +46,9 @@ function cityPlan(name,R){const C=NW.CITIES.find(c=>c[0]===name);if(!C)return nu
   if(!out)return null;
   const near=p=>p.some(q=>Math.hypot(q[0]-cx,q[1]-cz)<4000),lines=L=>L.map(p=>W2(NW.spline(p,false,8))).filter(near);
   const sites=NW.MARKS.filter(m=>Math.hypot(NW.toWorld(m[1],m[2])[0]-cx,NW.toWorld(m[1],m[2])[1]-cz)<1800).map(m=>({name:m[0],x:NW.toWorld(m[1],m[2])[0],z:NW.toWorld(m[1],m[2])[1],r:170}));
-  return {name,x:cx,z:cz,out,main:lines(NW.MAIN),mway:lines(NW.MWAY),rail:lines(NW.RAIL).concat(lines(NW.BRANCH)),rivers:lines(NW.RIVERS).map(L=>riverOn(L,R)),sites};}
+  return {name,x:cx,z:cz,out,main:lines(NW.MAIN),mway:lines(NW.MWAY),rail:lines(NW.RAIL).concat(lines(NW.BRANCH)),rivers:lines(NW.RIVERS).map(L=>riverOn(L,R)),sites,
+    airports:NW.AIRPORTS.map(a=>{const ang=a[4]!=null?a[4]:a[0].length%3*0.5,L=(a[3]?0.85:0.4)*1000,[x,z]=NW.toWorld(a[1],a[2]),ux=Math.cos(ang),uz=Math.sin(ang);return {name:a[0],x,z,pts:[[x-ux*L,z-uz*L],[x+ux*L,z+uz*L]],r:a[3]?300:150};}).filter(a=>Math.hypot(a.x-cx,a.z-cz)<5000),
+    stations:(NW.STATIONS||[]).filter(s=>!/Junction$/.test(s[0])).map(s=>{const [x,z]=NW.toWorld(s[1],s[2]);return {name:s[0],x,z};}).filter(s=>Math.hypot(s.x-cx,s.z-cz)<4000)};}
 // a river's line carried straight on from an end to the water it reaches within 1.5 km, as the game carries it to the sea
 // (js/nwwater.js: its line can stop short of the coast)
 // Also its valley, as the game carves it (js/nwwater.js, nwWaterSetup and nwCarve): the water's level along it (from its source,
@@ -104,8 +107,28 @@ function arterials(P,K,sm,r){const A=[],c=[P.x,P.z],inO=(x,z)=>x<1e8&&inPoly(P.o
     const xw=(x,z)=>P.mway.some(L=>L.some((m,i)=>i&&Math.abs(m[0]-x)<NSG_XW+300&&segD(x,z,L[i-1],m)<NSG_XW));
     const sp=smoothL(pts.map(q=>{const dx=q[0]-c[0],dz=q[1]-c[1],d=Math.hypot(dx,dz);let k=1;while(xw(c[0]+dx*k,c[1]+dz*k)&&k*d>R0*NSG_XIN)k-=12/d;return k*d>R0*NSG_XIN?[c[0]+dx*k,c[1]+dz*k]:[1e9,1e9];}),8);
     for(const p of pieces(sp,260))A.push({kind:'ring',pts:p});}
-  // riverside roads: along each bank of a river through the city, NSG_BANK from its middle, where there's land in the outline
-  for(const Rv of P.rivers){const pts=Rv.pts;for(const sd of [-1,1]){const off=pts.map((p,i)=>{const q=pts[Math.min(pts.length-1,i+1)],o=pts[Math.max(0,i-1)],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1,d=Rv.lip[sd>0?1:0][i]+NSG_BANK;return [p[0]-dz/l*sd*d,p[1]+dx/l*sd*d];});
+  // riverside parks (K.parks of them; the owner, 2026-12-16): where a river's valley is narrowest to bridge, well away from the
+  // market, the landmarks, each other and where arterials, railways and expressways cross it, its green is widened by K.parkW each side over K.parkL
+  // (eased in and out over 60 m), the riverside roads going round its edge (Rv.park: the metres added at each point); a
+  // footbridge across it in the middle, from one valley top to the other (bridge). P.parks: {ri, i, q, span, bridge, poly}
+  P.parks=[];for(const Rv of P.rivers)Rv.park=new Float32Array(Rv.pts.length);
+  const nrm=(Q,i,sd)=>{const q=Q[Math.min(Q.length-1,i+1)],o=Q[Math.max(0,i-1)],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1;return [-dz/l*(sd?1:-1),dx/l*(sd?1:-1)];};
+  if(K.parks){const h=Math.round(K.parkL/20),cands=[],xs=A.filter(a=>a.kind!=='bank').concat(P.rail.concat(P.mway).map(L=>({pts:resample(L,10)})));
+    P.rivers.forEach((Rv,ri)=>{const Q=Rv.pts,n=Q.length;
+      for(let i=h;i<n-h;i+=2){const q=Q[i],d=Math.hypot(q[0]-c[0],q[1]-c[1]);if(d<K.plaza+250)continue;let ok=true;
+        for(let k=Math.max(0,i-h-6);k<=Math.min(n-1,i+h+6)&&ok;k++){const p=Q[k];if(!inO(p[0],p[1])||sm.wet(p[0],p[1])||P.sites.some(S=>Math.hypot(p[0]-S.x,p[1]-S.z)<S.r+80))ok=false;}
+        if(!ok||xs.some(a=>a.pts.some(p=>Math.abs(p[0]-q[0])<K.parkL&&Math.hypot(p[0]-q[0],p[1]-q[1])<K.parkL/2+60)))continue;
+        const span=Rv.lip[0][i]+Rv.lip[1][i];cands.push({ri,i,q,span,sc:span+Math.abs(d-K.parkR)*0.08});}});
+    cands.sort((a,b)=>a.sc-b.sc);
+    for(const C of cands){if(P.parks.length>=K.parks)break;if(!P.parks.some(o=>Math.hypot(o.q[0]-C.q[0],o.q[1]-C.q[1])<K.parkGap))P.parks.push(C);}
+    for(const C of P.parks){const Rv=P.rivers[C.ri],Q=Rv.pts,n=Q.length,k0=Math.max(0,C.i-h-6),k1=Math.min(n-1,C.i+h+6);
+      for(let k=k0;k<=k1;k++){const e=Math.abs(k-C.i)-h,t=e<=0?1:1-e/6;Rv.park[k]=Math.max(Rv.park[k],K.parkW*t*t*(3-2*t));}
+      C.bridge=[0,1].map(sd=>{const [nx,nz]=nrm(Q,C.i,sd),e=Rv.lip[sd][C.i]+4;return [Q[C.i][0]+nx*e,Q[C.i][1]+nz*e];});
+      const edge=sd=>{const out=[];for(let k=k0;k<=k1;k++){const [nx,nz]=nrm(Q,k,sd),e=Rv.lip[sd][k]+NSG_BANK+Rv.park[k]-8;out.push([Q[k][0]+nx*e,Q[k][1]+nz*e]);}return out;};
+      C.poly=edge(0).concat(edge(1).reverse());}}
+  // riverside roads: along each bank of a river through the city, NSG_BANK from its middle (and round its parks), where
+  // there's land in the outline
+  for(const Rv of P.rivers){const pts=Rv.pts;for(const sd of [-1,1]){const off=pts.map((p,i)=>{const q=pts[Math.min(pts.length-1,i+1)],o=pts[Math.max(0,i-1)],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1,d=Rv.lip[sd>0?1:0][i]+NSG_BANK+Rv.park[i];return [p[0]-dz/l*sd*d,p[1]+dx/l*sd*d];});
     for(const p of pieces(smoothL(off,3),200))A.push({kind:'bank',pts:p});}}
   return A;}
 function smoothL(P,w){const n=P.length,Q=P.map(p=>p.slice());for(let i=1;i<n-1;i++){let sx=0,sz=0,c=0;for(let j=Math.max(0,i-w);j<=Math.min(n-1,i+w);j++){sx+=P[j][0];sz+=P[j][1];c++;}Q[i]=[sx/c,sz/c];}return Q;}
@@ -130,11 +153,15 @@ function* raster(P,A,K,sm){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const q of P.ou
     if(i>0&&j>0&&i<nx-1&&j<nz-1){const g=Math.hypot(hh[k+1]-hh[k-1],hh[k+nx]-hh[k-nx])/(2*C);if(g>0.25)bar[k]=B_STEEP;}}
   const stamp=(pts,r,v)=>{for(let s=1;s<pts.length;s++){const a=pts[s-1],b=pts[s],i0=Math.max(0,Math.floor((Math.min(a[0],b[0])-r-x0)/C)),i1=Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+r-x0)/C)),j0=Math.max(0,Math.floor((Math.min(a[1],b[1])-r-z0)/C)),j1=Math.min(nz-1,Math.floor((Math.max(a[1],b[1])+r-z0)/C));
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*nx+i;if(bar[k]&&bar[k]!==B_STEEP)continue;if(segD(X(i),Z(j),a,b)<r)bar[k]=v;}}};
-  // (each river's valley, green as far as its riverside roads: discs along each side covering 0 to its lip plus NSG_BANK)
+  // (each river's valley and parks, green as far as its riverside roads: discs along each side covering 0 to its lip plus NSG_BANK)
   for(const Rv of P.rivers){const Q=Rv.pts;for(let i=0;i<Q.length;i++){const q=Q[Math.min(Q.length-1,i+1)],o=Q[Math.max(0,i-1)],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1;
-      for(const sd of [0,1]){const r=(Rv.lip[sd][i]+NSG_BANK-12)/2,nx=-dz/l*(sd?1:-1),nz=dx/l*(sd?1:-1),cx=Q[i][0]+nx*r,cz=Q[i][1]+nz*r;stamp([[cx,cz],[cx+0.01,cz]],r+4,B_WATER);}}
+      for(const sd of [0,1]){const r=(Rv.lip[sd][i]+NSG_BANK+Rv.park[i]-12)/2,nx=-dz/l*(sd?1:-1),nz=dx/l*(sd?1:-1),cx=Q[i][0]+nx*r,cz=Q[i][1]+nz*r;stamp([[cx,cz],[cx+0.01,cz]],r+4,B_WATER);}}
     yield 'raster river';}for(const L of P.rail){stamp(L,16,B_LINE);yield 'raster rail';}for(const L of P.mway){stamp(L,30,B_LINE);yield 'raster mway';}
-  for(const S of P.sites)stamp([[S.x,S.z],[S.x+0.01,S.z]],S.r,B_SITE);stamp([[P.x,P.z],[P.x+0.01,P.z]],K.plaza,B_SITE);
+  for(const S of P.sites)stamp([[S.x,S.z],[S.x+0.01,S.z]],S.r,B_SITE);
+  // (an airport: its runway and 300 m round it, as the relief makes it: js/nwrelief.js)
+  for(const S of P.airports)stamp(S.pts,S.r,B_SITE);
+  // (a station: its tracks within 170 m of its middle, 45 m either side, for its platforms, building and forecourt)
+  for(const S of P.stations)for(const L of P.rail){const run=resample(L,10).filter(q=>Math.hypot(q[0]-S.x,q[1]-S.z)<170);if(run.length>1)stamp(run,45,B_SITE);}stamp([[P.x,P.z],[P.x+0.01,P.z]],K.plaza,B_SITE);
   yield 'raster lines';for(const a of A)stamp(a.pts,11,B_ART);yield 'raster arterials';
   // districts: the free cells, 4-connected
   const dis=new Int32Array(nx*nz).fill(-1),D=[];

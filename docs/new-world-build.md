@@ -883,6 +883,23 @@ approved the plan ("Let's go"); the questions asked with it (block size, footbri
   world. A city tile about 8 ms, the worst 24 (the budget's ceiling is 20); `nrdLevel` made faster for it.
 - **Ashby changed a little:** the road through it is longer now (on into Kingsford), its heights moved by millimetres and
   its streets grew differently (32 instead of 35); its checks pass.
+
+*Review changes 2026-12-16* (the owner: "most things look fine"; the block size and the overall shape stay as they are).
+- **Riverside parks with footbridges:** the grower picks up to four stretches of the rivers (`parks` in `NSG_CITIES`: where
+  the valley is narrowest to bridge, away from the market, the castle, each other and where arterials, railways and the
+  expressway cross) and widens the green there by 90 m each side over 220 m, the riverside roads going round it
+  (`P.parks`: `poly`, `bridge` from one valley top to the other). Kingsford has four, two of them just south and east of the
+  old town. On the map page; in the game they are open grass for now. **P4: paths, trees, benches and the footbridges.**
+- **The railways meet at Kingsford Central** (the owner: three lines and three stations that never met was odd): `STATIONS`
+  in js/nwdata.js; the station 600 m north of the market (the grower keeps streets 45 m off its tracks for 170 m); the
+  Oakham line in at its west end; the Cobham line and the line to **Kingsford East Junction** at its east end, where the
+  main line from Ashby meets the one on to Fernley (so Ashby–Fernley trains can go round Central). The main line is now
+  two entries in `RAIL`; Ashby's station site didn't move.
+- **The airport moved to the city's edge:** on the flat land by the bay south-west of it, its runway along the shore (an
+  airport may give its runway's angle now, `AIRPORTS`' fifth number); the expressway spur ends at its terminal; the grower
+  keeps streets 300 m off its runway. The map page draws every airport's runway.
+- **Checked:** the same fingerprint on the map and in the game (−45108); Kingsford 747 roads, 130 km; the ground through its
+  roads at most 0.54 m (5 roads over 0.3 m); one grade over (the ring's step, as before); Ashby unchanged (32 streets).
 - **Not yet:** traffic on the city's streets (who goes first at a crossroads), growing one district at a time instead of
   the whole city, the roadside's rebuild cheaper (its signs), buildings, people, the station (P4).
 

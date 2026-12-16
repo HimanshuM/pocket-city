@@ -45,6 +45,7 @@ label.tg{display:inline-flex;gap:5px;align-items:center;cursor:pointer;user-sele
 .mc{stroke:#8a3b14;stroke-width:calc(4.6px*var(--g))}.mf{stroke:#f7a63c;stroke-width:calc(2.6px*var(--g))}
 /* the streets the grower lays out (js/nwstreets.js): as wide as they are, at least a pixel */
 .sac{stroke:#6b5d49;stroke-width:max(2.4px,calc(var(--m)*18px))}.saf{stroke:#fff6d2;stroke-width:max(1.4px,calc(var(--m)*13px))}
+#ov .rwy{stroke:#5d6670;stroke-width:calc(5px*var(--g));stroke-linecap:butt}#ov .spk{fill:#8fc47a;fill-opacity:.8;stroke:#5f9a4c;stroke-width:1px}.sfb{stroke:#8a5a2b;stroke-width:max(1.2px,calc(var(--m)*4px))}
 .ssc{stroke:#7d7466;stroke-width:max(1.3px,calc(var(--m)*10px))}.ssf{stroke:#fbf8f1;stroke-width:max(0.6px,calc(var(--m)*7px))}
 #ov:not(.z2) .L-streets{display:none}
 .ac{stroke:#6b5d49;stroke-width:calc(3px*var(--g))}.af{stroke:#fff6d2;stroke-width:calc(1.5px*var(--g))}
@@ -152,6 +153,8 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
     <div class="row"><svg width="34" height="14"><circle cx="6" cy="7" r="5.5" fill="#1f9d55" stroke="#fff"/><circle cx="17" cy="7" r="5.5" fill="#0f8a8a" stroke="#fff"/><circle cx="28" cy="7" r="5.5" fill="#6d2a86" stroke="#fff"/></svg>Viewpoint, dive site, mystery</div>
     <div class="row"><svg width="34" height="14"><rect x="12" y="2" width="10" height="10" fill="#1c2329" stroke="#fff" stroke-width="1.5"/></svg>City</div>
     <div class="row"><svg width="34" height="14"><circle cx="17" cy="7" r="3.6" fill="#fff" stroke="#1c2329" stroke-width="1.6"/></svg>Town or village</div>
+    <div class="row"><svg width="34" height="14"><rect x="11" y="3.5" width="12" height="7" rx="1.5" fill="#b3261e" stroke="#fff" stroke-width="1.2"/></svg>Railway station</div>
+    <div class="row"><svg width="34" height="14"><rect x="4" y="2" width="26" height="10" fill="#8fc47a" stroke="#5f9a4c"/><path d="M17 2v10" stroke="#8a5a2b" stroke-width="2"/></svg>City park and footbridge</div>
   </details>
 </div>
 </div>
@@ -309,7 +312,7 @@ footer{color:var(--soft);font-size:13px;padding:26px 0 40px}
 const KW=64,KH=48,{S,W,H,clamp,spline}=NW;  /* (the relief and its helpers: js/nwrelief.js, shared with the game) */
 
 /* ---------- the plan: every list below comes from js/nwdata.js (one source for the map and the game) ---------- */
-const {C,SUN,ISLES,ATOLL,arcPts,RIDGES,FLOORS,VOLC,LAKES,RIVERS,PATCH,URBAN,DOWNTOWN,DOCKS,CITIES,TOWNS,VILLS,AIRPORTS,PEAKS,MARKS,ARCH,SEAS,MWAY,MAIN,TUNNELS,RAIL,BRANCH,SCENIC,VIEWS,DIVES,MYST,CABLE,FERRY,FERRYP,FLY,HOP}=NW;
+const {C,SUN,ISLES,ATOLL,arcPts,RIDGES,FLOORS,VOLC,LAKES,RIVERS,PATCH,URBAN,DOWNTOWN,DOCKS,CITIES,TOWNS,VILLS,AIRPORTS,STATIONS,PEAKS,MARKS,ARCH,SEAS,MWAY,MAIN,TUNNELS,RAIL,BRANCH,SCENIC,VIEWS,DIVES,MYST,CABLE,FERRY,FERRYP,FLY,HOP}=NW;
 
 /* ---------- the land: worked out by js/nwrelief.js (the game makes the same land from it) ---------- */
 const tick=()=>new Promise(r=>setTimeout(r,0));
@@ -351,8 +354,12 @@ function overlay(){let s='';
   s+='<g class="L-ghost"><path class="ghost" d="M37.5 27.6h16v11.84h-16Z"/>'+sym(45.5,27.6,txt('t-ghost','Today\'s Pocket Island: 16 × 12 km',0,-7,'middle'))+'</g>';
   /* places */
   let n='';
+  /* each airport's runway, as the relief flattens it (js/nwrelief.js) */
+  s+='<g class="L-names">'+AIRPORTS.map(a=>{const g=a[4]!=null?a[4]:a[0].length%3*0.5,L=a[3]?0.85:0.4,c=Math.cos(g)*L,d=Math.sin(g)*L;return line('rwy',[[a[1]-c,a[2]-d],[a[1]+c,a[2]+d]]);}).join('')+'</g>';
   for(const a of AIRPORTS)n+=sym(a[1],a[2],'<circle r="'+(a[3]?7.5:5.5)+'" fill="'+(a[3]?'#1d4e89':'#4d7fb8')+'" stroke="#fff" stroke-width="1.2"/><path d="'+PLANE+'" fill="#fff" stroke="none" transform="scale('+(a[3]?1:0.74)+')"/>'
     +'<g class="lod1">'+txt('t-air',a[0]+(a[3]?' Airport':''),10,4)+'</g>');
+  for(const t of STATIONS)n+=sym(t[1],t[2],/Junction$/.test(t[0])?'<g class="lod2"><circle r="2.6" fill="#1c2329" stroke="#fff" stroke-width="1"/>'+txt('t-vill',t[0],6,4)+'</g>'
+    :'<rect x="-6" y="-3.5" width="12" height="7" rx="1.5" fill="#b3261e" stroke="#fff" stroke-width="1.2"/><g class="lod1">'+txt('t-town',t[0],9,4)+'</g>');
   for(const v of VILLS)n+=sym(v[1],v[2],'<circle r="2.3" fill="#fff" stroke="#1c2329" stroke-width="1.2"/><g class="lod2">'+txt('t-vill',v[0],v[3]==null?6:v[3],v[4]==null?4:v[4],v[5])+'</g>');
   for(const t of TOWNS)n+=sym(t[1],t[2],'<circle r="3.4" fill="#fff" stroke="#1c2329" stroke-width="1.5"/><g class="lod1">'+txt('t-town',t[0],t[3]==null?7:t[3],t[4]==null?4:t[4],t[5])+'</g>');
   for(const m of MARKS)n+=sym(m[1],m[2],'<g class="lod2"><path d="M0-3.6 3.6 0 0 3.6-3.6 0Z" fill="#a9481f" stroke="#fff" stroke-width="1"/>'+txt('t-mark',m[0],m[3]==null?7:m[3],m[4]==null?4:m[4],m[5])+'</g>');
@@ -368,10 +375,10 @@ function overlay(){let s='';
 
 /* the streets the grower lays out for each city it knows (js/nwstreets.js: what the game will grow), drawn under the roads */
 let STREETS='';const GROWN={};
-function streetsSvg(){let c='',f='';const P=p=>pth(p.map(q=>NW.toMap(q[0],q[1])));
-  for(const k in GROWN){const G=GROWN[k];for(const L of G.streets){c+='<path class="ssc" d="'+P(L.pts)+'"/>';f+='<path class="ssf" d="'+P(L.pts)+'"/>';}
+function streetsSvg(){let c='',f='',g='',b='';const P=p=>pth(p.map(q=>NW.toMap(q[0],q[1])));
+  for(const k in GROWN){const G=GROWN[k];for(const K of G.plan.parks||[]){g+='<path class="spk" d="'+P(K.poly)+'Z"/>';b+='<path class="sfb" d="'+P(K.bridge)+'"/>';}for(const L of G.streets){c+='<path class="ssc" d="'+P(L.pts)+'"/>';f+='<path class="ssf" d="'+P(L.pts)+'"/>';}
     for(const A of G.arterials){c+='<path class="sac" d="'+P(A.pts)+'"/>';f+='<path class="saf" d="'+P(A.pts)+'"/>';}}
-  return '<g class="L-streets">'+c+f+'</g>';}
+  return '<g class="L-streets">'+g+c+f+b+'</g>';}
 
 /* ================================================================================================================
    The view: drag to move, scroll to zoom; the world repeats, so you can go on past its edge

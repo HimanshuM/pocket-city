@@ -175,8 +175,11 @@ const TOWNS=[
 const VILLS=[['Fjordhead',13.25,13.15],['Deepwater',10.8,9.7],['Gull Fjord',7.95,6.3],['Sorrel Cove',15.4,18.2],['Highcliff',13.7,17.05],['Marina Alta',11.3,16.35],
  ['Rookhaven',45.25,8.95],['Easthope',50.3,8.3],['Puffin Point',52.7,3.25],['Gannet Head',60.4,9.2,-7,4,'end'],
  ['Skerry Haven',30.3,10.6],['Marisol',59.6,22.9],['Ember Landing',4.55,39.6,6,13],['Atoll Station',61.9,39.45,-7,4,'end']];
-const AIRPORTS=[['Pocket City International',52.4,38.6,1],['Brightwater City',56.0,31.5,1],['Kingsford',42.5,15.7,1],['Northaven',23.35,14.3,1],['Zenith International',21.0,39.95,1],
+/* airports: [name, x, y, 1 jets / 0 small planes, the runway's angle (radians, x toward y; without it one from the name)] */
+const AIRPORTS=[['Pocket City International',52.4,38.6,1],['Brightwater City',56.0,31.5,1],['Kingsford',42.95,15.3,1,1.385],['Northaven',23.35,14.3,1],['Zenith International',21.0,39.95,1],
  ['Port Amber',23.9,35.3,1],['Linden Airfield',54.3,15.9,0],['Highvale Altiport',16.95,12.45,0],['Anchor Isles',30.2,22.2,0],['Saffron Isles',60.7,22.2,0],['Halo Atoll',61.75,39.2,0]];
+/* [name, x, y] : stations and junctions the plan places (so far Kingsford's); a junction's name ends in Junction */
+const STATIONS=[['Kingsford Central',44.84,13.18],['Kingsford East Junction',45.4,13.85]];
 const PEAKS=[['The Silverhorn','1,680 m',10.9,10.9],['Frost Peak','1,550 m',8.5,7.4],['Storm Peak','1,580 m',15.5,15.5],['Mount Corvus','1,140 m',16.6,8.4],
  ['High Fell','650 m',47.0,6.4],['Raven Crag','630 m',52.7,6.0],['Beacon Hill','400 m',45.0,27.1],['Mount Cinder','1,530 m',12.7,34.0],['Ember Peak','620 m',3.6,39.2]];
 const MARKS=[['Silver Pass',12.3,12.1],['Corvus Dam',17.55,15.0,8,6],['North Light',8.9,3.45],['Rivermeet Castle',44.8,14.25],
@@ -196,7 +199,7 @@ const MWAY=[
  [[21.1,12.0],[20.2,11.75],[18.9,11.45],[17.4,11.55],[16.4,11.2]],
  /* expressways inside the cities */
  [[42.6,34.9],[44.0,35.3],[45.6,35.0],[47.4,34.2],[49.0,33.9],[50.4,34.9]],[[46.6,32.7],[47.3,34.0],[48.1,35.1],[48.6,37.0],[48.3,39.2],[48.0,40.6]],
- [[52.6,30.0],[53.6,30.7],[55.0,30.7],[55.9,31.4]],[[45.7,13.7],[44.9,12.7],[43.7,12.6],[42.9,13.6],[42.6,15.2]],[[51.5,14.0],[52.2,13.5],[53.2,13.9],[53.5,15.0]],
+ [[52.6,30.0],[53.6,30.7],[55.0,30.7],[55.9,31.4]],[[45.7,13.7],[44.9,12.7],[43.7,12.6],[42.9,13.6],[43.0,14.5],[43.12,15.05]],[[51.5,14.0],[52.2,13.5],[53.2,13.9],[53.5,15.0]],
  [[19.35,37.5],[20.2,38.0],[20.5,39.0],[20.9,39.7]],[[21.6,33.2],[21.9,34.1],[22.8,34.6],[23.8,35.1]],[[16.4,11.2],[16.7,11.9],[16.95,12.4]],[[21.1,12.0],[21.9,12.9],[22.6,13.8],[23.3,14.2]]];
 const MAIN=[
  /* free roads beside every toll road, so there is always another way */
@@ -223,14 +226,15 @@ const MAIN=[
  [[22.0,31.6],[20.2,30.3],[16.8,28.9],[12.8,29.0],[11.1,30.2],[10.8,31.4],[10.4,32.4],[8.7,34.4],[8.1,36.8],[8.9,39.0],[10.6,41.3],[13.2,42.7],[16.5,43.8],[19.2,42.4],[21.0,40.7],[22.6,39.2],[24.0,37.2],[24.3,35.6],[22.9,34.0]],
  [[8.1,36.8],[10.7,37.4],[13.0,39.0],[15.4,39.8],[17.4,39.7]],[[15.4,39.8],[14.7,38.0],[15.2,36.6],[14.6,35.6],[15.0,34.6],[14.9,33.5]],[[16.8,28.9],[16.0,30.4],[15.3,31.8],[14.9,33.5]],[[17.6,36.2],[16.2,35.4],[15.0,34.9]]];
 const TUNNELS=[[[13.0,10.85],[11.9,10.3],[10.8,9.7]],[[45.3,40.4],[44.4,39.0],[43.4,37.3],[42.6,36.9]]];
-const RAIL=[  /* (Ashby: the main line past the town's west edge, its station there, and the branch to Seabrook leaving it north of the town: step P1, 2026-12-15) */
- [[46.3,35.6],[46.2,33.6],[46.3,31.3],[46.0,28.6],[45.8,25.0],[45.95,23.7],[46.1,21.3],[46.1,19.0],[46.3,17.6],[46.14,16.6],[45.7,15.0],[45.0,13.9],[46.8,13.6],[48.4,13.7],[50.2,12.9],[51.6,14.2],[53.2,14.8],[54.8,14.7],[56.4,14.6],[57.6,16.0]],
+const RAIL=[  /* (Kingsford, 2026-12-16, the owner: the lines meet. Kingsford Central (STATIONS) north of the old town: the Oakham line in at its west end, the Cobham line and the line to Kingsford East Junction at its east end, where the main line from Ashby meets the one on to Fernley.) (Ashby: the main line past the town's west edge, its station there, and the branch to Seabrook leaving it north of the town: step P1, 2026-12-15) */
+ [[46.3,35.6],[46.2,33.6],[46.3,31.3],[46.0,28.6],[45.8,25.0],[45.95,23.7],[46.1,21.3],[46.1,19.0],[46.3,17.6],[46.14,16.6],[45.7,15.0],[45.5,14.3],[45.4,13.85]],
+ [[44.68,13.15],[45.0,13.21],[45.2,13.45],[45.4,13.85],[45.75,13.92],[46.3,13.8],[46.8,13.6],[48.4,13.7],[50.2,12.9],[51.6,14.2],[53.2,14.8],[54.8,14.7],[56.4,14.6],[57.6,16.0]],
  [[46.3,35.6],[48.4,34.3],[49.6,32.0],[50.9,30.7],[52.7,30.3]],[[46.3,35.6],[47.6,34.9],[48.6,35.0],[49.4,36.6],[51.8,38.4],[54.3,40.2],[56.7,38.4]],
  [[46.3,35.6],[44.0,34.6],[40.6,34.2],[38.5,36.7]],[[49.4,36.6],[48.2,39.6],[47.5,42.2],[48.8,42.6],[50.2,42.0]],
  [[21.9,33.3],[20.7,34.9],[19.9,36.6],[19.6,38.0],[20.9,39.8]],
  [[21.5,12.4],[20.2,12.05],[18.9,11.75],[17.4,11.9],[16.4,11.5]],[[21.6,12.6],[22.4,13.9],[23.3,15.6],[21.9,17.7],[19.45,18.9]]];
 const BRANCH=[
- [[44.9,13.2],[46.4,10.5],[48.4,9.5],[50.6,9.0],[50.3,8.3]],[[44.0,13.9],[41.4,14.6],[39.6,13.7],[38.3,13.0]],[[52.6,14.0],[54.2,13.0],[55.8,12.0],[58.0,12.4],[59.8,12.6]],
+ [[45.0,13.21],[45.25,12.8],[46.4,10.5],[48.4,9.5],[50.6,9.0],[50.3,8.3]],[[44.68,13.15],[44.2,13.08],[43.85,13.12],[43.35,13.5],[42.7,14.0],[41.4,14.6],[39.6,13.7],[38.3,13.0]],[[52.6,14.0],[54.2,13.0],[55.8,12.0],[58.0,12.4],[59.8,12.6]],
  [[16.0,10.8],[14.6,10.9],[13.1,10.7],[12.0,10.7],[11.3,10.65]],[[19.9,36.6],[17.6,36.2]],[[46.2,33.6],[44.4,32.6],[42.6,31.6]],
  /* Silverhorn: the valley line, the north coast line, the cliff line */
  [[15.9,10.6],[14.9,9.6],[13.6,8.6],[12.7,8.0],[12.6,6.2],[12.4,4.7]],[[21.4,11.7],[21.0,10.4],[20.2,9.2],[18.6,8.3],[16.8,7.5],[15.4,6.3],[13.9,5.9],[12.5,4.9]],
@@ -331,5 +335,5 @@ const COVER_BIOME={grass:'meadow',warm:'meadow',farm:'farmland',forest:'woodland
  vine:'vineyard',tundra:'tundra',ash:'volcanic',sandy:'beach'};
 
 
-globalThis.NW=({LOOKS,BIOMES,COVER_BIOME,KW,KH,MX0,MY0,toWorld,toMap,blob,ell,C,SUN,ISLES,ATOLL,arcPts,RIDGES,FLOORS,VOLC,LAKES,RIVERS,PATCH,URBAN,DOWNTOWN,DOCKS,CITIES,TOWNS,VILLS,AIRPORTS,PEAKS,MARKS,ARCH,SEAS,MWAY,MAIN,TUNNELS,RAIL,BRANCH,SCENIC,VIEWS,DIVES,MYST,CABLE,FERRY,FERRYP,FLY,HOP});
+globalThis.NW=({LOOKS,BIOMES,COVER_BIOME,KW,KH,MX0,MY0,toWorld,toMap,blob,ell,C,SUN,ISLES,ATOLL,arcPts,RIDGES,FLOORS,VOLC,LAKES,RIVERS,PATCH,URBAN,DOWNTOWN,DOCKS,CITIES,TOWNS,VILLS,AIRPORTS,STATIONS,PEAKS,MARKS,ARCH,SEAS,MWAY,MAIN,TUNNELS,RAIL,BRANCH,SCENIC,VIEWS,DIVES,MYST,CABLE,FERRY,FERRYP,FLY,HOP});
 })();

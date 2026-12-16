@@ -86,7 +86,7 @@ async function relief(tick){const AREA={};
   for(const p of DOCKS)fillP(cE,2,255,spline(p,true,10));
   for(const t of TOWNS){ink(cE,0,215);cE.beginPath();cE.arc(t[1]*S,t[2]*S,0.3*S,0,7);cE.fill();}
   for(const t of VILLS){ink(cE,0,190);cE.beginPath();cE.arc(t[1]*S,t[2]*S,0.17*S,0,7);cE.fill();}
-  for(const a of AIRPORTS){ink(cA,2,230);cA.beginPath();cA.arc(a[1]*S,a[2]*S,(a[3]?1.0:0.5)*S,0,7);cA.fill();ink(cE,2,a[3]?150:90);cE.beginPath();cE.ellipse(a[1]*S,a[2]*S,(a[3]?0.85:0.4)*S,(a[3]?0.3:0.16)*S,a[0].length%3*0.5,0,7);cE.fill();}
+  for(const a of AIRPORTS){ink(cA,2,230);cA.beginPath();cA.arc(a[1]*S,a[2]*S,(a[3]?1.0:0.5)*S,0,7);cA.fill();ink(cE,2,a[3]?150:90);cE.beginPath();cE.ellipse(a[1]*S,a[2]*S,(a[3]?0.85:0.4)*S,(a[3]?0.3:0.16)*S,(a[4]!=null?a[4]:a[0].length%3*0.5),0,7);cE.fill();}
   await tick();
   /* 2. read back, soften */
   const m0=grab(cM)[0],near=wide(m0,5),soft=blur(m0,4);
