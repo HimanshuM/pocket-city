@@ -1129,6 +1129,38 @@ cached in `TR_TIMES`), boards, tickets, riding. Mountain and steam lines get the
 *Done when:* you can buy a ticket in Ashby and ride to Kingsford; the every-second sweep finds no two trains
 touching.
 
+*S1 in parts (2026-12-17, the owner: "let's start on the railways"):* 1 the track, 2 the stations (platforms, Ashby's
+station, Kingsford Central's platforms and the hall's inside), 3 the trains and their timetable (and the level crossings'
+barriers), 4 tickets and riding. Each playable and committed.
+
+*Part 1 done 2026-12-17: the track* (js/nwrail.js). The pilot's line, Ashby to Kingsford Central (the plan's `RAIL` main
+line north past Ashby to Kingsford East Junction, then on into Central; 4.4 km, ending 420 m beyond each station in
+buffer stops for now).
+- **A railway is a road of class `rail`** (js/nwroads.js does the rest): a height held to 2% and smoothed over about
+  600 m, the ground levelled to it (cuttings up to 6.3 m, banks up to 5.9 m, nine retaining walls), bridges where it's
+  high or over water (two stone-arch viaducts: 186 m over a dip south of Kingsford, and 682 m and 21 m high over
+  Kingsford's river valley), tunnels where the hill stands over it (none on this line). It is kept in its own list
+  (`NRD.rails`), so traffic, walkers, signs, towns and the city don't take it for a road, but it is in the same grid, so
+  plots, trees, grass and fields keep off it and you can walk along it.
+- **Level at stations:** each station's stretch (220 m of platform and 40 m either side) is held level (pins): Ashby's
+  in a shallow cutting below the town, Kingsford Central's beside its hall.
+- **Crossings** (`nrlCross`, from every road's height): a main road or the expressway's roads bridge the line (three:
+  near Ashby, at a 15 degree slant south of Kingsford, the Kingsford junction's road); in Kingsford the main roads cross
+  it at a level crossing where they meet it at its height (the ring road: its asphalt flush with the rails, concrete
+  panels, the fences open) or pass under its viaduct (a radial, the riverside roads). **Side streets never cross a
+  railway:** the city job treats the line as a barrier for its streets, as it does the expressway, and Ashby's streets
+  now keep clear of the track as built (not the plan's straight pieces), so it has 28 streets instead of 32.
+- **Drawn** by the tiles: the cess, ballast, concrete sleepers every metre, two tracks 3.8 m apart, a post-and-wire
+  fence each side (solid; open at crossings and stations), buffer stops; on a viaduct the ballast on the deck between
+  parapets; in a tunnel slab track. The maps draw it as a dark line with white dashes, stations as squares.
+- **Checked:** `nrlCheck()` (length, tightest curve 211 m into Central's approach, steepest 1.96%, bridges, stations,
+  crossings, and the ground under the bed: it stays under the ballast's foot except at the cess's edge beside the level
+  crossing, 11 cm); traffic over the level crossing for three minutes (within 0.39 m of the surface); pictures along the
+  line, of the viaducts, the crossings, the big map; Ashby's ground (9 mm at worst, was 35); the old world; the build.
+  The track adds about 0.13 s to the boot step.
+- **Not yet:** platforms and station buildings (part 2), trains (part 3), the line beyond Ashby to the strait and
+  Pocket Island, the branches, the line from the junction on to Fernley.
+
 **S2. Buses, coaches, taxis.** Lines as routes over the network; stops and shelters by region (the town
 shelter exists); depots as sites in their own frame; coaches town to town; taxis in cities.
 
@@ -1288,3 +1320,4 @@ Add as you go:
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
 | P4 a city: Kingsford | done (+ review 2026-12-17; city feel: done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
+| S1 railways | part 1 of 4 done (the track) | 2026-12-17 | | js/nwrail.js: the pilot's line Ashby - Kingsford Central as a road class: grades, cuttings, viaducts, level crossings and road bridges, fences, maps |

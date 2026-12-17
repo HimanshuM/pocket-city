@@ -85,7 +85,8 @@ function ntwTown(name,mx,my,kind){const t0=performance.now(),[cx,cz]=NW.toWorld(
   // the high street's pavements, through the town and a little beyond
   for(let i=0;i<HS.n;i++)if(Math.hypot(HS.pts[i][0]-cx,HS.pts[i][1]-cz)<R+15){HS.pv[0][i]=HS.pv[1][i]=NTW_HSW;}
   // the railway, if one of the plan passes within reach: its line in the world (for keeping clear of it) and the station's site
-  let rail=null;{let bd=NTW_STN.reach;for(const line of [...NW.RAIL,...NW.BRANCH]){const W=line.map(([a,b])=>NW.toWorld(a,b));
+  // (a railway built (js/nwrail.js): its own line, a point every 20 m, rather than the plan's straight pieces between its points)
+  let rail=null;{let bd=NTW_STN.reach;for(const W of [...(NRD.rails||[]).map(E=>Object.assign(E.pts.filter((p,i)=>(i%10===0||i===E.n-1)&&Math.hypot(p[0]-cx,p[1]-cz)<R+NTW_STN.reach+200),{built:true})).filter(W=>W.length>1),...[...NW.RAIL,...NW.BRANCH].map(line=>line.map(([a,b])=>NW.toWorld(a,b)))]){if(rail&&rail.W.built&&!W.built)break;
       for(let i=0;i+1<W.length;i++){const [d,t]=ntwSeg(cx,cz,W[i],W[i+1]);if(d<bd){bd=d;rail={W,i,t,d};}}}}
   T.rail=rail;
   const stn=rail?(()=>{const a=rail.W[rail.i],b=rail.W[rail.i+1],x=a[0]+(b[0]-a[0])*rail.t,z=a[1]+(b[1]-a[1])*rail.t,l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l;
@@ -98,7 +99,7 @@ function ntwTown(name,mx,my,kind){const t0=performance.now(),[cx,cz]=NW.toWorld(
     const o=HS.C.hw+NTW_HSW+NTW_GREEN.back+NTW_GREEN.dep/2,ux=nz2,uz=-nx2;
     T.sites.push({kind:'green',x:x2+nx2*sd*o,z:z2+nz2*sd*o,ux,uz,hl:NTW_GREEN.len/2,hd:NTW_GREEN.dep/2,side:sd,hi:i2});}
   // the railway's corridor: no street within NTW_CLEAR of it (level crossings and bridges are for step S1)
-  const railD=(x,z)=>{if(!rail)return 1e9;let d=1e9;for(let i=Math.max(0,rail.i-3);i<Math.min(rail.W.length-1,rail.i+4);i++)d=Math.min(d,ntwSeg(x,z,rail.W[i],rail.W[i+1])[0]);return d;};
+  const railD=(x,z)=>{if(!rail)return 1e9;let d=1e9;for(let i=rail.W.built?0:Math.max(0,rail.i-3);i<(rail.W.built?rail.W.length-1:Math.min(rail.W.length-1,rail.i+4));i++)d=Math.min(d,ntwSeg(x,z,rail.W[i],rail.W[i+1])[0]);return d;};
   const blocked=(x,z)=>Math.hypot(x-cx,z-cz)>R||T.sites.some(S=>ntwInRect(S,x,z,S.kind==='green'?6:10))||railD(x,z)<NTW_CLEAR||nwDist(x,z)<60||nwWaterAt(x,z)!==null;
   // a street from line P's point i, setting off along (dx, dz); o.to: a point to make for (the station)
   const trace=(P,i,dx,dz,o={})=>{const [x0,z0]=P.pts[i],pts=[[x0,z0]],s0=P.s[i],seed=r()*100,C=NRD_CLS.street,turnMax=NRD_STEP/(C.rmin*1.6);let x=x0,z=z0,end=null,hb=Math.atan2(dz,dx);

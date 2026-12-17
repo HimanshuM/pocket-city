@@ -70,6 +70,8 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
   const S=[],RANK={square:1,radial:2,ring:3,bank:4};
   for(const E of NRD.roads)if(E.pts.some(inB)){const bar=!!(E.C.dual||E.C===NRD_CLS.slip);S.push({E,pts:E.pts,built:true,bar,rank:bar?-2:-1,len:E.len});
     if(E.cityR&&E.cityR.name===name)for(let i=0;i<E.n;i++)if(ncyIn(C.P.out,E.pts[i][0],E.pts[i][1]))for(const si of [0,1])E.pv[si][i]=Math.max(E.pv[si][i],NCY_HSW);}  // (pavements where it runs through the city)
+  // (the railways: a barrier to its streets, which stop short of them; its main roads cross them, js/nwrail.js)
+  for(const E of NRD.rails||[])if(E.pts.some(inB))S.push({E,pts:E.pts,built:true,bar:true,rail:true,rank:-3,len:E.len});
   const builtR=new Set(NRD.roads.filter(E=>E.cityR&&E.cityR.name===name).map(E=>E.cityR.ri));let ri=-1;
   for(const a of G.arterials){if(a.kind==='radial'&&builtR.has(++ri))continue;const pts=ncyRes(a.pts,NRD_STEP);if(a.closed)pts[pts.length-1]=pts[0].slice();S.push({pts,C:NRD_CLS.avenue,kind:a.kind,rank:RANK[a.kind]||5,closed:!!a.closed});}
   yield 'built roads';const st=[];for(const L of G.streets){st.push({pts:ncyRes(L.pts,NRD_STEP),C:NRD_CLS.street,kind:'street',rank:9});if(st.length%60===0)yield 'streets';}for(const q of st)q.len=ncyCum(q.pts).pop();st.sort((p,q)=>q.len-p.len);
@@ -86,6 +88,7 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
       if(t<0||t>=1||w<0||w>1)continue;const x=a[0]+(bb[0]-a[0])*t,z=a[1]+(bb[1]-a[1])*t,sq=q.c[i-1]+t*(q.c[i]-q.c[i-1]),so=o.c[j-1]+w*(o.c[j]-o.c[j-1]);
       if(q.cuts.some(k=>Math.abs(k.s-sq)<3))continue;  // (the same crossing found twice)
       const L=q.c[q.c.length-1];
+      if(o.rail&&q.C===NRD_CLS.avenue)continue;  // (a main road over a railway: a level crossing or a bridge)
       if(o.bar){q.cuts.push({s:sq,bar:true});continue;}
       if(q.closed&&o.built&&(so<NCY_TJ+2||so>o.c[o.c.length-1]-NCY_TJ-2))continue;  // (a built road ending on the market square: joined to it below, not cutting it)
       {const Lo=o.c[o.c.length-1];if(!o.built&&!o.closed&&(so<NCY_TJ||so>Lo-NCY_TJ)&&sq>=NCY_TJ&&sq<=L-NCY_TJ){const ko=so<NCY_TJ?0:1;if(!o.ends[ko])o.ends[ko]={o:q,s:sq,x,z};continue;}}  // (its end on this one's middle: it joins this one, made first, below)
