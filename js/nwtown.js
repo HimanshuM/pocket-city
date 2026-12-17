@@ -18,7 +18,7 @@ import {nwWaterAt} from './nwwater.js';
 import {nwH} from './nwland.js';
 import {NRD,NRD_CLS,NRD_PVH,NRD_STEP,NRD_Y,nrdCornerAt,nrdJs,nrdNear,nrdProfile,nrdPt,nrdRoad,nrdSurf} from './nwroads.js';
 import {nxwJoin} from './nwxway.js';
-import {ncbTower,ncbWorks,ncsDraw,ncyLand,nstForecourt,nstHall,twFrame} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ncbBack,ncbTower,ncbWorks,ncsDraw,ncyLand,nstForecourt,nstHall,twFrame} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step P1 of docs/new-world-build.md (2026-12-15), part 1: a town's streets. A town of the plan (NTW_BUILT: for now
    Ashby) is laid out at boot (ntwLayout, from nrdSetup in js/nwroads.js, once the plan's roads have their heights):
    - Its high street is the plan's main road through it: pavements NTW_HSW wide each side within the town (E.pv), traffic
@@ -283,10 +283,10 @@ function ntwAddPlot(P,T){const R=Math.hypot(P.hu,P.dep)+NTW_BANK+1,cx=P.x+P.nx*P
 // the ground levelled to the plots (from nwH, js/nwland.js; h the ground there otherwise): a plot's level inside it, banked back
 // to h over NTW_BANK at its sides and back (never in front of it: that's the pavement)
 function ntwLevel(x,z,h){if(!NTW.lg.size)return h;const L=NTW.lg.get(Math.floor(x/16)*100003+Math.floor(z/16));if(!L)return h;let sw=0,sv=0,fm=0,core=null;
-  for(const P of L){const dx=x-P.x,dz=z-P.z,u=dx*P.ux+dz*P.uz,v=dx*P.nx+dz*P.nz;if(v<-0.05)continue;
+  for(const P of L){const dx=x-P.x,dz=z-P.z,u=dx*P.ux+dz*P.uz,v=dx*P.nx+dz*P.nz;if(v<-0.05&&!P.bf)continue;  // (P.bf: a city's backland, banked all round: js/nwcityb.js)
     // (near its front no higher than the pavement beside it, so none of the ground's 5 m triangles rises through the pavement)
     let y=P.units?ntwPav(P,P.sg*u)-0.06:P.y;if(P.ya!==undefined&&v<7){const yp=P.ya+(P.yb-P.ya)*clamp((u+P.hu)/(2*P.hu),0,1);if(yp<y)y=yp+(y-yp)*smooth(4,7,v);}
-    const eu=Math.abs(u)-P.hu,ev=v-P.dep,bu=P.bk?P.bk[u<0?0:1]:NTW_BANK,bv=P.bb??NTW_BANK;
+    const eu=Math.abs(u)-P.hu,ev=P.bf&&v<0?-v:v-P.dep,bu=P.bk?P.bk[u<0?0:1]:NTW_BANK,bv=P.bb??NTW_BANK;
     if(eu<=0&&ev<=0){core=core===null?y:Math.max(core,y);continue;}
     const t=Math.max(eu>0?eu/Math.max(bu,0.01):0,ev>0?ev/Math.max(bv,0.01):0);if(t>=1)continue;const f=1-t*t*(3-2*t);sw+=f;sv+=f*(y-h);fm=Math.max(fm,f);}
   if(core!==null)return core;return sw?h+sv/sw*fm:h;}
@@ -360,7 +360,8 @@ function* ntwDraw(k,cx,cz){const L=NTW.tiles.get(wrapCX(cx)+','+wrapCZ(cz));if(!
     const t0=performance.now(),{P,T}=it,K=ntwKit(k,P),o=T.pal;
     if(P.kind==='shops')K.run(()=>tkShopRow(K,P.w,P.dep,{...o,pShop:P.ps??0.8,num:P.num,yard:P.dep>=12,modern:!!T.city,floors:P.fl&&(r=>P.fl[0]+Math.floor(r()*(P.fl[1]-P.fl[0]+1)))}));
     else if(P.kind==='works')K.run(()=>ncbWorks(K,P.w,P.dep,o,P.wk));
-    else if(P.kind==='tower')K.run(()=>ncbTower(K,P,o));  // (a city's towers and apartment blocks: js/nwcityb.js)
+    else if(P.kind==='tower')K.run(()=>ncbTower(K,P,o));
+    else if(P.kind==='back')K.run(()=>ncbBack(K,P));  // (a city's towers and apartment blocks: js/nwcityb.js)
     else if(P.kind==='homes')K.run(()=>tkRow(K,P.w,P.dep,{...o,num:P.num,kinds:ntwKinds(P),step:!!P.units}));
     else if(P.kind==='green')ntwGreen(K,P,T,k);
     else if(P.kind==='station')nstHall(K,P,k);else if(P.kind==='forecourt')nstForecourt(K,P,k);else if(P.kind==='castle')ncsDraw(K,P,k);  // (a city's station and castle: js/nwstation.js, js/nwcastle.js)

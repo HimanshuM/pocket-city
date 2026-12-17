@@ -1,13 +1,15 @@
 /* ---------- the new world's cities: buildings ---------- */
-import {BCOLS,BRICK_COLS,CAR_COLS,CONT_COLS,GLASS_COLS,PALS,clamp,hash2,pick,rng,shade} from './util.js';
+import {BCOLS,BRICK_COLS,CAR_COLS,CONT_COLS,GLASS_COLS,GREENS,PALS,clamp,hash2,pick,rng,shade} from './util.js';
 import {NW} from './nwplan.js';
 import {nwBuilt} from './nwworld.js';
 import {nwPlace} from './nwregion.js';
+import {shrub} from './world.js';
 import {roofKit} from './details.js';
 import {bakeCar,sceneryCarType} from './cars.js';
 import {bldTrim} from './trim.js';
 import {bldFront} from './fronts.js';
-import {TK_Y,tkBound,tkPal,tkTree} from './townkit.js';
+import {TK_FENCE,TK_Y,tkBound,tkPal,tkTree} from './townkit.js';
+import {nwH} from './nwland.js';
 import {NRD,NRD_CLS,NRD_PVH,NRD_STEP,NRD_Y,nrdCornerAt,nrdJs,nrdNear,nrdPt} from './nwroads.js';
 import {nxwQ} from './nwxway.js';
 import {NTW_DMIN,ntwAddPlot,ntwFrame,ntwOff,ntwOver,ntwSteps} from './nwtown.js';
@@ -34,8 +36,8 @@ import {ncsPlots,nstKeep,nstPlots,twFrame} from './index.js';  // (files loaded 
 // plots meet: the later one shallower), never the river valleys, parks, the station, the
 // airport, the castle (the grower's raster: js/nwstreets.js), so no plot reaches into another road's.
 
-const NCB_CLR=2,NCB_OLD=600,NCB_MID=850,NCB_OUT=1150,NCB_DMAX=30,NCB_SHOP=17,NCB_GAP=0.6;
-const NCB_CORE=230,NCB_CBD=720,NCB_BLK=1100,NCB_IND=150,NCB_INDR=1050,NCB_TWD=42;
+const NCB_CLR=2,NCB_OLD=600,NCB_MID=850,NCB_OUT=1150,NCB_DMAX=46,NCB_SHOP=17,NCB_GAP=0.6;
+const NCB_CORE=230,NCB_CBD=720,NCB_BLK=1100,NCB_IND=150,NCB_INDR=1050,NCB_TWD=56;
 const B_WATER=2,B_OUT=3,B_SITE=4,B_LINE=5;  // (the grower's raster's barriers: js/nwstreets.js)
 
 // the plots of city C (from ncyJob, after its roads): into NTW's grids (levelling and tiles), with T a town-like record
@@ -58,11 +60,11 @@ function* ncbPlots(C){const t0=performance.now(),G=C.G.raster,pl=nwPlace(C.P.x,C
   const railD=(x,z)=>{const q=G.cell(x,z);return q<0?1e9:rl[q];};
   const pg=new Map(),pkey=(x,z)=>Math.floor(x/24)*100003+Math.floor(z/24);
   const clash=Q=>{for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(const P of pg.get(pkey(Q.x+dx*24,Q.z+dz*24))||[])if(ntwOver(P,Q))return true;return false;};
-  const roads=NRD.roads.filter(E=>E.city===C.name||(E.cityR&&E.cityR.name===C.name));let n=0;
+  let ty=performance.now();const roads=NRD.roads.filter(E=>E.city===C.name||(E.cityR&&E.cityR.name===C.name));let n=0;
   for(const E of roads)for(const sg of [-1,1]){const si=sg>0?1:0,bad=[],  // (no stretch kept clear round a junction's corners: the checks against other roads' pavements (ok) do it, NCB_CLR)
     av=E.C===NRD_CLS.avenue||!!E.cityR,sq=E.kind==='square';
-    const s0=Math.max(0,E.t0+2),s1=Math.min(E.len,E.t1-2);let s=s0+r()*4,num=1+Math.floor(r()*8)*2;
-    while(s<s1-6){if(++n%30===0)yield 'plots';
+    const s0=Math.max(0,E.t0+2),s1=Math.min(E.len,E.t1-2);let s=s0+r()*4,num=1+Math.floor(r()*8)*2,wcap=1e9;  // (wcap: after a plot too shallow at this width, a narrower one is tried at the same place)
+    while(s<s1-6){if(performance.now()-ty>4){yield 'plots';ty=performance.now();}
       const pv=E.pv[si][Math.min(E.n-1,Math.round(s/NRD_STEP))];if(!(pv>0)){s+=4;continue;}const W=E.C.hw+pv+0.1;
       // (what it is: by how far from the market, the road, the docks)
       const [cx,cz]=ntwOff(E,s,W+8,sg),d=Math.hypot(cx-T.x,cz-T.z),nb=nwBuilt(cx,cz),dock=nb.docks>0.5;
@@ -70,20 +72,23 @@ function* ncbPlots(C){const t0=performance.now(),G=C.G.raster,pl=nwPlace(C.P.x,C
       const town=zone==='inner'&&!av&&r()<0.45;  // (town houses on the pavement between the apartment blocks, a shop now and then)
       const kind=zone==='ind'?'works':zone==='core'||(zone==='cbd'&&r()<0.12)||town||av&&d<NCB_OUT&&zone!=='cbd'&&zone!=='inner'?'shops':zone==='cbd'||zone==='inner'?'tower':'homes';
       const g=Math.abs(nrdPt(E,Math.min(s1,s+8)).y-nrdPt(E,s).y)/8;
-      let w=kind==='works'?28+Math.floor(r()*7)*4:kind==='tower'?Math.round(clamp(Math.min((zone==='cbd'?16:14)+r()*(zone==='cbd'?24:14),1.1/Math.max(g,0.01)),12,40)/4)*4:Math.round(clamp(kind==='shops'?Math.min(8+r()*12,0.9/Math.max(g,0.01)):8+r()*16,8,24)/4)*4;
+      let w0=kind==='works'?28+Math.floor(r()*7)*4:kind==='tower'?Math.round(clamp(Math.min((zone==='cbd'?16:14)+r()*(zone==='cbd'?24:14),1.1/Math.max(g,0.01)),12,40)/4)*4:Math.round(clamp(kind==='shops'?Math.min(8+r()*12,0.9/Math.max(g,0.01)):8+r()*16,8,24)/4)*4,w=Math.min(w0,wcap);wcap=1e9;
       let F=null;
       for(;w>=8;w-=4){if(s+w>s1||bad.some(([p,q])=>s+w>p&&s<q))continue;const a=ntwOff(E,s,W,sg),b=ntwOff(E,s+w,W,sg),m=ntwOff(E,s+w/2,W,sg),ch=Math.hypot(b[0]-a[0],b[1]-a[1]);
         const dev=Math.abs((m[0]-(a[0]+b[0])/2)*(b[1]-a[1])-(m[1]-(a[1]+b[1])/2)*(b[0]-a[0]))/ch;if(dev>0.7)continue;F=ntwFrame(a,b,sg,E,s+w/2,nrdPt(E,s+w/2).y+NRD_Y+NRD_PVH-0.02);break;}
       if(!F){const nb=bad.find(([p,q])=>s+8>p&&s<q);W1(nb?'junction':'bend',nb?nb[1]+0.5-s:3);s=nb?nb[1]+0.5:s+3;continue;}
       if(!ok(F.x+F.nx*2,F.z+F.nz*2,E,false,NCB_CLR)){W1('front:'+no,4);s+=4;continue;}
       // (its depth: as far back as the ground is E's, along three lines straight back; at most NCB_DMAX, a shop's NCB_SHOP)
-      const cap=kind==='shops'?(zone==='core'||zone==='cbd'?NCB_SHOP+8:NCB_SHOP):kind==='works'?NCB_DMAX+30:kind==='tower'?(zone==='cbd'?NCB_TWD:30):NCB_DMAX;let dmax=cap+1;
-      for(const t of [-0.9,0,0.9]){const at=v=>ok(F.x+F.ux*t*F.hu+F.nx*v,F.z+F.uz*t*F.hu+F.nz*v,E,false,NCB_CLR,t===0);
-        for(let v=2;v<dmax;v+=4)if(!at(v)){const nw=no;let e=Math.max(2,v-4);while(e<v&&at(e+1))e++;if(e<dmax){dmax=e;F.no=nw;}break;}}
+      const cap=kind==='shops'?(zone==='core'||zone==='cbd'?NCB_SHOP+8:NCB_SHOP):kind==='works'?NCB_DMAX+24:kind==='tower'?(zone==='cbd'?NCB_TWD:40):NCB_DMAX;let dmax=cap+1;
+      let dc=cap;  // (dc: how deep its middle line goes: if that's enough, a narrower plot may fit where this one doesn't)
+      for(const t of [0,-0.9,0.9]){const at=v=>ok(F.x+F.ux*t*F.hu+F.nx*v,F.z+F.uz*t*F.hu+F.nz*v,E,false,NCB_CLR,t===0);
+        for(let v=2;v<dmax;v+=4)if(!at(v)){const nw=no;let e=Math.max(2,v-4);while(e<v&&at(e+1))e++;if(t===0)dc=e-1;if(e<dmax){dmax=e;F.no=nw;}break;}
+        if(t===0&&dc<NTW_DMIN)break;}
       F.dep=Math.min(cap,dmax-1);
       if(F.dep<NTW_DMIN)W1('back:'+F.no,3);else{for(const t of [0.98,-0.98])for(let v=1;v<F.dep;v+=3)if(!ok(F.x+F.ux*t*F.hu+F.nx*v,F.z+F.uz*t*F.hu+F.nz*v,E,v<1.5)){F.dep=Math.min(F.dep,v-2);break;}
-        if(F.dep<NTW_DMIN)W1('side:'+no,3);else{while(F.dep>=NTW_DMIN&&clash(F))F.dep-=2;if(F.dep<NTW_DMIN)W1('clash',3);}}
-      if(F.dep<NTW_DMIN){s+=3;continue;}
+        if(F.dep<NTW_DMIN)W1('side:'+no,3);else if(clash(F)){const hi=F.dep;F.dep=NTW_DMIN;if(clash(F)){F.dep=0;W1('clash',3);}  // (the deepest that clashes with no plot laid already, halving)
+          else{let lo=NTW_DMIN,h2=hi;while(h2-lo>1.5){const m=lo+Math.max(2,Math.floor((h2-lo)/4)*2);if(m>=h2)break;F.dep=m;if(clash(F))h2=m;else lo=m;}F.dep=lo;}}}
+      if(F.dep<NTW_DMIN){if(w>(kind==='works'?20:8)&&dc>=NTW_DMIN){wcap=w-4;continue;}s+=3;continue;}
       // (its banks: at most 3 m, less where it isn't E's; the pavement's height at each end of its front)
       {const clr=(px,pz,dx,dz)=>{for(let v=0.5;v<=3;v+=1.25)if(!ok(px+dx*v,pz+dz*v,E,false,6.5))return Math.max(0,v-1.25);return 3;};
         F.bk=[-1,1].map(sd=>Math.min(...[2,F.dep*0.5,F.dep-1].map(v=>clr(F.x+F.ux*sd*F.hu+F.nx*v,F.z+F.uz*sd*F.hu+F.nz*v,F.ux*sd,F.uz*sd))));
@@ -96,6 +101,9 @@ function* ncbPlots(C){const t0=performance.now(),G=C.G.raster,pl=nwPlace(C.P.x,C
       num+=Math.round(w/4)*2;if(kind==='homes')ntwSteps(F);
       T.plots.push(F);{const k=pkey(F.x,F.z);let L=pg.get(k);if(!L)pg.set(k,L=[]);L.push(F);}
       W1('built',w);s+=w+NCB_GAP+(kind==='homes'&&d>=NCB_OUT?r()*2.5:0);}}
+  // (what's left between the plots: backland, by district)
+  const zoneAt=(x,z)=>{const d=Math.hypot(x-T.x,z-T.z),nb=nwBuilt(x,z);return nb.docks>0.5?'ind':d<NCB_CORE?'core':d<NCB_CBD||nb.downtown>0.4?'cbd':d>NCB_INDR&&railD(x,z)<NCB_IND?'ind':d<NCB_BLK?'inner':'out';};
+  T.msPlots=performance.now()-t0;yield* ncbBackland(T,G,bar,pg,pkey,zoneAt,r);T.msBack=performance.now()-t0-T.msPlots;
   nstPlots(C,T);ncsPlots(C,T);  // (the station's hall and forecourt, the castle's pieces, laid out before: js/nwstation.js, js/nwcastle.js)
   yield 'plots';for(let i=0;i<T.plots.length;i++){ntwAddPlot(T.plots[i],T);if(i%200===199)yield 'plot grids';}
   T.ms=performance.now()-t0;}
@@ -108,7 +116,7 @@ function ncbTowerPlan(F,zone,d,av,r){
   if(zone==='cbd'){const t=clamp((d-NCB_CORE)/(NCB_CBD-NCB_CORE),0,1),top=26-19*t,q=r();
     F.use=F.w>=28&&q<0.14?'store':q<0.6?'office':q<0.68?'hotel':'flats';
     let fl=Math.round(top*(0.4+r()*0.75));if(r()<0.06)fl=Math.round(fl*1.5);
-    if(F.use==='store')fl=4+Math.floor(r()*3);F.fl=clamp(fl,5,38);
+    if(F.use==='store')fl=4+Math.floor(r()*3);F.fl=clamp(fl,5,Math.max(5,Math.min(38,Math.round(F.w*1.1))));  // (a narrow plot: not a needle)
     F.sb=F.use==='office'&&F.fl>12&&F.dep>=24&&r()<0.45?4+Math.floor(r()*4):0;}  // (a tall office sometimes stands back behind a plaza)
   else{F.use=av||r()<0.15?'flats-shops':'flats';F.fl=4+Math.floor(r()*(av?4:3));F.sb=av?0:r()<0.5?2.5:0;}}
 
@@ -144,6 +152,69 @@ function ncbTower(K,P,o){const {r,k}=K,L=P.w-0.2,sb=P.sb||0,fl=P.fl,use=P.use,h=
   if(sb>=3)for(const u of [-L/2+2.5,L/2-2.5]){K.P.box(u,TK_Y,-sb/2,1.8,0.5,1.8,0x8d877c);tkTree(K,u,-sb/2,0.85);}
   const back=P.dep-sb-D;if(back>=7){const vb=-sb-D-back/2;K.P.box(0,TK_Y,vb,L,0.04,back-0.6,0x55585f);  // (a car park behind)
     for(let u=-L/2+1.6;u<L/2-1.2;u+=2.7)if(r()<0.55)bakeCar(K.P,sceneryCarType(r()),pick(CAR_COLS,r),u,TK_Y,vb,r()<0.5?0:Math.PI);}}
+
+/* ---------- backland ---------- */
+// the ground left between a city's plots (from ncbPlots, after them): the grower's raster's free 8 m cells NCB_BKM clear of
+// every plot, road, pavement and junction, gathered greedily into rectangles of 2 to NCB_BKN cells a side (square to the
+// world), each a plot of kind 'back' (P.bf: banked all round, ntwLevel) with what's there by district (P.what):
+// downtown car parks and plazas; between the apartment blocks car parks, lock-up garages and courtyard gardens; in the
+// suburbs allotments and copses; in industry storage yards
+const NCB_BKM=4,NCB_BKN=6;
+function* ncbBackland(T,G,bar,pg,pkey,zoneAt,r){const nx=G.nx,nz=G.nz,C8=G.C,free=new Uint8Array(nx*nz);let n=0,nb=0;
+  const inPlot=(x,z)=>{for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const P of pg.get(pkey(x+dx*24,z+dz*24))||[]){const ex=x-P.x,ez=z-P.z,u=ex*P.ux+ez*P.uz,v=ex*P.nx+ez*P.nz;
+    if(v>-NCB_BKM&&v<P.dep+NCB_BKM&&Math.abs(u)<P.hu+NCB_BKM)return true;}return false;};
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const q=j*nx+i,b=G.bar[q];if(b&&b!==1)continue;const x=G.X(i),z=G.Z(j);if(bar(x,z))continue;
+    if(++n%1200===0)yield 'backland';
+    const rq=nrdNear(x,z);if(rq&&rq.d<rq.C.hw+(rq.N?2:3.5)+NCB_BKM+C8/2)continue;
+    if(nrdJs(x,z).some(J=>Math.hypot(x-J.x,z-J.z)<J.R+NCB_BKM+6))continue;
+    if(inPlot(x,z))continue;free[q]=1;}
+  for(let j=0;j<nz;j++){for(let i=0;i<nx;i++){if(!free[j*nx+i])continue;let w=1,h=1;
+      while(w<NCB_BKN&&i+w<nx&&free[j*nx+i+w])w++;
+      grow:while(h<NCB_BKN&&j+h<nz){for(let a=0;a<w;a++)if(!free[(j+h)*nx+i+a])break grow;h++;}
+      for(let b=0;b<h;b++)for(let a=0;a<w;a++)free[(j+b)*nx+i+a]=0;
+      if(w<2||h<2)continue;
+      const W=w*C8,H=h*C8,x0=G.X(i)-C8/2,z0=G.Z(j)-C8/2,ys=[[0.1,0.1],[0.9,0.1],[0.5,0.5],[0.1,0.9],[0.9,0.9]].map(([a,c])=>nwH(x0+a*W,z0+c*H)),ymn=Math.min(...ys),ymx=Math.max(...ys);
+      if(ymx-ymn>Math.max(2.5,0.12*Math.max(W,H)))continue;  // (too steep to level)
+      const zone=zoneAt(x0+W/2,z0+H/2),q=r(),what=zone==='ind'?'yard':zone==='cbd'||zone==='core'?(q<0.7?'cars':'plaza'):zone==='inner'?(q<0.45?'cars':q<0.7?'garages':'court'):(q<0.45?'allot':q<0.6&&W*H>=1000?'pitch':'copse');
+      const y=ys.reduce((a,b)=>a+b,0)/ys.length+0.05;
+      T.plots.push({kind:'back',what,zone,x:x0+W/2,z:z0+0.4,nx:0,nz:1,ux:-1,uz:0,hu:W/2-0.4,dep:H-0.8,bf:true,bk:[3,3],bb:3,y,seed:Math.floor(r()*1e9),w:W});nb++;}
+    if(j%20===19)yield 'backland';}
+  T.back=nb;}
+
+/* a backland plot P (the town kit's frame: u across, v from 0 back to -P.dep, which way is front doesn't matter) */
+function ncbBack(K,P){const {r}=K,L=P.hu*2,D=P.dep,vc=-D/2,A=0x55585f;
+  const tree=(u,v,s)=>tkTree(K,u,v,s);
+  if(P.what==='cars'){K.P.box(0,TK_Y,vc,L,0.04,D,A);  // (a car park: rows of bays facing an aisle, a hedge round it, trees at the corners)
+    for(let v0=-1;v0>-D+5;v0-=13){for(const side of [0,1]){const vr=v0-(side?7.5:0)-2.5;if(vr<-D+2.5)continue;
+        for(let u=-L/2+2.6;u<L/2-1.6;u+=2.6){K.P.box(u-1.3,TK_Y+0.04,vr,0.1,0.01,5,0xe8e8e8);
+          if(r()<0.65){const h=(side?0:Math.PI)+(r()-0.5)*0.06;bakeCar(K.P,sceneryCarType(r()),pick(CAR_COLS,r),u,TK_Y+0.04,vr,h);K.sol(u,vr,0.95,2.2,TK_Y+1.6);}}}}
+    tkBound(K,-L/2,0,-L/2,-D,'hedge',0x3f6b35);tkBound(K,L/2,0,L/2,-D,'hedge',0x3f6b35);
+    for(const [u,v] of [[-L/2+1.2,-1.2],[L/2-1.2,-D+1.2]])tree(u,v,0.9);}
+  else if(P.what==='plaza'){K.P.box(0,TK_Y,vc,L,0.05,D,0xcfc6b5);  // (a pocket plaza: paving, trees in planters, a fountain or a sculpture)
+    for(let u=-L/2+4;u<L/2-2;u+=8)for(let v=-4;v>-D+2;v-=8){if(Math.abs(u)<5&&Math.abs(v-vc)<5)continue;K.P.box(u,TK_Y,v,2,0.45,2,0x8d877c);tree(u,v,0.8);}
+    if(r()<0.5){K.P.cyl(0,TK_Y,vc,3.2,0.6,0xcfc7b8,20);K.P.cyl(0,TK_Y+0.05,vc,2.7,0.6,0x4fb0d9,20);K.P.cyl(0,TK_Y,vc,0.4,2.4,0xcfc7b8,8);K.sol(0,vc,3.2,3.2,TK_Y+0.8);}
+    else{K.P.box(0,TK_Y,vc,1.6,1.2,1.6,0x8d877c);K.P.blob(0,TK_Y+1.2,vc,1.3,2.6,1.0,pick([0xb87333,0x6b7a86,0xd9d4c7],r),{seg:10,rings:6,lump:0.25});K.sol(0,vc,0.8,0.8,TK_Y+3.8);}}
+  else if(P.what==='garages'){const n=Math.floor((L-2)/3.2);K.P.box(0,TK_Y,vc,L,0.04,D,0x8e8a84);  // (lock-up garages in a row, a concrete apron)
+    for(let i=0;i<n;i++){const u=-L/2+1+3.2*(i+0.5),v=-D+3.5;K.P.box(u,TK_Y,v,3.2,2.6,6.5,0xb9b2a5);K.P.box(u,TK_Y+2.6,v+0.2,3.3,0.15,7,0x6b6f72);
+      K.P.box(u,TK_Y+0.1,v+3.27,2.5,2.1,0.06,pick([0x2e6da4,0x3f8f5a,0xc0392b,0xe8e4da,0x6b6f72,0xd98e04],r));}
+    K.sol(0,-D+3.5,n*1.6,3.25,TK_Y+2.8);if(r()<0.5)bakeCar(K.P,sceneryCarType(r()),pick(CAR_COLS,r),-L/2+4+r()*(L-8),TK_Y+0.04,-D+10,Math.PI/2);}
+  else if(P.what==='court'){K.P.box(0,TK_Y+0.02,vc,1.8,0.03,D,0xcfc7b8);K.P.box(0,TK_Y+0.02,vc,L,0.03,1.8,0xcfc7b8);  // (a courtyard garden: paths, trees, a washing line)
+    for(let k=0;k<Math.max(2,Math.round(L*D/180));k++){const u=(r()-0.5)*(L-3),v=-1.5-r()*(D-3);if(Math.abs(u)>2&&Math.abs(v-vc)>2)tree(u,v,0.7+r()*0.5);}}
+  else if(P.what==='allot'){const pw=4.5,ph=9;  // (allotments: beds of soil with rows of crops, sheds, a fence round)
+    for(let u=-L/2+1+pw/2;u<L/2-pw/2;u+=pw+0.8)for(let v=-1.5-ph/2;v>-D+ph/2;v-=ph+1.2){K.P.box(u,TK_Y,v,pw,0.08,ph,0x5a4636);
+      const c=pick([0x4f8a3a,0x6a9a3c,0x3f7a3a,0x8aa040],r);for(let k=-ph/2+0.8;k<ph/2-0.5;k+=1.1)K.P.box(u,TK_Y+0.08,v+k,pw-0.8,0.25,0.4,c);
+      if(r()<0.3){K.P.box(u+pw/2-1,TK_Y,v-ph/2+1.2,1.6,2,1.8,pick([0x6b5640,0x3f6b35,0x8a6a45],r));K.P.roof(u+pw/2-1,TK_Y+2,v-ph/2+1.2,1.8,0.4,2,0x3e444c,true);K.sol(u+pw/2-1,v-ph/2+1.2,0.8,0.9,TK_Y+2.4);}}
+    tkBound(K,-L/2,-0.2,L/2,-0.2,'fence',TK_FENCE,[[L/2-2,L/2+1]]);}
+  else if(P.what==='pitch'){const pl=Math.min(L-6,D*1.4),pd=Math.min(D-6,pl*0.65);K.P.box(0,TK_Y,vc,pl,0.03,pd,0x5f9e45);  // (a playing field: lines, goals, trees round it)
+    for(const e of [-1,1]){K.P.box(0,TK_Y+0.031,vc+e*pd/2,pl,0.01,0.12,0xf2f2ee);K.P.box(e*pl/2,TK_Y+0.031,vc,0.12,0.01,pd,0xf2f2ee);}K.P.box(0,TK_Y+0.031,vc,0.12,0.01,pd,0xf2f2ee);  // (touchlines, goal lines, halfway)
+    for(const e of [-1,1]){K.P.box(e*pl/2,TK_Y,vc-3.6,0.12,2.4,0.12,0xffffff);K.P.box(e*pl/2,TK_Y,vc+3.6,0.12,2.4,0.12,0xffffff);K.P.box(e*pl/2,TK_Y+2.4,vc,0.12,0.12,7.3,0xffffff);}
+    for(let k=0;k<6;k++){const u=(r()<0.5?-1:1)*(L/2-1.5),v=-2-r()*(D-4);tree(u,v,0.9);}}
+  else if(P.what==='yard'){K.P.box(0,TK_Y,vc,L,0.04,D,0x8e8a84);  // (a storage yard: containers, pallets, a lorry or two, a fence round)
+    for(let u=-L/2+4;u<L/2-3;u+=7)for(let v=-3;v>-D+2;v-=3.6){if(r()<0.45)continue;const hgt=1+Math.floor(r()*2);for(let l=0;l<hgt;l++)K.P.box(u,TK_Y+l*2.6,v,6.06,2.55,2.44,pick(CONT_COLS,r));K.sol(u,v,3.03,1.22,TK_Y+hgt*2.6);}
+    tkBound(K,-L/2,-0.2,L/2,-0.2,'rail',0x3d4248,[[L/2-4,L/2+2]]);}
+  else{const nt=Math.max(3,Math.round(L*D/90));  // (a copse: trees and bushes on the grass)
+    for(let k=0;k<nt;k++)tree((r()-0.5)*(L-2),-1-r()*(D-2),0.7+r()*0.6);
+    for(let k=0;k<nt;k++)shrub(K.P,(r()-0.5)*(L-2),TK_Y,-1-r()*(D-2),0.8+r()*0.6,pick(GREENS,r));}}
 
 /* ---------- industry ---------- */
 /* a works' plot (the town kit's frame: u along its front, v toward the street, its front at v 0), by kind wk: 'shed' (a
@@ -182,4 +253,4 @@ function ncbWorks(K,len,dep,o,wk='shed'){const {B,P,r}=K,yd=6+r()*4,gw=6,gu=(r()
   if(r()<0.6)van(gu+(r()<0.5?-6:6),-yd/2,r()*6.28);
   tkBound(K,-len/2,-0.3,len/2,-0.3,'rail',0x3d4248,[[gu+len/2-gw/2,gu+len/2+gw/2]]);}
 
-export {NCB_CORE,NCB_CBD,NCB_BLK,NCB_IND,NCB_INDR,NCB_TWD,NCB_FAC,ncbTowerPlan,ncbShim,ncbTower,NCB_OLD,NCB_OUT,NCB_DMAX,NCB_SHOP,NCB_GAP,ncbPlots,ncbWorks,B_WATER,B_OUT,B_SITE,B_LINE,NCB_CLR,NCB_MID};
+export {NCB_BKM,NCB_BKN,ncbBackland,ncbBack,NCB_CORE,NCB_CBD,NCB_BLK,NCB_IND,NCB_INDR,NCB_TWD,NCB_FAC,ncbTowerPlan,ncbShim,ncbTower,NCB_OLD,NCB_OUT,NCB_DMAX,NCB_SHOP,NCB_GAP,ncbPlots,ncbWorks,B_WATER,B_OUT,B_SITE,B_LINE,NCB_CLR,NCB_MID};
