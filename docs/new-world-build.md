@@ -1002,6 +1002,13 @@ js/nwcityb.js, js/nwsignals.js, js/nwtown.js).
   the old world, the build; a street view 250 to 310 draw calls, 450,000 to 660,000 triangles; the city's job about
   11 s of work over frames (was 7), its worst step 40 to 60 ms (as before).
 
+*Part 3, people (2026-12-17):* the town walkers (js/nwfolk.js) walk the city's pavements too. A city is too big for one
+map, so it's a patch 450 m round you, the next made over frames (3 ms a frame) as you move on while people walk on, each
+on the map they started on; arriving or after a jump, made at once and filled over 12 frames. 170 people by day (110 in a
+town), drawn within 120 m. On a bridge they walk its walkway. **Checked:** three minutes of traffic and walkers near the
+middle (about 470 crossings, no car within 0.4 m of anyone on one; 0.75 ms a step, the worst 8.6), a drive across the
+city (10 patches, the worst step 12 ms while arriving), street pictures (265 to 331 draw calls), Ashby, the old world.
+
 **P5. Insides.** As decided with the owner (decision H).
 
 **P6. The countryside between.** Farms, barns, lanes to farms and hamlets, field boundaries by region, villages
@@ -1175,4 +1182,4 @@ Add as you go:
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
-| P4 a city: Kingsford | part 2 of 3 (+ review 2026-12-17) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
+| P4 a city: Kingsford | part 3 under way (people done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
