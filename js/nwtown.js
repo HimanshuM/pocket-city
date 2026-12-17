@@ -18,7 +18,7 @@ import {nwWaterAt} from './nwwater.js';
 import {nwH} from './nwland.js';
 import {NRD,NRD_CLS,NRD_PVH,NRD_STEP,NRD_Y,nrdCornerAt,nrdJs,nrdNear,nrdProfile,nrdPt,nrdRoad,nrdSurf} from './nwroads.js';
 import {nxwJoin} from './nwxway.js';
-import {ncbBack,ncbTower,ncbWorks,ncsDraw,ncyLand,nstForecourt,nstHall,twFrame} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ncbBack,ncbSpecial,ncbTower,ncbWorks,ncsDraw,ncyLand,nstForecourt,nstHall,twFrame} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step P1 of docs/new-world-build.md (2026-12-15), part 1: a town's streets. A town of the plan (NTW_BUILT: for now
    Ashby) is laid out at boot (ntwLayout, from nrdSetup in js/nwroads.js, once the plan's roads have their heights):
    - Its high street is the plan's main road through it: pavements NTW_HSW wide each side within the town (E.pv), traffic
@@ -361,7 +361,8 @@ function* ntwDraw(k,cx,cz){const L=NTW.tiles.get(wrapCX(cx)+','+wrapCZ(cz));if(!
     if(P.kind==='shops')K.run(()=>tkShopRow(K,P.w,P.dep,{...o,pShop:P.ps??0.8,num:P.num,yard:P.dep>=12,modern:!!T.city,floors:P.fl&&(r=>P.fl[0]+Math.floor(r()*(P.fl[1]-P.fl[0]+1)))}));
     else if(P.kind==='works')K.run(()=>ncbWorks(K,P.w,P.dep,o,P.wk));
     else if(P.kind==='tower')K.run(()=>ncbTower(K,P,o));
-    else if(P.kind==='back')K.run(()=>ncbBack(K,P));  // (a city's towers and apartment blocks: js/nwcityb.js)
+    else if(P.kind==='back')K.run(()=>ncbBack(K,P));
+    else if(P.kind==='special')K.run(()=>ncbSpecial(K,P,o));  // (a city's towers and apartment blocks: js/nwcityb.js)
     else if(P.kind==='homes')K.run(()=>tkRow(K,P.w,P.dep,{...o,num:P.num,kinds:ntwKinds(P),step:!!P.units}));
     else if(P.kind==='green')ntwGreen(K,P,T,k);
     else if(P.kind==='station')nstHall(K,P,k);else if(P.kind==='forecourt')nstForecourt(K,P,k);else if(P.kind==='castle')ncsDraw(K,P,k);  // (a city's station and castle: js/nwstation.js, js/nwcastle.js)

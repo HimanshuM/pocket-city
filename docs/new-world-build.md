@@ -1085,7 +1085,16 @@ lot of people and vehicles").* In parts:
    worst 14); pictures by day and night downtown and in the industry (287 to 342 draw calls); Ashby, the old world.
    **Seen, not yet fixed:** at a few junction corners the pavement's surface has a gap (`nrdSurf` null over the corner's
    pavement), so a walker there stands 0.4 m over the ground; buses.
-4. **Variety:** more kinds of building, so streets don't repeat.
+4. **Variety** (done 2026-12-17): downtown towers of ten floors or more come in shapes (`P.shape`: 'podium', a base of
+   two to four floors in stone or brick with a slimmer tower set back on it; 'stepped', three tiers; 'box'), with crowns
+   (an art deco tower steps up to a spire, a glass one has a lit band round its top, the tallest a mast); blocks of flats
+   have pitched slate roofs (`P.roof` 'gable') or a slate top floor with dormers ('mansard') as well as flat ones; and
+   special buildings (kind `'special'`, `P.sp`, `ncbSpecial`, each `NCB_SPGAP` from another of its kind, only where the plot
+   is wide and deep enough, `NCB_SP`, else the usual): downtown multi-storey car parks (open decks, a big P) and cinemas
+   (art deco, a lit marquee, the name in lights); on the main roads outside it supermarkets behind their car parks and
+   petrol stations; schools (two floors of brick in an L, a playground, railings). Kingsford: 340 towers with a podium or
+   steps, 700 roofs, 26 specials. **Checked:** a picture of each kind, build times (a special 4.6 ms, the worst 13.5, with
+   few baked cars), a minute downtown, 254 to 373 draw calls, the old world.
 
 *Rivers you can see (2026-12-17, the owner: "the river inside the town flows in a deep, narrow trench, barely visible
 from land. The river should be clearly visible and wide").* The plan's heights didn't follow its rivers, and a river
@@ -1278,4 +1287,4 @@ Add as you go:
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
-| P4 a city: Kingsford | done (+ review 2026-12-17; city feel: parts 1-3 of 4) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
+| P4 a city: Kingsford | done (+ review 2026-12-17; city feel: done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
