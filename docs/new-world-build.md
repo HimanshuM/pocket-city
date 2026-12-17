@@ -1052,6 +1052,25 @@ the gate, pictures from the air, at the gate by day and at night (225 to 255 dra
 crossings, no car within 0.4 m of anyone on one; 0.86 ms a step, the worst 9). **Not yet:** walkers at the castle and
 on its walls; the castle and the station's insides (the station's with S1); the castle from afar.
 
+*A city that feels like one (2026-12-17, the owner, after P4: "it just feels like a town spread out over a larger area. It
+is too empty... a city should have a residential area, some downtown/commercial area, industries on the outskirts, and a
+lot of people and vehicles").* In parts:
+1. **Districts** (done 2026-12-17): by how far a plot is from the market and what the plan says (`nwBuilt`'s downtown and
+   docks), js/nwcityb.js: the old core (`NCB_CORE`, 230 m) keeps its shop-houses; downtown (`NCB_CBD`, 720 m, or the
+   plan's downtown) is towers (`ncbTower`: offices, hotels, department stores, flats; 5 to 38 floors, tallest near the
+   core, a few landmarks half as tall again, a narrower top and a spire on some, a plaza in front of some tall offices, a
+   car park behind where there's room; the old city's ground floors, ledges and roof clutter, built in a frame of their
+   own) with a few old shop-rows between; a ring of apartment blocks of four to seven floors with town houses between
+   (`NCB_BLK`, 1.1 km); terraces and suburbs beyond; industry (`ncbWorks`: warehouses with loading doors and vans, brick
+   factories under saw-tooth roofs with tall chimneys that smoke, tank farms, container yards with a gantry) by the docks
+   and within `NCB_IND` of a railway or the expressway beyond `NCB_INDR`. Kingsford: about 1,000 towers, 1,200 blocks of
+   flats, 1,100 works, 3,400 plots of homes. **Checked:** pictures from the air and along streets 250, 800 and 1,500 m out;
+   the city's job (about 5 s); a tower plot takes 1.6 ms to build on average (the worst 15 to 26 ms).
+2. **Filling the blocks:** the open grass behind and between the plots (deeper plots, backland: car parks, yards,
+   courtyards, garages, small parks).
+3. **Busy streets:** many more cars on a city's streets, cars parked along the kerbs, more people (busier downtown), buses.
+4. **Variety:** more kinds of building, so streets don't repeat.
+
 **P5. Insides.** As decided with the owner (decision H).
 
 **P6. The countryside between.** Farms, barns, lanes to farms and hamlets, field boundaries by region, villages
@@ -1225,4 +1244,4 @@ Add as you go:
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
-| P4 a city: Kingsford | done (+ review 2026-12-17) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
+| P4 a city: Kingsford | done (+ review 2026-12-17; city feel: part 1 of 4) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
