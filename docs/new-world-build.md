@@ -1161,6 +1161,34 @@ buffer stops for now).
 - **Not yet:** platforms and station buildings (part 2), trains (part 3), the line beyond Ashby to the strait and
   Pocket Island, the branches, the line from the junction on to Fernley.
 
+*Part 2 done 2026-12-17: the stations* (js/nwrail.js platforms, js/nwstation.js the rest). The owner: "the old world had
+pretty basic stations for the towns... the buildings should have some level of amenities, including ticket counters".
+- **Platforms** follow the track: a side platform along each track from 3.5 m out (the old world's 1.6 m from a track's
+  middle), 0.8 m over the rails, 190 m long at a town, 220 m in a city: paving laid along the platform, a white coping, a
+  yellow line, railings along the back (open onto the station building or the concourse) and across the ends; benches you
+  sit on, lamps, bins and name boards along them. A town's platforms have canopies (iron columns, a saw-tooth valance,
+  lanterns); Kingsford Central has a **train shed**, an arched iron and glass roof 150 m long over both platforms.
+- **A footbridge** at every station: covered and glazed, 5 m over the platforms, stairs down to each, numbered platforms.
+- **Ashby's station building** on the town's side, at the platforms' level (its forecourt raised where the line is on a
+  bank): a red-brick booking hall two floors high with a slate roof, stone dressings, the name and a clock over a glazed
+  canopy; inside, **two ticket windows with clerks** behind glass in the ticket office, ticket machines, a departures
+  board and a clock over the doors to the platform, benches, a newsagent's stand, the toilets; a **café** in one wing
+  (counter, coffee machine, cakes, menu, someone serving, tables and chairs you sit at, customers). Out front: paving,
+  parking bays with cars, a taxi rank, bike stands, benches, trees, lamps, a post box, the station's sign.
+- **Kingsford Central's hall is now walk-in:** its floor is at the street's level, 4.1 m under the platforms, so a grand
+  staircase with brass handrails climbs from the hall to a doorway onto a concourse beside platform 1. In the hall: a
+  **ticket office with four windows** and clerks (a queue's rope in front), ticket machines, an information desk, kiosks
+  (a bakery, a café with tables, a newsagent's), the toilets, departures and arrivals boards over the stairs, a clock
+  hanging in the middle, benches, a coffered ceiling with great lamps, people.
+- **How:** walkable floors and rooms are frames (`NST.fl`: `nstFloor` in nwGround; a space, so no rain falls inside and
+  the camera stays under ceilings); insides are on a new indoor mesh in the town tiles (`k.I`, lit evenly, no shadows)
+  with real glass (`k.GL`); grass and trees keep off the stations (`nstKeep`).
+- **Checked:** walking up the stairs, over the footbridge and down to the other platform; from the platform through the
+  hall out to the forecourt (walls and stair sides hold); pictures inside and out, by day and night; the old world; the
+  build.
+- **Not yet:** the ticket windows and machines sell tickets in part 4; the boards are still (live in part 3); no lift;
+  nobody walks in the stations yet.
+
 **S2. Buses, coaches, taxis.** Lines as routes over the network; stops and shelters by region (the town
 shelter exists); depots as sites in their own frame; coaches town to town; taxis in cities.
 
@@ -1320,4 +1348,4 @@ Add as you go:
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
 | P4 a city: Kingsford | done (+ review 2026-12-17; city feel: done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
-| S1 railways | part 1 of 4 done (the track) | 2026-12-17 | | js/nwrail.js: the pilot's line Ashby - Kingsford Central as a road class: grades, cuttings, viaducts, level crossings and road bridges, fences, maps |
+| S1 railways | parts 1, 2 of 4 done (the track, the stations) | 2026-12-17 | | js/nwrail.js: the pilot's line Ashby - Kingsford Central as a road class: grades, cuttings, viaducts, level crossings and road bridges, fences, maps |

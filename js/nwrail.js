@@ -4,10 +4,13 @@ import {NW} from './nwplan.js';
 import {NWW} from './nwworld.js';
 import {oBoxMake} from './collision.js';
 import {BM,bmX,bmZ} from './worldmap.js';
-import {trRail} from './trim.js';
+import {SD_PAINT,sdPave} from './surface.js';
+import {trRail,trWall} from './trim.js';
+import {frKit} from './fronts.js';
+import {seat} from './seats.js';
 import {MINI_R} from './v2.js';
 import {rdSpline} from './v2roads.js';
-import {NRD,NRD_CLS,NRD_STEP,NRD_WW,NRD_Y,nrdAt,nrdBox,nrdFinish,nrdGrass,nrdProfile,nrdRoad} from './nwroads.js';
+import {NRD,NRD_CLS,NRD_STEP,NRD_WW,NRD_Y,nrdAt,nrdBox,nrdFinish,nrdGrass,nrdObox,nrdProfile,nrdPt,nrdRoad} from './nwroads.js';
 /* Step S1 of docs/new-world-build.md, part 1 (2026-12-17): the track. A railway is a road of class `rail` (NRL_CLS)
    made by the road code (js/nwroads.js), so it gets what a road gets: a height held to its grade (2%, smoothed over
    600 m, far gentler than a road's), the ground levelled to it (cuttings, embankments, retaining walls), bridges where
@@ -31,7 +34,7 @@ const NRL_CLS={name:'railway',rail:true,hw:4.2,sh:1.4,fl:4,grade:0.02,rmin:200,r
 NRD_CLS.rail=NRL_CLS;
 // heights over the formation (the line's E.y): the ballast's top, the sleepers' top, the rails' top
 const NRL_G=1.9,NRL_GA=0.7175,NRL_BAL=0.32,NRL_SLP=0.42,NRL_TOP=0.58,NRL_BW=3.4;  // (half the gap between the tracks; half the gauge; NRL_BW: the ballast's top half width)
-const NRL_PLAT=220,NRL_LV=40,NRL_TAIL=420,NRL_OVER=7.4,NRL_LX=2.8;  // (NRL_LX: within this of the ground at a crossing, a level crossing)
+const NRL_PE=3.5,NRL_PH=NRL_TOP+0.8,NRL_PLAT=220,NRL_LV=40,NRL_TAIL=420,NRL_OVER=7.4,NRL_LX=2.8;  // (NRL_LX: within this of the ground at a crossing, a level crossing)
 const NRL_BALC=0x77726a,NRL_CESS=0x8b857a,NRL_SLPC=0x9c978d,NRL_RAILC=0x5f5249,NRL_HEAD=0xb9bdc3,NRL_PANEL=0x8d8a83,NRL_FENCE=0x6b6f72;
 // (the lines: each a list of [plan line, first point, last point] pieces joined in order (a piece backwards if first > last))
 const NRL_LINES=[{name:'Ashby - Kingsford Central',parts:[['RAIL',0,7,12],['RAIL',1,2,0]]}];
@@ -43,8 +46,8 @@ function nrlPlan(L){const out=[];for(const [k,li,a,b] of L.parts){const P=NW[k][
     if(out.length&&Math.hypot(out[out.length-1][0]-w[0],out[out.length-1][1]-w[1])<1)continue;out.push(w);}}return out;}
 // (the stations on a line P (points): the plan's stations within 150 m, towns within 600 m; each at its nearest point)
 function nrlFind(P,s){const S=[],near=(x,z)=>{let bi=0,bd=1e18;for(let i=0;i<P.length;i++){const d=(P[i][0]-x)**2+(P[i][1]-z)**2;if(d<bd){bd=d;bi=i;}}return [bi,Math.sqrt(bd)];};
-  for(const St of NW.STATIONS){if(/Junction$/.test(St[0]))continue;const [x,z]=NW.toWorld(St[1],St[2]),[i,d]=near(x,z);if(d<150)S.push({name:St[0],i,s:s[i]});}
-  for(const T of NW.TOWNS){const [x,z]=NW.toWorld(T[1],T[2]),[i,d]=near(x,z);if(d<600&&!S.some(q=>Math.abs(q.s-s[i])<400))S.push({name:T[0],i,s:s[i]});}
+  for(const St of NW.STATIONS){if(/Junction$/.test(St[0]))continue;const [x,z]=NW.toWorld(St[1],St[2]),[i,d]=near(x,z);if(d<150)S.push({name:St[0],i,s:s[i],kind:'city'});}
+  for(const T of NW.TOWNS){const [x,z]=NW.toWorld(T[1],T[2]),[i,d]=near(x,z);if(d<600&&!S.some(q=>Math.abs(q.s-s[i])<400))S.push({name:T[0],i,s:s[i],kind:'town',at:[x,z]});}
   return S.sort((a,b)=>a.s-b.s);}
 // (from nrdSetup, before the roads' heights) the railways: made, held level at stations, finished (bridges, tunnels)
 function nrlSetup(){const t0=performance.now();NRD.rails=[];NRL.g=new Map();NRL.lines.length=0;NRL.stations.length=0;NRL.xs.length=0;NRL.ready=false;if(!NWW.ready)return;
@@ -58,7 +61,7 @@ function nrlSetup(){const t0=performance.now();NRD.rails=[];NRL.g=new Map();NRL.
     const g=nrdBox(E.g,60),h=Math.ceil((NRL_PLAT/2+NRL_LV)/NRD_STEP);
     for(const S of E.st){const i0=Math.max(0,S.i-h),i1=Math.min(E.n-1,S.i+h);let m=0;for(let i=i0;i<=i1;i++)m+=g[i];m/=i1-i0+1;S.y=m;E.pins.push({i0,i1,f:()=>m});
       S.E=E;S.p=E.pts[S.i];NRL.stations.push(S);}
-    nrdProfile(E);nrdFinish(E);E.lx=[];NRD.rails.push(E);NRL.lines.push(E);
+    nrdProfile(E);nrdFinish(E);E.lx=[];NRD.rails.push(E);NRL.lines.push(E);nrlPlatforms(E);
     // (its pieces into the crossing grid: every cell within a piece's length of it, so a road's piece's middle finds it)
     for(let k=1;k<E.n;k++){const mx=(E.pts[k-1][0]+E.pts[k][0])/2,mz=(E.pts[k-1][1]+E.pts[k][1])/2;
       for(let gx=Math.floor((mx-8)/NRL_GC);gx<=Math.floor((mx+8)/NRL_GC);gx++)for(let gz=Math.floor((mz-8)/NRL_GC);gz<=Math.floor((mz+8)/NRL_GC);gz++){const key=nrlKey(gx,gz);let L=NRL.g.get(key);if(!L)NRL.g.set(key,L=[]);L.push([E,k]);}}}
@@ -87,10 +90,11 @@ function nrlCross(E){if(E._xc||!NRD.rails||!NRD.rails.length||E.C.rail)return;E.
 const nrlInX=(R,s)=>{if(R.lx)for(const L of R.lx)if(s>L[0]&&s<L[1])return L;return null;};
 
 // one 2 m stretch of a railway (nrdDraw): v(x, y, z) world to the tile; wq(q, n, colour) a face toward n
-function nrlDraw(E,i,bk,wq,P,boxes,v){const j=i+1,C=E.C,hw=C.hw,sh=hw+C.sh;
+function nrlDraw(E,i,bk,wq,P,boxes,v,G,hl,gl,seats){const j=i+1,C=E.C,hw=C.hw,sh=hw+C.sh;
   const at=(k,o,dy)=>v(E.pts[k][0]+E.nrm[k][0]*o,E.y[k]+dy,E.pts[k][1]+E.nrm[k][1]*o);
   const up=(q,col)=>wq(q,[0,1,0],col);
   const lx=nrlInX(E,(E.s[i]+E.s[j])/2);
+  if(E.pf&&!bk&&!lx)nrlPlat(E,i,wq,P,G,boxes,hl,gl,seats,v);  // (a station's platforms, canopies or shed)
   const [na,ma]=E.nrm[i],tx=E.pts[j][0]-E.pts[i][0],tz=E.pts[j][1]-E.pts[i][1],tl=Math.hypot(tx,tz)||1;
   if(lx){// a level crossing: concrete panels between and beside the rails at the road's surface, the rails' heads in them
     const yt=NRL_TOP+0.004;for(const g of [-NRL_G,NRL_G]){up([at(i,g-1.25,yt),at(i,g+1.25,yt),at(j,g+1.25,yt),at(j,g-1.25,yt)],NRL_PANEL);
@@ -125,9 +129,86 @@ function nrlDraw(E,i,bk,wq,P,boxes,v){const j=i+1,C=E.C,hw=C.hw,sh=hw+C.sh;
       wq([c(0.15,-1.1,0.95),c(0.15,1.1,0.95),c(0.15,1.1,1.3),c(0.15,-1.1,1.3)],[-fx,0,-fz],0x3d4046);
       boxes.push(oBoxMake(bx,bz,Math.atan2(-fz,fx),0.4,1.2,y+1.35,y-0.5));}}}
 // a railway's surface at (x, z) d metres from its middle (nrdSurf): the ballast's top, sloping down its shoulders to the cess
-function nrlSurf(R,d,ry,k){if(R.bk[k])return d<R.C.hw?ry+NRL_BAL:d<R.C.hw+NRD_WW-0.25?ry+NRD_Y+0.15:null;
+function nrlSurf(R,d,ry,k,si){if(R.pf&&si!==undefined){const w=R.pf[si][k];if(w>0&&d>NRL_PE-0.05&&d<w)return ry+NRL_PH;}  // (a platform's top)
+  if(R.bk[k])return d<R.C.hw?ry+NRL_BAL:d<R.C.hw+NRD_WW-0.25?ry+NRD_Y+0.15:null;
   if(d<NRL_BW)return ry+NRL_BAL;if(d<R.C.hw)return ry+NRL_BAL+(0.06-NRL_BAL)*(d-NRL_BW)/(R.C.hw-NRL_BW);if(d<R.C.hw+R.C.sh)return ry+0.06;return null;}
 
+// stations' platforms (from nrlSetup): S.kind 'town' or 'city'; S.side (+1: the town or city is on the line's right, E.nrm);
+// a side platform along each track from NRL_PE to S.pb from the middle, S.L either side of the station's point, its top
+// NRL_PH over the formation (E.pf[side][i]: its back's distance, 0 none); S.yP the platforms' level; S.fbU where the
+// footbridge crosses (the station's frame: u = S.side * (s - S.s), v toward the town or city); S.open: stretches [si, s0, s1]
+// where a platform's back opens onto the building or concourse; S.can: canopies [si, s0, s1]; S.shed: a city's train shed
+function nrlPlatforms(E){const n=E.n;E.pf=[new Float32Array(n),new Float32Array(n)];
+  for(const S of E.st){const city=S.kind==='city',[px,pz]=S.p,[nx,nz]=E.nrm[S.i];
+    let at=S.at;if(!at){let bd=1e18;for(const C of NW.CITIES){const [x,z]=NW.toWorld(C[1],C[2]),d=(x-px)**2+(z-pz)**2;if(d<bd){bd=d;at=[x,z];}}}
+    S.side=Math.sign((at[0]-px)*nx+(at[1]-pz)*nz)||1;S.city=city;S.pb=city?11:9.2;S.L=city?110:95;S.yP=E.y[S.i]+NRL_PH;S.fbU=city?-30:30;S.si=S.side>0?1:0;
+    for(let i=0;i<n;i++)if(Math.abs(E.s[i]-S.s)<=S.L)E.pf[0][i]=E.pf[1][i]=S.pb;
+    const su=u=>S.s+S.side*u;  // (rail distance of frame u)
+    S.open=[[S.si,...[su(city?-13:-18),su(city?13:18)].sort((a,b)=>a-b)]];
+    S.can=city?[]:[[S.si,S.s-26,S.s+26],[1-S.si,S.s-14,S.s+14]];S.shed=city?[S.s-75,S.s+75]:null;
+    // furniture along each platform: benches, lamps (not under a canopy or the shed), name boards, bins; clear of the
+    // footbridge's stairs and the building's doors
+    const fb=[su(S.fbU-2),su(S.fbU+11)].sort((a,b)=>a-b),busy=s=>s>fb[0]&&s<fb[1]||Math.abs(s-S.s)<5,cov=(si,s)=>S.shed&&s>S.shed[0]&&s<S.shed[1]||S.can.some(c=>c[0]===si&&s>c[1]&&s<c[2]);
+    S.items=[];const md=(a,m)=>((a%m)+m)%m;for(const si of [0,1])for(let u=-2*Math.floor((S.L-6)/2);u<=S.L-6;u+=2){const s=S.s+u;if(busy(s))continue;const k=Math.round(u);
+      if(md(k,18)===0)S.items.push({s,si,kind:'bench'});else if(md(k,14)===4&&!cov(si,s))S.items.push({s,si,kind:'lamp'});else if(md(k,40)===10)S.items.push({s,si,kind:'name'});else if(md(k,30)===16)S.items.push({s,si,kind:'bin'});}}}
+// the station of rail E whose platforms reach distance s along it, or null
+const nrlStAt=(E,s)=>{for(const S of E.st)if(Math.abs(s-S.s)<=S.L+2)return S;return null;};
+// one stretch's platforms (nrlDraw): paving with a white coping and a yellow line along the edge, the edge's face, the back's
+// face and a railing (not where it opens onto the building), the ends closed by a railing; the furniture standing in this
+// stretch; a town's canopies (iron columns, a ridged roof, a saw-tooth valance, lanterns under it), a city's train shed
+function nrlPlat(E,i,wq,P,G,boxes,hl,gl,seats,v){const j=i+1,S=nrlStAt(E,(E.s[i]+E.s[j])/2);if(!S)return;const Y=NRL_PH,[na,ma]=E.nrm[i];
+  const at=(k,o,dy)=>v(E.pts[k][0]+E.nrm[k][0]*o,E.y[k]+dy,E.pts[k][1]+E.nrm[k][1]*o);
+  const pave=(q,mk,col)=>{let a=0;for(let e=0;e<4;e++){const p=q[e],nn=q[(e+1)%4];a+=p[0]*nn[2]-nn[0]*p[2];}if(a>0){q=q.slice().reverse();mk=mk.slice().reverse();}P.quad(q,[0,1,0],col);sdPave(P,mk);};
+  const tx=E.pts[j][0]-E.pts[i][0],tz=E.pts[j][1]-E.pts[i][1],tl=Math.hypot(tx,tz)||1,ux=tx/tl,uz=tz/tl;
+  const open=(si,s)=>S.open.some(o=>o[0]===si&&s>o[1]&&s<o[2]);
+  for(const sg of [-1,1]){const si=sg>0?1:0,w0=E.pf[si][i],w1=E.pf[si][j];if(!(w0>0&&w1>0))continue;
+    const s0=E.s[i],s1=E.s[j],sm=(s0+s1)/2;
+    wq([at(i,sg*NRL_PE,Y),at(i,sg*(NRL_PE+0.45),Y),at(j,sg*(NRL_PE+0.45),Y),at(j,sg*NRL_PE,Y)],[0,1,0],0xdad5c7);  // (the coping)
+    P.uvy=SD_PAINT;wq([at(i,sg*(NRL_PE+0.45),Y+0.003),at(i,sg*(NRL_PE+0.57),Y+0.003),at(j,sg*(NRL_PE+0.57),Y+0.003),at(j,sg*(NRL_PE+0.45),Y+0.003)],[0,1,0],0xe2bd2a);P.uvy=undefined;
+    pave([at(i,sg*(NRL_PE+0.45),Y),at(i,sg*w0,Y),at(j,sg*w1,Y),at(j,sg*(NRL_PE+0.45),Y)],[[s0,0],[s0,w0-NRL_PE],[s1,w1-NRL_PE],[s1,0]],0xaaa59b);
+    wq([at(i,sg*NRL_PE,0.3),at(j,sg*NRL_PE,0.3),at(j,sg*NRL_PE,Y),at(i,sg*NRL_PE,Y)],[-na*sg,0,-ma*sg],0x8d887e);  // (the edge, toward the track)
+    const nout=[na*sg,0,ma*sg];
+    if(!open(si,sm)){wq([at(i,sg*w0,-0.8),at(j,sg*w1,-0.8),at(j,sg*w1,Y),at(i,sg*w0,Y)],nout,0x8e6150);
+      const A=at(i,sg*(w0-0.08),Y),B=at(j,sg*(w1-0.08),Y);trRail(P,sg>0?B:A,sg>0?A:B,nout,0x2e4a3c,0);
+      const [ax,az]=E.pts[i],[bx,bz]=E.pts[j],o=sg*(w0-0.1);boxes.push(oBoxMake((ax+bx)/2+na*o,(az+bz)/2+ma*o,Math.atan2(-uz,ux),tl/2+0.05,0.1,E.y[i]+Y+1.05,E.y[i]+Y-0.5));}
+    // (an end: its face, and a railing across the platform)
+    for(const [k,d] of [[i,-1],[j,1]]){const kk=k+d;if(kk>=0&&kk<E.n&&E.pf[si][kk]>0)continue;const w=E.pf[si][k],nd=[ux*d,0,uz*d];
+      wq([at(k,sg*NRL_PE,0.3),at(k,sg*w,0.3),at(k,sg*w,Y),at(k,sg*NRL_PE,Y)],nd,0x8d887e);
+      const A=at(k,sg*NRL_PE,Y),B=at(k,sg*w,Y);trRail(P,A,B,nd,0x2e4a3c,0);
+      const [px,pz]=E.pts[k],o=sg*(NRL_PE+w)/2;boxes.push(oBoxMake(px+na*o,pz+ma*o,Math.atan2(-uz,ux),0.1,(w-NRL_PE)/2,E.y[k]+Y+1.05,E.y[k]+Y-0.5));}
+    // the furniture in this stretch
+    for(const I of S.items){if(I.si!==si||I.s<s0||I.s>=s1)continue;const Q=nrdPt(E,I.s),fx=-Q.nx*sg,fz=-Q.nz*sg,qx=(o)=>Q.x+Q.nx*sg*o,qz=(o)=>Q.z+Q.nz*sg*o,y=Q.y+Y;
+      if(I.kind==='bench'){const o=NRL_PE+3.1,x=qx(o),z=qz(o),bx=Q.nz,bz=-Q.nx;nrdObox(wq,v,x,z,bx,bz,1.0,0.22,y+0.42,y+0.48,0x7a5a3c);nrdObox(wq,v,x-fx*0.22,z-fz*0.22,bx,bz,1.0,0.04,y+0.48,y+0.95,0x7a5a3c);
+        for(const e of [-0.85,0.85])nrdObox(wq,v,x+bx*e,z+bz*e,bx,bz,0.04,0.22,y,y+0.42,0x2e3236);boxes.push(oBoxMake(x,z,Math.atan2(-bz,bx),1.0,0.25,y+0.5,y-0.2));
+        seat({seats},x-bx*0.95,z-bz*0.95,x+bx*0.95,z+bz*0.95,y+0.48,fx,fz);}
+      else if(I.kind==='lamp'){const o=(sg>0?w1:w0)-0.55,x=qx(o),z=qz(o),[lx,,lz]=v(x,0,z);P.cyl(lx,y,lz,0.09,3.6,0x2e3a34,8,0.06);P.box(lx-0.17,y+3.6,lz-0.17,0.34,0.06,0.34,0x2e3a34);G.box(lx-0.14,y+3.66,lz-0.14,0.28,0.36,0.28,0xfff0c8);P.cyl(lx,y+4.02,lz,0.24,0.2,0x2e3a34,8,0.02);
+        hl.push(x,y+3.7,z,12,0.45);gl.push(x,y+3.8,z,1.2,1,0.93,0.76);boxes.push([x-0.15,z-0.15,x+0.15,z+0.15,y+4,y-0.5]);}
+      else if(I.kind==='bin'){const o=(sg>0?w1:w0)-0.7,[lx,,lz]=v(qx(o),0,qz(o));P.cyl(lx,y,lz,0.26,0.9,0x2c4a3a,10,0.24);P.cyl(lx,y+0.9,lz,0.28,0.06,0x1f3329,10);}
+      else if(I.kind==='name'){const o=(sg>0?w1:w0)-0.35,x=qx(o),z=qz(o),Lb=Math.max(3.2,S.name.length*0.62+0.8),[lx,,lz]=v(x,0,z),F=trWall(lx,lz,fx,fz,Lb),EK=frKit({P,G},F);
+        for(const e of [0.3,Lb-0.3]){const [cx2,,cz2]=F.at(e,-0.06,0);P.cyl(cx2,y,cz2,0.06,2.7,0x2e3a34,6);}
+        EK.slab(P,0,Lb,y+1.85,y+2.6,-0.05,0.02,0x1f3f6e,'ftlrb');EK.text(G,S.name.toUpperCase(),Lb/2,y+2.02,0.03,0.08,0xf4f1e8);}}
+    // a town's canopy: columns every 6 m, a roof sloping down toward the track, its underside, a white saw-tooth valance, lanterns
+    if(S.can.some(c=>c[0]===si&&sm>c[1]&&sm<c[2])){const ob=sg*(Math.max(w0,w1)-0.1),of=sg*(NRL_PE+0.75),yb=Y+3.35,yf=Y+3.0;
+      wq([at(i,ob,yb),at(j,ob,yb),at(j,of,yf),at(i,of,yf)],[-na*sg*0.1,1,-ma*sg*0.1],0x4d5560);
+      wq([at(i,ob,yb-0.12),at(j,ob,yb-0.12),at(j,of,yf-0.12),at(i,of,yf-0.12)],[0,-1,0],0xd8d2c2);{const nn=P.n,m=nn.length;for(let e=0;e<4;e++){nn[m-12+e*3]=0;nn[m-11+e*3]=1;nn[m-10+e*3]=0;}}  // (underneath: lit as if facing up)
+      for(const d of [1,-1]){const n=[-na*sg*d,0,-ma*sg*d];wq([at(i,of,yf-0.3),at(j,of,yf-0.3),at(j,of,yf),at(i,of,yf)],n,0xf0ece2);
+        for(let q=0;q<4;q++){const t0=q/4,t1=(q+1)/4,tm=(t0+t1)/2,l=(a,b,t)=>a+(b-a)*t,p=(t,dy)=>{const x=l(E.pts[i][0],E.pts[j][0],t)+na*of,z=l(E.pts[i][1],E.pts[j][1],t)+ma*of;return v(x,l(E.y[i],E.y[j],t)+dy,z);};
+          wq([p(t0,yf-0.3),p(t1,yf-0.3),p(tm,yf-0.55),p(tm,yf-0.55)],n,0xf0ece2);}}
+      if(i%3===0){const oc=sg*(Math.max(w0,w1)-1.3),[cx2,cy2,cz2]=at(i,oc,Y);P.cyl(cx2,cy2,cz2,0.11,yb-Y-0.15,0x2e4a3c,8,0.09);P.cyl(cx2,cy2,cz2,0.16,0.5,0x2e4a3c,8,0.11);
+        const t1=at(i,oc,yb-0.6),t2=at(i,(oc+of)/2,yf-0.15);P.tube(t1[0],t1[1],t1[2],t2[0],t2[1],t2[2],0.05,0.05,0x2e4a3c,4);
+        const [px,pz]=E.pts[i];boxes.push([px+na*oc-0.15,pz+ma*oc-0.15,px+na*oc+0.15,pz+ma*oc+0.15,E.y[i]+yb,E.y[i]+Y-0.5]);}
+      if(i%3===1){const ol=sg*(NRL_PE+2.6),[lx,ly,lz]=at(i,ol,yf-0.05);P.tube(lx,ly-0.5,lz,lx,ly,lz,0.02,0.02,0x2e3a34,4);G.box(lx-0.13,ly-0.85,lz-0.13,0.26,0.35,0.26,0xfff0c8);
+        const [px,pz]=E.pts[i];hl.push(px+na*ol,E.y[i]+yf-0.7,pz+ma*ol,11,0.4);}}}
+  // a city's train shed over both platforms and the tracks: an arched roof on iron ribs every 8 m from columns at the
+  // platforms' backs, zinc with a glazed band along its crown, lamps hung from the ribs
+  if(S.shed&&(E.s[i]+E.s[j])/2>S.shed[0]&&(E.s[i]+E.s[j])/2<S.shed[1]){const W=S.pb+0.6,ys=Y+6.5,yc=Y+14,N=12,ap=q=>{const th=Math.PI*q/N;return [W*Math.cos(th),ys+(yc-ys)*Math.sin(th)];};
+    for(let q=0;q<N;q++){const [o0,h0]=ap(q),[o1,h1]=ap(q+1),om=(o0+o1)/2,hm=(h0+h1)/2,col=q>=4&&q<8?0xb8ccd4:0x59626b,nn=[na*om/W,(hm-ys)/(yc-ys)+0.2,ma*om/W];
+      wq([at(i,o0,h0),at(i,o1,h1),at(j,o1,h1),at(j,o0,h0)],nn,col);
+      wq([at(i,o0,h0-0.1),at(i,o1,h1-0.1),at(j,o1,h1-0.1),at(j,o0,h0-0.1)],[-nn[0],-nn[1],-nn[2]],q>=4&&q<8?0xd6e4ea:0x8a949c);{const pn=P.n,m=pn.length;for(let e=0;e<4;e++){pn[m-12+e*3]=0;pn[m-11+e*3]=1;pn[m-10+e*3]=0;}}
+      if(i%4===0){const a=at(i,o0,h0-0.15),b=at(i,o1,h1-0.15);P.tube(a[0],a[1],a[2],b[0],b[1],b[2],0.14,0.14,0x2c3632,5);}}
+    if(i%4===0){for(const sg of [-1,1]){const [cx2,cy2,cz2]=at(i,sg*(W-0.25),Y);P.cyl(cx2,cy2,cz2,0.24,ys-Y,0x2c3632,8,0.2);P.cyl(cx2,cy2,cz2,0.36,0.7,0x2c3632,8,0.26);
+        const [px,pz]=E.pts[i];boxes.push([px+na*sg*(W-0.25)-0.3,pz+ma*sg*(W-0.25)-0.3,px+na*sg*(W-0.25)+0.3,pz+ma*sg*(W-0.25)+0.3,E.y[i]+ys,E.y[i]+Y-1]);}
+      for(const o of [-6.5,6.5]){const [lx,ly,lz]=at(i,o,Y+6.2);P.tube(lx,ly,lz,lx,ly+2.5,lz,0.02,0.02,0x2e3a34,4);G.box(lx-0.3,ly-0.35,lz-0.3,0.6,0.35,0.6,0xfff4d8);const [px,pz]=E.pts[i];hl.push(px+na*o,E.y[i]+Y+5.6,pz+ma*o,16,0.45);}}}}
 // the maps: a railway as a dark line with white dashes along it (the minimap in world metres; the big map through bmX/bmZ)
 function nrlOnMini(mg,F){if(!NRD.rails)return;const R=MINI_R+40;mg.lineCap='butt';
   for(const E of NRD.rails)for(const [w,c,dash] of [[5,'#3b3632',null],[2.2,'#f2efe8',[8,8]]]){mg.strokeStyle=c;mg.lineWidth=w;mg.setLineDash(dash||[]);mg.beginPath();let on=false;
@@ -154,4 +235,4 @@ function nrlCheck(){return (NRD.rails||[]).map(E=>{const P=E.pts;let mn=1e9,at=n
     grass:nrdGrass(E,i=>!!(nrlInX(E,E.s[i]-2)||nrlInX(E,E.s[i]+2))),  // (how far the ground as drawn comes over y + NRD_Y across the bed: under -0.08 it stays under the ballast's foot)
     crossings:NRL.xs.filter(X=>X.R===E).map(X=>({road:X.E.name,kind:X.kind,at:[Math.round(X.x),Math.round(X.z)],angle:Math.round(Math.asin(Math.min(1,X.sin))*180/Math.PI),rail:+X.R.y[X.k].toFixed(1),road_y:+X.E.y[X.i].toFixed(1)}))};});}
 export {NRL_CLS,NRL_G,NRL_GA,NRL_BAL,NRL_SLP,NRL_TOP,NRL_BW,NRL_PLAT,NRL_LV,NRL_TAIL,NRL_OVER,NRL_LX,NRL_BALC,NRL_CESS,NRL_SLPC,
-  NRL_RAILC,NRL_HEAD,NRL_GC,nrlKey,NRL_PANEL,NRL_FENCE,NRL_LINES,NRL,nrlPlan,nrlFind,nrlSetup,nrlCross,nrlInX,nrlDraw,nrlSurf,nrlCheck,nrlOnMini,nrlOnMap};
+  NRL_RAILC,NRL_HEAD,NRL_PE,NRL_PH,nrlPlatforms,nrlStAt,nrlPlat,NRL_GC,nrlKey,NRL_PANEL,NRL_FENCE,NRL_LINES,NRL,nrlPlan,nrlFind,nrlSetup,nrlCross,nrlInX,nrlDraw,nrlSurf,nrlCheck,nrlOnMini,nrlOnMap};

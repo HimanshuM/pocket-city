@@ -388,7 +388,7 @@ function nrdSurf(x,z,y){if(!NRD.ready)return null;const L=NRD.grid.get(nrdKey(Ma
     if(d<V.d[j]){V.d[j]=d;V.y[j]=yy;V.i[j]=i;V.t[j]=t;V.N[j]=N;V.sg[j]=sg;}}
   let best=null,me=1e9;
   for(let j=0;j<m;j++){const N=V.N[j],E=N?N.E:V.k[j],C=E.C,d=V.d[j],ry=V.y[j],k=N?N.k:V.i[j]+(V.t[j]>0.5?1:0);let sf=null;me=Math.min(me,d-C.hw-C.sh);
-    if(C.rail){sf=nrlSurf(E,d,ry,k);if(sf!==null&&E.bk[k]&&y!==undefined&&ry+NRD_Y>y+1.2)sf=null;}  // (a railway: its ballast, js/nwrail.js)
+    if(C.rail){sf=nrlSurf(E,d,ry,k,V.sg[j]>0?1:0);if(sf!==null&&E.bk[k]&&y!==undefined&&ry+NRD_Y>y+1.2)sf=null;}  // (a railway: its ballast, js/nwrail.js)
     else if(!N&&E.bk[k]){if(d<C.hw+NRD_WW-0.25&&(y===undefined||ry+NRD_Y<=y+1.2))sf=ry+NRD_Y+(d>C.hw?0.15:0);}  // (a bridge's deck: the walkways a kerb up; not for someone under it)
     else if(N?C.pv:E.pv[V.sg[j]>0?1:0][k]>0){  // (a pavement: the asphalt, then the pavement a kerb up, but not where it stops for a junction or round a turning circle)
       if(N){const r=Math.hypot(x-N.x,z-N.z);if(r<C.rt)sf=ry+NRD_Y;else if(r<C.rt+C.sh&&nrdRingOut(N,x,z))sf=ry+NRD_Y+NRD_PVH;}
@@ -495,7 +495,7 @@ function nrdDraw(P,G,U,boxes,hl,gl,cx,cz,seats=[]){if(!NRD.ready)return;const ke
           boxes.push(oBoxMake((ax+bx)/2+nx*o2,(az+bz)/2+nz*o2,Math.atan2(-dz,dx),Math.hypot(dx,dz)/2+0.1,NRD_WT/2,Math.max(ta,tb),Math.min(E.y[i],E.y[j])-1));}}};
     for(let i=S.i0;i<=S.i1;i++){const s=E.s[i];if(s+NRD_STEP<=E.t0||s>=E.t1)continue;
       if(E.tn[i]&&E.tn[i+1]){nrdTube(E,i,U,G,boxes,hl,v);continue;}  // (in a tunnel: its own lit tube, on the underground mesh)
-      if(C.rail){const bk=E.bk[i]&&E.bk[i+1]?E.bk[i]:0;nrlDraw(E,i,bk,wq,P,boxes,v);if(bk)nrdDeck(E,i,bk,at,strip,wq,P,G,boxes,hl,gl,v);walls(i,bk);continue;}  // (a railway: its ballast and track, js/nwrail.js)
+      if(C.rail){const bk=E.bk[i]&&E.bk[i+1]?E.bk[i]:0;nrlDraw(E,i,bk,wq,P,boxes,v,G,hl,gl,seats);if(bk)nrdDeck(E,i,bk,at,strip,wq,P,G,boxes,hl,gl,v);walls(i,bk);continue;}  // (a railway: its ballast and track, js/nwrail.js)
       const [ta,tb]=share(i,c0<0?-1e9:c0,c1<0?1e9:c1),[la,lb]=share(i,c0<0?-1e9:c0+NRD_RF,c1<0?1e9:c1-NRD_RF);if(tb<=ta)continue;
       // a slip road beside its expressway: only the part of its asphalt outside the expressway's (o: its middle's offset from the expressway's)
       let o0=-hw,o1=hw,gap=1e9,inner=0;const ao=A?(A.o[i]+A.o[i+1])/2:NaN;
