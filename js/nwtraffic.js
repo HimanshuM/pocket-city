@@ -366,4 +366,4 @@ export {NTF_LW,NTF_OL,NTF_ML,NTF_V,NTF_LAT,NTF_ACC,NTF_BRK,NTF_PLAN,NTF_R0,NTF_R
   ntfPath,ntfWay,ntfXf,ntfXWay,ntfBlend,ntfSlipWay,ntfTurn,ntfRing,ntfSetup,ntfIdx,ntfAt,ntfAhead,ntfChoose,ntfPlan,
   ntfTimes,ntfClash,ntfCanGo,ntfNearBuild,ntfNear,ntfLaneClear,ntfMergeOk,ntfSeen,ntfSpawn,ntfDrop,ntfPose,
   updateNwTraffic,ntfPick,ntfFit,ntfRecover,ntfPlanBack,ntfCheck,_ntfnfFresh,_ntfnb,_ntflc,_ntfmg,_ntfpo,_ntfah,_ntfav,
-  _ntfcand,ntfBack,ntfFwd,_ntfnb2,_ntfmgl,NTF_TOWN,ntfIn,ntfSetupG,NTF_SR0,NTF_SR1,NTF_SFAR};
+  _ntfcand,ntfBack,ntfFwd,_ntfnb2,_ntfmgl,NTF_TOWN,ntfIn,ntfSetupG,NTF_SR0,NTF_SR1,NTF_SFAR,ntfOnSurf};

@@ -20,7 +20,12 @@ const NSL={ver:-1,nodes:[],tiles:new Map(),lamps:[],t:0,mesh:null};
 // (a city's main road: an avenue, or a built road carried on into it)
 const nslBig=E=>!!(E.city||E.cityR)&&(E.C===NRD_CLS.avenue||!!E.cityR);
 // does a junction node (its road M, the junctions J on it) get lights? the same for the traffic's nodes and the drawn ones
-const nslWants=(M,J)=>nslBig(M)&&M.kind!=='square'&&J.some(j=>nslBig(j.S)&&j.S.kind!=='square');
+// (only where at least three of its ways lead somewhere: a way that ends within NSL_STUB without joining anything doesn't count;
+// the owner, 2026-12-17: lights at a junction with hardly any road)
+const NSL_STUB=150;
+const nslWay=(E,i,k)=>E.closed||E.live.has(k)||Math.abs(E.s[k]-E.s[i])>NSL_STUB;
+const nslWants=(M,J)=>{if(!nslBig(M)||M.kind==='square')return false;const im=J[0].im,S=J.filter(j=>nslBig(j.S)&&j.S.kind!=='square'&&nslWay(j.S,j.k,j.k===0?j.S.n-1:0));
+  return S.length>0&&(nslWay(M,im,0)?1:0)+(nslWay(M,im,M.n-1)?1:0)+S.length>=3;};
 const nslOff=(x,z)=>hash2(Math.round(x),Math.round(z))%(NSL_CYC*10)/10;
 // the light for group g at a node with offset off: 'g', 'y' or 'r'
 function nslAt(off,g){const t=((NSL.t+off+(g?NSL_CYC/2:0))%NSL_CYC+NSL_CYC)%NSL_CYC;return t<NSL_G?'g':t<NSL_G+NSL_Y?'y':'r';}
@@ -59,4 +64,4 @@ function updateNwLights(){if(!NRD.ready)return;if(NSL.ver!==NRD.ms)nslSetup();
   NSL.mesh.count=n;NSL.mesh.visible=n>0;NSL.mesh.instanceMatrix.needsUpdate=true;if(NSL.mesh.instanceColor)NSL.mesh.instanceColor.needsUpdate=true;}
 
 export {NSL_G,NSL_Y,NSL_AR,NSL_CYC,NSL_SEE,NSL_MAX,NSL,nslBig,nslWants,nslOff,nslAt,nslLight,nslSetup,nslDraw,NSL_COL,
-  updateNwLights,_nslm,_nslq,_nsls,_nslp,_nslu};
+  updateNwLights,_nslm,_nslq,_nsls,_nslp,_nslu,NSL_STUB,nslWay};

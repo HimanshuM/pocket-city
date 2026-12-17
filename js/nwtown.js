@@ -178,9 +178,19 @@ function ntwTown(name,mx,my,kind){const t0=performance.now(),[cx,cz]=NW.toWorld(
 // the class's grade allows over the road between (so the road can still climb between junctions close together on a slope).
 // E.jgs: each junction's grade there (its corners are drawn on it: nrdCorners, nrdJunc, nrdCornerAt in js/nwroads.js)
 const NTW_JG=0.03;
-function ntwPins(E,L){const m=Math.ceil((NRD_CLS.street.hw+NTW_RF+1)/NRD_STEP),G=E.C.grade*0.9,s=E.s;E.jgs=E.jgs||new Map();let prev=null;
-  for(const i of [...new Set(L)].sort((a,b)=>a-b)){const a=Math.max(0,i-m),b=Math.min(E.n-1,i+m),sl=clamp((E.y[b]-E.y[a])/((s[b]-s[a])||1),-NTW_JG,NTW_JG);let v=E.y[i];
-    if(prev){const he=prev.v+prev.sl*(s[prev.b]-s[prev.i]),hs=v-sl*(s[i]-s[a]),gap=Math.max(0,s[a]-s[prev.b]),lim=G*gap;if(hs>he+lim)v-=hs-(he+lim);else if(hs<he-lim)v+=(he-lim)-hs;}
+function ntwPins(E,L){const m=Math.ceil((NRD_CLS.street.hw+NTW_RF+1)/NRD_STEP),G=E.C.grade*0.9,s=E.s,base=E.pins.slice();E.jgs=E.jgs||new Map();let prev=null;
+  for(const i of [...new Set(L)].sort((a,b)=>a-b)){if(prev&&i<=prev.b-2){E.jgs.set(i,prev.sl);continue;}  // (one close to the last: the same pin; two streets meeting it from either side, a few metres apart)
+    const a=Math.max(0,i-m),b=Math.min(E.n-1,i+m),da=s[i]-s[a],db=s[b]-s[i],sl0=clamp((E.y[b]-E.y[a])/((s[b]-s[a])||1),-NTW_JG,NTW_JG);
+    // (where its height may start (a) and end (b): within the grade of the junction before it and of the road's own pins
+    // (its ends' joins, its dead ends); gentle (NTW_JG) if it can be, else tilted as little more as lets it fit (the
+    // 2026-12-17 ring road's steps, climbing a hill with junctions close together))
+    let aLo=-1e9,aHi=1e9,bLo=-1e9,bHi=1e9;
+    if(prev){const he=prev.v+prev.sl*(s[prev.b]-s[prev.i]),lim=G*Math.max(0,s[a]-s[prev.b]);aLo=he-lim;aHi=he+lim;}
+    for(const p of base){if(p.i1<a){const ref=p.f(p.i1),lim=G*(s[a]-s[p.i1]);aLo=Math.max(aLo,ref-lim);aHi=Math.min(aHi,ref+lim);}
+      else if(p.i0>b){const ref=p.f(p.i0),lim=G*(s[p.i0]-s[b]);bLo=Math.max(bLo,ref-lim);bHi=Math.min(bHi,ref+lim);}}
+    const fit=g=>{const l=Math.max(aLo+g*da,bLo-g*db),h=Math.min(aHi+g*da,bHi-g*db);return l<=h+1e-9?[l,h]:null;};
+    let sl=sl0,r=fit(sl);for(let t=1;t<=12&&!r;t++)for(const sg of [1,-1]){const g=clamp(sl0+sg*t*G/6,-G,G),q=fit(g);if(q){sl=g;r=q;break;}}
+    let v=E.y[i];if(r)v=clamp(v,r[0],r[1]);else{const l=Math.max(aLo+sl*da,bLo-sl*db),h=Math.min(aHi+sl*da,bHi-sl*db);if(Math.abs(l)<1e8&&Math.abs(h)<1e8)v=(l+h)/2;}
     const vv=v,ss=sl,si=s[i];E.pins.push({i0:a,i1:b,f:k=>vv+ss*(s[k]-si)});E.jgs.set(i,sl);prev={i,a,b,v,sl};}}
 // how much (x, z) is in a town (0..1): its disc, fading out over 50 m at its edge (no farmland, few wild trees: js/nwland.js,
 // js/nwplants.js, js/grass.js)

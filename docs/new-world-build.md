@@ -966,6 +966,42 @@ junctions; 3 people, the parks' paths and footbridges, the market square, the st
   r128 makes them only as long as `count` is).
 - **Not yet:** walkers and crossings in the city (part 3); turning arrows, filter lights, a light for the walkers.
 
+*Review after part 2, 2026-12-17* (the owner: far too many dead ends, stretches joined to nothing, a junction with
+lights and hardly any road between the rivers' mouths, the city too sparse; js/nwstreets.js, js/nwcity.js,
+js/nwcityb.js, js/nwsignals.js, js/nwtown.js).
+- **Denser streets:** blocks `dsep` 70 m (was 92), 52 m in the old town (was 66); 375 streets, 145 km (was 110).
+- **Dead ends joined up in the plan** (`link`, a fifth step of the grower): each street end that joins nothing is carried
+  on along a smooth curve to the street or main road ahead of it (square onto it; on a main road `NSG_JGAP` (now 30 m)
+  from its other junctions, or exactly opposite a street joining it from the other side, a crossroads), or round to
+  another dead end near it (the two become one street); a tail running on under 0.8 of a block past its last junction
+  is cut back to it; two streets ending at one point become one round the corner; anything that doesn't reach the market by
+  road is left out. A street cut back to a crossing is no longer cut back again for a refused join (that left rows
+  of streets stopping 20 m short). Rings joined at their circle's seam (the inner ring is now one closed road); a
+  riverside road or ring's stub under `NSG_STUB` past its last main road is cut there; parks aren't put where their
+  riverside roads would run alongside another main road (one park went: three now). The plan's dead ends: 63 (was 266),
+  most at railways, water and the city's edge.
+- **The game keeps the plan's joins** (js/nwcity.js): a road ending on a later road's middle joins it (it was cut and
+  both ends left dead); roads are made in an order where every road a piece joins is made first; a join's place on
+  the road it meets is found again from where it is when it's made (that road may have been cut back since); two
+  pieces joining each other: the second joins the first; nothing joins a road's very end; the market square's ring
+  isn't cut by the built road ending on it, and isn't trimmed at its seam as if it had ends (a 64 m gap: two main roads
+  ran into it); a scrap of main road inside the square is left out; a piece no road leads to is left out. The city's
+  dead ends in the game: about 160 (was 492).
+- **Junction heights** (`ntwPins`, js/nwtown.js, towns too): within the grade of the road's own end pins as well as
+  the junction before; tilted more than `NTW_JG` where the road has to keep climbing; two within a pin's reach of each
+  other share one. No steep steps left in the city's roads (there were 15, and the known 28% one on the ring).
+- **Lights** only where at least three of the ways lead somewhere (`nslWants`: a way ending within `NSL_STUB` without
+  joining anything doesn't count): the riverside roads' junction by the sea has none now. The rest of that patch is the
+  river's valley and Rivermeet Castle's grounds (the castle is part 3).
+- **Denser building:** plots run up to the junctions' corners and `NCB_CLR` (2 m) from another road's pavement (was 6);
+  the old town's shop-houses out to `NCB_OLD` 600 m (was 470); a belt out to `NCB_MID` (850 m) of town houses of three or
+  four floors on the pavement, a shop now and then; terraces without gaps inside the outer ring. About 9,800 plots
+  (3,200 of them shop-houses and town houses).
+- **Checked:** six minutes of city traffic (no cars touching, none off the road, the longest wait 22.5 s), three at the
+  expressway junction (clean); the ground under the city's roads (0.67 m at worst, 6 roads over 0.3); Ashby unchanged;
+  the old world, the build; a street view 250 to 310 draw calls, 450,000 to 660,000 triangles; the city's job about
+  11 s of work over frames (was 7), its worst step 40 to 60 ms (as before).
+
 **P5. Insides.** As decided with the owner (decision H).
 
 **P6. The countryside between.** Farms, barns, lanes to farms and hamlets, field boundaries by region, villages
@@ -1139,4 +1175,4 @@ Add as you go:
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
-| P4 a city: Kingsford | part 2 of 3 | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
+| P4 a city: Kingsford | part 2 of 3 (+ review 2026-12-17) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |

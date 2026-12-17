@@ -87,11 +87,14 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
       if(q.cuts.some(k=>Math.abs(k.s-sq)<3))continue;  // (the same crossing found twice)
       const L=q.c[q.c.length-1];
       if(o.bar){q.cuts.push({s:sq,bar:true});continue;}
+      if(q.closed&&o.built&&(so<NCY_TJ+2||so>o.c[o.c.length-1]-NCY_TJ-2))continue;  // (a built road ending on the market square: joined to it below, not cutting it)
+      {const Lo=o.c[o.c.length-1];if(!o.built&&!o.closed&&(so<NCY_TJ||so>Lo-NCY_TJ)&&sq>=NCY_TJ&&sq<=L-NCY_TJ){const ko=so<NCY_TJ?0:1;if(!o.ends[ko])o.ends[ko]={o:q,s:sq,x,z};continue;}}  // (its end on this one's middle: it joins this one, made first, below)
       if(!q.closed&&(sq<NCY_TJ||sq>L-NCY_TJ)){const k=sq<NCY_TJ?0:1;if(!q.ends[k])q.ends[k]={o,s:so,x,z};continue;}
       q.cuts.push({s:sq,o,so,x,z});}}}
   // ends that stop just short of an earlier road (the grower ends a street on an arterial's middle: within NCY_TJ)
   for(const q of S){if(q.id%120===119)yield 'ends';if(q.built||q.closed)continue;for(const k of [0,1]){if(q.ends[k])continue;const p=k?q.pts[q.pts.length-1]:q.pts[0];let best=null;
-    const gi=Math.floor(p[0]/16),gj=Math.floor(p[1]/16);for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++)for(const [jd,j] of g.get((gi+u)*65536+gj+v)||[]){if(jd>=q.id)continue;const o=S[jd],c=o.pts[j-1],d=o.pts[j],dx=d[0]-c[0],dz=d[1]-c[1],t=clamp(((p[0]-c[0])*dx+(p[1]-c[1])*dz)/(dx*dx+dz*dz||1),0,1),x=c[0]+dx*t,z=c[1]+dz*t,dd=Math.hypot(x-p[0],z-p[1]);
+    const gi=Math.floor(p[0]/16),gj=Math.floor(p[1]/16);for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++)for(const [jd,j] of g.get((gi+u)*65536+gj+v)||[]){if(jd===q.id)continue;const o=S[jd],c=o.pts[j-1],d=o.pts[j],dx=d[0]-c[0],dz=d[1]-c[1],t=clamp(((p[0]-c[0])*dx+(p[1]-c[1])*dz)/(dx*dx+dz*dz||1),0,1),x=c[0]+dx*t,z=c[1]+dz*t,dd=Math.hypot(x-p[0],z-p[1]),so=o.c[j-1]+t*(o.c[j]-o.c[j-1]);
+      if(!o.bar&&!o.closed&&(so<NCY_TJ||so>o.c[o.c.length-1]-NCY_TJ))continue;  // (not onto its end)
       if(dd<(o.bar?15:NCY_TJ2)&&(!best||dd<best.d))best={d:dd,o,s:o.c[j-1]+t*(o.c[j]-o.c[j-1]),x,z};}
     // (joined: carried on to meet it, if it stopped short)
     if(best&&!best.o.bar&&best.d>0.5){if(k){q.pts.push([best.x,best.z]);}else{q.pts.unshift([best.x,best.z]);for(const c of q.cuts)c.s+=best.d;}q.c=ncyCum(q.pts);}
@@ -103,24 +106,33 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
     let s0=0,j0=q.ends[0]&&!q.ends[0].cut?q.ends[0]:null;if(q.ends[0]&&q.ends[0].cut)s0=NCY_CUT;
     const close=(s1,j1)=>{if(s1-s0>=NCY_MIN){const pc={q,s0,s1,j0,j1,jl:[],pts:ncySlice(q.pts,q.c,s0,s1)};q.pieces.push(pc);pieces.push(pc);}};
     for(const k of cuts){if(k.bar){close(k.s-NCY_CUT,null);s0=k.s+NCY_CUT;j0=null;}else{const J={o:k.o,s:k.so,x:k.x,z:k.z};close(k.s,J);s0=k.s;j0=J;}}
-    let s1=L,j1=q.ends[1]&&!q.ends[1].cut?q.ends[1]:null;if(q.ends[1]&&q.ends[1].cut)s1=L-NCY_CUT;close(s1,j1);}
+    let s1=L,j1=q.ends[1]&&!q.ends[1].cut?q.ends[1]:null;if(q.ends[1]&&q.ends[1].cut)s1=L-NCY_CUT;
+    if(q.closed&&cuts.length&&!cuts.some(k=>k.bar)&&q.pieces.length){const f=q.pieces.shift();pieces.splice(pieces.indexOf(f),1);const pc={q,s0,s1:L+f.s1,j0,j1:f.j1,jl:[],pts:ncySlice(q.pts,q.c,s0,L).concat(f.pts.slice(1))};q.pieces.push(pc);pieces.push(pc);continue;}  // (a closed road: its last piece runs on through its start)
+    close(s1,j1);}
   // (a dead end within NCY_CLR of another road: cut back till its turning circle stands clear of it, or left out)
   const nearRoad=(x,z,q)=>{const gi=Math.floor(x/16),gj=Math.floor(z/16),R=2;for(let u=-R;u<=R;u++)for(let v=-R;v<=R;v++)for(const [jd,j] of g.get((gi+u)*65536+gj+v)||[]){if(jd===q.id)continue;const o=S[jd],c=o.pts[j-1],d=o.pts[j],dx=d[0]-c[0],dz=d[1]-c[1],t=clamp(((x-c[0])*dx+(z-c[1])*dz)/(dx*dx+dz*dz||1),0,1);if(Math.hypot(c[0]+dx*t-x,c[1]+dz*t-z)<NCY_CLR)return true;}return false;};
-  const clearEnd=(pc,k)=>{for(let g2=0;g2<10;g2++){const P=pc.pts,e=k?P[P.length-1]:P[0];if(!nearRoad(e[0],e[1],pc.q))break;const c=ncyCum(P),L=c[c.length-1];if(L<NCY_MIN+8){pc.skip=true;break;}pc.pts=k?ncySlice(P,c,0,L-6):ncySlice(P,c,6,L);}};
+  const loop=pc=>pc.q.closed&&pc.s0===0&&pc.s1>=pc.q.len-0.5;  // (a closed road made whole: it has no ends)
+  const clearEnd=(pc,k)=>{if(loop(pc))return;for(let g2=0;g2<10;g2++){const P=pc.pts,e=k?P[P.length-1]:P[0];if(!nearRoad(e[0],e[1],pc.q))break;const c=ncyCum(P),L=c[c.length-1];if(L<NCY_MIN+8){pc.skip=true;break;}pc.pts=k?ncySlice(P,c,0,L-6):ncySlice(P,c,6,L);}};
   for(const pc of pieces)for(const k of [0,1])if(!(k?pc.j1:pc.j0))clearEnd(pc,k);
   // (and a dead end on ground the game has made steep (a river's valley, the slope down to the sea, js/nwwater.js, nwH0):
   // cut back while the ground round its turning circle varies by more than NCY_RING m)
   const steep=p=>{const h=nwH(p[0],p[1]);for(let a=0;a<6.28;a+=0.785)if(Math.abs(nwH(p[0]+Math.cos(a)*14,p[1]+Math.sin(a)*14)-h)>NCY_RING)return true;return false;};
-  let sn=0;for(const pc of pieces){if(pc.skip)continue;if(++sn%40===0)yield 'steep ends';for(const k of [0,1]){if(k?pc.j1:pc.j0)continue;for(let g2=0;g2<15;g2++){const P=pc.pts,e=k?P[P.length-1]:P[0],c=ncyCum(P),L=c[c.length-1],b=ncySlice(P,c,k?Math.max(0,L-40):Math.min(L,40),k?L:L)[0],fall=Math.abs(nwH(e[0],e[1])-nwH(b[0],b[1]))/Math.max(1,Math.min(40,L));  // (b: 40 m back along it)
+  let sn=0;for(const pc of pieces){if(pc.skip||loop(pc))continue;if(++sn%40===0)yield 'steep ends';for(const k of [0,1]){if(k?pc.j1:pc.j0)continue;for(let g2=0;g2<15;g2++){const P=pc.pts,e=k?P[P.length-1]:P[0],c=ncyCum(P),L=c[c.length-1],b=ncySlice(P,c,k?Math.max(0,L-40):Math.min(L,40),k?L:L)[0],fall=Math.abs(nwH(e[0],e[1])-nwH(b[0],b[1]))/Math.max(1,Math.min(40,L));  // (b: 40 m back along it)
         if(!steep(e)&&fall<=pc.q.C.grade)break;if(L<NCY_MIN+12){pc.skip=true;break;}pc.pts=k?ncySlice(P,c,0,L-10):ncySlice(P,c,10,L);}}}
   yield 'clear ends';
   // (which piece of the road it meets each join is on, and the point on it: for that piece's pins before it's worked out)
-  const target=(J)=>{if(!J)return null;const o=J.o,pc=o.pieces.find(p=>J.s>=p.s0-0.5&&J.s<=p.s1+0.5);if(!pc)return null;const P=pc.E?pc.E.pts:pc.pts;let bi=0,bd=1e18;for(let i=0;i<P.length;i++){const d=(P[i][0]-J.x)**2+(P[i][1]-J.z)**2;if(d<bd){bd=d;bi=i;}}
-    if(bi<2||bi>P.length-3)return null;return {pc,im:bi};};
+  const target=(J)=>{if(!J)return null;const o=J.o,pc=o.pieces.find(p=>J.s>=p.s0-0.5&&J.s<=p.s1+0.5||o.closed&&J.s+o.len>=p.s0-0.5&&J.s+o.len<=p.s1+0.5);if(!pc)return null;const P=pc.E?pc.E.pts:pc.pts;let bi=0,bd=1e18;for(let i=0;i<P.length;i++){const d=(P[i][0]-J.x)**2+(P[i][1]-J.z)**2;if(d<bd){bd=d;bi=i;}}
+    if(bi<2||bi>P.length-3)return null;return {pc,im:bi,x:J.x,z:J.z};};
   let tn=0;for(const pc of pieces){if(++tn%120===0)yield 'targets';pc.t0=target(pc.j0);pc.t1=target(pc.j1);
     for(const k of [0,1])if((k?pc.j1:pc.j0)&&!(k?pc.t1:pc.t0)&&!pc.skip)clearEnd(pc,k);  // (a join that can't be made: a dead end, clear of other roads)
-    if(pc.skip){pc.t0=pc.t1=null;continue;}for(const t of [pc.t0,pc.t1])if(t)t.pc.jl.push(t.im);}
+    if(pc.skip){pc.t0=pc.t1=null;continue;}for(const t of [pc.t0,pc.t1])if(t){t.pc.jl.push(t.im);(t.pc.jx||(t.pc.jx=[])).push([t.x,t.z]);}}
   yield 'targets';
+  // (a piece that no road leads to from the built roads, through the joins: left out (the owner, 2026-12-17: stretches joined to nothing))
+  {const par=new Map(),fd=a=>{let r=a;while(par.has(r)&&par.get(r)!==r)r=par.get(r);while(a!==r){const n=par.get(a);par.set(a,r);a=n;}return r;},un=(a,b)=>{a=fd(a);b=fd(b);if(a!==b)par.set(a,b);};
+    const ROOT={};for(const pc of pieces)if(!pc.skip)for(const t of [pc.t0,pc.t1])if(t)un(pc,t.pc.q.built?ROOT:t.pc);
+    for(const pc of pieces)if(!pc.skip&&fd(pc)!==fd(ROOT)&&!pc.q.closed){pc.skip=true;C.unreached=(C.unreached||0)+1;}}
+  // (made in an order where every road a piece joins is made before it, so the join can be made)
+  {const ord=[],done=new Set();let rest=pieces;for(let it=0;it<12&&rest.length;it++){const nx=[];for(const pc of rest){const wait=it<11&&[pc.t0,pc.t1].some(t=>t&&t.pc!==pc&&!t.pc.q.built&&!t.pc.skip&&!done.has(t.pc));if(wait)nx.push(pc);else{ord.push(pc);done.add(pc);}}rest=nx;}pieces.length=0;pieces.push(...ord);}
   // the roads, in order (the market square level with the end of a built radial that meets it, if one does)
   const made=[],newJ=[];let ns=0,sqY=null;
   for(const q of S)if(q.built&&q.E.cityR&&q.E.cityR.name===name)for(const k of [0,q.E.n-1])if(Math.hypot(q.E.pts[k][0]-C.P.x,q.E.pts[k][1]-C.P.z)<NSG.CITIES[name].plaza+10)sqY=q.E.y[k];
@@ -128,16 +140,24 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
   // ground there, and stops short of that road: a dead end)
   const tY=t=>t&&t.pc.E&&t.im<t.pc.E.n?t.pc.E.y[t.im]:null;
   const drop=(pc,k)=>{const P=pc.pts,c=ncyCum(P),L=c[c.length-1],cut=NCY_CUT+8;if(L<cut+NCY_MIN){pc.skip=true;return;}pc.pts=k?ncySlice(P,c,0,L-cut):ncySlice(P,c,cut,L);if(k)pc.t1=null;else pc.t0=null;clearEnd(pc,k);};  // (a new dead end: clear of other roads too)
-  for(const pc of pieces){const q=pc.q,ya=tY(pc.t0),yb=tY(pc.t1);
+  // (a join's place on the road it meets, found again from where it is: that road may have been cut back since; gone, a dead end)
+  const nearI=(P,x,z)=>{let bi=-1,bd=4;for(let i=0;i<P.length;i++){const d=(P[i][0]-x)**2+(P[i][1]-z)**2;if(d<bd){bd=d;bi=i;}}return bi;};
+  for(const pc of pieces){
+    for(const k of [0,1]){const t=k?pc.t1:pc.t0;if(!t)continue;let good=!t.pc.skip&&!!t.pc.E;  // (made already; two joining each other: the second joins the first)
+     if(good&&t.pc.E){const i=nearI(t.pc.E.pts,t.x,t.z);if(i<2||i>t.pc.E.n-3)good=false;else t.im=i;}
+      if(!good){if(k)pc.t1=null;else pc.t0=null;if(!pc.skip)clearEnd(pc,k);}}
+    pc.tried=true;if(pc.jx&&!pc.skip)pc.jl=pc.jx.map(([x,z])=>nearI(pc.pts,x,z)).filter(i=>i>=2&&i<=pc.pts.length-3);
+    const q=pc.q,ya=tY(pc.t0),yb=tY(pc.t1);
     if(ya!==null&&yb!==null){const L=ncyCum(pc.pts).pop(),room=q.C.grade*0.9*Math.max(0,L-2*(NRD_CLS.avenue.hw+NCY_RF+2));
       if(Math.abs(ya-yb)>room){const a=pc.pts[0],b=pc.pts[pc.pts.length-1];drop(pc,Math.abs(ya-nwH(a[0],a[1]))>Math.abs(yb-nwH(b[0],b[1]))?0:1);C.dropped=(C.dropped||0)+1;}}
     if(pc.skip)continue;
     if(!pc.t0&&!pc.t1&&!q.closed&&ncyCum(pc.pts).pop()<40)continue;  // (a stub dead at both ends: left out)
+    if(pc.t0&&pc.t1&&pc.t0.pc===pc.t1.pc&&ncyCum(pc.pts).pop()<40)continue;  // (a scrap with both ends on one road: a main road's tip inside the market square)
     const E=nrdRoad(pc.pts,q.C,{keep:true,min:6,name:q.kind==='street'?name+' street '+(++ns):name+' '+q.kind});pc.E=E;if(!E)continue;
     E.city=name;E.kind=q.kind;if(q.C===NRD_CLS.street)E.nb=new Uint8Array(E.n).fill(1);
     const ok=t=>t&&t.pc.E&&t.im<t.pc.E.n;
     for(const [t,k] of [[pc.t0,0],[pc.t1,E.n-1]]){if(!ok(t))continue;const T=t.pc.E,y=T.y[t.im],m=Math.ceil((T.C.hw+NCY_RF+2)/NRD_STEP);E.live.add(k);E.pins.push({i0:k?E.n-1-m:0,i1:k?E.n-1:m,f:()=>y});}
-    if(q.closed&&pc.s0===0&&pc.s1>=q.len-0.5){E.closed=true;E.live.add(0);E.live.add(E.n-1);let m=0;for(const v of E.g)m+=v;m/=E.n;if(sqY!==null)m=sqY;E.pins.push({i0:0,i1:E.n-1,f:()=>m});}
+    if(q.closed){const whole=pc.s0===0&&pc.s1>=q.len-0.5;if(whole){E.closed=true;E.live.add(0);E.live.add(E.n-1);}let m=0;for(const v of E.g)m+=v;m/=E.n;if(sqY!==null)m=sqY;if(q.kind==='square'&&(whole||pc.s1>q.len))E.pins.push({i0:0,i1:E.n-1,f:()=>m});}  // (the market square level all round)
     // (a dead end level with the ground there: the profile's moving average would otherwise end it in a cutting on a slope)
     // (no further from the height it meets the road at its other end than its grade allows over the way between)
     for(const k of [0,E.n-1]){if(E.live.has(k))continue;const m=Math.min(E.n-1,Math.ceil((q.C.rt+4)/NRD_STEP)),a=k?E.n-1-m:0,b=k?E.n-1:m;let v=0;for(let i=a;i<=b;i++)v+=E.g[i];v/=b-a+1;

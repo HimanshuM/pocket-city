@@ -77,14 +77,14 @@ function* nrsSetupG(){if(NTF.ver!==NRD.ms)yield* ntfSetupG();NRS.ver=NRD.ms;NRS.
   for(const P of NTF.paths){if(++cnt%60===0)yield 'roadside signs';if(P.turn)continue;const E=P.E,C=E.C;
     // after a junction, a road's start or an expressway's join: where the places ahead are, and the speed limit
     const between=P.lanes>1&&NTF.paths.some(Q=>Q.div&&Q.next.some(x=>x.P===P));  // (an expressway's stretch beside a slip road)
-    if(P.len>=300&&C!==NRD_CLS.slip&&!C.pv&&!between){const o=spot(P,P.lanes>1?320:150);if(o){const R=nrsRoute(P,o.s),[tx,tz]=tan(P,o.s),px=P.x[ntfIdx(P,o.s)],pz=P.z[ntfIdx(P,o.s)];
+    if(P.len>=300&&C!==NRD_CLS.slip&&!C.pv&&!between){const o=spot(P,P.lanes>1?320:150);if(o){yield 'roadside signs';const R=nrsRoute(P,o.s),[tx,tz]=tan(P,o.s),px=P.x[ntfIdx(P,o.s)],pz=P.z[ntfIdx(P,o.s)];
       const L=[...R].filter(([pl,r])=>r.d>150&&nrsAhead(pl,r,px,pz,tx,tz)).sort((a,b)=>a[1].d-b[1].d).slice(0,3).map(([pl,r])=>pl.name+nrsKm(r.d));
       if(L.length)board(P,o,L,P.lanes>1?NXW_BLUE:NRS_GREEN);
       const q=spot(P,o.s-35,true);if(q)nrsLimit(E,q,NRS_LIMIT[C.dual?'mway':'main']);}}
     if(P.exit){const o=spot(P,170);if(o)nrsLimit(E,o,NRS_LIMIT.slip);}
     // before a junction: each way out and where it goes
     // (not on a town's streets, nor before a junction with only a town's streets off it: js/nwtown.js)
-    if(P.node&&!C.pv&&P.next.some(x=>!(x.T&&x.T.uturn)&&x.P.E!==P.E&&!x.P.E.C.pv)){const o=spot(P,P.len-clamp(P.len*0.5,70,200),true);if(!o)continue;const R=nrsRoute(P,o.s),[tx,tz]=tan(P,P.len-1),k0=ntfIdx(P,o.s),px=P.x[k0],pz=P.z[k0],rows=[];
+    if(P.node&&!C.pv&&P.next.some(x=>!(x.T&&x.T.uturn)&&x.P.E!==P.E&&!x.P.E.C.pv)){const o=spot(P,P.len-clamp(P.len*0.5,70,200),true);if(!o)continue;yield 'roadside signs';const R=nrsRoute(P,o.s),[tx,tz]=tan(P,P.len-1),k0=ntfIdx(P,o.s),px=P.x[k0],pz=P.z[k0],rows=[];
       P.next.forEach((x,j)=>{if(x.T&&x.T.uturn)return;const Q=x.P,[ux,uz]=tan(Q,1),l=ux*tz-uz*tx,arrow=l>0.4?'<':l<-0.4?'>':'^';  // (left of the way it goes: (tz, -tx))
         const to=[...R].filter(([pl,r])=>r.via===j&&nrsAhead(pl,r,px,pz,tx,tz)).sort((a,b)=>a[1].d-b[1].d).slice(0,2).map(([pl,r])=>pl.name+nrsKm(r.d));
         const xw=Q.nob&&P.E.C!==NRD_CLS.slip&&!P.nob;if(xw)to.unshift('EXPRESSWAY');

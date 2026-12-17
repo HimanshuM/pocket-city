@@ -452,7 +452,7 @@ window.addEventListener('resize',redraw);
     for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
     for(let y=Math.floor(y0*S);y<=y1*S;y++)for(let x=Math.floor(x0*S);x<=x1*S;x++)if(LAND[y*W+x]&&inside(P,(x+0.5)/S,(y+0.5)/S)){n++;a0=Math.min(a0,x);a1=Math.max(a1,x);b0=Math.min(b0,y);b1=Math.max(b1,y);}
     const km2=n/(S*S);e.textContent=(km2<10?km2.toFixed(1):Math.round(km2))+' km², about '+Math.round((a1-a0)/S)+' × '+Math.round((b1-b0)/S)+' km';});
-  window.worldMap={GROWN,V,go,HGT,LAND,S,W,H,URBAN,ready:true,VIEWS,DIVES,MYST,places:{CITIES,TOWNS,VILLS,AIRPORTS,MARKS},lines:{MWAY,MAIN,RAIL,BRANCH,TUNNELS},spline};
+  window.worldMap={GROWN,REL,V,go,HGT,LAND,S,W,H,URBAN,ready:true,VIEWS,DIVES,MYST,places:{CITIES,TOWNS,VILLS,AIRPORTS,MARKS},lines:{MWAY,MAIN,RAIL,BRANCH,TUNNELS},spline};
 })();
 })();
 </script>

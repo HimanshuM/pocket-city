@@ -13,13 +13,16 @@ import {NTW_DMIN,ntwAddPlot,ntwFrame,ntwOff,ntwOver,ntwSteps} from './nwtown.js'
 //  - the old town (within NCB_OLD of the market) and the market square: shop-houses of three or four floors, nearly all
 //    shops on its main roads;
 //  - the main roads (avenues) out to the outer ring: shop-houses of two or three floors;
-//  - other streets out to the outer ring: terraces and cottages; beyond it: semis, villas, cottages;
+//  - other streets in a belt round the old town (to NCB_MID): town houses of three or four floors straight on the pavement,
+//    a shop now and then; out to the outer ring: terraces and cottages, no gaps; beyond it: semis, villas, cottages;
 //  - by the docks (the plan's DOCKS): works, warehouses behind a yard (ncbWorks).
+// (Denser since 2026-12-17, the owner: the city felt sparse. Plots run up to a junction's corners and NCB_CLR from another
+// road's pavement.)
 // A plot reaches back only half way to the road behind it (nrdNear), its sides to the next road's pavement (a corner's
 // plots meet: the later one shallower), never the river valleys, parks, the station, the
 // airport, the castle (the grower's raster: js/nwstreets.js), so no plot reaches into another road's.
 
-const NCB_OLD=470,NCB_OUT=1150,NCB_DMAX=30,NCB_SHOP=17,NCB_GAP=0.6;
+const NCB_CLR=2,NCB_OLD=600,NCB_MID=850,NCB_OUT=1150,NCB_DMAX=30,NCB_SHOP=17,NCB_GAP=0.6;
 const B_WATER=2,B_OUT=3,B_SITE=4,B_LINE=5;  // (the grower's raster's barriers: js/nwstreets.js)
 
 // the plots of city C (from ncyJob, after its roads): into NTW's grids (levelling and tiles), with T a town-like record
@@ -38,23 +41,25 @@ function* ncbPlots(C){const t0=performance.now(),G=C.G.raster,pl=nwPlace(C.P.x,C
   const pg=new Map(),pkey=(x,z)=>Math.floor(x/24)*100003+Math.floor(z/24);
   const clash=Q=>{for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(const P of pg.get(pkey(Q.x+dx*24,Q.z+dz*24))||[])if(ntwOver(P,Q))return true;return false;};
   const roads=NRD.roads.filter(E=>E.city===C.name||(E.cityR&&E.cityR.name===C.name));let n=0;
-  for(const E of roads)for(const sg of [-1,1]){const si=sg>0?1:0,bad=E.pcut[si].map(([p,q])=>[p-0.8,q+0.8]),av=E.C===NRD_CLS.avenue||!!E.cityR,sq=E.kind==='square';
+  for(const E of roads)for(const sg of [-1,1]){const si=sg>0?1:0,bad=[],  // (no stretch kept clear round a junction's corners: the checks against other roads' pavements (ok) do it, NCB_CLR)
+    av=E.C===NRD_CLS.avenue||!!E.cityR,sq=E.kind==='square';
     const s0=Math.max(0,E.t0+2),s1=Math.min(E.len,E.t1-2);let s=s0+r()*4,num=1+Math.floor(r()*8)*2;
     while(s<s1-6){if(++n%30===0)yield 'plots';
       const pv=E.pv[si][Math.min(E.n-1,Math.round(s/NRD_STEP))];if(!(pv>0)){s+=4;continue;}const W=E.C.hw+pv+0.1;
       // (what it is: by how far from the market, the road, the docks)
       const [cx,cz]=ntwOff(E,s,W+8,sg),d=Math.hypot(cx-T.x,cz-T.z),dock=nwBuilt(cx,cz).docks>0.5;
-      const kind=dock?'works':sq||d<NCB_OLD||av&&d<NCB_OUT?'shops':'homes';
+      const town=!dock&&!sq&&!av&&d>=NCB_OLD&&d<NCB_MID;  // (the belt round the old town: town houses on the pavement, a shop now and then)
+      const kind=dock?'works':sq||d<NCB_OLD||av&&d<NCB_OUT||town?'shops':'homes';
       const g=Math.abs(nrdPt(E,Math.min(s1,s+8)).y-nrdPt(E,s).y)/8;
       let w=kind==='works'?24+Math.floor(r()*4)*4:Math.round(clamp(kind==='shops'?Math.min(8+r()*12,0.9/Math.max(g,0.01)):8+r()*16,8,24)/4)*4;
       let F=null;
       for(;w>=8;w-=4){if(s+w>s1||bad.some(([p,q])=>s+w>p&&s<q))continue;const a=ntwOff(E,s,W,sg),b=ntwOff(E,s+w,W,sg),m=ntwOff(E,s+w/2,W,sg),ch=Math.hypot(b[0]-a[0],b[1]-a[1]);
         const dev=Math.abs((m[0]-(a[0]+b[0])/2)*(b[1]-a[1])-(m[1]-(a[1]+b[1])/2)*(b[0]-a[0]))/ch;if(dev>0.7)continue;F=ntwFrame(a,b,sg,E,s+w/2,nrdPt(E,s+w/2).y+NRD_Y+NRD_PVH-0.02);break;}
       if(!F){const nb=bad.find(([p,q])=>s+8>p&&s<q);W1(nb?'junction':'bend',nb?nb[1]+0.5-s:3);s=nb?nb[1]+0.5:s+3;continue;}
-      if(!ok(F.x+F.nx*2,F.z+F.nz*2,E,false,6)){W1('barrier',4);s+=4;continue;}
+      if(!ok(F.x+F.nx*2,F.z+F.nz*2,E,false,NCB_CLR)){W1('front:'+no,4);s+=4;continue;}
       // (its depth: as far back as the ground is E's, along three lines straight back; at most NCB_DMAX, a shop's NCB_SHOP)
       const cap=kind==='shops'?(d<NCB_OLD||sq?NCB_SHOP+8:NCB_SHOP):kind==='works'?NCB_DMAX+10:NCB_DMAX;let dmax=cap+1;
-      for(const t of [-0.9,0,0.9]){const at=v=>ok(F.x+F.ux*t*F.hu+F.nx*v,F.z+F.uz*t*F.hu+F.nz*v,E,false,6,t===0);
+      for(const t of [-0.9,0,0.9]){const at=v=>ok(F.x+F.ux*t*F.hu+F.nx*v,F.z+F.uz*t*F.hu+F.nz*v,E,false,NCB_CLR,t===0);
         for(let v=2;v<dmax;v+=4)if(!at(v)){const nw=no;let e=Math.max(2,v-4);while(e<v&&at(e+1))e++;if(e<dmax){dmax=e;F.no=nw;}break;}}
       F.dep=Math.min(cap,dmax-1);
       if(F.dep<NTW_DMIN)W1('back:'+F.no,3);else{for(const t of [0.98,-0.98])for(let v=1;v<F.dep;v+=3)if(!ok(F.x+F.ux*t*F.hu+F.nx*v,F.z+F.uz*t*F.hu+F.nz*v,E,v<1.5)){F.dep=Math.min(F.dep,v-2);break;}
@@ -66,10 +71,10 @@ function* ncbPlots(C){const t0=performance.now(),G=C.G.raster,pl=nwPlace(C.P.x,C
         F.bb=Math.min(...[-0.9,0,0.9].map(t=>clr(F.x+F.ux*t*F.hu+F.nx*F.dep,F.z+F.uz*t*F.hu+F.nz*F.dep,F.nx,F.nz)));
         F.ya=nrdPt(E,s).y+NRD_Y+NRD_PVH-0.04;F.yb=nrdPt(E,s+w).y+NRD_Y+NRD_PVH-0.04;}
       Object.assign(F,{kind,E,sg,s,w,seed:Math.floor(r()*1e9),num,near:d<NCB_OUT});
-      if(kind==='shops'){F.ps=sq||av?0.9:0.6;F.fl=sq?[3,4]:d<NCB_OLD?[3,4]:[2,3];}
+      if(kind==='shops'){F.ps=town?0.15:sq||av?0.9:0.6;F.fl=sq||town?[3,4]:d<NCB_OLD?[3,4]:[2,3];}
       num+=Math.round(w/4)*2;if(kind==='homes')ntwSteps(F);
       T.plots.push(F);{const k=pkey(F.x,F.z);let L=pg.get(k);if(!L)pg.set(k,L=[]);L.push(F);}
-      W1('built',w);s+=w+NCB_GAP+(kind==='homes'?r()*2.5:0);}}
+      W1('built',w);s+=w+NCB_GAP+(kind==='homes'&&d>=NCB_OUT?r()*2.5:0);}}
   yield 'plots';for(let i=0;i<T.plots.length;i++){ntwAddPlot(T.plots[i],T);if(i%200===199)yield 'plot grids';}
   T.ms=performance.now()-t0;}
 
