@@ -6,6 +6,7 @@ import {nwPlace} from './nwregion.js';
 import {TK_Y,tkBin,tkBound,tkPal} from './townkit.js';
 import {NRD,NRD_CLS,NRD_PVH,NRD_STEP,NRD_Y,nrdCornerAt,nrdJs,nrdNear,nrdPt} from './nwroads.js';
 import {NTW_DMIN,ntwAddPlot,ntwFrame,ntwOff,ntwOver,ntwSteps} from './nwtown.js';
+import {nstKeep,nstPlots} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Step P4, part 1 of docs/new-world-build.md: a city's buildings. Once its roads are made (js/nwcity.js, ncyJob), every
 // side of every city road is filled with plots (ncbPlots, a step at a time inside the city's job), each in a frame of its
 // own like a town's (js/nwtown.js: the same levelling, ntwLevel; the same per-tile building, ntwBuild; the same kit,
@@ -29,7 +30,7 @@ const B_WATER=2,B_OUT=3,B_SITE=4,B_LINE=5;  // (the grower's raster's barriers: 
 function* ncbPlots(C){const t0=performance.now(),G=C.G.raster,pl=nwPlace(C.P.x,C.P.z),look=pl&&pl.island,L0=NW.LOOKS[look]||{},P0=PALS[L0.pal||'std']||PALS.std;
   const T={name:C.name,city:true,R:0,x:C.P.x,z:C.P.z,look,plots:[],pwhy:{},pal:Object.assign(tkPal({pal:L0.pal||'std'}),{house:P0.house,roofs:P0.roof})};C.T=T;
   const why=T.pwhy,W1=(k,m)=>{why[k]=(why[k]||0)+m;},r=rng(hash2(Math.round(C.P.x),Math.round(C.P.z))^0xc17b);
-  const bar=(x,z)=>{const k=G.cell(x,z);if(k<0)return true;const v=G.bar[k];return v===B_WATER||v===B_OUT||v===B_SITE||v===B_LINE;};
+  const bar=(x,z)=>{const k=G.cell(x,z);if(k<0)return true;const v=G.bar[k];return v===B_WATER||v===B_OUT||v===B_SITE||v===B_LINE||nstKeep(x,z);};  // (and a station's hall and forecourt: js/nwstation.js)
   // (is a point E's to build on: in the city, off the barriers, off every road's verge (E's own only in front), out of the junctions' corners;
   // with vor, also nearer E than any other road: a plot reaches back only as far as half way to the road behind it)
   let no='';const ok=(x,z,E,front,m,vor)=>{if(bar(x,z)){no='bar';return false;}const q=nrdNear(x,z);
@@ -75,6 +76,7 @@ function* ncbPlots(C){const t0=performance.now(),G=C.G.raster,pl=nwPlace(C.P.x,C
       num+=Math.round(w/4)*2;if(kind==='homes')ntwSteps(F);
       T.plots.push(F);{const k=pkey(F.x,F.z);let L=pg.get(k);if(!L)pg.set(k,L=[]);L.push(F);}
       W1('built',w);s+=w+NCB_GAP+(kind==='homes'&&d>=NCB_OUT?r()*2.5:0);}}
+  nstPlots(C,T);  // (the station's hall and forecourt, laid out before: js/nwstation.js)
   yield 'plots';for(let i=0;i<T.plots.length;i++){ntwAddPlot(T.plots[i],T);if(i%200===199)yield 'plot grids';}
   T.ms=performance.now()-t0;}
 
@@ -90,4 +92,4 @@ function ncbWorks(K,len,dep,o){const {B,P,r}=K,n=len>=28&&r()<0.6?2:1,sw=len/n,y
   if(r()<0.6)tkBin(P,len/2-1,-yd+0.8);
   const gw=5,gu=len/2-gw/2-1-r()*(len-gw-2);tkBound(K,-len/2,-0.3,len/2,-0.3,'rail',0x3d4248,[[gu+len/2-gw/2,gu+len/2+gw/2]]);}
 
-export {NCB_OLD,NCB_OUT,NCB_DMAX,NCB_SHOP,NCB_GAP,ncbPlots,ncbWorks,B_WATER,B_OUT,B_SITE,B_LINE};
+export {NCB_OLD,NCB_OUT,NCB_DMAX,NCB_SHOP,NCB_GAP,ncbPlots,ncbWorks,B_WATER,B_OUT,B_SITE,B_LINE,NCB_CLR,NCB_MID};
