@@ -1020,6 +1020,15 @@ by a park (about 20 in it at once), the city's job (a park's steps at most 9 ms)
 there was cut off (a city patch's edge) walked straight across everything; one going home kept the pavement's height to
 the door.
 
+*Part 3, the market square (2026-12-17):* js/nwsquare.js. Inside the square's ring road (77 m across) the ground is
+levelled to the pavement's top and paved (pale flags, two bands of setts); a sandstone clock tower in the middle (lit
+faces at night, an open belfry with its bell, a slate spire, a weather vane); a market across the north half: 17 striped
+stalls in two arcs facing each other over an aisle, goods on their counters, a stallholder each; two rings of trees,
+lanterns, benches facing the tower, bollards round the edge so cars keep to the ring road. Walkers cross it and walk the
+market's aisle. Wild trees keep off it and the parks. **Checked:** the ground under the paving (2 cm under, everywhere),
+the paving against the pavement (within a centimetre), pictures from the air, by day and at night (275 to 315 draw calls),
+walkers and traffic round it (clean), Ashby, the old world.
+
 **P5. Insides.** As decided with the owner (decision H).
 
 **P6. The countryside between.** Farms, barns, lanes to farms and hamlets, field boundaries by region, villages
@@ -1193,4 +1202,4 @@ Add as you go:
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
-| P4 a city: Kingsford | part 3 under way (people, parks done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
+| P4 a city: Kingsford | part 3 under way (people, parks, market square done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |

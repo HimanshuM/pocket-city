@@ -15,8 +15,8 @@ import {AO} from './contact.js';
 import {V2_CLUSTER,V2_N,v2Grid} from './v2.js';
 import {FM_COL,nwField} from './nwfarm.js';
 import {nwCarve,nwWaterAt} from './nwwater.js';
-import {npkFloor,nrdDraw,nrdHole,nrdHoleAt,nrdLevel,nrdMini,nrdSurf,nrdTileHas,nrdTunFloor,nrdWallTop,ntwFloor,ntwHas,
-  ntwIn,ntwLevel,tunMat} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {npkFloor,nrdDraw,nrdHole,nrdHoleAt,nrdLevel,nrdMini,nrdSurf,nrdTileHas,nrdTunFloor,nrdWallTop,nsqLevel,
+  ntwFloor,ntwHas,ntwIn,ntwLevel,tunMat} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The new world's islands as ground you can walk on (docs/new-world-build.md, step L1). Every 80 m tile near one of
 // the new islands (nwTile: its middle within NWL_SHELF m of their coast, not the Sunset Islands' own tiles) is built
 // here instead of as an empty sea block: makeChunk -> nwChunk, groundY -> nwGround, slopeY -> nwSlope, camFloor ->
@@ -45,7 +45,7 @@ const NWL_SUN=8,nwSunset=(cx,cz)=>{const b=V2_CLUSTER;return cx>=b[0]-NWL_SUN&&c
 
 // the ground's height at (x, z): land, shore, sea floor
 // (and the lakes and rivers cut into it: nwCarve, js/nwwater.js; the ground levelled to the roads: nrdLevel, js/nwroads.js)
-function nwH(x,z,d=nwDist(x,z)){return ntwLevel(x,z,nrdLevel(x,z,nwCarve(x,z,nwH0(x,z,d))));}  // (and the towns' plots: js/nwtown.js)
+function nwH(x,z,d=nwDist(x,z)){return nsqLevel(x,z,ntwLevel(x,z,nrdLevel(x,z,nwCarve(x,z,nwH0(x,z,d)))));}  // (and the towns' plots: js/nwtown.js; a city's market square: js/nwsquare.js)
 // the ground before the water's cut into it
 function nwH0(x,z,d=nwDist(x,z)){let hb=Math.max(nwHeight(x,z),0);
   if(d<0)return Math.max(SEA_Y+d*(0.05+0.6*clamp(hb/200,0,1)),-45);  // (the sea floor: steeper where the land's high)

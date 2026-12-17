@@ -105,6 +105,9 @@ function* npkPark(C,P,K,n){const Rv=P.rivers[K.ri],Q=Rv.pts,N=Q.length,r=rng(917
       const y=npkGH(px,pz)-0.05,s=0.85+r()*0.55,g=G[Math.floor(r()*G.length)];put(px,pz,{k:'tree',x:px,z:pz,y,s,g});
       if(r()<0.25){const sx=px+(r()-0.5)*5,sz=pz+(r()-0.5)*5;if(pathD(sx,sz)>2.5&&usable(sx,sz,2))put(sx,sz,{k:'bush',x:sx,z:sz,y:npkGH(sx,sz)-0.05,s:0.7+r()*0.6,g:0x4a6e34});}}}}
   return Pk;}
+// is (x, z) in one of the parks? (wild trees keep out: js/nwplants.js)
+function npkIn(x,z){for(const Pk of NPK.parks){const b=Pk.bb||(Pk.bb=(()=>{let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const [a,c] of Pk.K.poly){x0=Math.min(x0,a);z0=Math.min(z0,c);x1=Math.max(x1,a);z1=Math.max(z1,c);}return [x0,z0,x1,z1];})());
+    if(x>b[0]&&x<b[2]&&z>b[1]&&z<b[3]&&inPolyP(Pk.K.poly,x,z))return true;}return false;}
 function inPolyP(P,x,z){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
 
 // the footbridge from B0 to B1: its deck's height along it (t 0..len), a gentle hump over the ground at its ends
@@ -167,4 +170,4 @@ function npkDeck(it,P,G,boxes,v,wq){const F=it.F,{t0,t1}=it,rx=-F.uz,rz=F.ux,hw=
   // (lights along the handrails at night, every 6 m)
   if(it.i%3===1){const t=(t0+t1)/2;for(const s of [-1,1]){const [x,y,z]=at(t,s*(hw-0.05),1.0);G.box(x,y,z,0.05,0.03,0.05,0xfff1d0);}}}
 export {NPK_PW,NPK_LIFT,NPK_LINK,NPK_BW,NPK_GRAVEL,NPK_EDGE,NPK_DECK,NPK_STEEL,NPK,npkKey,npkPut,NPK_HC,npkGH,npkClear,npkSlope,npkRes,npkPath,
-  npkLayout,npkPark,inPolyP,npkBridge,npkFloor,npkDraw,npkDeck};
+  npkLayout,npkPark,npkIn,inPolyP,npkBridge,npkFloor,npkDraw,npkDeck};

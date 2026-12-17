@@ -12,6 +12,7 @@ import {NRD,NRD_PVH,NRD_WW,NRD_Y,nrdCut,nrdJy,nrdPt} from './nwroads.js';
 import {NTW} from './nwtown.js';
 import {NCY,ncyNear} from './nwcity.js';
 import {NPK,NPK_LIFT,npkGH} from './nwpark.js';
+import {NSQ} from './nwsquare.js';
 import {NTF} from './nwtraffic.js';
 import {focus,inView,tfPath} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step P1 of docs/new-world-build.md, part 3 (2026-12-15): people walking a laid-out town's pavements (js/nwtown.js).
@@ -76,7 +77,18 @@ function* nfkMapG(T){const G=folkGraph();let n=0;G.side=[];G.zb=[];G.walk=[];G.X
       for(const Pth of Pk.paths){const Q=Pth.pts.filter((q,i)=>i%3===0||i===Pth.pts.length-1);line(Q,(x,z)=>npkGH(x,z)+NPK_LIFT);}
       const F=Pk.bridge;if(F){const Q=[];for(let t=0;t<=F.len+0.01;t+=Math.max(2,F.len/Math.round(F.len/4)))Q.push([F.x0+F.ux*t,F.z0+F.uz*t,t]);line(Q.map(q=>[q[0],q[1]]),(x,z,i)=>F.y(Q[i][2]));}
       // (each end to the nearest point of another line or a pavement)
-      for(const [id,own] of ends){const q=at(id),o=nodeNear(q[0],q[1],7,own);if(o)G.E(id,o);}}}
+      for(const [id,own] of ends){const q=at(id),o=nodeNear(q[0],q[1],7,own);if(o)G.E(id,o);}}
+    // a city's market square (js/nwsquare.js): a ring just inside its trees joined to the pavement round it, four spokes in to a ring round the tower, a walk past the stalls
+    for(const S of NSQ.list){if(S.city!==T.city||!inK(S.x,S.z))continue;const y=S.y+0.02,pt=(a,r)=>[S.x+Math.cos(a)*r,S.z+Math.sin(a)*r];yield;
+      const ring=(r,n)=>{const ids=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2,[x,z]=pt(a,r);ids.push(add(x,z,y,Math.cos(a),Math.sin(a)));}for(let i=0;i<n;i++)G.E(ids[i],ids[(i+1)%n]);ids.forEach(id=>G.walk.push(id));return ids;};
+      const outer=ring(S.r-6.5,28),inner=ring(6,10),own=new Set([...outer,...inner]);
+      for(const id of outer){const q=at(id),o=nodeNear(q[0],q[1],10,own);if(o)G.E(id,o);}
+      const near=(L,x,z)=>{let best=L[0],bd=1e9;for(const id of L){const q=at(id),d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;best=id;}}return best;};
+      const spokes={};for(const a of [0.6,2.17,3.2,6.2]){const ids=[];for(let r=10;r<S.r-8;r+=4){const [x,z]=pt(a,r);ids.push(add(x,z,y,-Math.sin(a),Math.cos(a)));}
+        for(let i=1;i<ids.length;i++)G.E(ids[i-1],ids[i]);ids.forEach(id=>G.walk.push(id));const q0=at(ids[0]),q1=at(ids[ids.length-1]);G.E(ids[0],near(inner,q0[0],q0[1]));G.E(ids[ids.length-1],near(outer,q1[0],q1[1]));spokes[a]=ids;}
+      const arc=[];for(let a=-Math.PI/2-1.35;a<=-Math.PI/2+1.35+1e-6;a+=0.1){const [x,z]=pt(a,18.6);arc.push(add(x,z,y,Math.cos(a),Math.sin(a)));}
+      for(let i=1;i<arc.length;i++)G.E(arc[i-1],arc[i]);arc.forEach(id=>G.walk.push(id));
+      for(const [id,L] of [[arc[0],spokes[3.2]],[arc[arc.length-1],spokes[6.2]]]){const q=at(id);G.E(id,near(L,q[0],q[1]));}}}
   return G;}
 
 // may someone step onto crossing X? Only if no car would reach it before it could stop gently, and none is on it

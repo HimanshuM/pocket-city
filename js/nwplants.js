@@ -19,7 +19,7 @@ import {fmEdgeKind,fmPieces,nwField} from './nwfarm.js';
 import {nwWaterAt} from './nwwater.js';
 import {nwFlagW,nwH,nwSunset,nwTreeDens} from './nwland.js';
 import {FO,foA,foB,foBush,foFern,foFernlet,foLeafy,foMid,foPalm,forestSound} from './v2forest.js';
-import {nrdClear,ntwIn} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {npkIn,nrdClear,nsqAt,ntwIn} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step L4 of docs/new-world-build.md (2026-12-14), first part: trees and undergrowth on the new islands, by landscape.
    What grows where comes from the plan: each landscape (NW.BIOMES: woodland, pine forest, moorland, desert, cloud
    forest...) says how thickly trees grow and which kinds ('island': the island's own, NW.LOOKS[island].trees); NWP_NAMES
@@ -193,6 +193,7 @@ function* nwpCellGen(C){const {i,j,x0,z0}=C;
     const e=2,gx=(nwH(x+e,z)-y)/e,gz=(nwH(x,z+e)-y)/e;if(gx*gx+gz*gz>1.1)continue;  // (no trees over ~46 degrees)
     if(nwBuilt(x,z).urban>0.35&&rk>0.3)continue;  // (towns aren't built yet: a few trees only)
     if(rk>0.12&&ntwIn(x,z)>0.4)continue;  // (in a town that is laid out (js/nwtown.js): hardly any wild trees)
+    if(nsqAt(x,z)!==null||npkIn(x,z))continue;  // (none on a city's market square or in its parks, which have their own: js/nwsquare.js, js/nwpark.js)
     const K=NWP_KINDS[NWP_KEYS[k]],sz=K.size[0]+(K.size[1]-K.size[0])*s;T.push(x,y-0.25,z,sz,an*6.2832,k,rk,0.85+0.3*nwpHash(x,z),0.88+0.24*nwpHash(z,x));}}
   const n9=T.length/9,ord=new Uint32Array(n9).map((_,q)=>q).sort((a,b)=>T[a*9+6]-T[b*9+6]);C.T=new Float32Array(T.length);ord.forEach((o,q)=>{for(let e=0;e<9;e++)C.T[q*9+e]=T[o*9+e];});
   C.isle=isle;}
