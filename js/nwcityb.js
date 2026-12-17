@@ -13,6 +13,7 @@ import {nwH} from './nwland.js';
 import {NRD,NRD_CLS,NRD_PVH,NRD_STEP,NRD_Y,nrdCornerAt,nrdJs,nrdNear,nrdPt} from './nwroads.js';
 import {nxwQ} from './nwxway.js';
 import {NTW_DMIN,ntwAddPlot,ntwFrame,ntwOff,ntwOver,ntwSteps} from './nwtown.js';
+import {NCY,ncyNear} from './nwcity.js';
 import {ncsPlots,nstKeep,nstPlots,twFrame} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Step P4, part 1 of docs/new-world-build.md: a city's buildings. Once its roads are made (js/nwcity.js, ncyJob), every
 // side of every city road is filled with plots (ncbPlots, a step at a time inside the city's job), each in a frame of its
@@ -103,6 +104,7 @@ function* ncbPlots(C){const t0=performance.now(),G=C.G.raster,pl=nwPlace(C.P.x,C
       W1('built',w);s+=w+NCB_GAP+(kind==='homes'&&d>=NCB_OUT?r()*2.5:0);}}
   // (what's left between the plots: backland, by district)
   const zoneAt=(x,z)=>{const d=Math.hypot(x-T.x,z-T.z),nb=nwBuilt(x,z);return nb.docks>0.5?'ind':d<NCB_CORE?'core':d<NCB_CBD||nb.downtown>0.4?'cbd':d>NCB_INDR&&railD(x,z)<NCB_IND?'ind':d<NCB_BLK?'inner':'out';};
+  T.zoneAt=zoneAt;  // (also for how busy the streets are: ncbBusy)
   T.msPlots=performance.now()-t0;yield* ncbBackland(T,G,bar,pg,pkey,zoneAt,r);T.msBack=performance.now()-t0-T.msPlots;
   nstPlots(C,T);ncsPlots(C,T);  // (the station's hall and forecourt, the castle's pieces, laid out before: js/nwstation.js, js/nwcastle.js)
   yield 'plots';for(let i=0;i<T.plots.length;i++){ntwAddPlot(T.plots[i],T);if(i%200===199)yield 'plot grids';}
@@ -152,6 +154,10 @@ function ncbTower(K,P,o){const {r,k}=K,L=P.w-0.2,sb=P.sb||0,fl=P.fl,use=P.use,h=
   if(sb>=3)for(const u of [-L/2+2.5,L/2-2.5]){K.P.box(u,TK_Y,-sb/2,1.8,0.5,1.8,0x8d877c);tkTree(K,u,-sb/2,0.85);}
   const back=P.dep-sb-D;if(back>=7){const vb=-sb-D-back/2;K.P.box(0,TK_Y,vb,L,0.04,back-0.6,0x55585f);  // (a car park behind)
     for(let u=-L/2+1.6;u<L/2-1.2;u+=2.7)if(r()<0.55)bakeCar(K.P,sceneryCarType(r()),pick(CAR_COLS,r),u,TK_Y,vb,r()<0.5?0:Math.PI);}}
+
+// how busy a city's streets are round (x, z), by district: the people on the pavements (js/nwfolk.js) and the cars (js/nwtraffic.js)
+const NCB_BUSY={core:2,cbd:1.8,inner:1.3,out:0.8,ind:0.45};
+function ncbBusy(x,z){for(const C of NCY.cities.values())if(C.state==='built'&&C.T&&C.T.zoneAt&&ncyNear(C,x,z,0))return NCB_BUSY[C.T.zoneAt(x,z)]??1;return 1;}
 
 /* ---------- backland ---------- */
 // the ground left between a city's plots (from ncbPlots, after them): the grower's raster's free 8 m cells NCB_BKM clear of
@@ -253,4 +259,4 @@ function ncbWorks(K,len,dep,o,wk='shed'){const {B,P,r}=K,yd=6+r()*4,gw=6,gu=(r()
   if(r()<0.6)van(gu+(r()<0.5?-6:6),-yd/2,r()*6.28);
   tkBound(K,-len/2,-0.3,len/2,-0.3,'rail',0x3d4248,[[gu+len/2-gw/2,gu+len/2+gw/2]]);}
 
-export {NCB_BKM,NCB_BKN,ncbBackland,ncbBack,NCB_CORE,NCB_CBD,NCB_BLK,NCB_IND,NCB_INDR,NCB_TWD,NCB_FAC,ncbTowerPlan,ncbShim,ncbTower,NCB_OLD,NCB_OUT,NCB_DMAX,NCB_SHOP,NCB_GAP,ncbPlots,ncbWorks,B_WATER,B_OUT,B_SITE,B_LINE,NCB_CLR,NCB_MID};
+export {NCB_BUSY,ncbBusy,NCB_BKM,NCB_BKN,ncbBackland,ncbBack,NCB_CORE,NCB_CBD,NCB_BLK,NCB_IND,NCB_INDR,NCB_TWD,NCB_FAC,ncbTowerPlan,ncbShim,ncbTower,NCB_OLD,NCB_OUT,NCB_DMAX,NCB_SHOP,NCB_GAP,ncbPlots,ncbWorks,B_WATER,B_OUT,B_SITE,B_LINE,NCB_CLR,NCB_MID};

@@ -11,6 +11,7 @@ import {nwGround} from './nwland.js';
 import {NRD,NRD_PVH,NRD_WW,NRD_Y,nrdCut,nrdJy,nrdPt} from './nwroads.js';
 import {NTW} from './nwtown.js';
 import {NCY,ncyNear} from './nwcity.js';
+import {ncbBusy} from './nwcityb.js';
 import {NPK,NPK_LIFT,npkGH} from './nwpark.js';
 import {NSQ} from './nwsquare.js';
 import {NTF} from './nwtraffic.js';
@@ -28,7 +29,7 @@ import {focus,inView,tfPath} from './index.js';  // (files loaded later: index.j
    - How many: NFK_DAY by day, NFK_NIGHT at night, times the Crowd setting (crowdK); they appear out of view between
      NFK_R0 and NFK_R1 of the camera, or out of a door near you, and go when they're beyond NFK_FAR and out of view.
      You can't walk through them (nfkPush, from walk()); they jump aside from a car coming at them (nfkDodge). */
-const NFK_NEAR=280,NFK_DAY=110,NFK_NIGHT=22,NFK_MAX=210,NFK_DRAW=170,NFK_R0=50,NFK_R1=190,NFK_FAR=240,NFK_IN=0.5;
+const NFK_NEAR=280,NFK_DAY=110,NFK_NIGHT=22,NFK_MAX=340,NFK_DRAW=170,NFK_R0=50,NFK_R1=190,NFK_FAR=240,NFK_IN=0.5;
 // (in a built city: a map of the patch NFK_PATCH round you, made again once you're NFK_PMOVE from its middle; busier)
 const NFK_CDRAW=120,NFK_MS=3,NFK_PATCH=450,NFK_PMOVE=170,NFK_CDAY=170,NFK_CNIGHT=35;
 const NFK={T:null,G:null,people:[],crowd:null,tNew:0,tFar:0,on:false};
@@ -125,7 +126,10 @@ function* nfkWalker(p,node){const G=p.G;
 function nfkNew(id){if(NFK.people.length>=NFK_MAX)return null;const G=NFK.G,[x,z,y]=G.nodes[id];
   const p={G,man:null,x,z,y,h:R0()*6.3,v:1.0+R0()*0.5,lo:(R0()-0.5)*0.8,gen:null,cmd:null,pose:'stand',hidden:false,zb:null};
   p.man=makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0));p.gen=nfkWalker(p,id);NFK.people.push(p);return p;}
-const nfkWant=()=>{const c=NFK.T&&NFK.T.city,d=c?NFK_CDAY:NFK_DAY,n=c?NFK_CNIGHT:NFK_NIGHT;return Math.round((d+(n-d)*night)*nfkK());};
+// (in a city, busier downtown and quieter in the suburbs and industry: ncbBusy, js/nwcityb.js; looked up every 2 s)
+const nfkWant=()=>{const c=NFK.T&&NFK.T.city,d=c?NFK_CDAY:NFK_DAY,n=c?NFK_CNIGHT:NFK_NIGHT;let k=1;
+  if(c){const t=performance.now();if(!(t-(NFK.bt||0)<2000)){const F=focus();NFK.bk=ncbBusy(F.x,F.z);NFK.bt=t;}k=NFK.bk;}
+  return Math.min(NFK_MAX,Math.round((d+(n-d)*night)*nfkK()*k));};
 // a city's patch round (x, z): every road with a pavement reaching into it, its map cut to the circle
 function nfkPatch(C,x,z){const g=nfkPatchG(C,x,z);let r;while(!(r=g.next()).done);return r.value;}
 function* nfkPatchG(C,x,z){const r=NFK_PATCH,roads=[];

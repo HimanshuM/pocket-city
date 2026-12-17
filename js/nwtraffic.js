@@ -10,6 +10,8 @@ import {carHorn} from './audio.js';
 import {fadeDark} from './interiors.js';
 import {NRD,NRD_CLS,NRD_STEP,NRD_Y,nrdAt,nrdSurf} from './nwroads.js';
 import {NXW,nxwAt} from './nwxway.js';
+import {ncyLand} from './nwcity.js';
+import {ncbBusy} from './nwcityb.js';
 import {NSL,nslLight,nslOff,nslWants} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step R4 of docs/new-world-build.md (2026-12-15): traffic on the new world's roads (js/nwroads.js, js/nwxway.js).
    - The network (ntfSetup, made once the roads are): every lane of every road is a path (ntfPath: points about 2 m
@@ -38,7 +40,8 @@ import {NSL,nslLight,nslOff,nslWants} from './index.js';  // (files loaded later
    ntfCheck() in the console: the network's paths, nodes and joins. */
 const NTF_LW=3.65,NTF_OL=NRD_CLS.mway.med+NRD_CLS.mway.lw*1.5,NTF_ML=1.8;  // (lanes: an expressway's lane width and its outer lane's middle from its middle; a two-way road's lanes from its middle)
 const NTF_TOWN=50/3.6,NTF_V={main:80/3.6,mway:110/3.6,slip:60/3.6},NTF_LAT=2.4,NTF_ACC=2.3,NTF_BRK=4.5,NTF_PLAN=450;  // (cruising speeds m/s; sideways acceleration round bends; accelerating and braking; how far ahead a car's way is chosen)
-const NTF_R0=280,NTF_R1=900,NTF_FAR=1000,NTF_DROP=1300,NTF_PER=110,NTF_SR0=120,NTF_SR1=420,NTF_SFAR=520;  // (a city's or town's streets keep their cars nearer you: NTF_SR0..NTF_SR1, gone beyond NTF_SFAR)  // (where new cars appear; out of view beyond NTF_FAR they go; a car for every NTF_PER m of lane near you)
+const NTF_R0=280,NTF_R1=900,NTF_FAR=1000,NTF_DROP=1300,NTF_PER=110,NTF_SR0=90,NTF_SR1=320,NTF_SFAR=400,NTF_CITYK=1.7;  // (in a built city: NTF_CITYK times the Traffic setting, scaled by its district, ncbBusy)
+  // (a city's or town's streets keep their cars nearer you: NTF_SR0..NTF_SR1, gone beyond NTF_SFAR)  // (where new cars appear; out of view beyond NTF_FAR they go; a car for every NTF_PER m of lane near you)
 const NTF={walk:[],cars:[],paths:[],nodes:[],spawn:[],cum:null,grid:new Map(),ver:-1,n:0,want:0,tw:0,id:0,ms:0};
 let _ntfnfFresh=true;
 
@@ -253,14 +256,14 @@ function updateNwTraffic(dt,F){
   // cars that crashed, were taken, or went to the grid's traffic stop being ours
   for(let i=NTF.cars.length-1;i>=0;i--){const c=NTF.cars[i];if(c.knock||c.src!=='traffic'||!c.nwt||c===player.car){if(c.nwt)c.nwt=null;NTF.cars.splice(i,1);}}
   // how many: as the Traffic setting allows, for the lanes within NTF_R1 of you (worked out every 2 s)
-  NTF.tw-=dt;if(NTF.tw<=0){NTF.tw=2;let w=0;for(const A of NTF.spawn)if(Math.abs(A.x-F.x)<NTF_R1&&Math.abs(A.z-F.z)<NTF_R1&&Math.hypot(A.x-F.x,A.z-F.z)<NTF_R1)w+=A.w;NTF.want=Math.min(OPT.traffic,Math.round(w*25/NTF_PER));}
+  NTF.tw-=dt;if(NTF.tw<=0){NTF.tw=2;let w=0;for(const A of NTF.spawn)if(Math.abs(A.x-F.x)<NTF_R1&&Math.abs(A.z-F.z)<NTF_R1&&Math.hypot(A.x-F.x,A.z-F.z)<NTF_R1)w+=A.w;const city=ncyLand(F.x,F.z)>0.5;NTF.want=Math.min(city?Math.round(OPT.traffic*NTF_CITYK*clamp(ncbBusy(F.x,F.z),0.6,1.2)):OPT.traffic,Math.round(w*25/NTF_PER));}
   // the far ones go (out of view beyond NTF_FAR; any beyond NTF_DROP)
   for(const c of NTF.cars.slice()){const q=c.obj.position,d=Math.hypot(q.x-F.x,q.z-F.z),P0=c.nwt.q[0];if(d>NTF_DROP||d>(P0.E&&P0.E.C.pv?NTF_SFAR:NTF_FAR)&&!ntfSeen(q.x,q.z)||NTF.cars.length>NTF.want&&d>NTF_R0&&!ntfSeen(q.x,q.z))ntfDrop(c);}
   // new ones out of view (just after a jump or the start: anywhere but right by you)
   {const jump=_ntfnfFresh||NTF.lx===undefined||Math.hypot(F.x-NTF.lx,F.z-NTF.lz)>300;NTF.lx=F.x;NTF.lz=F.z;if(jump)_ntfnfFresh=true;
     for(let rep=0;rep<(_ntfnfFresh?NTF.want:1)&&NTF.cars.length<NTF.want;rep++){let A=null;
       for(let tr=0;tr<16;tr++){const B=ntfPick();if(!B)break;const d=Math.hypot(B.x-F.x,B.z-F.z),st=!!B.P.E.C.pv;if(d>(st?NTF_SR1:NTF_R1)||d<(_ntfnfFresh?50:st?NTF_SR0:NTF_R0))continue;if(!_ntfnfFresh&&ntfSeen(B.x,B.z))continue;
-        if(NTF.cars.some(o=>Math.abs(o.obj.position.x-B.x)<40&&Math.abs(o.obj.position.z-B.z)<40))continue;if(Math.hypot(player.x-B.x,player.z-B.z)<40)continue;A=B;break;}
+        if(NTF.cars.some(o=>Math.abs(o.obj.position.x-B.x)<40&&Math.abs(o.obj.position.z-B.z)<40))continue;if(Math.hypot(player.x-B.x,player.z-B.z)<40)continue;if(NTF.walk.some(w=>Math.abs(w.x-B.x)<50&&Math.abs(w.z-B.z)<50))continue;A=B;break;}  // (nor by someone on the road: it couldn't stop)
       if(A)ntfSpawn(A);else break;}
     _ntfnfFresh=false;}
   ntfNearBuild();
@@ -366,4 +369,4 @@ export {NTF_LW,NTF_OL,NTF_ML,NTF_V,NTF_LAT,NTF_ACC,NTF_BRK,NTF_PLAN,NTF_R0,NTF_R
   ntfPath,ntfWay,ntfXf,ntfXWay,ntfBlend,ntfSlipWay,ntfTurn,ntfRing,ntfSetup,ntfIdx,ntfAt,ntfAhead,ntfChoose,ntfPlan,
   ntfTimes,ntfClash,ntfCanGo,ntfNearBuild,ntfNear,ntfLaneClear,ntfMergeOk,ntfSeen,ntfSpawn,ntfDrop,ntfPose,
   updateNwTraffic,ntfPick,ntfFit,ntfRecover,ntfPlanBack,ntfCheck,_ntfnfFresh,_ntfnb,_ntflc,_ntfmg,_ntfpo,_ntfah,_ntfav,
-  _ntfcand,ntfBack,ntfFwd,_ntfnb2,_ntfmgl,NTF_TOWN,ntfIn,ntfSetupG,NTF_SR0,NTF_SR1,NTF_SFAR,ntfOnSurf};
+  _ntfcand,ntfBack,ntfFwd,_ntfnb2,_ntfmgl,NTF_TOWN,ntfIn,ntfSetupG,NTF_SR0,NTF_SR1,NTF_SFAR,ntfOnSurf,NTF_CITYK};
