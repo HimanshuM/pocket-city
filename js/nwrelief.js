@@ -6,7 +6,7 @@
 // between the steps), NW.coast(R) (the signed distance to the coast in metres) and the helpers the page draws with.
 // Load it after js/nwdata.js. Needs a browser (canvas).
 (function(){'use strict';
-const {C,ISLES,ATOLL,arcPts,RIDGES,FLOORS,VOLC,LAKES,RIVERS,PATCH,URBAN,DOWNTOWN,DOCKS,TOWNS,VILLS,AIRPORTS}=NW;
+const {C,ISLES,ATOLL,arcPts,RIDGES,FLOORS,VOLC,LAKES,RIVERS,CITIES,PATCH,URBAN,DOWNTOWN,DOCKS,TOWNS,VILLS,AIRPORTS}=NW;
 /* ---------- sizes: the world in km, the picture in pixels ---------- */
 const KW=64,KH=48,S=32,W=KW*S,H=KH*S;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
@@ -78,6 +78,16 @@ function riverValleys(hgt,land,urb,lake){const M=1000/S,N=W*H,lim=RV_MAX/M;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=y*W+x;if(x>0)step(k,k-1,1);if(y>0){step(k,k-W,1);if(x>0)step(k,k-W-1,1.414);if(x<W-1)step(k,k-W+1,1.414);}}
   for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const k=y*W+x;if(x<W-1)step(k,k+1,1);if(y<H-1){step(k,k+W,1);if(x<W-1)step(k,k+W+1,1.414);if(x>0)step(k,k+W-1,1.414);}}
   for(let k=0;k<N;k++){if(!land[k]||D[k]>=lim||lake[k]>60)continue;const dm=D[k]*M,side=RV_SIDE+0.35*sst(30,160,Cu[k]),t=Lv[k]+RV_FLOOR+Math.max(0,dm-RV_PLAIN-Wd[k])*side;if(t<hgt[k])hgt[k]=t;}}
+
+/* a city's middle (its market square, js/nwstreets.js) on level ground (2026-12-17: Kingsford's sat on a knoll with 9 m
+   between its high and low sides, so the level ring road round it stood on a bridge on its low side): the ground at its
+   middle out to CT_FLAT m, lowered toward that over CT_CUT m beyond on its high side, raised over only CT_FILL m on its low
+   side (so a river's banks nearby stay low) */
+const CT_FLAT=62,CT_CUT=160,CT_FILL=45;
+function cityTerraces(hgt,land){const M=1000/S;
+  for(const c of CITIES){const cx=c[1]*S,cy=c[2]*S,ci=Math.round(cy)*W+Math.round(cx);if(!land[ci])continue;const hc=hgt[ci],R=(CT_FLAT+CT_CUT)/M;
+    for(let y=Math.max(0,Math.floor(cy-R));y<=Math.min(H-1,Math.ceil(cy+R));y++)for(let x=Math.max(0,Math.floor(cx-R));x<=Math.min(W-1,Math.ceil(cx+R));x++){const k=y*W+x;if(!land[k])continue;
+      const d=Math.hypot(x-cx,y-cy)*M,h=hgt[k];if(h>hc)hgt[k]=h+(hc-h)*sst(CT_FLAT+CT_CUT,CT_FLAT,d);else hgt[k]=h+(hc-h)*sst(CT_FLAT+CT_FILL,CT_FLAT,d);}}}
 
 /* ================================================================================================================
    Drawing the land: the outlines are painted into small pictures (land, mountains, what covers it), blurred and
@@ -173,6 +183,7 @@ async function relief(tick){const AREA={};
       if(d<V.rc*1.2)cone=lerp(rim-V.deep,Math.min(cone,rim+40),sst(V.rc*0.72,V.rc*1.15,d));
       hgt[i]+=cone*sst(0.45,0.85,b1[i]/255);}}
   riverValleys(hgt,land,urb,lake);  // (each river in a valley of its own, 2026-12-17)
+  cityTerraces(hgt,land);  // (and each city's market on level ground)
   await tick();
   /* 5. colour and shade */
   /* (kept for the game: the colour before the light, the cover class, the region's flags (FLAG)) */
@@ -278,5 +289,5 @@ function coast(R){const F=R.F,N=W*H,M=1000/S,dist=new Float32Array(N);
   const Fq=new Int16Array(N);for(let i=0;i<N;i++)Fq[i]=clamp(Math.round(F[i]*FQ),-32767,32767);
   R.coastSegs=G;R.Fq=Fq;return dist;}
 
-Object.assign(NW,{riverW,RV_FLOOR,RV_PLAIN,RV_SIDE,RV_U,S,W,H,COVER,FLAG,FQ,relief,coast,segDist,spline,clamp,lerp,sst,h2,vn,fbm,ridged});
+Object.assign(NW,{CT_FLAT,CT_CUT,CT_FILL,riverW,RV_FLOOR,RV_PLAIN,RV_SIDE,RV_U,S,W,H,COVER,FLAG,FQ,relief,coast,segDist,spline,clamp,lerp,sst,h2,vn,fbm,ridged});
 })();

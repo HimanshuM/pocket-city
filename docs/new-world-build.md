@@ -1098,7 +1098,12 @@ land beside it lowered to a floodplain `RV_FLOOR` (2 m) over that out to `RV_PLA
 up: about 57 m of water through Kingsford; (3) js/nwwater.js no longer counts a river's points inside a lake when it
 works out its level. **Checked:** `nwWaterCheck()` (nothing runs uphill; the deepest gorges, before and after: the Wend 32
 -> 5 m, the Ashwater 58 -> 4, river 8 57 -> 3, river 2 293 -> 33), the city grown and built again, pictures from a street
-and the air, the map page, a minute downtown (no car near anyone on a crossing), Ashby, the old world.
+and the air, the map page, a minute downtown (no car near anyone on a crossing), Ashby, the old world. *The market on level ground* (the owner's
+picture: the ring road round Kingsford's square had parapets): the square sat on a knoll, its ground 23 to 32 m round
+the ring, and the ring road is kept level (31.1 m), so on its low side it stood 6.5 m up: a bridge. The relief now levels
+each city's middle (`cityTerraces`: the ground at its middle out to `CT_FLAT`, 62 m, lowered to that over `CT_CUT`, 160 m,
+beyond on the high side, raised over only `CT_FILL`, 45 m, on the low side, so a river's banks nearby stay low): the ring
+at 29.8 m on ground at about 28.7, and no bridges left near the square (only over the rivers).
 
 **P5. Insides.** As decided with the owner (decision H).
 
