@@ -7,9 +7,11 @@ import {player} from './player.js';
 import {night} from './daynight.js';
 import {fadeDark} from './interiors.js';
 import {folkGraph,folkStep} from './airfolk.js';
+import {nwGround} from './nwland.js';
 import {NRD,NRD_PVH,NRD_WW,NRD_Y,nrdCut,nrdJy,nrdPt} from './nwroads.js';
 import {NTW} from './nwtown.js';
 import {NCY,ncyNear} from './nwcity.js';
+import {NPK,NPK_LIFT,npkGH} from './nwpark.js';
 import {NTF} from './nwtraffic.js';
 import {focus,inView,tfPath} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step P1 of docs/new-world-build.md, part 3 (2026-12-15): people walking a laid-out town's pavements (js/nwtown.js).
@@ -66,6 +68,15 @@ function* nfkMapG(T){const G=folkGraph();let n=0;G.side=[];G.zb=[];G.walk=[];G.X
     const ring=[];for(let t=ti+te;t<=ti+Math.PI*2-te+1e-6;t+=0.6)ring.push(add(N.x+Math.cos(t)*R,N.z+Math.sin(t)*R,y,Math.cos(t),Math.sin(t)));
     for(let i=1;i<ring.length;i++)G.E(ring[i-1],ring[i]);ring.forEach(id=>G.walk.push(id));
     for(const [id,si] of [[ring[0],null],[ring[ring.length-1],null]]){const r=at(id);let best=null,bd=9;for(const s of [0,1]){const c=near(E,s,r[0],r[1],9);if(c){const d=Math.hypot(at(c)[0]-r[0],at(c)[1]-r[1]);if(d<bd){bd=d;best=c;}}}if(best)G.E(id,best);}}
+  // a city's parks (js/nwpark.js): their paths and footbridges, joined to each other and to the pavements at their ends
+  if(T.city){const nodeNear=(x,z,r,not)=>{let best=null,bd=r;for(const id of G.walk){if(not&&not.has(id))continue;const q=at(id);if(Math.abs(q[0]-x)>r||Math.abs(q[1]-z)>r)continue;const d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;best=id;}}return best;};
+    for(const Pk of NPK.parks){if(Pk.city!==T.city)continue;const ends=[];yield;
+      const line=(pts,yf)=>{const ids=[];for(let i=0;i<pts.length;i++){const [x,z]=pts[i];if(!inK(x,z)){if(ids.length)break;continue;}const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;ids.push(add(x,z,yf(x,z,i),-dz/l,dx/l));}
+        for(let i=1;i<ids.length;i++)G.E(ids[i-1],ids[i]);ids.forEach(id=>G.walk.push(id));if(ids.length>1)ends.push([ids[0],new Set(ids)],[ids[ids.length-1],new Set(ids)]);};
+      for(const Pth of Pk.paths){const Q=Pth.pts.filter((q,i)=>i%3===0||i===Pth.pts.length-1);line(Q,(x,z)=>npkGH(x,z)+NPK_LIFT);}
+      const F=Pk.bridge;if(F){const Q=[];for(let t=0;t<=F.len+0.01;t+=Math.max(2,F.len/Math.round(F.len/4)))Q.push([F.x0+F.ux*t,F.z0+F.uz*t,t]);line(Q.map(q=>[q[0],q[1]]),(x,z,i)=>F.y(Q[i][2]));}
+      // (each end to the nearest point of another line or a pavement)
+      for(const [id,own] of ends){const q=at(id),o=nodeNear(q[0],q[1],7,own);if(o)G.E(id,o);}}}
   return G;}
 
 // may someone step onto crossing X? Only if no car would reach it before it could stop gently, and none is on it
@@ -76,13 +87,14 @@ function nfkSafe(X){for(const c of [...NTF.cars,player.car]){if(!c||!c.obj)conti
   return true;}
 // walking from node a to node b (ids), waiting at the kerb of each crossing on the way
 function* nfkGo(p,a,b){const G=p.G,ids=tfPath(G,a,b);let seg=[];
+  if(a!==b&&ids.length<=1&&!G.adj[a].includes(b))return false;  // (no way there on this map: a city's patch has pieces cut off at its edge)
   const pt=id=>{const q=G.nodes[id],[sx,sz]=G.side[id];return [q[0]+sx*p.lo,q[1]+sz*p.lo,q[2]];};
   for(const id of ids){const X=G.zb[id];
     if(X&&!p.zb){if(seg.length)yield {walk:seg};seg=[];const t0=performance.now(),q=G.nodes[id];
       yield {until:()=>{if(nfkSafe(X)||performance.now()-t0>40000&&X.busy){X.busy++;p.zb=X;return true;}return false;},h:Math.atan2(-(q[0]-p.x),-(q[1]-p.z))};}
     seg.push(X?G.nodes[id].slice():pt(id));
     if(!X&&p.zb){yield {walk:seg};seg=[];p.zb.busy=Math.max(0,p.zb.busy-1);p.zb=null;}}
-  if(seg.length)yield {walk:seg};}
+  if(seg.length)yield {walk:seg};return true;}
 // the doors of the built tiles near (x, z) (a house's or a shop's), and the node nearest each
 function nfkDoors(x,z,r){const out=[];for(const ch of chunks.values()){if(!ch.doors||!ch.doors.length||Math.abs((ch.cx+0.5)*80-x)>r||Math.abs((ch.cz+0.5)*80-z)>r)continue;for(const d of ch.doors)out.push(d);}return out;}
 function nfkNode(x,z,r=12,G=NFK.G){let best=-1,bd=r;for(const id of G.walk){const q=G.nodes[G.id[id]],dd=Math.abs(q[0]-x)+Math.abs(q[1]-z);if(dd<bd*1.5){const d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;best=G.id[id];}}}return best;}
@@ -90,12 +102,12 @@ function nfkNode(x,z,r=12,G=NFK.G){let best=-1,bd=r;for(const id of G.walk){cons
 function* nfkWalker(p,node){const G=p.G;
   for(let k=2+(R0()*4|0);k>0;k--){const a=R0(),c=camera.position;
     if(a<0.3){const D=nfkDoors(p.x,p.z,160).filter(d=>d.kind==='shop');if(D.length){const d=pick(D,R0),nd=nfkNode(d.x,d.z,12,G);
-        if(nd>=0){yield* nfkGo(p,node,nd);node=nd;const back=G.nodes[nd].slice();yield {walk:[[d.x,d.z,back[2]]]};yield {hide:15+R0()*40,to:[d.x,d.z,back[2]]};yield {walk:[back]};continue;}}}
+        if(nd>=0&&(yield* nfkGo(p,node,nd))){node=nd;const back=G.nodes[nd].slice();yield {walk:[[d.x,d.z,back[2]]]};yield {hide:15+R0()*40,to:[d.x,d.z,back[2]]};yield {walk:[back]};continue;}}}
     // (somewhere along the pavements, mostly not far from you)
     let to=-1;for(let t=0;t<8&&to<0;t++){const id=G.id[pick(G.walk,R0)],q=G.nodes[id];if(Math.hypot(q[0]-c.x,q[1]-c.z)<NFK_R1)to=id;}
-    if(to<0)to=G.id[pick(G.walk,R0)];yield* nfkGo(p,node,to);node=to;if(R0()<0.35)yield {wait:1+R0()*5};}
+    if(to<0)to=G.id[pick(G.walk,R0)];if(yield* nfkGo(p,node,to))node=to;if(R0()<0.35)yield {wait:1+R0()*5};}
   // (home: in at a house's door near, if there is one)
-  const D=nfkDoors(p.x,p.z,120).filter(d=>d.kind==='house');if(D.length){const d=pick(D,R0),nd=nfkNode(d.x,d.z,12,G);if(nd>=0){yield* nfkGo(p,node,nd);yield {walk:[...(d.way||[]),[d.x,d.z,d.y??G.nodes[nd][2]]]};}}}  // (by its gate and up its steps, on a slope: d.way, js/nwtown.js)
+  const D=nfkDoors(p.x,p.z,120).filter(d=>d.kind==='house');if(D.length){const d=pick(D,R0),nd=nfkNode(d.x,d.z,12,G);if(nd>=0&&(yield* nfkGo(p,node,nd))){yield {walk:[...(d.way||[]),[d.x,d.z,d.y??nwGround(d.x,d.z,G.nodes[nd][2]+0.5)]]};}}}  // (by its gate and up its steps, on a slope: d.way, js/nwtown.js)
 function nfkNew(id){if(NFK.people.length>=NFK_MAX)return null;const G=NFK.G,[x,z,y]=G.nodes[id];
   const p={G,man:null,x,z,y,h:R0()*6.3,v:1.0+R0()*0.5,lo:(R0()-0.5)*0.8,gen:null,cmd:null,pose:'stand',hidden:false,zb:null};
   p.man=makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0));p.gen=nfkWalker(p,id);NFK.people.push(p);return p;}

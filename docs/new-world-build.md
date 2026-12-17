@@ -1009,6 +1009,17 @@ town), drawn within 120 m. On a bridge they walk its walkway. **Checked:** three
 middle (about 470 crossings, no car within 0.4 m of anyone on one; 0.75 ms a step, the worst 8.6), a drive across the
 city (10 patches, the worst step 12 ms while arriving), street pictures (265 to 331 draw calls), Ashby, the old world.
 
+*Part 3, the parks (2026-12-17):* js/nwpark.js. Each of Kingsford's three riverside parks has a gravel path winding along
+each bank, out to the roads round it and to the streets ending at its edge (they had dead-ended there), trees in clumps,
+bushes, benches facing the river, bins and lanterns; and a footbridge from one valley top to the other: a timber deck
+under two white arches with hangers (64 m, and two of 159 m with arches 22 m high, 14 to 25 m over the water; nothing
+stands in the river), railings, bollards so no car gets on. About 3.6 km of paths, 730 trees, 43 benches, 61 lanterns.
+Walkers use the paths and bridges. **Checked:** the ground through the paths (none in 35,000 points), the decks under
+your feet all the way, pictures from the air, on a bridge and on a path (150 to 230 draw calls), a simulation of walkers
+by a park (about 20 in it at once), the city's job (a park's steps at most 9 ms). **Fixed on the way:** a walker whose way
+there was cut off (a city patch's edge) walked straight across everything; one going home kept the pavement's height to
+the door.
+
 **P5. Insides.** As decided with the owner (decision H).
 
 **P6. The countryside between.** Farms, barns, lanes to farms and hamlets, field boundaries by region, villages
@@ -1182,4 +1193,4 @@ Add as you go:
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
-| P4 a city: Kingsford | part 3 under way (people done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
+| P4 a city: Kingsford | part 3 under way (people, parks done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
