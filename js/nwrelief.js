@@ -31,6 +31,54 @@ function coverClass(R,G,B){const n=R.length,o=new Uint8Array(n),memo=new Map();
 /* a point's flags: the region's character (bits) */
 const FLAG={warm:1,arid:2,farm:4,beach:8,snow:16,rock:32,lake:64};
 
+
+/* ---------- river valleys (2026-12-17, the owner: "the river inside the town flows in a deep, narrow trench, barely
+   visible from land. The river should be clearly visible and wide") ----------
+   The plan's heights don't follow its rivers, so a river crossing higher ground (the Wend from Wendwater through
+   Kingsford's plateau to the sea) was cut into it as a gorge 25 to 30 m deep. Now each river has a level that only goes
+   down from its source to its mouth (the lowest the ground has been so far, as js/nwwater.js works it out), and the land
+   beside it is lowered to a floodplain RV_FLOOR over that level, RV_PLAIN m plus the river's own half width out, then
+   rising RV_SIDE a metre (steeper where the cut is deep: mountain rivers keep their gorges) until it meets the land. Each
+   river's half width is riverW (shared with js/nwwater.js and the street grower, js/nwstreets.js): wider toward its mouth
+   and much wider where the land is built up (RV_U more in a city's middle). */
+const RV_FLOOR=2,RV_PLAIN=30,RV_SIDE=0.06,RV_U=24,RV_MAX=1800;
+// a river's half width in metres: urb how built up the land is there (0..1), frac how far from its source (0..1), len its length in m
+function riverW(urb,frac,len){return 3+6*Math.min(1,len/7000)*frac+RV_U*sst(0.15,0.6,urb);}
+// each river's line in pixels, carried on to the sea if it stops short of it, its source first (a free end: the higher one)
+function riverLines(hgt,land){const out=[],isL=(x,y)=>{const i=clamp(Math.round(y),0,H-1)*W+clamp(Math.round(x),0,W-1);return land[i]===1;};
+  const at=(x,y)=>{x=clamp(x,0,W-1.001);y=clamp(y,0,H-1.001);const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,k=j*W+i;return (hgt[k]*(1-fx)+hgt[k+1]*fx)*(1-fy)+(hgt[k+W]*(1-fx)+hgt[k+W+1]*fx)*fy;};
+  const lks=lakeLevels(at);
+  for(const p of RIVERS){let P=spline(p,false,8).map(q=>[q[0]*S,q[1]*S]),sea=[false,false];
+    for(const end of [1,0]){const a=end?P[P.length-1]:P[0],b=end?P[P.length-2]:P[1],l=Math.hypot(a[0]-b[0],a[1]-b[1])||1,ux=(a[0]-b[0])/l,uy=(a[1]-b[1])/l;
+      if(!isL(a[0],a[1])){sea[end]=true;continue;}const ext=[];
+      for(let t=1;t<=48;t++){const q=[a[0]+ux*t,a[1]+uy*t];ext.push(q);if(!isL(q[0],q[1])){P=end?P.concat(ext):ext.reverse().concat(P);sea[end]=true;break;}}}
+    // (every half pixel along it)
+    const Q=[P[0]];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.ceil(l/0.5));for(let j=1;j<=k;j++)Q.push([a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k]);}
+    const g=Q.map(q=>at(q[0],q[1]));const toSea=sea[1]&&!sea[0]?true:sea[0]&&!sea[1]?false:g[g.length-1]<=g[0];
+    if(!toSea){Q.reverse();g.reverse();}
+    // (leaving a lake within 200 m of its source: from the lake's level, as the game sets it, js/nwwater.js)
+    let l0=1e9;for(const K of lks){const [sx,sy]=Q[0];if(inPolyP(K.P,sx,sy)||K.P.some((q,i)=>i&&segP(sx,sy,K.P[i-1],q)<200/(1000/S)))l0=Math.min(l0,K.level);}
+    out.push({Q,g,l0});}
+  return out;}
+// each lake's level as js/nwwater.js works it out (from the ground before the rivers' valleys): the lower quarter of the
+// ground inside its outline, no more than 2 m over the low ground round its shore
+function lakeLevels(at){return LAKES.map(cp=>{const P=spline(cp,true,12).map(q=>[q[0]*S,q[1]*S]);let cx=0,cy=0;for(const [x,y] of P){cx+=x;cy+=y;}cx/=P.length;cy/=P.length;
+  const ring=P.map(([x,y])=>{const dx=x-cx,dy=y-cy,l=Math.hypot(dx,dy)||1;return at(x+dx/l*40*S/1000,y+dy/l*40*S/1000);}).sort((a,b)=>a-b);
+  const inner=[];for(let i=0;i<=8;i++)for(const [x,y] of P)inner.push(at(cx+(x-cx)*i/9,cy+(y-cy)*i/9));inner.sort((a,b)=>a-b);
+  return {P,level:Math.max(-0.3,Math.min(inner[Math.floor(inner.length*0.25)],ring[Math.floor(ring.length*0.15)]+2))};});}
+function inPolyP(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
+function segP(x,y,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?clamp(((x-a[0])*dx+(y-a[1])*dy)/l,0,1):0;return Math.hypot(a[0]+dx*t-x,a[1]+dy*t-y);}
+function riverValleys(hgt,land,urb,lake){const M=1000/S,N=W*H,lim=RV_MAX/M;
+  const D=new Float32Array(N).fill(1e9),Lv=new Float32Array(N),Cu=new Float32Array(N),Wd=new Float32Array(N);
+  for(const {Q,g,l0} of riverLines(hgt,land)){const n=Q.length,len=n*0.5*M;let run=Math.min(g[0]-0.6,l0);
+    for(let i=0;i<n;i++){run=Math.min(run,g[i]-0.6);const L=Math.max(run,0),[x,y]=Q[i],ix=Math.round(x),iy=Math.round(y);if(ix<0||iy<0||ix>=W||iy>=H)continue;
+      const k=iy*W+ix,d=Math.hypot(x-ix,y-iy);if(d<D[k]){D[k]=d;Lv[k]=L;Cu[k]=Math.max(0,g[i]-L);Wd[k]=riverW(urb[k]/255,i/n,len);}}}
+  // (the distance to the nearest river point, and that point's level, cut and width, carried out by a chamfer pass each way)
+  const step=(k,q,c)=>{const v=D[q]+c;if(v<D[k]&&v<lim){D[k]=v;Lv[k]=Lv[q];Cu[k]=Cu[q];Wd[k]=Wd[q];}};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=y*W+x;if(x>0)step(k,k-1,1);if(y>0){step(k,k-W,1);if(x>0)step(k,k-W-1,1.414);if(x<W-1)step(k,k-W+1,1.414);}}
+  for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const k=y*W+x;if(x<W-1)step(k,k+1,1);if(y<H-1){step(k,k+W,1);if(x<W-1)step(k,k+W+1,1.414);if(x>0)step(k,k+W-1,1.414);}}
+  for(let k=0;k<N;k++){if(!land[k]||D[k]>=lim||lake[k]>60)continue;const dm=D[k]*M,side=RV_SIDE+0.35*sst(30,160,Cu[k]),t=Lv[k]+RV_FLOOR+Math.max(0,dm-RV_PLAIN-Wd[k])*side;if(t<hgt[k])hgt[k]=t;}}
+
 /* ================================================================================================================
    Drawing the land: the outlines are painted into small pictures (land, mountains, what covers it), blurred and
    mixed with noise into heights; the heights are shaded as if lit from the north-west.
@@ -124,6 +172,7 @@ async function relief(tick){const AREA={};
       let cone=V.H*Math.pow(1-t,1.7);cone*=1+0.22*(ridged(kx*0.9,ky*0.9,55,3)-0.42)*sst(0.12,0.5,t);
       if(d<V.rc*1.2)cone=lerp(rim-V.deep,Math.min(cone,rim+40),sst(V.rc*0.72,V.rc*1.15,d));
       hgt[i]+=cone*sst(0.45,0.85,b1[i]/255);}}
+  riverValleys(hgt,land,urb,lake);  // (each river in a valley of its own, 2026-12-17)
   await tick();
   /* 5. colour and shade */
   /* (kept for the game: the colour before the light, the cover class, the region's flags (FLAG)) */
@@ -229,5 +278,5 @@ function coast(R){const F=R.F,N=W*H,M=1000/S,dist=new Float32Array(N);
   const Fq=new Int16Array(N);for(let i=0;i<N;i++)Fq[i]=clamp(Math.round(F[i]*FQ),-32767,32767);
   R.coastSegs=G;R.Fq=Fq;return dist;}
 
-Object.assign(NW,{S,W,H,COVER,FLAG,FQ,relief,coast,segDist,spline,clamp,lerp,sst,h2,vn,fbm,ridged});
+Object.assign(NW,{riverW,RV_FLOOR,RV_PLAIN,RV_SIDE,RV_U,S,W,H,COVER,FLAG,FQ,relief,coast,segDist,spline,clamp,lerp,sst,h2,vn,fbm,ridged});
 })();

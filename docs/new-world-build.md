@@ -1087,6 +1087,19 @@ lot of people and vehicles").* In parts:
    pavement), so a walker there stands 0.4 m over the ground; buses.
 4. **Variety:** more kinds of building, so streets don't repeat.
 
+*Rivers you can see (2026-12-17, the owner: "the river inside the town flows in a deep, narrow trench, barely visible
+from land. The river should be clearly visible and wide").* The plan's heights didn't follow its rivers, and a river
+leaving a lake took its level from the lake's cut-away bed: the Wend ran 11 m under Wendwater and through Kingsford in a
+gorge 25 to 30 m deep and 8 to 12 m wide. Now: (1) the relief gives each river a valley (js/nwrelief.js, `riverValleys`):
+a level that only goes down from its source (a lake's level, as the game works it out, `lakeLevels`) to its mouth, the
+land beside it lowered to a floodplain `RV_FLOOR` (2 m) over that out to `RV_PLAIN` plus its half width, then rising
+`RV_SIDE` (6%) a metre, steeper where the cut is deep (mountain rivers keep gorges); (2) a river's half width is
+`NW.riverW` (shared by js/nwwater.js and the street grower's `riverOn`), up to `RV_U` (24 m) more where the land is built
+up: about 57 m of water through Kingsford; (3) js/nwwater.js no longer counts a river's points inside a lake when it
+works out its level. **Checked:** `nwWaterCheck()` (nothing runs uphill; the deepest gorges, before and after: the Wend 32
+-> 5 m, the Ashwater 58 -> 4, river 8 57 -> 3, river 2 293 -> 33), the city grown and built again, pictures from a street
+and the air, the map page, a minute downtown (no car near anyone on a crossing), Ashby, the old world.
+
 **P5. Insides.** As decided with the owner (decision H).
 
 **P6. The countryside between.** Farms, barns, lanes to farms and hamlets, field boundaries by region, villages

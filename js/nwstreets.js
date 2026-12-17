@@ -37,7 +37,8 @@ function sampler(R){const {S,W,H,MX0,MY0}=NW;
   const at=(x,z)=>{const u=clamp((x/1000+MX0)*S,0,W-1.001),v=clamp((z/1000+MY0)*S,0,H-1.001),i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j,k=j*W+i,a=R.hgt;
     return (a[k]*(1-fx)+a[k+1]*fx)*(1-fz)+(a[k+W]*(1-fx)+a[k+W+1]*fx)*fz;};
   const wet=(x,z)=>{const i=clamp(Math.round((x/1000+MX0)*S),0,W-1),j=clamp(Math.round((z/1000+MY0)*S),0,H-1);return R.cls[j*W+i]===255;};
-  return {h:at,wet};}
+  const urb=(x,z)=>{if(!R.urb)return 0;const i=clamp(Math.round((x/1000+MX0)*S),0,W-1),j=clamp(Math.round((z/1000+MY0)*S),0,H-1);return R.urb[j*W+i]/255;};
+  return {h:at,wet,urb};}
 
 /* ---------- the city's plan: its middle, outline, the plan's lines near it ---------- */
 function cityPlan(name,R){const C=NW.CITIES.find(c=>c[0]===name);if(!C)return null;const [cx,cz]=NW.toWorld(C[1],C[2]);
@@ -72,7 +73,7 @@ function riverOn(L,R){const sm=R?sampler(R):null;let P=resample(L,10),mouth=-1;
   // (from a lake within 200 m of its source: the lake's level)
   const s0=P[ord[0]];let run=1e9;for(const K of lakes(R))if(inPoly(K.P,s0[0],s0[1])||K.P.some((q,i)=>i&&segD(s0[0],s0[1],K.P[i-1],q)<200))run=Math.min(run,K.level);
   const w=new Float32Array(n);for(const i of ord){run=Math.min(run,g0[i]-0.6);w[i]=Math.max(run,mouth>=0?-0.8:-1e9);}
-  for(let i=0;i<n;i++){const q=P[Math.min(n-1,i+1)],o=P[Math.max(0,i-1)],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1,cut=Math.max(0,g0[i]-w[i]),t=clamp((cut-30)/120,0,1),bk=0.3+0.5*t*t*(3-2*t),W=8;
+  for(let i=0;i<n;i++){const q=P[Math.min(n-1,i+1)],o=P[Math.max(0,i-1)],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1,cut=Math.max(0,g0[i]-w[i]),t=clamp((cut-30)/120,0,1),bk=0.3+0.5*t*t*(3-2*t),W=NW.riverW(sm.urb(P[i][0],P[i][1]),(fwd?i:n-1-i)/n,n*10)+2;  // (its half width as the game's: js/nwrelief.js)
     for(const sd of [0,1]){const nx=-dz/l*(sd?1:-1),nz=dx/l*(sd?1:-1);let e=W;
       for(;e<320;e+=5){const v=w[i]+0.4+Math.min(e-W,3.75)*0.8+Math.max(0,e-W-3.75)*bk;if(v>=sm.h(P[i][0]+nx*e,P[i][1]+nz*e))break;}lip[sd][i]=e;}}
   for(const L2 of lip){const c=L2.slice();for(let i=0;i<n;i++){let m=0;for(let j=Math.max(0,i-4);j<=Math.min(n-1,i+4);j++)m=Math.max(m,c[j]);L2[i]=m;}}  // (the widest within 40 m)

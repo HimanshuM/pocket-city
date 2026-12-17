@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {smooth} from './util.js';
 import {NW} from './nwplan.js';
-import {NWW,nwDist} from './nwworld.js';
+import {NWW,nwBuilt,nwDist} from './nwworld.js';
 import {REFL,REFL_GLSL,REFL_LAYER,scene,skyMat} from './renderer.js';
 import {SEA_Y,WATER_U} from './coast.js';
 import {nwH0} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -19,7 +19,8 @@ import {nwH0} from './index.js';  // (files loaded later: index.js runs every mo
 //     if the line stops short; a lake; else its lower end). Along it, every NWR_STEP m, the water's level is the
 //     lowest the ground has been so far (less a little), never below where it ends: it only ever goes down. Where the
 //     ground falls steeply it drops in steps of NWR_FALL m (pools and waterfalls) rather than sliding.
-//   - The ground beside a river is cut to a channel 6 to 18 m wide (wider toward the mouth), a steep bank NWR_BANK_H high
+//   - The ground beside a river is cut to a channel 6 to 18 m wide (wider toward the mouth; up to about 60 m through a
+//     town or city: NW.riverW in js/nwrelief.js, which also gives each river its valley in the plan's heights), a steep bank NWR_BANK_H high
 //     and beyond it the valley's sides (R.bk: gentle, steeper where the cut is deep): where the land rises across its
 //     way that's a valley or a gorge; where it falls away, a low embankment holds it.
 //   - Lakes and rivers are seen from afar too: the far view (js/nwfar.js) draws water's colour at a lake's level.
@@ -97,12 +98,13 @@ function nwWaterSetup(){if(NWWAT.ready||!NWW.ready)return NWWAT.ready;NWWAT.read
     const n=pts.length,low=mouth.sea?SEA_Y:mouth.lake?mouth.lake.level:-1e9,len=n*NWR_STEP;
     const g0=pts.map(([x,z])=>lakeG(x,z));
     // the water's level: the lowest the ground's been so far (less 0.6), never under where it ends; steps where it's steep
-    const t=new Float32Array(n);let run=src.lake?src.lake.level:g0[0]-0.6;
-    for(let i=0;i<n;i++){run=Math.min(run,g0[i]-0.6);t[i]=Math.max(run,low);}
+    // (not its points inside a lake: that ground is the lake's bed, cut below its level, js/nwwater.js nwLakeCut; counting it put the Wend 11 m under Wendwater)
+    const inL0=pts.map(([x,z])=>nwLakeNear(x,z,0)?1:0),t=new Float32Array(n);let run=src.lake?src.lake.level:g0[0]-0.6;
+    for(let i=0;i<n;i++){if(!inL0[i])run=Math.min(run,g0[i]-0.6);t[i]=Math.max(run,low);}
     const w=new Float32Array(n);
     for(let i=0;i<n;i++){const a=Math.max(0,i-5),b=Math.min(n-1,i+5),sl=(g0[a]-g0[b])/((b-a)*NWR_STEP||1);
       w[i]=sl>0.04&&t[i]-low>NWR_FALL?low+NWR_FALL*Math.floor((t[i]-low)/NWR_FALL):t[i];if(i)w[i]=Math.min(w[i],w[i-1]);}
-    const W=new Float32Array(n);for(let i=0;i<n;i++)W[i]=3+6*Math.min(1,len/7000)*(i/n);
+    const W0=pts.map(([x,z],i)=>NW.riverW(nwBuilt(x,z).urban,i/n,len)),W=new Float32Array(n);for(let i=0;i<n;i++){let a=0,c=0;for(let j=Math.max(0,i-6);j<=Math.min(n-1,i+6);j++){a+=W0[j];c++;}W[i]=a/c;}  // (its half width: NW.riverW, js/nwrelief.js; wide through towns and cities)
     const inL=new Uint8Array(n);for(let i=0;i<n;i++)inL[i]=nwLakeNear(pts[i][0],pts[i][1],0)?1:0;  // (where it's in a lake: the lake's water)
     const R={k,name:NWR_NAMES[k]||null,pts,w,W,g0,inL,src:src.lake?'lake '+src.lake.k:'spring',mouth:mouth.sea?'sea':mouth.lake?'lake '+mouth.lake.k:'land',reach:new Float32Array(n)};
     // (the valley's sides beyond a steep bank NWR_BANK_H high: gentle where the cut is shallow, steeper where it's a deep gorge)
