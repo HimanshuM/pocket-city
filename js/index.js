@@ -106,6 +106,7 @@ export * from './nwcityb.js';
 export * from './nwpark.js';
 export * from './nwsquare.js';
 export * from './nwstation.js';
+export * from './nwcastle.js';
 export * from './nwtraffic.js';
 export * from './nwsignals.js';
 export * from './nwroadside.js';

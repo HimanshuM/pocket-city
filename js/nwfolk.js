@@ -89,6 +89,8 @@ function* nfkMapG(T){const G=folkGraph();let n=0;G.side=[];G.zb=[];G.walk=[];G.X
       const arc=[];for(let a=-Math.PI/2-1.35;a<=-Math.PI/2+1.35+1e-6;a+=0.1){const [x,z]=pt(a,18.6);arc.push(add(x,z,y,Math.cos(a),Math.sin(a)));}
       for(let i=1;i<arc.length;i++)G.E(arc[i-1],arc[i]);arc.forEach(id=>G.walk.push(id));
       for(const [id,L] of [[arc[0],spokes[3.2]],[arc[arc.length-1],spokes[6.2]]]){const q=at(id);G.E(id,near(L,q[0],q[1]));}}}
+  // (which connected piece each node is in: an errand to another piece is given up without a search, nfkGo)
+  {const n=G.nodes.length,comp=new Int32Array(n).fill(-1);let c=0;for(let s0=0;s0<n;s0++){if(comp[s0]>=0)continue;const st=[s0];comp[s0]=c;while(st.length){const u=st.pop();for(const w of G.adj[u])if(comp[w]<0){comp[w]=c;st.push(w);}}c++;}G.comp=comp;}
   return G;}
 
 // may someone step onto crossing X? Only if no car would reach it before it could stop gently, and none is on it
@@ -98,7 +100,7 @@ function nfkSafe(X){for(const c of [...NTF.cars,player.car]){if(!c||!c.obj)conti
     if(d<v*v/(2*2.5)+c.T.hl+X.half+6)return false;}
   return true;}
 // walking from node a to node b (ids), waiting at the kerb of each crossing on the way
-function* nfkGo(p,a,b){const G=p.G,ids=tfPath(G,a,b);let seg=[];
+function* nfkGo(p,a,b){const G=p.G;if(G.comp&&G.comp[a]!==G.comp[b])return false;const ids=tfPath(G,a,b);let seg=[];
   if(a!==b&&ids.length<=1&&!G.adj[a].includes(b))return false;  // (no way there on this map: a city's patch has pieces cut off at its edge)
   const pt=id=>{const q=G.nodes[id],[sx,sz]=G.side[id];return [q[0]+sx*p.lo,q[1]+sz*p.lo,q[2]];};
   for(const id of ids){const X=G.zb[id];

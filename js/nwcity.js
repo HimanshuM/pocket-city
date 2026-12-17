@@ -9,7 +9,7 @@ import {NWP} from './nwplants.js';
 import {NRD,NRD_CLS,NRD_STEP,nrdCorners,nrdFinishG,nrdIndex,nrdIndexEnd,nrdIndexJunc,nrdProfile,nrdRoad,nrdUnindexEnd} from './nwroads.js';
 import {nxwJoin} from './nwxway.js';
 import {ntwPins} from './nwtown.js';
-import {ncbPlots,npkLayout,nrsSetupG,nsqLayout,nstLayout} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ncbPlots,ncsLayout,npkLayout,nrsSetupG,nsqLayout,nstLayout} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Step P3, part 2 of docs/new-world-build.md: a city's streets in the game. The plan is the street grower's (js/nwstreets.js,
 // NSG: the same the map page draws). Its roads are made when you first come within NCY_NEAR of the city's outline, a few
 // milliseconds a frame (NCY_MS; NCY_DARK behind the fade: streamReady waits, ncyPending), not at boot:
@@ -181,6 +181,7 @@ function* ncyJob(C){const name=C.name,b=C.box,inB=p=>p[0]>b[0]-100&&p[0]<b[2]+10
   yield 'indexed';yield* nrsSetupG();yield 'roadside';
   // the buildings' plots (js/nwcityb.js), before the tiles are made again: the ground is levelled to them
   yield* nstLayout(C);  // (its station's hall and forecourt, as plots, ahead of the others: js/nwstation.js)
+  yield* ncsLayout(C);  // (its castle, its pieces as plots: js/nwcastle.js)
   yield* ncbPlots(C);yield 'buildings';
   yield* npkLayout(C);  // (its riverside parks: paths, trees, benches, footbridges, js/nwpark.js)
   yield* nsqLayout(C);  // (its market square: paving, a clock tower, stalls, js/nwsquare.js)

@@ -6,7 +6,7 @@ import {nwPlace} from './nwregion.js';
 import {TK_Y,tkBin,tkBound,tkPal} from './townkit.js';
 import {NRD,NRD_CLS,NRD_PVH,NRD_STEP,NRD_Y,nrdCornerAt,nrdJs,nrdNear,nrdPt} from './nwroads.js';
 import {NTW_DMIN,ntwAddPlot,ntwFrame,ntwOff,ntwOver,ntwSteps} from './nwtown.js';
-import {nstKeep,nstPlots} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ncsPlots,nstKeep,nstPlots} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Step P4, part 1 of docs/new-world-build.md: a city's buildings. Once its roads are made (js/nwcity.js, ncyJob), every
 // side of every city road is filled with plots (ncbPlots, a step at a time inside the city's job), each in a frame of its
 // own like a town's (js/nwtown.js: the same levelling, ntwLevel; the same per-tile building, ntwBuild; the same kit,
@@ -76,7 +76,7 @@ function* ncbPlots(C){const t0=performance.now(),G=C.G.raster,pl=nwPlace(C.P.x,C
       num+=Math.round(w/4)*2;if(kind==='homes')ntwSteps(F);
       T.plots.push(F);{const k=pkey(F.x,F.z);let L=pg.get(k);if(!L)pg.set(k,L=[]);L.push(F);}
       W1('built',w);s+=w+NCB_GAP+(kind==='homes'&&d>=NCB_OUT?r()*2.5:0);}}
-  nstPlots(C,T);  // (the station's hall and forecourt, laid out before: js/nwstation.js)
+  nstPlots(C,T);ncsPlots(C,T);  // (the station's hall and forecourt, the castle's pieces, laid out before: js/nwstation.js, js/nwcastle.js)
   yield 'plots';for(let i=0;i<T.plots.length;i++){ntwAddPlot(T.plots[i],T);if(i%200===199)yield 'plot grids';}
   T.ms=performance.now()-t0;}
 

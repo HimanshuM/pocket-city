@@ -15,8 +15,8 @@ import {AO} from './contact.js';
 import {V2_CLUSTER,V2_N,v2Grid} from './v2.js';
 import {FM_COL,nwField} from './nwfarm.js';
 import {nwCarve,nwWaterAt} from './nwwater.js';
-import {npkFloor,nrdDraw,nrdHole,nrdHoleAt,nrdLevel,nrdMini,nrdSurf,nrdTileHas,nrdTunFloor,nrdWallTop,nsqLevel,
-  ntwFloor,ntwHas,ntwIn,ntwLevel,tunMat} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {ncsFloor,ncsLevel,npkFloor,nrdDraw,nrdHole,nrdHoleAt,nrdLevel,nrdMini,nrdSurf,nrdTileHas,nrdTunFloor,
+  nrdWallTop,nsqLevel,ntwFloor,ntwHas,ntwIn,ntwLevel,tunMat} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The new world's islands as ground you can walk on (docs/new-world-build.md, step L1). Every 80 m tile near one of
 // the new islands (nwTile: its middle within NWL_SHELF m of their coast, not the Sunset Islands' own tiles) is built
 // here instead of as an empty sea block: makeChunk -> nwChunk, groundY -> nwGround, slopeY -> nwSlope, camFloor ->
@@ -45,7 +45,7 @@ const NWL_SUN=8,nwSunset=(cx,cz)=>{const b=V2_CLUSTER;return cx>=b[0]-NWL_SUN&&c
 
 // the ground's height at (x, z): land, shore, sea floor
 // (and the lakes and rivers cut into it: nwCarve, js/nwwater.js; the ground levelled to the roads: nrdLevel, js/nwroads.js)
-function nwH(x,z,d=nwDist(x,z)){return nsqLevel(x,z,ntwLevel(x,z,nrdLevel(x,z,nwCarve(x,z,nwH0(x,z,d)))));}  // (and the towns' plots: js/nwtown.js; a city's market square: js/nwsquare.js)
+function nwH(x,z,d=nwDist(x,z)){return nsqLevel(x,z,ncsLevel(x,z,ntwLevel(x,z,nrdLevel(x,z,nwCarve(x,z,nwH0(x,z,d))))));}  // (and the towns' plots: js/nwtown.js; a city's market square and castle: js/nwsquare.js, js/nwcastle.js)
 // the ground before the water's cut into it
 function nwH0(x,z,d=nwDist(x,z)){let hb=Math.max(nwHeight(x,z),0);
   if(d<0)return Math.max(SEA_Y+d*(0.05+0.6*clamp(hb/200,0,1)),-45);  // (the sea floor: steeper where the land's high)
@@ -129,7 +129,7 @@ const nwSlope=(x,z,y,cx,cz)=>{const r=nrdTunFloor(x,z,y)??nrdSurf(x,z,y);return 
 // groundY on the new islands: the ground, a road's asphalt, and anything raised on it (structures)
 // (in a tunnel: its road, not the hill over it)
 function nwGround(x,z,y,cx,cz){{const t=nrdTunFloor(x,z,y);if(t!==null)return t;}let g=nwLand(x,z,cx,cz);const lim=y===undefined?1.5:y+0.5;{const r=nrdSurf(x,z,y);if(r!==null&&r>g)g=r;const w=y===undefined?null:nrdWallTop(x,z);if(w!==null&&w>g&&w<=lim)g=w;}  // (a road's asphalt, or the top of a retaining wall beside it: js/nwroads.js)
-  for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}{const f=ntwFloor(x,z,lim);if(f!==null&&f>g)g=f;}{const f=npkFloor(x,z,lim);if(f!==null&&f>g)g=f;}return g;}  // (a town's plots stepped on a slope: js/nwtown.js)
+  for(const s of raisedAt(x,z)){const h=surfH(s,x,z);if(h!==null&&h<=lim&&h>g)g=h;}{const f=ntwFloor(x,z,lim);if(f!==null&&f>g)g=f;}{const f=npkFloor(x,z,lim);if(f!==null&&f>g)g=f;}{const f=ncsFloor(x,z,lim);if(f!==null&&f>g)g=f;}return g;}  // (a town's plots stepped on a slope: js/nwtown.js)
 // the distance to the nearest coast for the islands' sea code (swimming, under water): the new islands' or the Sunset Islands'
 const isleDist=(x,z,v2d)=>nwTile(Math.floor(x/CH),Math.floor(z/CH))?nwDist(x,z):v2d(x,z);
 // is the camera on the new islands' tiles? (the fog opens with height there: updateInterior, js/interiors.js)

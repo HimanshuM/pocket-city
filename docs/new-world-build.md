@@ -1038,6 +1038,20 @@ slice's street, under its pavement (no grass showing); a fountain on the hall's 
 bollards. No houses are built on either. **Checked:** pictures from the air, from the forecourt by day and at night (about
 240 draw calls), Ashby, the old world.
 
+*Part 3, Rivermeet Castle (2026-12-17):* js/nwcastle.js. On the ground the plan keeps by the rivers' mouths, the biggest
+castle that fits clear of the river's valley and the roads: 160 x 144 m, facing the city, on a platform levelled to one
+height with grass banks all round. A curtain wall 10 m high with battlements, towers at the corners and half way along the
+sides, a gatehouse with the portcullis up, guards and lanterns; two flights of steps up inside it, so you can walk the
+walls and round the tower tops; the keep (22 m, four turrets, banners), a great hall, a chapel with a belfry, barracks, a
+well, a gravel path to the keep; a gravel drive down to the nearest road. Built from its own frame, a piece at a time, by
+the tiles (no draw calls of its own). **Checked:** a walk up the steps onto the wall-walk and along it, a walk in through
+the gate, pictures from the air, at the gate by day and at night (225 to 255 draw calls), the city's job (worst step
+52 ms, as before), Ashby, the old world.
+
+*Part 3 done.* **Checked as a whole:** three minutes of traffic and walkers near the middle with everything in (about 400
+crossings, no car within 0.4 m of anyone on one; 0.86 ms a step, the worst 9). **Not yet:** walkers at the castle and
+on its walls; the castle and the station's insides (the station's with S1); the castle from afar.
+
 **P5. Insides.** As decided with the owner (decision H).
 
 **P6. The countryside between.** Farms, barns, lanes to farms and hamlets, field boundaries by region, villages
@@ -1211,4 +1225,4 @@ Add as you go:
 | P1 a town: Ashby | done | 2026-12-15 | | js/nwtown.js, js/nwfolk.js: Ashby's streets grown off the high street (35 streets, 4.9 km), pavements, corners, turning circles, lanterns, traffic; ~370 plots of homes and old shop-houses (insides) in frames of their own, ground levelled under them; the green and town hall; bunting; people walking, shopping and crossing, traffic stopping for them |
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
-| P4 a city: Kingsford | part 3 under way (people, parks, market square, station done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
+| P4 a city: Kingsford | done (+ review 2026-12-17) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
