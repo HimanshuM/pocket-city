@@ -1,4 +1,5 @@
 /* ---------- terrain: hills in the open countryside ---------- */
+import {horizonIndex} from './distance.js';
 import * as THREE from 'three';
 import {CH,GREENS,HALF,OPT,R,clamp,hash2,pick,rng,shade} from './util.js';
 import {ISLANDS,WORLD_CH,WORLD_CW,WRAP_X0,WRAP_Z0,isCountry,isLand,wrapCX,wrapCZ} from './worldplan.js';
@@ -198,7 +199,7 @@ function updateFarTerrain(F){terFar.visible=OPT.skyline&&!player.inside&&!seaUnd
         b+=B.p.length/3;}
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
       g.setAttribute('win',new THREE.BufferAttribute(win,1));
-      g.setAttribute('col',new THREE.BufferAttribute(col,3));g.setIndex(new THREE.BufferAttribute(idx,1));terFar.geometry.dispose();terFar.geometry=g;}}
+      g.setAttribute('col',new THREE.BufferAttribute(col,3));horizonIndex(terFar,g,idx,L,F);terFar.geometry.dispose();terFar.geometry=g;}}
   // (the terrain's own haze: less from high up, like the far view's, terFarUniforms)
   terFarUniforms(terFarMat,0);TER_HAZE.value=(0.45+0.5*rain)*(1-0.55*clamp((camera.position.y-30)/130,0,1));}
 // the big map's shading: two pixels a block, lit from the north-west, made the first time the map is opened

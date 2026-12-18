@@ -1,4 +1,5 @@
 /* ---------- new world far view ---------- */
+import {horizonIndex} from './distance.js';
 import * as THREE from 'three';
 import {CH,NEW_WORLD,OPT,R,clamp} from './util.js';
 import {nwDist} from './nwworld.js';
@@ -156,7 +157,7 @@ function nwfMerge(l,keys){const t0=performance.now();let nv=0,ni=0;const Ps=keys
   const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),col=new Float32Array(nv*3),cd=new Float32Array(nv),win=new Float32Array(nv),idx=new Uint32Array(ni);let v=0,q=0;
   for(const B of Ps){pos.set(B.p,v*3);nor.set(B.n,v*3);col.set(B.c,v*3);cd.set(B.cd,v);const I=B.i,n=I.length;for(let k=0;k<n;k++)idx[q+k]=v+I[k];q+=n;v+=B.cd.length;}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
-  g.setAttribute('col',new THREE.BufferAttribute(col,3));g.setAttribute('cd',new THREE.BufferAttribute(cd,1));g.setAttribute('win',new THREE.BufferAttribute(win,1));g.setIndex(new THREE.BufferAttribute(idx,1));
+  g.setAttribute('col',new THREE.BufferAttribute(col,3));g.setAttribute('cd',new THREE.BufferAttribute(cd,1));g.setAttribute('win',new THREE.BufferAttribute(win,1));horizonIndex(NWF.land[l],g,idx,Ps,camera.position);
   NWF.land[l].geometry.dispose();NWF.land[l].geometry=g;NWF.tris[l]=ni/3;NWF.stat.merge=Math.max(NWF.stat.merge||0,performance.now()-t0);(NWF.stat.ml||(NWF.stat.ml=[])).push(+(performance.now()-t0).toFixed(1));}
 // the haze the weather aims for in clear weather (m: the distance at which it's 63% thick): less at night, more from high up
 function nwHazeL(){const y=camera.position.y;return NWF_CLEAR*(1-0.6*night)*(1+1.5*clamp((y-30)/400,0,1));}
