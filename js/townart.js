@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {hash2,clamp,shade} from './util.js';
 import {detailed} from './visuals.js';
 import {facadeMat,propMat} from './textures.js';
+import {BUMP_N} from './surface.js';
 import plaster from '../art/rough_plaster_broken.jpg?inline';
 import roof from '../art/roof_tiles_14.jpg?inline';
 
@@ -16,22 +17,50 @@ function stoneFinish(mat,url,code){
     s.uniforms.townScan={value:t};
     s.fragmentShader='uniform sampler2D townScan;\n'+s.fragmentShader.replace(
       '#include <color_fragment>','#include <color_fragment>\n'+code);
+    // Apply the extra slope after surfDetail and the window mask have run.
+    if(mat===facadeMat)s.fragmentShader=s.fragmentShader.replace(BUMP_N,
+      'sdGrad+=townSlope*(1.-emissiveColor.a);'+BUMP_N);
   };
 }
 
 if(detailed('buildings')){
-  stoneFinish(facadeMat,plaster,`{
+  stoneFinish(facadeMat,plaster,`vec3 townSlope=vec3(0.);{
     float style=floor(vUv.x/64.);
-    if(style==0.||style==5.){
+    if((style==0.||style==5.)&&abs(vNlN.y)<.3){
       vec2 wall=vec2((vUv.x-style*64.)*16.,vUv.y*14.);
-      float grain=texture2D(townScan,wall*vec2(.45,.42)).g;
+      vec2 st=wall*vec2(.45,.42);
+      float grain=texture2D(townScan,st).g;
       float damp=1.-smoothstep(0.,1.12,wall.y+grain*.36);
+      float nearWall=1.-smoothstep(12.,39.,length(vSdV));
+      vec2 bay=fract(wall/vec2(4.,3.5))*64.;
+      float cx=abs(bay.x-32.);
+      // Dirt under projecting sills and a fainter streak below their ends.
+      float under=(style==5.?20.:14.)-bay.y;
+      float jamb=cx-(style==5.?13.:21.);
+      float shadow=step(0.,under)*(1.-smoothstep(1.,6.,under))*(1.-smoothstep(0.,4.,jamb));
+      float drip=step(0.,under)*(1.-smoothstep(1.,17.,under))*(1.-smoothstep(0.,2.,abs(jamb)));
+      diffuseColor.rgb*=1.-nearWall*(shadow*.22+drip*(.24-.18*grain));
       if(style==5.){
         // A separate grain direction and slight stain variation per weatherboard.
         float plank=floor(wall.y/.21875);
         float stain=fract(sin(plank*8.43)*127.13);
         float wood=texture2D(townScan,wall*vec2(.1,1.9)+stain).r;
         grain=.18*grain+.38*wood+.185+stain*.095;
+        // Recessed louvres and rails within the original painted shutters.
+        vec2 edge=vec2(3.-abs(cx-18.),14.-abs(bay.y-34.));
+        if(min(edge.x,edge.y)>0.){
+          float louvre=fract(bay.y*.5);
+          float inner=step(.64,edge.x)*step(1.25,edge.y)*step(.62,abs(bay.y-34.));
+          vec3 paint=mix(vec3(.22,.32,.33),vec3(.34,.24,.18),step(.5,vColor.g-vColor.b+.42));
+          float rib=mix(1.06,.56+.58*louvre,inner);
+          diffuseColor.rgb=mix(diffuseColor.rgb,paint*rib,nearWall);
+          townSlope.y=inner*(.3-.52*smoothstep(.74,.94,louvre))*nearWall;
+        }
+      }else if(nearWall>0.){
+        // Approximate relief from the same plaster scan, using adjacent texels.
+        vec2 slope=vec2(texture2D(townScan,st+vec2(.001953,0.)).g,
+                        texture2D(townScan,st+vec2(0.,.001953)).g)-grain;
+        townSlope=(slope.x*vec3(vNlN.z,0.,-vNlN.x)+vec3(0.,slope.y,0.))*.94*nearWall;
       }
       diffuseColor.rgb*=clamp(.48+grain,.66,1.32)*mix(vec3(1.),vec3(.69,.71,.65),damp);
     }
