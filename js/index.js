@@ -2,6 +2,7 @@
 // The page loads this one file. It runs every module in this order (the order the old <script> tags had), and other
 // modules import names from files that load later through it, so importing never changes that order.
 export * from './util.js';
+export * from './visuals.js';
 export * from './nwplan.js';
 export * from './nwworld.js';
 export * from './nwregion.js';
@@ -10,6 +11,7 @@ export * from './streets.js';
 export * from './renderer.js';
 export * from './textures.js';
 export * from './geometry.js';
+export * from './botany.js';
 export * from './world.js';
 export * from './landmarks.js';
 export * from './coast.js';
@@ -96,6 +98,7 @@ export * from './v2forest.js';
 export * from './nwplants.js';
 export * from './nwmap.js';
 export * from './v2space.js';
+export * from './townart.js';
 export * from './v2roads.js';
 export * from './nwroads.js';
 export * from './nwrail.js';

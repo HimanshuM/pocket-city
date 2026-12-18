@@ -1,4 +1,6 @@
 /* ---------- world v2: Sunset Cay's harbour town ---------- */
+import {detailed} from './visuals.js';
+import {tileRoof,townJoinery} from './townart.js';
 import {CH,clamp,hash2,pick,rng,shade} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {shopAwning} from './world.js';
@@ -186,7 +188,8 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
         shopAwning(kk,0,front,0,1,w-0.6,y0+2.55,sc);}
       else{k.B.box(0,y0,0,w,fl*3.5,d,col,'house');const dx=clamp(B.door,-w/2+1,w/2-1);P.box(dx,y0,front+0.02,1.1,2.3,0.08,shade(col,0.45));P.box(dx,y0+2.3,front+0.06,1.5,0.14,0.2,0xf4f1ea);}
       if(B.flat){P.box(0,top,0,w+0.2,0.25,d+0.2,shade(col,0.85));for(const [x,z,sx,sz] of [[0,d/2,w+0.2,0.25],[0,-d/2,w+0.2,0.25],[w/2,0,0.25,d],[-w/2,0,0.25,d]])P.box(x,top+0.25,z,sx,0.6,sz,shade(col,0.85));}
-      else{P.box(0,top-0.05,0,w+0.3,0.2,d+0.3,0xf4f1ea);P.roof(0,top+0.15,0,w+0.5,Math.min(4,d*0.32),d+0.7,B.rc,true,col);}
+      else{P.box(0,top-0.05,0,w+0.3,0.2,d+0.3,0xf4f1ea);P.roof(0,top+0.15,0,w+0.5,Math.min(4,d*0.32),d+0.7,B.rc,true,col);if(detailed('buildings'))tileRoof(P,B);}
+      if(detailed('buildings'))townJoinery(P,B);
       bldTrim(kk,0,0,w,d,y0,fl,B.shop?'classic':'house',col,{town:true,seed:[B.x,B.z],front:2,kind:B.shop?'shop':'house',roof:B.flat?'flat':'gable',p:0.62});});  // ledges and balconies (js/trim.js)
     if(inside){shopSolids(k,B,inside);if(B.st)k.boxes.push(...upShell(B,top));else k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),y0+SH_CEIL+0.1));}  // (with stairs: only its outer walls, roof and cellar walls, js/v2upstairs.js)  // (its walls and fittings; the floors above, solid only from its ceiling up)
     else k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),yb-1));}}

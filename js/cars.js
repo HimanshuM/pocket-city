@@ -1,4 +1,5 @@
 /* ---------- cars ---------- */
+import {detailed} from './visuals.js';
 import * as THREE from 'three';
 import {CAR_COLS,CH,OLD_WORLD,OPT,R,R0,clamp,pick,shade,wrapA} from './util.js';
 import {cityAt,countryRoad,roadKey,roadLand} from './worldplan.js';
@@ -31,6 +32,7 @@ const carBody=(B,secs,col,o)=>{const O={nT:4,nB:10,tumble:0.9,...o};B._body={sec
 // a loft that's part of the car's outside: drawn, and kept in B._lofts so the parts can lie on it (js/carparts.js)
 // (xo: a pair, either side of the middle: wings bulging over the front wheels of a low car)
 const carShell=(B,secs,col,o,xo)=>{const O={nT:4,nB:10,tumble:0.9,...o};(B._lofts||(B._lofts=[])).push({secs,nT:O.nT,nB:O.nB,t:O.tumble,xo});
+  if(!B.lo&&detailed('vehicles'))O.seg=24;
   for(const x of xo?[-xo,xo]:[0])B.loft(secs,col,{...O,x,...(B.lo?{seg:6}:{})});};
 // the glasshouse (carGlass): flat glass panels like a real car's, each its own face so each catches the light its
 // own way: the windscreen, a side window each side (split by the B pillar, and a D pillar on an estate), the rear
@@ -111,7 +113,18 @@ function carBumper(B,z,y,w,col=BUMP,r=0.1,back=0.18){const f=Math.sign(z);if(B.l
   for(const sx of [-1,1]){const P=[[z,y-h*0.98,y+h*0.98,0.045],[z-f*back,y-h*0.85,y+h*0.85,0.035]];B.loft(f<0?P:P.reverse(),col,{x:sx*(w-0.035),nT:6,nB:6,seg:8,dark:0.7});}}
 // door mirrors, a dark grille and the dark sills under the doors
 function carDetails(B,col,o){const {mw,my,mz,gz,gy,gw,gh=0.16,sl}=o;if(B.lo)return;
-  for(const sx of [-1,1]){B.tube(sx*(mw-0.05),my,mz,sx*(mw+0.12),my+0.02,mz+0.06,0.035,0.03,col,4);B.blob(sx*(mw+0.13),my-0.06,mz+0.06,0.08,0.13,0.17,col,{seg:6,rings:3});}
+  for(const sx of [-1,1]){B.tube(sx*(mw-0.05),my,mz,sx*(mw+0.12),my+0.02,mz+0.06,0.035,0.03,col,4);if(!detailed('vehicles'))B.blob(sx*(mw+0.13),my-0.06,mz+0.06,0.08,0.13,0.17,col,{seg:6,rings:3});}
+  if(detailed('vehicles')){
+    for(const side of [-1,1]){
+      B.blob(side*(mw+.146),my-.054,mz+.055,.185,.137,.145,col,{seg:10,rings:6,n:2.8});
+      B.blob(side*(mw+.15),my-.036,mz+.121,.142,.104,.026,0x93afbd,{seg:9,rings:4});
+    }
+    if(gz!==undefined){
+      for(const edge of [gy,gy+gh])B.box(0,edge-.012,gz-.035,gw+.033,.024,.019,CHROME);
+      for(let i=1;i<4;i++)B.box(0,gy+gh*i/4,gz-.041,gw,.012,.014,0x56616a);
+      B.tube(0,gy+gh/2,gz-.042,0,gy+gh/2,gz-.067,.05,.044,CHROME,12);
+    }
+  }
   if(gz!==undefined){B.box(0,gy,gz,gw,gh,0.06,TRIM);carGrille(B,gz-0.03,gy,gw,gh,o.gk||0);}
   if(sl)for(const sx of [-1,1])B.box(sx*(sl[0]),0.22,sl[1],0.06,0.1,sl[2],TRIM);}
 const CAR_TYPES={
@@ -122,6 +135,14 @@ const CAR_TYPES={
     carGlass(B,col,{zf:-0.92,zr:1.5,rf:-0.22,rr:0.92,yr:1.47,wr:0.73,bz:0.36,cw:0.2,sail:[1.02,0.12]});
     const bc=shade(col,0.92);carBumper(B,-2.24,0.38,0.99,bc,0.11,0.24);carBumper(B,2.24,0.4,0.99,bc,0.11,0.24);
     for(const z of [-2.355,2.355])B.box(0,0.36,z,1.5,0.045,0.03,TRIM);  // the rubbing strips
+    if(!B.lo&&detailed('vehicles')){
+      for(const sx of [-1,1]){
+        B.box(.645*sx,.313,-2.351,.234,.122,.03,TRIM);
+        B.tube(.645*sx,.376,-2.364,.645*sx,.376,-2.38,.055,.051,CHROME,10);
+        B.tube(.645*sx,.376,-2.38,.645*sx,.376,-2.383,.038,.038,0x778995,10);
+        carBar(B,[sx*.462,.917,-1.17],[sx*.315,.861,-2.142],[0,1,0],.026,.022,shade(col,1.18));
+      }
+    }
     // wide rectangular lamps in dark housings
     lampUnit(L,true,0.61,0.6,-2.275,0.5,0.17,0.07,true);lampUnit(L,false,0.6,0.64,2.285,0.52,0.2,0.07,true);
     for(const sx of [-1,1]){B.box(sx*0.61,0.58,-2.262,0.55,0.21,0.06,TRIM);B.box(sx*0.6,0.62,2.262,0.57,0.24,0.06,TRIM);}

@@ -1,4 +1,5 @@
 /* ---------- new world plants ---------- */
+import {detailed} from './visuals.js';
 import * as THREE from 'three';
 import {CH,NEW_WORLD,OPT,clamp,rng,smooth} from './util.js';
 import {NW} from './nwplan.js';
@@ -109,7 +110,18 @@ function bHedge(P,g){swayed(0,2,0.03,()=>{P.blob(0,-0.3,0,7,2.3,1.8,g,{seg:10,ri
 function bWall(P,g){P.box(0,-0.5,0,5.02,1.55,0.66,g);
   for(let i=0;i<10;i++){const sh=[0x8e8a7e,0x7a776c,0x9a9688][i%3];P.box(-2.25+i*0.5,1.02,0,0.44,0.2+0.07*(i%3),0.5,sh);}
   for(const [x,y,z] of [[-1.6,0.3,0.31],[0.4,0.6,-0.31],[1.7,0.15,0.31],[-0.6,0.75,-0.31],[2.2,0.55,0.31]])P.box(x,y,z,0.55,0.24,0.06,0x77746a);}
-function bFence(P,g){P.cyl(-2.5,-0.4,0,0.07,1.55,0x6a5a44,5,0.06);for(const y of [0.35,0.7,1.02])P.tube(-2.5,y,0,2.5,y,0,0.04,0.04,g,4,{top:false});}
+function bFence(P,g){
+  if(detailed('farm')){
+    for(const x of [-2.5,0]){
+      P.box(x,-.43,0,.14,1.61,.14,0x67503c);
+      P.box(x,1.18,0,.15,.035,.15,0x99836c);
+      for(const y of [.39,.92])P.cyl(x,y,.102,.022,.036,0x453931,5);
+    }
+    for(const y of [.35,.88])P.box(0,y,.076,5.02,.138,.058,g);
+    P.tube(-2.5,.35,-.075,0,1,-.075,.061,.061,g,4);
+    return;
+  }
+  P.cyl(-2.5,-0.4,0,0.07,1.55,0x6a5a44,5,0.06);for(const y of [0.35,0.7,1.02])P.tube(-2.5,y,0,2.5,y,0,0.04,0.04,g,4,{top:false});}
 function bVine(P,g){P.cyl(-2,-0.3,0,0.04,1.9,0x6a5a44,4);P.tube(-2,1.45,0,2,1.45,0,0.012,0.012,0x555555,3,{top:false});
   for(const x of [-1.3,0,1.3])P.tube(x,0,0,x+0.1,0.6,0,0.05,0.04,0x5a4a36,4,{top:false});
   swayed(0,1.6,0.03,()=>{P.blob(0,0.5,0,4.1,1.05,0.7,g,{seg:8,rings:3,lump:0.3,dark:0.7});P.blob(0.6,0.9,0.05,1.8,0.55,0.55,0x6a8a3a,{seg:6,rings:3,lump:0.3});});}

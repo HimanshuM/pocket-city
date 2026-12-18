@@ -1,4 +1,6 @@
 /* ---------- the forest on Lone Peak ---------- */
+import {detailed} from './visuals.js';
+import {crown,plantGeometry,plantMaterial} from './botany.js';
 import * as THREE from 'three';
 import {OPT,clamp,lerp,rng,smooth} from './util.js';
 import {camera,hemi,scene,sun} from './renderer.js';
@@ -142,12 +144,19 @@ addSurface(foMat,'prop');
     sh.fragmentShader='varying float vFk;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
   {float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));if(vFk>-0.5){if(n>=vFk)discard;}else if(n< -1.0-vFk)discard;}`);};
   const key=foMat.customProgramCacheKey;foMat.customProgramCacheKey=()=>key.call(foMat)+'+forest';}
+const lush=detailed('vegetation');
+const forestDepth=propDepthMat.clone();
+forestDepth.onBeforeCompile=propDepthMat.onBeforeCompile;
+if(lush)plantMaterial(foMat,forestDepth);
 function foMesh(geo,max,shadow){geo.setAttribute('fT',new THREE.InstancedBufferAttribute(new Float32Array(max*2),2));
+  if(lush&&!geo.attributes.blade)geo.setAttribute('blade',new THREE.BufferAttribute(new Float32Array(geo.attributes.uv.array.length),2));
   const m=new THREE.InstancedMesh(geo,foMat,max);m.count=0;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=!!shadow;
-  if(shadow)m.customDepthMaterial=propDepthMat;m.visible=false;m.position.set(FO_OX,0,FO_OZ);m.updateMatrixWorld();scene.add(m);return m;}
+  if(shadow)m.customDepthMaterial=lush?forestDepth:propDepthMat;m.visible=false;m.position.set(FO_OX,0,FO_OZ);m.updateMatrixWorld();scene.add(m);return m;}
 const FO_MAX=2600,FO_UMAX=2400,FO_FMAX=9000;
 function foMeshes(){if(FO.far)return;
-  FO_KINDS.forEach((K,k)=>{const P=new GB();K.f(P,K.g);K.tris=P.i.length/3;K.m=foMesh(P.build(),k<FO_NT?FO_MAX:FO_UMAX,k<FO_NT);});
+  FO_KINDS.forEach((K,k)=>{const P=new GB();
+    if(lush&&(k<4||k===8))crown(P,K.g,k);else K.f(P,K.g);
+    K.tris=P.i.length/3;K.m=foMesh(lush?plantGeometry(P,k):P.build(),k<FO_NT?FO_MAX:FO_UMAX,k<FO_NT);});
   FO.far=foMesh(foFarGeo(),FO_FMAX,false);}
 
 // --- working it out, a few ms a frame: the density cells (row by row), the trees, the undergrowth, then the grid

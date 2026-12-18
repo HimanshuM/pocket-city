@@ -1,4 +1,5 @@
 /* ---------- people ---------- */
+import {crowdCandidates} from './visuals.js';
 import * as THREE from 'three';
 import {CH,FAR_Z,HAIRS,PANTS,R0,SHIRTS,SKINS,clamp,pick} from './util.js';
 import {scene} from './renderer.js';
@@ -105,7 +106,7 @@ function ppArm(B,x,y,z,a,elbow,c,skin){const [dy,dz]=ppDir(a),e=[x,y+dy*UA,z+dz*
    code that poses you by hand (cars, bikes, seats, swimming) counts on: rigRest, each frame, sees to that. */
 const UPY=0.9,NKY=1.5;
 function makePerson(shirt,pants,skin,hair,split){  // (split: the head and hair a mesh of their own, m.head: yours, for first person)
-  const g=new THREE.Group(),mesh=(L,parent)=>{const m=new THREE.Mesh(L.build(),propMat);m.castShadow=true;parent.add(m);return m;};
+  const g=new THREE.Group(),mesh=(L,parent)=>{const m=new THREE.Mesh(L.build(),propMat);if(split)m.userData.originalBody=true;m.castShadow=true;parent.add(m);return m;};
   let up=null,top=g,neck=null,hat=g,head=null;
   if(split){up=new THREE.Group();up.position.y=UPY;g.add(up);top=new THREE.Group();top.position.y=-UPY;up.add(top);
     neck=new THREE.Group();neck.position.set(0,NKY,0.012);top.add(neck);hat=new THREE.Group();hat.position.set(0,-NKY,-0.012);neck.add(hat);}
@@ -202,6 +203,7 @@ function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS
 function drawPeds(){_crowdList.length=0;for(const p of peds)_crowdList.push(p);drawCrowd(CROWD,parkKidList(kidList(_crowdList)));drawSticks();drawDogs();}  // (with the children and the walking sticks: js/pedkinds.js)
 // write everyone in list (things with a .man) who's visible into crowd C's instances
 function drawCrowd(C,list){
+  crowdCandidates(C,list);
   let n=0,l=0;const {torso,head,hair,leg,shin,arm,fore,hand}=C,[hx,hy]=PP.hip,[sx,sy]=PP.sh;
   for(const p of list){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.col;if(m.bob)M.elements[13]+=m.bob*m.g.scale.y;  // (dipping as the legs spread: animPerson)
     // the chest, head and arms lean and turn about the hips (m.lean, m.tw: animPerson)

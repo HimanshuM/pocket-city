@@ -1,7 +1,8 @@
 /* ---------- renderer, scene, camera ---------- */
+import {poseCrowds,posePlayer} from './visuals.js';
 import * as THREE from 'three';
 import {$,CH,OPT,R,clamp,rng,smooth} from './util.js';
-import {chunks,freeCars,glU,goldH,murk,player,traffic,viewScene} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {cam,chunks,freeCars,glU,goldH,murk,player,traffic,viewScene} from './index.js';  // (files loaded later: index.js runs every module in order)
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -296,6 +297,8 @@ function mirUpdate(){const u=MIR.u,cu=MIR.cu,p=player;
     cu.mcOn.value=1-smooth(MIR_NEAR,MIR_FAR,c.d);cu.mcN.value.set(c.nx,c.nz,c.k);cu.mcA.value.set(c.cx,c.cz,c.tx,c.tz);cu.mcB.value.set(c.half,c.top);cu.mcRes.value.set(_mirS.x,_mirS.y);}
 }
 function renderFrame(){
+  posePlayer(player.man,!!cam.fpOn);
+  poseCrowds(scene,camera,OPT.preset);
   MIR.u.mirOn.value=0;MIR.cu.mcOn.value=0;  // (not while drawing the reflection snapshot)
   reflUpdate();mirUpdate();
   // builds from 78 km/h (21.8 m/s), with an extra notch above 121 km/h (33.6 m/s); full blur only at the

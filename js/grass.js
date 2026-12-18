@@ -1,4 +1,5 @@
 /* ---------- grass: tufts and wild flowers round the camera ---------- */
+import {detailed} from './visuals.js';
 import * as THREE from 'three';
 import {CH,HALF,OPT,clamp,hash2,rng} from './util.js';
 import {NW} from './nwplan.js';
@@ -57,7 +58,22 @@ addNightLights(grassMat,0.55);addClouds(grassMat);
 // 1.12 at the tip (times the tuft's own colour). A flower: five small heads, each a flat and an upright diamond
 function grGeo(flower){const p=[],c=[],r=rng(flower?977:311);
   const tri=(a,b,d,ca,cb,cd)=>{for(const [v,col] of [[a,ca],[b,cb],[d,cd],[a,ca],[d,cd],[b,cb]]){p.push(...v);c.push(...col);}};
-  if(!flower)for(let i=0;i<10;i++){const a=i/10*Math.PI*2+r()*0.7,d=i?0.05+r()*0.17:0,h=0.14+r()*0.2,w=0.014+r()*0.011,ln=0.04+r()*0.17,ca=Math.cos(a),sa=Math.sin(a),
+  if(flower==='grain'){
+    const straw=[.77,.75,.51],light=[1.22,1.18,.94],husk=[.92,.81,.62];
+    for(let i=0;i<6;i++){
+      const x=r()*.41-.205,z=r()*.41-.205,h=.26+r()*.075,d=.022+r()*.03;
+      // Crossed stems with alternating husks and a fine awn at the tip.
+      for(const [u,v] of [[1,0],[0,1]]){
+        const at=(a,b)=>[x+u*a+d*b,h*b,z+v*a];
+        tri(at(-.004,0),at(.004,0),at(0,1.18),straw,straw,light);
+        for(let j=0;j<5;j++){
+          const b=.94+j*.036,side=(j%2?1:-1);
+          tri(at(-side*.003,b),at(side*.007,b+.047),at(side*.008,b+.091),husk,light,straw);
+        }
+        tri(at(-.002,1.09),at(.002,1.09),at(.004,1.255),straw,light,light);
+      }
+    }
+  }else if(!flower)for(let i=0;i<10;i++){const a=i/10*Math.PI*2+r()*0.7,d=i?0.05+r()*0.17:0,h=0.14+r()*0.2,w=0.014+r()*0.011,ln=0.04+r()*0.17,ca=Math.cos(a),sa=Math.sin(a),
       bx=ca*d,bz=sa*d,t=a+(r()-0.5)*1.6,F=[0.66,0.68,0.66],T=[1.14,1.12,0.95];
     tri([bx-sa*w,0,bz+ca*w],[bx+sa*w,0,bz-ca*w],[bx+Math.cos(t)*ln,h,bz+Math.sin(t)*ln],F,F,T);}
   else for(let i=0;i<5;i++){const a=i/5*Math.PI*2+r(),d=0.04+r()*0.14,x=Math.cos(a)*d,z=Math.sin(a)*d,y=0.2+r()*0.13,q=0.02+r()*0.012,W=[1,1,1],M=[0.8,0.78,0.66];
@@ -68,6 +84,7 @@ function grGeo(flower){const p=[],c=[],r=rng(flower?977:311);
 function grMesh(flower,max){const g=grGeo(flower);g.setAttribute('gA',new THREE.InstancedBufferAttribute(new Float32Array(max),1));
   const m=new THREE.InstancedMesh(g,grassMat,max);m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3),3);
   m.count=0;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=false;m.visible=false;scene.add(m);return m;}
+const grain=detailed('farm')?grMesh('grain',GR_MAX):null;
 GR.m=grMesh(false,GR_MAX);GR.f=grMesh(true,GR_FMAX);
 
 // --- where they grow
@@ -151,6 +168,10 @@ const GR_CROP={pasture:null,wheat:{k:2.4,tint:[0.84,0.7,0.36],size:2.7,dry:0.3,p
 function grCellNw(ch,i,j,L,r,g){const hs=g.hs,S=5,ox=(ch.cx+0.5)*CH,oz=(ch.cz+0.5)*CH,x0=ox-HALF+i*S,z0=oz-HALF+j*S,xm=x0+S/2,zm=z0+S/2;
   const bm=biomeAt(xm,zm),B=NW.BIOMES[bm];let K=GR_NW[bm];if(!B||!B.grass||!K)return;
   if((bm==='farmland'||bm==='vineyard')&&ntwIn(xm,zm)<0.5){const Fd=nwField(xm,zm);if(Fd.edge>3.5){const c=GR_CROP[Fd.crop];if(c==='none')return;if(c)K=c;}}
+  if(grain&&(K===GR_CROP.wheat||K===GR_CROP.barley)){
+    if(!g.grain)g.grain=new Uint8Array(256);
+    g.grain[j*16+i]=1;
+  }
   const d=nwDist(xm,zm),F=NW.FLAG;if(d<(bm==='beach'||bm==='dunes'?14:30))return;if(nwFlags(xm,zm)&(F.rock|F.snow|F.lake))return;
   const h=(a,b)=>hs[(j+b)*17+i+a],hm=(h(0,0)+h(1,0)+h(0,1)+h(1,1))/4,gx=((h(1,0)+h(1,1))-(h(0,0)+h(0,1)))/(2*S),gz=((h(0,1)+h(1,1))-(h(0,0)+h(1,0)))/(2*S),l=Math.hypot(gx,1,gz);
   if(1/l<0.82||hm<SEA_Y+0.4)return;const wl=nwWaterAt(xm,zm);
@@ -177,7 +198,7 @@ function grBuild(ch,until){let g=ch.gr;const f=GR_KINDS[ch.type];
 // --- drawing
 const _grNear=[];
 function grFill(cx,cz){const R=GR.R,k=GR.k,M=GR.m,F=GR.f,ma=M.instanceMatrix.array,mc=M.instanceColor.array,mg=M.geometry.attributes.gA.array,
-    fa=F.instanceMatrix.array,fc=F.instanceColor.array,fg=F.geometry.attributes.gA.array,reach=R+GR_MOVE+1;let n=0,nf=0;
+    fa=F.instanceMatrix.array,fc=F.instanceColor.array,fg=F.geometry.attributes.gA.array,reach=R+GR_MOVE+1;let n=0,nf=0,ng=0;
   const mat=(A,q,x,y,z,nx,nz,s,sw=s)=>{const ny=Math.sqrt(Math.max(0.1,1-nx*nx-nz*nz)),t=(x*12.9898+z*78.233)%6.2832,c=Math.cos(t),sn=Math.sin(t);
     // (its up is the slope's; turned its own way round that)
     let ax=c,ay=-(c*nx+sn*nz)/ny,az=sn;const al=Math.hypot(ax,ay,az);ax/=al;ay/=al;az/=al;
@@ -188,16 +209,24 @@ function grFill(cx,cz){const R=GR.R,k=GR.k,M=GR.m,F=GR.f,ma=M.instanceMatrix.arr
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)for(let t=g.off[j*16+i],e=g.off[j*16+i+1];t<e;t++){const q=t*GR_S,x=a[q],z=a[q+2],rk=a[q+4];
       if(rk>k)continue;  // (fewer of them on the lower setting)
       const rt=R*(1-0.66*rk/k),dx=x-cx,dz=z-cz;if(dx*dx+dz*dz>(rt+GR_MOVE+0.5)*(rt+GR_MOVE+0.5))continue;
-      if(n<GR_MAX){mat(ma,n*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3]);mc[n*3]=a[q+7];mc[n*3+1]=a[q+8];mc[n*3+2]=a[q+9];mg[n]=rt;n++;}
+      const cereal=grain&&g.grain?.[j*16+i];
+      if(cereal&&ng<GR_MAX){
+        mat(grain.instanceMatrix.array,ng*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3],1.58);
+        for(let u=0;u<3;u++)grain.instanceColor.array[ng*3+u]=a[q+7+u];
+        grain.geometry.attributes.gA.array[ng++]=rt;
+      }
+      if(n<GR_MAX){mat(ma,n*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3],cereal?1.38:a[q+3]);mc[n*3]=a[q+7];mc[n*3+1]=a[q+8];mc[n*3+2]=a[q+9];mg[n]=rt;n++;}
       if(a[q+10]&&nf<GR_FMAX){const C=GR_FLOWERS[a[q+10]-1];mat(fa,nf*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3],Math.min(a[q+3],1.3));  // (a tall crop's flowers rise with it, but stay their own width)
        fc[nf*3]=C[0];fc[nf*3+1]=C[1];fc[nf*3+2]=C[2];fg[nf]=rt;nf++;}}}
-  for(const [m,c] of [[M,n],[F,nf]]){m.count=c;m.visible=c>0;m.position.set(cx,0,cz);m.updateMatrixWorld();
+  const batches=[[M,n],[F,nf]];
+  if(grain)batches.push([grain,ng]);
+  for(const [m,c] of batches){m.count=c;m.visible=c>0;m.position.set(cx,0,cz);m.updateMatrixWorld();
     m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=m.geometry.attributes.gA.needsUpdate=true;}
   GR.x=cx;GR.z=cz;GR.n=n;GR.nf=nf;GR.dirty=false;}
 // every frame (main loop, once the camera is placed)
 function updateGrass(){const lv=OPT.plants|0;
   if(lv!==GR.lvl){GR.lvl=lv;GR.R=lv>1?34:22;GR.k=lv>1?1:0.55;GR.dirty=true;}
-  if(!lv){GR.m.visible=GR.f.visible=false;return;}
+  if(!lv){if(grain)grain.visible=false;GR.m.visible=GR.f.visible=false;return;}
   const c=camera.position,reach=GR.R+GR_MOVE+1,until=performance.now()+GR_MS;GR_U.grCam.value.set(c.x,c.z);
   // the blocks within reach, nearest first: work out any that aren't done yet (a little a frame)
   _grNear.length=0;

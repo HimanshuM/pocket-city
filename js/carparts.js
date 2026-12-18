@@ -1,4 +1,5 @@
 /* ---------- car parts ---------- */
+import {detailed} from './visuals.js';
 import * as THREE from 'three';
 import {HAIRS,R0,SKINS,clamp,shade} from './util.js';
 import {scene} from './renderer.js';
@@ -156,14 +157,25 @@ function carParts(B,L,col,T,p){if(B.lo)return;if(B.open)carCabin(B,col,T);
 function lampUnit(L,head,x,y,z,w,h,d,box){
   const put=(sx,cx,cy,cw,ch,c,role)=>lampRole(L,role,()=>box?L.box(sx*cx,cy,z,cw,ch,d,c):L.blob(sx*cx,cy,z,cw,ch,d,c,{seg:6,rings:3,dark:1}));
   for(const sx of [-1,1]){const ind=sx<0?LR.indL:LR.indR;
-    if(head){put(sx,x-w*0.13,y,w*0.74,h,HEAD,LR.plain);put(sx,x+w*0.37,y+h*0.1,w*0.25,h*0.8,AMBER,ind);}
+    if(head&&box&&!L.lo&&detailed('vehicles')){
+      const zz=z-d*.5,cy=y+h*.51;
+      L.box(sx*x,y,z,w,h,d,0x20272c);
+      L.box(sx*x,y+h*.89,zz,w,.014,.016,0xc8d8e3);
+      for(const off of [-.30,.035]){
+        const a=sx*(x+off*w),r=Math.min(w*.151,h*.39);
+        L.tube(a,cy,zz,a,cy,zz-.008,r,r*.97,0xb4c2ce,12);
+        L.tube(a,cy,zz-.008,a,cy,zz-.015,r*.79,r*.7,0x53606c,12);
+        L.blob(a,cy-r*.57,zz-.016,r*1.24,r*1.14,.048,HEAD,{seg:10,rings:4,dark:.72});
+      }
+      lampRole(L,ind,()=>{for(let i=0;i<3;i++)L.box(sx*(x+w*.36),y+h*(.11+i*.25),zz-.005,w*.22,h*.18,.012,AMBER);});
+    }else if(head){put(sx,x-w*0.13,y,w*0.74,h,HEAD,LR.plain);put(sx,x+w*0.37,y+h*0.1,w*0.25,h*0.8,AMBER,ind);}
     else if(h>w*0.9){put(sx,x,y+h*0.48,w,h*0.52,TAIL,LR.brake);put(sx,x,y+h*0.24,w,h*0.23,AMBER,ind);put(sx,x,y,w,h*0.23,REVW,LR.rev);}
     else{put(sx,x-w*0.39,y+h*0.1,w*0.2,h*0.8,REVW,LR.rev);put(sx,x+0.02,y,w*0.56,h,TAIL,LR.brake);put(sx,x+w*0.39,y+h*0.05,w*0.2,h*0.9,AMBER,ind);}}}
 
 /* wheels: one model for every car's wheels (the instanced `wheels` in js/cars.js), axle along x, both faces alike so
    it's right either side: a tyre with rounded shoulders and sidewalls, a rim lip, a dark dish and barrel inside, five
    spokes and a hub. R: its radius (each car scales it to its own) */
-function wheelModel(R){const B=new GB(),TY=0x1a1a1d,SW=0x26272b,RIM=0xc4c8ce,DK=0x2c2e33,n=14;
+function wheelModel(R){const B=new GB(),TY=0x1a1a1d,SW=0x26272b,RIM=0xc4c8ce,DK=0x2c2e33,hi=detailed('vehicles'),n=hi?28:14;
   B.tube(-0.13,0,0,0.13,0,0,R,R,TY,n,{top:false});
   for(const s of [-1,1]){const x=a=>s*a;
     B.tube(x(0.13),0,0,x(0.15),0,0,R,R*0.92,TY,n,{top:false});
@@ -172,7 +184,17 @@ function wheelModel(R){const B=new GB(),TY=0x1a1a1d,SW=0x26272b,RIM=0xc4c8ce,DK=
     B.tube(x(0.148),0,0,x(0.1),0,0,R*0.64,R*0.62,DK,n,{top:false,twoSided:true});  // the barrel
     B.tube(x(0.09),0,0,x(0.1),0,0,R*0.62,R*0.62,DK,n);  // the dish
     B.tube(x(0.1),0,0,x(0.155),0,0,R*0.2,R*0.16,RIM,8);  // the hub
-    for(let i=0;i<5;i++){const a=i/5*Math.PI*2,c=Math.cos(a),si=Math.sin(a);B.tube(x(0.145),c*R*0.17,si*R*0.17,x(0.125),c*R*0.62,si*R*0.62,R*0.07,R*0.06,RIM,4,{top:false});}}
+    if(hi){
+      for(const off of [.035,.088])B.tube(x(off-.007),0,0,x(off+.007),0,0,R+.001,R+.001,0x0e1013,n,{top:false});
+      B.tube(x(.1),0,0,x(.107),0,0,R*.49,R*.49,0x7a7772,20);
+      B.tube(x(.154),0,0,x(.16),0,0,R*.108,R*.108,0x454951,12);
+      for(let i=0;i<5;i++){
+        const a=i*1.256637;
+        const at=(d,r,q)=>[x(d),R*r*Math.cos(q),R*r*Math.sin(q)];
+        B.tube(...at(.15,.144,a),...at(.162,.144,a),.009,.009,DK,6);
+        for(const dir of [-1,1])B.tube(...at(.146,.17,a),...at(.135,.657,a+dir*.23),.025,.015,RIM,5,{top:false});
+      }
+    }else for(let i=0;i<5;i++){const a=i/5*Math.PI*2,c=Math.cos(a),si=Math.sin(a);B.tube(x(0.145),c*R*0.17,si*R*0.17,x(0.125),c*R*0.62,si*R*0.62,R*0.07,R*0.06,RIM,4,{top:false});}}
   const g=B.build();g.deleteAttribute('uv');return g;}
 // the plain wheel for cars further off: a 10-sided tyre and a 5-sided hubcap each side (so you can see it turn)
 function wheelModelLo(R){const B=new GB();B.tube(-0.15,0,0,0.15,0,0,R,R,0x1c1c20,10,{bot:true});

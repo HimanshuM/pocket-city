@@ -1,4 +1,5 @@
 /* ---------- player ---------- */
+import {loadPeople,visualAssets} from './visuals.js';
 import {clamp,lerp,wrapA} from './util.js';
 import {FOOT_DROP,FOOT_FALL,FOOT_MAX,FOOT_OFF,FOOT_SLIDE,FOOT_SLOW,FOOT_TUMBLE,footSlope,groundY,outBlocked,slopeY} from './world.js';
 import {SEA_Y} from './coast.js';
@@ -27,6 +28,7 @@ import {BAIL_V,airFolkPush,azFolkPush,bailOut,beachFolkPush,bikeFoot,bikeThrowPl
   planeExit,playing,safariBoard,seaUse,serviceUse,shopTalk,sitDown,sleep,standUp,swimStep,thingUse,toast,touristPush,
   townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14,true)};
+visualAssets.ready=loadPeople(player.man);
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
   if(swimStep(dt,inp))return;  // (in deep water round Sunset Cay: swimming and diving, js/v2sea.js)
