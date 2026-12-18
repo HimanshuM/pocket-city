@@ -131,26 +131,31 @@ const FO_NT=6;  // (the first FO_NT kinds are trees)
 // --- the material: propMat's look, for instanced meshes, and the dissolve between near and far forms.
 // fT (per instance): x 1 near form, -1 far form, 0 undergrowth (shrinks away); y its reach
 const FO_U={fCam:{value:new THREE.Vector2()},fW:{value:FO_W}};
-const foMat=new THREE.MeshLambertMaterial({vertexColors:true});
-addNightLights(foMat,0.55);addContact(foMat,0.5,0.4);addClouds(foMat);
-{const prev=foMat.onBeforeCompile;foMat.onBeforeCompile=(sh,r)=>{prev(sh,r);Object.assign(sh.uniforms,WIND_U);sh.vertexShader=WIND_GLSL+sh.vertexShader.replace('#include <begin_vertex>',WIND_SWAY);};}
-addSurface(foMat,'prop');
-{const prev=foMat.onBeforeCompile;
-  foMat.onBeforeCompile=(sh,r)=>{prev(sh,r);Object.assign(sh.uniforms,FO_U);
-    sh.vertexShader='attribute vec2 fT;uniform vec2 fCam;uniform float fW;varying float vFk;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+// Solid distant crowns use the original single-sided surface shader. Near
+// foliage already has bark and leaf textures and needs no pavement or wear code.
+function forestMaterial(cards){
+  const foMat=new THREE.MeshLambertMaterial({vertexColors:true});
+  addNightLights(foMat,0.55);addContact(foMat,0.5,0.4);addClouds(foMat);
+  {const prev=foMat.onBeforeCompile;foMat.onBeforeCompile=(sh,r)=>{prev(sh,r);Object.assign(sh.uniforms,WIND_U);sh.vertexShader=WIND_GLSL+sh.vertexShader.replace('#include <begin_vertex>',WIND_SWAY);};}
+  if(!cards)addSurface(foMat,'prop');
+  {const prev=foMat.onBeforeCompile;
+    foMat.onBeforeCompile=(sh,r)=>{prev(sh,r);Object.assign(sh.uniforms,FO_U);
+      sh.vertexShader='attribute vec2 fT;uniform vec2 fCam;uniform float fW;varying float vFk;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   {vec3 ip=(modelMatrix*vec4(instanceMatrix[3].xyz,1.0)).xyz;float d=distance(ip.xz,fCam),f=1.0-smoothstep(fT.y-fW,fT.y,d);
    if(fT.x>0.5)vFk=f;else if(fT.x<-0.5)vFk=-1.0-f;else{vFk=2.0;transformed*=1.0-smoothstep(fT.y*0.7,fT.y,d);}}`);
-    // (the same screen pattern both ways: a near form keeps the pixels a far one leaves out)
-    sh.fragmentShader='varying float vFk;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+      // (the same screen pattern both ways: a near form keeps the pixels a far one leaves out)
+      sh.fragmentShader='varying float vFk;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
   {float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));if(vFk>-0.5){if(n>=vFk)discard;}else if(n< -1.0-vFk)discard;}`);};
-  const key=foMat.customProgramCacheKey;foMat.customProgramCacheKey=()=>key.call(foMat)+'+forest';}
+    const key=foMat.customProgramCacheKey;foMat.customProgramCacheKey=()=>key.call(foMat)+'+forest';}
+  return foMat;
+}
 const lush=detailed('vegetation');
+const foMat=forestMaterial(false),closeMat=lush?forestMaterial(true):foMat;
 const forestDepth=propDepthMat.clone();
 forestDepth.onBeforeCompile=propDepthMat.onBeforeCompile;
-if(lush)plantMaterial(foMat,forestDepth);
+if(lush)plantMaterial(closeMat,forestDepth);
 function foMesh(geo,max,shadow){geo.setAttribute('fT',new THREE.InstancedBufferAttribute(new Float32Array(max*2),2));
-  if(lush&&!geo.attributes.blade)geo.setAttribute('blade',new THREE.BufferAttribute(new Float32Array(geo.attributes.uv.array.length),2));
-  const m=new THREE.InstancedMesh(geo,foMat,max);m.count=0;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=!!shadow;
+  const m=new THREE.InstancedMesh(geo,geo.attributes.blade?closeMat:foMat,max);m.count=0;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=!!shadow;
   if(shadow)m.customDepthMaterial=lush?forestDepth:propDepthMat;m.visible=false;m.position.set(FO_OX,0,FO_OZ);m.updateMatrixWorld();scene.add(m);return m;}
 const FO_MAX=2600,FO_UMAX=2400,FO_FMAX=9000;
 function foMeshes(){if(FO.far)return;
@@ -217,7 +222,9 @@ function foFill(cx,cz){const S=foShow(FO.lvl),T=FO.T,U=FO.U,K=FO_KINDS,n=new Arr
       const x=U[q],z=U[q+2],k=U[q+5],extra=U[q+6]>S.u;
       if(extra&&(!lush||k===8||U[q+6]>.91))continue;
       const ri=(extra?21:S.ur)*(.6+.4*foHash(z,x)),d=Math.hypot(x-cx,z-cz);
-      if(d>=ri+5||n[k]>=FO_UMAX)continue;
+      // These plants cast no shadows. The view cone has slack for camera
+      // rotation and the first 12 m stay populated for turns and movement.
+      if(d>=ri+5||n[k]>=FO_UMAX||(lush&&V&&d>12&&(x-cx)*V[0]+(z-cz)*V[1]<V[2]*d-7))continue;
       const size=U[q+3]*(extra?.73:1);
       put(K[k].m,n[k]++,x,U[q+1],z,size,size,U[q+4],0,ri);
     }}

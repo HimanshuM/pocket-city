@@ -199,7 +199,11 @@ function plantGeometry(P,k){
   const height=[15.8,15.8,12.4,6.2,11.5,3.6,2,1,1.4][k];
   const sway=[.16,.16,.16,.16,.22,.12,.06,.05,.10][k];
   for(let i=0;i<P.uv.length;i+=2){
-    if(P.uv[i]<2){blade[i]=k===4?-2:-1;continue;}
+    if(P.uv[i]<2){
+      // Zero leaves the colours on flower spikes and fruit untouched.
+      if(P.uv[i]<-9.5&&P.uv[i+1]>.4)blade[i]=k===4?-2:-1;
+      continue;
+    }
     blade[i]=P.uv[i]-1;blade[i+1]=P.uv[i+1];
     P.uv[i]=-10-sway*Math.pow(Math.max(0,P.p[i/2*3+1]/height),1.5);P.uv[i+1]=.3;
   }
@@ -228,7 +232,7 @@ function plantMaterial(mat,depth){
           vec4 spray=texture2D(leaves,vec2(vBlade.x-1.,vBlade.y));
           if(spray.a<.32)discard;
           diffuseColor.rgb*=.60+spray.rgb*.87;
-        }`+(m===depth?'':`else if(vBlade.x<-.5 && vSd<-.1 && vSd>-.8){
+        }`+(m===depth?'':`else if(vBlade.x<-.5){
           vec2 st=vec2(atan(vBark.x,vBark.z)*.47746,vBark.y*.72);
           vec3 grain=texture2D(wood,st).rgb;
           diffuseColor.rgb*=clamp(grain*3.2,.32,1.65);
@@ -237,14 +241,14 @@ function plantMaterial(mat,depth){
             diffuseColor.rgb*=.78+.31*smoothstep(.0,.14,band);
           }
         }`));
-      // The distant solid crowns still need the procedural cutouts. Near foliage
-      // already has a mask, and applying the cutouts again breaks up its veins.
+      // Discard hidden sides of the solid branches before shading bark.
       if(m===mat){
         sh.vertexShader=sh.vertexShader.replace('#include <lights_lambert_vertex>',`#include <lights_lambert_vertex>
           #ifdef DOUBLE_SIDED
           if(blade.x>.5){vLightBack=vLightFront*.83;vIndirectBack=vIndirectFront*.91;}
           #endif`);
-        sh.fragmentShader=sh.fragmentShader.replace('if(sdFol>0.5)','if(sdFol>0.5&&vBlade.x==0.)');
+        sh.fragmentShader=sh.fragmentShader.replace('#include <clipping_planes_fragment>',
+          '#include <clipping_planes_fragment>\nif(vBlade.x<.5&&!gl_FrontFacing)discard;');
       }
     };
   }

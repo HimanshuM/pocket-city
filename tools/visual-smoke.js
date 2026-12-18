@@ -60,7 +60,55 @@ async function run(visuals,missing=false){
     }
     const cameraStart=[camera.position.x,camera.position.y,camera.position.z];
     for(let i=0;i<2;i++)loop(performance.now()+i*16);
-    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart}};
+    // Exercise every shop, including narrow counters and cellar stairwells.
+    // Compare the actual generated collision and seating records for each.
+    const rooms=shops().map(B=>{
+      const I=new GB(),GL=new GB(),P=new GB(),G=new GB();
+      const out=shopDraw({hlamps:[]},B,P,G,I,GL);
+      if(detailed('street'))shopDisplay(I,B,SH_DOOR);
+      if(detailed('buildings'))shopFacade(P,G,B,SH_DOOR);
+      for(const g of [I,GL,P,G]){
+        if(g.p.length!==g.c.length||g.p.length!==g.n.length||g.p.length/3*2!==g.uv.length||
+           !g.p.every(Number.isFinite)||!g.uv.every(Number.isFinite)||!g.c.every(Number.isFinite))
+          throw Error('Invalid geometry in '+B.shop[0]);
+      }
+      return [B.shop[0],out,B.tables,B.ppl];
+    });
+    if(!rooms.length)throw Error('No shops tested');
+    // Turn in place on Lone Peak. The renderer may trim ground cover behind
+    // the camera, but tree placement and collisions must stay identical.
+    const x=MOUNT.x-MOUNT.fx*250,z=MOUNT.z-MOUNT.fz*250;
+    camera.position.set(x,groundY(x,z)+1.7,z);
+    camera.fov=72;camera.updateProjectionMatrix();
+    foMeshes();
+    while(!FO.done)foBuild(performance.now()+100);
+    const forest=[];
+    for(const level of [0,1,2]){
+      FO.lvl=level;
+      const boxes=forestBoxes(x,z).slice();
+      for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+        camera.lookAt(x+Math.sin(angle),camera.position.y,z+Math.cos(angle));
+        foFill(x,z);
+        if(!FO.nT||!FO.nF||(level===0&&FO.nU))throw Error('Invalid forest visibility');
+        forest.push([FO.nT,FO.nF,boxes]);
+        if(!detailed('vegetation')||!level)continue;
+        const [fx,fz,cos]=foView(),visible=new Set();
+        for(const {m} of FO_KINDS.slice(FO_NT)){
+          const t=m.instanceMatrix.array;
+          for(let i=0;i<m.count;i++)visible.add((t[16*i+12]+FO_OX)+','+(t[16*i+14]+FO_OZ));
+        }
+        const S=foShow(level),U=FO.U;
+        for(let i=0;i<U.length;i+=7){
+          const dx=U[i]-x,dz=U[i+2]-z,d=Math.hypot(dx,dz);
+          if(d>S.ur||dx*fx+dz*fz<cos*d)continue;
+          const extra=U[i+6]>S.u;
+          if(extra&&(U[i+5]===8||U[i+6]>.91))continue;
+          if(d>=(extra?21:S.ur)*(.6+.4*foHash(U[i+2],U[i])))continue;
+          if(!visible.has(U[i]+','+U[i+2]))throw Error('Missing visible undergrowth');
+        }
+      }
+    }
+    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest}};
   },missing);
   await page.close();
   return result;
@@ -72,5 +120,5 @@ try{
   assert.deepEqual(enhanced.data,original.data);
   assert.deepEqual(await run('player',true),[false,['traveller'],1]);
   assert.deepEqual(errors,[]);
-  console.log('Matched movement, jump, car entry/exit, save, camera start,',original.data.lots.length,'lots and',original.data.solids.length,'chunks. 404 fallback OK.');
+  console.log('Matched movement, jump, car entry/exit, save, camera start,',original.data.lots.length,'lots,',original.data.rooms.length,'shop layouts,',original.data.solids.length,'chunks and',original.data.forest.length,'forest views. 404 fallback OK.');
 }finally{await browser.close();}
