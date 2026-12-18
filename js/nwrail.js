@@ -38,6 +38,7 @@ const NRL_PE=3.5,NRL_PH=NRL_TOP+0.8,NRL_PLAT=220,NRL_LV=40,NRL_TAIL=420,NRL_OVER
 const NRL_BALC=0x77726a,NRL_CESS=0x8b857a,NRL_SLPC=0x9c978d,NRL_RAILC=0x5f5249,NRL_HEAD=0xb9bdc3,NRL_PANEL=0x8d8a83,NRL_FENCE=0x6b6f72;
 // (the lines: each a list of [plan line, first point, last point] pieces joined in order (a piece backwards if first > last))
 const NRL_LINES=[{name:'Ashby - Kingsford Central',parts:[['RAIL',0,7,12],['RAIL',1,2,0]]}];
+const NRL_XO=80,NRL_XG=25;  // (a crossover's length, and how far beyond a terminus's platforms it starts: part 3)
 const NRL_GC=32,nrlKey=(gx,gz)=>(gx+8192)*16384+gz+8192;
 const NRL={g:new Map(),lines:[],stations:[],xs:[],ready:false};
 
@@ -100,6 +101,16 @@ function nrlDraw(E,i,bk,wq,P,boxes,v,G,hl,gl,seats){const j=i+1,C=E.C,hw=C.hw,sh
     const yt=NRL_TOP+0.004;for(const g of [-NRL_G,NRL_G]){up([at(i,g-1.25,yt),at(i,g+1.25,yt),at(j,g+1.25,yt),at(j,g-1.25,yt)],NRL_PANEL);
       for(const r of [-NRL_GA,NRL_GA]){up([at(i,g+r-0.04,yt+0.006),at(i,g+r+0.04,yt+0.006),at(j,g+r+0.04,yt+0.006),at(j,g+r-0.04,yt+0.006)],NRL_HEAD);
         up([at(i,g+r+0.04*Math.sign(-r),yt+0.005),at(i,g+r+0.11*Math.sign(-r),yt+0.005),at(j,g+r+0.11*Math.sign(-r),yt+0.005),at(j,g+r+0.04*Math.sign(-r),yt+0.005)],0x2c2a28);}}  // (the flangeway inside each rail)
+    // the crossing's posts, drawn by the stretch it's in: a pole, a crossbuck, the lights' black board with two red lamps
+    // (lit by js/nwtrains.js), the barrier's motor box on the right-hand ones (its boom: js/nwtrains.js); solid
+    const X=lx[2];if(X.R===E&&X.k>=i&&X.k<j)for(const Q of nrlXPosts(X)){const [lx2,,lz2]=v(Q.x,0,Q.z),y=Q.y,[fx,fz]=Q.f,cx=-fz,cz=fx;
+      P.cyl(lx2,y-0.4,lz2,0.09,3.75,0xe8e6e0,8,0.07);
+      const bd=(o,h,w,hh,col,d)=>{const q=(a,b)=>v(Q.x+cx*a+fx*d,y+b,Q.z+cz*a+fz*d);wq([q(o-w,h),q(o+w,h),q(o+w,h+hh),q(o-w,h+hh)],[fx,0,fz],col);};
+      bd(0,2.12,0.62,0.62,0x15171a,0.1);for(const e of [-0.38,0.38]){const [ex,ey,ez]=v(Q.x+cx*e+fx*0.13,y+2.43,Q.z+cz*e+fz*0.13);P.cyl(ex,ey-0.13,ez,0.14,0.26,0x3a1210,10);}
+      for(const sgn of [-1,1]){const q=(a,b)=>v(Q.x+cx*a+fx*0.12,y+3.15+b,Q.z+cz*a+fz*0.12),L=0.62,W=0.09,c=Math.SQRT1_2;  // (a crossbuck: two boards crossing at 45 degrees)
+        const p=(l,w)=>q((l*sgn-w)*c,(l+w*sgn)*c);wq([p(-L,-W),p(L,-W),p(L,W),p(-L,W)],[fx,0,fz],sgn>0?0xf4f2ec:0xf0eee6);}
+      if(Q.boom){const [mx,,mz]=v(Q.x+Q.ax*0.35,0,Q.z+Q.az*0.35);P.box(mx-0.25,y,mz-0.25,0.5,1.15,0.5,0xe8e6e0);}
+      boxes.push([Q.x-0.3,Q.z-0.3,Q.x+0.3,Q.z+0.3,y+3.6,y-0.5]);}
     return;}
   // the cess each side (gravel, a little over the levelled ground) and its edge down into it; not on a bridge (the deck's walkway)
   if(!bk)for(const sg of [-1,1]){up([at(i,sg*hw,0.06),at(i,sg*sh,0.06),at(j,sg*sh,0.06),at(j,sg*hw,0.06)],NRL_CESS);
@@ -116,6 +127,12 @@ function nrlDraw(E,i,bk,wq,P,boxes,v,G,hl,gl,seats){const j=i+1,C=E.C,hw=C.hw,sh
   for(const g of [-NRL_G,NRL_G])for(const r of [-NRL_GA,NRL_GA]){const o=g+r;
     up([at(i,o-0.036,NRL_TOP),at(i,o+0.036,NRL_TOP),at(j,o+0.036,NRL_TOP),at(j,o-0.036,NRL_TOP)],NRL_HEAD);
     for(const sg of [-1,1])wq([at(i,o+sg*0.036,NRL_SLP),at(j,o+sg*0.036,NRL_SLP),at(j,o+sg*0.036,NRL_TOP),at(i,o+sg*0.036,NRL_TOP)],[na*sg,0,ma*sg],NRL_RAILC);}
+  // a crossover: two more rails along its S-curve between the tracks, and timbers across the gap under it
+  {const Z=nrlXoAt(E,(E.s[i]+E.s[j])/2);if(Z){const o0=nrlXoOff(Z)(E.s[i]),o1=nrlXoOff(Z)(E.s[j]);
+    for(const r of [-NRL_GA,NRL_GA]){up([at(i,o0+r-0.036,NRL_TOP+0.003),at(i,o0+r+0.036,NRL_TOP+0.003),at(j,o1+r+0.036,NRL_TOP+0.003),at(j,o1+r-0.036,NRL_TOP+0.003)],NRL_HEAD);
+      for(const sg of [-1,1])wq([at(i,o0+r+sg*0.036,NRL_SLP),at(j,o1+r+sg*0.036,NRL_SLP),at(j,o1+r+sg*0.036,NRL_TOP+0.003),at(i,o0+r+sg*0.036,NRL_TOP+0.003)],[na*sg,0,ma*sg],NRL_RAILC);}
+    for(const f of [0.25,0.75]){const l=(a,b)=>a+(b-a)*f,px=l(E.pts[i][0],E.pts[j][0]),pz=l(E.pts[i][1],E.pts[j][1]),py=l(E.y[i],E.y[j])+NRL_SLP,c=(o,a)=>v(px+na*o+tx/tl*a,py,pz+ma*o+tz/tl*a);
+      up([c(-0.62,-0.13),c(0.62,-0.13),c(0.62,0.13),c(-0.62,0.13)],NRL_SLPC);}}}
   // the fence each side (posts and wires), at the cess's outer edge; solid in 4 m pieces; not on a bridge, by a wall or near a level crossing
   if(!bk)for(const sg of [-1,1]){const si=sg>0?1:0;if(E.wl[si][i]||E.wl[si][j])continue;if(nrlInX(E,E.s[i]-3)||nrlInX(E,E.s[j]+3))continue;
     if(E.st&&E.st.some(S=>Math.abs(E.s[i]-S.s)<NRL_PLAT/2+12))continue;  // (the stations: their platforms and buildings, part 2)
@@ -138,7 +155,7 @@ function nrlSurf(R,d,ry,k,si){if(R.pf&&si!==undefined){const w=R.pf[si][k];if(w>
 // NRL_PH over the formation (E.pf[side][i]: its back's distance, 0 none); S.yP the platforms' level; S.fbU where the
 // footbridge crosses (the station's frame: u = S.side * (s - S.s), v toward the town or city); S.open: stretches [si, s0, s1]
 // where a platform's back opens onto the building or concourse; S.can: canopies [si, s0, s1]; S.shed: a city's train shed
-function nrlPlatforms(E){const n=E.n;E.pf=[new Float32Array(n),new Float32Array(n)];
+function nrlPlatforms(E){const n=E.n;E.pf=[new Float32Array(n),new Float32Array(n)];nrlXoSet(E);
   for(const S of E.st){const city=S.kind==='city',[px,pz]=S.p,[nx,nz]=E.nrm[S.i];
     let at=S.at;if(!at){let bd=1e18;for(const C of NW.CITIES){const [x,z]=NW.toWorld(C[1],C[2]),d=(x-px)**2+(z-pz)**2;if(d<bd){bd=d;at=[x,z];}}}
     S.side=Math.sign((at[0]-px)*nx+(at[1]-pz)*nz)||1;S.city=city;S.pb=city?11:9.2;S.L=city?110:95;S.yP=E.y[S.i]+NRL_PH;S.fbU=city?-30:30;S.si=S.side>0?1:0;
@@ -152,6 +169,21 @@ function nrlPlatforms(E){const n=E.n;E.pf=[new Float32Array(n),new Float32Array(
     S.items=[];const md=(a,m)=>((a%m)+m)%m;for(const si of [0,1])for(let u=-2*Math.floor((S.L-6)/2);u<=S.L-6;u+=2){const s=S.s+u;if(busy(s))continue;const k=Math.round(u);
       if(md(k,18)===0)S.items.push({s,si,kind:'bench'});else if(md(k,14)===4&&!cov(si,s))S.items.push({s,si,kind:'lamp'});else if(md(k,40)===10)S.items.push({s,si,kind:'name'});else if(md(k,30)===16)S.items.push({s,si,kind:'bin'});}}}
 // the station of rail E whose platforms reach distance s along it, or null
+// the crossovers (part 3): before each end station a train coming in crosses from its own track (on its right) to the
+// other one, so it leaves on its right again. E.xo: [s0, s1] zones; along them the crossing rails' offset from the middle
+// eases from +NRL_G (at s0) to -NRL_G (at s1), whichever way a train runs through it
+function nrlXoSet(E){E.xo=[];if(E.st.length<2)return;const A=E.st[0],B=E.st[E.st.length-1],a=A.s+A.L+NRL_XG,b=B.s-B.L-NRL_XG;
+  E.xo.push({s0:a,s1:a+NRL_XO,S:A},{s0:b-NRL_XO,s1:b,S:B});}
+const nrlXoOff=Z=>s=>{const t=clamp((s-Z.s0)/(Z.s1-Z.s0),0,1);return NRL_G*(1-2*t*t*(3-2*t));};
+const nrlXoAt=(E,s)=>{if(E.xo)for(const Z of E.xo)if(s>=Z.s0&&s<=Z.s1)return Z;return null;};
+// a level crossing's posts (world): on each side of the line, at each kerb, a post with flashing lights facing traffic
+// coming up to it and a crossbuck; the one on traffic's right has a barrier whose boom, down, reaches across its half
+// of the road (bx, bz the pivot, ax, az the way it points down, len). f: the way the lights face (toward traffic)
+function nrlXPosts(X){if(X.posts)return X.posts;const E=X.E,R=X.R,i=clamp(X.i,1,E.n-2),[px,pz]=E.pts[i],tx0=E.pts[i+1][0]-E.pts[i-1][0],tz0=E.pts[i+1][1]-E.pts[i-1][1],tl=Math.hypot(tx0,tz0)||1,tx=tx0/tl,tz=tz0/tl;
+  const [nx,nz]=E.nrm[i],hw=E.C.hw,a=(R.C.hw+R.C.sh+1.4)/Math.max(0.3,X.sin),out=[];
+  for(const sg of [-1,1])for(const rt of [1,-1]){const o=-sg*rt*(hw+0.75),x=X.x+tx*sg*a+nx*o,z=X.z+tz*sg*a+nz*o,y=E.y[clamp(i+Math.round(sg*a/NRD_STEP),0,E.n-1)]+NRD_Y;
+    out.push({x,z,y,f:[tx*sg,tz*sg],boom:rt===1,ax:sg*rt*nx,az:sg*rt*nz,len:hw+0.45});}  // (f: facing away from the line, toward traffic; the boom from its kerb toward the middle)
+  return X.posts=out;}
 const nrlStAt=(E,s)=>{for(const S of E.st)if(Math.abs(s-S.s)<=S.L+2)return S;return null;};
 // one stretch's platforms (nrlDraw): paving with a white coping and a yellow line along the edge, the edge's face, the back's
 // face and a railing (not where it opens onto the building), the ends closed by a railing; the furniture standing in this
@@ -234,5 +266,5 @@ function nrlCheck(){return (NRD.rails||[]).map(E=>{const P=E.pts;let mn=1e9,at=n
     stations:E.st.map(S=>({name:S.name,s:Math.round(S.s),y:+S.y.toFixed(1),at:S.p.map(Math.round)})),
     grass:nrdGrass(E,i=>!!(nrlInX(E,E.s[i]-2)||nrlInX(E,E.s[i]+2))),  // (how far the ground as drawn comes over y + NRD_Y across the bed: under -0.08 it stays under the ballast's foot)
     crossings:NRL.xs.filter(X=>X.R===E).map(X=>({road:X.E.name,kind:X.kind,at:[Math.round(X.x),Math.round(X.z)],angle:Math.round(Math.asin(Math.min(1,X.sin))*180/Math.PI),rail:+X.R.y[X.k].toFixed(1),road_y:+X.E.y[X.i].toFixed(1)}))};});}
-export {NRL_CLS,NRL_G,NRL_GA,NRL_BAL,NRL_SLP,NRL_TOP,NRL_BW,NRL_PLAT,NRL_LV,NRL_TAIL,NRL_OVER,NRL_LX,NRL_BALC,NRL_CESS,NRL_SLPC,
+export {NRL_XO,NRL_XG,nrlXoSet,nrlXoOff,nrlXoAt,nrlXPosts,NRL_CLS,NRL_G,NRL_GA,NRL_BAL,NRL_SLP,NRL_TOP,NRL_BW,NRL_PLAT,NRL_LV,NRL_TAIL,NRL_OVER,NRL_LX,NRL_BALC,NRL_CESS,NRL_SLPC,
   NRL_RAILC,NRL_HEAD,NRL_PE,NRL_PH,nrlPlatforms,nrlStAt,nrlPlat,NRL_GC,nrlKey,NRL_PANEL,NRL_FENCE,NRL_LINES,NRL,nrlPlan,nrlFind,nrlSetup,nrlCross,nrlInX,nrlDraw,nrlSurf,nrlCheck,nrlOnMini,nrlOnMap};

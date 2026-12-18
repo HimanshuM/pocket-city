@@ -1186,8 +1186,31 @@ pretty basic stations for the towns... the buildings should have some level of a
 - **Checked:** walking up the stairs, over the footbridge and down to the other platform; from the platform through the
   hall out to the forecourt (walls and stair sides hold); pictures inside and out, by day and night; the old world; the
   build.
-- **Not yet:** the ticket windows and machines sell tickets in part 4; the boards are still (live in part 3); no lift;
+- **Not yet:** the ticket windows and machines sell tickets in part 4; no lift;
   nobody walks in the stations yet.
+
+*Part 3 done 2026-12-18: the trains* (js/nwtrains.js).
+- **The service:** Ashby to Kingsford Central and back, two trains (the old world's red and cream carriages, six cars,
+  125 m), a train every 3.5 minutes each way (210 s of the game's clock, so the boards read 3 h 30 apart). A trip is
+  3.96 km in 160 s, up to 144 km/h out in the country, 79 km/h near the stations, slower on curves and over the
+  crossovers; each train stands 50 s at each end. Where a train is comes only from the clock, so they keep time when
+  you hold T or sleep.
+- **Turning back:** just outside each end station's platforms a **crossover** (js/nwrail.js: `E.xo`, two more rails on an
+  S-curve between the tracks, 80 m long); a train coming in crosses from the track on its right to the other one, stops
+  with its middle at the station, and leaves on its right again. The cab lights swap ends (white in front, red behind).
+- **Level crossings:** the lights on each post flash from 16 s before a train gets there until it's past, the barriers come
+  down 5 s later and go up after; posts with crossbucks and light boards at each kerb, the barrier on traffic's right
+  (Kingsford's ring road). Traffic stops at the line while the lights are on (`ntrPathX` in js/nwtraffic.js).
+- **Live boards:** Ashby's departures board and Kingsford Central's departures and arrivals boards show the next trains
+  (time, where to or from, platform, ON TIME, BOARDING while one stands there, ARRIVED).
+- **Solid:** the cars push you and cars away (`ntrBoxes` in `gatherBoxes`).
+- **Checked:** `ntrSweep()`: every second over two whole cycles, no two trains touching (closest 0.68 m, passing on the
+  two tracks); a traffic simulation at the level crossing (1,000 s of game time with trains): no car ever on the
+  crossing while a train was there, queues at the barriers, no car held up by the crossing for long; pictures of trains
+  at both stations, over the river viaduct, at the crossing by day and night, the boards. Draw calls with a train in view: 282 on
+  Kingsford Central's platform, 212 on Ashby's (a train is 12 while you can see it). The old world and the build.
+- **Not yet:** tickets and riding (part 4); trains make no sound (nor did the old world's); next-train displays on the
+  platforms.
 
 **S2. Buses, coaches, taxis.** Lines as routes over the network; stops and shelters by region (the town
 shelter exists); depots as sites in their own frame; coaches town to town; taxis in cities.
@@ -1348,4 +1371,4 @@ Add as you go:
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
 | P4 a city: Kingsford | done (+ review 2026-12-17; city feel: done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
-| S1 railways | parts 1, 2 of 4 done (the track, the stations) | 2026-12-17 | | js/nwrail.js: the pilot's line Ashby - Kingsford Central as a road class: grades, cuttings, viaducts, level crossings and road bridges, fences, maps |
+| S1 railways | parts 1 to 3 of 4 done (the track, the stations, the trains) | 2026-12-17 | | js/nwrail.js: the pilot's line Ashby - Kingsford Central as a road class: grades, cuttings, viaducts, level crossings and road bridges, fences, maps |

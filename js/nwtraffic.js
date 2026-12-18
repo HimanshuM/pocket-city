@@ -12,7 +12,7 @@ import {NRD,NRD_CLS,NRD_STEP,NRD_Y,nrdAt,nrdSurf} from './nwroads.js';
 import {NXW,nxwAt} from './nwxway.js';
 import {ncyLand} from './nwcity.js';
 import {ncbBusy} from './nwcityb.js';
-import {NSL,nslLight,nslOff,nslWants} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {NSL,nslLight,nslOff,nslWants,ntrPathX} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step R4 of docs/new-world-build.md (2026-12-15): traffic on the new world's roads (js/nwroads.js, js/nwxway.js).
    - The network (ntfSetup, made once the roads are): every lane of every road is a path (ntfPath: points about 2 m
      apart with distances, heights and a speed limit at each from its bends); a road is cut into pieces where junctions
@@ -312,6 +312,9 @@ function updateNwTraffic(dt,F){
     // a toll plaza: stop at the barrier, pay, wait for the arm
     if(P.toll&&C.paid!==P){const Z=P.toll.Z,sx=P.toll.s-c.T.hl-0.8;if(C.s<sx+1){hold=Math.min(hold,sx);
       if(c.v<0.3&&C.s>sx-1.5){C.tt=(C.tt||0)+dt;if(C.tt>1.6){Z.tq=Math.max(Z.tq||0,4);if(!Z.m||!Z.m.visible||Z.ang>1.2){C.paid=P;C.tt=0;}}}}else C.paid=P;}
+    // a level crossing ahead whose lights are on (js/nwtrains.js): stop at its line, unless it was too close to stop when
+    // they came on; one past its line goes on
+    for(const [sx,X] of ntrPathX(P)){const at=sx-c.T.hl;if(C.s>at+0.5)continue;if(X.on&&(X.t>2.5||at-C.s>c.v*c.v/(2*NTF_BRK*1.3)-0.5))hold=Math.min(hold,at);break;}
     // joining the expressway: not into its outer lane without a gap there
     if(P.merge&&C.s<P.len-8){const M=ntfMergeOk(c,cand),pre=C.s<P.sB;if(M.vt<1e9)vt=Math.min(vt,Math.max(M.vt,pre&&P.sB-C.s>60?8:pre?0:6));if(!M.ok&&pre){C.mw=(C.mw||0)+dt;hold=Math.min(hold,P.sB);}}  // (once it has started in, it only slows for a car beside it)
     // the diverge it meant to take, but it's still in the inner lane: on along the expressway instead

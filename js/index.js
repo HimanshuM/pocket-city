@@ -110,6 +110,7 @@ export * from './nwstation.js';
 export * from './nwcastle.js';
 export * from './nwtraffic.js';
 export * from './nwsignals.js';
+export * from './nwtrains.js';
 export * from './nwroadside.js';
 export * from './nwfolk.js';
 export * from './v2tunnel.js';

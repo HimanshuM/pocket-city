@@ -25,7 +25,7 @@ import {npkGH} from './nwpark.js';
      hall's middle, trees, lamps, benches, bollards along its front.
    The buildings' plots keep off both (nstKeep, in ncbPlots' barriers, js/nwcityb.js). NST.list: each station's frame for S1. */
 const NST_HL=42,NST_HV=40,NST_HD=22,NST_REACH=140;
-const NST={list:[]};
+const NST={list:[],boards:new Map()};  // (boards: the live departures and arrivals boards, drawn by js/nwtrains.js)
 
 // (from ncyJob, before the plots) each of city C's stations: its frame, and its two plots (pushed into the plots by nstPlots)
 function* nstLayout(C){NST.list=NST.list.filter(S=>S.city!==C.name);const P=C.G.plan;
@@ -191,6 +191,10 @@ const nstTxt=(K,M,str,u,y,v,nu,nv,c,col)=>{const L=str.length*4*c;frKit(K.k,trWa
 // a board on a wall (or hanging) facing (nu, nv): a dark panel with lines of lit text, a title first
 function nstBoard(K,u,y,v,nu,nv,w,lines,o={}){const I=K.I,G=K.G,hb=0.5+lines.length*0.42,F=trWall(u,v,nu,nv,w),EK=frKit(K.k,F);
   EK.slab(I,0,w,y,y+hb,-0.08,0.02,o.bg??0x1b1f26,'ftlrb');
+  // (a live board, o.live {P (the plot), S (the station), kind 'dep' or 'arr'}: only its title here; js/nwtrains.js draws its
+  // rows on a picture just in front, registered in world terms in NST.boards)
+  if(o.live){EK.text(G,lines[0],w/2,y+hb-0.42,0.03,0.07,0xf6f2e6);const L=o.live,k=K.k,[X,Z]=K.W(u,v),[X2,Z2]=K.W(u+nu,v+nv),nl=Math.hypot(X2-X,Z2-Z)||1,nx=(X2-X)/nl,nz=(Z2-Z)/nl,h=hb-0.62;
+    NST.boards.set(L.S.name+'|'+L.kind,{S:L.S,kind:L.kind,x:k.ox+X+nx*0.035,z:k.oz+Z+nz*0.035,y:L.P.y-TK_Y+y+0.08+h/2,nx,nz,w:w-0.2,h,rows:lines.length-1});return;}
   lines.forEach((ln,q)=>{const c=q===0?0.07:0.055;EK.text(G,ln,w/2,y+hb-0.42-q*0.42,0.03,c,q===0?0xf6f2e6:(o.col??0xffb84a));});}
 // a bench at (u, v) along u (or v, if alongV), seat facing (fu, fv); a seat you sit on
 function nstBench(K,k,P,M,u,v,len,fu,fv,alongV){const y=TK_Y,c=0x7a5a3c,m=0x2e3236;
@@ -267,7 +271,6 @@ function nstDraw(K,P,k){const R=P.R,pb=R.pb,uf=R.fbU,DY=NST_DY,y0=TK_Y,n=Math.ce
 // along the right a bakery, a café and a newsagent's kiosk, the toilets; departures and arrivals boards over the doorway, a
 // clock hanging in the middle, benches, a coffered ceiling with lamps, people
 function nstHallIn(K,P,k,dH){const I=K.I,G=K.G,GL=K.GL,y0=TK_Y,R=P.S.R,WD=0x6b4a2e,MB=0xd9d1c0,GR=0x2e4a3c,ch=14.6,vb=-21.4;
-  const others=R?R.E.st.filter(q=>q!==R).map(q=>q.name.toUpperCase()):[];
   // the grand staircase: a flight 12 m wide from the doorway down into the hall, balustrades each side with brass rails
   if(dH>0.2){const n=Math.ceil(dH/0.17),r=dH/n,T=0.3,Ls=n*T;
     for(let q=0;q<n;q++)I.box(0,y0,vb+(q+0.5)*T,12,dH-q*r,T,q%2?MB:0xd0c8b6);
@@ -309,8 +312,8 @@ function nstHallIn(K,P,k,dH){const I=K.I,G=K.G,GL=K.GL,y0=TK_Y,R=P.S.R,WD=0x6b4a
   // the toilets, between the café and the newsagent's
   I.box(12.33,y0,-8.25,0.06,2.3,1.2,GR);nstBoard(K,12.32,y0+2.45,-8.25,-1,0,1.5,['TOILETS'],{col:0xf6f2e6});
   // departures and arrivals over the doorway to the stairs; a clock hanging in the middle
-  nstBoard(K,-3.2,y0+dH+4.4,vb+0.05,0,1,5.8,['DEPARTURES',...others.slice(0,3).map(n=>n.slice(0,16)+'  PLAT 1')]);
-  nstBoard(K,3.2,y0+dH+4.4,vb+0.05,0,1,5.8,['ARRIVALS',...others.slice(0,3).map(n=>n.slice(0,16)+'  PLAT 2')],{col:0x9cf06a});
+  nstBoard(K,-3.2,y0+dH+4.4,vb+0.05,0,1,5.8,['DEPARTURES','','',''],R?{live:{P,S:R,kind:'dep'}}:{});
+  nstBoard(K,3.2,y0+dH+4.4,vb+0.05,0,1,5.8,['ARRIVALS','','',''],R?{live:{P,S:R,kind:'arr'}}:{col:0x9cf06a});
   I.tube(0,y0+ch,-9,0,y0+8.6,-9,0.04,0.04,0x2e3236,4);I.cyl(0,y0+7.7,-9,0.18,0.9,0xb08d3c,8);nstClock(I,G,0,y0+8.2,-8.86,0,1,0.75);nstClock(I,G,0,y0+8.2,-9.14,0,-1,0.75);
   // benches along the front wall either side of the doors (facing in), people waiting and looking at the boards
   for(const u of [-9.6,9.6]){nstBench(K,k,P,I,u,-1.3,3.4,0,-1);}nstMan(K,-9.6,-1.4,0,-1,'sit',null,y0,0.48);
@@ -324,7 +327,6 @@ function nstHallIn(K,P,k,dH){const I=K.I,G=K.G,GL=K.GL,y0=TK_Y,R=P.S.R,WD=0x6b4a
 // platform): a brick booking hall of two floors' height with a slate roof, the ticket office and a café in the wings either
 // side; insides as nstTown's comments say; the forecourt in front
 function nstTown(K,P,k){const R=P.R,y0=TK_Y,BR=0x9c4f38,ST=0xd8ccb0,SL=0x4b5058,GR=0x2e4a3c,WD=0x6b4a2e,D=P.dep,vF=-20,vB=-D,vm=(vF+vB)/2,name=R.name.toUpperCase();
-  const others=R.E.st.filter(q=>q!==R).map(q=>q.name.toUpperCase());
   K.run(()=>{const Pb=K.P,I=K.I,G=K.G,GL=K.GL,B=K.B;
     // the forecourt: paving on the ground as drawn, in 2 m squares
     const hy=(u,v)=>{const [X,Z]=K.W(u,v);return npkGH(k.ox+X,k.oz+Z)+0.07-(P.y-TK_Y);};
@@ -352,8 +354,8 @@ function nstTown(K,P,k){const R=P.R,y0=TK_Y,BR=0x9c4f38,ST=0xd8ccb0,SL=0x4b5058,
     I.box(-9.38,y0+1.0,-25.8,0.36,0.06,3.8,0x8a6a48);nstBoard(K,-9.53,y0+2.5,-25.8,1,0,3.4,['TICKETS']);
     nstMan(K,-8.6,-26.9,-1,0,'stand',null);
     for(const u of [3.4,4.7]){I.box(u,y0,vF-0.73,1.0,1.75,0.55,0xb83a2a);G.box(u,y0+1.1,vF-1.02,0.6,0.45,0.02,0x9fd2ff);K.sol(u,vF-0.73,0.52,0.3,y0+1.8);}
-    nstBoard(K,0,y0+3.55,vB+0.47,0,1,5.6,['DEPARTURES',...others.slice(0,2).map(n=>'TO '+n.slice(0,20)+'  1')]);
-    nstClock(I,G,0,y0+5.5,vB+0.48,0,1,0.55);
+    nstBoard(K,0,y0+3.55,vB+0.47,0,1,5.6,['DEPARTURES','',''],{live:{P,S:R,kind:'dep'}});
+    nstClock(I,G,0,y0+6.3,vB+0.48,0,1,0.55);
     for(const u of [-6,6])nstBench(K,k,P,I,u,vB+1.1,3.2,0,1);nstMan(K,6,vB+1.05,0,1,'sit',null,y0,0.48);nstMan(K,1.5,vB+4.5,0,-1,'stand',null);
     {const u=7.9,v=vF-2.0;I.box(u,y0,v,2.6,1.0,0.5,WD);for(let q=0;q<4;q++)I.box(u-0.9+q*0.6,y0+1.0,v,0.5,0.04+q*0.02,0.4,0xf2f0ea);K.sol(u,v,1.3,0.26,y0+1.05);
       I.box(u,y0,vF-0.6,2.8,1.8,0.25,WD);for(let q=0;q<12;q++)I.box(u-1.1+(q%4)*0.72,y0+0.4+Math.floor(q/4)*0.45,vF-0.74,0.55,0.35,0.04,[0xd33a2a,0x2f6ad0,0xf2d23a,0x2aa05a][q%4]);
