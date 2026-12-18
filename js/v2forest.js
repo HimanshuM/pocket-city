@@ -1,6 +1,6 @@
 /* ---------- the forest on Lone Peak ---------- */
 import {detailed} from './visuals.js';
-import {crown,plantGeometry,plantMaterial} from './botany.js';
+import {crown,understory,plantGeometry,plantMaterial} from './botany.js';
 import * as THREE from 'three';
 import {OPT,clamp,lerp,rng,smooth} from './util.js';
 import {camera,hemi,scene,sun} from './renderer.js';
@@ -155,7 +155,7 @@ function foMesh(geo,max,shadow){geo.setAttribute('fT',new THREE.InstancedBufferA
 const FO_MAX=2600,FO_UMAX=2400,FO_FMAX=9000;
 function foMeshes(){if(FO.far)return;
   FO_KINDS.forEach((K,k)=>{const P=new GB();
-    if(lush&&(k<4||k===8))crown(P,K.g,k);else K.f(P,K.g);
+    if(!lush)K.f(P,K.g);else if(k<4||k===8)crown(P,K.g,k);else understory(P,K.g,k);
     K.tris=P.i.length/3;K.m=foMesh(lush?plantGeometry(P,k):P.build(),k<FO_NT?FO_MAX:FO_UMAX,k<FO_NT);});
   FO.far=foMesh(foFarGeo(),FO_FMAX,false);}
 
