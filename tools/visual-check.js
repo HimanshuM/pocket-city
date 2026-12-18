@@ -36,6 +36,7 @@ try {
   console.log(report);
   const closeups=process.env.CLOSEUPS?['grove','palm','shop']:[];
   if(process.env.INTERIORS)closeups.push('cafe','books','bakery');
+  if(process.env.OUTDOORS)closeups.push('arrival','circle','trail');
   for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
     const {png,...view}=await page.evaluate(({name,samples})=>{
       const e=RD_EDGES.find(e=>e.name==='Market Street'),q=edgeAt(e,58);
@@ -49,6 +50,17 @@ try {
         const b=TW_BLD.filter(b=>b.shop&&b.road===e.name).sort((a,b)=>distance(a)-distance(b))[0];
         x=b.x+b.s*(b.d/2+1);z=b.z+b.c*(b.d/2+1);
         eye=[b.c*3+b.s*5,1.65,-b.s*3+b.c*5];target=[-b.s,2,-b.c];fov=53;
+      }
+      if(name==='arrival'){
+        x=V2_START.x;z=V2_START.z;eye=[.5,2.35,3.55];target=[.5,1.1,-8];fov=62;
+      }
+      if(name==='circle'){
+        const n=Object.values(RD_NODES).find(n=>n.kind==='rb');
+        x=n.x;z=n.z;eye=[-21,2.4,7];target=[0,3.6,0];fov=57;
+      }
+      if(name==='trail'){
+        x=MOUNT.x-MOUNT.fx*211;z=MOUNT.z-MOUNT.fz*211;
+        eye=[0,1.65,0];target=[5,2.5,8];fov=69;
       }
       if(['cafe','books','bakery'].includes(name)){
         const b=TW_BLD.filter(b=>b.shop?.[0]===name.toUpperCase()).sort((a,b)=>b.w-a.w)[0];
@@ -106,7 +118,7 @@ try {
       const y=player.y=groundY(x,z);
       player.h=0;player.man.g.position.set(x,y,z);player.man.g.rotation.set(0,0,0);
       standPose(player.man);
-      player.man.g.visible=['market','portrait','player'].includes(name);
+      player.man.g.visible=['market','portrait','player','arrival'].includes(name);
       camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
       setDayT(.41);updateSky(0,F);updateWeather(0);updateClouds(0);
@@ -128,7 +140,7 @@ try {
         if(_grNear.every(ch=>ch.gr?.a))break;
       }
       updateForest(0);
-      if(name==='jungle'||name==='summit')while(!FO.done)updateForest(.05);
+      if(name==='jungle'||name==='summit'||name==='trail')while(!FO.done)updateForest(.05);
       for(let i=0;i<45;i++){updateFarTerrain(F);if(NEW_WORLD){updateNwFar(F);if(name==="farm"||name==="crops")updateNwPlants(.01);}}
       const key=Math.floor(x/CH)+','+Math.floor(z/CH)+',';
       for(let i=0;i<2500&&!terFarKey.startsWith(key);i++)updateFarTerrain(F);

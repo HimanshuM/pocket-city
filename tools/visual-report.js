@@ -7,9 +7,10 @@ const json=p=>JSON.parse(readFileSync(p));
 const comparePass=process.argv.includes('--refinements');
 const environment=process.argv.includes('--environment');
 const interiors=process.argv.includes('--interiors');
-assert([comparePass,environment,interiors].filter(Boolean).length<=1,'Choose one comparison per run');
-const original=!comparePass&&!environment&&!interiors;
-const prior=interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
+const outdoors=process.argv.includes('--outdoors');
+assert([comparePass,environment,interiors,outdoors].filter(Boolean).length<=1,'Choose one comparison per run');
+const original=!comparePass&&!environment&&!interiors&&!outdoors;
+const prior=outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
 const series=folder=>{
   const baseline=original?'before':prior+folder;
   return {baseline,folder,before:json(dir+baseline+'/report.json'),after:json(dir+folder+'/report.json')};
@@ -18,6 +19,7 @@ const main=series('after'),{before,after}=main;
 // Capture the same series from a fresh game on each side to match streaming history.
 const macro=environment||interiors?series('macro'):null;
 const rooms=interiors?series('rooms'):null;
+const outside=outdoors?series('outside'):null;
 const live=json(dir+'benchmark.json');
 const assets=['character','surface'].flatMap(k=>json('docs/'+k+'-assets.json'));
 for(const item of assets){
@@ -25,7 +27,10 @@ for(const item of assets){
   assert.equal(file.length,item.bytes,item.local);
   assert.equal(createHash('sha256').update(file).digest('hex'),item.sha256,item.local);
 }
-const titles=interiors?{
+const titles=outdoors?{
+  circle:'Harbour roundabout',arrival:'Sunset Cay car hire',market:'Market Street',front:'Balconies and signs',
+  lamp:'Street lamp',harbour:'Harbour Town aerial',jungle:'Lone Peak jungle',trail:'Trail hillside',car:'Hire car'
+}:interiors?{
   cafe:'Harbour café',books:'Bookshop',bakery:'Bakery counter',shop:'Cycle shop window',
   front:'Harbour façades',market:'Market Street',grove:'Forest floor',
   jungle:'Lone Peak jungle',palm:'Lone Peak palm'
@@ -49,13 +54,13 @@ const storage=assets.reduce((s,i)=>s+i.bytes,0);
 const wrappers=assets.filter(i=>i.category==='character').reduce((s,i)=>s+readFileSync('dist/models/'+i.id+'.glb.js').length,0);
 const png=p=>'data:image/png;base64,'+readFileSync(dir+p+'.png').toString('base64');
 const rows=[],slides=[];
-for(const group of [main,macro,rooms].filter(Boolean))for(const source of [group.before,group.after]){
+for(const group of [main,macro,rooms,outside].filter(Boolean))for(const source of [group.before,group.after]){
   assert.equal(source.world,after.world);
   assert.equal(source.gpu,after.gpu);
 }
 for(const [key,title] of Object.entries(titles)){
   if(comparePass&&!['portrait','player','crowd','market','front','lamp'].includes(key))continue;
-  const source=['shop','grove','palm'].includes(key)?macro:['cafe','books','bakery'].includes(key)?rooms:main;
+  const source=['arrival','circle','trail'].includes(key)?outside:['shop','grove','palm'].includes(key)?macro:['cafe','books','bakery'].includes(key)?rooms:main;
   const a=source.before.views[key],b=source.after.views[key];
   assert(a&&b,'Missing capture for '+key);
   for(const field of ['eye','rotation','fov'])assert.deepEqual(a[field],b[field],key+' '+field);
@@ -113,6 +118,30 @@ storage, render targets, skeleton textures and driver overhead. Total GPU memory
 See [the experiment notes](photorealism-experiment.md) for reproduction and interpretation.
 `;
 if(original)writeFileSync('docs/visual-performance.md',report);
+if(outdoors)writeFileSync('docs/outdoor-performance.md',`# Sunset Cay outdoor comparison
+
+Each pair compares the previous experimental build (\`09c7886\`) with the updated
+outdoors. Both use all visual categories. Cameras, orientations and fields of view
+match. The street and landscape views use the regular capture sequence. Car hire,
+the roundabout and the trail use a separate browser session on each build.
+
+The renderer was ${before.gpu}. Each view uses Medium at 960 × 540 in clear weather
+at 0.41 of a day. Times include pixel readback for ${after.views.market.times.length} renders after one warmup.
+Short software renders vary with host load and streaming. Neither target GPU was measured.
+
+| View | Mean ms | Render FPS | Calls | Triangles | Textures | Mesh MiB |
+|---|---|---|---|---|---|---|
+${rows.join('\n')}
+
+Counts include all render passes and textures retained from earlier views. Mesh MiB
+estimates visible geometry buffers and excludes textures, driver overhead, skeletons
+and render targets. The shared 1024 × 1024 plant texture adds approximately 5.33 MiB
+with RGBA8 mipmaps. The shadows and ferns reuse that texture.
+
+See the [full comparison](visual-performance.md) for live frame times, startup and
+storage compared with the original art. The [experiment notes](photorealism-experiment.md)
+describe how to reproduce these captures.
+`);
 if(interiors)writeFileSync('docs/shop-performance.md',`# Harbour Town and Lone Peak
 
 Each pair compares the previous visual experiment (\`5360278\`) with the new interiors,
@@ -146,13 +175,13 @@ const motion=json(dir+'motion/clip.json');
 assert.equal(motion.length,96);
 const previous=comparePass?json(dir+'iteration1/motion/clip.json'):null;
 if(previous)assert.equal(previous.length,motion.length);
-const output=dir+(interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
+const output=dir+(outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
 let template=readFileSync('tools/visual-viewer.html','utf8');
 if(!original){
   const from=comparePass?'First pass':'Previous',to=comparePass?'Refined':'Updated';
   template=template.replaceAll('Original',from).replace('the original view','the '+from.toLowerCase()+' view')
     .replace('Experimental view',to+' view').replaceAll('Experiment',to).replace('→ experiment','→ '+to.toLowerCase())
-    .replace('Visual experiment',interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
+    .replace('Visual experiment',outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
 }
 writeFileSync(output,template.replace('/*SLIDES*/',()=>JSON.stringify(slides))
   .replace('/*MOTION*/',()=>JSON.stringify(motion)).replace('/*PREVIOUS*/',()=>JSON.stringify(previous)));

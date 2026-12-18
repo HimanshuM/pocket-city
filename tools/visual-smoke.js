@@ -108,7 +108,30 @@ async function run(visuals,missing=false){
         }
       }
     }
-    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest}};
+    // Directly build the island tiles too. The ordinary test starts away from
+    // the island, so the initially streamed chunks don't exercise these props.
+    const island=[],tested=new Set(),plants=detailed('vegetation')?gardenMaterial():null;
+    let batches=0;
+    const places=[V2_START,RD_NODES.w,{x:14545,z:-2710},...TW_BLD.filter(b=>b.road==='Market Street')];
+    for(const point of places){
+      const cx=Math.floor(point.x/CH),cz=Math.floor(point.z/CH),key=cx+','+cz;
+      if(tested.has(key))continue;
+      tested.add(key);
+      const loaded=chunks.has(key);
+      if(!loaded)v2Chunk(cx,cz);
+      const ch=chunks.get(key);
+      for(const mesh of ch.meshes){
+        if(mesh.material!==plants)continue;
+        if(mesh.customDepthMaterial?.map!==plants.map)throw Error('Missing foliage mask');
+        for(const attr of Object.values(mesh.geometry.attributes))
+          if(!attr.array.every(Number.isFinite))throw Error('Bad plant data in '+key);
+        batches++;
+      }
+      island.push([key,ch.boxes.map(box=>({...box})),ch.parked.map(car=>car.obj.position.toArray()),ch.hlamps,ch.seats]);
+      if(!loaded)unloadChunk(ch);
+    }
+    if(plants&&batches<3)throw Error('Missing outdoor batches');
+    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island}};
   },missing);
   await page.close();
   return result;
@@ -120,5 +143,5 @@ try{
   assert.deepEqual(enhanced.data,original.data);
   assert.deepEqual(await run('player',true),[false,['traveller'],1]);
   assert.deepEqual(errors,[]);
-  console.log('Matched movement, jump, car entry/exit, save, camera start,',original.data.lots.length,'lots,',original.data.rooms.length,'shop layouts,',original.data.solids.length,'chunks and',original.data.forest.length,'forest views. 404 fallback OK.');
+  console.log('Matched movement, jump, car entry/exit, save, camera start,',original.data.lots.length,'lots,',original.data.rooms.length,'shop layouts,',original.data.solids.length,'chunks,',original.data.island.length,'island tiles and',original.data.forest.length,'forest views. 404 fallback OK.');
 }finally{await browser.close();}

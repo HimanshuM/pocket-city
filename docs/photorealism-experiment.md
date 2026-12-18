@@ -1,8 +1,8 @@
 # Pocket City visual experiment
 
 This is an opt-in experiment on `photorealism-experiment`, starting from `e7beb49`.
-The largest changes are visible on the player and nearby adults. The world still has a
-stylized appearance, especially from the air.
+The latest changes are easiest to spot around Sunset Cay car hire, the roundabout
+and Market Street. The world still has a stylized appearance, especially from the air.
 
 ## Try it
 
@@ -17,6 +17,37 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Outdoors on Sunset Cay
+
+Open `screenshots/fidelity/outdoors.html` to move a divider between the previous
+experiment (`09c7886`) and this pass. Both sides use all visual categories. Compare
+the trees behind the parked cars, the planting around the roundabout, the shop
+signs seen along the street and the trail hillside. The [outdoor measurements](outdoor-performance.md)
+cover the same nine views.
+
+- `vegetation` replaces trees and shrubs at existing island sites. Some coastal sites
+  now carry palms. The five roundabout trees keep their positions. The same option
+  adds flower beds, bougainvillea on balconies and climbing plants on house corners.
+  A separate seeded generator draws the four plant textures on one local sheet.
+- `buildings` adds the car-hire office, striped canopy and service window. The office
+  remains closed. Market Street shops gain double-sided signs above their awnings.
+- `street` adds lines of pennants. Their ends follow the actual front corners of
+  buildings across the road. The lowest tips hang over four metres above the street.
+
+Each populated 80 m tile owns one extra plant mesh. Its leaves bend with the wind,
+and their shadows use the same motion and cutouts. Leaving a tile releases the
+geometry. The sheet and materials are shared. In the new world, the Plants setting
+also controls nearby ferns. They reuse the grass placement and distance fade,
+with a single instanced batch capped at 1,100 clumps. All new artwork is generated
+by the game. No additional third-party inputs are required.
+
+The clearest improvement is at walking distance. The leaf clusters can look flat
+edge-on, and the distant terrain still switches to simplified trees and buildings.
+The aerial island view shows an existing seam between the near and far ground.
+The added plant batches increase draw calls even where the trees use fewer triangles.
+At the roundabout, calls rose from 179 to 214 while triangle counts fell from
+1,039,049 to 1,015,386. The outdoor gallery opens on that view.
 
 ## Walk-in shops and the forest floor
 
@@ -172,7 +203,20 @@ and a tracked Markdown report. PNG files, raw timings and motion sheets live und
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
 
-To regenerate the latest comparison, set `PREVIOUS_URL` to the URL of the built
+To regenerate the outdoor comparison, set `PREVIOUS_URL` to the built `index.html`
+from `09c7886`. Use the current capture tool and keep the regular `after` capture
+from the commands above. Both outdoor sessions visit the three extra locations
+in the same order.
+
+```sh
+GAME_URL="$PREVIOUS_URL" node tools/visual-check.js iteration4/after
+OUTDOORS=1 GAME_URL="$PREVIOUS_URL" node tools/visual-check.js iteration4/outside 'arrival|circle|trail'
+OUTDOORS=1 GAME_URL="file://$PWD/dist/index.html" node tools/visual-check.js outside 'arrival|circle|trail'
+node tools/visual-report.js --outdoors
+node tools/visual-viewer-check.js
+```
+
+To regenerate the shop comparison, set `PREVIOUS_URL` to the URL of the built
 `index.html` from `5360278`. Use the current capture tool for both builds. Keep the
 regular `after` capture from the commands above. Each additional series starts in
 a fresh session so the visits to earlier scenes are the same on both builds.
@@ -208,7 +252,11 @@ compares original and enabled modes in the old world, including a 90-step moveme
 car entry and exit, save data, the initial camera, building lots and loaded collision boxes.
 It also checks vehicle vertices, a failed player request, the seating, collision boxes
 and customer positions in every shop, and four camera directions at each forest
-quality level. The new-world benchmark advances
+quality level. It builds additional island tiles and compares collision boxes,
+parked cars, light positions and seats. It checks the new plants for finite vertex
+data and matching shadow masks. The offline viewer check also switches plant
+levels in one trail tile. It checks that Plain hides the ferns and restoring Lush
+restores the original count. The new-world benchmark advances
 the game loop for 110 frames per build, including warmup.
 
 ### Rebuild the art only when needed
@@ -233,7 +281,7 @@ python3 tools/assets/surfaces.py
    Swimming, every vehicle seat, accessories and all first-person combinations still need review.
 3. Add more outfits and a transition between crowd levels. The same three adults recur, and
    appearance can switch abruptly at the distance limit. Specialized crowds retain older artwork.
-4. Extend the Lone Peak work to conifers and other regions. Canopy fades still show a dither
+4. Improve distant conifer and tropical tree silhouettes. Canopy fades still show a dither
    pattern. Distant terrain seams and simplified aerial silhouettes are visible in both builds.
 5. Shelf contents and wall prints repeat, and the interior lighting uses fixed highlights.
    Add more stock variants and refine the lighting near entrances. Further work includes full vehicle bodies, boats, stone

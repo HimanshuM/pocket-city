@@ -26,6 +26,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('outdoors.html',dir)))await checkGallery('outdoors',9);
   if(existsSync(new URL('interiors.html',dir)))await checkGallery('interiors',9);
   if(existsSync(new URL('environment.html',dir)))await checkGallery('environment',9);
   await checkGallery('comparison',13);
@@ -50,6 +51,26 @@ try{
     return [pocketCity.world,!!player.man.visual,visualAssets.models.size,visualAssets.failures];
   });
   assert.deepEqual(loaded,['new',true,4,[]]);
+  const counts=await page.evaluate(()=>{
+    const fern=scene.children.find(m=>m.isInstancedMesh&&m.material.defines?.GR_FERN);
+    if(!fern||fern.material.map!==gardenMaterial().map)throw Error('Missing shared fern texture');
+    const x=MOUNT.x-MOUNT.fx*211,z=MOUNT.z-MOUNT.fz*211;
+    const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
+    if(!chunks.has(cx+','+cz))v2Chunk(cx,cz);
+    camera.position.set(x,groundY(x,z)+1.65,z);
+    return [2,0,1,2].map(level=>{
+      OPT.plants=level;
+      for(let i=0;i<300;i++){
+        updateGrass();
+        if(!level||_grNear.every(ch=>ch.gr?.a))break;
+      }
+      if(!fern.instanceMatrix.array.every(Number.isFinite))throw Error('Invalid fern placement');
+      return fern.visible?fern.count:0;
+    });
+  });
+  assert(counts[0]>0&&counts[1]===0&&counts[2]>0&&counts[2]<=counts[0]);
+  assert.equal(counts[0],counts[3]);
+  console.log('Fern counts on Lush, Plain, Some and Lush again',counts);
   assert.deepEqual(errors,[]);
   console.log('Played the motion test, loaded the new world and all four offline models.');
 }finally{await browser.close();}
