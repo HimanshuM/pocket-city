@@ -100,6 +100,7 @@ export * from './nwmap.js';
 export * from './v2space.js';
 export * from './townart.js';
 export * from './shopfront.js';
+export * from './shoproom.js';
 export * from './v2roads.js';
 export * from './nwroads.js';
 export * from './nwrail.js';

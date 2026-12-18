@@ -1,5 +1,7 @@
 /* ---------- world v2: walk-in shops in Sunset Cay's town ---------- */
 import {$,CH,HAIRS,PANTS,R0,SHIRTS,SKINS,clamp,hash2,pick,rng,shade} from './util.js';
+import {detailed} from './visuals.js';
+import {cafeCup,prepareRoom,roomFloor,shelfRow,counterDetail} from './shoproom.js';
 import {chunks} from './world.js';
 import {oBoxMake} from './collision.js';
 import {drawCrowd,makeCrowd,makePed,sitPose,standPose} from './people.js';
@@ -85,10 +87,16 @@ function twCut(x,z,h){const key=Math.floor(x/40)+','+Math.floor(z/40);let L=_cut
   return h;}
 // draw shop B's ground floor in its own frame (inside twFrame(), js/v2town.js); returns its solid parts and seats
 function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{w,d,y0,col}=B,r=rng(hash2(B.x*7|0,B.z*7|0)),y1=y0+3.5,yc=y0+SH_CEIL,yf=y0+SH_FLOOR;
+  const rich=detailed('buildings');
+  if(rich)prepareRoom(I,SHOP_DEF);
   const st=pl.st,onStrip=(u0,v0,u1,v1)=>!!st&&u1>st.u0-0.15&&u0<st.u1+0.15&&v1>st.vT-0.3&&v0<id+0.1;let keepOff=false;  // (keepOff: while the middle's filled, nothing on the stairs)
   const sol=[],seats=[],ppl=[];const S=(u0,v0,u1,v1,top,bot=y0-0.5)=>{if(keepOff&&onStrip(Math.min(u0,u1),Math.min(v0,v1),Math.max(u0,u1),Math.max(v0,v1)))return;sol.push([Math.min(u0,u1),Math.min(v0,v1),Math.max(u0,u1),Math.max(v0,v1),top,bot]);};
   // an inside face (on I, lit as if facing n): corners a, b ([u, v]) from y a to y b, a centimetre off the wall (or the two flicker)
-  const face=(a,b,ya,yb,n,c)=>{a=[a[0]+n[0]*0.012,a[1]+n[1]*0.012];b=[b[0]+n[0]*0.012,b[1]+n[1]*0.012];let p=a,q=b;if(-(q[1]-p[1])*n[0]+(q[0]-p[0])*n[1]<0)[p,q]=[q,p];I.quad([[p[0],ya,p[1]],[q[0],ya,q[1]],[q[0],yb,q[1]],[p[0],yb,p[1]]],[n[0]*0.45,0.89,n[1]*0.45],c);};  // (lit mostly as if facing up: a room's light is even, whichever way its walls face)
+  const face=(a,b,ya,yb,n,c)=>{a=[a[0]+n[0]*0.012,a[1]+n[1]*0.012];b=[b[0]+n[0]*0.012,b[1]+n[1]*0.012];let p=a,q=b;if(-(q[1]-p[1])*n[0]+(q[0]-p[0])*n[1]<0)[p,q]=[q,p];I.quad([[p[0],ya,p[1]],[q[0],ya,q[1]],[q[0],yb,q[1]],[p[0],yb,p[1]]],[n[0]*0.45,0.89,n[1]*0.45],c);
+    if(rich)for(let j=I.uv.length-8;j<I.uv.length;j+=2){
+      I.uv[j]=64+I.p[j*1.5]+I.p[j*1.5+2];I.uv[j+1]=I.p[j*1.5+1]-y0;
+    }
+  };  // (lit mostly as if facing up: a room's light is even, whichever way its walls face)
   const wallC=shade(SH_WALL_IN,0.96+r()*0.06),fr=d/2-SH_WALL;
   // the walls: back, sides (outside faces on P, so they take shadows; linings inside on I)
   P.box(0,y0,-d/2+SH_WALL/2,w,3.5,SH_WALL,col);P.box(-w/2+SH_WALL/2,y0,0,SH_WALL,3.5,d,col);P.box(w/2-SH_WALL/2,y0,0,SH_WALL,3.5,d,col);
@@ -108,14 +116,16 @@ function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{
   // the floor, the ceiling (seen from below, lit as if facing up), lights in it
   // (with stairs: a hole in the ceiling over them, and in the floor too over a cellar)
   const [ru0,ru1]=st?st.sg>0?[-iw,st.u0]:[st.u1,iw]:[-iw,iw];
+  const floorStart=I.p.length;
   if(!st)I.box(0,y0,0,2*iw,SH_FLOOR,2*id,def.floor);else{I.box((ru0+ru1)/2,y0,0,ru1-ru0,SH_FLOOR,2*id,def.floor);
     for(const [a,b] of B.bs?[[st.vB,id]]:[[-id,id]])I.box((st.u0+st.u1)/2,y0,(a+b)/2,st.u1-st.u0,SH_FLOOR,b-a,def.floor);}
+  const floorEnd=I.p.length;
   for(const [u0,v0,u1,v1] of st?[[ru0,-id,ru1,id],[st.u0,-id,st.u1,st.vT],[st.u0,st.vH,st.u1,id]]:[[-iw,-id,iw,id]])I.quad([[u0,yc,v0],[u1,yc,v0],[u1,yc,v1],[u0,yc,v1]],[0,1,0],0xf4f1ea);
   for(let u=-iw+1.6;u<iw-0.8;u+=3.2)for(let v=-id+1.6;v<id-0.8;v+=3.2){if(st&&u>st.u0-0.7&&u<st.u1+0.7)continue;I.box(u,yc-0.05,v,1.2,0.05,0.55,0xdfe0e2);G.box(u,yc-0.07,v,1.1,0.02,0.45,0xfff4e0);}
   k.hlamps.push(...(()=>{const [x,z]=shopW(B,0,0);return [x,yc-0.3,z,Math.max(w,d)*0.75,0.35];})());
   // the counter, the staff behind it, shelves on the back wall
   const wood=shade(SH_WOOD,0.8+r()*0.4),acc=B.shop[1];
-  I.box(uc,y0,vc,L,1.0,0.7,wood);I.box(uc,y0+1.0,vc,L+0.1,0.05,0.8,shade(wood,1.25));I.box(uc,y0+0.02,vc+0.351,L-0.2,0.9,0.01,shade(acc,0.8));
+  I.box(uc,y0,vc,L,1.0,0.7,wood);I.box(uc,y0+1.0,vc,L+0.1,0.05,0.8,shade(wood,1.25));I.box(uc,y0+0.02,vc+0.351,L-0.2,0.9,0.01,rich?0x46342b:shade(acc,0.8));
   I.box(uc+L/2-0.5,y0+1.05,vc-0.1,0.4,0.3,0.35,0x2b2d33);S(uc-L/2,vc-0.35,uc+L/2,vc+0.4,y0+1.05);  // (a till)
   ppl.push([uc,pl.staff.v,0,1,'stand',acc]);  // (the staff, and seated customers: drawn as a crowd near you, updateShopFolk)
   keepOff=true;const nP=ppl.length,nS=seats.length,M0={box:I.box,cyl:I.cyl,blob:I.blob,tube:I.tube};
@@ -123,8 +133,14 @@ function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{
     I.cyl=function(x,y,z,r0,...a){if(onStrip(x-r0,z-r0,x+r0,z+r0))return;return M0.cyl.call(this,x,y,z,r0,...a);};
     I.blob=function(x,y,z,sx,sy,sz,...a){if(onStrip(x-sx/2,z-sz/2,x+sx/2,z+sz/2))return;return M0.blob.call(this,x,y,z,sx,sy,sz,...a);};
     I.tube=function(ax,ay,az,bx,by,bz,...a){if(onStrip(Math.min(ax,bx)-0.3,Math.min(az,bz)-0.3,Math.max(ax,bx)+0.3,Math.max(az,bz)+0.3))return;return M0.tube.call(this,ax,ay,az,bx,by,bz,...a);};}
-  I.box(uc,y0,-id+0.25,Math.min(2*iw-0.4,L+1.4),2.2,0.4,shade(wood,0.9));for(let s=0;s<3;s++)for(let u=uc-L/2-0.3;u<uc+L/2+0.4;u+=0.55)I.box(u,y0+0.5+s*0.6,-id+0.3,0.45,0.3,0.25,pick(GOODS,r));
-  I.box(uc,y0+2.35,-id+0.05,Math.min(L,3),0.7,0.06,0x24272d);signText(G,B.shop[0].length<=10?B.shop[0]:'MENU',uc,y0+2.5,-id+0.1,0.06,0xfff4dc,'+z');
+  if(rich){
+    counterDetail(I,G,B);
+    // Consume the original stock colours so seats and customers keep their seed.
+    for(let s=0;s<3;s++)for(let u=uc-L/2-.3;u<uc+L/2+.4;u+=.55)pick(GOODS,r);
+  }else{
+    I.box(uc,y0,-id+0.25,Math.min(2*iw-0.4,L+1.4),2.2,0.4,shade(wood,0.9));for(let s=0;s<3;s++)for(let u=uc-L/2-0.3;u<uc+L/2+0.4;u+=0.55)I.box(u,y0+0.5+s*0.6,-id+0.3,0.45,0.3,0.25,pick(GOODS,r));
+    I.box(uc,y0+2.35,-id+0.05,Math.min(L,3),0.7,0.06,0x24272d);signText(G,B.shop[0].length<=10?B.shop[0]:'MENU',uc,y0+2.5,-id+0.1,0.06,0xfff4dc,'+z');
+  }
   // what fills the middle (kept off the stairs: the builder's shapes on the strip are left out meanwhile)
   const zone0=vc+2.1,zone1=id-1.4;
   const tabs=[];
@@ -132,15 +148,35 @@ function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{
     for(let u=-iw+1.3;u<iw-1.0;u+=2.6)for(let v=zone0+0.5;v<zone1;v+=2.4){if(Math.abs(u-dx)<1.3&&v>zone1-1.6)continue;  // (the way in kept clear)
       tabs.push([u,v]);  // (its tables, for the waiter: js/v2service.js)
       I.cyl(u,y0,v,0.08,0.72,SH_DARK,6);I.cyl(u,y0+0.72,v,0.45,0.04,0xf4f1ea,10);S(u-0.45,v-0.45,u+0.45,v+0.45,y0+0.76);
-      for(const s of [-1,1]){const cu=u+s*0.78;I.box(cu,y0+0.42,v,0.44,0.05,0.44,shade(acc,0.85));I.box(cu+s*0.2,y0+0.42,v,0.05,0.5,0.44,shade(acc,0.85));
+      if(rich&&!onStrip(u-.45,v-.45,u+.45,v+.45))cafeCup(I,u,y0,v+.128);
+      for(const s of [-1,1]){const cu=u+s*0.78;I.box(cu,y0+0.42,v,0.44,0.05,0.44,rich?0x6a4230:shade(acc,0.85));I.box(cu+s*0.2,y0+0.42,v,0.05,0.5,0.44,rich?0x6a4230:shade(acc,0.85));
         for(const [lu,lv] of [[-0.18,-0.18],[0.18,-0.18],[-0.18,0.18],[0.18,0.18]])I.box(cu+lu,y0,v+lv,0.04,0.42,0.04,SH_DARK);
         if(r()<0.45)ppl.push([cu,v,-s,0,'sit',null]);else seats.push([cu,v,-s,0]);}}}
   else if(def.kind==='shelves'||def.kind==='counter'||def.kind==='flowers'){
     for(const s of [-1,1]){const u=s*(iw-0.3);I.box(u,y0,(zone0+zone1)/2,0.55,2.0,zone1-zone0,shade(wood,0.95));S(u-0.3,zone0,u+0.3,zone1,y0+2);
-      for(let sh=0;sh<4;sh++)for(let v=zone0+0.25;v<zone1-0.2;v+=0.55)I.box(u-s*0.28,y0+0.25+sh*0.45,v,0.04+r()*0.05,0.22+r()*0.12,0.46,def.kind==='flowers'?pick([0xe8483c,0xf2b33d,0xd96aa0,0xffffff,0x8a5cd6],r):pick(GOODS,r));}
+      if(rich&&def.kind!=='flowers'){
+        for(let sh=0;sh<4;sh++){
+          if(!onStrip(u-.275,zone0,u+.275,zone1))shelfRow(I,B,u-s*.28,y0+.13+sh*.45,(zone0+zone1)/2,s,zone1-zone0,.45,sh);
+          for(let v=zone0+.25;v<zone1-.2;v+=.55){r();r();pick(GOODS,r);}
+        }
+      }else for(let sh=0;sh<4;sh++)for(let v=zone0+0.25;v<zone1-0.2;v+=0.55)I.box(u-s*0.28,y0+0.25+sh*0.45,v,0.04+r()*0.05,0.22+r()*0.12,0.46,def.kind==='flowers'?pick([0xe8483c,0xf2b33d,0xd96aa0,0xffffff,0x8a5cd6],r):pick(GOODS,r));}
     if(def.kind==='shelves'&&iw>3.2){const l=Math.max(1,zone1-zone0-2.2),v=(zone0+zone1)/2-0.4;I.box(0,y0,v,0.9,1.45,l,shade(wood,1.05));S(-0.45,v-l/2,0.45,v+l/2,y0+1.45);
-      for(const s of [-1,1])for(let sh=0;sh<3;sh++)for(let vv=v-l/2+0.25;vv<v+l/2-0.2;vv+=0.5)I.box(s*0.47,y0+0.2+sh*0.42,vv,0.04,0.24,0.44,pick(GOODS,r));}
-    if(def.kind==='counter'){I.box(uc,y0+1.05,vc+0.15,L-0.3,0.35,0.4,0xcfe6f0);for(let u=uc-L/2+0.4;u<uc+L/2-0.3;u+=0.3)I.blob(u,y0+1.06,vc+0.15,0.22,0.12,0.18,pick([0xd9a35a,0xc8874a,0xf0d8a8,0xe86fa0,0x8a5a3a],r),{seg:6,rings:3});}
+      if(rich)for(const s of [-1,1])for(let sh=0;sh<3;sh++){
+        shelfRow(I,B,-s*.457,y0+.1+sh*.425,v,s,l,.425,sh);
+        for(let vv=v-l/2+.25;vv<v+l/2-.2;vv+=.5)pick(GOODS,r);
+      }else for(const s of [-1,1])for(let sh=0;sh<3;sh++)for(let vv=v-l/2+0.25;vv<v+l/2-0.2;vv+=0.5)I.box(s*0.47,y0+0.2+sh*0.42,vv,0.04,0.24,0.44,pick(GOODS,r));}
+    if(def.kind==='counter'){
+      if(rich){
+        const width=L-1.18,center=uc-.4;
+        for(const h of [1.06,1.394])I.box(center,y0+h,vc+.13,width,.027,.415,0x65402a);
+        for(const s of [-1,1])I.box(center+s*width/2,y0+1.06,vc+.13,.035,.34,.415,0xbb9359);
+        GL.box(center,y0+1.09,vc+.32,width,.303,.012,0xd7edf1);
+        for(let u=center-width/2+.16;u<center+width/2-.1;u+=.27){
+          I.blob(u,y0+1.09,vc+.13,.242,.18,.21,pick([0xd9a35a,0xc8874a,0xf0d8a8],r),{seg:7,rings:4});
+          I.box(u,y0+1.09,vc+.283,.104,.059,.015,0xffe7ba);
+        }
+      }else{
+        I.box(uc,y0+1.05,vc+0.15,L-0.3,0.35,0.4,0xcfe6f0);for(let u=uc-L/2+0.4;u<uc+L/2-0.3;u+=0.3)I.blob(u,y0+1.06,vc+0.15,0.22,0.12,0.18,pick([0xd9a35a,0xc8874a,0xf0d8a8,0xe86fa0,0x8a5a3a],r),{seg:6,rings:3});}}
     if(def.kind==='flowers')for(let u=-iw+1.4;u<iw-1.2;u+=1.1){const v=zone1-0.6;I.cyl(u,y0,v,0.22,0.4,0x3e5a7a,8,0.18);I.blob(u,y0+0.4,v,0.5,0.55,0.5,pick([0xe8483c,0xf2b33d,0xd96aa0,0xffffff],r),{seg:7,rings:4});I.blob(u,y0+0.35,v,0.55,0.3,0.55,0x3f8a4a,{seg:7,rings:3});S(u-0.25,v-0.25,u+0.25,v+0.25,y0+0.9);}}
   else if(def.kind==='rails'){for(const s of [-1,1]){const u=s*(iw-0.6),v0=zone0,v1=zone1;I.box(u,y0+1.6,(v0+v1)/2,0.05,0.05,v1-v0,0xb8bcc4);for(const v of [v0,v1])I.box(u,y0,v,0.06,1.65,0.06,0xb8bcc4);
       for(let v=v0+0.2;v<v1-0.1;v+=0.22)I.box(u,y0+0.6,v,0.5,0.95,0.06,pick([0xe8483c,0xf4f1ea,0x2f8f83,0xf2b33d,0x1f4d7a,0xd96aa0],r));S(u-0.3,v0,u+0.3,v1,y0+1.7);}
@@ -154,6 +190,7 @@ function shopDraw(k,B,P,G,I,GL){const pl=shopPlan(B),{def,iw,id,dx,L,uc,vc}=pl,{
   keepOff=false;if(st){delete I.box;delete I.cyl;delete I.blob;delete I.tube;}  // (back to the builder's own)
   const keep=q=>!onStrip(q[0]-0.3,q[1]-0.3,q[0]+0.3,q[1]+0.3);const pk=ppl.slice(nP).filter(keep),sk=seats.slice(nS).filter(keep);ppl.length=nP;ppl.push(...pk);seats.length=nS;seats.push(...sk);
   B.tables=tabs.filter(t=>!onStrip(t[0]-0.5,t[1]-0.5,t[0]+0.5,t[1]+0.5));
+  if(rich)roomFloor(I,B,sol,floorStart,floorEnd);
   B.ppl=ppl;return {sol,seats};}
 // its solid parts as turned boxes, and its seats, into the tile (world coordinates)
 function shopSolids(k,B,out){for(const [u0,v0,u1,v1,top,bot] of out.sol){const [x,z]=shopW(B,(u0+u1)/2,(v0+v1)/2);k.boxes.push(oBoxMake(x,z,B.h,(u1-u0)/2,(v1-v0)/2,top,bot));}
