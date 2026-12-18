@@ -5,8 +5,12 @@ import assert from 'node:assert/strict';
 const dir='screenshots/fidelity/';
 const json=p=>JSON.parse(readFileSync(p));
 const comparePass=process.argv.includes('--refinements');
-const baseline=comparePass?'iteration1/after':'before';
+const environment=process.argv.includes('--environment');
+assert(!(comparePass&&environment),'Choose one comparison per run');
+const baseline=environment?'iteration2/after':comparePass?'iteration1/after':'before';
 const [before,after]=[baseline,'after'].map(key=>json(dir+key+'/report.json'));
+// Start both close-up series from a fresh game to match the loaded chunks and texture history.
+const [oldMacro,newMacro]=environment?['iteration2/macro','macro'].map(key=>json(dir+key+'/report.json')):[];
 const live=json(dir+'benchmark.json');
 const assets=['character','surface'].flatMap(k=>json('docs/'+k+'-assets.json'));
 for(const item of assets){
@@ -14,7 +18,11 @@ for(const item of assets){
   assert.equal(file.length,item.bytes,item.local);
   assert.equal(createHash('sha256').update(file).digest('hex'),item.sha256,item.local);
 }
-const titles={
+const titles=environment?{
+  shop:'Market Street cycle shop',market:'Market Street',lamp:'Hanging flower basket',
+  front:'Harbour façades',grove:'Forest floor',palm:'Lone Peak palm',
+  jungle:'Lone Peak jungle',harbour:'Harbour Town aerial',summit:'Summit outlook'
+}:{
   portrait:'Market Street portrait',player:'Full player model',crowd:'Three nearby adults',
   market:'Market Street',front:'Harbour façades',lamp:'Street lamp',car:'Hire car',
   jungle:'Lone Peak jungle',summit:'Summit outlook',harbour:'Harbour Town aerial',
@@ -30,17 +38,21 @@ const storage=assets.reduce((s,i)=>s+i.bytes,0);
 const wrappers=assets.filter(i=>i.category==='character').reduce((s,i)=>s+readFileSync('dist/models/'+i.id+'.glb.js').length,0);
 const png=p=>'data:image/png;base64,'+readFileSync(dir+p+'.png').toString('base64');
 const rows=[],slides=[];
-assert.equal(before.world,after.world);
-assert.equal(before.gpu,after.gpu);
+for(const source of [before,oldMacro,newMacro].filter(Boolean)){
+  assert.equal(source.world,after.world);
+  assert.equal(source.gpu,after.gpu);
+}
 for(const [key,title] of Object.entries(titles)){
   if(comparePass&&!['portrait','player','crowd','market','front','lamp'].includes(key))continue;
-  const a=before.views[key],b=after.views[key];
+  const macro=environment&&['shop','grove','palm'].includes(key);
+  const a=(macro?oldMacro:before).views[key],b=(macro?newMacro:after).views[key];
+  assert(a&&b,'Missing capture for '+key);
   for(const field of ['eye','rotation','fov'])assert.deepEqual(a[field],b[field],key+' '+field);
   assert.equal(a.times.length,b.times.length);
   assert(a.times.length&&b.calls&&a.calls);
   const metrics=[ms,fps,v=>v.calls,v=>comma(v.triangles),v=>v.textures,v=>mib(v.visibleMeshBytes)].map(fn=>pair(a,b,fn));
   rows.push('| '+[title,...metrics].join(' | ')+' |');
-  slides.push({title,metrics,before:png(baseline+'/'+key),after:png('after/'+key)});
+  slides.push({title,metrics,before:png((macro?'iteration2/macro':baseline)+'/'+key),after:png((macro?'macro':'after')+'/'+key)});
 }
 assert.deepEqual(live.original.eye,live.all.eye);
 for(const v of [live.original,live.all]){
@@ -89,15 +101,19 @@ storage, render targets, skeleton textures and driver overhead. Total GPU memory
 
 See [the experiment notes](photorealism-experiment.md) for reproduction and interpretation.
 `;
-if(!comparePass)writeFileSync('docs/visual-performance.md',report);
+if(!comparePass&&!environment)writeFileSync('docs/visual-performance.md',report);
 const motion=json(dir+'motion/clip.json');
 assert.equal(motion.length,96);
 const previous=comparePass?json(dir+'iteration1/motion/clip.json'):null;
 if(previous)assert.equal(previous.length,motion.length);
-const output=dir+(comparePass?'refinements':'comparison')+'.html';
+const output=dir+(environment?'environment':comparePass?'refinements':'comparison')+'.html';
 let template=readFileSync('tools/visual-viewer.html','utf8');
-if(comparePass)template=template.replaceAll('Original','First pass').replaceAll('Experiment','Refined')
-  .replace('→ experiment','→ refined').replace('Visual experiment','Character refinements');
+if(comparePass||environment){
+  const from=environment?'Previous':'First pass',to=environment?'Updated':'Refined';
+  template=template.replaceAll('Original',from).replace('the original view','the '+from.toLowerCase()+' view')
+    .replace('Experimental view',to+' view').replaceAll('Experiment',to).replace('→ experiment','→ '+to.toLowerCase())
+    .replace('Visual experiment',environment?'Market Street and Lone Peak':'Character refinements');
+}
 writeFileSync(output,template.replace('/*SLIDES*/',()=>JSON.stringify(slides))
   .replace('/*MOTION*/',()=>JSON.stringify(motion)).replace('/*PREVIOUS*/',()=>JSON.stringify(previous)));
 console.log('Verified',assets.length,'assets and',slides.length,'camera pairs. Wrote',output);

@@ -18,12 +18,38 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers all 13 views.
 
+## Market Street and Lone Peak
+
+Open `screenshots/fidelity/environment.html` for nine comparisons with the previous
+version (`2af1e09`). Start at the cycle shop. The window frames divide the frontage
+around its existing doorway, with the two bicycles centered in the outer panes. The
+lettering for all 16 shop names shares a single texture, and the glow follows the
+game's night lighting. Other windows use shelves, food trays or potted plants.
+Market Street lamps carry hanging baskets above the pavement. These are decorative
+objects built into the existing street and interior batches.
+
+At Lone Peak, look for the long curved leaves on the palms and the smaller ferns
+among the roots. A single 1024 × 1024 texture holds four leaf patterns, including
+the original crown clusters. The near trees share this texture and the existing
+wind and shadow passes. A separate seed controls the shape of each plant type.
+The distant forest and placement grid are unchanged.
+
+In the matched jungle view, draw calls stayed at 137 and triangle count rose from
+1,280,526 to 1,290,912. On Market Street, calls rose from 231 to 233 and triangles
+from 1,371,885 to 1,587,303. The visible mesh buffer estimate increased by 9.94 MiB
+on that street. These are whole frames, including streamed scenery and shadow passes.
+The new sign texture and larger foliage texture together add about 9.3 MiB if stored
+as RGBA8 with full mipmaps. Actual driver allocations are unknown.
+
 ## Character refinements since the first pass
 
 The new ankle joints let shoes level out as they touch down. Wrists, grouped fingers and
 separate thumbs relax while standing and curl progressively as the character runs. The
 existing walk cycle still determines stride, speed and body height. One batch of soft
 contact shadows follows the characters and fades under each raised shoe.
+On gentle outdoor slopes, planted boots now follow the ground angle and rise or fall
+by up to 5.5 cm. This adjustment uses the same four height samples as the contact
+shadows, fades out during the swing and leaves the player's position alone.
 
 A one-time bake samples 48 directions around each mesh to darken small recesses in the
 face, shirt, hands and shoes. The facial materials also soften the brow edges and pick up
@@ -61,9 +87,9 @@ batching and distance systems preserves the variation and scale of the world.
 |---|---|
 | `player` | A 38,710-triangle dressed MakeHuman character with an orange shirt, separate hair, face, eyebrows and eyes, fingers and shoes. The 21-joint skin follows the game's blended stride, torso, head, knee, elbow and seated poses. The simulation moves the actor. First person hides the head parts. |
 | `npc` | Three adult models with different faces, age, hair, clothing and build. Shirt color selects the variant deterministically. Low, Medium and High allow 1, 3 and 6 nearby detailed adults within 6, 10 and 16 m respectively. Distant people and special poses such as walking-stick users keep the original instances. The crowd comparison stages three adults on Market Street to show the variants together. |
-| `vegetation` | Four near tree variants and a bush at Lone Peak use tapered limbs, exposed roots on larger trees, scanned bark and alpha-tested leaf clusters. The original forest grid, wind, distance fade, distant crowns and trunk collisions remain in use. |
-| `buildings` | Harbour Town's lot coordinates drive window frames, sills, door panels, handles, eaves, gutters, downpipes, ridge caps and tiled slopes. Plaster detail also applies to matching styles of the shared façade material. Existing shop doors and interiors retain their generator. |
-| `street` | Kerb lamps follow the original road placements, with a flared base, curved arm, brace and lens at the existing glow. |
+| `vegetation` | Nine near plant types at Lone Peak include broadleaf trees, a bush, palms, tree ferns and ground cover. Larger trees have tapered limbs, exposed roots and scanned bark. |
+| `buildings` | Harbour Town's lot coordinates drive window frames, sills, door panels, handles, eaves, gutters, downpipes, ridge caps and tiled slopes. Shopfronts have illuminated signs, scalloped awnings and framed windows. Plaster and weatherboard detail also apply to matching styles of the shared façade material. |
+| `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `farm` | Existing wheat and barley cells grow instanced stems with grain heads and awns. The field fence uses capped posts, rails and a diagonal brace. Both respect existing placements. |
 
@@ -111,8 +137,22 @@ and a tracked Markdown report. PNG files, raw timings and motion sheets live und
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
 
+To regenerate the environment comparison, point `PREVIOUS_URL` to the built
+`index.html` from `2af1e09`. Run the current capture tool against both builds.
+The three extra views run in their own browser sessions so they share the same
+streaming history. Keep the regular `after` capture from the commands above.
+
+```sh
+GAME_URL="$PREVIOUS_URL" node tools/visual-check.js iteration2/after
+CLOSEUPS=1 GAME_URL="$PREVIOUS_URL" node tools/visual-check.js iteration2/macro 'grove|palm|shop'
+CLOSEUPS=1 GAME_URL="file://$PWD/dist/index.html" node tools/visual-check.js macro 'grove|palm|shop'
+node tools/visual-report.js --environment
+node tools/visual-viewer-check.js
+```
+
 The rig test advances 96 steps covering standing, walking, running, jumping, landing and
-sitting. It checks finger curl, the lowest sole vertex on level ground, first-person
+sitting. It checks finger curl, the lowest sole vertex on level ground, repeated
+poses on a synthetic ramp, rejection of a kerb as a slope, first-person
 visibility, root drift and crowd selection as the camera turns. The smoke test
 compares original and enabled modes in the old world, including a 90-step movement trace,
 car entry and exit, save data, the initial camera, building lots and loaded collision boxes.
@@ -136,14 +176,14 @@ python3 tools/assets/surfaces.py
 1. Test on the integrated Radeon and M3 before changing defaults. The leaf clusters introduce
    substantial overlapping pixels, and the detailed residents add cost when clustered in the camera view.
    Profile a lower-cost middle distance for trees and people, then compress and share more textures.
-2. Improve character contact on slopes and steps. The ankle correction assumes level ground.
+2. Improve character contact on steep slopes and stairs. The boot correction skips those surfaces.
    Fingers bend in groups and clothing can intersect during extreme poses. The checks cover common movements.
    Swimming, every vehicle seat, accessories and all first-person combinations still need review.
 3. Add more outfits and a transition between crowd levels. The same three adults recur, and
    appearance can switch abruptly at the distance limit. Specialized crowds retain older artwork.
-4. Extend the Lone Peak work to palms, ferns and other regions. Canopy fades still show a dither
+4. Extend the Lone Peak work to conifers and other regions. Canopy fades still show a dither
    pattern. Distant terrain seams and simplified aerial silhouettes are visible in both builds.
-5. Continue with deeper shopfronts, more street furniture, full vehicle bodies, boats, stone
+5. Improve shop interior lighting and furnishings, then add full vehicle bodies, boats, stone
    outcrops, logs and agricultural equipment. Current vehicle and farm changes are concentrated
    on close detail. Grain still looks sparse in places. Buildings and vegetation still use
    the existing material system and lack full physically based sets.

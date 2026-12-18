@@ -34,7 +34,8 @@ try {
     return {world:pocketCity.world,ready,assets:performance.now(),gpu:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),views:{}};
   });
   console.log(report);
-  for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops'].filter(n=>new RegExp(filter).test(n))){
+  const closeups=process.env.CLOSEUPS?['grove','palm','shop']:[];
+  for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
     const {png,...view}=await page.evaluate(({name,samples})=>{
       const e=RD_EDGES.find(e=>e.name==='Market Street'),q=edgeAt(e,58);
       let x=q.x+q.nx*5,z=q.z+q.nz*5,eye=[-3,2.5,6],target=[-6,1,-15],fov=57;
@@ -42,6 +43,41 @@ try {
       if(name==='islands'){x=13950;z=-1900;eye=[90,260,120];target=[140,0,-780];}
       if(name==='summit'){x=MOUNT.px;z=MOUNT.pz;eye=[0,9,0];target=[-440,-185,760];fov=47;}
       if(name==='jungle'){x=MOUNT.x-MOUNT.fx*250;z=MOUNT.z-MOUNT.fz*250;eye=[0,1.7,0];target=[-5,3,8];fov=72;}
+      if(name==='shop'){
+        const distance=b=>Math.hypot(b.x-q.x,b.z-q.z);
+        const b=TW_BLD.filter(b=>b.shop&&b.road===e.name).sort((a,b)=>distance(a)-distance(b))[0];
+        x=b.x+b.s*(b.d/2+1);z=b.z+b.c*(b.d/2+1);
+        eye=[b.c*3+b.s*5,1.65,-b.s*3+b.c*5];target=[-b.s,2,-b.c];fov=53;
+      }
+      if(name==='palm'||name==='grove'){
+        x=MOUNT.x-MOUNT.fx*250;z=MOUNT.z-MOUNT.fz*250;
+        camera.position.set(x,groundY(x,z)+1.7,z);
+        updateForest(0);
+        while(!FO.done)updateForest(.05);
+        const palm=name==='palm',A=palm?FO.T:FO.U,k=palm?4:7;
+        let at=-1,best=Infinity;
+        for(let i=0;i<A.length;i+=7){
+          if(A[i+5]!==k||A[i+6]>(palm?.72:.45))continue;
+          const dist=Math.hypot(x-A[i],z-A[i+2]);
+          if(dist>=best)continue;
+          // Avoid looking through a second crown or a close shrub.
+          const {T,U}=FO;
+          let clear=true;
+          for(let j=0;j<T.length;j+=7){
+            if((palm&&i===j)||T[j+6]>.72)continue;
+            if(Math.hypot(T[j]-A[i],T[j+2]-A[i+2])<(palm?8:2.8)){clear=false;break;}
+          }
+          if(!palm&&clear)for(let j=0;j<U.length;j+=7){
+            if(i!==j&&U[j+6]<.45&&Math.hypot(U[j]-A[i]-.45,U[j+2]-A[i+2]+.8)<2.45){clear=false;break;}
+          }
+          if(clear){best=dist;at=i;}
+        }
+        if(at<0)throw Error('Missing forest subject');
+        x=A[at];z=A[at+2];
+        const scale=A[at+3];
+        eye=palm?[5,12.6*scale,-6]:[.9,1.05,-1.6];
+        target=[0,(palm?11.4:.55)*scale,0];fov=palm?55:52;
+      }
       if(name==='farm'||name==='crops'){
         if(!NWW.ready)throw Error('Farm needs world=new');
         outer:for(x=-8000;x<30000;x+=150)for(z=-27000;z<0;z+=150)
