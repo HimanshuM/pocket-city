@@ -26,6 +26,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('interiors.html',dir)))await checkGallery('interiors',9);
   if(existsSync(new URL('environment.html',dir)))await checkGallery('environment',9);
   await checkGallery('comparison',13);
   await page.click('summary');

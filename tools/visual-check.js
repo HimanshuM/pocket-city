@@ -35,6 +35,7 @@ try {
   });
   console.log(report);
   const closeups=process.env.CLOSEUPS?['grove','palm','shop']:[];
+  if(process.env.INTERIORS)closeups.push('cafe','books','bakery');
   for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
     const {png,...view}=await page.evaluate(({name,samples})=>{
       const e=RD_EDGES.find(e=>e.name==='Market Street'),q=edgeAt(e,58);
@@ -48,6 +49,15 @@ try {
         const b=TW_BLD.filter(b=>b.shop&&b.road===e.name).sort((a,b)=>distance(a)-distance(b))[0];
         x=b.x+b.s*(b.d/2+1);z=b.z+b.c*(b.d/2+1);
         eye=[b.c*3+b.s*5,1.65,-b.s*3+b.c*5];target=[-b.s,2,-b.c];fov=53;
+      }
+      if(['cafe','books','bakery'].includes(name)){
+        const b=TW_BLD.filter(b=>b.shop?.[0]===name.toUpperCase()).sort((a,b)=>b.w-a.w)[0];
+        const {id,uc,vc,dx}=shopPlan(b);
+        const local=(u,h,v)=>[u*b.c+v*b.s,h,-u*b.s+v*b.c];
+        x=b.x;z=b.z;
+        eye=local(name==='books'?dx*.6:uc+(dx>0?1:-1)*1.26,1.58,
+          name==='bakery'?vc+3.2:Math.min(id-.55,vc+6.45));
+        target=local(uc,1.32,vc-.4);fov=name==='bakery'?64:59;
       }
       if(name==='palm'||name==='grove'){
         x=MOUNT.x-MOUNT.fx*250;z=MOUNT.z-MOUNT.fz*250;
@@ -101,6 +111,10 @@ try {
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
       setDayT(.41);updateSky(0,F);updateWeather(0);updateClouds(0);
       updateCayTraffic(.016,F);updateTownFolk(.016);updateWheels(.016,F);
+      if(['cafe','books','bakery'].includes(name)){
+        updateShopFolk(1,camera.position.x,camera.position.z);
+        updateUpstairs();
+      }
       if(name==='crowd'){
         const cast=[0xb35127,0x2e858f,0x836496].map((c,i)=>{
           const man=makePed(c,0x303c52,[0xcb8754,0x935933,0xe8b996][i],0x292025);

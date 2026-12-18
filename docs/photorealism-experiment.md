@@ -16,12 +16,47 @@ prints with one of these query strings. The graphics preset is still under **O**
 The game remembers the world selection. Use `?world=old` to return to the original world.
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
-The [performance comparison](visual-performance.md) covers all 13 views.
+The [performance comparison](visual-performance.md) covers the 13 original views.
 
-## Market Street and Lone Peak
+## Walk-in shops and the forest floor
 
-Open `screenshots/fidelity/environment.html` for nine comparisons with the previous
-version (`2af1e09`). Start at the cycle shop. The window frames divide the frontage
+Open `screenshots/fidelity/interiors.html` to compare nine scenes against `5360278`.
+Start in the café, then switch to the bookshop and bakery. The
+[measurements for this pass](shop-performance.md) cover the same nine scenes.
+
+The `buildings` option now supplies a common interior material for Harbour Town shops.
+One sheet carries oak grain, shelf contents, harbour prints and the price boards for
+all 16 businesses. The boards read the same items and prices as the shop menus. The
+bakery case has a glass front. Tableware, pendants and brass trim are part of the
+existing batches. The store merchandise is decorative. The original shop interactions
+still happen at the counter.
+
+Each room uses its existing furniture and wall footprints to darken the floor beneath
+them. The game saves a small patch of shading in memory for each shop and reuses it
+on return visits. The 512 × 512 texture has room for 256 shops at 32 × 32 each.
+The current town has 186. The interior material approximates warm overhead light and
+follows the existing day and night cycle. Enclosed furniture no longer casts outdoor
+sun shadows. The shell still does. Outside, the plaster uses neighbouring samples
+from the existing scan to give it relief. The shutters and weathering below the sills
+fade into the original wall texture at distance.
+
+Lone Peak has a second layer of lower leaves and upright orange flower spikes.
+Each leaf uses one surface that can be seen from both sides. The simpler distant
+trees use their own single-sided material. Medium shows additional small plants
+within 21 m using the existing seeded positions. Low keeps its original ground
+cover setting. The renderer skips distant ground plants behind the camera, keeping
+a margin for turns. Trunk selection and collisions still follow the same tree ranks.
+
+All nine views used fewer triangles than in `5360278`. On Market Street the count
+fell from 1,587,303 to 1,394,412. Render time varied more. The jungle view went
+from 2,664 to 2,588 ms per frame, while the forest floor went from 1,634 to
+2,393 ms. These short samples include software rendering and readback. Profile
+the extra layers of leaves on the reference GPUs before raising the default density.
+
+## Earlier Market Street and Lone Peak pass
+
+The earlier gallery at `screenshots/fidelity/environment.html` compares the street
+and vegetation work in `5360278` with `2af1e09`. Start at the cycle shop. The window frames divide the frontage
 around its existing doorway, with the two bicycles centered in the outer panes. The
 lettering for all 16 shop names shares a single texture, and the glow follows the
 game's night lighting. Other windows use shelves, food trays or potted plants.
@@ -34,7 +69,7 @@ the original crown clusters. The near trees share this texture and the existing
 wind and shadow passes. A separate seed controls the shape of each plant type.
 The distant forest and placement grid are unchanged.
 
-In the matched jungle view, draw calls stayed at 137 and triangle count rose from
+In that pass the matched jungle view stayed at 137 draw calls and triangle count rose from
 1,280,526 to 1,290,912. On Market Street, calls rose from 231 to 233 and triangles
 from 1,371,885 to 1,587,303. The visible mesh buffer estimate increased by 9.94 MiB
 on that street. These are whole frames, including streamed scenery and shadow passes.
@@ -88,7 +123,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `player` | A 38,710-triangle dressed MakeHuman character with an orange shirt, separate hair, face, eyebrows and eyes, fingers and shoes. The 21-joint skin follows the game's blended stride, torso, head, knee, elbow and seated poses. The simulation moves the actor. First person hides the head parts. |
 | `npc` | Three adult models with different faces, age, hair, clothing and build. Shirt color selects the variant deterministically. Low, Medium and High allow 1, 3 and 6 nearby detailed adults within 6, 10 and 16 m respectively. Distant people and special poses such as walking-stick users keep the original instances. The crowd comparison stages three adults on Market Street to show the variants together. |
 | `vegetation` | Nine near plant types at Lone Peak include broadleaf trees, a bush, palms, tree ferns and ground cover. Larger trees have tapered limbs, exposed roots and scanned bark. |
-| `buildings` | Harbour Town's lot coordinates drive window frames, sills, door panels, handles, eaves, gutters, downpipes, ridge caps and tiled slopes. Shopfronts have illuminated signs, scalloped awnings and framed windows. Plaster and weatherboard detail also apply to matching styles of the shared façade material. |
+| `buildings` | Harbour Town's lot coordinates drive window frames, sills, door panels, handles, eaves, gutters, downpipes, ridge caps and tiled slopes. Shops have illuminated signs, scalloped awnings, framed windows and furnished interiors. Plaster and weatherboard detail also apply to matching styles of the shared façade material. |
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `farm` | Existing wheat and barley cells grow instanced stems with grain heads and awns. The field fence uses capped posts, rails and a diagonal brace. Both respect existing placements. |
@@ -137,6 +172,21 @@ and a tracked Markdown report. PNG files, raw timings and motion sheets live und
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
 
+To regenerate the latest comparison, set `PREVIOUS_URL` to the URL of the built
+`index.html` from `5360278`. Use the current capture tool for both builds. Keep the
+regular `after` capture from the commands above. Each additional series starts in
+a fresh session so the visits to earlier scenes are the same on both builds.
+
+```sh
+GAME_URL="$PREVIOUS_URL" node tools/visual-check.js iteration3/after
+CLOSEUPS=1 GAME_URL="$PREVIOUS_URL" node tools/visual-check.js iteration3/macro 'grove|palm|shop'
+INTERIORS=1 GAME_URL="$PREVIOUS_URL" node tools/visual-check.js iteration3/rooms 'cafe|books|bakery'
+CLOSEUPS=1 GAME_URL="file://$PWD/dist/index.html" node tools/visual-check.js macro 'grove|palm|shop'
+INTERIORS=1 GAME_URL="file://$PWD/dist/index.html" node tools/visual-check.js rooms 'cafe|books|bakery'
+node tools/visual-report.js --interiors
+node tools/visual-viewer-check.js
+```
+
 To regenerate the environment comparison, point `PREVIOUS_URL` to the built
 `index.html` from `2af1e09`. Run the current capture tool against both builds.
 The three extra views run in their own browser sessions so they share the same
@@ -156,7 +206,9 @@ poses on a synthetic ramp, rejection of a kerb as a slope, first-person
 visibility, root drift and crowd selection as the camera turns. The smoke test
 compares original and enabled modes in the old world, including a 90-step movement trace,
 car entry and exit, save data, the initial camera, building lots and loaded collision boxes.
-It also checks vehicle vertices and a failed player request. The new-world benchmark advances
+It also checks vehicle vertices, a failed player request, the seating, collision boxes
+and customer positions in every shop, and four camera directions at each forest
+quality level. The new-world benchmark advances
 the game loop for 110 frames per build, including warmup.
 
 ### Rebuild the art only when needed
@@ -183,7 +235,8 @@ python3 tools/assets/surfaces.py
    appearance can switch abruptly at the distance limit. Specialized crowds retain older artwork.
 4. Extend the Lone Peak work to conifers and other regions. Canopy fades still show a dither
    pattern. Distant terrain seams and simplified aerial silhouettes are visible in both builds.
-5. Improve shop interior lighting and furnishings, then add full vehicle bodies, boats, stone
+5. Shelf contents and wall prints repeat, and the interior lighting uses fixed highlights.
+   Add more stock variants and refine the lighting near entrances. Further work includes full vehicle bodies, boats, stone
    outcrops, logs and agricultural equipment. Current vehicle and farm changes are concentrated
    on close detail. Grain still looks sparse in places. Buildings and vegetation still use
    the existing material system and lack full physically based sets.
