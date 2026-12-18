@@ -1,5 +1,6 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
 import * as THREE from 'three';
+import {clamp} from './util.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {SkeletonUtils} from 'three/examples/jsm/utils/SkeletonUtils.js';
 
@@ -37,10 +38,26 @@ function loadModel(name){
         if(!o.isMesh)return;
         o.castShadow=o.receiveShadow=true;
         o.frustumCulled=false;
+        const mat=o.material;
+        if(mat.name==='brows'){
+          mat.alphaTest=.06;mat.transparent=true;mat.depthWrite=false;
+        }
+        if(mat.name==='face'||mat.name==='skin')mat.roughness=.62;
+        if(mat.name==='eyes'){
+          mat.roughness=.22;
+          mat.defines={...mat.defines,CORNEA:1};
+        }
         // The r128 game composites in display space. Convert linear PBR output before fog.
         o.material.onBeforeCompile=s=>{
           s.fragmentShader=s.fragmentShader.replace('#include <encodings_fragment>',
-            'gl_FragColor = LinearTosRGB(gl_FragColor);');
+            `
+            #if defined(CORNEA) && NUM_HEMI_LIGHTS > 0
+              // A small, view-dependent catchlight that fades with sky brightness.
+              vec3 halfDir=normalize(normalize(vViewPosition)+vec3(-.33,.59,.73));
+              float sheen=pow(max(0.,dot(normal,halfDir)),116.);
+              gl_FragColor.rgb+=hemisphereLights[0].skyColor*(.56*sheen);
+            #endif
+            gl_FragColor = LinearTosRGB(gl_FragColor);`);
         };
       });
       return root;
@@ -63,6 +80,28 @@ function dressedModel(template){
   return {root,bones,head};
 }
 
+// The leg animation supplies thigh and shin angles, with the hip already lowered
+// for the step. Rotate about the ankle and limit pitch by toe and heel clearance.
+function extremities(b,m,side){
+  const sign=side==='L'?-1:1,thigh=b['leg'+side],knee=b['knee'+side];
+  const ankle=b['ankle'+side],shin=thigh.rotation.x+knee.rotation.x;
+  const stride=m.striding,run=stride?m.runK||0:0,air=stride?m.airK||0:0;
+  const lift=.761+(m.bob||0)-.42*Math.cos(thigh.rotation.x)-.341*Math.cos(shin);
+  const room=Math.max(0,lift);
+  // A planted foot settles flat. The airborne foot trails the leg.
+  const pitch=clamp(.62*shin,-Math.min(.94,room/.22),Math.min(.28,room/.085));
+  const weight=stride?1-air:0;
+  ankle.rotation.set((pitch-shin)*weight,-sign*.085*(1-run)*(1-air),0);
+  thigh.position.y=.84+clamp(-lift,0,.036)*weight;
+
+  // Counter the spread of the arms at speed and close the fingers progressively.
+  const grip=.27+.65*run+.18*air;
+  b['wrist'+side].rotation.set(.055+.08*run,sign*.14,-sign*(.04+.16*run));
+  b['knuckles'+side].rotation.z=-sign*grip*.76;
+  b['fingers'+side].rotation.z=-sign*(.26+grip*.94);
+  b['thumb'+side].rotation.set(-.13-.41*grip,0,-sign*grip*.18);
+}
+
 function syncPose(model,m){
   const b=model.bones;
   if(m.up){
@@ -78,6 +117,7 @@ function syncPose(model,m){
       const r=part.rotation;
       b[key+side].rotation.set(r.x,r.y||0,r.z||0);
     }
+    extremities(b,m,side);
   }
 }
 
@@ -105,6 +145,9 @@ const wardrobes=['walker','resident','elder'].map(name=>({name,pool:[],used:0}))
 const nearby=new Map();
 const hidden=new THREE.Matrix4().makeScale(0,0,0);
 const savedPoses=[];
+const posedAdults=[];
+const frustum=new THREE.Frustum(),viewMatrix=new THREE.Matrix4(),body=new THREE.Sphere(new THREE.Vector3(),1.12);
+const previousAdults=new Set();
 async function loadPeople(m){
   await dressPlayer(m);
   if(detailed('npc'))await Promise.all(wardrobes.map(async w=>{w.source=await loadModel(w.name);}));
@@ -114,7 +157,10 @@ function crowdCandidates(C,list){
   if(detailed('npc'))nearby.set(C,{list,masked:[]});
 }
 function poseCrowds(scene,camera,quality){
+  posedAdults.length=0;
   if(!nearby.size)return;
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const cap=quality==='low'?1:quality==='medium'?3:6,range=4+cap*2,choices=[];
   for(const [C,{list,masked}] of nearby){
     // Some groups (shop customers) only refresh twice a second. Restore their previous
@@ -132,7 +178,12 @@ function poseCrowds(scene,camera,quality){
       const i=index++;
       if(m.g.scale.y<.85||m.stick||m.leash||i>=C.torso.count)continue;
       const d=m.g.position.distanceToSquared(camera.position);
-      if(d<range*range)choices.push({C,m,i,d});
+      // Spend the skeleton budget on visible people. Retain a small margin for
+      // the current cast so that passing actors do not continually swap detail.
+      const keep=previousAdults.has(m),reach=range+(keep?.75:0);
+      if(d>=reach*reach)continue;
+      body.center.copy(m.g.position);body.center.y+=.9;
+      if(frustum.intersectsSphere(body))choices.push({C,m,i,d:keep?d*.8:d});
     }
   }
 
@@ -140,6 +191,7 @@ function poseCrowds(scene,camera,quality){
     w.used=0;
     for(const model of w.pool)model.root.visible=false;
   }
+  previousAdults.clear();
   let count=0,slot=0;
   for(const {C,m,i} of choices.sort((a,b)=>a.d-b.d)){
     const w=wardrobes[m.col[0].getHex()%wardrobes.length];
@@ -156,6 +208,8 @@ function poseCrowds(scene,camera,quality){
     root.quaternion.copy(m.g.quaternion);
     root.scale.copy(m.g.scale);
     syncPose(model,m);
+    previousAdults.add(m);
+    posedAdults.push({model,actor:m.g});
     const masked=nearby.get(C).masked;
     const hide=(part,index)=>{
       const original=savedPoses[slot]||(savedPoses[slot]=new THREE.Matrix4());
@@ -173,3 +227,64 @@ function poseCrowds(scene,camera,quality){
   }
 }
 export {loadPeople,crowdCandidates,poseCrowds};
+
+// One transparent batch for the soft light blocked by the body and the two shoes.
+// These small patches help ground the characters even when the sun is behind a building.
+let contacts;
+const sole=new THREE.Vector3(),patch=new THREE.Matrix4();
+function makeContacts(scene){
+  const geo=new THREE.PlaneGeometry(1,1),max=3*(1+6);
+  geo.setAttribute('strength',new THREE.InstancedBufferAttribute(new Float32Array(max),1));
+  const mat=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+    vertexShader:`attribute float strength;
+      varying float opacity;varying vec2 center;
+      void main(){
+        center=uv*2.-1.;opacity=strength;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`varying float opacity;varying vec2 center;
+      void main(){
+        float falloff=max(0.,1.-dot(center,center));
+        gl_FragColor=vec4(.025,.019,.028,opacity*falloff*falloff);
+      }`
+  });
+  const mesh=new THREE.InstancedMesh(geo,mat,max);
+  mesh.frustumCulled=false;mesh.renderOrder=-1;
+  scene.add(mesh);
+  return mesh;
+}
+function poseContacts(scene,p,ground){
+  const m=p.man,show=m.visual&&m.g.visible&&m.g.parent===scene&&!p.board&&!p.sit&&!p.car&&!p.swim&&!p.fall;
+  if(!show&&!posedAdults.length){
+    if(contacts)contacts.visible=false;
+    return;
+  }
+  const batch=contacts||(contacts=makeContacts(scene)),strength=batch.geometry.attributes.strength;
+  batch.count=0;
+  function stamp(model,actor,floor){
+    const {x,z}=actor.position,s=actor.scale.y,c=Math.cos(actor.rotation.y),t=Math.sin(actor.rotation.y);
+    // Follow gentle grades, but avoid projecting the shadow over a step or a ledge.
+    const east=ground(x+.24,z,floor),west=ground(x-.24,z,floor);
+    const south=ground(x,z+.24,floor),north=ground(x,z-.24,floor);
+    const dx=Math.abs(east-west)<.19?(east-west)/.48:0;
+    const dz=Math.abs(south-north)<.19?(south-north)/.48:0;
+    function add(a,b,w,h,opacity){
+      const y=floor+(a-x)*dx+(b-z)*dz+.009;
+      patch.set(c*w,-t*h,0,a,(c*dx-t*dz)*w,-(t*dx+c*dz)*h,1,y,-t*w,-c*h,0,b,0,0,0,1);
+      batch.setMatrixAt(batch.count,patch);
+      strength.setX(batch.count++,opacity);
+    }
+    add(x,z,.94*s,.87*s,.23);
+    for(const ankle of [model.bones.ankleL,model.bones.ankleR]){
+      ankle.getWorldPosition(sole);
+      const weight=1-clamp((sole.y-floor-.079*s)/(.17*s),0,1);
+      if(weight>0)add(sole.x-.067*s*t,sole.z-.067*s*c,.25*s,.54*s,.58*weight);
+    }
+  }
+  if(show&&m.air==null)stamp(m.visual,m.g,p.y);
+  for(const {model,actor} of posedAdults)stamp(model,actor,actor.position.y);
+  batch.visible=batch.count>0;
+  batch.instanceMatrix.needsUpdate=strength.needsUpdate=true;
+}
+export {poseContacts};

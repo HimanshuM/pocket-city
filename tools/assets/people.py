@@ -1,7 +1,9 @@
 """Build dressed, skinned game avatars from pinned MakeHuman CC0 data.
 Python 3.11+, numpy, Pillow. Only the optimized GLBs are needed to play.
 """
-import hashlib, io, json, re, struct, urllib.request, zipfile
+import hashlib, io, json, os, re, struct, urllib.request, zipfile
+# Keep the many small projection matrices in the visibility bake single-threaded.
+os.environ['OPENBLAS_NUM_THREADS'] = '1'
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -95,6 +97,17 @@ for side, sign in [('L',-1),('R',1)]:
                   ('arm'+side,1,[sign*.205,1.47,0]),('elbow'+side,i+2,[sign*.205,1.17,0])])
 
 
+# Keep the original arm and leg indices. Finger groups bend together at the
+# knuckles and mid-joint, with a separate thumb for a relaxed grip.
+for side, sign, parent in [('L',-1,3),('R',1,7)]:
+    i = len(bones)
+    bones.extend([('ankle'+side,parent+1,[sign*.1,.079,0]),
+                  ('wrist'+side,parent+3,[sign*.253,.89,0]),
+                  ('knuckles'+side,i+1,[sign*.247,.775,0]),
+                  ('fingers'+side,i+2,[sign*.234,.738,0]),
+                  ('thumb'+side,i+1,[sign*.247,.848,-.031])])
+
+
 def ramp(a,b,x):
     k = np.clip((x-a)/(b-a),0,1)
     return k*k*(3-2*k)
@@ -138,9 +151,65 @@ def rig(pos, v, floor):
     weights[:,:3] *= (1-arm[:,None])
     for s,i in [(-1,3),(1,7)]:
         weights[:,i:i+4] = np.column_stack([leg*(1-shin)*(1-arm),leg*shin*(1-arm),arm*(1-fore),arm*fore])*(sign==s)[:,None]
+    for leg_id,foot_id in [(3,11),(7,16)]:
+        shin_id,fore_id = leg_id+1,leg_id+3
+        ankle = weights[:,shin_id]*ramp(.17,.093,out[:,1])
+        weights[:,shin_id] -= ankle
+        # Distinguish the thumb by its distance in front of the wrist.
+        palm = weights[:,fore_id]*ramp(.925,.85,out[:,1])
+        weights[:,fore_id] -= palm
+        thumb = palm*ramp(-.034,-.062,out[:,2])*ramp(.76,.799,out[:,1])
+        knuckles = (palm-thumb)*ramp(.791,.755,out[:,1])
+        fingers = knuckles*ramp(.749,.723,out[:,1])
+        weights[:,foot_id:foot_id+5] = np.column_stack(
+            (ankle,palm-thumb-knuckles,knuckles-fingers,fingers,thumb))
     joints = np.argsort(-weights,axis=1)[:,:4]
     w = np.take_along_axis(weights,joints,axis=1)
     return out,joints,w/w.sum(axis=1,keepdims=True)
+
+
+def ambient_access(xyz, triangles, normals):
+    """Approximate sky visibility per vertex in the bind pose, with short-range occlusion."""
+    # Sample each face at intervals of a few mm, including the large flat panels.
+    p = xyz[triangles]
+    lengths = np.linalg.norm(p-np.roll(p,1,axis=1),axis=2).max(axis=1)
+    subdivisions = np.maximum(1,np.ceil(lengths/.004)).astype(int)
+    surface = [xyz]
+    for n in np.unique(subdivisions):
+        a,b,c = p[subdivisions==n].transpose(1,0,2)
+        i,j = np.tril_indices(n+1)
+        samples = a[:,None]+(b-a)[:,None]*(j/n)[None,:,None]+(c-a)[:,None]*((n-i)/n)[None,:,None]
+        surface.append(samples.reshape(-1,3))
+    surface = np.concatenate(surface).astype(np.float32)
+    surface[:,1] -= .94
+    light = np.zeros(len(xyz))
+    total = np.zeros(len(xyz))
+    depth = np.empty(400*400,np.float32)
+    for i in range(48):
+        y = (i+.5)/24-1
+        r = np.sqrt(1-y*y)
+        theta = i*np.pi*(3-np.sqrt(5))
+        direction = [r*np.cos(theta),y,r*np.sin(theta)]
+        u = [-np.sin(theta),0,np.cos(theta)]
+        basis = np.array([u,np.cross(direction,u),direction],np.float32)
+        x,v,z = basis@surface.T
+        pixels = (x*182+200).astype(int)+400*(v*182+200).astype(int)
+        depth.fill(-2)
+        np.maximum.at(depth,pixels,z)
+        dz = depth[pixels[:len(xyz)]]-z[:len(xyz)]
+        cosine = np.maximum(0,normals@direction)
+        # Ignore grazing self-hits and distant occluders such as the opposite arm.
+        blocked = ramp(.002,.012,dz)*ramp(.145,.05,dz)
+        light += cosine*blocked
+        total += cosine
+    shade = light/np.maximum(total,1e-6)
+    # Blur over shared edges before UV splitting, retaining the larger folds.
+    a = triangles.flatten()
+    b = np.roll(triangles,1,axis=1).flatten()
+    count = np.maximum(1,np.bincount(a,minlength=len(xyz)))
+    for _ in range(2):
+        shade = .55*shade+.45*np.bincount(a,shade[b],minlength=len(xyz))/count
+    return np.clip(1-shade*.93,.42,1)
 
 
 class GLB:
@@ -205,14 +274,30 @@ class GLB:
         norm /= np.maximum(np.linalg.norm(norm,axis=1,keepdims=True),1e-10)
         pairs,idx = np.unique(faces.reshape(-1,2),axis=0,return_inverse=True)
         vi,ti = pairs.T
+        # Four normalized bytes per vertex. Assign rounding error to the strongest bone.
+        packed = np.rint(w[vi]*255).astype(np.int16)
+        packed[:,0] += 255-packed.sum(axis=1)
+        assert packed.min()>=0 and packed.max()<=255 and (packed.sum(axis=1)==255).all()
+        weight_id = self.array(packed,'B')
+        self.doc['accessors'][weight_id]['normalized'] = True
         attrs = dict(POSITION=self.array(xyz[vi],'f',True),NORMAL=self.array(norm[vi],'f'),
                      TEXCOORD_0=self.array(uv[ti]*[1,-1]+[0,1],'f'),JOINTS_0=self.array(j[vi],'B'),
-                     WEIGHTS_0=self.array(w[vi],'f'))
-        if tint:
-            # Canvas shirt above the waistband, denim below. Tint in linear light.
-            colors = np.ones((len(vi),3))
-            colors[pos[vi,1]>1.84] = tint
-            attrs['COLOR_0'] = self.array(colors,'f')
+                     WEIGHTS_0=weight_id)
+        if part in ('face','outfit','skin','shoes'):
+            # Restrict the bake to the part itself so a swinging arm leaves no
+            # shadow on the trousers. Ignore hidden vertices and all helper geometry.
+            points,indices = np.unique(faces[:,:,0].flatten(),return_inverse=True)
+            shade = np.ones(len(xyz))
+            shade[points] = ambient_access(xyz[points],indices.reshape(-1,3),norm[points])
+            colors = np.repeat(shade[vi,None],3,axis=1)
+            if tint:
+                # The shirt tint exceeds 1 in linear light. Keep it as floats.
+                colors[pos[vi,1]>1.84] *= tint
+                attrs['COLOR_0'] = self.array(colors,'f')
+            else:
+                rgba = np.column_stack((colors,np.ones(len(colors))))
+                attrs['COLOR_0'] = self.array(np.rint(rgba*255),'B')
+                self.doc['accessors'][attrs['COLOR_0']]['normalized'] = True
         alpha = part in ['hair','brows']
         pbr = dict(baseColorTexture=self.texture(path,size,alpha),roughnessFactor=.34 if part=='eyes' else .82,metallicFactor=0)
         mat = dict(name=part,pbrMetallicRoughness=pbr,doubleSided=alpha)
@@ -276,7 +361,7 @@ def avatar(name,shape,skin,outfit,hair,shoes,tint=None):
     print(name,model.tris,dest.stat().st_size)
     return dict(id=name,category='character',author='MakeHuman Team',license='CC0-1.0',attribution='None required',
                 source=PACK,licenseURL=LICENSE,originals=sorted(set(sources)),local=str(dest.relative_to(ROOT)),
-                modifications='Fit clothing, remove covered faces, straighten and skin to game skeleton, resize maps and export GLB.',
+                modifications='Fit clothing, remove covered faces, fit a 21-joint skeleton with ankle and hand articulation, pack skin weights, bake local occlusion into vertex colors, resize maps and export GLB.',
                 triangles=model.tris,bytes=dest.stat().st_size,sha256=hashlib.sha256(dest.read_bytes()).hexdigest())
 
 

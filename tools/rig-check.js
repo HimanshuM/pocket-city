@@ -12,10 +12,25 @@ try{
   await page.addInitScript(()=>{window.requestAnimationFrame=()=>0;});
   await page.goto(new URL('../dist/index.html?visuals=all',import.meta.url).href);
   await page.waitForFunction(()=>window.visualAssets,null,{polling:50});
-  const {frames,motion}=await page.evaluate(async()=>{
+  const {frames,motion,minHeight}=await page.evaluate(async()=>{
     await visualAssets.ready;
     const m=player.man;
-    if(!m.visual)throw Error('Character load failed');
+    if(!m.visual||visualAssets.failures.length)throw Error('Character load failed');
+    const bones=m.visual.bones;
+    if(Object.keys(bones).length!==21)throw Error('Missing hand or foot joints');
+    const shoes=[];
+    m.visual.root.traverse(o=>{
+      if(o.material?.name!=='shoes')return;
+      const {position,skinWeight}=o.geometry.attributes;
+      if(!skinWeight.normalized)throw Error('Expected packed weights');
+      for(let i=0;i<position.count;i++){
+        if(position.getY(i)>.015)continue;
+        const x=position.getX(i),ankle=x<0?bones.ankleL:bones.ankleR;
+        shoes.push([ankle,x-Math.sign(x)*.1,position.getY(i)-.079,position.getZ(i)]);
+      }
+    });
+    if(!shoes.length)throw Error('No shoe sole vertices');
+    let minHeight=Infinity,relaxed;
     camera.layers.set(6);
     for(const light of [hemi,sun])light.layers.enable(6);
     sun.position.set(-3,5,-4);hemi.intensity=1.05;sun.intensity=1.18;
@@ -38,6 +53,12 @@ try{
       camera.position.set(2.75,1.25,-2.05);camera.lookAt(0,.88,0);
       renderer.render(scene,camera);
       if(m.visual.root.position.length()!==0)throw Error('root motion');
+      if(!i)relaxed=bones.fingersL.rotation.z;
+      if(i===48&&bones.fingersL.rotation.z-relaxed<.35)throw Error('No running grip');
+      if(i<55)for(const [ankle,x,y,z] of shoes){
+        const a=ankle.matrixWorld.elements;
+        minHeight=Math.min(minHeight,a[1]*x+a[5]*y+a[9]*z+a[13]);
+      }
       motion.push(canvas.toDataURL('image/webp',.9));
       if(test<0)continue;
       camera.position.set(...(i===0?[1.3,1.25,-3.2]:i===19?[-1,1.6,3.3]:[3.25,1,-1]));
@@ -46,6 +67,7 @@ try{
       ctx.drawImage(canvas,test%3*512,Math.floor(test%6/3)*500,512,500);
       if(test%6===5)shots.push(canvas2.toDataURL());
     }
+    if(!Number.isFinite(minHeight)||minHeight<-.012||minHeight>.005)throw Error('Sole height '+minHeight);
     posePlayer(m,true);
     if(m.visual.head.some(o=>o.visible))throw Error('First-person head');
     m.g.visible=false;
@@ -59,8 +81,18 @@ try{
     scene.traverse(o=>{if(o.isSkinnedMesh)o.layers.set(6);});
     renderer.render(scene,camera);
     shots.push(canvas.toDataURL());
-    return {frames:shots,motion};
+    // A crowd whose poses are unchanged still needs its original slots restored
+    // when the camera turns away, then masked again on the return trip.
+    const torso=C.torso.instanceMatrix.array;
+    const visible=()=>list.filter((_,i)=>torso[i*16+15]===1&&torso[i*16]!==0).length;
+    if(visible()!==0)throw Error('Three nearby adults expected');
+    camera.lookAt(0,1,-10);poseCrowds(scene,camera,'medium');
+    if(visible()!==3)throw Error('Crowd slots were not restored');
+    camera.lookAt(0,1,0);poseCrowds(scene,camera,'low');
+    if(visible()!==2)throw Error('Low must select a single adult');
+    return {frames:shots,motion,minHeight};
   });
+  console.log('Minimum sole height on the level gait test',minHeight.toFixed(4),'m');
   writeFileSync(path+'/clip.json',JSON.stringify(motion));
   frames.forEach((s,i)=>writeFileSync(path+'/poses'+i+'.png',Buffer.from(s.split(',')[1],'base64')));
 }finally{await browser.close();}

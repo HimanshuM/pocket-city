@@ -123,7 +123,7 @@ function makePerson(shirt,pants,skin,hair,split){  // (split: the head and hair 
 function poseRig(m){const u=m.up;if(!u)return;const l=m.lean||0,t=m.tw||0,r=m.roll||0,n=m.nk;u.rotation.set(-l,t,r);u.scale.z=1+(m.breath||0);
   m.neck.rotation.set((n?n[1]:0)+l*0.65,(n?n[0]:0)-t*0.8,-r*0.6);}
 // straight again (each frame, before whatever moves you: only walking leans and turns the head)
-function rigRest(m){if(!m.up)return;m.up.rotation.set(0,0,0);m.up.scale.z=1;m.neck.rotation.set(0,0,0);m.air=null;m.look=null;m.rollT=0;}
+function rigRest(m){m.striding=false;if(!m.up)return;m.up.rotation.set(0,0,0);m.up.scale.z=1;m.neck.rotation.set(0,0,0);m.air=null;m.look=null;m.rollT=0;}
 // walking or running: the legs swing, each knee bending as its leg swings through; the arms swing the other way
 // with a little bend at the elbows (more when running). The steps keep pace with the ground: while a foot is down it
 // moves back exactly as far as the body moves on (the stride: 2 x leg x sin(swing), longer when running, as both feet
@@ -143,7 +143,7 @@ const TRI_K=0.985,TRI_N=Math.asin(TRI_K);
    in the knees on landing (m.dip); m.look, where the head should turn [left, back]; m.rollT, leaning into a turn;
    and standing still, breathing. */
 const AIR_UP=[0.8,-1.3,-0.15,-0.75,-0.5,1.0,1.0,1.1,0.12],AIR_DN=[0.4,-0.55,0.05,-0.3,0.5,0.5,0.55,0.55,0.5];  // [thigh, knee, thigh, knee, arm, arm, elbow, elbow, arms out] going up and coming down
-function animPerson(m,speed,dt){const run=Math.max(clamp((speed-3)/3,0,1),m.jog&&speed>1.5?0.8:0),a=Math.min(0.9,0.3+speed*0.12)*Math.min(1,speed/0.6),sa=Math.sin(Math.max(a,0.05)),stride=2*LEGL*sa*(1+0.25*run);
+function animPerson(m,speed,dt){m.striding=true;const run=Math.max(clamp((speed-3)/3,0,1),m.jog&&speed>1.5?0.8:0),a=Math.min(0.9,0.3+speed*0.12)*Math.min(1,speed/0.6),sa=Math.sin(Math.max(a,0.05)),stride=2*LEGL*sa*(1+0.25*run);
   m.phase+=dt*speed*Math.PI/stride;const e=1-Math.exp(-dt*12),amp=m.amp=(m.amp||0)+(a-(m.amp||0))*e,rn=m.runK=(m.runK||0)+(run-(m.runK||0))*e,ak=Math.min(1,amp/0.37);
   const tri=Math.asin(TRI_K*Math.sin(m.phase))/TRI_N,s=Math.asin(tri*Math.sin(amp)),c=Math.cos(m.phase);
   let bob=-LEGL*(1-Math.cos(s))*(1-0.6*rn);
@@ -174,7 +174,7 @@ function animPerson(m,speed,dt){const run=Math.max(clamp((speed-3)/3,0,1),m.jog&
   m.armL.rotation.x=AL;m.armR.rotation.x=AR;m.armL.low.rotation.x=EL;m.armR.low.rotation.x=ER;poseRig(m);}
 // still poses for anyone made by makePerson or makePed: sitting (thighs on the seat, shins down, hands in the lap),
 // standing, and leaning on something in front (a rail, a counter)
-function setPose(m,leg,knee,arm,elbow){m.bob=0;m.lean=m.tw=0;if(m.up){m.roll=m.breath=0;if(m.nk)m.nk[0]=m.nk[1]=0;poseRig(m);}  // (m.amp, m.leanS, what animPerson eases, are left: some call this and then animPerson every frame)
+function setPose(m,leg,knee,arm,elbow){m.striding=false;m.bob=0;m.lean=m.tw=0;if(m.up){m.roll=m.breath=0;if(m.nk)m.nk[0]=m.nk[1]=0;poseRig(m);}  // (m.amp, m.leanS, what animPerson eases, are left: some call this and then animPerson every frame)
   for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;L.rotation.z=0;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;A.rotation.z=0;}}
 const sitPose=m=>setPose(m,1.5,-1.5,0.3,0.85),standPose=m=>setPose(m,0,0,0,0.1),leanPose=m=>setPose(m,0,0,0.95,0.5);
 const peds=[],MAXP=72,MAXKIDS=24,MAXPLAY=15;  // (and the children playing in the parks: js/parklife.js)  // (the children walking with a parent are drawn in the crowd too: js/pedkinds.js)

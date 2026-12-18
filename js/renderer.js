@@ -1,8 +1,8 @@
 /* ---------- renderer, scene, camera ---------- */
-import {poseCrowds,posePlayer} from './visuals.js';
+import {poseContacts,poseCrowds,posePlayer} from './visuals.js';
 import * as THREE from 'three';
 import {$,CH,OPT,R,clamp,rng,smooth} from './util.js';
-import {cam,chunks,freeCars,glU,goldH,murk,player,traffic,viewScene} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {cam,chunks,freeCars,glU,goldH,groundY,murk,player,traffic,viewScene} from './index.js';  // (files loaded later: index.js runs every module in order)
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -279,10 +279,14 @@ function mirCar(){const p=player;let best=null;
   return best;}
 // draw your model mirrored across the plane n.P = k (P' = P - 2(n.P - k) n) from the camera into rt
 function mirDraw(rt,nx,nz,k){const p=player,g=p.man.g;
-  if(!MIR.init){MIR.init=true;g.traverse(o=>o.layers.enable(MIR_LAYER));}
+  if(!MIR.init||MIR.body!==p.man.visual){
+    MIR.init=true;MIR.body=p.man.visual;
+    g.traverse(o=>{if(!MIR.body||!o.userData.originalBody)o.layers.enable(MIR_LAYER);});
+  }
   const W=Math.max(1,_mirS.x>>1),H=Math.max(1,_mirS.y>>1);if(rt.width!==W||rt.height!==H)rt.setSize(W,H);
   MIR.M.set(1-2*nx*nx,0,-2*nx*nz,2*k*nx, 0,1,0,0, -2*nx*nz,0,1-2*nz*nz,2*k*nz, 0,0,0,1);
-  g.updateMatrixWorld(true);g.traverse(o=>o.matrixWorld.premultiply(MIR.M));
+  // Reflect the skinned mesh once. Its joint matrices must stay in the unreflected pose.
+  g.updateMatrixWorld(true);g.traverse(o=>{if(!o.isBone)o.matrixWorld.premultiply(MIR.M);});
   const lm=camera.layers.mask,sm=renderer.shadowMap.autoUpdate,au=scene.autoUpdate,ca=renderer.getClearAlpha();renderer.getClearColor(_mirC);
   camera.layers.set(MIR_LAYER);renderer.shadowMap.autoUpdate=false;scene.autoUpdate=false;renderer.setClearColor(0x000000,0);
   renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,camera);
@@ -299,6 +303,7 @@ function mirUpdate(){const u=MIR.u,cu=MIR.cu,p=player;
 function renderFrame(){
   posePlayer(player.man,!!cam.fpOn);
   poseCrowds(scene,camera,OPT.preset);
+  poseContacts(scene,player,groundY);
   MIR.u.mirOn.value=0;MIR.cu.mcOn.value=0;  // (not while drawing the reflection snapshot)
   reflUpdate();mirUpdate();
   // builds from 78 km/h (21.8 m/s), with an extra notch above 121 km/h (33.6 m/s); full blur only at the

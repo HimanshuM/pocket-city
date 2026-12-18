@@ -25,10 +25,10 @@
       "skins/young_caucasian_male/young_lightskinned_male_diffuse.png"
     ],
     "local": "public/models/traveller.glb",
-    "modifications": "Fit clothing, remove covered faces, straighten and skin to game skeleton, resize maps and export GLB.",
+    "modifications": "Fit clothing, remove covered faces, fit a 21-joint skeleton with ankle and hand articulation, pack skin weights, bake local occlusion into vertex colors, resize maps and export GLB.",
     "triangles": 38710,
-    "bytes": 2474876,
-    "sha256": "5a529b573fcc01851595156207e478d31779e09ec1801f844563f21e644dd5a8"
+    "bytes": 2260764,
+    "sha256": "03ad6965cf8207de56662d2affece8fd57a41f63343e7a7639043462d4b80e2d"
   },
   {
     "id": "walker",
@@ -56,10 +56,10 @@
       "skins/young_african_male/young_darkskinned_male_diffuse.png"
     ],
     "local": "public/models/walker.glb",
-    "modifications": "Fit clothing, remove covered faces, straighten and skin to game skeleton, resize maps and export GLB.",
+    "modifications": "Fit clothing, remove covered faces, fit a 21-joint skeleton with ankle and hand articulation, pack skin weights, bake local occlusion into vertex colors, resize maps and export GLB.",
     "triangles": 26108,
-    "bytes": 1691832,
-    "sha256": "442c83ea02e8d175257ccfa4f156e1293e19e4f899019de23149268f6d03469e"
+    "bytes": 1558712,
+    "sha256": "4c576fff55764cde327537428d891568a51735c6eccc256bb7a86f0a51d21223"
   },
   {
     "id": "resident",
@@ -87,10 +87,10 @@
       "skins/young_asian_female/young_lightskinned_female_diffuse3.png"
     ],
     "local": "public/models/resident.glb",
-    "modifications": "Fit clothing, remove covered faces, straighten and skin to game skeleton, resize maps and export GLB.",
+    "modifications": "Fit clothing, remove covered faces, fit a 21-joint skeleton with ankle and hand articulation, pack skin weights, bake local occlusion into vertex colors, resize maps and export GLB.",
     "triangles": 26382,
-    "bytes": 1466956,
-    "sha256": "07ec725c6a55714abd21b908fe7d970437ee679860f0b597c50938d41ad362da"
+    "bytes": 1347008,
+    "sha256": "381e1cae9d9ba4774859286dd7d00d7e7b54f38c3e8333e926cf5b5f9189cca0"
   },
   {
     "id": "elder",
@@ -118,9 +118,9 @@
       "skins/old_caucasian_male/old_lightskinned_male_diffuse.png"
     ],
     "local": "public/models/elder.glb",
-    "modifications": "Fit clothing, remove covered faces, straighten and skin to game skeleton, resize maps and export GLB.",
+    "modifications": "Fit clothing, remove covered faces, fit a 21-joint skeleton with ankle and hand articulation, pack skin weights, bake local occlusion into vertex colors, resize maps and export GLB.",
     "triangles": 26900,
-    "bytes": 1608372,
-    "sha256": "3153780c8b3ce5150967df2e53a772e18ec5a308db70003151f6b752902eea25"
+    "bytes": 1477292,
+    "sha256": "39cf70eeec1559b83996b335b99932aa7cd61ec521a473703b22a08769898b5b"
   }
 ]
