@@ -111,6 +111,9 @@ function bldTrim(k,px,pz,w,d,y0,floors,fs,col,o={}){
       if(long){trBalcony(P,F,0.35,F.L-0.35,y,1.3,B);continue;}
       for(const n of cols(F)){const a=4*n+2,h=posRand(sd[0]+n*7.3+f,sd[1]+i*3.1,131);
         if(jul)trJuliet(P,F,a-1.4,a+1.4,y+0.04,B);
-        else trBalcony(P,F,a-bw/2,a+bw/2,y,1.1,h<fl?{...B,flowers:TRM_FLOWERS[Math.floor(h/fl*5)]}:B);}}}}
+        else{
+          const bracket=o.clearSign&&i===1?{...B,brackets:false}:B;
+          trBalcony(P,F,a-bw/2,a+bw/2,y,1.1,h<fl?{...bracket,flowers:TRM_FLOWERS[Math.floor(h/fl*5)]}:bracket);
+        }}}}}
 export {trWall,trFace,trDoorFace,trStreetFaces,trMix,trRing,trRail,trBalcony,trJuliet,trCornice,bldTrim,TRM_N,TRM_STONE,
   TRM_METAL,TRM_IRON,TRM_WHITE,TRM_FLOWERS};

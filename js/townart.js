@@ -23,8 +23,17 @@ if(detailed('buildings')){
   stoneFinish(facadeMat,plaster,`{
     float style=floor(vUv.x/64.);
     if(style==0.||style==5.){
-      float grain=texture2D(townScan,vUv*vec2(7.0,6.)).g;
-      diffuseColor.rgb*=clamp(.48+grain, .66,1.32);
+      vec2 wall=vec2((vUv.x-style*64.)*16.,vUv.y*14.);
+      float grain=texture2D(townScan,wall*vec2(.45,.42)).g;
+      float damp=1.-smoothstep(0.,1.12,wall.y+grain*.36);
+      if(style==5.){
+        // A separate grain direction and slight stain variation per weatherboard.
+        float plank=floor(wall.y/.21875);
+        float stain=fract(sin(plank*8.43)*127.13);
+        float wood=texture2D(townScan,wall*vec2(.1,1.9)+stain).r;
+        grain=.18*grain+.38*wood+.185+stain*.095;
+      }
+      diffuseColor.rgb*=clamp(.48+grain,.66,1.32)*mix(vec3(1.),vec3(.69,.71,.65),damp);
     }
   }`);
   stoneFinish(propMat,roof,`if(vSdU>=4096.0){
@@ -56,7 +65,9 @@ function townJoinery(P,B){
     for(const side of [-1,1])P.box(x+side*(half+.047),y,z+.035,.094,height,.095,frame);
   }
   if(!shop){
-    const x=clamp(B.door,-w/2+1,w/2-1),wood=shade(B.col,.7);
+    const x=clamp(B.door,-w/2+1,w/2-1),wood=[0x734333,0x26433f,0x344255,0x7e3431][seed%4];
+    for(const side of [-1,1])P.box(side*(w/2-.06),y0,z+.032,.117,fl*3.5,.087,trim);
+    P.box(x,y0+.07,z+.066,1.068,2.21,.025,shade(wood,.69));
     for(const side of [-1,1]){
       P.box(x+.6*side,y0,z+.07,.105,2.32,.16,trim);
       for(const y of [.23,1.10])P.box(x+.245*side,y0+y,z+.07,.397,y>1?.94:.68,.05,wood);
@@ -110,3 +121,41 @@ function harbourLamp(P,G,x,y,z,nx,nz){
   G.blob(a,y+5.68,b,.54,.195,.54,0xffedd2,{seg:12,rings:5,dark:.83});
 }
 export {harbourLamp};
+
+// The bracket points back over the pavement. The basket stays above head height.
+function hangingBasket(P,x,y,z,nx,nz,seed){
+  const iron=0x293638,copper=0x875841;
+  const bx=x+nx*.64,bz=z+nz*.64,by=y+2.95;
+  P.tube(x,y+3.86,z,bx+nx*.12,y+3.86,bz+nz*.12,.033,.029,iron,7);
+  P.tube(x,y+3.49,z,bx-nx*.07,y+3.86,bz-nz*.07,.025,.022,iron,6);
+  for(let i=0;i<3;i++){
+    const a=i*2.094;
+    P.tube(bx,y+3.86,bz,bx+Math.cos(a)*.32,by+.25,bz+Math.sin(a)*.32,.011,.012,iron,4);
+  }
+  P.cyl(bx,by,bz,.135,.25,copper,12,.33,{bot:true});
+  P.cyl(bx,by+.228,bz,.35,.045,iron,12);
+  const colors=seed%2?[0xe55274,0xffc7ba,0xb02550]:[0xf3ae35,0xfff3bd,0xe45d29];
+  for(let i=0;i<20;i++){
+    const a=i*2.4,c=Math.cos(a),s=Math.sin(a),r=.13+.21*(i%5)/4,h=.42-.5*r+.055*(i%3);
+    const cx=bx+c*r,cz=bz+s*r;
+    P.blob(cx,by+h-.057,cz,.21,.154,.23,i%2?0x39582c:0x5b7d36,{seg:5,rings:3,lump:.27});
+    P.blob(cx,by+h+.046,cz,.117,.115,.12,colors[i%3],{seg:5,rings:3,lump:.3});
+    if(i%3===0)P.leaf([[cx,by+h,cz],[bx+c*.41,by+.24,bz+s*.41],[bx+c*.39,by-.032*(i%5),bz+s*.39]],
+      [.038,.14,.018],0x557034);
+  }
+}
+
+function doorLight(P,G,B){
+  const x=clamp(B.door,-B.w/2+1,B.w/2-1),y=B.y0,z=B.d/2;
+  const iron=0x303632,brass=0xba9250;
+  P.box(x,y+.745,z+.116,.337,.102,.041,brass);
+  P.box(x,y+.767,z+.139,.277,.047,.008,iron);
+  P.box(x,y+.827,z+.15,.311,.024,.033,brass);
+  P.box(x,y+2.55,z+.057,.147,.24,.107,iron);
+  P.tube(x,y+2.77,z+.071,x,y+2.83,z+.375,.029,.029,iron,6);
+  P.cyl(x,y+2.722,z+.375,.179,.113,iron,8,.045);
+  G.cyl(x,y+2.51,z+.375,.08,.214,0xffdb97,8,.135);
+  P.cyl(x,y+2.474,z+.375,.063,.046,iron,8,.103,{bot:true});
+  for(const dx of [-1,1])P.tube(x+dx*.083,y+2.51,z+.39,x+dx*.132,y+2.721,z+.39,.014,.014,iron,4);
+}
+export {hangingBasket,doorLight};

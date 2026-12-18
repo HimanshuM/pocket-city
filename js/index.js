@@ -99,6 +99,7 @@ export * from './nwplants.js';
 export * from './nwmap.js';
 export * from './v2space.js';
 export * from './townart.js';
+export * from './shopfront.js';
 export * from './v2roads.js';
 export * from './nwroads.js';
 export * from './nwrail.js';
