@@ -25,7 +25,7 @@ import {npkGH} from './nwpark.js';
      hall's middle, trees, lamps, benches, bollards along its front.
    The buildings' plots keep off both (nstKeep, in ncbPlots' barriers, js/nwcityb.js). NST.list: each station's frame for S1. */
 const NST_HL=42,NST_HV=40,NST_HD=22,NST_REACH=140;
-const NST={list:[],boards:new Map()};  // (boards: the live departures and arrivals boards, drawn by js/nwtrains.js)
+const NST={list:[],boards:new Map(),tix:new Map()};  // (tix: where you stand to buy a ticket, js/nwtrains.js)  // (boards: the live departures and arrivals boards, drawn by js/nwtrains.js)
 
 // (from ncyJob, before the plots) each of city C's stations: its frame, and its two plots (pushed into the plots by nstPlots)
 function* nstLayout(C){NST.list=NST.list.filter(S=>S.city!==C.name);const P=C.G.plan;
@@ -196,6 +196,10 @@ function nstBoard(K,u,y,v,nu,nv,w,lines,o={}){const I=K.I,G=K.G,hb=0.5+lines.len
   if(o.live){EK.text(G,lines[0],w/2,y+hb-0.42,0.03,0.07,0xf6f2e6);const L=o.live,k=K.k,[X,Z]=K.W(u,v),[X2,Z2]=K.W(u+nu,v+nv),nl=Math.hypot(X2-X,Z2-Z)||1,nx=(X2-X)/nl,nz=(Z2-Z)/nl,h=hb-0.62;
     NST.boards.set(L.S.name+'|'+L.kind,{S:L.S,kind:L.kind,x:k.ox+X+nx*0.035,z:k.oz+Z+nz*0.035,y:L.P.y-TK_Y+y+0.08+h/2,nx,nz,w:w-0.2,h,rows:lines.length-1});return;}
   lines.forEach((ln,q)=>{const c=q===0?0.07:0.055;EK.text(G,ln,w/2,y+hb-0.42-q*0.42,0.03,c,q===0?0xf6f2e6:(o.col??0xffb84a));});}
+// where you stand to buy a ticket at station S (a ticket window's or a machine's): the frame's rectangle u0..u1, v0..v1,
+// kept in world terms (its four corners) in NST.tix
+function nstTix(K,P,S,u0,u1,v0,v1){const k=K.k,c=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>{const [X,Z]=K.W(u,v);return [k.ox+X,k.oz+Z];});
+  NST.tix.set(S.name+'|'+u0+'|'+v0,{S,c,y:P.y});}
 // a bench at (u, v) along u (or v, if alongV), seat facing (fu, fv); a seat you sit on
 function nstBench(K,k,P,M,u,v,len,fu,fv,alongV){const y=TK_Y,c=0x7a5a3c,m=0x2e3236;
   if(!alongV){M.box(u,y+0.42,v,len,0.06,0.48,c);M.box(u,y+0.48,v-fv*0.24,len,0.45,0.06,c);for(const e of [-len/2+0.15,len/2-0.15])M.box(u+e,y,v,0.06,0.42,0.44,m);K.sol(u,v,len/2,0.26,y+0.5);}
@@ -290,10 +294,10 @@ function nstHallIn(K,P,k,dH){const I=K.I,G=K.G,GL=K.GL,y0=TK_Y,R=P.S.R,WD=0x6b4a
     G.box(-10.4,y0+ht-0.08,(va+vz)/2,1.2,0.05,8,0xfff4d8);nstLight(K,k,P,-10.4,y0+ht-0.3,(va+vz)/2,9,0.35);
     // (a queue's brass posts and ropes in front of the windows)
     for(let q=0;q<5;q++){I.cyl(u+2.2,y0,-14+q*2.25,0.05,0.95,0xb08d3c,6);if(q<4)I.tube(u+2.2,y0+0.85,-14+q*2.25,u+2.2,y0+0.75,-14+(q+1)*2.25,0.03,0.03,0x8a1f2a,4);}
-    nstMan(K,u+0.9,-11,-1,0,'stand',null);nstMan(K,u+1.0,-5,-1,0,'stand',null);}
+    nstMan(K,u+0.9,-11,-1,0,'stand',null);nstMan(K,u+1.0,-5,-1,0,'stand',null);if(R)nstTix(K,P,R,u+0.1,u+1.9,va+1,vz-1);}
   // ticket machines along the left wall by the stairs
   for(const v of [-20.4,-19.0,-17.6]){I.box(-12.0,y0,v,0.55,1.75,1.0,0xb83a2a);G.box(-11.71,y0+1.1,v,0.02,0.45,0.6,0x9fd2ff);K.sol(-12.0,v,0.3,0.52,y0+1.8);}
-  nstBoard(K,-12.35,y0+2.3,-19,1,0,3.4,['TICKET MACHINES'],{col:0xf6f2e6});
+  nstBoard(K,-12.35,y0+2.3,-19,1,0,3.4,['TICKET MACHINES'],{col:0xf6f2e6});if(R)nstTix(K,P,R,-11.75,-10.4,-21,-17);
   // the information desk
   {const u=-4.5,v=-6;I.cyl(u,y0,v,1.2,1.0,0x6b4a2e,16);I.cyl(u,y0+1.0,v,1.3,0.06,0x8a6a48,16);K.sol(u,v,1.1,1.1,y0+1.05);nstMan(K,u,v,0,1,'stand',NST_STAFF);
     I.cyl(u,y0+1.06,v,0.06,2.0,0x2e3236,6);G.cyl(u,y0+3.0,v,0.45,0.5,0x3a7bd5,12);nstTxt(K,G,'I',u,y0+3.07,v+0.47,0,1,0.07,0xffffff);nstTxt(K,G,'I',u,y0+3.07,v-0.47,0,-1,0.07,0xffffff);}
@@ -352,8 +356,8 @@ function nstTown(K,P,k){const R=P.R,y0=TK_Y,BR=0x9c4f38,ST=0xd8ccb0,SL=0x4b5058,
     // door, the departures board and a clock over the platform's doors, benches, a newsagent's stand, the toilets, lamps
     for(const [a,b] of [[-27.6,-26.2],[-25.4,-24.0]])for(const d of [1,-1])nxwQ(GL,[[-9.78,y0+1.05,a],[-9.78,y0+1.05,b],[-9.78,y0+2.3,b],[-9.78,y0+2.3,a]],[d,0,0],0xa9c8d4);
     I.box(-9.38,y0+1.0,-25.8,0.36,0.06,3.8,0x8a6a48);nstBoard(K,-9.53,y0+2.5,-25.8,1,0,3.4,['TICKETS']);
-    nstMan(K,-8.6,-26.9,-1,0,'stand',null);
-    for(const u of [3.4,4.7]){I.box(u,y0,vF-0.73,1.0,1.75,0.55,0xb83a2a);G.box(u,y0+1.1,vF-1.02,0.6,0.45,0.02,0x9fd2ff);K.sol(u,vF-0.73,0.52,0.3,y0+1.8);}
+    nstMan(K,-8.6,-26.9,-1,0,'stand',null);nstTix(K,P,R,-9.6,-8.0,-28,-23.6);
+    for(const u of [3.4,4.7]){I.box(u,y0,vF-0.73,1.0,1.75,0.55,0xb83a2a);G.box(u,y0+1.1,vF-1.02,0.6,0.45,0.02,0x9fd2ff);K.sol(u,vF-0.73,0.52,0.3,y0+1.8);}nstTix(K,P,R,2.7,5.4,vF-2.3,vF-0.95);
     nstBoard(K,0,y0+3.55,vB+0.47,0,1,5.6,['DEPARTURES','',''],{live:{P,S:R,kind:'dep'}});
     nstClock(I,G,0,y0+6.3,vB+0.48,0,1,0.55);
     for(const u of [-6,6])nstBench(K,k,P,I,u,vB+1.1,3.2,0,1);nstMan(K,6,vB+1.05,0,1,'sit',null,y0,0.48);nstMan(K,1.5,vB+4.5,0,-1,'stand',null);
@@ -391,6 +395,6 @@ function nstTown(K,P,k){const R=P.R,y0=TK_Y,BR=0x9c4f38,ST=0xd8ccb0,SL=0x4b5058,
       EK.slab(Pb,0,2.6,yb+2.4,yb+3.5,-0.06,0.06,0x9a2a24,'ftlrb');EK.text(G,name,1.3,yb+3.0,0.08,Math.min(0.1,2.3/(name.length*4)),0xffffff);EK.text(G,'STATION',1.3,yb+2.6,0.08,0.065,0xffffff);}});}
 export {NST_HL,NST_HV,NST_HD,NST_REACH,NST,nstLayout,nstKeep,nstPlots,nstForecourt,nstHall,nstClock,NST_DY,NST_RISE,
   NST_TREAD,NST_SW,nstFrame,nstUV,nstFloor,nstRoom,nstIn,nstCeil,nstShell,nstTxt,nstBoard,nstBench,nstLight,nstMan,
-  NST_STAFF,nstRailPlot,nstTownPlots,nstDraw,nstHallIn,nstTown};
+  NST_STAFF,nstRailPlot,nstTownPlots,nstDraw,nstHallIn,nstTown,nstTix};
 // a station's rooms are a space (js/v2space.js): their ceilings keep the camera in; inside, no rain
 addSpace({name:'stations',ceil:nstCeil,indoor:nstIn});

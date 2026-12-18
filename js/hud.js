@@ -27,8 +27,9 @@ import {dayT} from './daynight.js';
 import {keys,playing,runBtn} from './input.js';
 import {TF,boardablePlane,boatHint,boatMode,cartHint,cartMode,cartStopped,checkInHint,cityName,counterHint,curInt,
   ferryHint,ferryOnMini,flightMode,flightName,flightTicket,focus,heliMode,homeSpot,liftHint,nearBed,nearBoat,
-  nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,nrdOnMini,nwFlyMode,nwMiniBack,oth,planesOnMap,
-  safariHint,seaHint,serviceHint,swimMode,thingHint,v2Island,v2OnMini,v2Tile,validFlight,wildGateHint} from './index.js';  // (files loaded later: index.js runs every module in order)
+  nearCheckIn,nearCounter,nearDoor,nearExit,nearHeli,nearLift,nearSeat,nrdOnMini,ntrBoardHint,ntrBoardable,ntrTixAt,
+  nwFlyMode,nwMiniBack,oth,planesOnMap,safariHint,seaHint,serviceHint,swimMode,thingHint,v2Island,v2OnMini,v2Tile,
+  validFlight,wildGateHint} from './index.js';  // (files loaded later: index.js runs every module in order)
 const map=$('map'),mg=map.getContext('2d');
 const MAP_COLS={boulevard:'#d8cdb8',estate:'#c9dfae',causeway:'#9cc27a',country:'#9cc27a',hills:'#93b86f',oldtown:'#e3c29b',park:'#6fae57',parkway:'#93c57c',custom:'#e9dcc0',home:'#e9dcc0',station:'#d8cdb8',yard:'#a49d90',terminus:'#b9b1a2',airport:'#86b86a',railland:'#8fbf72',riverside:'#cfc6b4',castle:'#93c47a',residential:'#a9c98f',industrial:'#8d8f94'},SEA_COL='#3b7fae',SHOP_CSS=Object.fromEntries(Object.entries(SHOP_COLS).map(([k,v])=>[k,'#'+v.toString(16).padStart(6,'0')]));
 function sizeMap(){const s=map.clientWidth*Math.min(2,devicePixelRatio||1);if(map.width!==s){map.width=map.height=s;}}
@@ -121,6 +122,8 @@ function updateHud(){
   else if(ci){near=true;text=checkInHint(ci,coarse?'Tap Car':'Press E');}
   else if(player.train){near=!!(player.train.metro?player.train.t.stand:player.train.t.stop);text=coarse?'Tap Car to get off':'Press E to get off';}
   else if(boardableTrain()){near=true;text=trainBoardHint(boardableTrain(),coarse?'Tap Car':'Press E');}
+  else if(ntrBoardable()){near=true;text=ntrBoardHint(ntrBoardable(),coarse?'Tap Car':'Press E');}  // a new world train at your platform (js/nwtrains.js)
+  else if(ntrTixAt()){near=true;text=(coarse?'Tap Car':'Press E')+' to buy a train ticket';}
   else if(boardableMetro()){near=true;text=mtBoardHint(boardableMetro(),coarse?'Tap Car':'Press E');}  // a metro train at your platform (js/metro.js)
   else if(nearRailCounter()||nearStationTickets()){near=true;text=(coarse?'Tap Car':'Press E')+' to buy a train ticket';}
   else if(nearGptGates()){near=true;text=player.railTicket?'Your ticket to '+player.railTicket.name+' opens the gates':'Ticket holders only beyond here: buy a ticket at the counters';}

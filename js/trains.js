@@ -10,8 +10,8 @@ import {clockStr,sailNow} from './cruise.js';
 import {ML,ML_BUILT,ML_ST,mlLinkBuilt} from './mainline.js';
 import {GPT_APZ,GPT_BED,GPT_HALL,GPT_ISL,GPT_MAP,GPT_PS,GPT_TR,GPT_X,GPT_Y,gptAt,gptTrackX} from './terminus.js';
 import {ML_G,ML_HALL,ML_P1,ML_P2,ML_PH,ML_PL,ML_RT,ML_RX,ML_XING,mlPOff} from './mltrack.js';
-import {cam,carThud,fadeSwap,glassMat,mtExit,mtMode,mtRideCamera,mtRideLights,mtRideStep,player,railShell,seatedPerson,
-  toast} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {cam,carThud,fadeSwap,glassMat,mtExit,mtMode,mtRideCamera,mtRideLights,mtRideStep,ntrExit,ntrMode,ntrRideCamera,
+  ntrRideLights,ntrRideStep,player,railShell,seatedPerson,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Each service (TR_LINES) runs from a platform at Grand Pocket Terminus to the end of what's built of its line and
 // back (or round a loop), stopping at every station, a train every `head` s. Where a train is comes only from the clock (trClock: the
 // game's seconds, = game minutes, counting on past midnight), so they keep time when you hold T or sleep. A trip is a leg: one line of
@@ -396,13 +396,13 @@ function leaveTrain(){
     if(p.railTicket&&p.railTicket.to===t.stop){p.railTicket=null;toast('Ticket used: welcome to '+ML_ST[t.stop].name+'!');}
     else if(p.railTicket)toast(ML_ST[t.stop].name+': your ticket\'s still good for '+p.railTicket.name);
     ride=null;p.train=null;carThud(0.06);});}
-function trainExit(){if(player.train.metro){mtExit();return;}if(ride.t.stop)leaveTrain();else toast('Wait until the train stops at '+ML_ST[ride.t.next].name+' (arrives '+clockStr(ride.t.arr)+')');}
+function trainExit(){if(player.train.nw){ntrExit();return;}if(player.train.metro){mtExit();return;}if(ride.t.stop)leaveTrain();else toast('Wait until the train stops at '+ML_ST[ride.t.next].name+' (arrives '+clockStr(ride.t.arr)+')');}
 // each frame while riding: you move with your seat (so the city streams round you)
-function rideStep(){if(player.train.metro){mtRideStep();return;}const {g,seat}=ride;  // (the metro: js/metro.js)
+function rideStep(){if(player.train.nw){ntrRideStep();return;}if(player.train.metro){mtRideStep();return;}const {g,seat}=ride;  // (the metro: js/metro.js)
  g.updateWorldMatrix(true,false);_rv.set(seat[0],1.6,seat[1]);g.localToWorld(_rv);
   player.x=_rv.x;player.z=_rv.z;player.y=_rv.y;player.man.g.position.copy(_rv);}
 // the camera: at your eyes in the seat, looking where the mouse points; or (V) outside, circling the train
-function rideCamera(dt){if(player.train.metro){mtRideCamera(dt);return;}const {t,g,seat}=ride;
+function rideCamera(dt){if(player.train.nw){ntrRideCamera(dt);return;}if(player.train.metro){mtRideCamera(dt);return;}const {t,g,seat}=ride;
   if(ride.view==='in'){g.updateWorldMatrix(true,false);_rv.set(seat[0]*0.95,2.4,seat[1]);g.localToWorld(_rv);camera.position.copy(_rv);
     const p=clamp(cam.pitch,-1.1,1.1);_rt.set(_rv.x-Math.sin(cam.yaw)*Math.cos(p),_rv.y-Math.sin(p),_rv.z-Math.cos(cam.yaw)*Math.cos(p));camera.lookAt(_rt);}
   else{const a=t.cars[2].position,b=t.cars[3].position,p=Math.max(0.05,cam.pitch),d=42;_rt.set((a.x+b.x)/2,(a.y+b.y)/2+2.5,(a.z+b.z)/2);
@@ -411,9 +411,9 @@ function rideCamera(dt){if(player.train.metro){mtRideCamera(dt);return;}const {t
   if(Math.abs(camera.fov-62)>0.05){camera.fov=lerp(camera.fov,62,0.1);camera.updateProjectionMatrix();}}
 function toggleTrainView(){const r=player.train;r.view=r.view==='in'?'out':'in';cam.pitch=r.view==='out'?0.3:0.05;}
 // the HUD: where you're going, and when
-const trainMode=()=>{if(player.train.metro)return mtMode();const t=ride.t;return 'Train · '+(t.stop?'at '+ML_ST[t.stop].name+' · departs '+clockStr(t.dep):'to '+ML_ST[t.next].name+' · arrives '+clockStr(t.arr));};
+const trainMode=()=>{if(player.train.nw)return ntrMode();if(player.train.metro)return mtMode();const t=ride.t;return 'Train · '+(t.stop?'at '+ML_ST[t.stop].name+' · departs '+clockStr(t.dep):'to '+ML_ST[t.next].name+' · arrives '+clockStr(t.arr));};
 // the carriage's ceiling lights at night (night-light slots, js/nightlights.js)
-function rideLights(U,n,on){if(player.train&&player.train.metro)return mtRideLights(U,n,on);if(!ride||ride.view!=='in'||on<=0)return n;ride.g.updateWorldMatrix(true,false);
+function rideLights(U,n,on){if(player.train&&player.train.nw)return ntrRideLights(U,n,on);if(player.train&&player.train.metro)return mtRideLights(U,n,on);if(!ride||ride.view!=='in'||on<=0)return n;ride.g.updateWorldMatrix(true,false);
   for(const z of [-5,5]){_rv.set(0,3.6,z);ride.g.localToWorld(_rv);U.nlP.value[n].set(_rv.x,_rv.y,_rv.z,5);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].set(0.5,0.46,0.38).multiplyScalar(on);n++;}
   return n;}
 

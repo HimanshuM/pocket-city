@@ -1209,8 +1209,24 @@ pretty basic stations for the towns... the buildings should have some level of a
   crossing while a train was there, queues at the barriers, no car held up by the crossing for long; pictures of trains
   at both stations, over the river viaduct, at the crossing by day and night, the boards. Draw calls with a train in view: 282 on
   Kingsford Central's platform, 212 on Ashby's (a train is 12 while you can see it). The old world and the build.
-- **Not yet:** tickets and riding (part 4); trains make no sound (nor did the old world's); next-train displays on the
-  platforms.
+- **Not yet:** trains make no sound (nor did the old world's); next-train displays on the platforms.
+
+*Part 4 done 2026-12-18: tickets and riding* (js/nwtrains.js). **S1 is done:** you can buy a ticket in Ashby and ride to
+Kingsford Central.
+- **Tickets:** E at a ticket window (Ashby's two, Kingsford Central's four) or a ticket machine (`NST.tix`: where you stand,
+  registered by js/nwstation.js) opens "Where to?": every other station on the line, the next train there and its
+  platform, the fare ($2 and $1 a km: $6.00 Ashby to Kingsford Central), paid from your purse (`shopBuy`).
+- **Boarding:** E beside a middle car of a train standing at your platform; the guard checks your ticket (a train that
+  calls where it's for). You sit in the seat nearest the door you came in by, on the platform's side, among a few
+  passengers (the old world's carriage inside); V looks from outside, circling the train; the HUD says where you are or
+  where you're going and when. The middle cars always face one way, so your seat doesn't swing round when the train
+  turns back.
+- **Getting off:** E while it stands at a station puts you on the platform beside your car; at the station your ticket is
+  for, a reminder, and the ticket is used up there.
+- **Checked:** the whole journey in a test: the ticket window in Ashby ($60 to $54), the card, boarding at platform 1, the
+  ride (and E on the move refused), getting off at Kingsford Central onto the platform at its level, the ticket used up;
+  Kingsford Central's windows and machines; pictures; the old world; the build. Found and fixed: after a jump in time
+  (holding T, sleeping) the train you're on was too far from the camera to be moved.
 
 **S2. Buses, coaches, taxis.** Lines as routes over the network; stops and shelters by region (the town
 shelter exists); depots as sites in their own frame; coaches town to town; taxis in cities.
@@ -1371,4 +1387,4 @@ Add as you go:
 | P2 building on slopes | done | 2026-12-15 | | js/nwtown.js, js/townkit.js: plots of homes on a slope stepped a house at a time on platforms with retaining walls, steps up from the pavement at each gate, terraces whose roofs step down the hill; floors you walk on, walkers home by the gate |
 | P3 the street grower | done | 2026-12-15 | | js/nwstreets.js, js/nwcity.js: the street grower, shared by the map page and the game; Kingsford's plan on the map page; the game grows it when you come near (about 760 roads, crossroads as paired T-junctions, bridges over the valleys), no traffic on it yet |
 | P4 a city: Kingsford | done (+ review 2026-12-17; city feel: done) | 2026-12-16 | | js/nwcityb.js: buildings by district; js/nwsignals.js: traffic on the city's streets, lights at the 25 junctions where main roads meet |
-| S1 railways | parts 1 to 3 of 4 done (the track, the stations, the trains) | 2026-12-17 | | js/nwrail.js: the pilot's line Ashby - Kingsford Central as a road class: grades, cuttings, viaducts, level crossings and road bridges, fences, maps |
+| S1 railways | done (the track, the stations, the trains, tickets and riding) | 2026-12-17 | | js/nwrail.js: the pilot's line Ashby - Kingsford Central as a road class: grades, cuttings, viaducts, level crossings and road bridges, fences, maps |

@@ -1,15 +1,24 @@
 /* ---------- new world trains: the timetable, the trains, level crossings, live boards ---------- */
 import * as THREE from 'three';
-import {clamp} from './util.js';
+import {$,clamp,lerp,rng} from './util.js';
 import {camera,scene} from './renderer.js';
 import {glowMat,propMat} from './textures.js';
+import {groundY} from './world.js';
 import {clockStr} from './cruise.js';
-import {TR_CAR,TR_CARS,TR_FAST,TR_GAP,TR_LEN,TR_V,TR_WARN,TR_XV,XB_MESH,XB_N,XL_MESH,XL_N,trClock,trFront,trGeo,trIdx,
-  trSim,trTimeAt} from './trains.js';
+import {TR_CAR,TR_CARS,TR_FAST,TR_GAP,TR_LEN,TR_LV,TR_ROWS,TR_V,TR_WARN,TR_XV,XB_MESH,XB_N,XL_MESH,XL_N,trClock,
+  trFront,trGeo,trIdx,trSim,trTimeAt,trainInsideGeo} from './trains.js';
 import {oBoxMake} from './collision.js';
+import {glassMat,seatedPerson} from './railkit.js';
+import {cam,player} from './player.js';
+import {keys} from './input.js';
+import {carThud} from './audio.js';
+import {fadeSwap} from './interiors.js';
+import {setTK_AT,showTickets} from './flights.js';
+import {toast} from './save.js';
 import {nrdPt} from './nwroads.js';
 import {NRL,NRL_G,NRL_TOP,nrlXPosts,nrlXoOff} from './nwrail.js';
 import {NST} from './nwstation.js';
+import {WALLET,money,shopBuy} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step S1 of docs/new-world-build.md, part 3 (2026-12-18): trains on the new world's railways. Each line (NRL.lines) has
    one service from its first station to its last and back, calling at every station between. A trip is a leg (ntrLeg):
    points along the track on the train's right, a speed limit at each (TR_FAST out in the country, TR_V near a station,
@@ -24,7 +33,7 @@ import {NST} from './nwstation.js';
    traffic stops at the line (ntrPathX, from js/nwtraffic.js). The stations' boards (NST.boards, js/nwstation.js) show
    the next departures and arrivals. ntrCheck() and ntrSweep() in the console. */
 const NTR_N=2,NTR_DW=50,NTR_STEP=2,NTR_NEAR=550,NTR_SEE=1500;  // (trains; at least this long standing at each end; points every NTR_STEP m along a leg)
-const NTR={ready:false,svs:[],trains:[],xv:-1};
+const NTR={ready:false,svs:[],trains:[],xv:-1,ride:null,IN:null};  // (ride: the train you're on, part 4)
 
 // a leg along rail E going d (+1: up its points) from station A to station B: the train's rear at A's middle less half
 // its length, standing at the end with its middle at B's. G: P [x, z] and Y (the rails' top) every NTR_STEP m, A the
@@ -77,7 +86,7 @@ function ntrPlace(t,see){const G=t.G,front=trFront(G,t.tau),rev=t.leg===1,GE=trG
   for(let j=0;j<TR_CARS;j++){const g=t.cars[rev?TR_CARS-1-j:j];if(!see){g.visible=false;continue;}
     const lc=front-j*(TR_CAR+TR_GAP)-TR_CAR/2;ntrAt(G,lc+NTR_BOG,_ntrA);ntrAt(G,lc-NTR_BOG,_ntrB);
     const fx=_ntrA[0]-_ntrB[0],fz=_ntrA[2]-_ntrB[2],fl=Math.hypot(fx,fz)||1,cx=(_ntrA[0]+_ntrB[0])/2,cy=(_ntrA[1]+_ntrB[1])/2,cz=(_ntrA[2]+_ntrB[2])/2,back=j===TR_CARS-1;
-    let h=Math.atan2(-fx,-fz),p=Math.atan2(_ntrA[1]-_ntrB[1],fl);if(back){h+=Math.PI;p=-p;}
+    let h=Math.atan2(-fx,-fz),p=Math.atan2(_ntrA[1]-_ntrB[1],fl);if(back||rev&&j>0){h+=Math.PI;p=-p;}  // (the middle cars always face leg 0's way, so a seat doesn't swing round when it turns back)
     // (the cabs: the one in front a front cab facing the way it goes, the one behind a rear cab facing back)
     if(j===0||back){const [bg,lg]=GE[j===0?'front':'rear'];if(g.userData.body.geometry!==bg){g.userData.body.geometry=bg;g.userData.lt.geometry=lg;}}
     g.position.set(cx,cy,cz);g.rotation.set(p,h,0);g.visible=true;
@@ -117,7 +126,7 @@ function ntrCalls(S,now){const out=[];
     for(let k=0;k<NTR_N;k++){const off=k*sv.P/NTR_N,c=((now-off)%sv.P+sv.P)%sv.P;
       for(let n=-1;n<=2;n++){const base=now-c+n*sv.P;
         for(const [G,t0] of [[L0,base+W],[L1,base+2*W+L0.dur]]){const ob=G.d*NRL_G;
-          if(G.from===S)out.push({t:t0,dep:true,to:G.to.name,from:G.from.name,plat:ntrPlat(S,ob),stand:W});
+          if(G.from===S)out.push({t:t0,d:G.d,dep:true,to:G.to.name,from:G.from.name,plat:ntrPlat(S,ob),stand:W});
           if(G.to===S)out.push({t:t0+G.dur,dep:false,to:G.to.name,from:G.from.name,plat:ntrPlat(S,-ob),stand:W});
           for(const st of G.stops)if(st.S===S){out.push({t:t0+st.td,dep:true,to:G.to.name,from:G.from.name,plat:ntrPlat(S,ob),stand:st.w});out.push({t:t0+st.ta,dep:false,to:G.to.name,from:G.from.name,plat:ntrPlat(S,ob),stand:st.w});}}}}}
   return out;}
@@ -143,10 +152,79 @@ function ntrBoards(now){const T=performance.now();if(T-_ntrBt<400)return;_ntrBt=
       B.m=new THREE.Mesh(new THREE.PlaneGeometry(B.w,B.h),new THREE.MeshBasicMaterial({map:B.tex,toneMapped:false}));B.m.position.set(B.x,B.y,B.z);B.m.rotation.y=Math.atan2(B.nx,B.nz);scene.add(B.m);B.last=-1e9;}
     B.m.visible=true;if(T-B.last>2000){B.last=T;ntrDrawBoard(B,now);}}}
 
+/* ---- tickets and riding (part 4) ---- */
+// a ticket costs NTR_FARE0 and NTR_FARE a km along the line; player.railTicket {to, name, nw}: good on any train that
+// calls there next (the way it's going); used up when you get off there
+const NTR_FARE0=2,NTR_FARE=1,ntrFare=(A,B)=>Math.round((NTR_FARE0+NTR_FARE*Math.abs(A.s-B.s)/1000)*2)/2;
+// the station whose ticket window or machine you're standing at, or null
+function ntrTixAt(){const p=player;if(p.car||p.inside||p.train||p.fly||!NST.tix.size)return null;
+  for(const T of NST.tix.values()){if(Math.abs(p.y-T.y)>1.3)continue;const c=T.c;let pos=0,neg=0;
+    for(let e=0;e<4;e++){const [ax,az]=c[e],[bx,bz]=c[(e+1)%4],x=(bx-ax)*(p.z-az)-(bz-az)*(p.x-ax);if(x>0)pos++;else neg++;}
+    if(!pos||!neg)return T.S;}
+  return null;}
+// the ticket card: every other station on the line, its fare and the next train there
+function ntrShowTickets(S){setTK_AT('rail');$('tickets').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();for(const k in keys)keys[k]=false;
+  $('tkNote').textContent='Train tickets from '+S.name+'. You have '+money(WALLET.cash)+'. The guard checks your ticket as you board; it\'s good on any train there.';
+  const rows=$('tkRows'),now=trClock();rows.innerHTML='';
+  S.E.st.filter(B=>B!==S).forEach((B,i)=>{const d=Math.sign(B.s-S.s),nx=ntrDepartures(S,now,8).find(e=>e.d===d),fare=ntrFare(S,B),b=document.createElement('button');b.className='tkrow';
+    b.innerHTML='<span class="tkn">'+(i<9?i+1:'')+'</span><span><b>'+B.name+'</b><small>'+(nx?'Next train '+clockStr(nx.t)+' · platform '+nx.plat:'No trains')+'</small></span><span class="tkt">'+money(fare)+'</span>';
+    b.addEventListener('click',()=>{if(!shopBuy(['train ticket',fare,'Ticket to '+B.name+(nx?', platform '+nx.plat+':':':')]))return;showTickets(null);player.railTicket={to:B.name,name:B.name,nw:true};});rows.appendChild(b);});}
+// does train t (standing at a station) call at station `name` later on this trip?
+function ntrGoesTo(t,name){if(!t.stop)return false;const G=t.G;let after=t.stop===G.from;
+  for(const st of G.stops){if(after&&st.S.name===name)return true;if(st.S===t.stop)after=true;}return after&&G.to.name===name;}
+// a train standing at your platform with you beside one of its middle cars: {t, pi}
+function ntrBoardable(){const p=player;if(!NTR.ready||NTR.ride||p.car||p.inside||p.train||p.bus||p.ship||p.plane||p.wheel||p.fly||p.taxi||p.cart||p.boat||p.heli)return null;
+  for(const t of NTR.trains){if(!t.stop)continue;
+    for(let pi=1;pi<TR_CARS-1;pi++){const g=t.cars[pi];if(!g.visible)continue;const dx=p.x-g.position.x,dz=p.z-g.position.z,fx=-Math.sin(g.rotation.y),fz=-Math.cos(g.rotation.y);
+      if(Math.abs(dx*fx+dz*fz)<TR_CAR/2&&Math.abs(dx*fz-dz*fx)<3.6&&Math.abs(p.y-g.position.y-0.8)<0.9)return {t,pi};}}
+  return null;}
+function ntrBoardHint(b,key){const k=player.railTicket,to=b.t.G.to.name;
+  if(k&&k.nw)return ntrGoesTo(b.t,k.to)?key+' to board the train to '+to:'This train goes to '+to+', not '+k.name;
+  return 'The train to '+to+': you need a ticket, from the windows or the machines in the station building';}
+// getting on: the car gets its inside (the old world's carriage: bays of seats round tables), you sit in the seat nearest
+// where you got on, on the platform's side, a few passengers round you
+function ntrBoard(b){const {t,pi}=b,k=player.railTicket;
+  if(!k||!k.nw||!ntrGoesTo(t,k.to)){toast(ntrBoardHint(b,''));return;}
+  fadeSwap(()=>{const IN=NTR.IN||(NTR.IN=trainInsideGeo(TR_LV.reg)),g=t.cars[pi],{body,lt}=g.userData,r=rng((Date.now()&0xffff)+17);
+    body.geometry=IN[0];lt.geometry=IN[1];body.receiveShadow=false;const glass=new THREE.Mesh(IN[2],glassMat);glass.renderOrder=3;g.add(glass);
+    g.updateWorldMatrix(true,false);_ntrV.set(player.x,0,player.z);g.worldToLocal(_ntrV);const sx=_ntrV.x<0?-0.9:0.9;
+    let sz=TR_ROWS[0];for(const z of TR_ROWS)if(Math.abs(z-_ntrV.z)<Math.abs(sz-_ntrV.z))sz=z;
+    const people=[];for(const z of TR_ROWS)for(const s of [-1,1])if(!(s*0.9===sx&&Math.abs(z-sz)<1.3)&&r()<0.3){const pg=seatedPerson(s*0.9,z,r);if(TR_ROWS.indexOf(z)%2===0)pg.rotation.y=Math.PI;g.add(pg);people.push(pg);}
+    NTR.ride={nw:true,t,g,pi,seat:[sx,sz],glass,people,view:'in',told:null};player.train=NTR.ride;
+    const h=g.rotation.y,wx=Math.cos(h)*Math.sign(sx),wz=-Math.sin(h)*Math.sign(sx);player.man.g.visible=false;cam.yaw=Math.atan2(-wx,-wz);cam.pitch=0.05;carThud(0.06);
+    toast('All aboard for '+t.G.to.name+'! V: view from outside · E at a station: get off');});}
+// getting off at a station: onto the platform on your side of the car if it's there, else the other
+function ntrLeave(){fadeSwap(()=>{const R=NTR.ride,{g,glass,people,seat,t}=R,{body,lt}=g.userData,GE=trGeo('reg'),p=player;
+  body.geometry=GE.mid[0];lt.geometry=GE.mid[1];body.receiveShadow=true;g.remove(glass);for(const pg of people){g.remove(pg);pg.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
+  const h=g.rotation.y,rx=Math.cos(h),rz=-Math.sin(h),s0=Math.sign(seat[0])||1;let out=null;g.updateWorldMatrix(true,false);
+  for(const s of [s0,-s0]){_ntrV.set(0,0,seat[1]);g.localToWorld(_ntrV);const x=_ntrV.x+rx*s*3.1,z=_ntrV.z+rz*s*3.1,y=groundY(x,z,_ntrV.y+1.5);if(y>_ntrV.y+0.4){out=[x,z,y,s];break;}}
+  if(!out){_ntrV.set(0,0,seat[1]);g.localToWorld(_ntrV);out=[_ntrV.x+rx*s0*3.1,_ntrV.z+rz*s0*3.1,_ntrV.y+0.8,s0];}
+  p.x=out[0];p.z=out[1];p.y=out[2];p.vy=0;p.h=Math.atan2(-out[3]*rx,-out[3]*rz);p.man.g.visible=true;p.man.g.position.set(p.x,p.y,p.z);cam.yaw=p.h;cam.pitch=0.25;
+  const here=t.stop.name;if(p.railTicket&&p.railTicket.nw&&p.railTicket.to===here){p.railTicket=null;toast('Ticket used: welcome to '+here+'!');}
+  NTR.ride=null;p.train=null;carThud(0.06);});}
+function ntrExit(){const t=NTR.ride.t;if(t.stop)ntrLeave();else toast('Wait until the train stops at '+t.next.name+' (arrives '+clockStr(t.arr)+')');}
+// each frame while riding: you move with your seat; at the station your ticket is for, a reminder to get off
+function ntrRideStep(){const R=NTR.ride,{g,seat,t}=R;g.updateWorldMatrix(true,false);_ntrV.set(seat[0],1.6,seat[1]);g.localToWorld(_ntrV);
+  player.x=_ntrV.x;player.z=_ntrV.z;player.y=_ntrV.y;player.man.g.position.copy(_ntrV);
+  const k=player.railTicket;if(t.stop&&k&&k.nw&&t.stop.name===k.to&&R.told!==t.dep){R.told=t.dep;toast(k.to+': press E to get off');}}
+// the camera: at your eyes in the seat, looking where the mouse points; or (V) outside, circling the train
+function ntrRideCamera(dt){const {t,g,seat}=NTR.ride;
+  if(NTR.ride.view==='in'){g.updateWorldMatrix(true,false);_ntrV.set(seat[0]*0.95,2.4,seat[1]);g.localToWorld(_ntrV);camera.position.copy(_ntrV);
+    const p=clamp(cam.pitch,-1.1,1.1);_ntrT.set(_ntrV.x-Math.sin(cam.yaw)*Math.cos(p),_ntrV.y-Math.sin(p),_ntrV.z-Math.cos(cam.yaw)*Math.cos(p));camera.lookAt(_ntrT);}
+  else{const a=t.cars[2].position,b=t.cars[3].position,p=Math.max(0.05,cam.pitch),d=42;_ntrT.set((a.x+b.x)/2,(a.y+b.y)/2+2.5,(a.z+b.z)/2);
+    _ntrV.set(_ntrT.x+Math.sin(cam.yaw)*Math.cos(p)*d,_ntrT.y+Math.sin(p)*d,_ntrT.z+Math.cos(cam.yaw)*Math.cos(p)*d);camera.position.lerp(_ntrV,1-Math.exp(-dt*8));camera.lookAt(_ntrT);}
+  if(Math.abs(camera.fov-62)>0.05){camera.fov=lerp(camera.fov,62,0.1);camera.updateProjectionMatrix();}}
+const ntrMode=()=>{const t=NTR.ride.t;return 'Train · '+(t.stop?'at '+t.stop.name+' · departs '+clockStr(t.dep):'to '+t.next.name+' · arrives '+clockStr(t.arr));};
+// the car's ceiling lights at night (night-light slots)
+function ntrRideLights(U,n,on){const R=NTR.ride;if(!R||R.view!=='in'||on<=0)return n;R.g.updateWorldMatrix(true,false);
+  for(const z of [-5,5]){_ntrV.set(0,3.6,z);R.g.localToWorld(_ntrV);U.nlP.value[n].set(_ntrV.x,_ntrV.y,_ntrV.z,5);U.nlD.value[n].set(0,-1,0,0);U.nlC.value[n].set(0.5,0.46,0.38).multiplyScalar(on);n++;}
+  return n;}
+const _ntrV=new THREE.Vector3(),_ntrT=new THREE.Vector3();
+
 /* ---- each frame ---- */
 function updateNwTrains(){if(!NTR.ready){if(!NRL.ready||!NRL.lines.length)return;ntrSetup();}
   const now=trClock(),cx=camera.position.x,cz=camera.position.z;
-  for(const t of NTR.trains){ntrState(t,now);const G=t.G;ntrAt(G,trFront(G,t.tau)-TR_LEN/2,_ntrA);ntrPlace(t,Math.hypot(_ntrA[0]-cx,_ntrA[2]-cz)<NTR_SEE);}
+  for(const t of NTR.trains){ntrState(t,now);const G=t.G;ntrAt(G,trFront(G,t.tau)-TR_LEN/2,_ntrA);ntrPlace(t,(NTR.ride&&NTR.ride.t===t)||Math.hypot(_ntrA[0]-cx,_ntrA[2]-cz)<NTR_SEE);}  // (the train you're on always: after a jump in time the camera is still where your seat was)
   ntrXings(now);ntrBoards(now);}
 // (gatherBoxes) the cars near (x, z) as turned boxes, so you and cars bump into them
 const _ntrNb=[];
@@ -166,4 +244,6 @@ function ntrSweep(){if(!NTR.ready)return 'not set up';const now0=trClock(),T=Mat
   NTR.trains.forEach((t,i)=>{t.boxes=saved[i];});return {seconds:T,touching:hits.length,first:hits.slice(0,5),closest:+close.toFixed(2)};}
 export {NTR_N,NTR_DW,NTR_STEP,NTR_NEAR,NTR_SEE,NTR,ntrLeg,ntrAt,ntrPlat,ntrSetup,ntrMake,ntrState,NTR_BOG,ntrPlace,
   ntrLegX,ntrXings,ntrPathX,ntrCalls,ntrDepartures,ntrArrivals,ntrDrawBoard,NTR_BSEE,ntrBoards,updateNwTrains,ntrBoxes,
-  ntrCheck,ntrSweep,_ntrA,_ntrB,_ntrXo,_ntrAx,_ntrXl,_ntrBt,_ntrNb};
+  ntrCheck,ntrSweep,_ntrA,_ntrB,_ntrXo,_ntrAx,_ntrXl,_ntrBt,_ntrNb,NTR_FARE0,NTR_FARE,ntrFare,ntrTixAt,ntrShowTickets,
+  ntrGoesTo,ntrBoardable,ntrBoardHint,ntrBoard,ntrLeave,ntrExit,ntrRideStep,ntrRideCamera,ntrMode,ntrRideLights,_ntrV,
+  _ntrT};

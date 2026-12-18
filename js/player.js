@@ -23,8 +23,9 @@ import {BAIL_V,airFolkPush,azFolkPush,bailOut,beachFolkPush,bikeFoot,bikeThrowPl
   boardablePlane,boatEnter,boatExit,buyFlight,canBoard,carDentWall,carThud,cartBoard,cartExit,castleFolkPush,
   ckFolkPush,crashPlayer,dmgPull,engineStep,enterInterior,exitInterior,fading,footFall,heliEnter,heliExit,intBlocked,
   intBoxes,intFloor,liftDown,liftUp,liftUse,nearBed,nearBoat,nearCart,nearCheckIn,nearCounter,nearDoor,nearExit,
-  nearHeli,nearLift,nearSafari,nearSeat,nfkPush,noFlight,npcBusy,planeExit,playing,safariBoard,seaUse,serviceUse,
-  shopTalk,sitDown,sleep,standUp,swimStep,thingUse,toast,touristPush,townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
+  nearHeli,nearLift,nearSafari,nearSeat,nfkPush,noFlight,npcBusy,ntrBoard,ntrBoardable,ntrShowTickets,ntrTixAt,
+  planeExit,playing,safariBoard,seaUse,serviceUse,shopTalk,sitDown,sleep,standUp,swimStep,thingUse,toast,touristPush,
+  townFolkPush,validFlight} from './index.js';  // (files loaded later: index.js runs every module in order)
 const player={x:40,z:66,y:0.2,vy:0,h:0,car:null,man:makePerson(0xff7a45,0x2d3a55,0xe8b996,0x2b1d14,true)};
 const cam={yaw:0,pitch:0.32,lastLook:0,shake:0};
 function walk(dt,inp){
@@ -161,7 +162,9 @@ function interact(){
   {const at=nearCheckIn();if(at){buyFlight(at);return;}}
   if(nearRailCounter()){showRailTickets(ML_ST.gpt);return;}
   {const st=nearStationTickets();if(st){showRailTickets(st);return;}}
-  if(p.train){trainExit();return;}  // on a train (js/trains.js)
+  {const st=ntrTixAt();if(st){ntrShowTickets(st);return;}}  // (the new world's ticket windows and machines: js/nwtrains.js)
+  if(p.train){trainExit();return;}
+  {const nb=ntrBoardable();if(nb){ntrBoard(nb);return;}}  // (a new world train at your platform)  // on a train (js/trains.js)
   {const tb=boardableTrain();if(tb){boardTrain(tb);return;}}
   {const mb=boardableMetro();if(mb){boardMetro(mb);return;}}  // a metro train standing at your platform (js/metro.js)  // a train standing at your platform  // the terminus's ticket counters and machines (js/terminus.js)
   if(p.ship){if(!nearGangway()){const st=nearSeat();if(st){sitDown(st);return;}}shipExit();return;}  // aboard a cruise ship (js/cruise.js); a seat (js/seats.js)
