@@ -68,6 +68,7 @@ export * from './nightlights.js';
 export * from './contact.js';
 export * from './clouds.js';
 export * from './surface.js';
+export * from './islandgarden.js';
 export * from './trim.js';
 export * from './fronts.js';
 export * from './townkit.js';

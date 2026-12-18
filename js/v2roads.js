@@ -1,3 +1,5 @@
+import {hireKiosk} from './shopfront.js';
+import {gardenBed,palmCrown} from './islandgarden.js';
 import {detailed} from './visuals.js';
 import {hangingBasket,harbourLamp} from './townart.js';
 /* ---------- world v2: Sunset Cay's roads ---------- */
@@ -15,7 +17,7 @@ import {terFar,terFarMat} from './terrain.js';
 import {BM,bmX,bmZ} from './worldmap.js';
 import {SD_PAINT,SD_ROAD,sdPave} from './surface.js';
 import {MINI_R,v2Dist,v2H,v2Hn,v2Hn0,v2Wrap} from './v2.js';
-import {F_CORAL,TW_C,TW_R,TW_ZEB,tunFlat,tunStrip} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {F_CORAL,TW_C,TW_R,TW_ZEB,twFrame,tunFlat,tunStrip} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The cay's roads are a network, not a grid: nodes (a roundabout, junctions, road ends) joined by curved roads
 // (RD_EDGES, each a list of points every RD_STEP m along its middle, with a height at each). So far:
 //   - the coast road, all the way round about RD_LOOP m inland (the island's outline offset inward, smoothed),
@@ -192,8 +194,17 @@ function rdDraw(k,cx,cz){
     if(N.kind==='rb'){disc(RB_RI,RB_RO,N.y+RD_Y-0.01,RD_ASPH,48);disc(RB_RO-0.4,RB_RO-0.25,N.y+RD_Y+0.004,RD_LINE,48);
       // the island: a kerb, grass, trees and flowers; solid (a plus of boxes, near enough a circle)
       const [lx,,lz]=v(N.x,0,N.z);P.cyl(lx,N.y-0.3,lz,RB_RI,0.62,0xc9c4b8,40);P.cyl(lx,N.y+0.32,lz,RB_RI-0.3,0.02,0x6aab4f,40);
-      for(let a=0;a<5;a++){const t=a/5*Math.PI*2+0.4,r=a?RB_RI*0.55:0;leafTree(P,lx+Math.cos(t)*r,N.y+0.3,lz+Math.sin(t)*r,a?0.8:1.3,GREENS[a%GREENS.length]);}
-      for(let a=0;a<18;a++){const t=a/18*Math.PI*2;P.blob(lx+Math.cos(t)*(RB_RI-1.6),N.y+0.34,lz+Math.sin(t)*(RB_RI-1.6),1.1,0.6,1.1,[0xe8483c,0xf2b33d,0xd96aa0][a%3],{seg:6,rings:3});}
+      for(let a=0;a<5;a++){const t=a/5*Math.PI*2+0.4,r=a?RB_RI*0.55:0;const x=lx+Math.cos(t)*r,z=lz+Math.sin(t)*r;
+        if(detailed('vegetation')){
+          palmCrown(P,k.V,x,N.y+.3,z,a?5.3+a*.62:10.6,71*a+12);
+          for(let j=0;j<6;j++)gardenBed(k.V,x+1.09*Math.cos(j),N.y+.31,z+1.09*Math.sin(j),1.26,j*17+a,j%3===0);
+        }else leafTree(P,x,N.y+.3,z,a?.8:1.3,GREENS[a%GREENS.length]);}
+      if(detailed('vegetation')){
+        for(let i=0;i<74;i++){
+          const t=i/74*Math.PI*2,R=RB_RI-1.65+.42*Math.sin(5*t);
+          gardenBed(k.V,lx+Math.cos(t)*R,N.y+.32,lz+Math.sin(t)*R,.69+.15*Math.cos(9*t),i*29,i%4!==0);
+        }
+      }else for(let a=0;a<18;a++){const t=a/18*Math.PI*2;P.blob(lx+Math.cos(t)*(RB_RI-1.6),N.y+0.34,lz+Math.sin(t)*(RB_RI-1.6),1.1,0.6,1.1,[0xe8483c,0xf2b33d,0xd96aa0][a%3],{seg:6,rings:3});}
       for(const [hx,hz] of [[RB_RI-0.6,RB_RI*0.42],[RB_RI*0.42,RB_RI-0.6]])k.boxes.push([N.x-hx,N.z-hz,N.x+hx,N.z+hz,N.y+1.2,N.y-2]);}}
   // lamps: along the roads near the jetty, both sides in turn (night lights at their height: k.hlamps; halos: k.glows)
   for(const S of RD_TILES.get(key)||[]){const E=S.E;if(Math.hypot(E.pts[S.i0][0]-RD_NODES.w.x,E.pts[S.i0][1]-RD_NODES.w.z)>420)continue;
@@ -214,8 +225,23 @@ function rdDraw(k,cx,cz){
     if(!D.name)continue;
     const [a0,,b0]=v(D.x0,0,D.z0),[a1]=v(D.x1,0,D.z0),y=Y(D.x1-3,D.z0+1.5);
     for(let x=D.x0+4;x<=D.x1-4+0.01;x+=3.2)fq([v(x-0.06,Y(x,D.z0+0.5)+0.012,D.z0+0.5),v(x+0.06,Y(x,D.z0+0.5)+0.012,D.z0+0.5),v(x+0.06,Y(x,D.z0+6.5)+0.012,D.z0+6.5),v(x-0.06,Y(x,D.z0+6.5)+0.012,D.z0+6.5)],RD_LINE);
-    P.box(a1-3,y-0.4,b0+1.5,4,3.0,2.6,0xf4f4f0);P.box(a1-3,y+2.6,b0+1.5,4.6,0.2,3.2,F_CORAL);solidUp(k,a1-3,b0+1.5,2,1.3,y+2.8,y-0.5);
-    signText(G,D.name,a1-3,y+2.85,b0+2.85,0.07,0xfff1cc,'+z');k.hlamps.push(D.x1-3,y+2.4,D.z0+4,9,0.4);
+    if(detailed('buildings')){
+      twFrame([P,G],a1-3,b0+1.5,0,()=>hireKiosk(P,G,D.name,y));
+    }else{
+      P.box(a1-3,y-.4,b0+1.5,4,3,2.6,0xf4f4f0);
+      P.box(a1-3,y+2.6,b0+1.5,4.6,.2,3.2,F_CORAL);
+      signText(G,D.name,a1-3,y+2.85,b0+2.85,.07,0xfff1cc,'+z');
+    }
+    if(detailed('vegetation')){
+      // Low planting behind the bays, broken at the two paths onto the lawn.
+      for(let j=1;j<47;j++){
+        if(j%16<3)continue;
+        const x=.88*j;
+        gardenBed(k.V,a0+x,Y(D.x0+x,D.z0)-.14,b0-.56,.85+.19*Math.sin(j),j*31,j%5>1);
+      }
+    }
+    solidUp(k,a1-3,b0+1.5,2,1.3,y+2.8,y-.5);
+    k.hlamps.push(D.x1-3,y+2.4,D.z0+4,9,0.4);
     const r=rng(hash2(cx,cz)+11);for(let i=0;i<4;i++){const x=D.x0+4+1.6+3.2*i*2,z=D.z0+3.5;  // (every other bay)
       const c=makeCar(pick(CAR_COLS,r),pickCarType(r));placeCar(c,x,z,0);k.cars.push(c);}}}
 // one 2 m stretch of a bridge's deck (rdDraw): walkways either side of the road, the deck's sides and underside, a

@@ -1,4 +1,5 @@
 /* ---------- world v2: Sunset Cay's harbour town ---------- */
+import {climbingRose} from './islandgarden.js';
 import {detailed} from './visuals.js';
 import {shopDisplay,shopFacade,shopLetters} from './shopfront.js';
 import {doorLight,tileRoof,townJoinery} from './townart.js';
@@ -168,6 +169,46 @@ for(const Z of TW_ZEB)tileL(keyOf(Z.x,Z.z)).zeb.push(Z);
 function twFrame(gbs,x,z,h,f){const st=gbs.map(g=>g.p.length),ao=gbs.map(g=>g.ao);gbs.forEach(g=>g.ao=null);f();gbs.forEach((g,j)=>g.ao=ao[j]);
   const c=Math.cos(h),s=Math.sin(h);
   gbs.forEach((g,j)=>{for(let i=st[j];i<g.p.length;i+=3){const u=g.p[i],w=g.p[i+2];g.p[i]=x+u*c+w*s;g.p[i+2]=z-u*s+w*c;const nu=g.n[i],nw=g.n[i+2];g.n[i]=nu*c+nw*s;g.n[i+2]=-nu*s+nw*c;}});}
+// Suspend pennants between pairs of existing houses on Market Street. Choose
+// the mounts once in world space so both ends agree across tile boundaries.
+const marketLines=new Map();
+if(detailed('street')){
+  const row=TW_BLD.filter(B=>B.road==='Market Street');
+  const anchor=B=>{
+    const u=B.sg*(B.w/2-.16);
+    return [B.x+B.s*B.d/2+u*B.c,B.y0+6.38,B.z+B.c*B.d/2-u*B.s];
+  };
+  let last=null;
+  for(const B of row){
+    if(B.sg<0)continue;
+    const a=anchor(B);
+    const distance=b=>Math.hypot(b[0]-a[0],b[2]-a[2]);
+    if(last&&distance(last)<24)continue;
+    let end=null;
+    for(const other of row){
+      if(other.sg>0||other.E!==B.E)continue;
+      const b=anchor(other);
+      if(distance(b)<2*TW_FRONT+2&&(!end||distance(b)<distance(end)))end=b;
+    }
+    if(end){marketLines.set(B,[a,end]);last=a;}
+  }
+}
+function marketPennants(P,[a,b],X,Z){
+  const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz),nx=-dz/length,nz=dx/length;
+  const pt=t=>[a[0]-X+dx*t,a[1]+(b[1]-a[1])*t-3.44*t*(1-t),a[2]-Z+dz*t];
+  const colors=[0x278c8b,0xffe5ae,0xca5035,0xe3a737,0x4b83a2],n=Math.round(length/.85);
+  for(let i=0;i<n;i++){
+    P.tube(...pt(i/n),...pt((i+1)/n),.022,.022,0x554738,4,{top:false});
+    if(!i||i===n-1)continue;
+    const left=pt((i+.14)/n),right=pt((i+.86)/n),tip=pt((i+.44)/n);
+    const billow=.16+.13*Math.sin(i*4+a[0]);
+    tip[0]+=nx*billow;tip[2]+=nz*billow;tip[1]-=.79-billow;
+    const tint=colors[i%colors.length];
+    P.quad([right,left,tip,tip],[nx,0,nz],tint);
+    P.quad([left,right,tip,tip],[-nx,0,-nz],tint);
+  }
+}
+
 function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)return;
   const P=k.P,G=k.G,X=k.ox+(wrapCX(cx)-cx)*CH,Z=k.oz+(wrapCZ(cz)-cz)*CH,v=p=>[p[0]-X,p[1],p[2]-Z];
   for(const [a,b,c] of T.tri){const A=v(a),B=v(b),C=v(c),cr=(B[0]-A[0])*(C[2]-A[2])-(B[2]-A[2])*(C[0]-A[0]);P.quad(cr>0?[A,C,B,B]:[A,B,C,C],[0,1,0],PV_COL);
@@ -178,9 +219,10 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
   for(const C of T.zeb){const y=C.y+RD_Y+0.013,q=(a0,a1,l0,l1)=>{const c=(a,l)=>[C.x+C.tx*a+C.nx*l-X,y,C.z+C.tz*a+C.nz*l-Z];const Q=[c(a0,l0),c(a1,l0),c(a1,l1),c(a0,l1)];
       const cr=(Q[1][0]-Q[0][0])*(Q[2][2]-Q[0][2])-(Q[1][2]-Q[0][2])*(Q[2][0]-Q[0][0]);P.uvy=SD_PAINT;P.quad(cr>0?Q.reverse():Q,[0,1,0],0xf2f2ee);P.uvy=undefined;};  // (paint: it wears, js/surface.js)
     for(let l=-RD_HW+0.35;l<RD_HW-0.3;l+=0.9)q(-ZB_HALF,ZB_HALF,l,l+0.5);}  // (the stripes along the road, across it in a row)
-  const kk={P,G};
+  const kk={P,G,garden:detailed('vegetation')?k.V:null};
   for(const B of T.bld){const {w,d,y0,yb,fl,col}=B,top=y0+fl*3.5,front=d/2;let inside=null;
-    twFrame([k.B,P,G,k.I,k.GL],B.x-X,B.z-Z,B.h,()=>{
+    if(marketLines.has(B))marketPennants(P,marketLines.get(B),X,Z);
+    twFrame([k.B,P,G,k.I,k.GL,k.V],B.x-X,B.z-Z,B.h,()=>{
       if(y0-yb>0.05)P.box(0,yb,0,w+0.1,y0-yb,d+0.1,0x9a958a);  // a stone plinth where the ground falls away
       if(B.shop){const [name,sc]=B.shop;
         // the shop you walk into (js/v2shops.js), the floors above it, a fascia with the name in lights, an awning
@@ -197,6 +239,7 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
       if(B.flat){P.box(0,top,0,w+0.2,0.25,d+0.2,shade(col,0.85));for(const [x,z,sx,sz] of [[0,d/2,w+0.2,0.25],[0,-d/2,w+0.2,0.25],[w/2,0,0.25,d],[-w/2,0,0.25,d]])P.box(x,top+0.25,z,sx,0.6,sz,shade(col,0.85));}
       else{P.box(0,top-0.05,0,w+0.3,0.2,d+0.3,0xf4f1ea);P.roof(0,top+0.15,0,w+0.5,Math.min(4,d*0.32),d+0.7,B.rc,true,col);if(detailed('buildings'))tileRoof(P,B);}
       if(detailed('buildings'))townJoinery(P,B);
+      if(!B.shop&&kk.garden&&(B.road==='Market Street'||hash2(B.x,B.z)%3===0))climbingRose(P,k.V,B);
       if(!B.shop&&detailed('street'))doorLight(P,G,B);
       bldTrim(kk,0,0,w,d,y0,fl,B.shop?'classic':'house',col,{town:true,clearSign:B.shop&&detailed('buildings'),seed:[B.x,B.z],front:2,kind:B.shop?'shop':'house',roof:B.flat?'flat':'gable',p:0.62});});  // ledges and balconies (js/trim.js)
     if(inside){shopSolids(k,B,inside);if(B.st)k.boxes.push(...upShell(B,top));else k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),y0+SH_CEIL+0.1));}  // (with stairs: only its outer walls, roof and cellar walls, js/v2upstairs.js)  // (its walls and fittings; the floors above, solid only from its ceiling up)

@@ -1,4 +1,6 @@
 /* ---------- world v2: Sunset Cay ---------- */
+import {detailed} from './visuals.js';
+import {gardenBed,gardenMesh,islandTree,palmCrown} from './islandgarden.js';
 import * as THREE from 'three';
 import {CH,GREENS,HALF,clamp,hash2,pick,rng,shade,smooth} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
@@ -139,7 +141,7 @@ const v2FineAdd=(x,z,r)=>{V2_FINE.push({x,z,r});_v2F.clear();};
 // a tile of the island: its own little builder, then the same chunk record makeChunk keeps
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const k={B:new GB(),P:new GB(),T:new GB(),G:new GB(),I:new GB(),GL:new GB(),U:new GB(),PL:new GB(),PW:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
+  const k={V:new GB(),B:new GB(),P:new GB(),T:new GB(),G:new GB(),I:new GB(),GL:new GB(),U:new GB(),PL:new GB(),PW:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
   // The ground: a grid of F x F cells, 5 m each (V2_N across), or 2.5 m in a tile of steep ground (v2Fine: the
   // mountain's cliff and top), with a ring of points beyond the tile's edge so the shading at its edges is its
   // neighbour's too. hs: the heights at the 5 m grid's corners (what the grass and the shore read); hf: the grid as
@@ -176,11 +178,19 @@ function v2Chunk(cx,cz){
   const wood=terVN(ox/400+3.1,oz/400+9.4),nt=Math.round(2+30*clamp((wood-0.45)/0.3,0,1));  // trees: woods in some parts, a few lone ones elsewhere
   for(let i=0;i<nt;i++){const x=(r()-0.5)*76,z=(r()-0.5)*76,s=0.9+r()*0.6,g=pick(GREENS,r),y=Y(x,z)-0.15;
     if(v2Dist(ox+x,oz+z)<55||!v2Open(ox+x,oz+z,RD_FLAT+2,2,3,3,1)||v2Steep(hf,x,z,ox,oz)>0.3)continue;  // (not on rock)
-    if(r()<0.25)pineTree(T,x,y,z,s);else leafTree(T,x,y,z,s,g);solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
+    const pine=r()<.25;
+    if(detailed('vegetation')){
+      const seed=hash2(ox+x,oz+z);
+      if(seed%3===0&&v2Dist(ox+x,oz+z)<260)palmCrown(T,k.V,x,y,z,6.5*s,seed);
+      else islandTree(T,k.V,x,y,z,s,pine,seed);
+    }else if(pine)pineTree(T,x,y,z,s);else leafTree(T,x,y,z,s,g);
+    solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
   // bushes: more in the woods (their own random numbers, so the tile's layout stays as it was; you walk through them)
   {const rb=rng(hash2(cx,cz)^0x51ed),nb=Math.round(5+22*clamp((wood-0.4)/0.3,0,1));
     for(let i=0;i<nb;i++){const x=(rb()-0.5)*78,z=(rb()-0.5)*78,s=0.7+rb()*0.8,g=pick(GREENS,rb);
-      if(v2Dist(ox+x,oz+z)<52||!v2Open(ox+x,oz+z,2.4+1.6*s,1.5,2,2,0)||v2Steep(hf,x,z,ox,oz)>0.6)continue;shrub(T,x,Y(x,z)-0.12,z,s,shade(g,0.92));}}
+      if(v2Dist(ox+x,oz+z)<52||!v2Open(ox+x,oz+z,2.4+1.6*s,1.5,2,2,0)||v2Steep(hf,x,z,ox,oz)>0.6)continue;
+      if(detailed('vegetation'))gardenBed(k.V,x,Y(x,z)-.1,z,s,hash2(ox+x,oz+z),false);
+      else shrub(T,x,Y(x,z)-0.12,z,s,shade(g,0.92));}}
   V2_HOOK.draw&&V2_HOOK.draw(k,cx,cz);  // (the trail up Lone Peak: js/v2trail.js)
   rdDraw(k,cx,cz);  // the roads, junctions, lamps and the car hire lot (js/v2roads.js)
   twDraw(k,cx,cz);  // the harbour town's pavements and buildings (js/v2town.js)
@@ -192,8 +202,8 @@ function v2Chunk(cx,cz){
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   evenLight(k.I);const mI=meshOf(k.I,k.I.roomMaterial||propMat,!k.I.roomMaterial),mGL=meshOf(k.GL,airGlassMat,false);if(mI)mI.receiveShadow=false;if(mGL)mGL.renderOrder=3;  // (the shops' insides: no shadows on them; their glass)
   const mU=meshOf(k.U,tunMat,false);if(mU)mU.receiveShadow=false;  // (underground: its own light baked in)
-  const mP=meshOf(k.P,propMat,true),mPL=poolMeshes(k.PL,k.PW,meshOf),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(T,terMat,true),meshOf(k.G,glowMat,false),mI,mGL,mU,...mPL].filter(Boolean);  // (mPL: swimming pools' basins, js/pools.js)
-  meshes.forEach(m=>{if(m!==mI&&m.material!==propMat&&m!==mGL&&m!==mU&&!mPL.includes(m))m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
+  const mV=gardenMesh(k.V),mP=meshOf(k.P,propMat,true),mPL=poolMeshes(k.PL,k.PW,meshOf),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(T,terMat,true),meshOf(k.G,glowMat,false),mI,mGL,mU,mV,...mPL].filter(Boolean);  // (mPL: swimming pools' basins, js/pools.js)
+  meshes.forEach(m=>{if(m!==mV&&m!==mI&&m.material!==propMat&&m!==mGL&&m!==mU&&!mPL.includes(m))m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:k.cars,signals:[],lamps:k.lamps,hlamps:k.hlamps,lanes:[],doors:[],raised:k.raised,rails:[],paved:[],glows:k.glows,
     type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs,v2f:hf,inner:mI};  // (inner: the shops' insides, drawn only near: updateShopFolk in js/v2shops.js)
   for(const c of k.cars)c.src=ch;

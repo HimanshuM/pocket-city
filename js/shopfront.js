@@ -2,6 +2,8 @@
    Its glass and openings still belong to the shop. All trim uses the existing tile batches. */
 import * as THREE from 'three';
 import {shade,hash2} from './util.js';
+import {signText} from './depots.js';
+import {tileRoof} from './townart.js';
 import {glowMat} from './textures.js';
 
 // One small atlas gives the existing illuminated fascia lettering a clean silhouette.
@@ -89,13 +91,56 @@ function shopFacade(P,G,B,opening){
     }
   }
   canopy(P,y,z,w-.57,paint);
+  // A double-sided hanging sign, legible when walking along the shop row.
+  if(B.road==='Market Street'){
+    const x=w/2-.35,iron=0x393936,cz=z+1.03;
+    P.box(x,y+3.83,z+.9,.065,.068,1.8,iron);
+    P.tube(x,y+3.52,z,x,y+3.85,z+.74,.032,.024,iron,5);
+    for(const off of [-.42,.42])P.box(x,y+3.57,cz+off,.03,.29,.03,brass);
+    P.box(x,y+2.9,cz,.103,.71,1.43,brass);
+    for(const side of [-1,1]){
+      P.box(x+side*.06,y+2.945,cz,.045,.62,1.35,rim);
+      const hw=Math.min(.605,half*.57),hh=.296*hw/half;
+      const pt=(u,v)=>[x+side*.087,y+3.25+v*hh,cz-side*u*hw];
+      G.tquad([pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1)],[side,0,0],0xffedc1,uv);
+    }
+  }
   const tone=[0x2c4844,0x353e50,0x504536][hash2(B.x,B.z)%3];
   for(const side of [-1,1]){
     P.box(side*(w/2-.123),y,z+.035,.24,2.65,.12,tone);
     P.box(side*(w/2-.123),y+.06,z+.06,.28,.25,.12,rim);
   }
 }
-export {shopLetters,shopFacade};
+// Closed rental office in the original four by 2.6 metre footprint.
+function hireKiosk(P,G,name,y){
+  const white=0xfff2d0,teal=0x237975,navy=0x153a44,glass=0x344b57;
+  P.box(0,y-.4,0,4,3.68,2.6,teal);
+  for(let j=0;j<14;j++)P.box(0,y+.21*j,0,4.025,.193,2.625,j%2?0x338e89:0x3b9992);
+  for(const side of [-1,1]){
+    for(const end of [-1,1])P.box(side*1.965,y,end*1.265,.14,3.27,.14,white);
+    P.box(2.04*side,y+.93,0,.09,1.55,1.97,white);
+    P.box(2.1*side,y+1,0,.044,1.39,1.78,glass);
+    for(const z of [-.32,.32])P.box(2.14*side,y+1,z,.048,1.4,.052,white);
+    P.box(2.12*side,y+.89,0,.24,.09,2.1,white);
+  }
+  P.box(-.61,y+.89,1.34,2.45,1.64,.12,white);
+  P.box(-.61,y+.98,1.41,2.27,1.46,.035,glass);
+  for(const x of [-.98,-.23])P.box(x,y+.98,1.45,.054,1.46,.05,white);
+  P.box(-.61,y+.92,1.51,2.67,.1,.46,navy);
+  P.box(1.27,y,1.34,1.14,2.53,.12,white);
+  P.box(1.27,y,1.42,.96,2.44,.05,navy);
+  P.box(1.27,y+.88,1.46,.78,1.45,.05,glass);
+  P.box(.91,y+.94,1.51,.045,.32,.07,0xd2af69);
+  canopy(P,y,1.39,4.18,0xdb5c39);
+  P.box(0,y+2.68,1.42,4.33,.64,.29,navy);
+  signText(G,name,0,y+2.8,1.58,.082,white,'+z',true);
+  P.box(0,y+3.31,0,4.63,.14,3.44,white);
+  P.roof(0,y+3.45,0,4.8,.88,3.45,0xb34e33,true,teal);
+  tileRoof(P,{w:4.3,d:2.75});
+  P.box(0,y+4.27,0,4.88,.12,.18,0x994331);
+}
+
+export {shopLetters,shopFacade,hireKiosk};
 
 // A display cycle, contained in the depth of the existing shop window.
 function windowCycle(I,x,y,z,col){

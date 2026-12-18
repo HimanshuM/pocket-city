@@ -1,4 +1,5 @@
 /* ---------- ledges and balconies on buildings ---------- */
+import {flowerBox} from './islandgarden.js';
 import {shade} from './util.js';
 import {posRand} from './world.js';
 import {SD_RAIL} from './surface.js';
@@ -56,7 +57,12 @@ function trBalcony(P,F,a0,a1,y,dep,o){const {at,n,t}=F,nt=[-t[0],0,-t[2]],b=y-0.
   trRail(P,at(a0+e,0.02,y),at(a0+e,r,y),nt,o.rail,o.kind,true);
   if(o.brackets)for(const a of [a0+0.3,a1-0.3]){const p=at(a,0,b),q=at(a,dep*0.8,b),s=at(a,0,b-0.5);P.quad([p,s,q,q],t,c);P.quad([p,q,s,s],nt,c);}  // (a console under each end)
   if(o.flowers!==undefined){const m=at((a0+a1)/2,dep+0.1,y+0.62),len=Math.min(a1-a0-0.5,1.8),sx=F.ax?0.24:len,sz=F.ax?len:0.24;
-    P.box(m[0],m[1],m[2],sx,0.2,sz,0x7a4b32);P.box(m[0],m[1]+0.2,m[2],sx*0.92,0.1,sz*0.92,0x4f8a43);P.box(m[0],m[1]+0.3,m[2],sx*0.8,0.09,sz*0.8,o.flowers);}}
+    P.box(m[0],m[1],m[2],sx,0.2,sz,0x7a4b32);
+    if(o.garden){
+      flowerBox(o.garden,m[0],m[1]+.22,m[2],len,o.flowers);
+      return;
+    }
+    P.box(m[0],m[1]+0.2,m[2],sx*0.92,0.1,sz*0.92,0x4f8a43);P.box(m[0],m[1]+0.3,m[2],sx*0.8,0.09,sz*0.8,o.flowers);}}
 // a 'French' balcony: only a railing across the window, on a sill
 function trJuliet(P,F,a0,a1,y,o){const {at,n,t}=F,nt=[-t[0],0,-t[2]],dep=0.24,b=y-0.08,c=o.slab;
   P.quad([at(a0,dep,b),at(a1,dep,b),at(a1,dep,y),at(a0,dep,y)],n,c);
@@ -105,14 +111,14 @@ function bldTrim(k,px,pz,w,d,y0,floors,fs,col,o={}){
   const paint=o.town||fs==='house'?[TRM_IRON,TRM_WHITE,0x3d5a45,0x35506b][Math.floor(q(6)*4)]:TRM_IRON;
   const B={slab:long?0xc9c5bc:fs==='brick'?TRM_STONE:trMix(col,0xffffff,0.25),rail:long?(fs==='glass'?0xdfe3e6:TRM_METAL):fs==='deco'?trMix(col,0xffffff,0.4):paint,
     kind:long?(fs==='glass'&&q(5)<0.5?-1:1):fs==='deco'?-1:(o.town||fs==='house')&&q(5)<0.4?2:0,brackets:!long&&fs!=='deco'};
-  const bw=fs==='house'?2.5:3,fl=o.town?0.45:fs==='classic'||fs==='house'?0.28:0.14;
+  const bw=fs==='house'?2.5:3,fl=k.garden?0.86:o.town?0.45:fs==='classic'||fs==='house'?0.28:0.14;
   for(const f of faces){const F=trFace(px,pz,w,d,f);
     for(let i=fb(f);i<=f1;i++){const y=lvl(i)+0.02;
       if(long){trBalcony(P,F,0.35,F.L-0.35,y,1.3,B);continue;}
       for(const n of cols(F)){const a=4*n+2,h=posRand(sd[0]+n*7.3+f,sd[1]+i*3.1,131);
         if(jul)trJuliet(P,F,a-1.4,a+1.4,y+0.04,B);
         else{
-          const bracket=o.clearSign&&i===1?{...B,brackets:false}:B;
+          const bracket={...B,garden:k.garden,brackets:B.brackets&&!(o.clearSign&&i===1)};
           trBalcony(P,F,a-bw/2,a+bw/2,y,1.1,h<fl?{...bracket,flowers:TRM_FLOWERS[Math.floor(h/fl*5)]}:bracket);
         }}}}}
 export {trWall,trFace,trDoorFace,trStreetFaces,trMix,trRing,trRail,trBalcony,trJuliet,trCornice,bldTrim,TRM_N,TRM_STONE,

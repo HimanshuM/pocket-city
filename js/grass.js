@@ -1,7 +1,9 @@
 /* ---------- grass: tufts and wild flowers round the camera ---------- */
+import {gardenBed,gardenFinish,gardenMaterial} from './islandgarden.js';
+import {GB} from './geometry.js';
 import {detailed} from './visuals.js';
 import * as THREE from 'three';
-import {CH,HALF,OPT,clamp,hash2,rng} from './util.js';
+import {CH,HALF,NEW_WORLD,OPT,clamp,hash2,rng} from './util.js';
 import {NW} from './nwplan.js';
 import {nwDist,nwFlags} from './nwworld.js';
 import {biomeAt} from './nwregion.js';
@@ -52,6 +54,9 @@ addNightLights(grassMat,0.55);addClouds(grassMat);
    transformed*=1.0-smoothstep(gA*0.7,gA,distance(ip.xz,grCam));
    float ph=dot(ip.xz,wD)*0.06,g=0.55+0.45*sin(wT*0.55-ph*1.2)*sin(wT*0.21-ph*0.5+1.7);
    float s=wK*g*(0.6+0.4*sin(wT*2.3-ph*4.0+ip.x*0.7+ip.z*0.9));
+   #ifdef GR_FERN
+   s*=.13;
+   #endif
    transformed+=(vec4(wD.x,0.0,wD.y,0.0)*instanceMatrix).xyz/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz)*s*position.y*position.y;}`);};
   const key=grassMat.customProgramCacheKey;grassMat.customProgramCacheKey=()=>key.call(grassMat)+'+grass';}
 // a tuft: blades as single triangles (drawn from both sides), all with normals straight up; colour 0.7 at the foot to
@@ -81,9 +86,25 @@ function grGeo(flower){const p=[],c=[],r=rng(flower?977:311);
     tri([x-q,y-q*0.4,z],[x,y+q,z],[x+q,y-q*0.4,z],M,W,M);tri([x,y-q*0.4,z-q],[x,y+q,z],[x,y-q*0.4,z+q],M,W,M);}
   const g=new THREE.BufferGeometry(),n=new Float32Array(p.length);for(let i=1;i<n.length;i+=3)n[i]=1;
   g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));return g;}
-function grMesh(flower,max){const g=grGeo(flower);g.setAttribute('gA',new THREE.InstancedBufferAttribute(new Float32Array(max),1));
-  const m=new THREE.InstancedMesh(g,grassMat,max);m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3),3);
+function grMesh(flower,max){
+  let g,mat=grassMat;
+  if(flower==='fern'){
+    const V=new GB();
+    gardenBed(V,0,-.09,0,1,31,false);
+    const plant=gardenMaterial();
+    g=V.build();
+    mat=grassMat.clone();
+    mat.map=plant.map;mat.side=THREE.DoubleSide;mat.alphaTest=plant.alphaTest;
+    mat.onBeforeCompile=grassMat.onBeforeCompile;
+    mat.defines={GR_FERN:1};
+    mat.customProgramCacheKey=grassMat.customProgramCacheKey;
+    gardenFinish(mat);
+  }else g=grGeo(flower);
+  g.setAttribute('gA',new THREE.InstancedBufferAttribute(new Float32Array(max),1));
+  const m=new THREE.InstancedMesh(g,mat,max);m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3),3);
   m.count=0;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=false;m.visible=false;scene.add(m);return m;}
+const GR_FERNS=1100;
+const fern=NEW_WORLD&&detailed('vegetation')?grMesh('fern',GR_FERNS):null;
 const grain=detailed('farm')?grMesh('grain',GR_MAX):null;
 GR.m=grMesh(false,GR_MAX);GR.f=grMesh(true,GR_FMAX);
 
@@ -198,7 +219,7 @@ function grBuild(ch,until){let g=ch.gr;const f=GR_KINDS[ch.type];
 // --- drawing
 const _grNear=[];
 function grFill(cx,cz){const R=GR.R,k=GR.k,M=GR.m,F=GR.f,ma=M.instanceMatrix.array,mc=M.instanceColor.array,mg=M.geometry.attributes.gA.array,
-    fa=F.instanceMatrix.array,fc=F.instanceColor.array,fg=F.geometry.attributes.gA.array,reach=R+GR_MOVE+1;let n=0,nf=0,ng=0;
+    fa=F.instanceMatrix.array,fc=F.instanceColor.array,fg=F.geometry.attributes.gA.array,reach=R+GR_MOVE+1;let n=0,nf=0,ng=0,nu=0;
   const mat=(A,q,x,y,z,nx,nz,s,sw=s)=>{const ny=Math.sqrt(Math.max(0.1,1-nx*nx-nz*nz)),t=(x*12.9898+z*78.233)%6.2832,c=Math.cos(t),sn=Math.sin(t);
     // (its up is the slope's; turned its own way round that)
     let ax=c,ay=-(c*nx+sn*nz)/ny,az=sn;const al=Math.hypot(ax,ay,az);ax/=al;ay/=al;az/=al;
@@ -209,6 +230,12 @@ function grFill(cx,cz){const R=GR.R,k=GR.k,M=GR.m,F=GR.f,ma=M.instanceMatrix.arr
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)for(let t=g.off[j*16+i],e=g.off[j*16+i+1];t<e;t++){const q=t*GR_S,x=a[q],z=a[q+2],rk=a[q+4];
       if(rk>k)continue;  // (fewer of them on the lower setting)
       const rt=R*(1-0.66*rk/k),dx=x-cx,dz=z-cz;if(dx*dx+dz*dz>(rt+GR_MOVE+0.5)*(rt+GR_MOVE+0.5))continue;
+      if(fern&&ch.type==='v2'&&rk<.24&&nu<GR_FERNS){
+        const size=a[q+3]*(.36+1.64*rk);
+        mat(fern.instanceMatrix.array,nu*16,x,a[q+1],z,a[q+5],a[q+6],size,size*1.18);
+        fern.instanceColor.setXYZ(nu,.87+rk,1.04-rk,.76+rk);
+        fern.geometry.attributes.gA.array[nu++]=rt;
+      }
       const cereal=grain&&g.grain?.[j*16+i];
       if(cereal&&ng<GR_MAX){
         mat(grain.instanceMatrix.array,ng*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3],1.58);
@@ -219,6 +246,7 @@ function grFill(cx,cz){const R=GR.R,k=GR.k,M=GR.m,F=GR.f,ma=M.instanceMatrix.arr
       if(a[q+10]&&nf<GR_FMAX){const C=GR_FLOWERS[a[q+10]-1];mat(fa,nf*16,x,a[q+1],z,a[q+5],a[q+6],a[q+3],Math.min(a[q+3],1.3));  // (a tall crop's flowers rise with it, but stay their own width)
        fc[nf*3]=C[0];fc[nf*3+1]=C[1];fc[nf*3+2]=C[2];fg[nf]=rt;nf++;}}}
   const batches=[[M,n],[F,nf]];
+  if(fern)batches.push([fern,nu]);
   if(grain)batches.push([grain,ng]);
   for(const [m,c] of batches){m.count=c;m.visible=c>0;m.position.set(cx,0,cz);m.updateMatrixWorld();
     m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=m.geometry.attributes.gA.needsUpdate=true;}
@@ -226,7 +254,7 @@ function grFill(cx,cz){const R=GR.R,k=GR.k,M=GR.m,F=GR.f,ma=M.instanceMatrix.arr
 // every frame (main loop, once the camera is placed)
 function updateGrass(){const lv=OPT.plants|0;
   if(lv!==GR.lvl){GR.lvl=lv;GR.R=lv>1?34:22;GR.k=lv>1?1:0.55;GR.dirty=true;}
-  if(!lv){if(grain)grain.visible=false;GR.m.visible=GR.f.visible=false;return;}
+  if(!lv){if(fern)fern.visible=false;if(grain)grain.visible=false;GR.m.visible=GR.f.visible=false;return;}
   const c=camera.position,reach=GR.R+GR_MOVE+1,until=performance.now()+GR_MS;GR_U.grCam.value.set(c.x,c.z);
   // the blocks within reach, nearest first: work out any that aren't done yet (a little a frame)
   _grNear.length=0;
