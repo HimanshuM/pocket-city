@@ -1,0 +1,44 @@
+[
+  {
+    "id": "bark_brown_02",
+    "original": "Bark Brown 02",
+    "source": "https://polyhaven.com/a/bark_brown_02",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg",
+    "author": "Rob Tuytel",
+    "license": "CC0-1.0",
+    "attribution": "None required",
+    "category": "vegetation",
+    "local": "art/bark_brown_02.jpg",
+    "modifications": "Diffuse map resized to 768px and JPEG optimized",
+    "bytes": 192582,
+    "sha256": "a4532f43878346fb9a11ce46986c28f354319c80900cc2dcc7f0045ce83d55c8"
+  },
+  {
+    "id": "rough_plaster_broken",
+    "original": "Rough Plaster Broken",
+    "source": "https://polyhaven.com/a/rough_plaster_broken",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_plaster_broken/rough_plaster_broken_diff_1k.jpg",
+    "author": "Rob Tuytel",
+    "license": "CC0-1.0",
+    "attribution": "None required",
+    "category": "buildings",
+    "local": "art/rough_plaster_broken.jpg",
+    "modifications": "Diffuse map resized to 512px and JPEG optimized",
+    "bytes": 61140,
+    "sha256": "f8a37347f9de2c20ccd108782f5ea776da5643e5cff9e51526880e1bcc313b87"
+  },
+  {
+    "id": "roof_tiles_14",
+    "original": "Roof Tiles 14",
+    "source": "https://polyhaven.com/a/roof_tiles_14",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roof_tiles_14/roof_tiles_14_diff_1k.jpg",
+    "author": "Rob Tuytel",
+    "license": "CC0-1.0",
+    "attribution": "None required",
+    "category": "buildings",
+    "local": "art/roof_tiles_14.jpg",
+    "modifications": "Diffuse map resized to 512px and JPEG optimized",
+    "bytes": 57420,
+    "sha256": "5820de9ef6389a06768c4a3ea012adbf464d4607e38a8d77f9c24a0c766d93d0"
+  }
+]
