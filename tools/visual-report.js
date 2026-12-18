@@ -4,7 +4,9 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const dir='screenshots/fidelity/';
 const json=p=>JSON.parse(readFileSync(p));
-const [before,after]=['before','after'].map(key=>json(dir+key+'/report.json'));
+const comparePass=process.argv.includes('--refinements');
+const baseline=comparePass?'iteration1/after':'before';
+const [before,after]=[baseline,'after'].map(key=>json(dir+key+'/report.json'));
 const live=json(dir+'benchmark.json');
 const assets=['character','surface'].flatMap(k=>json('docs/'+k+'-assets.json'));
 for(const item of assets){
@@ -31,13 +33,14 @@ const rows=[],slides=[];
 assert.equal(before.world,after.world);
 assert.equal(before.gpu,after.gpu);
 for(const [key,title] of Object.entries(titles)){
+  if(comparePass&&!['portrait','player','crowd','market','front','lamp'].includes(key))continue;
   const a=before.views[key],b=after.views[key];
   for(const field of ['eye','rotation','fov'])assert.deepEqual(a[field],b[field],key+' '+field);
   assert.equal(a.times.length,b.times.length);
   assert(a.times.length&&b.calls&&a.calls);
   const metrics=[ms,fps,v=>v.calls,v=>comma(v.triangles),v=>v.textures,v=>mib(v.visibleMeshBytes)].map(fn=>pair(a,b,fn));
   rows.push('| '+[title,...metrics].join(' | ')+' |');
-  slides.push({title,metrics,before:png('before/'+key),after:png('after/'+key)});
+  slides.push({title,metrics,before:png(baseline+'/'+key),after:png('after/'+key)});
 }
 assert.deepEqual(live.original.eye,live.all.eye);
 for(const v of [live.original,live.all]){
@@ -86,9 +89,15 @@ storage, render targets, skeleton textures and driver overhead. Total GPU memory
 
 See [the experiment notes](photorealism-experiment.md) for reproduction and interpretation.
 `;
-writeFileSync('docs/visual-performance.md',report);
+if(!comparePass)writeFileSync('docs/visual-performance.md',report);
 const motion=json(dir+'motion/clip.json');
 assert.equal(motion.length,96);
-const template=readFileSync('tools/visual-viewer.html','utf8').replace('/*MOTION*/',()=>JSON.stringify(motion));
-writeFileSync(dir+'comparison.html',template.replace('/*SLIDES*/',()=>JSON.stringify(slides)));
-console.log('Verified',assets.length,'assets and',slides.length,'camera pairs. Wrote docs/visual-performance.md and '+dir+'comparison.html');
+const previous=comparePass?json(dir+'iteration1/motion/clip.json'):null;
+if(previous)assert.equal(previous.length,motion.length);
+const output=dir+(comparePass?'refinements':'comparison')+'.html';
+let template=readFileSync('tools/visual-viewer.html','utf8');
+if(comparePass)template=template.replaceAll('Original','First pass').replaceAll('Experiment','Refined')
+  .replace('→ experiment','→ refined').replace('Visual experiment','Character refinements');
+writeFileSync(output,template.replace('/*SLIDES*/',()=>JSON.stringify(slides))
+  .replace('/*MOTION*/',()=>JSON.stringify(motion)).replace('/*PREVIOUS*/',()=>JSON.stringify(previous)));
+console.log('Verified',assets.length,'assets and',slides.length,'camera pairs. Wrote',output);

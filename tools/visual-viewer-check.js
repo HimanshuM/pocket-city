@@ -1,6 +1,7 @@
 // Verify the generated offline gallery and the game's offline entry point.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
   const page=await browser.newPage({viewport:{width:1024,height:960}});
@@ -26,6 +27,15 @@ try{
   await page.click('#play');
   await page.waitForFunction(()=>document.getElementById('time').value==='95');
   await page.evaluate(()=>document.getElementById('pose').decode());
+  const refinements=new URL('refinements.html',dir);
+  if(existsSync(refinements)){
+    await page.goto(refinements.href);
+    assert.equal(await page.locator('option').count(),6);
+    await page.click('summary');
+    await page.fill('#time','48');
+    await page.evaluate(()=>Promise.all([...document.querySelectorAll('#poses img')].map(img=>img.decode())));
+    await page.screenshot({path:'screenshots/fidelity/refinements.png',fullPage:true});
+  }
   await page.goto(new URL('../dist/experiment.html',import.meta.url).href);
   await page.waitForFunction(()=>window.pocketCity?.ready,null,{timeout:150000});
   const loaded=await page.evaluate(async()=>{

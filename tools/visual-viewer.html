@@ -29,7 +29,10 @@ dt {font-size:12px;color:#a0b2b6}
 dd {font-variant-numeric:tabular-nums;margin:0;font-weight:550}
 details {border-top:1px solid #364347;margin-top:18px;padding:14px 0}
 summary {font-weight:600;cursor:pointer}
-#pose {position:static;width:min(100%,512px);margin:auto;border-radius:10px}
+#poses {display:flex;gap:8px;justify-content:center}
+figure {margin:0;max-width:512px;min-width:0}
+figcaption {text-align:center;font-size:13px;padding-bottom:5px}
+#poses img {position:static;width:100%;height:auto;border-radius:10px}
 #time {flex:1;accent-color:#ffad6e}
 </style>
 <main>
@@ -48,7 +51,10 @@ summary {font-weight:600;cursor:pointer}
 <details>
 <summary>Player motion test · 96 frames</summary>
 <p>Isolated rig at 30 frames per second. The player stays in place while the joints move through a walk, run, jump, landing and seated pose.</p>
-<img id="pose" alt="Animated joint test">
+<div id="poses">
+<figure id="earlier" hidden><figcaption>First pass</figcaption><img id="priorPose" alt="Earlier joint test"></figure>
+<figure><figcaption>Experiment</figcaption><img id="pose" alt="Animated joint test"></figure>
+</div>
 <footer><button id="play">Play</button><input id="time" aria-label="Motion frame" type="range" value="0" min="0" max="95"><span id="frame"></span></footer>
 </details>
 </main>
@@ -77,13 +83,15 @@ select.onchange=()=>show(select.selectedIndex);
 split.oninput=()=>position(split.value);
 for(const b of document.querySelectorAll('[data-position]'))b.onclick=()=>position(b.dataset.position);
 show(0);
-const motion=/*MOTION*/;
+const motion=/*MOTION*/,previous=/*PREVIOUS*/;
+byId('earlier').hidden=!previous;
 const play=byId('play'),time=byId('time');
 let timer;
 function stop(){clearInterval(timer);timer=null;play.textContent='Play'}
 function seek(i){
   time.value=i;
   byId('pose').src=motion[i];
+  if(previous)byId('priorPose').src=previous[i];
   byId('frame').textContent=(i+1)+' / '+motion.length;
 }
 play.onclick=()=>{

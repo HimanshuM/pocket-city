@@ -1,6 +1,6 @@
 # Pocket City visual experiment
 
-This is an opt-in first pass on `photorealism-experiment`, starting from `e7beb49`.
+This is an opt-in experiment on `photorealism-experiment`, starting from `e7beb49`.
 The largest changes are visible on the player and nearby adults. The world still has a
 stylized appearance, especially from the air.
 
@@ -18,6 +18,31 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers all 13 views.
 
+## Character refinements since the first pass
+
+The new ankle joints let shoes level out as they touch down. Wrists, grouped fingers and
+separate thumbs relax while standing and curl progressively as the character runs. The
+existing walk cycle still determines stride, speed and body height. One batch of soft
+contact shadows follows the characters and fades under each raised shoe.
+
+A one-time bake samples 48 directions around each mesh to darken small recesses in the
+face, shirt, hands and shoes. The facial materials also soften the brow edges and pick up
+a subtle sky reflection on the eyes. Packing the skin weights into four bytes per vertex
+offsets the extra joints and shading. The four GLBs together fell from 7,242,036 to
+6,643,776 bytes with the same triangle counts.
+
+The crowd renderer checks the camera view before assigning a detailed skeleton and
+gives current actors a 0.75 m margin to limit rapid switching. In the matched Market Street
+view, draw calls fell from 258 to 231 and rendered triangles fell from 1,579,319 to
+1,371,885 relative to the first pass. With all three detailed adults in frame the new
+contact shadows cost one extra draw call. These counts vary with the view.
+
+For a direct comparison with commit `8c0fc37`, open `screenshots/fidelity/refinements.html`
+and expand the motion test for synchronized playback. To regenerate that local viewer,
+keep the earlier capture's `after/` and `motion/` directories under
+`screenshots/fidelity/iteration1/`, then run `node tools/visual-report.js --refinements`
+after generating the current version.
+
 ## Where the artwork fits
 
 The game uses Three.js r128 and a Vite classic-script build. World planning and seeded layout
@@ -34,7 +59,7 @@ batching and distance systems preserves the variation and scale of the world.
 
 | Flag | Implementation and coverage |
 |---|---|
-| `player` | A 38,710-triangle dressed MakeHuman character with an orange shirt, separate hair, face, eyebrows and eyes, fingers and shoes. The 11-joint skin follows the game's blended stride, torso, head, knee, elbow and seated poses. The simulation moves the actor. First person hides the head parts. |
+| `player` | A 38,710-triangle dressed MakeHuman character with an orange shirt, separate hair, face, eyebrows and eyes, fingers and shoes. The 21-joint skin follows the game's blended stride, torso, head, knee, elbow and seated poses. The simulation moves the actor. First person hides the head parts. |
 | `npc` | Three adult models with different faces, age, hair, clothing and build. Shirt color selects the variant deterministically. Low, Medium and High allow 1, 3 and 6 nearby detailed adults within 6, 10 and 16 m respectively. Distant people and special poses such as walking-stick users keep the original instances. The crowd comparison stages three adults on Market Street to show the variants together. |
 | `vegetation` | Four near tree variants and a bush at Lone Peak use tapered limbs, exposed roots on larger trees, scanned bark and alpha-tested leaf clusters. The original forest grid, wind, distance fade, distant crowns and trunk collisions remain in use. |
 | `buildings` | Harbour Town's lot coordinates drive window frames, sills, door panels, handles, eaves, gutters, downpipes, ridge caps and tiled slopes. Plaster detail also applies to matching styles of the shared façade material. Existing shop doors and interiors retain their generator. |
@@ -87,7 +112,8 @@ and a tracked Markdown report. PNG files, raw timings and motion sheets live und
 Git ignores these files.
 
 The rig test advances 96 steps covering standing, walking, running, jumping, landing and
-sitting. It checks first-person visibility and root drift at sampled frames. The smoke test
+sitting. It checks finger curl, the lowest sole vertex on level ground, first-person
+visibility, root drift and crowd selection as the camera turns. The smoke test
 compares original and enabled modes in the old world, including a 90-step movement trace,
 car entry and exit, save data, the initial camera, building lots and loaded collision boxes.
 It also checks vehicle vertices and a failed player request. The new-world benchmark advances
@@ -108,10 +134,10 @@ python3 tools/assets/surfaces.py
 ## Remaining visual work
 
 1. Test on the integrated Radeon and M3 before changing defaults. The leaf clusters introduce
-   substantial overlapping pixels, and the detailed residents raise draw calls on Market Street.
+   substantial overlapping pixels, and the detailed residents add cost when clustered in the camera view.
    Profile a lower-cost middle distance for trees and people, then compress and share more textures.
-2. Improve character contact on slopes and steps. Feet and fingers lack individual joints, hands
-   can look stiff, and clothing can intersect during extreme poses. The checks cover common movements.
+2. Improve character contact on slopes and steps. The ankle correction assumes level ground.
+   Fingers bend in groups and clothing can intersect during extreme poses. The checks cover common movements.
    Swimming, every vehicle seat, accessories and all first-person combinations still need review.
 3. Add more outfits and a transition between crowd levels. The same three adults recur, and
    appearance can switch abruptly at the distance limit. Specialized crowds retain older artwork.
