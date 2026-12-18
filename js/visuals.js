@@ -276,9 +276,23 @@ function poseContacts(scene,p,ground){
       strength.setX(batch.count++,opacity);
     }
     add(x,z,.94*s,.87*s,.23);
-    for(const ankle of [model.bones.ankleL,model.bones.ankleR]){
+    // Use the same height samples for the player's boots. A kerb gives a
+    // discontinuous pair of heights, so leave the animation in charge there.
+    const grade=model===m.visual&&m.striding&&!p.inside&&!p.deck&&
+      Math.abs(east+west-2*floor)<.035&&Math.abs(south+north-2*floor)<.035&&Math.hypot(dx,dz)<.34;
+    for(const side of ['L','R']){
+      const ankle=model.bones['ankle'+side];
       ankle.getWorldPosition(sole);
       const weight=1-clamp((sole.y-floor-.079*s)/(.17*s),0,1);
+      if(grade&&weight>0){
+        // syncPose restores the uncorrected local pose on every frame. Only
+        // adjust the visible leg, easing the correction out while it swings.
+        const k=weight*weight*(3-2*weight)*(1-(m.airK||0));
+        const rise=(sole.x-x)*dx+(sole.z-z)*dz;
+        model.bones['leg'+side].position.y+=k*clamp(rise,-.055,.055);
+        ankle.rotation.x-=k*Math.atan(t*dx+c*dz);
+        ankle.rotation.z+=k*Math.atan(c*dx-t*dz);
+      }
       if(weight>0)add(sole.x-.067*s*t,sole.z-.067*s*c,.25*s,.54*s,.58*weight);
     }
   }

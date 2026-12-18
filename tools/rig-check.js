@@ -68,6 +68,19 @@ try{
       if(test%6===5)shots.push(canvas2.toDataURL());
     }
     if(!Number.isFinite(minHeight)||minHeight<-.012||minHeight>.005)throw Error('Sole height '+minHeight);
+    // A planar slope should tilt both planted boots without changing the
+    // simulation root. Repeating the same frame must not accumulate the tilt.
+    standPose(m);m.g.position.set(0,0,0);m.striding=true;m.airK=0;
+    const sample=ground=>{
+      posePlayer(m,false);
+      poseContacts(scene,{man:m,y:0},ground);
+      return [bones.ankleL.rotation.x,bones.ankleR.rotation.z,bones.legR.position.y];
+    };
+    const ramp=(x,z)=>x*.08-z*.12;
+    const a=sample(ramp),b=sample(ramp);
+    if(a[0]<.11||a[1]<.07||a[2]<.846||m.g.position.length()||a.some((v,i)=>v!==b[i]))throw Error('Slope correction');
+    const kerb=sample(x=>x>.15?.16:0);
+    if(kerb[1]!==0||kerb[2]!==.84)throw Error('Step treated as slope');
     posePlayer(m,true);
     if(m.visual.head.some(o=>o.visible))throw Error('First-person head');
     m.g.visible=false;
