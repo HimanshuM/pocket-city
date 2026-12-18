@@ -211,8 +211,16 @@ function foFill(cx,cz){const S=foShow(FO.lvl),T=FO.T,U=FO.U,K=FO_KINDS,n=new Arr
       const [h,w]=K[k].far;put(F,nf++,x,y,z,w*s*g,h*s*Math.sqrt(g),a,-1,Ti);}}
   if(S.ur>0){const G=FO.grid,gn=G.n,R=S.ur+6,i0=clamp(Math.floor((cx-R-FO_OX+FO_HALF)/FO_GC),0,gn-1),i1=clamp(Math.floor((cx+R-FO_OX+FO_HALF)/FO_GC),0,gn-1),
       j0=clamp(Math.floor((cz-R-FO_OZ+FO_HALF)/FO_GC),0,gn-1),j1=clamp(Math.floor((cz+R-FO_OZ+FO_HALF)/FO_GC),0,gn-1);
-    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)for(const q of G.u[j*gn+i]){if(U[q+6]>S.u)continue;const x=U[q],z=U[q+2],k=U[q+5],ri=S.ur*(0.6+0.4*foHash(z,x));
-      if(Math.hypot(x-cx,z-cz)<ri+5&&n[k]<FO_UMAX)put(K[k].m,n[k]++,x,U[q+1],z,U[q+3],U[q+3],U[q+4],0,ri);}}
+    // On Medium keep more of the existing fern and broadleaf sites close to
+    // the camera. No change to the generated grid, tree ranks or collisions.
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)for(const q of G.u[j*gn+i]){
+      const x=U[q],z=U[q+2],k=U[q+5],extra=U[q+6]>S.u;
+      if(extra&&(!lush||k===8||U[q+6]>.91))continue;
+      const ri=(extra?21:S.ur)*(.6+.4*foHash(z,x)),d=Math.hypot(x-cx,z-cz);
+      if(d>=ri+5||n[k]>=FO_UMAX)continue;
+      const size=U[q+3]*(extra?.73:1);
+      put(K[k].m,n[k]++,x,U[q+1],z,size,size,U[q+4],0,ri);
+    }}
   K.forEach((Kk,k)=>{const m=Kk.m;m.count=n[k];m.visible=n[k]>0;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.fT.needsUpdate=true;});
   F.count=nf;F.visible=nf>0;F.instanceMatrix.needsUpdate=true;F.geometry.attributes.fT.needsUpdate=true;
   FO.x=cx;FO.z=cz;FO.dirty=false;FO.nT=n.slice(0,FO_NT).reduce((A,B)=>A+B);FO.nU=n.slice(FO_NT).reduce((A,B)=>A+B);FO.nF=nf;}

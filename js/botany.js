@@ -94,7 +94,6 @@ function panel(P,tile,quad,normal,color,low,high){
   const a=v+low*.494,b=v+high*.494;
   const uv=[[u,a],[u+.494,a],[u+.494,b],[u,b]];
   P.tquad(quad,normal,color,uv);
-  P.tquad(quad.reverse(),normal,shade(color,.87),uv.reverse());
 }
 
 // Bend each frond along an arc. The alpha mask provides the individual leaflets.
@@ -136,6 +135,20 @@ function understory(P,g,k){
   }else{
     const broad=k===6;
     rosette(P,r,broad?3:1,0,-.08,0,broad?1.85:1.04,broad?9:11,broad?0x497c3c:0x54833b);
+    // Short, wide outer leaves fill the gaps around a plant's base. Keep
+    // their stems at the same terrain sample as the parent on steep ground.
+    rosette(P,r,broad?1:3,0,-.06,0,broad?1.27:.79,5,broad?0x587235:0x427238);
+    if(broad)swayed(0,2,.06,()=>{
+      // Two upright spikes with overlapping bracts.
+      for(const side of [-1,1]){
+        const h=side===1?1.38:1.05;
+        P.tube(0,0,0,.28*side,h,.1,.019,.011,0x527731,4,{top:false});
+        for(let i=0;i<5;i++){
+          const x=.28*side,y=h-.21+i*.05;
+          P.tube(x,y,.1,x+(i%2?1:-1)*(.113-i*.014),y+.106,.115,.048,0,i>2?0xeb9a33:0xbc4c21,5);
+        }
+      }
+    });
   }
 }
 
@@ -197,6 +210,9 @@ function plantGeometry(P,k){
 
 function plantMaterial(mat,depth){
   const leaves=sprayTexture(),wood=new THREE.TextureLoader().load(bark);
+  // Render both sides of one face instead of storing the same blade twice.
+  // Keep light through a blade when looking up at the canopy.
+  mat.side=mat.shadowSide=depth.side=THREE.DoubleSide;
   wood.wrapS=wood.wrapT=THREE.RepeatWrapping;
   for(const m of [mat,depth]){
     const prev=m.onBeforeCompile,key=m.customProgramCacheKey();
@@ -223,7 +239,13 @@ function plantMaterial(mat,depth){
         }`));
       // The distant solid crowns still need the procedural cutouts. Near foliage
       // already has a mask, and applying the cutouts again breaks up its veins.
-      if(m===mat)sh.fragmentShader=sh.fragmentShader.replace('if(sdFol>0.5)','if(sdFol>0.5&&vBlade.x==0.)');
+      if(m===mat){
+        sh.vertexShader=sh.vertexShader.replace('#include <lights_lambert_vertex>',`#include <lights_lambert_vertex>
+          #ifdef DOUBLE_SIDED
+          if(blade.x>.5){vLightBack=vLightFront*.83;vIndirectBack=vIndirectFront*.91;}
+          #endif`);
+        sh.fragmentShader=sh.fragmentShader.replace('if(sdFol>0.5)','if(sdFol>0.5&&vBlade.x==0.)');
+      }
     };
   }
 }
