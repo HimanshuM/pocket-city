@@ -1,0 +1,66 @@
+// Exercise the actual rig and animation code without paying for terrain generation or a busy street.
+import {chromium} from 'playwright';
+import {mkdirSync,writeFileSync} from 'node:fs';
+const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const path='screenshots/fidelity/motion';
+mkdirSync(path,{recursive:true});
+try{
+  const page=await browser.newPage({viewport:{width:512,height:500}});
+  page.on('pageerror',e=>console.error(e));
+  page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.text().slice(0,500));});
+  await page.route('https://**',r=>r.abort());
+  await page.addInitScript(()=>{window.requestAnimationFrame=()=>0;});
+  await page.goto(new URL('../dist/index.html?visuals=all',import.meta.url).href);
+  await page.waitForFunction(()=>window.visualAssets,null,{polling:50});
+  const {frames,motion}=await page.evaluate(async()=>{
+    await visualAssets.ready;
+    const m=player.man;
+    if(!m.visual)throw Error('Character load failed');
+    camera.layers.set(6);
+    for(const light of [hemi,sun])light.layers.enable(6);
+    sun.position.set(-3,5,-4);hemi.intensity=1.05;sun.intensity=1.18;
+    m.visual.root.traverse(o=>o.layers.set(6));
+    renderer.shadowMap.enabled=false;
+    renderer.setClearColor(0x89949d);
+    camera.fov=35;camera.updateProjectionMatrix();
+    const shots=[],motion=[];
+    const canvas2=document.createElement('canvas');
+    canvas2.width=1536;canvas2.height=1000;
+    const ctx=canvas2.getContext('2d');
+    for(let i=0;i<96;i++){
+      m.g.position.set(0,0,0);
+      rigRest(m);
+      if(i>=55&&i<75)m.air=5-(i-55)*.55;
+      if(i===95)sitPose(m);
+      else animPerson(m,i===0||i>=55?0:i<28?2.4:5.5,1/30);
+      posePlayer(m,false);
+      const test=[0,10,19,32,40,48,59,66,74,76,85,95].indexOf(i);
+      camera.position.set(2.75,1.25,-2.05);camera.lookAt(0,.88,0);
+      renderer.render(scene,camera);
+      if(m.visual.root.position.length()!==0)throw Error('root motion');
+      motion.push(canvas.toDataURL('image/webp',.9));
+      if(test<0)continue;
+      camera.position.set(...(i===0?[1.3,1.25,-3.2]:i===19?[-1,1.6,3.3]:[3.25,1,-1]));
+      camera.lookAt(0,.88,0);
+      renderer.render(scene,camera);
+      ctx.drawImage(canvas,test%3*512,Math.floor(test%6/3)*500,512,500);
+      if(test%6===5)shots.push(canvas2.toDataURL());
+    }
+    posePlayer(m,true);
+    if(m.visual.head.some(o=>o.visible))throw Error('First-person head');
+    m.g.visible=false;
+    const C=makeCrowd(3);
+    const list=[2,1,3].map((shirt,i)=>{
+      const man=makePed(shirt,0,0,0);man.g.position.set(i-1,0,0);standPose(man);return {man};
+    });
+    camera.position.set(0,1,-5);camera.lookAt(0,1,0);
+    drawCrowd(C,list);
+    poseCrowds(scene,camera,'medium');
+    scene.traverse(o=>{if(o.isSkinnedMesh)o.layers.set(6);});
+    renderer.render(scene,camera);
+    shots.push(canvas.toDataURL());
+    return {frames:shots,motion};
+  });
+  writeFileSync(path+'/clip.json',JSON.stringify(motion));
+  frames.forEach((s,i)=>writeFileSync(path+'/poses'+i+'.png',Buffer.from(s.split(',')[1],'base64')));
+}finally{await browser.close();}

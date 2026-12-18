@@ -1,0 +1,111 @@
+// Run against npm run dev. Freeze simulation between frames, keeping the real render passes.
+import {chromium} from 'playwright';
+import {mkdirSync,writeFileSync} from 'node:fs';
+const [label='after',filter='.*']=process.argv.slice(2);
+const dir='screenshots/fidelity/'+label;
+mkdirSync(dir,{recursive:true});
+const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const errors=[];
+try {
+  const page=await browser.newPage({viewport:{width:960,height:540}});
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e);});
+  page.on('console',m=>{if(m.type()==='error'&&/THREE|shader/i.test(m.text()))errors.push(m.text());if(['error','warning'].includes(m.type())&&!/GPU stall|font|ERR_BLOCKED/.test(m.text()))console.log(m.text().slice(0,600));});
+  await page.route('https://**',r=>r.abort());
+  await page.addInitScript(()=>{
+    localStorage.setItem('pocketCity.settings',JSON.stringify({preset:'medium'}));
+    Date.now=()=>1800000000000;
+    let s=125;
+    Math.random=()=>((s=Math.imul(1664525,s)+1013904223>>>0)/4294967296);
+    const raf=requestAnimationFrame.bind(window);
+    window.requestAnimationFrame=f=>raf(t=>{if(f!==window.loop||!window.pocketCity?.ready)f(t);});
+  });
+  const url=new URL(process.env.GAME_URL||'http://localhost:8000');
+  url.searchParams.set('world',process.env.WORLD||'new');
+  url.searchParams.set('visuals',process.env.VISUALS||(label==='before'?'original':'all'));
+  await page.goto(url.href);
+  await page.waitForFunction(()=>window.pocketCity?.ready&&window.loop,null,{timeout:150000});
+  const report=await page.evaluate(async()=>{
+    const ready=performance.now();
+    await window.visualAssets?.ready;
+    if(window.visualAssets?.failures.length)throw Error(visualAssets.failures.join(', '));
+    const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
+    setRain(false);setFog(false);
+    renderer.info.autoReset=false;
+    return {world:pocketCity.world,ready,assets:performance.now(),gpu:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),views:{}};
+  });
+  console.log(report);
+  for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops'].filter(n=>new RegExp(filter).test(n))){
+    const {png,...view}=await page.evaluate(({name,samples})=>{
+      const e=RD_EDGES.find(e=>e.name==='Market Street'),q=edgeAt(e,58);
+      let x=q.x+q.nx*5,z=q.z+q.nz*5,eye=[-3,2.5,6],target=[-6,1,-15],fov=57;
+      if(name==='harbour'){x=13960;z=-1760;eye=[-92,103,86];target=[32,0,-36];}
+      if(name==='islands'){x=13950;z=-1900;eye=[90,260,120];target=[140,0,-780];}
+      if(name==='summit'){x=MOUNT.px;z=MOUNT.pz;eye=[0,9,0];target=[-440,-185,760];fov=47;}
+      if(name==='jungle'){x=MOUNT.x-MOUNT.fx*250;z=MOUNT.z-MOUNT.fz*250;eye=[0,1.7,0];target=[-5,3,8];fov=72;}
+      if(name==='farm'||name==='crops'){
+        if(!NWW.ready)throw Error('Farm needs world=new');
+        outer:for(x=-8000;x<30000;x+=150)for(z=-27000;z<0;z+=150)
+          if([[0,0],[200,0],[-200,0],[0,200],[0,-200]].every(([a,b])=>nwCover(x+a,z+b)==='farm')&&['wheat','barley'].includes(nwField(x,z).crop)&&nwField(x,z).edge>16&&Math.abs(nwH(x,z)-nwH(x-20,z-40))<3)break outer;
+        eye=name==='farm'?[64,65,79]:[0,1.3,0];target=[-25,0,-45];
+      }
+      if(name==='portrait'){eye=[0.36,1.63,-1.06];target=[0,1.53,0];fov=36;}
+      if(name==='player'){eye=[-1.8,1.28,-2.6];target=[0,.94,0];fov=38;}
+      if(name==='car'){[x,z]=V2_START.car;eye=[3.7,1.42,-4.7];target=[0,.65,0];fov=38;}
+      if(name==='front'){eye=[-7,2,5];target=[4,4,-3];}
+      if(name==='lamp'){const l=edgeAt(e,60);x=l.x-l.nx*4.05;z=l.z-l.nz*4.05;eye=[4,4,-4];target=[0,4.5,0];}
+      if(name==='crowd'){eye=[-3,1.3,-2];target=[0,1.05,0];fov=38;}
+      pocketCity.goTo(x,z);
+      const F=focus();
+      for(let i=0;i<450;i++){updateStreaming(F);updateNwTown(F);if(NEW_WORLD)updateNwCity(F);if(streamReady(F)&&(!v2Keep(F)||V2_KEEP.tiles.every(([a,b])=>chunks.has(a+","+b)))&&i>=45)break;}
+      const y=player.y=groundY(x,z);
+      player.h=0;player.man.g.position.set(x,y,z);player.man.g.rotation.set(0,0,0);
+      standPose(player.man);
+      player.man.g.visible=['market','portrait','player'].includes(name);
+      camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
+      camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+      setDayT(.41);updateSky(0,F);updateWeather(0);updateClouds(0);
+      updateCayTraffic(.016,F);updateTownFolk(.016);updateWheels(.016,F);
+      if(name==='crowd'){
+        const cast=[0xb35127,0x2e858f,0x836496].map((c,i)=>{
+          const man=makePed(c,0x303c52,[0xcb8754,0x935933,0xe8b996][i],0x292025);
+          const a=x+(i-1)*.33,b=z+(1-i)*.87;
+          man.g.position.set(a,groundY(a,b),b);man.g.rotation.y=.86;standPose(man);return {man};
+        });
+        drawCrowd(TF.crowd,cast);
+      }
+      for(let i=0;i<300;i++){
+        updateGrass();
+        if(_grNear.every(ch=>ch.gr?.a))break;
+      }
+      updateForest(0);
+      if(name==='jungle'||name==='summit')while(!FO.done)updateForest(.05);
+      for(let i=0;i<45;i++){updateFarTerrain(F);if(NEW_WORLD){updateNwFar(F);if(name==="farm"||name==="crops")updateNwPlants(.01);}}
+      const key=Math.floor(x/CH)+','+Math.floor(z/CH)+',';
+      for(let i=0;i<2500&&!terFarKey.startsWith(key);i++)updateFarTerrain(F);
+      updateShore(0,F);updateNightLights();updateWater(0,F);
+      sky.position.copy(camera.position);stars.position.copy(camera.position);
+      ground.position.set(Math.round(x/CH)*CH,0,Math.round(z/CH)*CH);
+      const gl=renderer.getContext(),px=new Uint8Array(4),times=[];
+      for(let i=0;i<=samples;i++){
+        renderer.info.reset();const t=performance.now();
+        renderFrame();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+        if(i)times.push(performance.now()-t);
+      }
+      const {calls,triangles}=renderer.info.render;
+      const buffers=new Set();
+      scene.traverseVisible(o=>{
+        const geo=o.geometry;
+        if(!geo)return;
+        for(const a of [geo.index,...Object.values(geo.attributes),o.instanceMatrix,o.instanceColor])
+          if(a?.array)buffers.add(a.array.buffer);
+      });
+      const visibleMeshBytes=[...buffers].reduce((total,b)=>total+b.byteLength,0);
+      return {eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov,calls,triangles,...renderer.info.memory,visibleMeshBytes,times,png:canvas.toDataURL()};
+    },{name,samples:Number(process.env.SAMPLES||3)});
+    console.log(name,view.calls,view.triangles,view.times.slice(0,3),view.eye);
+    report.views[name]=view;
+    writeFileSync(dir+'/'+name+'.png',Buffer.from(png.split(',')[1],'base64'));
+    writeFileSync(dir+'/report.json',JSON.stringify(report,null,2));
+  }
+  if(errors.length)throw Error(errors.join(', '));
+} finally {await browser.close();}

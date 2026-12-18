@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket City · Visual comparisons</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#101517;color:#f3f1e9;font:15px/1.5 system-ui,sans-serif}
+main {max-width:1040px;margin:auto;padding:clamp(14px,4vw,40px)}
+header,nav,footer {display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+header {letter-spacing:.12em;text-transform:uppercase;font-weight:650;font-size:12px;color:#bdc7c8}
+strong {color:#ffad6e}
+nav {margin:20px 0 14px}
+select,button {font:inherit;color:inherit;background:#20292c;border:1px solid #435154;border-radius:8px;padding:8px 12px;cursor:pointer}
+select {font-weight:600;max-width:100%;flex:1}
+button:hover {background:#344347}
+section {--split:50%;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#232a2d}
+img {display:block;width:100%;height:100%;position:absolute;inset:0}
+#old {clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#bar {position:absolute;left:var(--split);width:2px;top:0;bottom:0;background:white;box-shadow:0 0 6px #0008}
+#bar:before {content:'↔';position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:white;color:#111;font-size:22px;text-align:center;width:36px;line-height:36px}
+#split {position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:ew-resize}
+#split::-webkit-slider-thumb {width:1px;appearance:none}
+section:focus-within {outline:2px solid #ffad6e;outline-offset:4px}
+footer {margin-top:16px}
+p {color:#adbbbe;font-size:13px;margin:10px 0}
+dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;border-top:1px solid #364347;padding-top:16px}
+dt {font-size:12px;color:#a0b2b6}
+dd {font-variant-numeric:tabular-nums;margin:0;font-weight:550}
+details {border-top:1px solid #364347;margin-top:18px;padding:14px 0}
+summary {font-weight:600;cursor:pointer}
+#pose {position:static;width:min(100%,512px);margin:auto;border-radius:10px}
+#time {flex:1;accent-color:#ffad6e}
+</style>
+<main>
+<header><strong>Pocket City</strong><span>Visual experiment</span><span id="count"></span></header>
+<nav><button id="prev" aria-label="Previous scene">←</button><select id="scene" aria-label="Scene"></select><button id="next" aria-label="Next scene">→</button></nav>
+<section id="photo">
+  <img id="enhanced" alt="Experimental view">
+  <img id="old" alt="Original view">
+  <div id="bar"></div>
+  <input id="split" type="range" min="0" max="100" value="50" aria-label="Percentage of the original view">
+</section>
+<footer><button data-position="100">Original</button><button data-position="50">Compare</button><button data-position="0">Experiment</button></footer>
+<p>Drag across the image to compare. Each pair shares a camera, time of day and weather.</p>
+<dl id="stats"></dl>
+<p>Original → experiment · Medium · 960 × 540 · Chromium software rendering<br>Timings measure frozen frames. Mesh storage is estimated. Texture counts include earlier scenes.</p>
+<details>
+<summary>Player motion test · 96 frames</summary>
+<p>Isolated rig at 30 frames per second. The player stays in place while the joints move through a walk, run, jump, landing and seated pose.</p>
+<img id="pose" alt="Animated joint test">
+<footer><button id="play">Play</button><input id="time" aria-label="Motion frame" type="range" value="0" min="0" max="95"><span id="frame"></span></footer>
+</details>
+</main>
+<script>
+const slides=/*SLIDES*/;
+const byId=id=>document.getElementById(id);
+const select=byId('scene'),split=byId('split');
+const names=['Frame time (ms)','Render FPS','Draw calls','Triangles','Textures','Mesh buffers (MiB)'];
+for(const slide of slides)select.add(new Option(slide.title));
+function show(index){
+  select.selectedIndex=(index+slides.length)%slides.length;
+  const slide=slides[select.selectedIndex];
+  byId('old').src=slide.before;
+  byId('enhanced').src=slide.after;
+  byId('count').textContent=(select.selectedIndex+1)+' / '+slides.length;
+  byId('stats').innerHTML=names.map((name,i)=>'<div><dt>'+name+'</dt><dd>'+slide.metrics[i]+'</dd></div>').join('');
+}
+function position(value){
+  split.value=value;
+  byId('photo').style.setProperty('--split',value+'%');
+  byId('bar').hidden=value==0||value==100;
+}
+byId('prev').onclick=()=>show(select.selectedIndex-1);
+byId('next').onclick=()=>show(select.selectedIndex+1);
+select.onchange=()=>show(select.selectedIndex);
+split.oninput=()=>position(split.value);
+for(const b of document.querySelectorAll('[data-position]'))b.onclick=()=>position(b.dataset.position);
+show(0);
+const motion=/*MOTION*/;
+const play=byId('play'),time=byId('time');
+let timer;
+function stop(){clearInterval(timer);timer=null;play.textContent='Play'}
+function seek(i){
+  time.value=i;
+  byId('pose').src=motion[i];
+  byId('frame').textContent=(i+1)+' / '+motion.length;
+}
+play.onclick=()=>{
+  if(timer)return stop();
+  if(+time.value===motion.length-1)seek(0);
+  play.textContent='Pause';
+  timer=setInterval(()=>{
+    seek(+time.value+1);
+    if(+time.value===motion.length-1)stop();
+  },1000/30);
+};
+time.oninput=()=>{stop();seek(+time.value)};
+document.querySelector('details').ontoggle=stop;
+seek(0);
+</script>
+</html>
