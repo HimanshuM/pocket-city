@@ -9,15 +9,16 @@ const environment=process.argv.includes('--environment');
 const interiors=process.argv.includes('--interiors');
 const outdoors=process.argv.includes('--outdoors');
 const hike=process.argv.includes('--hike');
+const peak=process.argv.includes('--peak');
 const landscape=process.argv.includes('--landscape');
-assert([comparePass,environment,interiors,outdoors,landscape,hike].filter(Boolean).length<=1,'Choose one comparison per run');
-const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape&&!hike;
-const prior=hike?'iteration6/':landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
+assert([comparePass,environment,interiors,outdoors,landscape,hike,peak].filter(Boolean).length<=1,'Choose one comparison per run');
+const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape&&!hike&&!peak;
+const prior=peak?'iteration7/':hike?'iteration6/':landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
 const series=folder=>{
   const baseline=original?'before':prior+folder;
   return {baseline,folder,before:json(dir+baseline+'/report.json'),after:json(dir+folder+'/report.json')};
 };
-const main=series(hike?'hike':'after'),{before,after}=main;
+const main=series(peak?'peak':hike?'hike':'after'),{before,after}=main;
 // Capture the same series from a fresh game on each side to match streaming history.
 const macro=environment||interiors?series('macro'):null;
 const rooms=interiors?series('rooms'):null;
@@ -29,7 +30,11 @@ for(const item of assets){
   assert.equal(file.length,item.bytes,item.local);
   assert.equal(createHash('sha256').update(file).digest('hex'),item.sha256,item.local);
 }
-const titles=hike?{
+const titles=peak?{
+  descent:'Return crossing',crossing:'Bridge approach',landing:'Upper landing',
+  ridge:'East ridge',crest:'Last steps',cairn:'Summit marker and cairn',
+  footpath:'Forest path',bend:'Fern bank',jungle:'Under the canopy'
+}:hike?{
   footpath:'Forest path',trailhead:'Lone Peak trailhead',verge:'Trail surface',bend:'Timber steps',
   crossing:'Footbridge approach',ridge:'Upper ridge',trail:'Hillside',jungle:'Jungle',arrival:'Car hire'
 }:landscape?{
@@ -126,6 +131,34 @@ storage, render targets, skeleton textures and driver overhead. Total GPU memory
 See [the experiment notes](photorealism-experiment.md) for reproduction and interpretation.
 `;
 if(original)writeFileSync('docs/visual-performance.md',report);
+if(peak){
+  writeFileSync('docs/peak-performance.md',`# Lone Peak on foot
+
+The left side uses the first trail pass (\`542b453\`). The right side includes
+the timber landings, stonework and understory changes. Both use all experimental
+art in the new world at 960 × 540 on Medium, at the same time in clear weather.
+The gallery checks camera positions, orientations and fields of view for equality.
+
+| View | Mean ms | Render FPS | Calls | Triangles | Textures | Mesh MiB |
+|---|---|---|---|---|---|---|
+${rows.join('\n')}
+
+The browser used ${after.gpu}. These are software renders, with one warmup and
+${after.views.crossing.times.length} timed frames including pixel readback per view.
+Short timings vary with host load and streaming. They do not estimate play speed
+on the integrated Radeon or M3. The original [live benchmark](visual-performance.md)
+predates this pass. First observation of world readiness took
+${pair(before,after,v=>(v.ready/1000).toFixed(2))} seconds, one navigation each.
+
+Calls and triangles include all render passes. Mesh MiB counts distinct buffers
+of visible objects. Texture counts include previously loaded views. The low plants
+share the forest leaf texture and the rocks use the existing terrain material.
+There are no new asset files. Total GPU memory, including textures and driver
+allocations, was unavailable.
+
+See the [experiment notes](photorealism-experiment.md) for reproduction steps.
+`);
+}
 if(hike){
   const scans=assets.filter(item=>item.category==='terrain');
   writeFileSync('docs/trail-performance.md',`# Lone Peak trail and ground cover
@@ -268,13 +301,13 @@ const motion=json(dir+'motion/clip.json');
 assert.equal(motion.length,96);
 const previous=comparePass?json(dir+'iteration1/motion/clip.json'):null;
 if(previous)assert.equal(previous.length,motion.length);
-const output=dir+(hike?'hike':landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
+const output=dir+(peak?'peak':hike?'hike':landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
 let template=readFileSync('tools/visual-viewer.html','utf8');
 if(!original){
   const from=comparePass?'First pass':'Previous',to=comparePass?'Refined':'Updated';
   template=template.replaceAll('Original',from).replace('the original view','the '+from.toLowerCase()+' view')
     .replace('Experimental view',to+' view').replaceAll('Experiment',to).replace('→ experiment','→ '+to.toLowerCase())
-    .replace('Visual experiment',hike?'Lone Peak trail':landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
+    .replace('Visual experiment',peak?'Lone Peak on foot':hike?'Lone Peak trail':landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
 }
 writeFileSync(output,template.replace('/*SLIDES*/',()=>JSON.stringify(slides))
   .replace('/*MOTION*/',()=>JSON.stringify(motion)).replace('/*PREVIOUS*/',()=>JSON.stringify(previous)));

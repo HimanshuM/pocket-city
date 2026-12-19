@@ -28,16 +28,27 @@ scanned ground materials and undergrowth. The shortcut uses the existing
 trail teleport at startup. It leaves the car in its usual parking spot
 and keeps the saved home and time of day.
 
-Open `screenshots/fidelity/hike.html` to compare nine matched views with
-the previous landscape build (`a25050b`). Look at the path margins in
-the forest, the bank that used to hide the first planks of the bridge
-and the rocks around the steps near the summit. See the
-[trail measurements](trail-performance.md) for the cost of the new detail.
+Open `screenshots/fidelity/peak.html` for nine views comparing the previous
+trail (`542b453`) with this build. The first view looks back from the bridge.
+Drag the slider to see how the timber steps replace the mound of dirt.
+The [Lone Peak measurements](peak-performance.md) cover the new work.
+The earlier `screenshots/fidelity/hike.html` and [trail report](trail-performance.md)
+show how the forest path and ground cover first changed.
 
-- The marked trail follows the same 734 m route. Packed earth gives way to
-  gravel and leaf litter at irregular edges. The path joins the car park
-  and follows the higher of the ground mesh and tread at the bridge.
-  The timber deck remains straight. Rope posts rise above the banks.
+- The marked trail follows the same 734 m route. The rocky banks at both
+  ends of the bridge have a finer visible surface. Each approach follows
+  the height of the original walking line. The middle span stays straight.
+  The smoke test samples the built deck and ground at three points across
+  each of the 65 planks. It checks centre heights against walking heights
+  and verifies that the ground is below the wood at all 195 samples.
+- The upper trail passes through groups of fractured limestone. Slabs
+  and smaller fragments share the ground mesh and its weathering. At the
+  summit, the cairn is built from seven stones. A brass marker and a second
+  face on the sign are visible as you arrive.
+- Low plants now use the forest leaf texture. Each clump draws from four
+  shapes, including young palm leaves and fern fronds. Location determines
+  the shape, spread and tint so they persist when a tile reloads. The
+  original plant locations, ranks and settings remain available.
 - Three local scans share the existing terrain and prop materials.
   Their scale stays fixed in world space. Vertex data controls how much
   leaf litter, dry soil or gravel appears on the island grass and road verges.
@@ -54,11 +65,13 @@ and the rocks around the steps near the summit. See the
   and back down. It compares 734 waypoint visits and 12 trail tiles with
   original art, including the bridge railings and seats.
 
-The hillside still rises sharply beside the first bridge post. The terrain
-mesh is coarse on the upper ridge and the fern shapes repeat. Future work
-could vary the fern species and blend rock debris into the hillside at
-shorter distances. The new texture data adds about 9 MiB with mipmaps.
-The three files also increase the inlined script size for the standard launch.
+The steep hillside is still visible above the cut. The walking surface
+retains the original cross-slope, so feet close to the rails can sit above
+or below a level plank. The new shelves are decorative and can be walked
+through off the path. Broad leaves are still angular at very close range.
+A future pass could improve foot placement and vary leaf curvature.
+The three scans account for about 9 MiB with mipmaps and increase the
+inlined script size for the standard launch. This pass reuses those files.
 
 ## Looking across the islands
 
@@ -291,7 +304,20 @@ and a tracked Markdown report. PNG files, raw timings and motion sheets live und
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
 
-For the hiking comparison, set `PREVIOUS_URL` to the built `index.html` from
+For the latest Lone Peak comparison, set `PREVIOUS_URL` to the URL of
+the built `index.html` from `542b453` and use the current capture script
+for both sides. Run the standard checks above first.
+
+```sh
+views='^(footpath|bend|crossing|ridge|landing|descent|crest|cairn|jungle)$'
+HIKE=1 PEAK=1 SAMPLES=2 GAME_URL="$PREVIOUS_URL" node tools/visual-check.js iteration7/peak "$views"
+HIKE=1 PEAK=1 SAMPLES=2 GAME_URL="file://$PWD/dist/index.html" node tools/visual-check.js peak "$views"
+node tools/visual-report.js --peak
+node tools/visual-viewer-check.js
+```
+
+For the earlier hiking comparison, use `542b453` for the right side.
+Set `PREVIOUS_URL` to the built `index.html` from
 `a25050b`. After the standard checks above, run these from the current branch.
 
 ```sh

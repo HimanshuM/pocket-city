@@ -38,6 +38,7 @@ try {
   if(process.env.INTERIORS)closeups.push('cafe','books','bakery');
   if(process.env.OUTDOORS)closeups.push('arrival','circle',...(process.env.HIKE?[]:['trail']));
   if(process.env.HIKE)closeups.push('trailhead','footpath','bend','crossing','ridge','verge','trail');
+  if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
   for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
     const {png,...view}=await page.evaluate(({name,samples})=>{
       const e=RD_EDGES.find(e=>e.name==='Market Street'),q=edgeAt(e,58);
@@ -46,6 +47,13 @@ try {
       if(name==='islands'){x=13950;z=-1900;eye=[90,260,120];target=[140,0,-780];}
       if(name==='summit'){x=MOUNT.px;z=MOUNT.pz;eye=[0,9,0];target=[-440,-185,760];fov=47;}
       if(name==='jungle'){x=MOUNT.x-MOUNT.fx*250;z=MOUNT.z-MOUNT.fz*250;eye=[0,1.7,0];target=[-5,3,8];fov=72;}
+      if(['landing','descent','crest','cairn'].includes(name)){
+        const T=trailPlan(),B=T.bridge,n=T.pts.length;
+        const i={landing:B.j+2,descent:B.i+3,crest:n-9,cairn:n-4}[name];
+        const j=i+(name==='crest'?5:name==='cairn'?3:-5),[a,b]=T.pts[j];
+        [x,z]=T.pts[i];
+        eye=[0,1.64,0];target=[a-x,T.y[j]-T.y[i]+.48,b-z];fov=68;
+      }
       if(name==='shop'){
         const distance=b=>Math.hypot(b.x-q.x,b.z-q.z);
         const b=TW_BLD.filter(b=>b.shop&&b.road===e.name).sort((a,b)=>distance(a)-distance(b))[0];

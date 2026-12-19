@@ -26,6 +26,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('peak.html',dir)))await checkGallery('peak',9);
   if(existsSync(new URL('hike.html',dir)))await checkGallery('hike',9);
   if(existsSync(new URL('landscape.html',dir)))await checkGallery('landscape',7);
   if(existsSync(new URL('outdoors.html',dir)))await checkGallery('outdoors',9);
@@ -143,7 +144,7 @@ try{
   console.log('Verified horizon coverage and three detail ranges',turns);
   const counts=await page.evaluate(()=>{
     const fern=scene.children.find(m=>m.isInstancedMesh&&m.material.defines?.GR_FERN);
-    if(!fern||fern.material.map!==gardenMaterial().map)throw Error('Missing shared fern texture');
+    if(!fern||fern.material.map!==sprayTexture())throw Error('Missing shared fern texture');
     const x=MOUNT.x-MOUNT.fx*211,z=MOUNT.z-MOUNT.fz*211;
     const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
     if(!chunks.has(cx+','+cz))v2Chunk(cx,cz);
@@ -155,6 +156,10 @@ try{
         if(!level||_grNear.every(ch=>ch.gr?.a))break;
       }
       if(!fern.instanceMatrix.array.every(Number.isFinite))throw Error('Invalid fern placement');
+      if(level){
+        const styles=new Set(fern.geometry.attributes.frond.array.slice(0,fern.count));
+        if(styles.size!==4||[...styles].some(v=>![0,1,2,3].includes(v)))throw Error('Missing leaf variants');
+      }
       return fern.visible?fern.count:0;
     });
   });

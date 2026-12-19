@@ -144,6 +144,35 @@ async function run(visuals,missing=false){
       }
       tiles.push([key,ch.boxes.map(box=>({...box})),ch.seats]);
     }
+    // Sample the built triangles, independently of the height functions used
+    // by the art pass. Check the middle and both sides of every plank.
+    if(terrainArt){
+      const B=path.bridge,n=Math.ceil(B.L/.265);
+      function highest(mesh,x,z){
+        const pos=mesh.geometry.attributes.position.array,idx=mesh.geometry.index.array;
+        let top=-Infinity;
+        for(let j=0;j<idx.length;j+=3){
+          const a=idx[j]*3,b=idx[j+1]*3,c=idx[j+2]*3;
+          const dx=x-pos[a],dz=z-pos[a+2];
+          const ux=pos[b]-pos[a],uz=pos[b+2]-pos[a+2],vx=pos[c]-pos[a],vz=pos[c+2]-pos[a+2];
+          const det=ux*vz-uz*vx;
+          if(Math.abs(det)<1e-8)continue;
+          const u=(dx*vz-dz*vx)/det,v=(dz*ux-dx*uz)/det;
+          if(u>=0&&v>=0&&u+v<=1)
+            top=Math.max(top,pos[a+1]*(1-u-v)+u*pos[b+1]+v*pos[c+1]);
+        }
+        return top;
+      }
+      for(let j=0;j<n;j++)for(const e of [-.7,0,.7]){
+        const u=(j+.5)*B.L/n,x=B.ax+B.ux*u-B.uz*e,z=B.az+B.uz*u+B.ux*e;
+        const ch=chunks.get(Math.floor(x/CH)+','+Math.floor(z/CH));
+        const at=mat=>highest(ch.meshes.find(m=>m.material===mat),x-ch.grp.position.x,z-ch.grp.position.z);
+        const floor=at(terMat),deck=at(propMat);
+        if(!Number.isFinite(floor+deck)||deck<=floor)
+          throw Error('Covered or missing plank '+[j,e,floor,deck]);
+        if(!e&&Math.abs(deck-groundY(x,z))>.12)throw Error('Bridge step misses walking height '+j);
+      }
+    }
     if(pocketCity.goTo(...path.pts[0])!=='ok')throw Error('Cannot start hike');
     cam.yaw=0;p.ws=p.sl=0;
     for(const dir of [1,-1]){
