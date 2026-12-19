@@ -267,7 +267,8 @@ function foFill(cx,cz){const S=foShow(FO.lvl),T=FO.T,U=FO.U,K=FO_KINDS,n=new Arr
       // Keep the longest fronds off the footpath, including on hairpins.
       const width=terrainArt?clamp((trailNear(x,z).d-1.15)/2.8,.42,1):1;
       const size=U[q+3]*(extra?.73:1)*width;
-      put(K[k].m,n[k]++,x,forestFoot(x,z,U[q+1],.1),z,size,size,U[q+4],0,ri);
+      const height=terrainArt&&lush?size*(.63+.72*foHash(x,z)):size;
+      put(K[k].m,n[k]++,x,forestFoot(x,z,U[q+1],.1),z,size,height,U[q+4],0,ri);
     }}
   K.forEach((Kk,k)=>{const m=Kk.m;m.count=n[k];m.visible=n[k]>0;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.fT.needsUpdate=true;});
   F.count=nf;F.visible=nf>0;F.instanceMatrix.needsUpdate=true;F.geometry.attributes.fT.needsUpdate=true;

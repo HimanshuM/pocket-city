@@ -7,7 +7,9 @@ import bark from '../art/bark_brown_02.jpg?inline';
 
 // A branched spray with asymmetric leaf blades, veins and a translucent-looking rim.
 // Alpha testing keeps these cards depth-writing even where dozens of crowns overlap.
+let sheet;
 function sprayTexture(){
+  if(sheet)return sheet;
   const c=document.createElement('canvas'),r=rng(6418);
   c.width=c.height=1024;
   const g=c.getContext('2d');
@@ -34,7 +36,7 @@ function sprayTexture(){
   g.save();g.translate(0,512);
   shoot(250,510,-1.61,278,2);g.restore();
   for(let i=1;i<4;i++)frondTile(g,r,i);
-  const tex=new THREE.CanvasTexture(c);tex.anisotropy=2;return tex;
+  const tex=new THREE.CanvasTexture(c);tex.anisotropy=2;sheet=tex;return tex;
 }
 
 // Four tiles share one sampler. Canvas coordinates run downwards and the
@@ -255,4 +257,4 @@ function plantMaterial(mat,depth){
     };
   }
 }
-export {crown,understory,plantGeometry,plantMaterial};
+export {sprayTexture,crown,understory,plantGeometry,plantMaterial};
