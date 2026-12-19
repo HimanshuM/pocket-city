@@ -33,7 +33,8 @@ import {setupIntercity,updateDepotBoards,updateInterSched} from './intercity.js'
 import {AIR_X,AIR_Z,REG_BY_ID} from './airport.js';
 import {setupTerrain,updateFarTerrain} from './terrain.js';
 import {buildMtnFar,setupMountains,setupSprings,updateMtnFar} from './mountains.js';
-import {drive,interact,player,walk} from './player.js';
+import {terrainArt} from './groundcover.js';
+import {cam,drive,interact,player,walk} from './player.js';
 import {updateDepotRuns} from './depotruns.js';
 import {boardStep,updateDepartures,updateNpcBoards} from './carboard.js';
 import {updateDamage} from './damage.js';
@@ -144,6 +145,7 @@ function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
 // (js/mainline.js, js/mltrack.js, js/trains.js), then bus stops.
 // (a step marked 'old' is the old world's alone: skipped in the new world, NEW_WORLD; 'new' the other way round. A step
 // may be async (it returns a promise): boot waits for it)
+const trailStart=NEW_WORLD&&terrainArt&&new URLSearchParams(location.search).get('start')==='trail';
 const BOOT=[
   ['Laying out the highways and country roads',16,()=>{setupHighways();gcSetup();},'old'],  // (and the Goldcrest Bridge: js/estate.js)
   ['Digging the rivers',12,setupRivers,'old'],
@@ -164,6 +166,13 @@ const BOOT=[
     $('introNote').textContent="Welcome back! You're outside your home, and your car is waiting in your yellow parking bay.";}}],
   // for now the game starts on Sunset Cay, by the car hire lot at the ferry jetty (V2_START in js/v2.js), with your car there
   ['Sailing to Sunset Cay',0.1,()=>{
+    // Only the trail preview starts here. Keep saved homes and parking intact.
+    if(trailStart&&TRAIL.pts?.length){
+      pocketCity.trail();
+      cam.yaw=player.h=Math.atan2(-TRAIL.pad.nx,-TRAIL.pad.nz);
+      $('introNote').textContent="You're at the Lone Peak trailhead on Sunset Cay. Follow the path through the forest to the summit.";
+      return;
+    }
     if(player.home==='coral'){player.x=CK_HOME.door[0];player.z=CK_HOME.door[1];player.h=CK_HOME.h;player.y=groundY(player.x,player.z)+0.01;  // (saved at your house on Coral Key: js/v2coral.js)
       $('introNote').textContent="Welcome back! You're outside your house on Coral Key, and your car is on the drive.";return;}
     if(!V2_START.on&&OLD_WORLD)return;player.x=V2_START.x;player.z=V2_START.z;player.h=V2_START.h;player.y=groundY(player.x,player.z)+0.01;
@@ -176,7 +185,8 @@ const BOOT=[
     if(OLD_WORLD)for(let i=0;i<OPT.crowd;i++)addPed();
     if(OLD_WORLD)initBuses();
     player.man.g.position.set(player.x,player.y,player.z);
-    camera.position.set(player.x,4,player.z+7);}]];
+    if(trailStart)camera.position.set(player.x+Math.sin(cam.yaw)*4,player.y+2.7,player.z+Math.cos(cam.yaw)*4);
+    else camera.position.set(player.x,4,player.z+7);}]];
 const BOOT_NOW=BOOT.filter(s=>s[3]!==(OLD_WORLD?'new':'old'));
 const bootPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));  // (the next frame drawn)
 async function boot(){const total=BOOT_NOW.reduce((a,s)=>a+s[1],0);let done=0;pocketCity.bootTimes=[];
