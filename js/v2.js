@@ -22,7 +22,7 @@ import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,car
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,forestFar,
   forestOnMap,forestOnMini,hotelClear,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,
   horizonTree,marinaOnMap,marinaOnMini,RD_CELL,RD_GRID,RD_HW,rdNearRaw,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
-  thingsDraw,trailOnMap,trailOnMini,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,
+  thingsDraw,trBankCell,trailOnMap,trailOnMini,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,
   twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
 // isn't in ISLANDS, so isLand is false: no grid streets, coast road, traffic, people or land map), and a few switch
@@ -180,7 +180,9 @@ function v2Chunk(cx,cz){
       T.p.push(-HALF+i*s,h,-HALF+j*s);T.n.push(...n);T.c.push(...v2Color(h,v2Dist(x,z),n[1],x,z));T.uv.push(0.02+_v2Rk[0],terrainArt?coverAt(x,z):.48);}
     for(let j=0;j<F;j++)for(let i=0;i<F;i++){const x0=ox-HALF+i*s,z0=oz-HALF+j*s;
       if(!fine){if(caveCell(x0,z0)){caveSkin(T,i,j,nAt);continue;}if(tunHole(x0,z0)||castleHole(x0,z0)||hotelHole(x0,z0))continue;}  // (holes in front of the tunnel's mouths: js/v2tunnel.js; none in a fine tile)
-      const a=b+j*(F+1)+i,c=a+F+1;T.i.push(a,c,c+1,a,c+1,a+1);}}
+      const a=b+j*(F+1)+i,c=a+F+1;
+      if(terrainArt&&fine&&trBankCell(T,a,c,x0,z0,s))continue;
+      T.i.push(a,c,c+1,a,c+1,a+1);}}
   // a cell of the cliff over the castle's cave, in fine cells (js/v2castle.js: caveSkinH): its edges are the ground's
   // as the 5 m grid draws it, so it meets the cells round it; no faces between the mouth's roof and the way out
   function caveSkin(T,i,j,nAt){const M=16,s=S/M,b=T.p.length/3,kd=[],n00=nAt(i,j),n10=nAt(i+1,j),n01=nAt(i,j+1),n11=nAt(i+1,j+1),hv=[];

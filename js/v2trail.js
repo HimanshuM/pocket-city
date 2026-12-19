@@ -237,6 +237,68 @@ function trDrape(P,poly,col,lift,X,Z,C){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(co
         for(const [x,z] of q){const y=v2Drawn(x+(cx-x)*1e-4,z+(cz-z)*1e-4,C)+lift;P.p.push(x-X,y,z-Z);P.n.push(0,1,0);P.c.push(cr,cg,cb);P.uv.push(0.02,0.48);}
         for(let e=1;e+1<q.length;e++)P.i.push(b0,b0+e,b0+e+1);}}}}
 
+// Fit the two short timber approaches to the centreline the hiker actually
+// walks. The original terrain grid stays intact for navigation and collision.
+// Sample once per bridge, including a short lead-in at either end.
+const bridgeFits=new WeakMap();
+function trLanding(B){
+  if(bridgeFits.has(B))return bridgeFits.get(B);
+  const C=new Map(),deck=u=>B.ya+(B.yb-B.ya)*u/B.L+.12;
+  const n=Math.ceil(B.L*8),step=B.L/n;
+  const heights=[];
+  for(let j=-10;j<=n+10;j++){
+    const u=j*step,x=B.ax+B.ux*u,z=B.az+B.uz*u;
+    heights.push(Math.max(v2Drawn(x,z,C)+.039,deck(u)));
+  }
+  const profile=heights.map((h,i)=>i<2||i>=heights.length-2?h:
+    (heights[i-2]+2*heights[i-1]+3*h+2*heights[i+1]+heights[i+2])/9);
+  const level=u=>{
+    const t=clamp(u/step+10,1,profile.length-2),i=Math.floor(t);
+    return profile[i]+(profile[i+1]-profile[i])*(t-i);
+  };
+  bridgeFits.set(B,level);
+  return level;
+}
+
+// Only subdivide the terrain cells at the abutments. The outside vertices
+// interpolate the original triangle, including across neighbouring tiles.
+function trBankCell(T,a,c,x,z,s){
+  const B=TRAIL.bridge;
+  if(!B)return false;
+  const dx=x+s/2-B.ax,dz=z+s/2-B.az;
+  const u=dx*B.ux+dz*B.uz,e=-dx*B.uz+dz*B.ux;
+  if(Math.abs(e)>2.2+s*.71||Math.min(Math.abs(u),Math.abs(u-B.L))>3.6+s*.71)return false;
+  const floor=trLanding(B),N=8,start=T.p.length/3;
+  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+    const f=i/N,g=j/N,along=u+s*((f-.5)*B.ux+(g-.5)*B.uz);
+    const side=Math.abs(e+s*((g-.5)*B.ux-(f-.5)*B.uz));
+    const end=Math.min(along,B.L-along);
+    const mask=smooth(-3.35,-.1,end)*smooth(3.6,2.9,end)*smooth(2.15,1.09,side);
+    const mid=f>g?a+1:c,lo=1-Math.max(f,g),hi=Math.min(f,g);
+    const blend=(v,d,k)=>lo*v[a*d+k]+Math.abs(f-g)*v[mid*d+k]+hi*v[(c+1)*d+k];
+    const h=blend(T.p,3,1);
+    const cut=mask*(end<0?.15+Math.max(0,h-floor(along))*smooth(-1,0,end):
+      Math.max(0,h-floor(along)+.175));
+    T.p.push(T.p[a*3]+f*s,h-cut,T.p[3*a+2]+g*s);
+    for(let k=0;k<3;k++){
+      T.n.push(blend(T.n,3,k));
+      T.c.push(blend(T.c,3,k)*(1-mask*.36));
+    }
+    T.uv.push(Math.max(blend(T.uv,2,0),mask),blend(T.uv,2,1));
+  }
+  const height=k=>T.p[3*k+1];
+  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+    const k=start+j*(N+1)+i,l=k+N+1;
+    if(i<N&&j<N)T.i.push(k,l,l+1,k,l+1,k+1);
+    if(i&&j&&i<N&&j<N){
+      const gx=height(k-1)-height(k+1),gz=height(k-N-1)-height(l);
+      const ny=2*s/N,len=Math.hypot(gx,ny,gz);
+      T.n[3*k]=gx/len;T.n[3*k+1]=ny/len;T.n[3*k+2]=gz/len;
+    }
+  }
+  return true;
+}
+
 // A strip with irregular shoulders. Heights follow the same maximum of ground
 // and tread as v2Ground, including where the gully banks rise over the deck.
 function trailSurface(P,X,Z,gy,segments){
@@ -246,14 +308,19 @@ function trailSurface(P,X,Z,gy,segments){
     const x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;
     const dx=m[0]+(n[0]-m[0])*f,dz=m[1]+(n[1]-m[1])*f;
     const l=Math.hypot(dx,dz),h=T.y[i]+(T.y[i+1]-T.y[i])*f;
-    const nearDeck=B&&Math.min(Math.abs(i+f-B.i),Math.abs(i+f-B.j))<2;
+    const dist=B?Math.min(Math.abs(i+f-B.i),Math.abs(i+f-B.j))*TRL_STEP:Infinity;
+    const blend=smooth(1.15,0,dist);
+    const landing=blend?trLanding(B)(i<B.i?-dist:B.L+dist):0;
     const r=rng(hash2(785,Math.round((i+f)*8)));
     const width=.33+terVN(x*1.04,z*1.04)*.21;
     const w=TRAIL_W;
     return [-w-width-r()*.14,-w,-.39,0,.39,w,w+width+r()*.14].map(e=>{
-      const u=x+dx/l*e,v=z+dz/l*e,ground=gy(u,v);
+      const offset=clamp(e,-.83,.83);
+      const u=x+dx/l*e*(1-blend)-(B?.uz||0)*offset*blend;
+      const v=z+dz/l*e*(1-blend)+(B?.ux||0)*offset*blend,ground=gy(u,v);
       const margin=Math.abs(e)>w;
-      const y=margin?ground-.014:Math.max(h,ground+(nearDeck?.068:.027));
+      const earth=margin?ground-.014:Math.max(h,ground+(dist<3?.064:.027));
+      const y=earth+blend*((margin?Math.min(ground-.014,landing-.14):landing)-earth);
       return [u-X,y,v-Z,e];
     });
   }
@@ -274,26 +341,6 @@ function trailSurface(P,X,Z,gy,segments){
     for(let j=0;j<a.length-1;j++){
       const k=start+j,h=k+a.length;
       P.i.push(k,k+1,h+1,k,h+1,h);
-    }
-  }
-  // Run the earthen banks out to the first exposed planks. Let steep
-  // ground meet a straight bridge, without twisting individual planks.
-  if(B)for(const [i,dir] of [[B.i,1],[B.j,-1]]){
-    if(!segments.includes(dir>0?i-1:i))continue;
-    const end=row(dir>0?i-1:i,dir>0?1:0);
-    let prev=end;
-    for(let j=1;j<=16;j++){
-      const t=j/16,u=dir>0?t*2:B.L-t*2;
-      const next=end.map(([x,y,z,e])=>{
-        const offset=clamp(e,-.83,.83);
-        const px=B.ax+u*B.ux-offset*B.uz,pz=B.az+u*B.uz+offset*B.ux;
-        const a=x+X+(px-x-X)*t,b=z+Z+(pz-z-Z)*t;
-        const deck=B.ya+(B.yb-B.ya)*u/B.L+.12;
-        const h=Math.max(deck-.04,gy(a,b)+.045);
-        return [a-X,h,b-Z,e];
-      });
-      if(dir>0)join(prev,next);else join(next,prev);
-      prev=next;
     }
   }
   for(const i of segments){
@@ -325,7 +372,7 @@ function trailSurface(P,X,Z,gy,segments){
     for(let j=0;j<count;j++){
       const b=row(i,(j+1)/count);
       join(a,b);
-      if(Math.abs(rise)>.4&&j%(count/2)===0){
+      if(Math.abs(rise)>.4&&j%(count/2)===0&&(!B||i!==B.j)){
         const lo=rise>0?a:b;
         const [x,y,z]=lo[1],[u,h,v]=lo[5],rad=.055+random()*.02;
         // Partially buried timber water bars, cut ends and anchoring pegs.
@@ -395,35 +442,42 @@ function trailDraw(k,cx,cz){const T=TRAIL;if(!T.tiles)return;const key=wrapCX(cx
   if(o.top)trTop(k,X,Z,gy);}
 // the footbridge over the gully: a timber deck on two stringers, posts and rails both sides (solid), two trestles
 function trBridge(k,X,Z,gy,post,rope,fence){const B=TRAIL.bridge,P=k.P,dy=(u)=>B.ya+(B.yb-B.ya)*u/B.L,h=Math.atan2(B.ux,B.uz);
-  const railBase=(u,e)=>{
-    const y=dy(u)+.12;
-    if(!terrainArt||Math.min(u,B.L-u)>3.5)return y;
-    return Math.max(y,gy(B.ax+B.ux*u-B.uz*e,B.az+B.uz*u+B.ux*e)+.065);
-  };
+  const deck=terrainArt?trLanding(B):u=>dy(u)+.12;
   twFrame([P],B.ax-X,B.az-Z,h,()=>{
     if(terrainArt){
       const random=rng(2578),count=Math.ceil(B.L/.265),step=B.L/count;
       for(let j=0;j<count;j++){
         const u=j*step,v=u+step-.012,w=.81+random()*.035;
         // Local +x is the opposite of the bridge's lateral direction.
-        const plank=[[w,v],[w,u],[-w,u],[-w,v]].map(([x,z])=>[x,dy(z)+.12,z]);
+        // On the steep last few boards use overlapping step nosings.
+        const low=deck(u),high=deck(v),rise=high-low;
+        const tread=clamp(rise,-.048,.048),mid=(low+high)*.5;
+        const plank=[[w,v],[w,u],[-w,u],[-w,v]].map(([x,z])=>[x,mid+(z===u?-.5:.5)*tread,z]);
         const tint=shade(0xa98762,.8+.23*random());
-        P.quad(plank,[0,1,0],tint);
+        const grade=-tread/(v-u),len=Math.hypot(1,grade);
+        P.quad(plank,[0,1/len,grade/len],tint);
         for(let i=0;i<4;i++){
-          const a=plank[i],b=plank[(i+1)%4],down=([x,y,z])=>[x,y-.09,z];
+          const a=plank[i],b=plank[(i+1)%4],down=([x,y,z])=>[x,y-.09-Math.abs(rise-tread),z];
           P.quad([a,down(a),down(b),b],[[1,0,0],[0,0,-1],[-1,0,0],[0,0,1]][i],shade(tint,.58));
         }
-        for(const x of [-.65,.65])P.cyl(x,dy(u+step*.5)+.119,u+step*.5,.018,.006,0x493f34,5);
+        for(const x of [-.65,.65])P.cyl(x,mid-.001,u+step*.5,.018,.006,0x493f34,5);
       }
-    }else for(let u=0;u<B.L-0.3;u+=0.5)P.box(0,dy(u+0.22)+0.04,u+0.22,1.6,0.08,0.44,u%1?0x8a6a48:0x7d5f40);
+      for(const z of [0,B.L])P.box(0,deck(z)-.31,z,1.79,.32,.15,0x755134);
+      for(const x of [-.67,.67])for(let j=0;j<count;j+=2){
+        const u=j*step,v=Math.min(B.L,u+2*step);
+        P.tube(x,deck(u)-.16,u,x,deck(v)-.16,v,.105,.105,0x523728,6,{top:false});
+      }
+      return;
+    }
+    for(let u=0;u<B.L-0.3;u+=0.5)P.box(0,dy(u+0.22)+0.04,u+0.22,1.6,0.08,0.44,u%1?0x8a6a48:0x7d5f40);
     for(const e of [-0.7,0.7])P.tube(e,B.ya-0.12,-0.3,e,B.yb-0.12,B.L+0.3,0.11,0.11,0x4f3a26,6);});
   const W2=(u,e)=>[B.ax+B.ux*u-B.uz*e,B.az+B.uz*u+B.ux*e];
-  for(const e of [-0.82,0.82]){let pu=0;for(let u=0;u<=B.L+0.01;u+=B.L/Math.ceil(B.L/2.2)){const [x,z]=W2(u,e),y=railBase(u,e);
-      post(x,z,dy(u)+.12,terrainArt?1.05+y-(dy(u)+.12):1.05);
+  for(const e of [-0.82,0.82]){let pu=0;for(let u=0;u<=B.L+0.01;u+=B.L/Math.ceil(B.L/2.2)){const [x,z]=W2(u,e),y=deck(u);
+      post(x,z,y,1.05);
       if(terrainArt)for(const offset of [.49,.94]){
         for(let a=0;a<3;a++)P.cyl(x-X,y+offset+.021*a,z-Z,.071,.017,TRL_ROPE,8);
       }
-      if(u>0){const [ax,az]=W2(pu,e);rope(ax,railBase(pu,e)+0.95,az,x,y+0.95,z);rope(ax,railBase(pu,e)+0.5,az,x,y+0.5,z);fence(ax,az,x,z,Math.min(dy(pu),dy(u))-0.1,Math.max(dy(pu),dy(u))+1.15);}pu=u;}}
+      if(u>0){const [ax,az]=W2(pu,e);rope(ax,deck(pu)+0.95,az,x,y+0.95,z);rope(ax,deck(pu)+0.5,az,x,y+0.5,z);fence(ax,az,x,z,Math.min(dy(pu),dy(u))-0.1,Math.max(dy(pu),dy(u))+1.15);}pu=u;}}
   for(const f of [1/3,2/3]){const u=B.L*f,yd=dy(u);for(const e of [-0.75,0.75]){const [tx,tz]=W2(u,e),[bx,bz]=W2(u,e*1.6),g=gy(bx,bz)-0.3;
       P.tube(bx-X,g,bz-Z,tx-X,yd-0.1,tz-Z,0.12,0.1,0x4f3a26,6);k.boxes.push(oBoxMake(bx,bz,h,0.15,0.15,yd-0.2,g));}
     const [ax,az]=W2(u,-1.0),[bx,bz]=W2(u,1.0),ym=(yd+Math.min(gy(ax,az),gy(bx,bz)))/2;P.tube(ax-X,ym,az-Z,bx-X,yd-0.3,bz-Z,0.06,0.06,0x4f3a26,5);}}
@@ -471,7 +525,7 @@ function trailCheck(){const T=trailPlan();if(!T.pts.length)return 'no trail';let
   return {len:Math.round(T.len),points:T.pts.length,from:+T.y[0].toFixed(1),to:+T.y[T.y.length-1].toFixed(1),maxGrade:+gmax.toFixed(2),avgGrade:+(gsum/(T.pts.length-1)).toFixed(3),
     steepMetres:steep,maxCrossDeg:+(Math.atan(cross)*57.3).toFixed(1),ms:Math.round(T.ms),benches:T.benches.length};}
 
-export {TRL_STEP,TRAIL_W,TRL_GRID,TRL_CELL,TRAIL,trailHead,TRL_NB,trSearch,trailPlan,trIndex,trailNear,trailClear,
+export {trBankCell,TRL_STEP,TRAIL_W,TRL_GRID,TRL_CELL,TRAIL,trailHead,TRL_NB,trSearch,trailPlan,trIndex,trailNear,trailClear,
   trailCheck,TRL_EARTH,TRL_EDGE,TRL_LOG,TRL_ROPE,TRL_POST,TRL_GRAVEL,TRL_BAY,_tn,TRL_LV,trailLevel,TRL_TURN,TRL_ANG,
   trailSurf,trFeatures,trailDraw,trBridge,TRL_CARS,trPad,trTop,TRL_HEAD,trRead,trailOnMap,trailOnMini,_tc,trDrape,
   TRL_CL,TRL_TH,trBr,trTread,TRL_WALL,TRL_SEP};
