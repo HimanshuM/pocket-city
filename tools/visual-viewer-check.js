@@ -7,6 +7,7 @@ try{
   const page=await browser.newPage({viewport:{width:1024,height:960}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'&&/THREE|shader/i.test(m.text()))errors.push(m.text());});
   await page.route('https://**',r=>r.abort());
   const dir=new URL('../screenshots/fidelity/',import.meta.url);
   async function checkGallery(name,count){
@@ -26,6 +27,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('light.html',dir)))await checkGallery('light',14);
   if(existsSync(new URL('peak.html',dir)))await checkGallery('peak',9);
   if(existsSync(new URL('hike.html',dir)))await checkGallery('hike',9);
   if(existsSync(new URL('landscape.html',dir)))await checkGallery('landscape',7);
@@ -183,6 +185,37 @@ try{
   });
   writeFileSync('screenshots/fidelity/trail-start.png',Buffer.from(trail.split(',')[1],'base64'));
   console.log('Verified the trail shortcut and all three local ground textures.');
+  await page.setViewportSize({width:480,height:270});
+  await page.evaluate(()=>{
+    const gl=renderer.getContext(),u=blurMat.uniforms;
+    if(!lightingArt||!renderer.capabilities.isWebGL2)throw Error('Expected experimental WebGL 2 lighting');
+    function frame(preset,time,overrides={}){
+      Object.assign(OPT,PRESETS[preset],{preset},overrides);
+      applyRender();setDayT(time);updateSky(0,focus());updateWeather(0);updateClouds(.05);
+      renderFrame();
+      if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL error on '+preset);
+      if(!OPT.film)return;
+      const depth=u.sceneZ.value;
+      if(depth!==blurRT.depthTexture||depth.image.width!==canvas.width||depth.image.height!==canvas.height)
+        throw Error('Scene depth did not follow the resized drawing buffer');
+      const light=u.airLight.value;
+      if(!light.toArray().every(Number.isFinite)||light.w!==Number(OPT.shadows>0))
+        throw Error('Invalid outdoor lighting or shadow setting');
+      return light.z;
+    }
+    setRain(false);setFog(false);
+    frame('low',.89);
+    frame('high',.712);
+    frame('medium',.763,{film:false});
+    frame('medium',.41,{shadows:0});
+    setFog(true);
+    for(let i=0;i<300;i++)updateWeather(.1);
+    if(frame('medium',.41)!==0)throw Error('Full fog should suppress clear-air haze');
+    setFog(false);
+    for(let i=0;i<300;i++)updateWeather(.1);
+    if(frame('medium',.41)<.99)throw Error('Clear daylight did not return');
+  });
+  console.log('Verified depth after resize, all three presets, Film look, Shadows and fog transitions.');
   assert.deepEqual(errors,[]);
   console.log('Played the motion test, loaded the new world and all four offline models.');
 }finally{await browser.close();}

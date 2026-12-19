@@ -19,6 +19,32 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Light on Sunset Cay
+
+Open `dist/trail.html` for the climb or `dist/experiment.html` for the coast.
+Choose **Medium** or **High** under **O** and hold **T** to advance time.
+For a quick look at the sunset, run `pocketCity.summit(); pocketCity.setTime(.712)`
+in the browser console and look west across the water. Try `.763` for the
+afterglow. The [lighting measurements](lighting-performance.md) and the
+slider in `screenshots/fidelity/light.html` compare 14 views with `467926d`.
+
+- The same sun now lights the edges of moving clouds and glints on both
+  nearby and distant water. Daylight warms near the horizon and the sky
+  lends colour to shaded areas. Low keeps these changes.
+- On WebGL 2, **Film look** uses the scene's depth to soften distant
+  slopes. Clear-air haze fades as fog or rain builds. **Shadows** adds
+  short contact shadows where surfaces meet, including at high elevations.
+  Both effects run in the existing film pass and skip underwater views
+  and indoor scenes. Low and WebGL 1 skip the depth effects.
+- The wide shadow map now moves in whole pixels to reduce shimmer. Open
+  props such as the summit bench cast shadows from their sunlit faces
+  on WebGL 2. Steep surfaces use a larger depth offset to reduce striping.
+
+Contact shadows depend on what's in view and can soften near screen edges.
+Distant coastlines still show angular contours and changes in detail as
+terrain loads. The new lighting adds 6,580 bytes to the built script in
+this comparison. It uses the existing art and requires no extra downloads.
+
 ## Lone Peak on foot
 
 Open `dist/trail.html` to start at the trailhead facing uphill. The route
@@ -255,6 +281,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `buildings` | Harbour Town's lot coordinates drive window frames, sills, door panels, handles, eaves, gutters, downpipes, ridge caps and tiled slopes. Shops have illuminated signs, scalloped awnings, framed windows and furnished interiors. Plaster and weatherboard detail also apply to matching styles of the shared façade material. |
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
+| `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
 | `terrain` | Island meadows, roadside soil, footpaths, upper ridge rock, bridge, trail signs and ground cover. Pair with `vegetation` for the detailed canopy and ferns. |
 | `landscape` | Island and world terrain visibility, distant trees, ground shade, windows, shoreline and harbour detail ranges. |
 | `farm` | Existing wheat and barley cells grow instanced stems with grain heads and awns. The field fence uses capped posts, rails and a diagonal brace. Both respect existing placements. |
@@ -270,8 +297,9 @@ locally. No art needs a network connection during play.
 The character materials use glTF base color, roughness, masked hair and clothing normal maps
 where available. Their output is converted for the existing display-space renderer.
 Tree and building scans modulate the game's existing shaded materials. The landscape option
-changes the materials where the near and distant scenery meet. Global lighting,
-weather, terrain generation and post-processing are unchanged.
+changes the materials where the near and distant scenery meet. The lighting
+option adjusts the existing sun and sky and extends the film shader. The
+weather simulation and terrain generation are unchanged.
 
 ## Reproduce
 
@@ -304,7 +332,26 @@ and a tracked Markdown report. PNG files, raw timings and motion sheets live und
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
 
-For the latest Lone Peak comparison, set `PREVIOUS_URL` to the URL of
+For the lighting comparison, set `PREVIOUS_URL` to the URL of the built
+`index.html` from `467926d`. After the standard checks, run both captures
+with the current tools. Each group starts in a fresh browser.
+
+```sh
+views='^(harbour|market|car|summit|footpath|crossing|cairn|sunset|twilight|afterdark)$'
+extra='^(islands|portrait|jungle|farm)$'
+for prefix in iteration8/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  HIKE=1 PEAK=1 LIGHT=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}light" "$views"
+  SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}lightextra" "$extra"
+  PROFILE_NAME="${prefix}light" PROFILE_URL="$url" node tools/visual-benchmark.js
+done
+PROFILE_NAME=light/repeat PROFILE_URL="file://$PWD/dist/index.html" node tools/visual-benchmark.js
+node tools/visual-report.js --light
+node tools/visual-viewer-check.js
+```
+
+For the earlier Lone Peak comparison, set `PREVIOUS_URL` to the URL of
 the built `index.html` from `542b453` and use the current capture script
 for both sides. Run the standard checks above first.
 
@@ -399,7 +446,10 @@ quality level. It builds additional island tiles and compares collision boxes,
 parked cars, light positions and seats. It checks the new plants for finite vertex
 data and matching shadow masks. The offline viewer check also switches plant
 levels in one trail tile. It checks that Plain hides the ferns and restoring Lush
-restores the original count. The new-world benchmark advances
+restores the original count. It also resizes the drawing buffer, switches
+graphics presets, checks the depth texture and shadow setting, and verifies
+that clear-air haze fades out in fog and returns as it lifts.
+The new-world benchmark advances
 the game loop for 110 frames per build, including warmup.
 
 ### Rebuild the art only when needed
@@ -427,7 +477,10 @@ python3 tools/assets/surfaces.py
 4. Match tree placement on steep slopes across detail levels and blend the ground
    colour at tile boundaries. Vary the four distant tree silhouettes and soften
    the dither pattern that appears as the canopy fades.
-5. Shelf contents and wall prints repeat, and the interior lighting uses fixed highlights.
+5. Refine the distant coastline visible from Lone Peak. At sunset the bright
+   sea makes steps along the land's edge easy to see. Check the transition
+   between loaded shores and the distant mesh at varying heights.
+6. Shelf contents and wall prints repeat, and the interior lighting uses fixed highlights.
    Add more stock variants and refine the lighting near entrances. Further work includes full vehicle bodies, boats, stone
    outcrops, logs and agricultural equipment. Current vehicle and farm changes are concentrated
    on close detail. Grain still looks sparse in places. Buildings and vegetation still use

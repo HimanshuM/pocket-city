@@ -1,10 +1,12 @@
 // Time the full simulation and renderer at spawn with an identical sequence of 1/60 s steps.
 import {chromium} from 'playwright';
 import {mkdirSync,writeFileSync} from 'node:fs';
+import {dirname} from 'node:path';
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const results={},errors=[];
 const destination='screenshots/fidelity';
-mkdirSync(process.env.PROFILE_URL?destination+'/iteration5':destination,{recursive:true});
+const output=process.env.PROFILE_URL?destination+'/'+(process.env.PROFILE_NAME||'iteration5')+'/profile.json':destination+'/benchmark.json';
+mkdirSync(dirname(output),{recursive:true});
 try{
   const context=await browser.newContext({viewport:{width:480,height:270}});
   for(const visuals of process.env.PROFILE_URL?['all']:['original','all']){
@@ -65,6 +67,5 @@ try{
     await page.close();
   }
   if(errors.length)throw Error(errors.join(', '));
-  if(process.env.PROFILE_URL)writeFileSync(destination+'/iteration5/profile.json',JSON.stringify(results.all,null,2));
-  else writeFileSync(destination+'/benchmark.json',JSON.stringify(results,null,2));
+  writeFileSync(output,JSON.stringify(process.env.PROFILE_URL?results.all:results,null,2));
 }finally{await browser.close();}

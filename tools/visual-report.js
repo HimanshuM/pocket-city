@@ -10,19 +10,21 @@ const interiors=process.argv.includes('--interiors');
 const outdoors=process.argv.includes('--outdoors');
 const hike=process.argv.includes('--hike');
 const peak=process.argv.includes('--peak');
+const lighting=process.argv.includes('--light');
 const landscape=process.argv.includes('--landscape');
-assert([comparePass,environment,interiors,outdoors,landscape,hike,peak].filter(Boolean).length<=1,'Choose one comparison per run');
-const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape&&!hike&&!peak;
-const prior=peak?'iteration7/':hike?'iteration6/':landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
+assert([comparePass,environment,interiors,outdoors,landscape,hike,peak,lighting].filter(Boolean).length<=1,'Choose one comparison per run');
+const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape&&!hike&&!peak&&!lighting;
+const prior=lighting?'iteration8/':peak?'iteration7/':hike?'iteration6/':landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
 const series=folder=>{
   const baseline=original?'before':prior+folder;
   return {baseline,folder,before:json(dir+baseline+'/report.json'),after:json(dir+folder+'/report.json')};
 };
-const main=series(peak?'peak':hike?'hike':'after'),{before,after}=main;
+const main=series(lighting?'light':peak?'peak':hike?'hike':'after'),{before,after}=main;
 // Capture the same series from a fresh game on each side to match streaming history.
 const macro=environment||interiors?series('macro'):null;
 const rooms=interiors?series('rooms'):null;
 const outside=outdoors?series('outside'):null;
+const extras=lighting?series('lightextra'):null;
 const live=json(dir+'benchmark.json');
 const assets=['character','surface'].flatMap(k=>json('docs/'+k+'-assets.json'));
 for(const item of assets){
@@ -30,7 +32,12 @@ for(const item of assets){
   assert.equal(file.length,item.bytes,item.local);
   assert.equal(createHash('sha256').update(file).digest('hex'),item.sha256,item.local);
 }
-const titles=peak?{
+const titles=lighting?{
+  sunset:'Lone Peak at sunset',twilight:'Afterglow',summit:'Morning above Harbour Town',
+  footpath:'Forest path',crossing:'Footbridge',cairn:'Summit cairn',jungle:'Lone Peak forest',
+  market:'Market Street',afterdark:'Market Street after dark',portrait:'Market Street portrait',
+  car:'Car hire',harbour:'Harbour Town aerial',islands:'Neighbouring islands',farm:'Farmland'
+}:peak?{
   descent:'Return crossing',crossing:'Bridge approach',landing:'Upper landing',
   ridge:'East ridge',crest:'Last steps',cairn:'Summit marker and cairn',
   footpath:'Forest path',bend:'Fern bank',jungle:'Under the canopy'
@@ -66,19 +73,25 @@ const pair=(a,b,f)=>f(a)+' → '+f(b);
 const storage=assets.reduce((s,i)=>s+i.bytes,0);
 const wrappers=assets.filter(i=>i.category==='character').reduce((s,i)=>s+readFileSync('dist/models/'+i.id+'.glb.js').length,0);
 const png=p=>'data:image/png;base64,'+readFileSync(dir+p+'.png').toString('base64');
-const rows=[],slides=[];
-for(const group of [main,macro,rooms,outside].filter(Boolean))for(const source of [group.before,group.after]){
+const rows=[],slides=[],framePairs=[];
+for(const group of [main,macro,rooms,outside,extras].filter(Boolean))for(const source of [group.before,group.after]){
   assert.equal(source.world,after.world);
   assert.equal(source.gpu,after.gpu);
 }
 for(const [key,title] of Object.entries(titles)){
   if(comparePass&&!['portrait','player','crowd','market','front','lamp'].includes(key))continue;
-  const source=outdoors&&['arrival','circle','trail'].includes(key)?outside:['shop','grove','palm'].includes(key)?macro:['cafe','books','bakery'].includes(key)?rooms:main;
+  const source=lighting&&['islands','portrait','jungle','farm'].includes(key)?extras:
+    outdoors&&['arrival','circle','trail'].includes(key)?outside:['shop','grove','palm'].includes(key)?macro:['cafe','books','bakery'].includes(key)?rooms:main;
   const a=source.before.views[key],b=source.after.views[key];
   assert(a&&b,'Missing capture for '+key);
   for(const field of ['eye','rotation','fov'])assert.deepEqual(a[field],b[field],key+' '+field);
+  if(lighting){
+    assert.equal(a.time,b.time,key+' time');
+    assert.equal(a.time,{sunset:.712,twilight:.763,afterdark:.89}[key]??.41);
+  }
   assert.equal(a.times.length,b.times.length);
   assert(a.times.length&&b.calls&&a.calls);
+  framePairs.push([avg(a.times),avg(b.times)]);
   const metrics=[ms,fps,v=>v.calls,v=>comma(v.triangles),v=>v.textures,v=>mib(v.visibleMeshBytes)].map(fn=>pair(a,b,fn));
   rows.push('| '+[title,...metrics].join(' | ')+' |');
   slides.push({title,metrics,before:png(source.baseline+'/'+key),after:png(source.folder+'/'+key)});
@@ -131,7 +144,69 @@ storage, render targets, skeleton textures and driver overhead. Total GPU memory
 See [the experiment notes](photorealism-experiment.md) for reproduction and interpretation.
 `;
 if(original)writeFileSync('docs/visual-performance.md',report);
-if(peak){
+if(lighting){
+  const start=json(dir+main.baseline+'/profile.json'),end=json(dir+main.folder+'/profile.json');
+  const repeat=json(dir+main.folder+'/repeat/profile.json');
+  const mean=i=>avg(framePairs.map(pair=>pair[i]));
+  const change=100*(mean(1)/mean(0)-1);
+  const runs=[start,end,repeat];
+  for(const v of runs){
+    assert.deepEqual(start.eye,v.eye);
+    assert.equal(v.preset,'low');
+    assert.equal(v.times.length,100);
+  }
+  writeFileSync('docs/lighting-performance.md',`# Light on Sunset Cay
+
+Each row compares the previous build (\`467926d\`) with the new lighting.
+Both sides use Medium at 960 × 540 in the new world with all experimental
+art and clear weather. The gallery checks camera positions, orientations,
+fields of view and times. Sunset, afterglow and night use 0.712, 0.763 and
+0.89 of the day. The remaining views use 0.41.
+
+| View | Mean ms | Render FPS | Calls | Triangles | Textures | Mesh MiB |
+|---|---|---|---|---|---|---|
+${rows.join('\n')}
+
+The browser used ${after.gpu}. Each view has one warmup and
+${after.views.sunset.times.length} timed renders with synchronous readback.
+Weighting each view equally, mean render time was ${mean(0).toFixed(1)} → ${mean(1).toFixed(1)} ms
+(${change>=0?'+':''}${change.toFixed(1)}%). ${framePairs.filter(([a,b])=>b>a).length} of the ${framePairs.length} views took longer.
+The first capture session reached world readiness in
+${pair(before,after,v=>(v.ready/1000).toFixed(2))} seconds, one navigation each.
+Short software-rendered samples vary with host load and streaming. They cannot
+predict hardware frame rates. Neither the integrated Radeon nor the M3 was tested.
+
+## Live game on Low
+
+At car hire the game ran 10 warmup frames and 100 measured frames per run
+at 480 × 270 with 75% render scale. Each frame advances the simulation by
+1/60 second, renders and waits for pixel readback. The final camera matched.
+The slowest frame determines the 1% low. This exercises the sky and water
+changes. Low skips the film shader and shadow maps.
+
+| Build | Mean ms | Mean FPS | 1% low FPS | Final calls | Final triangles |
+|---|---|---|---|---|---|
+${runs.map((v,i)=>'| '+[['Previous','Lighting','Lighting repeat'][i],ms(v),fps(v),low(v),v.calls,comma(v.triangles)].join(' | ')+' |').join('\n')}
+
+The previous build was measured in isolation after discarding a run that
+overlapped with browser tests. Both lighting runs are shown. Distant terrain
+loads over multiple frames, so the final triangle counts can differ even
+when the camera matches. This test measures the whole game. It cannot
+isolate the cost of the lighting shaders.
+
+## Rendering cost on Medium
+
+The film shader reads scene depth once for distance and up to eight more
+times for nearby shadows. The resolved depth-stencil attachment is now a
+sampleable texture. At this resolution its 24 depth and 8 stencil bits
+occupy about 1.98 MiB in place of the corresponding renderbuffer. There is
+no new scene render, full-screen pass or art download. Calls and triangles
+include all passes. Texture counts include previously visited views. Mesh
+MiB measures distinct visible geometry buffers. Total GPU memory was
+unavailable. See the [experiment notes](photorealism-experiment.md) for
+controls, limitations and capture commands.
+`);
+}else if(peak){
   writeFileSync('docs/peak-performance.md',`# Lone Peak on foot
 
 The left side uses the first trail pass (\`542b453\`). The right side includes
@@ -301,13 +376,13 @@ const motion=json(dir+'motion/clip.json');
 assert.equal(motion.length,96);
 const previous=comparePass?json(dir+'iteration1/motion/clip.json'):null;
 if(previous)assert.equal(previous.length,motion.length);
-const output=dir+(peak?'peak':hike?'hike':landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
+const output=dir+(lighting?'light':peak?'peak':hike?'hike':landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
 let template=readFileSync('tools/visual-viewer.html','utf8');
 if(!original){
   const from=comparePass?'First pass':'Previous',to=comparePass?'Refined':'Updated';
   template=template.replaceAll('Original',from).replace('the original view','the '+from.toLowerCase()+' view')
     .replace('Experimental view',to+' view').replaceAll('Experiment',to).replace('→ experiment','→ '+to.toLowerCase())
-    .replace('Visual experiment',peak?'Lone Peak on foot':hike?'Lone Peak trail':landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
+    .replace('Visual experiment',lighting?'Light on Sunset Cay':peak?'Lone Peak on foot':hike?'Lone Peak trail':landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
 }
 writeFileSync(output,template.replace('/*SLIDES*/',()=>JSON.stringify(slides))
   .replace('/*MOTION*/',()=>JSON.stringify(motion)).replace('/*PREVIOUS*/',()=>JSON.stringify(previous)));

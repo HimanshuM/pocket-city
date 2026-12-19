@@ -38,6 +38,7 @@ try {
   if(process.env.INTERIORS)closeups.push('cafe','books','bakery');
   if(process.env.OUTDOORS)closeups.push('arrival','circle',...(process.env.HIKE?[]:['trail']));
   if(process.env.HIKE)closeups.push('trailhead','footpath','bend','crossing','ridge','verge','trail');
+  if(process.env.LIGHT)closeups.push('sunset','twilight','afterdark');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
   for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
     const {png,...view}=await page.evaluate(({name,samples})=>{
@@ -46,6 +47,9 @@ try {
       if(name==='harbour'){x=13960;z=-1760;eye=[-92,103,86];target=[32,0,-36];}
       if(name==='islands'){x=13950;z=-1900;eye=[90,260,120];target=[140,0,-780];}
       if(name==='summit'){x=MOUNT.px;z=MOUNT.pz;eye=[0,9,0];target=[-440,-185,760];fov=47;}
+      if(name==='sunset'||name==='twilight'){
+        x=MOUNT.px;z=MOUNT.pz;eye=[0,3,0];target=[-620,-116,365];fov=56;
+      }
       if(name==='jungle'){x=MOUNT.x-MOUNT.fx*250;z=MOUNT.z-MOUNT.fz*250;eye=[0,1.7,0];target=[-5,3,8];fov=72;}
       if(['landing','descent','crest','cairn'].includes(name)){
         const T=trailPlan(),B=T.bridge,n=T.pts.length;
@@ -143,7 +147,8 @@ try {
       player.man.g.visible=['market','portrait','player','arrival'].includes(name);
       camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      setDayT(.41);updateSky(0,F);updateWeather(0);updateClouds(0);
+      const time={sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
+      setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
       updateCayTraffic(.016,F);updateTownFolk(.016);updateWheels(.016,F);
       if(['cafe','books','bakery'].includes(name)){
         updateShopFolk(1,camera.position.x,camera.position.z);
@@ -184,7 +189,7 @@ try {
           if(a?.array)buffers.add(a.array.buffer);
       });
       const visibleMeshBytes=[...buffers].reduce((total,b)=>total+b.byteLength,0);
-      return {eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov,calls,triangles,...renderer.info.memory,visibleMeshBytes,times,png:canvas.toDataURL()};
+      return {time,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov,calls,triangles,...renderer.info.memory,visibleMeshBytes,times,png:canvas.toDataURL()};
     },{name,samples:Number(process.env.SAMPLES||3)});
     console.log(name,view.calls,view.triangles,view.times.slice(0,3),view.eye);
     report.views[name]=view;
