@@ -40,5 +40,47 @@
     "modifications": "Diffuse map resized to 512px and JPEG optimized",
     "bytes": 57420,
     "sha256": "5820de9ef6389a06768c4a3ea012adbf464d4607e38a8d77f9c24a0c766d93d0"
+  },
+  {
+    "id": "rocky_trail",
+    "original": "Rocky Trail",
+    "source": "https://polyhaven.com/a/rocky_trail",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_trail/rocky_trail_diff_1k.jpg",
+    "author": "Amal Kumar",
+    "license": "CC0-1.0",
+    "attribution": "None required",
+    "category": "terrain",
+    "local": "art/rocky_trail.jpg",
+    "modifications": "Diffuse map resized to 768px and JPEG optimized",
+    "bytes": 189304,
+    "sha256": "2b46a0e6b115f588010db0351a18a822f8be53e79811b8fb792b2215b81b9b29"
+  },
+  {
+    "id": "forest_ground_05",
+    "original": "Forest Ground 05",
+    "source": "https://polyhaven.com/a/forest_ground_05",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_05/forest_ground_05_diff_1k.jpg",
+    "author": "Charlotte Baglioni",
+    "license": "CC0-1.0",
+    "attribution": "None required",
+    "category": "terrain",
+    "local": "art/forest_ground_05.jpg",
+    "modifications": "Diffuse map resized to 768px and JPEG optimized",
+    "bytes": 80525,
+    "sha256": "6931d92b5bbccffbb1a69717659c90290c47b863704c104f3478718fc91f79cd"
+  },
+  {
+    "id": "leafy_grass",
+    "original": "Leafy Grass",
+    "source": "https://polyhaven.com/a/leafy_grass",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+    "author": "Charlotte Baglioni",
+    "license": "CC0-1.0",
+    "attribution": "None required",
+    "category": "terrain",
+    "local": "art/leafy_grass.jpg",
+    "modifications": "Diffuse map resized to 768px and JPEG optimized",
+    "bytes": 204414,
+    "sha256": "60bd7f24fcb5ff7a8306bd0d003a6a3778e63d08a5784f843d9f246d02deaab5"
   }
 ]

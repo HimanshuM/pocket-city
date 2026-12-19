@@ -1,9 +1,11 @@
 /* ---------- the forest on Lone Peak ---------- */
+import {chunks} from './world.js';
+import {terrainArt} from './groundcover.js';
 import {landscape} from './distance.js';
 import {detailed} from './visuals.js';
 import {crown,understory,plantGeometry,plantMaterial} from './botany.js';
 import * as THREE from 'three';
-import {OPT,clamp,lerp,rng,smooth} from './util.js';
+import {CH,OPT,clamp,lerp,rng,smooth} from './util.js';
 import {camera,hemi,scene,sun} from './renderer.js';
 import {GB,swayed} from './geometry.js';
 import {SEA_Y} from './coast.js';
@@ -20,8 +22,8 @@ import {addSurface} from './surface.js';
 import {rain} from './weather.js';
 import {fadeDark} from './interiors.js';
 import {MOUNT,mountH} from './v2mount.js';
-import {v2Dist,v2H,v2Hn,v2Open,v2Rock} from './v2.js';
-import {rdClear,skylineTrees} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {v2Dist,v2Grid,v2H,v2Hn,v2Open,v2Rock} from './v2.js';
+import {rdClear,skylineTrees,trailNear} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step T3 of docs/new-world-build.md (2026-12-14): a tropical jungle round the foot of Lone Peak (js/v2mount.js) and
    up its gentler sides, thinning toward the top, never on rock, the cliff, the beach or within about 30 to 50 m of a
    road. The owner chose: tropical jungle, foot and flanks, following the Plants setting.
@@ -226,6 +228,13 @@ const foHash=(x,z)=>{const h=Math.sin(x*12.9898+z*78.233)*43758.5453;return h-Ma
 const FO_ALL=30,_fd=new THREE.Vector3();
 function foView(){camera.getWorldDirection(_fd);const l=Math.hypot(_fd.x,_fd.z);if(l<0.6)return null;
   const h=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect)+0.45;return h>=Math.PI?null:[_fd.x/l,_fd.z/l,Math.cos(h)];}
+// Render against the triangulated hillside, which can differ from the
+// analytical height near cuts. The stored trees and trunk boxes stay fixed.
+function forestFoot(x,z,fallback,sink){
+  if(!terrainArt)return fallback;
+  const cx=Math.floor(x/CH),cz=Math.floor(z/CH),grid=chunks.get(cx+','+cz)?.v2f;
+  return grid?v2Grid(grid,x-(cx+.5)*CH,z-(cz+.5)*CH)-sink:fallback;
+}
 function foFill(cx,cz){const S=foShow(FO.lvl),T=FO.T,U=FO.U,K=FO_KINDS,n=new Array(K.length).fill(0),F=FO.far,V=foView();let nf=0;
   const seen=(dx,dz,d)=>!V||d<FO_ALL||(dx*V[0]+dz*V[1])>V[2]*d;
   const put=(m,i,x,y,z,sx,sy,a,mode,reach)=>{const A=m.instanceMatrix.array,o=i*16,c=Math.cos(a),s=Math.sin(a);
@@ -233,7 +242,7 @@ function foFill(cx,cz){const S=foShow(FO.lvl),T=FO.T,U=FO.U,K=FO_KINDS,n=new Arr
     A[o+12]=x-FO_OX;A[o+13]=y;A[o+14]=z-FO_OZ;A[o+15]=1;const f=m.geometry.attributes.fT.array;f[i*2]=mode;f[i*2+1]=reach;};
   for(let q=0;q<T.length;q+=7){const k=T[q+5];if(T[q+6]>S.t&&!(k<3&&T[q+6]<S.t*1.5))continue;  // (the big trees thin out last)
     const x=T[q],y=T[q+1],z=T[q+2],s=T[q+3],a=T[q+4],d=Math.hypot(x-cx,z-cz),Ti=S.near*(0.85+0.3*foHash(x,z));if(!seen(x-cx,z-cz,d))continue;
-    if(d<Ti+6&&n[k]<FO_MAX)put(K[k].m,n[k]++,x,y,z,s,s,a,1,Ti);
+    if(d<Ti+6&&n[k]<FO_MAX)put(K[k].m,n[k]++,x,forestFoot(x,z,y,.3),z,s,s,a,1,Ti);
     if(d>Ti-FO_W-6&&d<FO_FAR&&nf<FO_FMAX){
       // (far off, fewer and bigger: from FO_THIN the small kinds go and half the rest, the others grow to fill in)
       let g=1;if(d>FO_THIN){if(k===3||k===5||T[q+6]>0.55*S.t)continue;g=1.3;}
@@ -255,8 +264,10 @@ function foFill(cx,cz){const S=foShow(FO.lvl),T=FO.T,U=FO.U,K=FO_KINDS,n=new Arr
       // These plants cast no shadows. The view cone has slack for camera
       // rotation and the first 12 m stay populated for turns and movement.
       if(d>=ri+5||n[k]>=FO_UMAX||(lush&&V&&d>12&&(x-cx)*V[0]+(z-cz)*V[1]<V[2]*d-7))continue;
-      const size=U[q+3]*(extra?.73:1);
-      put(K[k].m,n[k]++,x,U[q+1],z,size,size,U[q+4],0,ri);
+      // Keep the longest fronds off the footpath, including on hairpins.
+      const width=terrainArt?clamp((trailNear(x,z).d-1.15)/2.8,.42,1):1;
+      const size=U[q+3]*(extra?.73:1)*width;
+      put(K[k].m,n[k]++,x,forestFoot(x,z,U[q+1],.1),z,size,size,U[q+4],0,ri);
     }}
   K.forEach((Kk,k)=>{const m=Kk.m;m.count=n[k];m.visible=n[k]>0;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.fT.needsUpdate=true;});
   F.count=nf;F.visible=nf>0;F.instanceMatrix.needsUpdate=true;F.geometry.attributes.fT.needsUpdate=true;

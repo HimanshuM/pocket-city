@@ -1,5 +1,6 @@
 /* Lone Peak canopy. Reuse the forest's instance buffers, wind and distance fade. */
 import * as THREE from 'three';
+import {terrainArt} from './groundcover.js';
 import {rng,shade} from './util.js';
 import {swayed} from './geometry.js';
 import bark from '../art/bark_brown_02.jpg?inline';
@@ -173,7 +174,8 @@ function crown(P,g,k){
     }
     for(let i=0;i<(bush?4:small?7:10);i++){
       const a=i*2.39996+r()*.52,c=Math.cos(a),s=Math.sin(a),t=i/(bush?4:small?7:10);
-      const ext=radius*(.34+.28*r())*(1-t*.65),h=start+(height-start)*(.25+.49*t);
+      const reach=terrainArt&&!bush?1.1+.26*Math.sin(k*13+i*4.8):1;
+      const ext=radius*(.34+.28*r())*(1-t*.65)*reach,h=start+(height-start)*(.25+.49*t);
       const at=[ext*c,h,ext*s];
       P.tube(0,start-.05,0,...at,base*.44,.038,wood,5,{top:false});
       for(let j=-1;j<=1;j++){
@@ -185,7 +187,7 @@ function crown(P,g,k){
           const w=radius*(.25+r()*.19),rise=w*(r()*1.55-.48);
           const pt=(side,d)=>[tip[0]+w*(ux*d-uz*side),tip[1]+rise*d,tip[2]+w*(uz*d+ux*side)];
           const quad=[pt(-1,-.12),pt(1,-.12),pt(1,1.52),pt(-1,1.52)];
-          const color=shade(g,1.05+.6*r()+t*.3);
+          const color=shade(g,(1.05+.6*r()+t*.3)*(terrainArt?.74+.33*t:1));
           panel(P,0,quad,[0,1,0],color,0,1);
         }
       }

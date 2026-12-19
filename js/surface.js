@@ -1,5 +1,6 @@
 /* ---------- surface detail ---------- */
 import * as THREE from 'three';
+import {terrainArt,groundScans,coverGLSL} from './groundcover.js';
 import {OPT,rng} from './util.js';
 import {renderer} from './renderer.js';
 import {facadeMat,groundMat,propMat} from './textures.js';
@@ -267,18 +268,28 @@ const ROCK_MIX=`{float rk=clamp(vSdU-0.02,0.0,1.0);vec3 c0=diffuseColor.rgb;
 // which: 'prop' (only marked shapes), 'ter' (all but trees), 'all'; ground: the old cities' road plane (its paint is whatever is bright)
 function addSurface(mat,which,ground){
   const prev=mat.onBeforeCompile,tr=which!=='all';
+  const scans=terrainArt&&(mat===propMat||mat===terMat);
+  // Only the island ground and trail reserve uv.y >= 2. Leave the city,
+  // vegetation and unmarked materials on their existing surface paths.
+  const marker=which==='prop'?'uv.y':scans?'max(.9,uv.y)':'0.9';
+  const ordinary=which==='ter'?ROCK_MIX:'diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);';
+  const detail=!scans?ordinary:which==='ter'?ROCK_MIX.replace(
+    'surfDetail(c0,vSd)','vSd>1.5&&c0.g>c0.r?groundCover(c0,vSd-3.,0.):surfDetail(c0,vSd)').replace(
+    'rockDetail(c0,g1);','rockDetail(c0,g1);if(vSd>1.5)c1=outcrop(c1);'):
+    'if(vSd>1.5)diffuseColor.rgb=groundCover(diffuseColor.rgb,0.,abs(vSdU));else '+ordinary;
   mat.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);Object.assign(sh.uniforms,SD_U);
+    if(scans)Object.assign(sh.uniforms,groundScans());
     // (this goes in straight after begin_vertex, so before the wind bends a tree: js/clouds.js)
     sh.vertexShader='varying vec3 vSdV;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSdV=mvPosition.xyz;');
     if(tr)sh.vertexShader='varying float vSd,vSdU;varying vec3 vSdP;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvSdU=uv.x;vSd=uv.x<-9.5?(uv.y<0.4?-1.0:-0.5):'+(which==='prop'?'uv.y':'0.9')+';\n#ifdef USE_INSTANCING\nvSdP=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvSdP=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif\n');
-    sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vSdV;\n'+(tr?'varying float vSd,vSdU;varying vec3 vSdP;\n'+(which==='prop'?RAIL_GLSL:''):'')+(which==='prop'?'#define SD_PROP\n':'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+'#define SD_LEAF 0.085\n'+SD_GLSL+'void main() {')
-      .replace('#include <color_fragment>','#include <color_fragment>\n  '+(which==='prop'?'if(vSd>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vSd<'+(SD_RAIL[1]+0.005).toFixed(3)+'){if(railGap(vSdU,vSd))discard;}else ':'')+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.61)'+(which==='ter'?ROCK_MIX:'diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);')
+      '#include <begin_vertex>\nvSdU=uv.x;vSd=uv.x<-9.5?(uv.y<0.4?-1.0:-0.5):'+marker+';\n#ifdef USE_INSTANCING\nvSdP=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvSdP=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif\n');
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vSdV;\n'+(tr?'varying float vSd,vSdU;varying vec3 vSdP;\n'+(which==='prop'?RAIL_GLSL:''):'')+(which==='prop'?'#define SD_PROP\n':'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+'#define SD_LEAF 0.085\n'+SD_GLSL+(scans?coverGLSL:'')+'void main() {')
+      .replace('#include <color_fragment>','#include <color_fragment>\n  '+(which==='prop'?'if(vSd>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vSd<'+(SD_RAIL[1]+0.005).toFixed(3)+'){if(railGap(vSdU,vSd))discard;}else ':'')+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.61)'+detail
         :'if(sdOn>0.5)diffuseColor.rgb=surfDetail(diffuseColor.rgb,0.9);'));
     const ph=mat.isMeshPhongMaterial;
     if(ph)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{'+BUMP_N+'normal=normalize((viewMatrix*vec4(bN,0.0)).xyz);}');
     sh.fragmentShader=sh.fragmentShader.replace('#include <aomap_fragment>',(ph?'':'{'+BUMP_N+'}\n')+BUMP_LIGHT(!ph)+'#include <aomap_fragment>');};
-  const key=mat.customProgramCacheKey;mat.customProgramCacheKey=()=>key.call(mat)+'+surf';
+  const key=mat.customProgramCacheKey;mat.customProgramCacheKey=()=>key.call(mat)+'+surf'+(scans?'+cover':'');
   if(!renderer.capabilities.isWebGL2&&SD_DERIV)mat.extensions=Object.assign(mat.extensions||{},{derivatives:true});
   mat.needsUpdate=true;}
 addSurface(groundMat,'all',true);addSurface(propMat,'prop');addSurface(terMat,'ter');addSurface(facadeMat,'all');  // (buildings: their walls' grain and streaks, their roofs)

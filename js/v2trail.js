@@ -1,5 +1,7 @@
 /* ---------- world v2: the trail up Lone Peak ---------- */
-import {CH,clamp,shade,smooth} from './util.js';
+import {nearFittings} from './distance.js';
+import {terrainArt} from './groundcover.js';
+import {CH,clamp,hash2,rng,shade,smooth} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {SEA_Y} from './coast.js';
 import {oBoxMake} from './collision.js';
@@ -235,6 +237,126 @@ function trDrape(P,poly,col,lift,X,Z,C){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(co
         for(const [x,z] of q){const y=v2Drawn(x+(cx-x)*1e-4,z+(cz-z)*1e-4,C)+lift;P.p.push(x-X,y,z-Z);P.n.push(0,1,0);P.c.push(cr,cg,cb);P.uv.push(0.02,0.48);}
         for(let e=1;e+1<q.length;e++)P.i.push(b0,b0+e,b0+e+1);}}}}
 
+// A strip with irregular shoulders. Heights follow the same maximum of ground
+// and tread as v2Ground, including where the gully banks rise over the deck.
+function trailSurface(P,X,Z,gy,segments){
+  const T=TRAIL,B=T.bridge;
+  function row(i,f){
+    const a=T.pts[i],b=T.pts[i+1],m=T.nrm[i],n=T.nrm[i+1];
+    const x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;
+    const dx=m[0]+(n[0]-m[0])*f,dz=m[1]+(n[1]-m[1])*f;
+    const l=Math.hypot(dx,dz),h=T.y[i]+(T.y[i+1]-T.y[i])*f;
+    const nearDeck=B&&Math.min(Math.abs(i+f-B.i),Math.abs(i+f-B.j))<2;
+    const r=rng(hash2(785,Math.round((i+f)*8)));
+    const width=.33+terVN(x*1.04,z*1.04)*.21;
+    const w=TRAIL_W;
+    return [-w-width-r()*.14,-w,-.39,0,.39,w,w+width+r()*.14].map(e=>{
+      const u=x+dx/l*e,v=z+dz/l*e,ground=gy(u,v);
+      const margin=Math.abs(e)>w;
+      const y=margin?ground-.014:Math.max(h,ground+(nearDeck?.068:.027));
+      return [u-X,y,v-Z,e];
+    });
+  }
+  function join(a,b){
+    // UV stores signed distance from the centre and a trail material tag.
+    const start=P.p.length/3;
+    for(const line of [a,b])for(const [x,y,z,e] of line){
+      const k=P.p.length/3-start,j=k%a.length;
+      const L=line[Math.max(0,j-1)],R=line[Math.min(a.length-1,j+1)];
+      const u=R[0]-L[0],v=R[1]-L[1],w=R[2]-L[2];
+      const dx=b[j][0]-a[j][0],dy=b[j][1]-a[j][1],dz=b[j][2]-a[j][2];
+      let nx=v*dz-w*dy,ny=w*dx-u*dz,nz=u*dy-v*dx;
+      const scale=(ny<0?-1:1)/(Math.hypot(nx,ny,nz)||1);
+      P.p.push(x,y,z);P.n.push(nx*scale,ny*scale,nz*scale);
+      const tone=1-.26*Math.abs(e)+.17*terVN(x+X,z+Z);
+      P.c.push(.59*tone,.45*tone,.31*tone);P.uv.push(e,2);
+    }
+    for(let j=0;j<a.length-1;j++){
+      const k=start+j,h=k+a.length;
+      P.i.push(k,k+1,h+1,k,h+1,h);
+    }
+  }
+  // Run the earthen banks out to the first exposed planks. Let steep
+  // ground meet a straight bridge, without twisting individual planks.
+  if(B)for(const [i,dir] of [[B.i,1],[B.j,-1]]){
+    if(!segments.includes(dir>0?i-1:i))continue;
+    const end=row(dir>0?i-1:i,dir>0?1:0);
+    let prev=end;
+    for(let j=1;j<=16;j++){
+      const t=j/16,u=dir>0?t*2:B.L-t*2;
+      const next=end.map(([x,y,z,e])=>{
+        const offset=clamp(e,-.83,.83);
+        const px=B.ax+u*B.ux-offset*B.uz,pz=B.az+u*B.uz+offset*B.ux;
+        const a=x+X+(px-x-X)*t,b=z+Z+(pz-z-Z)*t;
+        const deck=B.ya+(B.yb-B.ya)*u/B.L+.12;
+        const h=Math.max(deck-.04,gy(a,b)+.045);
+        return [a-X,h,b-Z,e];
+      });
+      if(dir>0)join(prev,next);else join(next,prev);
+      prev=next;
+    }
+  }
+  for(const i of segments){
+    let a=row(i,0);
+    if(!i){
+      const D=T.pad;
+      const apron=a.map(([x,y,z,e])=>{
+        const u=D.x+D.nx*2.48+D.ax*e*1.23,v=D.z+D.nz*2.48+D.az*e*1.23;
+        return [u-X,gy(u,v)+.045,v-Z,e];
+      });
+      join(apron,a);
+    }
+    const count=B&&Math.min(Math.abs(i-B.i),Math.abs(i-B.j))<=2?12:4;
+    const rise=T.y[i+1]-T.y[i];
+    // Shallow limestone shelves beside the exposed ridge. Scale and bury
+    // each stone against the local mesh, leaving the tread clear.
+    if(T.y[i]>89){
+      const r=rng(hash2(488,i)),[x,z]=T.pts[i],[nx,nz]=T.nrm[i];
+      const side=r()<.5?1:-1,d=1.57+r()*1.6;
+      if(r()<.66)for(let k=0;k<4;k++){
+        const size=(.49+.76*r())/(1+.7*k);
+        const u=x+side*d*nx+(r()-.5)*1.5,v=z+side*d*nz+(r()-.5)*1.5;
+        if(trailNear(u,v).d<1.1+.6*size||!trailClear(u,v,-.5))continue;
+        P.blob(u-X,gy(u,v)-size*.28,v-Z,size,size*(.35+r()*.19),size*(.6+r()*.35),
+          shade(0x928775,.69+r()*.54),{n:3,seg:6,rings:3,lump:.27,dark:.52});
+      }
+    }
+    const random=rng(hash2(i,824));
+    for(let j=0;j<count;j++){
+      const b=row(i,(j+1)/count);
+      join(a,b);
+      if(Math.abs(rise)>.4&&j%(count/2)===0){
+        const lo=rise>0?a:b;
+        const [x,y,z]=lo[1],[u,h,v]=lo[5],rad=.055+random()*.02;
+        // Partially buried timber water bars, cut ends and anchoring pegs.
+        P.tube(x,y+.012,z,u,h+.012,v,rad,rad*.94,shade(TRL_LOG,1.06+random()*.29),8);
+        const pegs=P.i.length;
+        for(const q of [.075,.925]){
+          const px=x+(u-x)*q,pz=z+(v-z)*q,py=y+(h-y)*q;
+          P.cyl(px,py-.03,pz,.024,.125,0x967955,5);
+        }
+        nearFittings(P,pegs);
+      }
+      // Small stone groups sit partly buried in the sloping shoulder.
+      const side=random()<.5?1:5;
+      if(random()<.28){
+        const stones=P.i.length;
+        const t=random(),p=a[side],q=b[side],r=a[side===1?0:6];
+        const size=.044+random()**2*.148;
+        for(let k=0;k<2;k++){
+          const f=random()*.58,s=size/(1+k*.7);
+          const at=d=>p[d]+(q[d]-p[d])*t+(r[d]-p[d])*f;
+          const x=at(0),z=at(2),y=Math.max(gy(x+X,z+Z),at(1));
+          P.blob(x,y-s*.16,z,s,s*.56,s*(.67+random()*.43),shade(0x90816a,.68+.52*random()),
+            {seg:5,rings:2,lump:.29,dark:.56});
+        }
+        nearFittings(P,stones);
+      }
+      a=b;
+    }
+  }
+}
+
 function trailDraw(k,cx,cz){const T=TRAIL;if(!T.tiles)return;const key=wrapCX(cx)+','+wrapCZ(cz),o=T.tiles.get(key);if(!o)return;
   const X=k.ox+(wrapCX(cx)-cx)*CH,Z=k.oz+(wrapCZ(cz)-cz)*CH,P=k.P,C=new Map(),gy=(x,z)=>v2Drawn(x,z,C),v=(x,y,z)=>[x-X,y,z-Z],W=TRAIL_W,Q=T.pts;
   const fq=(q,col)=>{let a=0;for(let i=0;i<4;i++){const p=q[i],m=q[(i+1)%4];a+=p[0]*m[2]-m[0]*p[2];}P.quad(a>0?q.reverse():q,[0,1,0],col);};
@@ -247,7 +369,8 @@ function trailDraw(k,cx,cz){const T=TRAIL;if(!T.tiles)return;const key=wrapCX(cx
   // legs of a hairpin overlap, a piece is drawn only by the leg it's nearest; log steps where it's steep
   const two=(q,col)=>{const [a,b,c]=q,ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;
     P.quad(q,[nx/l,ny/l,nz/l],col);P.quad(q.slice().reverse(),[-nx/l,-ny/l,-nz/l],col);};
-  for(const i of o.segs){const [ax,az]=Q[i],[bx,bz]=Q[i+1],na=T.nrm[i],nb=T.nrm[i+1],O=[-W,-W/3,W/3,W],row=[],eg=[],yt=[];
+  if(terrainArt)trailSurface(P,X,Z,gy,o.segs);
+  else for(const i of o.segs){const [ax,az]=Q[i],[bx,bz]=Q[i+1],na=T.nrm[i],nb=T.nrm[i+1],O=[-W,-W/3,W/3,W],row=[],eg=[],yt=[];
     for(let t=0;t<=2;t++){const f=t/2,px=ax+(bx-ax)*f,pz=az+(bz-az)*f,nx=na[0]+(nb[0]-na[0])*f,nz=na[1]+(nb[1]-na[1])*f,l=Math.hypot(nx,nz)||1,y=T.yc[i]+(T.yc[i+1]-T.yc[i])*f+TRL_TH;
       yt.push(y);row.push(O.map(e=>[px+nx/l*e,y,pz+nz/l*e]));
       eg.push([-1,1].map(sd=>{const e=sd*(W+0.28),x=px+nx/l*e,z=pz+nz/l*e;return [x,Math.min(y-0.01,gy(x,z)+0.02),z];}));}
@@ -272,11 +395,35 @@ function trailDraw(k,cx,cz){const T=TRAIL;if(!T.tiles)return;const key=wrapCX(cx
   if(o.top)trTop(k,X,Z,gy);}
 // the footbridge over the gully: a timber deck on two stringers, posts and rails both sides (solid), two trestles
 function trBridge(k,X,Z,gy,post,rope,fence){const B=TRAIL.bridge,P=k.P,dy=(u)=>B.ya+(B.yb-B.ya)*u/B.L,h=Math.atan2(B.ux,B.uz);
-  twFrame([P],B.ax-X,B.az-Z,h,()=>{for(let u=0;u<B.L-0.3;u+=0.5)P.box(0,dy(u+0.22)+0.04,u+0.22,1.6,0.08,0.44,u%1?0x8a6a48:0x7d5f40);
+  const railBase=(u,e)=>{
+    const y=dy(u)+.12;
+    if(!terrainArt||Math.min(u,B.L-u)>3.5)return y;
+    return Math.max(y,gy(B.ax+B.ux*u-B.uz*e,B.az+B.uz*u+B.ux*e)+.065);
+  };
+  twFrame([P],B.ax-X,B.az-Z,h,()=>{
+    if(terrainArt){
+      const random=rng(2578),count=Math.ceil(B.L/.265),step=B.L/count;
+      for(let j=0;j<count;j++){
+        const u=j*step,v=u+step-.012,w=.81+random()*.035;
+        // Local +x is the opposite of the bridge's lateral direction.
+        const plank=[[w,v],[w,u],[-w,u],[-w,v]].map(([x,z])=>[x,dy(z)+.12,z]);
+        const tint=shade(0xa98762,.8+.23*random());
+        P.quad(plank,[0,1,0],tint);
+        for(let i=0;i<4;i++){
+          const a=plank[i],b=plank[(i+1)%4],down=([x,y,z])=>[x,y-.09,z];
+          P.quad([a,down(a),down(b),b],[[1,0,0],[0,0,-1],[-1,0,0],[0,0,1]][i],shade(tint,.58));
+        }
+        for(const x of [-.65,.65])P.cyl(x,dy(u+step*.5)+.119,u+step*.5,.018,.006,0x493f34,5);
+      }
+    }else for(let u=0;u<B.L-0.3;u+=0.5)P.box(0,dy(u+0.22)+0.04,u+0.22,1.6,0.08,0.44,u%1?0x8a6a48:0x7d5f40);
     for(const e of [-0.7,0.7])P.tube(e,B.ya-0.12,-0.3,e,B.yb-0.12,B.L+0.3,0.11,0.11,0x4f3a26,6);});
   const W2=(u,e)=>[B.ax+B.ux*u-B.uz*e,B.az+B.uz*u+B.ux*e];
-  for(const e of [-0.82,0.82]){let pu=0;for(let u=0;u<=B.L+0.01;u+=B.L/Math.ceil(B.L/2.2)){const [x,z]=W2(u,e),y=dy(u)+0.12;post(x,z,y,1.05);
-      if(u>0){const [ax,az]=W2(pu,e);rope(ax,dy(pu)+0.12+0.95,az,x,y+0.95,z);rope(ax,dy(pu)+0.12+0.5,az,x,y+0.5,z);fence(ax,az,x,z,Math.min(dy(pu),dy(u))-0.1,Math.max(dy(pu),dy(u))+1.15);}pu=u;}}
+  for(const e of [-0.82,0.82]){let pu=0;for(let u=0;u<=B.L+0.01;u+=B.L/Math.ceil(B.L/2.2)){const [x,z]=W2(u,e),y=railBase(u,e);
+      post(x,z,dy(u)+.12,terrainArt?1.05+y-(dy(u)+.12):1.05);
+      if(terrainArt)for(const offset of [.49,.94]){
+        for(let a=0;a<3;a++)P.cyl(x-X,y+offset+.021*a,z-Z,.071,.017,TRL_ROPE,8);
+      }
+      if(u>0){const [ax,az]=W2(pu,e);rope(ax,railBase(pu,e)+0.95,az,x,y+0.95,z);rope(ax,railBase(pu,e)+0.5,az,x,y+0.5,z);fence(ax,az,x,z,Math.min(dy(pu),dy(u))-0.1,Math.max(dy(pu),dy(u))+1.15);}pu=u;}}
   for(const f of [1/3,2/3]){const u=B.L*f,yd=dy(u);for(const e of [-0.75,0.75]){const [tx,tz]=W2(u,e),[bx,bz]=W2(u,e*1.6),g=gy(bx,bz)-0.3;
       P.tube(bx-X,g,bz-Z,tx-X,yd-0.1,tz-Z,0.12,0.1,0x4f3a26,6);k.boxes.push(oBoxMake(bx,bz,h,0.15,0.15,yd-0.2,g));}
     const [ax,az]=W2(u,-1.0),[bx,bz]=W2(u,1.0),ym=(yd+Math.min(gy(ax,az),gy(bx,bz)))/2;P.tube(ax-X,ym,az-Z,bx-X,yd-0.3,bz-Z,0.06,0.06,0x4f3a26,5);}}

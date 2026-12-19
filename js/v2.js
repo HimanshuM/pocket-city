@@ -1,5 +1,6 @@
 /* ---------- world v2: Sunset Cay ---------- */
 import {landscape,finishFittings} from './distance.js';
+import {terrainArt} from './groundcover.js';
 import {detailed} from './visuals.js';
 import {gardenBed,gardenMesh,islandTree,palmCrown} from './islandgarden.js';
 import * as THREE from 'three';
@@ -20,7 +21,7 @@ import {MOUNT,mountAt,mountBare,mountH,mountOnMap,mountOnMini} from './v2mount.j
 import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,cartStopDraw,castleClear,castleHole,
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,forestFar,
   forestOnMap,forestOnMini,hotelClear,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,
-  horizonTree,marinaOnMap,marinaOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
+  horizonTree,marinaOnMap,marinaOnMini,RD_CELL,RD_GRID,RD_HW,rdNearRaw,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
   thingsDraw,trailOnMap,trailOnMini,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,
   twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
@@ -150,6 +151,13 @@ function treeSites(ox,oz,r,hf,plant){
   return wood;
 }
 // a tile of the island: its own little builder, then the same chunk record makeChunk keeps
+function coverAt(x,z){
+  // A signed weight interpolated on the existing mesh. Positive under the
+  // forest, negative along the public road verge. Exclude building pads.
+  const road=RD_GRID.has(Math.floor(x/RD_CELL)+','+Math.floor(z/RD_CELL))?rdNearRaw(x,z):null;
+  if(road?.E&&road.d<RD_HW+4)return 3-smooth(RD_HW+4,RD_HW,road.d);
+  return 3+smooth(315,172,Math.hypot(x-MOUNT.x,z-MOUNT.z));
+}
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
   const k={V:new GB(),B:new GB(),P:new GB(),T:new GB(),G:new GB(),I:new GB(),GL:new GB(),U:new GB(),PL:new GB(),PW:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
@@ -169,7 +177,7 @@ function v2Chunk(cx,cz){
   let hf=hs;if(fine){hf=new Float32Array((F+1)*(F+1));hf.N=F;for(let j=0;j<=F;j++)for(let i=0;i<=F;i++)hf[j*(F+1)+i]=H(i,j);}
   {const b=T.p.length/3,nAt=(i,j)=>{const gx=(H(i+1,j)-H(i-1,j))/(2*s),gz=(H(i,j+1)-H(i,j-1))/(2*s),l=Math.hypot(gx,1,gz);return [-gx/l,1/l,-gz/l];};
     for(let j=0;j<=F;j++)for(let i=0;i<=F;i++){const h=H(i,j),n=nAt(i,j),x=ox-HALF+i*s,z=oz-HALF+j*s;
-      T.p.push(-HALF+i*s,h,-HALF+j*s);T.n.push(...n);T.c.push(...v2Color(h,v2Dist(x,z),n[1],x,z));T.uv.push(0.02+_v2Rk[0],0.48);}  // (uv.x: how much of it is rock, for the shader)
+      T.p.push(-HALF+i*s,h,-HALF+j*s);T.n.push(...n);T.c.push(...v2Color(h,v2Dist(x,z),n[1],x,z));T.uv.push(0.02+_v2Rk[0],terrainArt?coverAt(x,z):.48);}
     for(let j=0;j<F;j++)for(let i=0;i<F;i++){const x0=ox-HALF+i*s,z0=oz-HALF+j*s;
       if(!fine){if(caveCell(x0,z0)){caveSkin(T,i,j,nAt);continue;}if(tunHole(x0,z0)||castleHole(x0,z0)||hotelHole(x0,z0))continue;}  // (holes in front of the tunnel's mouths: js/v2tunnel.js; none in a fine tile)
       const a=b+j*(F+1)+i,c=a+F+1;T.i.push(a,c,c+1,a,c+1,a+1);}}

@@ -1,4 +1,5 @@
 /* ---------- world v2: everyday things on Sunset Cay (things to use, the phone, people to talk to) ---------- */
+import {terrainArt} from './groundcover.js';
 import {$,R0,clamp,pick,rng,wrapA} from './util.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {clockStr} from './cruise.js';
@@ -128,6 +129,20 @@ function drawPaperBox(t,k){const P=k.P,G=k.G,y=t.y;
 function drawSign(t,k){const P=k.P,G=k.G,y=t.y,w=Math.max(2.2,t.title.length*4*0.035+0.5);
   for(const s of [-1,1])P.cyl(s*(w/2-0.15),y-0.3,0,0.06,2.6,0x3e444c,6);
   P.box(0,y+1.15,0,w,1.05,0.1,0x1b6f69);P.box(0,y+1.22,0.04,w-0.16,0.91,0.04,0x23a39a);
+  if(terrainArt&&(t.id==='trail'||t.id==='summit')){
+    for(const side of [-1,1]){
+      P.box(side*(w/2-.15),y-.28,-.024,.152,2.61,.153,0x825530);
+      P.box(side*(w/2-.036),y+1.15,.065,.076,1.05,.052,0x966439);
+      for(const h of [1.22,2.12])P.box(side*(w/2-.036),y+h,.093,.035,.036,.012,0xd2bf98);
+    }
+    P.box(0,y+2.18,0,w+.16,.09,.23,0x996c42);
+    P.box(0,y+1.11,0,w+.06,.08,.16,0x825530);
+    // Mountain emblem between the heading and the existing interaction hint.
+    for(const x of [-.18,.13]){
+      const h=x<0?.16:.23;
+      for(const s of [-1,1])G.tube(x+s*.23,y+1.53,.067,x,y+1.53+h,.067,.016,.016,0xffce79,5);
+    }
+  }
   signText(G,t.title,0,y+1.95,0.065,0.035,0xfff4dc,'+z');signText(G,'PRESS E TO READ',0,y+1.35,0.065,0.02,0xd8f3f0,'+z');
   k.boxes.push(oBoxMake(t.x,t.z,t.h,w/2,0.12,y+2.3,y-0.1));}
 function thingsDraw(k,cx,cz){const key=wrapCX(cx)+','+wrapCZ(cz),X=k.ox+(wrapCX(cx)-cx)*80,Z=k.oz+(wrapCZ(cz)-cz)*80;

@@ -1,6 +1,7 @@
 /* ---------- grass: tufts and wild flowers round the camera ---------- */
 import {gardenBed,gardenFinish,gardenMaterial} from './islandgarden.js';
 import {GB} from './geometry.js';
+import {terrainArt} from './groundcover.js';
 import {detailed} from './visuals.js';
 import * as THREE from 'three';
 import {CH,HALF,NEW_WORLD,OPT,clamp,hash2,rng} from './util.js';
@@ -18,7 +19,7 @@ import {MPR,MPR_W,MR_W,MTN_STREAMS,mprDist,mrKey,mtnStreamDist} from './mountain
 import {addNightLights} from './nightlights.js';
 import {WIND_GLSL,WIND_U,addClouds} from './clouds.js';
 import {NWL_RK,castleHole,caveCell,hotelHole,nrdClear,nstKeep,ntwIn,nwField,nwGroundCol,nwWaterAt,tunHole,v2Dist,
-  v2Grid,v2IsleAt,v2Open,v2Rock} from './index.js';  // (files loaded later: index.js runs every module in order)
+  v2Grid,v2IsleAt,v2Open,v2Rock,TRAIL,trailNear,trBr} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Open ground was a flat sheet of green. Near the camera it now grows: tufts of grass (a few blades each, leaning
    every way, darker at the foot) and here and there drifts of wild flowers, swaying in the wind (js/clouds.js).
    The sixth step toward a more realistic look (2026-12-11); setting: Plants (OPT.plants: 0 off, 1 some, 2 lush).
@@ -120,15 +121,39 @@ function grCellV2(ch,i,j,L,r,g){const hs=g.hs;const S=5,ox=(ch.cx+0.5)*CH,oz=(ch
   if(tunHole(x0,z0)||castleHole(x0,z0)||hotelHole(x0,z0)||caveCell(x0,z0))return;
   const [dm,I]=v2IsleAt(xm,zm);if(dm<42)return;  // (the beach)
   const h=(a,b)=>hs[(j+b)*17+i+a],gx=((h(1,0)+h(1,1))-(h(0,0)+h(0,1)))/(2*S),gz=((h(0,1)+h(1,1))-(h(0,0)+h(1,0)))/(2*S),l=Math.hypot(gx,1,gz);
+  // The forest leaves a broad strip free for hikers. Grow a smaller, lower
+  // layer between its plants and the trail on its own random sequence.
+  const near=terrainArt&&TRAIL.grid&&trailNear(xm,zm).d<6.5;
+  if(near&&1/l>.49){
+    const random=rng(hash2(x0,z0)^0x51ae),blocked=grSolid(ch,x0,z0);
+    const grid=g.hf||hs;
+    for(let b=0;b<13;b++)for(let a=0;a<13;a++){
+      const x=x0+(a+random())*S/13,z=z0+(b+random())*S/13;
+      const {d,i:seg}=trailNear(x,z);
+      if(d<1.2||d>3.2||trBr(seg)||seg<1)continue;
+      const y=v2Grid(grid,x-ox,z-oz);
+      if(y>135||blocked&&blocked(x,y,z))continue;
+      const lush=terVN(x*.94,z*.94);
+      if(random()>lush*1.38-.2||random()<(y-75)/66)continue;
+      const s=Math.min(1,(d-.94)*.83)*(.62+lush*.65);
+      const color=random()<.22?[.61,.56,.28]:[.35,.53,.216];
+      grPut(L,random,x,y-.018,z,-gx/l,-gz/l,color,lush);
+      L[L.length-GR_S+3]*=s;
+    }
+  }
   if(1/l<0.82||v2Rock(1/l,xm,zm)[0]>0.35)return;  // (too steep: bare; or rock, scree)
   // (Coral Key's verges, walking track and greens are mown right back to the plots)
   const rm=I&&I.id==='coral'?11.5:0.7,open=(x,z,m)=>v2Open(x,z,rm+m,0.4+m,0.5+m,0.5+m,m-1.5);
-  const all=dm>58&&open(xm,zm,3.6),sol=grSolid(ch,x0,z0),dry=clamp((1-1/l)*5,0,0.35),col=[0.5,0.7,0.37].map((v,q)=>v*(1-dry)+[0.55,0.5,0.4][q]*dry);
+  const all=!near&&dm>58&&open(xm,zm,3.6),sol=grSolid(ch,x0,z0),dry=clamp((1-1/l)*5,0,0.35),col=[0.5,0.7,0.37].map((v,q)=>v*(1-dry)+[0.55,0.5,0.4][q]*dry);
   for(let b=0;b<GR_N;b++)for(let a=0;a<GR_N;a++){const x=x0+(a+r())*S/GR_N,z=z0+(b+r())*S/GR_N,q=r(),q2=r(),dens=terVN(x/11+3.3,z/11+7.7);
     if(q>0.2+1.2*dens)continue;
     if(!all&&(v2Dist(x,z)<46+8*q2||!open(x,z,0)))continue;
     const y=v2Grid(g.hf||hs,x-ox,z-oz);if(sol&&sol(x,y,z))continue;  // (hf: the ground as drawn, in finer cells on steep tiles)
-    grPut(L,r,x,y,z,-gx/l,-gz/l,col,dens);}}
+    if(terrainArt){
+      const lush=terVN(x*.43,z*.43);
+      grPut(L,r,x,y,z,-gx/l,-gz/l,[.43+.09*lush,.53+.16*lush,.24+.06*lush],dens);
+      L[L.length-GR_S+3]*=.69+lush*.71;
+    }else grPut(L,r,x,y,z,-gx/l,-gz/l,col,dens);}}
 // (a hill block's heights are read back from its ground mesh, hs: terH is far too slow to ask for every tuft)
 function grCellHill(ch,i,j,L,r,g){const hs=g.hs;const S=5,ox=(ch.cx+0.5)*CH,oz=(ch.cz+0.5)*CH,x0=ox-HALF+i*S,z0=oz-HALF+j*S,xm=x0+S/2,zm=z0+S/2;
   const h=(a,b)=>hs[(j+b)*17+i+a],hm=(h(0,0)+h(1,0)+h(0,1)+h(1,1))/4-0.2;if(hm<0.5||hm>240)return;
@@ -231,9 +256,10 @@ function grFill(cx,cz){const R=GR.R,k=GR.k,M=GR.m,F=GR.f,ma=M.instanceMatrix.arr
       if(rk>k)continue;  // (fewer of them on the lower setting)
       const rt=R*(1-0.66*rk/k),dx=x-cx,dz=z-cz;if(dx*dx+dz*dz>(rt+GR_MOVE+0.5)*(rt+GR_MOVE+0.5))continue;
       if(fern&&ch.type==='v2'&&rk<.24&&nu<GR_FERNS){
-        const size=a[q+3]*(.36+1.64*rk);
+        const size=a[q+3]*(.36+1.64*rk)*(terrainArt?.86:1);
         mat(fern.instanceMatrix.array,nu*16,x,a[q+1],z,a[q+5],a[q+6],size,size*1.18);
-        fern.instanceColor.setXYZ(nu,.87+rk,1.04-rk,.76+rk);
+        if(terrainArt)fern.instanceColor.setXYZ(nu,.61+rk,.78-rk*.45,.68+rk);
+        else fern.instanceColor.setXYZ(nu,.87+rk,1.04-rk,.76+rk);
         fern.geometry.attributes.gA.array[nu++]=rt;
       }
       const cereal=grain&&g.grain?.[j*16+i];
