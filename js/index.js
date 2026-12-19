@@ -3,6 +3,7 @@
 // modules import names from files that load later through it, so importing never changes that order.
 export * from './util.js';
 export * from './visuals.js';
+export * from './lighting.js';
 export * from './groundcover.js';
 export * from './distance.js';
 export * from './nwplan.js';

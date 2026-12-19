@@ -1,7 +1,8 @@
 /* ---------- clouds: drifting across the sky, their shadows sweeping over the land ---------- */
+import {lightingArt} from './lighting.js';
 import * as THREE from 'three';
 import {lerp} from './util.js';
-import {skyMat,sun} from './renderer.js';
+import {renderer,skyMat,sun} from './renderer.js';
 import {carMat,facadeMat,groundMat,propMat} from './textures.js';
 import {crowdMat} from './people.js';
 import {terFarMat,terMat} from './terrain.js';
@@ -13,6 +14,10 @@ import {mist,rain,storm} from './index.js';  // (files loaded later: index.js ru
 // the sun, finds where that line meets the layer, and if there's cloud there the sun's light is dimmed. So a cloud's
 // shadow is right under it the way the sun shines, and both move together. The far hills and mountains get it too.
 // How cloudy it is drifts slowly (cldCover) and closes over in the rain. No draw calls: a few noise lookups a pixel.
+// Benches, timber decks and exposed rock have open undersides. Render
+// their sun-facing surfaces into the existing shadow maps.
+const frontShadows=lightingArt&&renderer.capabilities.isWebGL2;
+if(frontShadows)propMat.shadowSide=terMat.shadowSide=THREE.FrontSide;
 const CLD_H=900,CLD_SC=420,CLD_P=289;  // the noise repeats every CLD_P cells, so the wind's offset wraps without a jump
 const CLD_U={cldO:{value:new THREE.Vector3(0,0,0.4)},cldS:{value:new THREE.Vector4(0,1,0,0)}};
 const CLD={x:0,z:0,t:0,wx:0.93,wz:0.37,v:9};  // wind: direction (x, z) and speed (m/s)
@@ -64,7 +69,15 @@ for(const m of [propMat,terMat]){const prev=m.onBeforeCompile;  // (props, and t
  const key=m.customProgramCacheKey;m.customProgramCacheKey=()=>key.call(m)+'+wind';m.needsUpdate=true;}
 // the blocks' props (and hills) cast their shadows with this (meshOf in js/world.js), so a swaying tree's shadow sways with it
 const propDepthMat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
-propDepthMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,WIND_U);sh.vertexShader=WIND_GLSL+sh.vertexShader.replace('#include <begin_vertex>',WIND_SWAY);};
+propDepthMat.onBeforeCompile=sh=>{
+  Object.assign(sh.uniforms,WIND_U);
+  sh.vertexShader=WIND_GLSL+sh.vertexShader.replace('#include <begin_vertex>',WIND_SWAY);
+  // Keep the 3x3 shadow filter from seeing a slope as its own shadow.
+  // This depth is packed into colour, so a hardware polygon offset alone
+  // would leave the comparison depth unchanged.
+  if(frontShadows)sh.fragmentShader=sh.fragmentShader.replace('packDepthToRGBA( fragCoordZ )',
+    'packDepthToRGBA(min(.999999,fragCoordZ+min(.0035,1.38*fwidth(fragCoordZ))))');
+};
 const GRASS_GLSL=`
   if(vNlN.y>0.82&&vNlW.y<GRASS_Y&&diffuseColor.g>diffuseColor.r*1.08&&diffuseColor.g>diffuseColor.b*1.15){
     vec2 q=vec2(dot(vNlW.xz,wD),dot(vNlW.xz,vec2(-wD.y,wD.x)));
@@ -90,7 +103,24 @@ for(const m of [terFarMat,mtnFarMat]){Object.assign(m.uniforms,CLD_U);
   vec3 dv=normalize(vP);if(dv.y>0.01){float t=(${CLD_H}.0-cameraPosition.y)/dv.y;
     float fade=1.0-smoothstep(4000.0,16000.0,t),d=cldDens(cameraPosition.xz+dv.xz*t,smoothstep(2500.0,7000.0,t))*fade;
     float l=dot(hor,vec3(0.3,0.55,0.15));vec3 cc=skyAdd(mix(hor,vec3(l*1.25+0.04),0.65)*(1.0-0.22*d),glow*pow(s,3.0)*0.45);
-    c=mix(c,cc,d*0.92*(1.0-mist));}
+    ${lightingArt?`
+    // Keep the large shapes aligned with the moving shade on the ground.
+    // Use finer detail on the sunlit edge and cool the denser interior.
+    vec2 at=cameraPosition.xz+dv.xz*t;
+    vec2 p=(at+cldO.xy)/${CLD_SC}.0;
+    float detail=(cldN(8.*p)-.5)*.48+(cldN(16.*p)-.5)*.25+(cldN(32.*p)-.5)*.12;
+    d=clamp(d+detail*fade*(1.-smoothstep(3600.,8200.,t)),0.,1.);
+    float dense=cldDens(at+normalize(sunDir.xz+vec2(.0001))*83.,0.);
+    float silver=smoothstep(.1,.78,d)*(1.-dense);
+    float lowSun=1.-smoothstep(.02,.54,sunDir.y);
+    float sunlit=smoothstep(-.145,.032,sunDir.y);
+    vec3 body=mix(hor,top,.19+.37*dense)*(.93+.18*detail);
+    vec3 rim=mix(vec3(1.,.99,.96),vec3(1.,.57,.31),lowSun);
+    cc=mix(body,rim,(.21+.52*silver+.22*s*s)*sunlit*(1.-mist));
+    cc+=glow*pow(s,20.)*(.22+.65*silver);
+    c=mix(c,cc,d*.93*(1.-mist));
+    c+=glow*pow(s,1450.)*1.25*(1.-.66*d);
+    `:'c=mix(c,cc,d*0.92*(1.0-mist));'}}
   gl_FragColor=vec4(c,1.0);`);skyMat.needsUpdate=true;}
 
 // every frame: the wind (faster while T is held, like the clock), how cloudy, which way the light comes

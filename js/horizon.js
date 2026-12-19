@@ -1,12 +1,13 @@
 /* Tiny island tree silhouettes share one sheet. The far terrain already carries
    per-vertex colours, normals and a window seed, so it needs no extra attributes. */
 import * as THREE from 'three';
-import {renderer} from './renderer.js';
-import {SEA_Y,water} from './coast.js';
+import {lightingArt} from './lighting.js';
+import {renderer,skyMat} from './renderer.js';
+import {SEA_Y,water,WATER_U} from './coast.js';
 import {NEW_WORLD,rng} from './util.js';
 import {landscape} from './distance.js';
 import {terFarMat} from './terrain.js';
-import {NWF_SEA_COLOR,NWF_SEA_U,nwfMat} from './nwfar.js';
+import {NWF_SEA_COLOR,NWF_SEA_U,nwfMat,nwfSeaMat} from './nwfar.js';
 
 let silhouettes;
 function skylineTrees(){
@@ -174,5 +175,40 @@ if(landscape){
     mat.fragmentShader=mat.fragmentShader.replace('vec3 c=mix(lit,fogCol,hz);',
       'hz=max(hz,.28*smoothstep(200.,1470.,vD)+.33*smoothstep(1400.,8600.,vD));vec3 c=mix(lit,fogCol,hz);');
   }
+}
+// Draw the same low-sun reflection on both sides of the sea mesh boundary.
+// The roughness follows the sea clock. Fade the fine wave crests at distance.
+if(lightingArt){
+  const sky=skyMat.uniforms;
+  const sunUniforms={seaSun:sky.sunDir,seaGlow:sky.glow,seaClock:WATER_U.wT};
+  const reflection=`
+    uniform vec3 seaSun,seaGlow;
+    uniform float seaClock;
+    vec3 sunTrail(vec3 p){
+      vec3 s=normalize(seaSun),v=normalize(p-cameraPosition);
+      float low=smoothstep(-.03,.06,s.y)*(1.-smoothstep(.36,.62,s.y));
+      if(low<.001||dot(v.xz,s.xz)<.68)return vec3(0.);
+      vec2 axis=normalize(s.xz),across=vec2(axis.y,-axis.x);
+      float x=dot(v.xz,across),y=v.y+s.y;
+      float core=exp(-x*x*470.-y*y*52.);
+      float halo=exp(-x*x*56.-y*y*19.);
+      vec2 q=vec2(dot(p.xz,across),dot(p.xz,axis));
+      float wave=.5+.25*cos(q.y*.81+.6*seaClock+sin(q.x*.33))+
+                       .25*cos(q.y*.39-1.2*seaClock+q.x*.21);
+      float glitter=mix(.17+1.42*wave*wave,.62,smoothstep(520.,1750.,distance(p,cameraPosition)));
+      return seaGlow*vec3(1.,.91,.76)*low*(halo*.18+core*glitter);
+    }
+  `;
+  const prev=water.material.onBeforeCompile;
+  water.material.onBeforeCompile=(sh,r)=>{
+    prev(sh,r);
+    Object.assign(sh.uniforms,sunUniforms);
+    sh.fragmentShader=reflection+sh.fragmentShader.replace('#include <envmap_fragment>',
+      `outgoingLight+=sunTrail(vec3(vLandW.x,${SEA_Y.toFixed(2)},vLandW.y))*(1.-rivIn(vLandW));
+      #include <envmap_fragment>`);
+  };
+  Object.assign(nwfSeaMat.uniforms,sunUniforms);
+  nwfSeaMat.fragmentShader=reflection+nwfSeaMat.fragmentShader.replace(
+    'mix(c,fogCol,hz)','mix(c+sunTrail(vW),fogCol,hz)');
 }
 export {skylineTrees,horizonTree,horizonShade};

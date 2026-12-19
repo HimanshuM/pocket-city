@@ -1,9 +1,10 @@
 /* ---------- renderer, scene, camera ---------- */
+import {lightingArt,installAir,updateAir} from './lighting.js';
 import {showFittings} from './distance.js';
 import {poseContacts,poseCrowds,posePlayer} from './visuals.js';
 import * as THREE from 'three';
 import {$,CH,OPT,R,clamp,rng,smooth} from './util.js';
-import {cam,chunks,freeCars,glU,goldH,groundY,murk,player,traffic,viewScene} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {cam,chunks,freeCars,glU,goldH,groundY,murk,player,seaUnder,spaceUnder,traffic,viewScene} from './index.js';  // (files loaded later: index.js runs every module in order)
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -16,7 +17,9 @@ const hemi = new THREE.HemisphereLight(0xd6ecff, 0x5a4a3a, 0.6); scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xffffff, 1);
 sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:420});
-sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
+sun.shadow.bias=lightingArt?-.00017:-.0006;
+if(lightingArt)sun.shadow.normalBias=.032;
+scene.add(sun, sun.target);
 /* sharper shadows near you (Shadows: High): the sun's shadow map covers 180 m round you, ~9 cm a texel, so shadows up
    close were blocky. A second light the same way as the sun (sunNear, no brightness of its own) casts a fine shadow
    map over SUN_NEAR m either side of a point a little ahead of you (nearShadowFollow, js/daynight.js, snapped to its
@@ -148,6 +151,7 @@ void main(){vec4 c=vec4(0.0);
   for(int i=0;i<20;i++)c+=texture2D(tex,vUv-off*(float(i)+j)/20.0);c/=20.0;}
   else c=texture2D(tex,vUv);
   {vec3 bl=(texture2D(b1,vUv).rgb*0.7+texture2D(b2,vUv).rgb*0.9)*bAmt;c.rgb=sqrt(max(c.rgb,0.0)*max(c.rgb,0.0)+bl*bl);}if(shAmt>0.0)c.rgb+=texture2D(sh,vUv).rgb*shAmt*(1.0-clamp(c.rgb,0.0,1.0)*0.85);if(film>0.5)c.rgb=filmLook(c.rgb);gl_FragColor=vec4(c.rgb,1.0);}`});
+installAir(renderer,blurRT,blurMat);
 const blurScene=new THREE.Scene(),blurCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),_bs=new THREE.Vector2(),_cv=new THREE.Vector3();
 const fsQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),blurMat);fsQuad.frustumCulled=false;blurScene.add(fsQuad);
 // draw one full-screen pass with material m into target rt (null = the screen)
@@ -315,6 +319,10 @@ function renderFrame(){
   renderer.getDrawingBufferSize(_bs);if(blurRT.width!==_bs.x||blurRT.height!==_bs.y)blurRT.setSize(_bs.x,_bs.y);
   renderer.setRenderTarget(blurRT);renderer.render(viewScene,camera);
   if(bloom)renderBloom();
+  if(lightingArt&&OPT.film){
+    const p=camera.position,outside=viewScene===scene&&!spaceUnder(p.x,p.z,p.y)&&!seaUnder();
+    updateAir(blurMat,camera,_bs,skyMat,scene.fog,murk,outside,OPT.shadows);
+  }
   const u=blurMat.uniforms;u.bAmt.value=bloom?bloomAmt:0;if(!bloom)u.shAmt.value=0;u.amt.value=amt;u.film.value=OPT.film?1:0;
   if(amt<0.002){fsPass(blurMat,null);return;}
   // where the car is on screen and how big it looks: a 2.2 m radius at its distance from the camera

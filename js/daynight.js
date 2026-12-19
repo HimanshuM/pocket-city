@@ -1,4 +1,5 @@
 /* ---------- day and night ---------- */
+import {lightingArt,daylight} from './lighting.js';
 import * as THREE from 'three';
 import {DAY_LEN,lerp,smooth} from './util.js';
 import {SUN_NEAR,camera,hemi,scene,setBloomAmt,setBloomThr,skyMat,starMat,sun,sunNear} from './renderer.js';
@@ -44,8 +45,13 @@ function updateSky(dt,F){
   const low=1-smooth(0.08,0.5,el),isSun=el>-0.05;  // (low: how low the light is, 1 from a little before sunset on)
   if(isSun){sun.color.copy(C.sunD).lerp(C.sunDu,dusk).lerp(C_GOLD,goldH*0.45);sun.intensity=0.62*(1+SUN_LOW*low)*Math.max(smooth(-0.05,0.15,el),smooth(-0.04,0.05,el)*goldH*1.15);}
   else{dx=mx;dy=my;dz=mz;sun.color.copy(C.moon);sun.intensity=0.22*smooth(0.05,0.3,-el);}
+  if(lightingArt){
+    daylight(skyMat,sun,el);
+    scene.fog.color.copy(u.hor.value);
+  }
   dy=Math.max(dy,0.1);const L=Math.hypot(dx,dy,dz);
   sun.position.set(F.x+dx/L*160,F.y+dy/L*160,F.z+dz/L*160);sun.target.position.set(F.x,F.y,F.z);  // (F.y: shadows follow you up the tower)
+  if(lightingArt&&sun.castShadow)snapShadow(sun,F.x,F.y,F.z,dx/L,dy/L,dz/L,90);
   nearShadowFollow(F,dx/L,dy/L,dz/L);
   // the sky's light: the sky's colour half way up (greyer under cloud or fog), cool in the golden hour's shade
   _skyA.copy(u.hor.value).lerp(u.top.value,0.5);let sl=lumOf(_skyA);_skyA.lerp(_gryA.setScalar(sl),Math.min(1,AMB_GREY+0.5*murk)).multiplyScalar(AMB_SKY*(1+AMB_LOW*low));
@@ -55,6 +61,12 @@ function updateSky(dt,F){
   // the light from below: the sun's (less under cloud) and the sky's, off the ground
   _bncA.copy(sun.color).multiplyScalar(isSun?sun.intensity*Math.max(el,0)*SUN_BOUNCE*(1-0.6*murk):0).add(_skyA).multiply(G_ALB);
   hemi.groundColor.copy(_bncA).multiplyScalar(1/hi);
+  if(lightingArt){
+    const light=smooth(-.11,.3,el)*(1-murk);
+    hemi.groundColor.multiplyScalar(1+.16*light);
+    hemi.color.r*=1+.09*light;
+    hemi.color.b*=1+.06*light;
+  }
   facadeMat.emissiveIntensity=night*1.1;FAC_U.fwLit.value.set(litAt(LIT_HOME,dayT*24),litAt(LIT_OFFICE,dayT*24));
   glowMat.color.setRGB(lerp(0.55,1,night),lerp(0.53,0.93,night),lerp(0.47,0.7,night));
   carLightMat.color.setScalar(lerp(0.5,1,night));
@@ -68,10 +80,13 @@ function updateSky(dt,F){
 const _nsD=new THREE.Vector3();
 function nearShadowFollow(F,dx,dy,dz){if(!sunNear.castShadow)return;
   camera.getWorldDirection(_nsD);const h=Math.hypot(_nsD.x,_nsD.z)||1;let cx=F.x+_nsD.x/h*8,cy=F.y,cz=F.z+_nsD.z/h*8;
-  const xl=Math.hypot(dz,dx)||1,ax=dz/xl,az=-dx/xl,bx=dy*az,by=dz*ax-dx*az,bz=-dy*ax,t=2*SUN_NEAR/sunNear.shadow.mapSize.x;  // (the light's right (ax, 0, az) and up (dir x right))
+  snapShadow(sunNear,cx,cy,cz,dx,dy,dz,SUN_NEAR);
+}
+function snapShadow(light,cx,cy,cz,dx,dy,dz,extent){
+  const xl=Math.hypot(dz,dx)||1,ax=dz/xl,az=-dx/xl,bx=dy*az,by=dz*ax-dx*az,bz=-dy*ax,t=2*extent/light.shadow.mapSize.x;  // (the light's right (ax, 0, az) and up (dir x right))
   const px=ax*cx+az*cz,py=bx*cx+by*cy+bz*cz,sx=Math.round(px/t)*t-px,sy=Math.round(py/t)*t-py;
   cx+=ax*sx+bx*sy;cy+=by*sy;cz+=az*sx+bz*sy;
-  sunNear.target.position.set(cx,cy,cz);sunNear.position.set(cx+dx*160,cy+dy*160,cz+dz*160);}
+  light.target.position.set(cx,cy,cz);light.position.set(cx+dx*160,cy+dy*160,cz+dz*160);}
 function setDayT(v){return dayT=v;}  // (other files can't assign an import: they call this)
 export {dayT,C,night,dayLit,goldH,C_GOLD,C_SHADE,updateSky,_nsD,nearShadowFollow,setDayT,AMB_SKY,AMB_GREY,AMB_LOW,
   SUN_LOW,AMB_NIGHT,SUN_BOUNCE,G_ALB,_skyA,_bncA,_gryA,lumOf,LIT_HOME,LIT_OFFICE,litAt};
