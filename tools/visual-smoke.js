@@ -131,7 +131,37 @@ async function run(visuals,missing=false){
       if(!loaded)unloadChunk(ch);
     }
     if(plants&&batches<3)throw Error('Missing outdoor batches');
-    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island}};
+    // Walk up to the last waypoint before the solid summit marker and
+    // back down. Load every tile on the route and compare the actual walk,
+    // including ground heights, bridge boxes, rope rails and seats.
+    const path=trailPlan(),route=[],tiles=[];
+    for(const key of path.tiles.keys()){
+      if(!chunks.has(key))v2Chunk(...key.split(',').map(Number));
+      const ch=chunks.get(key);
+      for(const mesh of ch.meshes){
+        for(const attr of Object.values(mesh.geometry.attributes))
+          if(!attr.array.every(Number.isFinite))throw Error('Invalid trail mesh at '+key);
+      }
+      tiles.push([key,ch.boxes.map(box=>({...box})),ch.seats]);
+    }
+    if(pocketCity.goTo(...path.pts[0])!=='ok')throw Error('Cannot start hike');
+    cam.yaw=0;p.ws=p.sl=0;
+    for(const dir of [1,-1]){
+      let frames=0;
+      for(let i=dir===1?1:path.pts.length-3;i>=0&&i<path.pts.length-1;i+=dir){
+        const [x,z]=path.pts[i];
+        for(let step=0;;step++){
+          const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
+          if(d<.16)break;
+          if(step>=80)throw Error('Hiker stopped at '+i+' in direction '+dir);
+          p.wt=performance.now();
+          walk(1/30,{x:dx/d,y:-dz/d,run:false,jump:false});
+          frames++;
+        }
+        route.push([dir,i,p.x,p.y,p.z,frames]);
+      }
+    }
+    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles}};
   },missing);
   await page.close();
   return result;
@@ -141,6 +171,7 @@ try{
   assert.equal(original.loaded,false);
   assert.equal(enhanced.loaded,true);
   assert.deepEqual(enhanced.data,original.data);
+  console.log('Matched',original.data.route.length,'trail waypoints across both directions and',original.data.tiles.length,'trail tiles.');
   assert.deepEqual(await run('player',true),[false,['traveller'],1]);
   assert.deepEqual(errors,[]);
   console.log('Matched movement, jump, car entry/exit, save, camera start,',original.data.lots.length,'lots,',original.data.rooms.length,'shop layouts,',original.data.solids.length,'chunks,',original.data.island.length,'island tiles and',original.data.forest.length,'forest views. 404 fallback OK.');

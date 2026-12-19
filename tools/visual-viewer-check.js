@@ -1,7 +1,7 @@
 // Verify the generated offline gallery and the game's offline entry point.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {existsSync,writeFileSync} from 'node:fs';
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
   const page=await browser.newPage({viewport:{width:1024,height:960}});
@@ -26,6 +26,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('hike.html',dir)))await checkGallery('hike',9);
   if(existsSync(new URL('landscape.html',dir)))await checkGallery('landscape',7);
   if(existsSync(new URL('outdoors.html',dir)))await checkGallery('outdoors',9);
   if(existsSync(new URL('interiors.html',dir)))await checkGallery('interiors',9);
@@ -160,6 +161,23 @@ try{
   assert(counts[0]>0&&counts[1]===0&&counts[2]>0&&counts[2]<=counts[0]);
   assert.equal(counts[0],counts[3]);
   console.log('Fern counts on Lush, Plain, Some and Lush again',counts);
+  await page.goto(new URL('../dist/trail.html',import.meta.url).href);
+  await page.waitForFunction(()=>window.pocketCity?.ready,null,{timeout:150000});
+  const trail=await page.evaluate(async()=>{
+    await visualAssets.ready;
+    const D=TRAIL.pad;
+    if(!terrainArt||!NEW_WORLD||Math.hypot(player.x-D.x,player.z-D.z)>4)
+      throw Error('Trail shortcut missed the car park');
+    if(-Math.sin(cam.yaw)*D.nx-Math.cos(cam.yaw)*D.nz<.99)
+      throw Error('Camera faces away from the trail');
+    const scans=Object.values(groundScans());
+    if(scans.length!==3||!scans.every(t=>t.value.image?.naturalWidth===768))
+      throw Error('Missing ground textures');
+    renderFrame();
+    return canvas.toDataURL();
+  });
+  writeFileSync('screenshots/fidelity/trail-start.png',Buffer.from(trail.split(',')[1],'base64'));
+  console.log('Verified the trail shortcut and all three local ground textures.');
   assert.deepEqual(errors,[]);
   console.log('Played the motion test, loaded the new world and all four offline models.');
 }finally{await browser.close();}

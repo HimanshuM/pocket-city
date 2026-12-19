@@ -36,7 +36,8 @@ try {
   console.log(report);
   const closeups=process.env.CLOSEUPS?['grove','palm','shop']:[];
   if(process.env.INTERIORS)closeups.push('cafe','books','bakery');
-  if(process.env.OUTDOORS)closeups.push('arrival','circle','trail');
+  if(process.env.OUTDOORS)closeups.push('arrival','circle',...(process.env.HIKE?[]:['trail']));
+  if(process.env.HIKE)closeups.push('trailhead','footpath','bend','crossing','ridge','verge','trail');
   for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
     const {png,...view}=await page.evaluate(({name,samples})=>{
       const e=RD_EDGES.find(e=>e.name==='Market Street'),q=edgeAt(e,58);
@@ -61,6 +62,19 @@ try {
       if(name==='trail'){
         x=MOUNT.x-MOUNT.fx*211;z=MOUNT.z-MOUNT.fz*211;
         eye=[0,1.65,0];target=[5,2.5,8];fov=69;
+      }
+      if(['trailhead','footpath','bend','crossing','ridge','verge'].includes(name)){
+        const T=trailPlan(),n=T.pts.length;
+        const i={trailhead:0,footpath:Math.floor(n*.22),bend:Math.floor(n*.55),
+          crossing:T.bridge?.i-2,ridge:n-26,verge:Math.floor(n*.38)}[name];
+        const j=i+4,[a,b]=T.pts[j];
+        [x,z]=T.pts[i];
+        const low=name==='verge';
+        eye=[0,low?.78:1.62,0];target=[a-x,T.y[j]-T.y[i]+(low?-1.28:.06),b-z];fov=68;
+        if(name==='trailhead'){
+          x-=T.pad.nx*3;z-=T.pad.nz*3;
+          target=[a-x,1,b-z];
+        }
       }
       if(['cafe','books','bakery'].includes(name)){
         const b=TW_BLD.filter(b=>b.shop?.[0]===name.toUpperCase()).sort((a,b)=>b.w-a.w)[0];
@@ -140,7 +154,7 @@ try {
         if(_grNear.every(ch=>ch.gr?.a))break;
       }
       updateForest(0);
-      if(name==='jungle'||name==='summit'||name==='trail')while(!FO.done)updateForest(.05);
+      if(['jungle','summit','trail','trailhead','footpath','bend','crossing','ridge','verge'].includes(name))while(!FO.done)updateForest(.05);
       for(let i=0;i<45;i++){updateFarTerrain(F);if(NEW_WORLD){updateNwFar(F);if(name==="farm"||name==="crops")updateNwPlants(.01);}}
       const key=Math.floor(x/CH)+','+Math.floor(z/CH)+',';
       for(let i=0;i<2500&&!terFarKey.startsWith(key);i++)updateFarTerrain(F);

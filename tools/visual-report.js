@@ -8,15 +8,16 @@ const comparePass=process.argv.includes('--refinements');
 const environment=process.argv.includes('--environment');
 const interiors=process.argv.includes('--interiors');
 const outdoors=process.argv.includes('--outdoors');
+const hike=process.argv.includes('--hike');
 const landscape=process.argv.includes('--landscape');
-assert([comparePass,environment,interiors,outdoors,landscape].filter(Boolean).length<=1,'Choose one comparison per run');
-const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape;
-const prior=landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
+assert([comparePass,environment,interiors,outdoors,landscape,hike].filter(Boolean).length<=1,'Choose one comparison per run');
+const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape&&!hike;
+const prior=hike?'iteration6/':landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
 const series=folder=>{
   const baseline=original?'before':prior+folder;
   return {baseline,folder,before:json(dir+baseline+'/report.json'),after:json(dir+folder+'/report.json')};
 };
-const main=series('after'),{before,after}=main;
+const main=series(hike?'hike':'after'),{before,after}=main;
 // Capture the same series from a fresh game on each side to match streaming history.
 const macro=environment||interiors?series('macro'):null;
 const rooms=interiors?series('rooms'):null;
@@ -28,7 +29,10 @@ for(const item of assets){
   assert.equal(file.length,item.bytes,item.local);
   assert.equal(createHash('sha256').update(file).digest('hex'),item.sha256,item.local);
 }
-const titles=landscape?{
+const titles=hike?{
+  footpath:'Forest path',trailhead:'Lone Peak trailhead',verge:'Trail surface',bend:'Timber steps',
+  crossing:'Footbridge approach',ridge:'Upper ridge',trail:'Hillside',jungle:'Jungle',arrival:'Car hire'
+}:landscape?{
   islands:'Coast and neighbouring islands',summit:'Lone Peak summit',harbour:'Harbour Town aerial',
   jungle:'Lone Peak jungle',market:'Market Street',front:'Shopfronts',farm:'Farmland'
 }:outdoors?{
@@ -64,7 +68,7 @@ for(const group of [main,macro,rooms,outside].filter(Boolean))for(const source o
 }
 for(const [key,title] of Object.entries(titles)){
   if(comparePass&&!['portrait','player','crowd','market','front','lamp'].includes(key))continue;
-  const source=['arrival','circle','trail'].includes(key)?outside:['shop','grove','palm'].includes(key)?macro:['cafe','books','bakery'].includes(key)?rooms:main;
+  const source=outdoors&&['arrival','circle','trail'].includes(key)?outside:['shop','grove','palm'].includes(key)?macro:['cafe','books','bakery'].includes(key)?rooms:main;
   const a=source.before.views[key],b=source.after.views[key];
   assert(a&&b,'Missing capture for '+key);
   for(const field of ['eye','rotation','fov'])assert.deepEqual(a[field],b[field],key+' '+field);
@@ -98,7 +102,7 @@ duration of the slowest 1% of frames. At this sample size a single stall determi
 ## Matched scenes
 
 The new world ran at 960 × 540 on Medium with the clock at 0.41 of a day, rain and fog off.
-The capture script warms up once, then times ${after.views.market.times.length} renders per frozen view.
+The capture script warms up once, then times ${Object.values(after.views)[0].times.length} renders per frozen view.
 The report generator checks camera positions, rotations and fields of view for exact equality.
 Times include synchronous WebGL readback. FPS is 1000 divided by mean milliseconds.
 These short samples are diagnostic. Streaming work, shader compilation, host load and the
@@ -122,6 +126,39 @@ storage, render targets, skeleton textures and driver overhead. Total GPU memory
 See [the experiment notes](photorealism-experiment.md) for reproduction and interpretation.
 `;
 if(original)writeFileSync('docs/visual-performance.md',report);
+if(hike){
+  const scans=assets.filter(item=>item.category==='terrain');
+  writeFileSync('docs/trail-performance.md',`# Lone Peak trail and ground cover
+
+Both captures use the new world with all experimental art enabled. The left
+side is the previous landscape build (\`a25050b\`). The right includes the
+reworked trail. The comparison checks each camera position, orientation
+and field of view. Six cameras follow the trail itself. The other three
+show the jungle, nearby hillside and Sunset Cay car hire.
+
+The renderer was ${before.gpu}. These are software renders at 960 × 540
+on Medium in clear weather at 0.41 of a day. Each camera has one warmup
+and ${after.views.footpath.times.length} timed renders including readback.
+Streaming and system load affect these short runs. Neither the integrated
+Radeon nor the M3 has been measured.
+
+| View | Mean ms | Render FPS | Calls | Triangles | Textures | Mesh MiB |
+|---|---|---|---|---|---|---|
+${rows.join('\n')}
+
+Triangles and calls include all render passes. Mesh MiB counts unique
+buffers on visible scene objects. Textures include resources retained from
+earlier views. The three new 768 × 768 scans occupy
+${comma(scans.reduce((sum,item)=>sum+item.bytes,0))} JPEG bytes. Their RGBA8
+storage with mipmaps is approximately 9 MiB. Mesh storage excludes these
+textures, render targets, skeletons and driver overhead. First observation
+of world readiness took ${pair(before,after,v=>(v.ready/1000).toFixed(2))} seconds,
+one navigation each.
+
+See the [experiment notes](photorealism-experiment.md) to reproduce the walk
+and the [full comparison](visual-performance.md) for the original game baseline.
+`);
+}
 if(landscape){
   const priorRun=json(dir+'iteration5/profile.json'),now=live.all;
   assert.deepEqual(priorRun.eye,now.eye);
@@ -231,13 +268,13 @@ const motion=json(dir+'motion/clip.json');
 assert.equal(motion.length,96);
 const previous=comparePass?json(dir+'iteration1/motion/clip.json'):null;
 if(previous)assert.equal(previous.length,motion.length);
-const output=dir+(landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
+const output=dir+(hike?'hike':landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
 let template=readFileSync('tools/visual-viewer.html','utf8');
 if(!original){
   const from=comparePass?'First pass':'Previous',to=comparePass?'Refined':'Updated';
   template=template.replaceAll('Original',from).replace('the original view','the '+from.toLowerCase()+' view')
     .replace('Experimental view',to+' view').replaceAll('Experiment',to).replace('→ experiment','→ '+to.toLowerCase())
-    .replace('Visual experiment',landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
+    .replace('Visual experiment',hike?'Lone Peak trail':landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
 }
 writeFileSync(output,template.replace('/*SLIDES*/',()=>JSON.stringify(slides))
   .replace('/*MOTION*/',()=>JSON.stringify(motion)).replace('/*PREVIOUS*/',()=>JSON.stringify(previous)));

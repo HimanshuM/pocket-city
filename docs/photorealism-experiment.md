@@ -1,7 +1,7 @@
 # Pocket City visual experiment
 
 This is an opt-in experiment on `photorealism-experiment`, starting from `e7beb49`.
-The latest changes are easiest to see from Lone Peak and across the strait.
+Start at the Lone Peak trailhead to see the latest changes on Sunset Cay.
 At street level, start at Sunset Cay car hire and head to Market Street.
 
 ## Try it
@@ -9,6 +9,7 @@ At street level, start at Sunset Cay car hire and head to Market Street.
 Open `dist/experiment.html` after a build, or run `npm run dev` and use the address Vite
 prints with one of these query strings. The graphics preset is still under **O**.
 
+- `?world=new&visuals=all&start=trail` starts beside the Lone Peak sign.
 - `?world=new&visuals=all` enables every category, including the new world's crops.
 - `?world=new&visuals=original` uses the original artwork, also the default without a visuals flag.
 - `?visuals=player,npc,vegetation` enables just those three and keeps the current world.
@@ -17,6 +18,47 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Lone Peak on foot
+
+Open `dist/trail.html` to start at the trailhead facing uphill. The route
+climbs from the coast road through the forest, over a 17 m footbridge
+and up the exposed ridge. Choose **Medium** or **High** under **O** for the
+scanned ground materials and undergrowth. The shortcut uses the existing
+trail teleport at startup. It leaves the car in its usual parking spot
+and keeps the saved home and time of day.
+
+Open `screenshots/fidelity/hike.html` to compare nine matched views with
+the previous landscape build (`a25050b`). Look at the path margins in
+the forest, the bank that used to hide the first planks of the bridge
+and the rocks around the steps near the summit. See the
+[trail measurements](trail-performance.md) for the cost of the new detail.
+
+- The marked trail follows the same 734 m route. Packed earth gives way to
+  gravel and leaf litter at irregular edges. The path joins the car park
+  and follows the higher of the ground mesh and tread at the bridge.
+  The timber deck remains straight. Rope posts rise above the banks.
+- Three local scans share the existing terrain and prop materials.
+  Their scale stays fixed in world space. Vertex data controls how much
+  leaf litter, dry soil or gravel appears on the island grass and road verges.
+  The **Surface detail** setting controls this blend. Low retains the path
+  shape, stone groups and timber details with simpler shading.
+- A separate seeded pass adds grass and ferns beside the trail. They use
+  the same wind, distance fade and **Plants** control as the surrounding
+  grass. Forest plants sit on the rendered ground grid. Shorter fronds
+  keep the walking line clear. Nearby stones and pegs share the existing
+  distance controls for small props when `landscape` is enabled.
+- Rocks and logs are visual details. The path, collision boxes, trail
+  planner, walking heights, sign interactions, benches and map are unchanged.
+  The smoke test walks to the last waypoint before the solid summit marker
+  and back down. It compares 734 waypoint visits and 12 trail tiles with
+  original art, including the bridge railings and seats.
+
+The hillside still rises sharply beside the first bridge post. The terrain
+mesh is coarse on the upper ridge and the fern shapes repeat. Future work
+could vary the fern species and blend rock debris into the hillside at
+shorter distances. The new texture data adds about 9 MiB with mipmaps.
+The three files also increase the inlined script size for the standard launch.
 
 ## Looking across the islands
 
@@ -200,6 +242,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `buildings` | Harbour Town's lot coordinates drive window frames, sills, door panels, handles, eaves, gutters, downpipes, ridge caps and tiled slopes. Shops have illuminated signs, scalloped awnings, framed windows and furnished interiors. Plaster and weatherboard detail also apply to matching styles of the shared façade material. |
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
+| `terrain` | Island meadows, roadside soil, footpaths, upper ridge rock, bridge, trail signs and ground cover. Pair with `vegetation` for the detailed canopy and ferns. |
 | `landscape` | Island and world terrain visibility, distant trees, ground shade, windows, shoreline and harbour detail ranges. |
 | `farm` | Existing wheat and barley cells grow instanced stems with grain heads and awns. The field fence uses capped posts, rails and a diagonal brace. Both respect existing placements. |
 
@@ -247,6 +290,20 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the hiking comparison, set `PREVIOUS_URL` to the built `index.html` from
+`a25050b`. After the standard checks above, run these from the current branch.
+
+```sh
+views='trailhead|footpath|bend|crossing|ridge|verge|trail|jungle|arrival'
+OUTDOORS=1 HIKE=1 SAMPLES=2 GAME_URL="$PREVIOUS_URL" node tools/visual-check.js iteration6/hike "$views"
+OUTDOORS=1 HIKE=1 SAMPLES=2 GAME_URL="file://$PWD/dist/index.html" node tools/visual-check.js hike "$views"
+node tools/visual-report.js --hike
+node tools/visual-viewer-check.js
+```
+
+The older galleries below describe the results at each earlier stage.
+Use the matching builds for both sides to reproduce those historical numbers.
 
 To regenerate the landscape comparison, set `PREVIOUS_URL` to the URL of the
 built `index.html` from `6c3b6a5`. Keep the regular `after` capture and benchmark
