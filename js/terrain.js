@@ -13,7 +13,7 @@ import {castleTouch} from './castle.js';
 import {gptAt} from './terminus.js';
 import {ML_STB,ML_TB,mlDist,mlRail} from './mltrack.js';
 import {airportAt} from './airport.js';
-import {MPR,MPR_W,MR_W,MTN_BOX,MTN_RAIL,MTN_STREAMS,V2_FAR,V2_FAR_BUDGET,V2_TALL,V2_TALL_FAR,brFarBuild,mprCut,mprDist,
+import {MPR,MPR_W,MR_W,MTN_BOX,MTN_RAIL,MTN_STREAMS,V2_FAR,V2_FAR_BUDGET,V2_TALL,V2_TALL_FAR,brFarBuild,horizonShade,mprCut,mprDist,
   mrKey,mtnFlights,mtnH,mtnRailCut,mtnRailOnly,mtnRailSetup,mtnStreamDist,mtnTube,murk,night,player,rain,seaUnder,
   v2FarBlock,v2Keep,v2Tile} from './index.js';  // (files loaded later: index.js runs every module in order)
 // Everything built in the world sits on flat ground at y = 0 (0.2 on lots and grass), so the hills rise only in the
@@ -199,7 +199,7 @@ function updateFarTerrain(F){terFar.visible=OPT.skyline&&!player.inside&&!seaUnd
         b+=B.p.length/3;}
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
       g.setAttribute('win',new THREE.BufferAttribute(win,1));
-      g.setAttribute('col',new THREE.BufferAttribute(col,3));horizonIndex(terFar,g,idx,L,F);terFar.geometry.dispose();terFar.geometry=g;}}
+      g.setAttribute('col',new THREE.BufferAttribute(col,3));horizonIndex(terFar,g,idx,L,F);horizonShade(L,F);terFar.geometry.dispose();terFar.geometry=g;}}
   // (the terrain's own haze: less from high up, like the far view's, terFarUniforms)
   terFarUniforms(terFarMat,0);TER_HAZE.value=(0.45+0.5*rain)*(1-0.55*clamp((camera.position.y-30)/130,0,1));}
 // the big map's shading: two pixels a block, lit from the north-west, made the first time the map is opened

@@ -1,4 +1,5 @@
 /* ---------- world v2: the islands' buildings seen from afar ---------- */
+import {landscape} from './distance.js';
 import {CH,hash2} from './util.js';
 import {V2_HOOK,v2H} from './v2.js';
 import {RD_HW,RD_TILES} from './v2roads.js';
@@ -37,12 +38,33 @@ function farList(){if(V2_FARB)return V2_FARB;const M=new Map(),add=b=>{const key
 // the roads, as plain strips of tarmac a little over the far ground (not in the tunnel, nor on the bridges' decks: they
 // have their own far shape, js/v2roads.js)
 const FAR_RD=[0.27,0.28,0.3];
-function farRoads(F,cx,cz){for(const S of RD_TILES.get(cx+','+cz)||[]){const E=S.E;
-  for(let i=S.i0;i<=S.i1&&i+1<E.pts.length;i++){if((E.tun&&tunStrip(E,i))||(E.deck&&(E.deck[i]||E.deck[i+1])))continue;
-    const [ax,az]=E.pts[i],[bx,bz]=E.pts[i+1],[na,ma]=E.nrm[i],[nb,mb]=E.nrm[i+1],ya=E.y[i]-0.05,yb=E.y[i+1]-0.05,w=RD_HW,k=F.p.length/3;
-    for(const P of [[ax-na*w,ya,az-ma*w],[ax+na*w,ya,az+ma*w],[bx+nb*w,yb,bz+mb*w],[bx-nb*w,yb,bz-mb*w]]){F.p.push(...P);F.n.push(0,1,0);F.c.push(...FAR_RD);F.w.push(0);}
-    // (wound to face up whichever way the road's normal points)
-    const cr=(2*w*na)*(bz-az)-(2*w*ma)*(bx-ax);if(cr<0)F.i.push(k,k+1,k+2,k,k+2,k+3);else F.i.push(k,k+2,k+1,k,k+3,k+2);}}}
+function farRoads(F,cx,cz){
+  for(const S of RD_TILES.get(cx+','+cz)||[]){
+    const E=S.E;
+    let last=-1,base=0;
+    function section(i){
+      const [x,z]=E.pts[i],[nx,nz]=E.nrm[i],dx=nx*RD_HW,dz=nz*RD_HW;
+      // A crest on the coarse mesh may cross the strip between its two edges.
+      // Lift just the distant road surface to clear all three samples.
+      let y=E.y[i]-.05;
+      if(F.roadHeight)y=Math.max(y,.33+Math.max(F.roadHeight(x,z),
+        F.roadHeight(x-dx,z-dz),F.roadHeight(x+dx,z+dz)));
+      for(const side of [-1,1]){
+        F.p.push(x+side*dx,y,z+side*dz);F.n.push(0,1,0);F.c.push(...FAR_RD);F.w.push(0);
+      }
+    }
+    for(let i=S.i0;i<=S.i1&&i+1<E.pts.length;i++){
+      if((E.tun&&tunStrip(E,i))||(E.deck&&(E.deck[i]||E.deck[i+1])))continue;
+      const [ax,az]=E.pts[i],[bx,bz]=E.pts[i+1],[na,ma]=E.nrm[i];
+      if(i!==last){base=F.p.length/3;section(i);}
+      last=i+1;section(last);
+      const k=base;
+      if(na*(bz-az)-ma*(bx-ax)<0)F.i.push(k,k+1,k+3,k,k+3,k+2);
+      else F.i.push(k,k+3,k+1,k,k+2,k+3);
+      base+=2;
+    }
+  }
+}
 // add a far tile's buildings to its far block F ({p, n, c, i, w}: points, normals, colours, triangles, windows)
 function v2FarAdd(F,cx,cz){farRoads(F,cx,cz);const L=farList().get(cx+','+cz);if(!L)return;
   for(const b of L){const {x,z,c,s,w,d,y0,y1,rise}=b,W=(u,y,v)=>[x+u*c+v*s,y,z-u*s+v*c],N=(nu,ny,nv)=>[nu*c+nv*s,ny,-nu*s+nv*c];
@@ -53,8 +75,8 @@ function v2FarAdd(F,cx,cz){farRoads(F,cx,cz);const L=farList().get(cx+','+cz);if
     poly([W(u,y0,v),W(u,y0,-v),W(u,y1,-v),W(u,y1,v)],N(1,0,0),col,b.win);poly([W(-u,y0,-v),W(-u,y0,v),W(-u,y1,v),W(-u,y1,-v)],N(-1,0,0),col,b.win);
     if(!rise){const dk=col.map(q=>q*0.86);poly([W(-u,y1,v),W(u,y1,v),W(u,y1,-v),W(-u,y1,-v)],[0,1,0],dk,0);continue;}
     // a gable: its ridge along u, the slopes down to the eaves front and back, the gable ends in the wall's colour
-    const ry=y1+rise,l=Math.hypot(rise,v);
-    poly([W(-u,y1,v),W(u,y1,v),W(u,ry,0),W(-u,ry,0)],N(0,v/l,rise/l),rc,0);poly([W(u,y1,-v),W(-u,y1,-v),W(-u,ry,0),W(u,ry,0)],N(0,v/l,-rise/l),rc,0);
+    const ry=y1+rise,l=Math.hypot(rise,v),tile=landscape?-2:0;
+    poly([W(-u,y1,v),W(u,y1,v),W(u,ry,0),W(-u,ry,0)],N(0,v/l,rise/l),rc,tile);poly([W(u,y1,-v),W(-u,y1,-v),W(-u,ry,0),W(u,ry,0)],N(0,v/l,-rise/l),rc,tile);
     poly([W(u,y1,v),W(u,y1,-v),W(u,ry,0)],N(1,0,0),col,0);poly([W(-u,y1,-v),W(-u,y1,v),W(-u,ry,0)],N(-1,0,0),col,0);}}
 V2_HOOK.far=v2FarAdd;
 // for the console: how many buildings, in how many tiles

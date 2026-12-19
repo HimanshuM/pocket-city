@@ -1,4 +1,5 @@
 /* ---------- the forest on Lone Peak ---------- */
+import {landscape} from './distance.js';
 import {detailed} from './visuals.js';
 import {crown,understory,plantGeometry,plantMaterial} from './botany.js';
 import * as THREE from 'three';
@@ -20,7 +21,7 @@ import {rain} from './weather.js';
 import {fadeDark} from './interiors.js';
 import {MOUNT,mountH} from './v2mount.js';
 import {v2Dist,v2H,v2Hn,v2Open,v2Rock} from './v2.js';
-import {rdClear} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {rdClear,skylineTrees} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Step T3 of docs/new-world-build.md (2026-12-14): a tropical jungle round the foot of Lone Peak (js/v2mount.js) and
    up its gentler sides, thinning toward the top, never on rock, the cliff, the beach or within about 30 to 50 m of a
    road. The owner chose: tropical jungle, foot and flanks, following the Plants setting.
@@ -117,7 +118,14 @@ function foFernlet(P,g){swayed(0,1.1,0.05,()=>{
 function foBush(P,g){swayed(0,1.5,0.04,()=>{P.blob(0,0,0,1.7,1.25,1.6,g,{seg:6,rings:3,lump:0.22,dark:0.65});
   P.blob(0.45,0.45,0.3,1.1,0.95,1.1,0x46712c,{seg:6,rings:3,lump:0.2});});}
 // the far crown: a short dark stick under a lumpy crown, height and width 1 (scaled per tree)
-function foFarGeo(){const P=new GB();swayed(0,1,0.0001,()=>{P.tube(0,0,0,0,0.62,0,0.05,0,0x6e604c,3,{top:false});P.blob(0,0.5,0,1,0.5,1,0x3a6328,{seg:5,rings:3,lump:0.2});});return P.build();}
+function foFarGeo(){
+  const P=new GB();
+  if(landscape){
+    P.tquad([[-.68,0,0],[.68,0,0],[.68,1.04,0],[-.68,1.04,0]],[0,1,0],0xabc5b5,
+      [[-2,0],[-1,0],[-1,1],[-2,1]]);
+    return P.build();
+  }
+  swayed(0,1,0.0001,()=>{P.tube(0,0,0,0,0.62,0,0.05,0,0x6e604c,3,{top:false});P.blob(0,0.5,0,1,0.5,1,0x3a6328,{seg:5,rings:3,lump:0.2});});return P.build();}
 const FO_KINDS=[
   {f:foA,g:0x2f5a2a,far:[17,8.5],r:0.6,top:9,can:1,w:0.13,tree:1},
   {f:foA,g:0x3b6425,far:[17,8.5],r:0.6,top:9,can:1,w:0.11,tree:1},
@@ -162,7 +170,23 @@ function foMeshes(){if(FO.far)return;
   FO_KINDS.forEach((K,k)=>{const P=new GB();
     if(!lush)K.f(P,K.g);else if(k<4||k===8)crown(P,K.g,k);else understory(P,K.g,k);
     K.tris=P.i.length/3;K.m=foMesh(lush?plantGeometry(P,k):P.build(),k<FO_NT?FO_MAX:FO_UMAX,k<FO_NT);});
-  FO.far=foMesh(foFarGeo(),FO_FMAX,false);}
+  FO.far=foMesh(foFarGeo(),FO_FMAX,false);
+  if(landscape){
+    // Keep the same fade and instance ranks as the solid crowns. Negative
+    // fT.x selects the column of the shared tree sheet in this batch only.
+    const mat=forestMaterial(true),previous=mat.onBeforeCompile;
+    mat.map=skylineTrees();mat.alphaTest=.31;
+    mat.onBeforeCompile=(sh,r)=>{
+      previous(sh,r);
+      sh.vertexShader=sh.vertexShader.replace('#include <uv_vertex>',
+        '#include <uv_vertex>\n vUv.x=(vUv.x-fT.x-1.)*.25;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <alphatest_fragment>',
+        '#include <alphatest_fragment>\n diffuseColor.rgb/=max(.31,diffuseColor.a);');
+    };
+    mat.customProgramCacheKey=()=>'forest-horizon';
+    FO.far.material=mat;
+  }
+}
 
 // --- working it out, a few ms a frame: the density cells (row by row), the trees, the undergrowth, then the grid
 function foBuild(until){const N=FO.ND,x0=FO_OX-FO_HALF,z0=FO_OZ-FO_HALF;
@@ -213,7 +237,13 @@ function foFill(cx,cz){const S=foShow(FO.lvl),T=FO.T,U=FO.U,K=FO_KINDS,n=new Arr
     if(d>Ti-FO_W-6&&d<FO_FAR&&nf<FO_FMAX){
       // (far off, fewer and bigger: from FO_THIN the small kinds go and half the rest, the others grow to fill in)
       let g=1;if(d>FO_THIN){if(k===3||k===5||T[q+6]>0.55*S.t)continue;g=1.3;}
-      const [h,w]=K[k].far;put(F,nf++,x,y,z,w*s*g,h*s*Math.sqrt(g),a,-1,Ti);}}
+      const [h,w]=K[k].far;
+      if(landscape){
+        const species=k===4?3:k%2;
+        put(F,nf++,x,y,z,w*s*g,h*s*Math.sqrt(g),Math.atan2(cx-x,cz-z),-1-species,Ti);
+      }else put(F,nf++,x,y,z,w*s*g,h*s*Math.sqrt(g),a,-1,Ti);
+    }
+  }
   if(S.ur>0){const G=FO.grid,gn=G.n,R=S.ur+6,i0=clamp(Math.floor((cx-R-FO_OX+FO_HALF)/FO_GC),0,gn-1),i1=clamp(Math.floor((cx+R-FO_OX+FO_HALF)/FO_GC),0,gn-1),
       j0=clamp(Math.floor((cz-R-FO_OZ+FO_HALF)/FO_GC),0,gn-1),j1=clamp(Math.floor((cz+R-FO_OZ+FO_HALF)/FO_GC),0,gn-1);
     // On Medium keep more of the existing fern and broadleaf sites close to

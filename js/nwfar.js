@@ -114,6 +114,11 @@ function nwfRing(F){const cx=Math.floor(F.x/CH),cz=Math.floor(F.z/CH);let r=-1;
 
 /* the far sea: rings round the camera */
 const NWF_SEA_U={reflPass:REFL_PASS,fogCol:NWF_U.fogCol,camP:NWF_U.camP,nwL:NWF_U.nwL,hor:skyMat.uniforms.hor,top:skyMat.uniforms.top,deep:{value:new THREE.Color(0x2b7ea8)},lit:{value:1}};
+const NWF_SEA_COLOR=`vec3 seaHorizon(vec3 v,vec3 hor,vec3 top,vec3 deep,float lit){
+  float f=0.04+0.96*pow(1.0-max(v.y,0.0),5.0),k=clamp(0.1+0.85*f,0.0,0.92);
+  vec3 sky=mix(hor,top,smoothstep(0.0,0.5,max(v.y,0.02)));
+  return mix(deep*lit*1.25,sky,k);
+}`;
 const nwfSeaMat=new THREE.ShaderMaterial({uniforms:NWF_SEA_U,
   vertexShader:`uniform vec3 camP;uniform float reflPass;varying vec3 vW;varying float vD;
 void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vD=-(viewMatrix*w).z;vec3 r=w.xyz-cameraPosition;float d=length(r);
@@ -121,8 +126,8 @@ void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vD=-(viewMatrix*w).z;
   // (as the real sea's shader in js/coast.js has it, without the ripples: the water's own colour, and the sky reflected
   // more the lower you look across it)
   fragmentShader:`uniform vec3 fogCol,camP,hor,top,deep;uniform float nwL,lit;varying vec3 vW;varying float vD;
-void main(){vec3 v=normalize(camP-vW);float f=0.04+0.96*pow(1.0-max(v.y,0.0),5.0),k=clamp(0.1+0.85*f,0.0,0.92);
-  vec3 sky=mix(hor,top,smoothstep(0.0,0.5,max(v.y,0.02))),c=mix(deep*lit*1.25,sky,k);
+${NWF_SEA_COLOR}
+void main(){vec3 c=seaHorizon(normalize(camP-vW),hor,top,deep,lit);
   float hz=nwL>0.0?min(1.0-exp(-vD/nwL),0.97):1.0;gl_FragColor=vec4(mix(c,fogCol,hz),1.0);}`,
   polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:16});
 function nwfSeaGeo(){const K=56,S=96,R0=NWF_SEA0,R1=200000,p=[],idx=[];
@@ -165,4 +170,4 @@ function nwHazeL(){const y=camera.position.y;return NWF_CLEAR*(1-0.6*night)*(1+1
 const nwFarStats=()=>({patches:NWF.patches.size,drawn:NWF.sel?NWF.sel.map(s=>s?s.split('|').length:0):0,queued:NWF.queue.length,triangles:NWF.tris&&NWF.tris.reduce((a,b)=>a+b,0),haze:Math.round(NWF.L),
   built:NWF.stat.built,mean:+(NWF.stat.ms/Math.max(1,NWF.stat.built)).toFixed(2),worst:+NWF.stat.worst.toFixed(1),merge:+(NWF.stat.merge||0).toFixed(1)});
 export {NWF_N,NWF_LV,NWF_HX,NWF_HZ,NWF_MS,NWF_CLEAR,NWF_SEA0,NWF,NWF_U,nwfMat,nwfKey,nwfSun,nwfPatch,nwfGet,nwfSelect,
-  nwfRing,NWF_SEA_U,nwfSeaMat,nwfSeaGeo,updateNwFar,nwfMerge,nwHazeL,nwFarStats,NWF_LAKE};
+  nwfRing,NWF_SEA_COLOR,NWF_SEA_U,nwfSeaMat,nwfSeaGeo,updateNwFar,nwfMerge,nwHazeL,nwFarStats,NWF_LAKE};

@@ -1,5 +1,5 @@
 /* ---------- world v2: Sunset Cay ---------- */
-import {finishFittings} from './distance.js';
+import {landscape,finishFittings} from './distance.js';
 import {detailed} from './visuals.js';
 import {gardenBed,gardenMesh,islandTree,palmCrown} from './islandgarden.js';
 import * as THREE from 'three';
@@ -20,7 +20,7 @@ import {MOUNT,mountAt,mountBare,mountH,mountOnMap,mountOnMini} from './v2mount.j
 import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,cartStopDraw,castleClear,castleHole,
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,forestFar,
   forestOnMap,forestOnMini,hotelClear,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,
-  marinaOnMap,marinaOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
+  horizonTree,marinaOnMap,marinaOnMini,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
   thingsDraw,trailOnMap,trailOnMini,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,
   twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
@@ -139,6 +139,16 @@ const V2_FINE=[{x:MOUNT.x,z:MOUNT.z,r:125}];
 const _v2F=new Map(),v2Fine=(cx,cz)=>{const q=cx+','+cz;let f=_v2F.get(q);if(f===undefined)_v2F.set(q,f=V2_FINE.some(f=>Math.hypot(clamp(f.x,cx*CH,(cx+1)*CH)-f.x,clamp(f.z,cz*CH,(cz+1)*CH)-f.z)<f.r));return f;};
 // (more fine tiles, before any of them is built: the trail up Lone Peak's, js/v2trail.js)
 const v2FineAdd=(x,z,r)=>{V2_FINE.push({x,z,r});_v2F.clear();};
+// Share the placement sequence. Only the ground grid changes with distance.
+function treeSites(ox,oz,r,hf,plant){
+  const wood=terVN(ox/400+3.1,oz/400+9.4),nt=Math.round(2+30*clamp((wood-0.45)/0.3,0,1));  // trees: woods in some parts, a few lone ones elsewhere
+  for(let i=0;i<nt;i++){const x=(r()-0.5)*76,z=(r()-0.5)*76,s=0.9+r()*0.6,g=pick(GREENS,r);
+    if(v2Dist(ox+x,oz+z)<55||!v2Open(ox+x,oz+z,RD_FLAT+2,2,3,3,1)||v2Steep(hf,x,z,ox,oz)>0.3)continue;  // (not on rock)
+    const pine=r()<.25;
+    plant(x,z,s,g,pine);
+  }
+  return wood;
+}
 // a tile of the island: its own little builder, then the same chunk record makeChunk keeps
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
@@ -176,16 +186,15 @@ function v2Chunk(cx,cz){
     const tri=(a,c,d)=>{const ks=[kd[a],kd[c],kd[d]];if(ks.includes(2)&&ks.includes(3))return;T.i.push(b+a,b+c,b+d);};
     for(let q=0;q<M;q++)for(let p=0;p<M;p++){const a=q*(M+1)+p,c=a+M+1;tri(a,c,c+1);tri(a,c+1,a+1);}}
   const Y=(lx,lz)=>v2Grid(hf,lx,lz);
-  const wood=terVN(ox/400+3.1,oz/400+9.4),nt=Math.round(2+30*clamp((wood-0.45)/0.3,0,1));  // trees: woods in some parts, a few lone ones elsewhere
-  for(let i=0;i<nt;i++){const x=(r()-0.5)*76,z=(r()-0.5)*76,s=0.9+r()*0.6,g=pick(GREENS,r),y=Y(x,z)-0.15;
-    if(v2Dist(ox+x,oz+z)<55||!v2Open(ox+x,oz+z,RD_FLAT+2,2,3,3,1)||v2Steep(hf,x,z,ox,oz)>0.3)continue;  // (not on rock)
-    const pine=r()<.25;
+  const wood=treeSites(ox,oz,r,hf,(x,z,s,g,pine)=>{
+    const y=Y(x,z)-.15;
     if(detailed('vegetation')){
       const seed=hash2(ox+x,oz+z);
       if(seed%3===0&&v2Dist(ox+x,oz+z)<260)palmCrown(T,k.V,x,y,z,6.5*s,seed);
       else islandTree(T,k.V,x,y,z,s,pine,seed);
     }else if(pine)pineTree(T,x,y,z,s);else leafTree(T,x,y,z,s,g);
-    solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);}
+    solidUp(k,x,z,0.3*s,0.3*s,y+5.5*s,y);
+  });
   // bushes: more in the woods (their own random numbers, so the tile's layout stays as it was; you walk through them)
   {const rb=rng(hash2(cx,cz)^0x51ed),nb=Math.round(5+22*clamp((wood-0.4)/0.3,0,1));
     for(let i=0;i<nb;i++){const x=(rb()-0.5)*78,z=(rb()-0.5)*78,s=0.7+rb()*0.8,g=pick(GREENS,rb);
@@ -229,15 +238,32 @@ const V2_FAR=24,V2_FAR_BUDGET={n:0,t:0};  // (V2_FAR_BUDGET: tiles worked out th
 function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>0&&performance.now()-V2_FAR_BUDGET.t>2)return undefined;V2_FAR_BUDGET.n++;const N=4,S=CH/N,hs=[],p=[],n=[],c=[];let land=false;
   for(let j=0;j<=N+2;j++)for(let i=0;i<=N+2;i++)hs.push(v2H(cx*CH+(i-1)*S,cz*CH+(j-1)*S));const H=(i,j)=>hs[(j+1)*(N+3)+i+1];
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=cx*CH+i*S,z=cz*CH+j*S,h=H(i,j),gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz),d=v2Dist(x,z);
-    if(h>SEA_Y-0.3)land=true;p.push(x,h-0.4,z);n.push(-gx/l,1/l,-gz/l);let col=v2Color(h,d,1/l,x,z);
-    const wood=clamp((terVN(x/400+3.1,z/400+9.4)-0.45)/0.3,0,1)*clamp((d-55)/30,0,1)*(1-_v2Rk[0]);col=col.map((v,k)=>v*(1-0.55*wood)+[0.16,0.3,0.14][k]*0.55*wood);
+    if(h>SEA_Y-0.3)land=true;p.push(x,h-(landscape?0.08:0.4),z);n.push(-gx/l,1/l,-gz/l);let col=v2Color(h,d,1/l,x,z);
+    const wood=(landscape?0.14:1)*clamp((terVN(x/400+3.1,z/400+9.4)-0.45)/0.3,0,1)*clamp((d-55)/30,0,1)*(1-_v2Rk[0]);col=col.map((v,k)=>v*(1-0.55*wood)+[0.16,0.3,0.14][k]*0.55*wood);
     const fo=_v2Rk[0]<0.3?clamp(forestFar(x,z)*1.5,0,1)*0.8:0;if(fo>0)col=col.map((v,k)=>v*(1-fo)+[0.12,0.24,0.11][k]*fo);c.push(...col);}  // (Lone Peak's forest: canopy green, js/v2forest.js)
   if(!land)return null;
   // the grid's triangles, then what stands on it: trees in the woods (their own random numbers, about as many as the
   // tile itself grows, as plain crowns) and the buildings whose middle is in this tile (V2_HOOK.far: js/v2far.js)
   const I=[],w=new Array(p.length/3).fill(0);for(let v=0;v<N;v++)for(let u=0;u<N;u++){const a=v*(N+1)+u,b=a+N+1;I.push(a,b,b+1,a,b+1,a+1);}
   const F={p,n,c,i:I,w};
-  {const r=rng(hash2(cx,cz)^0x2f7a1),wood=clamp((terVN((cx+0.5)*CH/400+3.1,(cz+0.5)*CH/400+9.4)-0.45)/0.3,0,1),nt=Math.round(0.6+12*wood),nc=1+Math.round(2*wood+r());
+  if(landscape){
+    w.fill(-1);
+    // The cached outer ring includes adjacent road vertices across tile seams.
+    F.roadHeight=(x,z)=>{
+      const u=x/S-cx*N,v=z/S-cz*N,i=clamp(Math.floor(u),-1,N),j=clamp(Math.floor(v),-1,N);
+      const a=u-i,b=v-j;
+      return H(i,j)*(1-Math.max(a,b))+H(i+1,j+1)*Math.min(a,b)+
+        (b>a?H(i,j+1)*(b-a):H(i+1,j)*(a-b));
+    };
+    const ground=[];ground.N=N;
+    for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)ground.push(H(i,j));
+    const ox=(cx+.5)*CH,oz=(cz+.5)*CH;
+    treeSites(ox,oz,rng(hash2(cx,cz)),ground,(u,v,s,g,pine)=>{
+      const x=ox+u,z=oz+v,seed=hash2(x,z);
+      if(forestFar(x,z)>.15)return;
+      horizonTree(F,x,v2Grid(ground,u,v)-.22,z,s,pine,seed,seed%3===0&&v2Dist(x,z)<260);
+    });
+  }else{const r=rng(hash2(cx,cz)^0x2f7a1),wood=clamp((terVN((cx+0.5)*CH/400+3.1,(cz+0.5)*CH/400+9.4)-0.45)/0.3,0,1),nt=Math.round(0.6+12*wood),nc=1+Math.round(2*wood+r());
     // (in clumps: a grove or two in the woods, a few together in the open)
     const cl=[];for(let q=0;q<nc;q++)cl.push([cx*CH+10+r()*(CH-20),cz*CH+10+r()*(CH-20),6+r()*8]);
     for(let k=0;k<nt;k++){const [gx0,gz0,sp]=cl[k%nc],x=gx0+(r()+r()-1)*sp,z=gz0+(r()+r()-1)*sp,s=0.8+r()*0.6,g=r(),a=r()*1.6;
@@ -246,6 +272,7 @@ function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>0&&performance.now()-V2_FAR_BUDGET
       const fx=(x-cx*CH)/S-gi,fz=(z-cz*CH)/S-gj,gy=fz>fx?H(gi,gj)+fz*(H(gi,gj+1)-H(gi,gj))+fx*(H(gi+1,gj+1)-H(gi,gj+1)):H(gi,gj)+fx*(H(gi+1,gj)-H(gi,gj))+fz*(H(gi+1,gj+1)-H(gi+1,gj));
       v2FarTree(F,x,gy-0.7,z,s,g,a);}}  // (on the far ground as its 20 m grid draws it, which on a ridge is lower than the real ground)
   if(V2_HOOK.far)V2_HOOK.far(F,cx,cz);
+  if(landscape)delete F.roadHeight;
   return F;}
 // a plain tree for the far view (into a far block F): a round crown (a ball of 20 faces, shaded round) on a trunk
 const V2_FT=[[0.27,0.47,0.19],[0.22,0.41,0.16],[0.3,0.51,0.21],[0.24,0.44,0.23]];
