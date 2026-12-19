@@ -137,6 +137,12 @@ function drawSign(t,k){const P=k.P,G=k.G,y=t.y,w=Math.max(2.2,t.title.length*4*0
     }
     P.box(0,y+2.18,0,w+.16,.09,.23,0x996c42);
     P.box(0,y+1.11,0,w+.06,.08,.16,0x825530);
+    if(t.id==='summit'){
+      P.box(0,y+1.22,-.055,w-.42,.91,.04,0x1b746a);
+      signText(G,'LONE PEAK',0,y+1.9,-.08,.039,0xfff4dc,'-z');
+      signText(G,t.title.slice(10),0,y+1.38,-.08,.027,0xf4cf83,'-z');
+      for(const side of [-1,1])P.box(side*.53,y+1.44,-.083,.36,.018,.01,0xf4cf83);
+    }
     // Mountain emblem between the heading and the existing interaction hint.
     for(const x of [-.18,.13]){
       const h=x<0?.16:.23;

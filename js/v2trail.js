@@ -1,4 +1,5 @@
 /* ---------- world v2: the trail up Lone Peak ---------- */
+import {ridgeBeds,peakStones,bankStones} from './trailstone.js';
 import {nearFittings} from './distance.js';
 import {terrainArt} from './groundcover.js';
 import {CH,clamp,hash2,rng,shade,smooth} from './util.js';
@@ -260,6 +261,13 @@ function trLanding(B){
   return level;
 }
 
+function bankWeight(end,side){
+  return smooth(-3.35,-.1,end)*smooth(3.6,2.9,end)*smooth(2.15,1.09,Math.abs(side));
+}
+function bankCut(end,above){
+  return end<0?.15+Math.max(0,above)*smooth(-1,0,end):Math.max(0,above+.175);
+}
+
 // Only subdivide the terrain cells at the abutments. The outside vertices
 // interpolate the original triangle, including across neighbouring tiles.
 function trBankCell(T,a,c,x,z,s){
@@ -268,17 +276,17 @@ function trBankCell(T,a,c,x,z,s){
   const dx=x+s/2-B.ax,dz=z+s/2-B.az;
   const u=dx*B.ux+dz*B.uz,e=-dx*B.uz+dz*B.ux;
   if(Math.abs(e)>2.2+s*.71||Math.min(Math.abs(u),Math.abs(u-B.L))>3.6+s*.71)return false;
-  const floor=trLanding(B),N=8,start=T.p.length/3;
+  const floor=trLanding(B),N=8,start=T.p.length/3,weights=[];
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
     const f=i/N,g=j/N,along=u+s*((f-.5)*B.ux+(g-.5)*B.uz);
     const side=Math.abs(e+s*((g-.5)*B.ux-(f-.5)*B.uz));
     const end=Math.min(along,B.L-along);
-    const mask=smooth(-3.35,-.1,end)*smooth(3.6,2.9,end)*smooth(2.15,1.09,side);
+    const mask=bankWeight(end,side);
+    weights.push(mask);
     const mid=f>g?a+1:c,lo=1-Math.max(f,g),hi=Math.min(f,g);
     const blend=(v,d,k)=>lo*v[a*d+k]+Math.abs(f-g)*v[mid*d+k]+hi*v[(c+1)*d+k];
     const h=blend(T.p,3,1);
-    const cut=mask*(end<0?.15+Math.max(0,h-floor(along))*smooth(-1,0,end):
-      Math.max(0,h-floor(along)+.175));
+    const cut=mask*bankCut(end,h-floor(along));
     T.p.push(T.p[a*3]+f*s,h-cut,T.p[3*a+2]+g*s);
     for(let k=0;k<3;k++){
       T.n.push(blend(T.n,3,k));
@@ -293,7 +301,10 @@ function trBankCell(T,a,c,x,z,s){
     if(i&&j&&i<N&&j<N){
       const gx=height(k-1)-height(k+1),gz=height(k-N-1)-height(l);
       const ny=2*s/N,len=Math.hypot(gx,ny,gz);
-      T.n[3*k]=gx/len;T.n[3*k+1]=ny/len;T.n[3*k+2]=gz/len;
+      const w=weights[k-start];
+      T.n[3*k]+=w*(gx/len-T.n[3*k]);
+      T.n[3*k+1]+=w*(ny/len-T.n[3*k+1]);
+      T.n[3*k+2]+=w*(gz/len-T.n[3*k+2]);
     }
   }
   return true;
@@ -355,19 +366,6 @@ function trailSurface(P,X,Z,gy,segments){
     }
     const count=B&&Math.min(Math.abs(i-B.i),Math.abs(i-B.j))<=2?12:4;
     const rise=T.y[i+1]-T.y[i];
-    // Shallow limestone shelves beside the exposed ridge. Scale and bury
-    // each stone against the local mesh, leaving the tread clear.
-    if(T.y[i]>89){
-      const r=rng(hash2(488,i)),[x,z]=T.pts[i],[nx,nz]=T.nrm[i];
-      const side=r()<.5?1:-1,d=1.57+r()*1.6;
-      if(r()<.66)for(let k=0;k<4;k++){
-        const size=(.49+.76*r())/(1+.7*k);
-        const u=x+side*d*nx+(r()-.5)*1.5,v=z+side*d*nz+(r()-.5)*1.5;
-        if(trailNear(u,v).d<1.1+.6*size||!trailClear(u,v,-.5))continue;
-        P.blob(u-X,gy(u,v)-size*.28,v-Z,size,size*(.35+r()*.19),size*(.6+r()*.35),
-          shade(0x928775,.69+r()*.54),{n:3,seg:6,rings:3,lump:.27,dark:.52});
-      }
-    }
     const random=rng(hash2(i,824));
     for(let j=0;j<count;j++){
       const b=row(i,(j+1)/count);
@@ -416,7 +414,10 @@ function trailDraw(k,cx,cz){const T=TRAIL;if(!T.tiles)return;const key=wrapCX(cx
   // legs of a hairpin overlap, a piece is drawn only by the leg it's nearest; log steps where it's steep
   const two=(q,col)=>{const [a,b,c]=q,ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;
     P.quad(q,[nx/l,ny/l,nz/l],col);P.quad(q.slice().reverse(),[-nx/l,-ny/l,-nz/l],col);};
-  if(terrainArt)trailSurface(P,X,Z,gy,o.segs);
+  if(terrainArt){
+    trailSurface(P,X,Z,gy,o.segs);
+    ridgeBeds(k.T,X,Z,gy,o.segs);
+  }
   else for(const i of o.segs){const [ax,az]=Q[i],[bx,bz]=Q[i+1],na=T.nrm[i],nb=T.nrm[i+1],O=[-W,-W/3,W/3,W],row=[],eg=[],yt=[];
     for(let t=0;t<=2;t++){const f=t/2,px=ax+(bx-ax)*f,pz=az+(bz-az)*f,nx=na[0]+(nb[0]-na[0])*f,nz=na[1]+(nb[1]-na[1])*f,l=Math.hypot(nx,nz)||1,y=T.yc[i]+(T.yc[i+1]-T.yc[i])*f+TRL_TH;
       yt.push(y);row.push(O.map(e=>[px+nx/l*e,y,pz+nz/l*e]));
@@ -471,6 +472,11 @@ function trBridge(k,X,Z,gy,post,rope,fence){const B=TRAIL.bridge,P=k.P,dy=(u)=>B
     }
     for(let u=0;u<B.L-0.3;u+=0.5)P.box(0,dy(u+0.22)+0.04,u+0.22,1.6,0.08,0.44,u%1?0x8a6a48:0x7d5f40);
     for(const e of [-0.7,0.7])P.tube(e,B.ya-0.12,-0.3,e,B.yb-0.12,B.L+0.3,0.11,0.11,0x4f3a26,6);});
+  if(terrainArt)bankStones(k.T,X,Z,gy,B,deck,(x,z)=>{
+    const u=(x-B.ax)*B.ux+(z-B.az)*B.uz,e=(z-B.az)*B.ux-(x-B.ax)*B.uz;
+    const end=Math.min(u,B.L-u),y=gy(x,z);
+    return y-bankWeight(end,e)*bankCut(end,y-deck(u));
+  });
   const W2=(u,e)=>[B.ax+B.ux*u-B.uz*e,B.az+B.uz*u+B.ux*e];
   for(const e of [-0.82,0.82]){let pu=0;for(let u=0;u<=B.L+0.01;u+=B.L/Math.ceil(B.L/2.2)){const [x,z]=W2(u,e),y=deck(u);
       post(x,z,y,1.05);
@@ -491,7 +497,20 @@ function trPad(k,X,Z,gy,C){const D=TRAIL.pad,W=(u,v)=>[D.x+D.ax*u+D.nx*v,D.z+D.a
 function trTop(k,X,Z,gy){const T=TRAIL.top,M=MOUNT,P=k.P,y=gy(T.x,T.z);
   P.box(T.x-X,y-0.3,T.z-Z,0.6,1.55,0.6,0xd9d4c8);P.box(T.x-X,y+1.25,T.z-Z,0.7,0.08,0.7,0xcfc9bb);P.box(T.x-X+0.31,y+0.9,T.z-Z,0.02,0.16,0.22,0xb08d3c);
   k.boxes.push(oBoxMake(T.x,T.z,0,0.35,0.35,y+1.35,y-0.3));
-  const cx=T.x-M.fz*2.4,cz=T.z+M.fx*2.4,cy=gy(cx,cz);[[1.5,0.55],[1.15,0.45],[0.8,0.4],[0.45,0.35]].reduce((yy,[w,hh])=>{P.blob(cx-X,yy,cz-Z,w,hh,w*0.9,0x8d877c,{seg:7,rings:4,lump:0.25,dark:0.7});return yy+hh*0.8;},cy-0.15);
+  const cx=T.x-M.fz*2.4,cz=T.z+M.fx*2.4,cy=gy(cx,cz);
+  if(terrainArt){
+    peakStones(k.T,X,Z,gy,cx,cz,cy);
+    const x=T.x-X,z=T.z-Z;
+    P.box(x,y-.13,z,.78,.31,.78,0x817769);
+    P.box(x,y+.18,z,.68,.07,.68,0xbdb5a7);
+    P.box(x,y+1.20,z,.645,.05,.645,0x68604d);
+    P.cyl(x,y+1.33,z,.19,.024,0xa8853b,16);
+    P.cyl(x,y+1.354,z,.13,.012,0xe1b96e,16);
+    P.box(x,y+.73,z+.305,.39,.31,.021,0x564832);
+    for(const dx of [-.15,.15])for(const dy of [.77,1])
+      P.box(x+dx,y+dy,z+.318,.02,.02,.009,0xefca81);
+    for(const side of [-1,1])P.tube(x+.115*side,y+.812,z+.32,x,y+.96,z+.32,.014,.014,0xd8b565,5);
+  }else [[1.5,0.55],[1.15,0.45],[0.8,0.4],[0.45,0.35]].reduce((yy,[w,hh])=>{P.blob(cx-X,yy,cz-Z,w,hh,w*0.9,0x8d877c,{seg:7,rings:4,lump:0.25,dark:0.7});return yy+hh*0.8;},cy-0.15);
   k.boxes.push(oBoxMake(cx,cz,0,0.75,0.75,cy+1.4,cy-0.3));
   const bx=T.x+M.fx*3.2,bz=T.z+M.fz*3.2,g=gy(bx,bz),h=Math.atan2(-M.fx,-M.fz);
   twFrame([P],bx-X,bz-Z,h,()=>{for(const e of [-0.75,0.75])P.box(e,g-0.15,0,0.08,0.6,0.42,0x4a3a2a);for(let j=0;j<3;j++)P.box(0,g+0.4,-0.14+j*0.14,1.7,0.05,0.12,0x8a6040);P.box(0,g+0.5,0.2,1.7,0.4,0.05,0x8a6040);});

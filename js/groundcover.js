@@ -28,7 +28,20 @@ vec3 outcrop(vec3 c){
   vec3 stone=texture2D(groundStones,q*.28).rgb;
   float bed=texture2D(sdTex,q*.056).g;
   float dust=smoothstep(.34,.71,bed+.24*(stone.g-.45));
-  return mix(c,stone*vec3(.87,.88,.89),.18+.61*dust);
+  // Weathering follows the strata on steep faces. Dark fissures cross
+  // the worn shelves, with fine gravel settling on the flatter sections.
+  vec3 n=normalize(vNlN);
+  float peak=smoothstep(95.,148.,vNlW.y)*(1.-smoothstep(52.,115.,length(vSdV)));
+  vec3 worn=mix(c,stone*vec3(.87,.88,.89),.18+.61*dust);
+  if(peak<.01)return worn;
+  vec4 cracks=texture2D(sdTex,vNlW.xz*.235+vNlW.y*.051);
+  vec2 strata=vec2(dot(vNlW.xz,vec2(.08,.05)),vNlW.y*.37+bed*.19+vNlW.x*.031);
+  float layers=texture2D(sdTex,strata).g;
+  float top=smoothstep(.5,.94,n.y);
+  vec3 ledge=c*(.73+.53*layers+.55*(stone.r-.48));
+  ledge*=1.-cracks.b*(.48+.21*top);
+  ledge*=mix(vec3(.76,.8,.84),vec3(1.13,1.055,.94),smoothstep(.3,.68,bed));
+  return mix(worn,mix(ledge,worn,top*dust*.65),peak);
 }
 vec3 groundCover(vec3 base,float cover,float edge){
   vec2 p=vNlW.xz;
