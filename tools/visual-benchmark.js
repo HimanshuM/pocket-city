@@ -4,10 +4,10 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const results={},errors=[];
 const destination='screenshots/fidelity';
-mkdirSync(destination,{recursive:true});
+mkdirSync(process.env.PROFILE_URL?destination+'/iteration5':destination,{recursive:true});
 try{
   const context=await browser.newContext({viewport:{width:480,height:270}});
-  for(const visuals of ['original','all']){
+  for(const visuals of process.env.PROFILE_URL?['all']:['original','all']){
     const page=await context.newPage();
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error'&&/THREE|shader/i.test(m.text()))errors.push(m.text());});
@@ -21,7 +21,7 @@ try{
       const raf=requestAnimationFrame.bind(window);
       window.requestAnimationFrame=f=>f===window.loop?0:raf(f);
     });
-    const url=new URL(visuals==='original'&&process.env.BASELINE_URL||new URL('../dist/index.html',import.meta.url));
+    const url=new URL(process.env.PROFILE_URL||visuals==='original'&&process.env.BASELINE_URL||new URL('../dist/index.html',import.meta.url));
     url.searchParams.set('world','new');
     url.searchParams.set('visuals',visuals);
     await page.goto(url.href);
@@ -43,11 +43,28 @@ try{
           if(!renderer.info.render.calls)throw Error('Skipped frame');
         }
       }
-      return {times,preset:OPT.preset,eye:camera.position.toArray(),calls:renderer.info.render.calls};
+      const {calls,triangles}=renderer.info.render;
+      // One separate render to attribute submitted triangles without timing the instrumentation.
+      const groups={},draw=renderer.renderBufferDirect;
+      renderer.renderBufferDirect=function(...args){
+        const [,,,mat,obj]=args;
+        const bucket=obj===terFar?'island distance':NWF.land?.includes(obj)?'world distance':
+          obj.isSkinnedMesh?'characters':mat===propMat?'props':mat===terMat?'ground':
+          mat===facadeMat?'walls':obj.customDepthMaterial?.map?'leaves':mat.type;
+        const entry=groups[bucket]??={calls:0,triangles:0};
+        const n=renderer.info.render.triangles;
+        draw.apply(this,args);
+        entry.calls++;
+        entry.triangles+=renderer.info.render.triangles-n;
+      };
+      renderFrame();
+      renderer.renderBufferDirect=draw;
+      return {times,preset:OPT.preset,eye:camera.position.toArray(),calls,triangles,groups};
     });
-    console.log(visuals,results[visuals].eye,results[visuals].calls);
+    console.log(visuals,results[visuals].eye,results[visuals].calls,results[visuals].groups);
     await page.close();
   }
   if(errors.length)throw Error(errors.join(', '));
-  writeFileSync(destination+'/benchmark.json',JSON.stringify(results,null,2));
+  if(process.env.PROFILE_URL)writeFileSync(destination+'/iteration5/profile.json',JSON.stringify(results.all,null,2));
+  else writeFileSync(destination+'/benchmark.json',JSON.stringify(results,null,2));
 }finally{await browser.close();}

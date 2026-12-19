@@ -8,9 +8,10 @@ const comparePass=process.argv.includes('--refinements');
 const environment=process.argv.includes('--environment');
 const interiors=process.argv.includes('--interiors');
 const outdoors=process.argv.includes('--outdoors');
-assert([comparePass,environment,interiors,outdoors].filter(Boolean).length<=1,'Choose one comparison per run');
-const original=!comparePass&&!environment&&!interiors&&!outdoors;
-const prior=outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
+const landscape=process.argv.includes('--landscape');
+assert([comparePass,environment,interiors,outdoors,landscape].filter(Boolean).length<=1,'Choose one comparison per run');
+const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape;
+const prior=landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
 const series=folder=>{
   const baseline=original?'before':prior+folder;
   return {baseline,folder,before:json(dir+baseline+'/report.json'),after:json(dir+folder+'/report.json')};
@@ -27,7 +28,10 @@ for(const item of assets){
   assert.equal(file.length,item.bytes,item.local);
   assert.equal(createHash('sha256').update(file).digest('hex'),item.sha256,item.local);
 }
-const titles=outdoors?{
+const titles=landscape?{
+  islands:'Coast and neighbouring islands',summit:'Lone Peak summit',harbour:'Harbour Town aerial',
+  jungle:'Lone Peak jungle',market:'Market Street',front:'Shopfronts',farm:'Farmland'
+}:outdoors?{
   circle:'Harbour roundabout',arrival:'Sunset Cay car hire',market:'Market Street',front:'Balconies and signs',
   lamp:'Street lamp',harbour:'Harbour Town aerial',jungle:'Lone Peak jungle',trail:'Trail hillside',car:'Hire car'
 }:interiors?{
@@ -118,6 +122,58 @@ storage, render targets, skeleton textures and driver overhead. Total GPU memory
 See [the experiment notes](photorealism-experiment.md) for reproduction and interpretation.
 `;
 if(original)writeFileSync('docs/visual-performance.md',report);
+if(landscape){
+  const priorRun=json(dir+'iteration5/profile.json'),now=live.all;
+  assert.deepEqual(priorRun.eye,now.eye);
+  assert.equal(priorRun.preset,now.preset);
+  assert.equal(priorRun.times.length,100);
+  const run=[ms,fps,low,v=>v.calls,v=>comma(v.triangles)].map(fn=>pair(priorRun,now,fn));
+  const cuts=Object.keys(titles).map(k=>100*(1-after.views[k].triangles/before.views[k].triangles));
+  const terrain=v=>comma(v.groups['island distance'].triangles+v.groups['world distance'].triangles);
+  writeFileSync('docs/landscape-performance.md',`# Distant scenery and rendering cost
+
+These pairs compare the previous outdoor pass (\`6c3b6a5\`) with the new landscape
+pass. Both use \`world=new&visuals=all\`. The renderer was ${before.gpu}.
+Neither the Ryzen integrated Radeon nor the M3 was available for measurement.
+
+## Starting view in motion
+
+Both builds advance the full game by 1/60 second per frame on Low at 480 × 270
+and 75% render scale. After 10 warmup frames we measure 100 frames including
+pixel readback. The 1% low is based on the single slowest frame. The last
+camera position matches. Streaming progresses on a time budget, so the
+number of completed tiles can differ. These are separate software runs.
+
+| Mean ms | Mean FPS | 1% low FPS | Last frame calls | Last frame triangles |
+|---|---|---|---|---|
+| ${run.join(' | ')} |
+
+One extra untimed render at the end attributed ${pair(priorRun,now,terrain)} triangles
+to the island and world terrain batches. This excludes nearby tiles and the
+separately instanced jungle. The full comparison against the original art is
+in [visual performance](visual-performance.md).
+
+## Fixed cameras
+
+Each pair uses the same camera position, orientation and field of view at
+960 × 540, Medium, clear skies and 0.41 of a day. Both builds visit the same
+13 views in order. Measurements include pixel readback and ${after.views.market.times.length} renders
+after one warmup. These short samples vary with system load. Triangle counts
+include all passes. The coast, summit and harbour views submitted
+${cuts.slice(0,3).map(n=>n.toFixed(1)+'%').join(', ')} fewer triangles respectively.
+
+| View | Mean ms | Render FPS | Calls | Triangles | Textures | Mesh MiB |
+|---|---|---|---|---|---|---|
+${rows.join('\n')}
+
+Mesh MiB counts unique buffers on visible scene objects, including the extra
+indices used to draw across the angle boundary. It excludes driver overhead,
+skeletons, render targets and textures. The generated 512 × 128 tree sheet
+with mipmaps and 1024 × 1024 single-channel shade map together need about
+1.33 MiB. Texture counts include retained resources from earlier views.
+See the [experiment notes](photorealism-experiment.md) for reproduction.
+`);
+}
 if(outdoors)writeFileSync('docs/outdoor-performance.md',`# Sunset Cay outdoor comparison
 
 Each pair compares the previous experimental build (\`09c7886\`) with the updated
@@ -175,13 +231,13 @@ const motion=json(dir+'motion/clip.json');
 assert.equal(motion.length,96);
 const previous=comparePass?json(dir+'iteration1/motion/clip.json'):null;
 if(previous)assert.equal(previous.length,motion.length);
-const output=dir+(outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
+const output=dir+(landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
 let template=readFileSync('tools/visual-viewer.html','utf8');
 if(!original){
   const from=comparePass?'First pass':'Previous',to=comparePass?'Refined':'Updated';
   template=template.replaceAll('Original',from).replace('the original view','the '+from.toLowerCase()+' view')
     .replace('Experimental view',to+' view').replaceAll('Experiment',to).replace('→ experiment','→ '+to.toLowerCase())
-    .replace('Visual experiment',outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
+    .replace('Visual experiment',landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
 }
 writeFileSync(output,template.replace('/*SLIDES*/',()=>JSON.stringify(slides))
   .replace('/*MOTION*/',()=>JSON.stringify(motion)).replace('/*PREVIOUS*/',()=>JSON.stringify(previous)));

@@ -1,8 +1,8 @@
 # Pocket City visual experiment
 
 This is an opt-in experiment on `photorealism-experiment`, starting from `e7beb49`.
-The latest changes are easiest to spot around Sunset Cay car hire, the roundabout
-and Market Street. The world still has a stylized appearance, especially from the air.
+The latest changes are easiest to see from Lone Peak and across the strait.
+At street level, start at Sunset Cay car hire and head to Market Street.
 
 ## Try it
 
@@ -18,10 +18,53 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Looking across the islands
+
+Open `screenshots/fidelity/landscape.html` to compare seven matched scenes against
+the previous outdoor build (`6c3b6a5`). Start with the beach on the left of the
+island view. The ground used to disappear behind the water in that strip. The
+second scene shows the roads, trees and windows from the summit.
+The [landscape measurements](landscape-performance.md) cover the same cameras
+and a 100-frame test at car hire.
+
+The fixed-camera tables use a complete second capture of the experimental
+build. The first run under heavy load averaged 4,064 ms per frame for the
+island view. The same view took 823 ms on the repeat. Treat the software
+timings as diagnostics. The reduction in submitted triangles was consistent
+across both runs. The live test at car hire showed only a small change in
+frame time from the preceding outdoor build, and enabling all the experimental
+art still took more time per frame than the original game.
+
+Use `?world=new&visuals=landscape` for the distance changes alone. They are
+included in `visuals=all`. Keep **Distant skyline** on to see the far scenery.
+
+- The far island mesh uses a smaller depth offset. Its roads follow the
+  coarse ground, and lower coastal slopes stay above the water. The outer
+  part of the nearby water plane gradually matches the distant sea colour.
+- A shared tree placement routine uses the original tile seed. The far mesh
+  samples a coarser slope grid, so some sites still differ on steep hills.
+  Four locally drawn tree silhouettes share a 512 × 128 sheet. Each distant
+  crown takes two triangles, including the forest beyond the near models.
+  A single-channel ground texture adds contact shade and an approximate
+  shadow in the direction away from the sun.
+- The renderer sorts terrain patches by angle when it rebuilds each mesh.
+  On each camera turn it excludes the largest continuous group of offscreen
+  patches. A repeated index buffer lets one draw call cross the angle boundary.
+  The same test runs independently for the reflection camera.
+- The town meshes keep balcony fittings, joinery and flowering plants
+  at the end of their index buffers. Low, Medium and High draw those parts
+  within 54, 100 and 152 metres of the tile respectively. The structure,
+  entrances, collisions and shop layouts remain in place.
+
+Roof shapes and tree silhouettes repeat, distant mountain edges can look
+angular, and ground colour still changes at some tile boundaries. Flight
+can reveal loading and detail transitions. The game generates the artwork
+locally with no additional third-party files.
+
 ## Outdoors on Sunset Cay
 
 Open `screenshots/fidelity/outdoors.html` to move a divider between the previous
-experiment (`09c7886`) and this pass. Both sides use all visual categories. Compare
+experiment (`09c7886`) and the outdoor pass (`6c3b6a5`). Both sides use all visual categories. Compare
 the trees behind the parked cars, the planting around the roundabout, the shop
 signs seen along the street and the trail hillside. The [outdoor measurements](outdoor-performance.md)
 cover the same nine views.
@@ -44,7 +87,7 @@ by the game. No additional third-party inputs are required.
 
 The clearest improvement is at walking distance. The leaf clusters can look flat
 edge-on, and the distant terrain still switches to simplified trees and buildings.
-The aerial island view shows an existing seam between the near and far ground.
+The later landscape pass addresses the coastal gap in that build.
 The added plant batches increase draw calls even where the trees use fewer triangles.
 At the roundabout, calls rose from 179 to 214 while triangle counts fell from
 1,039,049 to 1,015,386. The outdoor gallery opens on that view.
@@ -157,6 +200,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `buildings` | Harbour Town's lot coordinates drive window frames, sills, door panels, handles, eaves, gutters, downpipes, ridge caps and tiled slopes. Shops have illuminated signs, scalloped awnings, framed windows and furnished interiors. Plaster and weatherboard detail also apply to matching styles of the shared façade material. |
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
+| `landscape` | Island and world terrain visibility, distant trees, ground shade, windows, shoreline and harbour detail ranges. |
 | `farm` | Existing wheat and barley cells grow instanced stems with grain heads and awns. The field fence uses capped posts, rails and a diagonal brace. Both respect existing placements. |
 
 `js/visuals.js` prioritizes the player and caches one promise per model. The game continues
@@ -169,8 +213,9 @@ locally. No art needs a network connection during play.
 
 The character materials use glTF base color, roughness, masked hair and clothing normal maps
 where available. Their output is converted for the existing display-space renderer.
-Tree and building scans modulate the game's existing shaded materials. There is no global
-lighting, ocean, weather, terrain or post-processing change.
+Tree and building scans modulate the game's existing shaded materials. The landscape option
+changes the materials where the near and distant scenery meet. Global lighting,
+weather, terrain generation and post-processing are unchanged.
 
 ## Reproduce
 
@@ -202,6 +247,21 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+To regenerate the landscape comparison, set `PREVIOUS_URL` to the URL of the
+built `index.html` from `6c3b6a5`. Keep the regular `after` capture and benchmark
+from the commands above. Run the previous build with the current tools.
+
+```sh
+GAME_URL="$PREVIOUS_URL" node tools/visual-check.js iteration5/after
+PROFILE_URL="$PREVIOUS_URL" node tools/visual-benchmark.js
+node tools/visual-report.js --landscape
+node tools/visual-viewer-check.js
+```
+
+The viewer test checks the terrain draw range at 32 camera orientations and
+compares two frozen renders with the visibility cut enabled and disabled.
+It also verifies that distant town fittings return when the viewer moves closer.
 
 To regenerate the outdoor comparison, set `PREVIOUS_URL` to the built `index.html`
 from `09c7886`. Use the current capture tool and keep the regular `after` capture
@@ -281,8 +341,9 @@ python3 tools/assets/surfaces.py
    Swimming, every vehicle seat, accessories and all first-person combinations still need review.
 3. Add more outfits and a transition between crowd levels. The same three adults recur, and
    appearance can switch abruptly at the distance limit. Specialized crowds retain older artwork.
-4. Improve distant conifer and tropical tree silhouettes. Canopy fades still show a dither
-   pattern. Distant terrain seams and simplified aerial silhouettes are visible in both builds.
+4. Match tree placement on steep slopes across detail levels and blend the ground
+   colour at tile boundaries. Vary the four distant tree silhouettes and soften
+   the dither pattern that appears as the canopy fades.
 5. Shelf contents and wall prints repeat, and the interior lighting uses fixed highlights.
    Add more stock variants and refine the lighting near entrances. Further work includes full vehicle bodies, boats, stone
    outcrops, logs and agricultural equipment. Current vehicle and farm changes are concentrated

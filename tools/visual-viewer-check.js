@@ -26,6 +26,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('landscape.html',dir)))await checkGallery('landscape',7);
   if(existsSync(new URL('outdoors.html',dir)))await checkGallery('outdoors',9);
   if(existsSync(new URL('interiors.html',dir)))await checkGallery('interiors',9);
   if(existsSync(new URL('environment.html',dir)))await checkGallery('environment',9);
@@ -44,6 +45,7 @@ try{
     await page.evaluate(()=>Promise.all([...document.querySelectorAll('#poses img')].map(img=>img.decode())));
     await page.screenshot({path:'screenshots/fidelity/refinements.png',fullPage:true});
   }
+  await page.setViewportSize({width:640,height:360});
   await page.goto(new URL('../dist/experiment.html',import.meta.url).href);
   await page.waitForFunction(()=>window.pocketCity?.ready,null,{timeout:150000});
   const loaded=await page.evaluate(async()=>{
@@ -51,6 +53,93 @@ try{
     return [pocketCity.world,!!player.man.visual,visualAssets.models.size,visualAssets.failures];
   });
   assert.deepEqual(loaded,['new',true,4,[]]);
+  const turns=await page.evaluate(()=>{
+    // Check coverage against actual vertices, independently of the bounds
+    // test. A camera turn can cross the boundary of the repeated index strip.
+    // Centre on Sunset Cay so there are patches on both sides of due west.
+    const F={x:14800,z:-2000},key=Math.floor(F.x/CH)+','+Math.floor(F.z/CH)+',';
+    for(let i=0;i<2500&&!terFarKey.startsWith(key);i++)updateFarTerrain(F);
+    if(!terFarKey.startsWith(key))throw Error('Incomplete island terrain');
+    const mesh=terFar,geo=mesh.geometry,points=geo.attributes.position;
+    const {arc,total}=geo.userData,indices=geo.index.array;
+    if(!arc?.length||total*2!==indices.length)throw Error('Missing landscape sections');
+    for(let i=0;i<total;i++){
+      if(indices[i]!==indices[i+total]||indices[i]>=points.count)throw Error('Invalid horizon index');
+    }
+    let checked=0,wrapped=0,culled=0;
+    const eye=camera.clone(),p=eye.position.clone();
+    for(const pitch of [0,-.54])for(let j=0;j<16;j++){
+      const a=j*Math.PI/8;
+      eye.position.set(F.x,pitch?144:4,F.z);
+      eye.lookAt(F.x+Math.sin(a),eye.position.y+pitch,F.z+Math.cos(a));
+      eye.updateMatrixWorld();
+      mesh.onBeforeRender(renderer,scene,eye,geo);
+      const {start,count}=geo.drawRange;
+      if(start<0||count>total||start+count>indices.length||count%3)throw Error('Invalid draw range');
+      if(start+count>total)wrapped++;
+      if(count<total)culled++;
+      for(const part of arc){
+        if((part.begin-start+total)%total<count)continue;
+        for(let q=part.begin;q<part.end;q+=3){
+          p.fromBufferAttribute(points,indices[q]).applyMatrix4(eye.matrixWorldInverse);
+          if(p.z>=0)continue;
+          p.applyMatrix4(eye.projectionMatrix);
+          if(Math.abs(p.x)<1&&Math.abs(p.y)<1)throw Error('Visible terrain was culled');
+        }
+      }
+      checked++;
+    }
+    // Draw the same frozen horizon with and without the angular cut.
+    // Layer 31 isolates the distant terrain from the moving game objects.
+    const gl=renderer.getContext(),width=384,height=216;
+    const pixels=new Uint8Array(width*height*4),full=pixels.slice();
+    const renderSize=[renderer.domElement.width,renderer.domElement.height];
+    const ratio=renderer.getPixelRatio(),shadows=renderer.shadowMap.enabled,target=renderer.getRenderTarget();
+    const layers=mesh.layers.mask,draw=mesh.onBeforeRender;
+    renderer.shadowMap.enabled=false;
+    renderer.setRenderTarget(null);
+    renderer.setPixelRatio(1);renderer.setSize(width,height,false);
+    mesh.layers.enable(31);eye.layers.set(31);
+    eye.aspect=width/height;eye.updateProjectionMatrix();
+    eye.position.set(F.x,115,F.z);
+    let changes=0;
+    try{
+      for(const dir of [-1,1]){
+        eye.lookAt(F.x+dir,114.8,F.z);
+        mesh.onBeforeRender=draw;
+        renderer.render(scene,eye);
+        gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        mesh.onBeforeRender=()=>geo.setDrawRange(0,total);
+        renderer.render(scene,eye);
+        gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,full);
+        if(!full.some((v,i)=>v!==full[i%4]))throw Error('Empty horizon pass in direction '+dir);
+        for(let i=0;i<pixels.length;i++)if(pixels[i]!==full[i])changes++;
+      }
+      if(changes)throw Error('Offscreen culling changed '+changes+' visible channels');
+    }finally{
+      mesh.layers.mask=layers;mesh.onBeforeRender=draw;
+      renderer.shadowMap.enabled=shadows;
+      renderer.setPixelRatio(ratio);renderer.setSize(renderSize[0]/ratio,renderSize[1]/ratio,false);
+      renderer.setRenderTarget(target);
+      mesh.onBeforeRender(renderer,scene,camera,geo);
+    }
+    const tile=[...chunks.values()].find(ch=>ch.fittings?.length);
+    if(!tile)throw Error('No town fittings at spawn');
+    const t=tile.grp.position;
+    for(const [preset,reach] of [['low',54],['medium',100],['high',152]]){
+      for(const gap of [0,reach+1,reach-1]){
+        showFittings([tile],{x:t.x+HALF+gap,z:t.z},preset);
+        for(const [m,limit] of tile.fittings){
+          if(m.geometry.drawRange.count!==(gap>reach?limit:Infinity))throw Error('Incorrect fitting distance');
+          if(m.visible!==(gap<=reach||limit>0))throw Error('Incorrect fitting visibility');
+        }
+      }
+    }
+    showFittings(chunks,camera.position,OPT.preset);
+    return {checked,wrapped,culled,changes};
+  });
+  assert(turns.checked===32&&turns.wrapped>0&&turns.culled>0,JSON.stringify(turns));
+  console.log('Verified horizon coverage and three detail ranges',turns);
   const counts=await page.evaluate(()=>{
     const fern=scene.children.find(m=>m.isInstancedMesh&&m.material.defines?.GR_FERN);
     if(!fern||fern.material.map!==gardenMaterial().map)throw Error('Missing shared fern texture');
