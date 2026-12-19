@@ -269,14 +269,14 @@ const ROCK_MIX=`{float rk=clamp(vSdU-0.02,0.0,1.0);vec3 c0=diffuseColor.rgb;
 function addSurface(mat,which,ground){
   const prev=mat.onBeforeCompile,tr=which!=='all';
   const scans=terrainArt&&(mat===propMat||mat===terMat);
-  // Only the island ground and trail reserve uv.y >= 2. Leave the city,
-  // vegetation and unmarked materials on their existing surface paths.
+  // Trail vertices store signed metres across the tread in uv.x and 2
+  // in uv.y. Roof slopes also start at 2 but their uv.x starts at 4096.
   const marker=which==='prop'?'uv.y':scans?'max(.9,uv.y)':'0.9';
   const ordinary=which==='ter'?ROCK_MIX:'diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);';
   const detail=!scans?ordinary:which==='ter'?ROCK_MIX.replace(
     'surfDetail(c0,vSd)','vSd>1.5&&c0.g>c0.r?groundCover(c0,vSd-3.,0.):surfDetail(c0,vSd)').replace(
     'rockDetail(c0,g1);','rockDetail(c0,g1);if(vSd>1.5)c1=outcrop(c1);'):
-    'if(vSd>1.5)diffuseColor.rgb=groundCover(diffuseColor.rgb,0.,abs(vSdU));else '+ordinary;
+    'if(abs(vSd-2.)<.01&&abs(vSdU)<2.)diffuseColor.rgb=groundCover(diffuseColor.rgb,0.,abs(vSdU));else '+ordinary;
   mat.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);Object.assign(sh.uniforms,SD_U);
     if(scans)Object.assign(sh.uniforms,groundScans());
     // (this goes in straight after begin_vertex, so before the wind bends a tree: js/clouds.js)
