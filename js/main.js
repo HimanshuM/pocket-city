@@ -91,7 +91,8 @@ import {updateUpstairs} from './v2upstairs.js';
 import {updateCayTraffic} from './v2traffic.js';
 import {updateTownFolk} from './v2folk.js';
 import {D2,htW,updateHotel} from './v2hotel.js';
-import {caW,updateCastle} from './v2castle.js';
+import {ruinsArt} from './ruins.js';
+import {caHead,caW,updateCastle} from './v2castle.js';
 import {REEF,SW_TOP,updateSea} from './v2sea.js';
 import {updateThings} from './v2things.js';
 import {updateService} from './v2service.js';
@@ -145,7 +146,8 @@ function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
 // (js/mainline.js, js/mltrack.js, js/trains.js), then bus stops.
 // (a step marked 'old' is the old world's alone: skipped in the new world, NEW_WORLD; 'new' the other way round. A step
 // may be async (it returns a promise): boot waits for it)
-const trailStart=NEW_WORLD&&terrainArt&&new URLSearchParams(location.search).get('start')==='trail';
+const preview=new URLSearchParams(location.search).get('start');
+const trailStart=NEW_WORLD&&terrainArt&&preview==='trail',ruinsStart=NEW_WORLD&&ruinsArt&&preview==='ruins';
 const BOOT=[
   ['Laying out the highways and country roads',16,()=>{setupHighways();gcSetup();},'old'],  // (and the Goldcrest Bridge: js/estate.js)
   ['Digging the rivers',12,setupRivers,'old'],
@@ -166,7 +168,13 @@ const BOOT=[
     $('introNote').textContent="Welcome back! You're outside your home, and your car is waiting in your yellow parking bay.";}}],
   // for now the game starts on Sunset Cay, by the car hire lot at the ferry jetty (V2_START in js/v2.js), with your car there
   ['Sailing to Sunset Cay',0.1,()=>{
-    // Only the trail preview starts here. Keep saved homes and parking intact.
+    // The two outdoor previews leave saved homes and parking intact.
+    if(ruinsStart){
+      pocketCity.ruins();
+      cam.yaw=player.h=caHead(0,1);
+      $('introNote').textContent="You're at the castle on Sunset Cay. Walk through the arch and look for the carved stone.";
+      return;
+    }
     if(trailStart&&TRAIL.pts?.length){
       pocketCity.trail();
       cam.yaw=player.h=Math.atan2(-TRAIL.pad.nx,-TRAIL.pad.nz);
@@ -185,7 +193,7 @@ const BOOT=[
     if(OLD_WORLD)for(let i=0;i<OPT.crowd;i++)addPed();
     if(OLD_WORLD)initBuses();
     player.man.g.position.set(player.x,player.y,player.z);
-    if(trailStart)camera.position.set(player.x+Math.sin(cam.yaw)*4,player.y+2.7,player.z+Math.cos(cam.yaw)*4);
+    if(trailStart||ruinsStart)camera.position.set(player.x+Math.sin(cam.yaw)*4,player.y+2.7,player.z+Math.cos(cam.yaw)*4);
     else camera.position.set(player.x,4,player.z+7);}]];
 const BOOT_NOW=BOOT.filter(s=>s[3]!==(OLD_WORLD?'new':'old'));
 const bootPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));  // (the next frame drawn)

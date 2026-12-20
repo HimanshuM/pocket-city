@@ -137,7 +137,7 @@ function panel(V,tile,points,tint,lo=0,hi=1){
   // GB.tquad adds 2 to U for the vehicle atlas. Here the map is bound directly.
   V.tquad(points,[0,1,0],tint,[[u-2,b],[u-1.508,b],[u-1.508,d],[u-2,d]]);
 }
-function spray(V,tile,x,y,z,w,h,angle,lean,tint){
+function gardenSpray(V,tile,x,y,z,w,h,angle,lean,tint){
   const dx=Math.cos(angle),dz=Math.sin(angle);
   const pt=(s,t)=>[x+dx*w*s*.5-dz*lean*t,y+t*h,z+dz*w*s*.5+dx*lean*t];
   panel(V,tile,[pt(-1,0),pt(1,0),pt(1,1),pt(-1,1)],tint);
@@ -149,7 +149,7 @@ function islandTree(P,V,x,y,z,s,pine,seed){
     P.cyl(x,y,z,.204*s,6.4*s,bark,7,.045*s,{top:false});
     for(let i=0;i<18;i++){
       const t=i/18,b=a+i*2.4,reach=(1.87-1.43*t)*s;
-      spray(V,1,x,y+(1.52+4.8*t)*s,z,reach*1.62,s*(.76+r()*.72),b,reach,shade(0x779f8d,.64+t*.46));
+      gardenSpray(V,1,x,y+(1.52+4.8*t)*s,z,reach*1.62,s*(.76+r()*.72),b,reach,shade(0x779f8d,.64+t*.46));
     }
     return;
   }
@@ -159,7 +159,7 @@ function islandTree(P,V,x,y,z,s,pine,seed){
     const b=a+i*2.4,t=i/7,h=(1.9+t*2.25+r()*.58)*s,len=s*(1.52-t*1.09);
     const u=x+len*Math.cos(b),v=z+len*Math.sin(b),Y=fork+h*.56;
     P.tube(x,fork-s*.12,z,u,Y,v,.115*s,.038*s,bark,5,{top:false});
-    for(let j=0;j<3;j++)spray(V,1,u,Y-.32*s,v,s*(2.4+r()),s*(1.84+r()*.9),b+j*2.09,s*(.61+r()*.82),shade(colour,.78+t*.32+r()*.24));
+    for(let j=0;j<3;j++)gardenSpray(V,1,u,Y-.32*s,v,s*(2.4+r()),s*(1.84+r()*.9),b+j*2.09,s*(.61+r()*.82),shade(colour,.78+t*.32+r()*.24));
   }
 }
 
@@ -184,14 +184,14 @@ function palmCrown(P,V,x,y,z,h,seed){
 
 function gardenBed(V,x,y,z,size,seed,bloom){
   const a=seed%710*.01;
-  for(let j=0;j<4;j++)spray(V,bloom&&j%2===0?0:3,x,y,z,1.82*size,size*(bloom&&j%2===0?1.42:.79+j*.07),a+j*1.63,.53*size,shade(0xffefc6,.79+.109*j));
+  for(let j=0;j<4;j++)gardenSpray(V,bloom&&j%2===0?0:3,x,y,z,1.82*size,size*(bloom&&j%2===0?1.42:.79+j*.07),a+j*1.63,.53*size,shade(0xffefc6,.79+.109*j));
 }
 
 function flowerBox(V,x,y,z,len,seed){
   const r=rng(seed),tint=seed%2?0xffcbac:0xffe7f9;
   for(let j=0;j<7;j++){
     const a=(j/6-.5)*len*.98;
-    spray(V,j%3?0:1,x+a,y,z,.73+r()*.54,j%2?.32+r()*.52:-.33-r()*.55,r()*.83-.41,.11+r()*.21,tint);
+    gardenSpray(V,j%3?0:1,x+a,y,z,.73+r()*.54,j%2?.32+r()*.52:-.33-r()*.55,r()*.83-.41,.11+r()*.21,tint);
   }
 }
 
@@ -204,14 +204,14 @@ function climbingRose(P,V,B){
   for(let i=0;i<10;i++){
     const end=[base+r()*.21-.1,y0+(i+1)*.32,z+r()*.057];
     P.tube(...last,...end,.069-i*.004,.063-i*.004,0x5e4633,4,{top:false});last=end;
-    if(i>1)for(let j=0;j<2;j++)spray(V,i%3===0?0:1,...end,.59+r()*.52,.74+r()*.51,j*.99-.4,.1+r()*.24,tint);
+    if(i>1)for(let j=0;j<2;j++)gardenSpray(V,i%3===0?0:1,...end,.59+r()*.52,.74+r()*.51,j*.99-.4,.1+r()*.24,tint);
   }
   const span=Math.min(w-1,2.8+r()*4.8);
   P.tube(...last,base-side*span,y0+3.15,z+.09,.048,.022,0x71512d,5,{top:false});
   for(let j=0;j<span*2.8;j++){
     const x=base-side*j/2.8,t=j/(span*2.8);
     const h=.42+r()*(1.11-.53*t);
-    spray(V,j%4?0:1,x,y0+3.2,z+.18,1.42+r()*.68,j%2?h:-Math.min(.97,h),r()*.78-.39,.12+r()*.29,tint);
+    gardenSpray(V,j%4?0:1,x,y0+3.2,z+.18,1.42+r()*.68,j%2?h:-Math.min(.97,h),r()*.78-.39,.12+r()*.29,tint);
   }
 }
-export {gardenFinish,gardenMaterial,gardenMesh,islandTree,palmCrown,gardenBed,flowerBox,climbingRose};
+export {gardenSpray,gardenFinish,gardenMaterial,gardenMesh,islandTree,palmCrown,gardenBed,flowerBox,climbingRose};

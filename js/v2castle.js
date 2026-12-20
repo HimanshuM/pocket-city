@@ -14,6 +14,9 @@ import {BM,bmLabel,bmX,bmZ} from './worldmap.js';
 import {toast} from './save.js';
 import {V2_CLIFF,v2Dist,v2H,v2Hn} from './v2.js';
 import {addSpace} from './v2space.js';
+import {gardenMesh} from './islandgarden.js';
+import {ruinsArt,updateRuins,ruinsMaterial,bakeRuins,wallDress,gateway,roundTower,courtyard,caveDress,
+  fireBasket,vault,MASON,PAVING,CAVE,CRYSTAL,POOL} from './ruins.js';
 import {tunMat} from './v2tunnel.js';
 import {WALLET,walletSave} from './v2shops.js';
 import {close,panel} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -104,7 +107,7 @@ const PAGES={page1:['A torn page','<h3>…the third day of the storm</h3><p>The 
   page2:['A damp page','<h3>…below the hall</h3><p>The well keeps my silver; the sea keeps my ship.</p><p>The key I have given to the cave, where the water sings and the stones shine. Follow the old way west, from fire to sea.</p>'],
   page3:['A page in a bottle','<h3>The last page</h3><p>If you are reading this, you have walked my way from fire to sea, as I did each night to look for her sails.</p><p>Take the key back to the chest beneath the hall. What is in it was always meant for whoever came looking.</p>']};
 const CA_FIND={stone:{u:5,v:-20,y:CAH,r:1.8,name:'read the carving',use:()=>panel('An old stone','','<div class="board" style="background:#7d7468;border-color:#5a5248"><h3>Carved, worn by the wind</h3><p><i>Where the fire once burned, the floor remembers the way down.</i></p><p><i>From fire to sea, the wren flies home.</i></p></div>',[['Step back','',close]])},
-  trap:{u:-5.5,v:-4,y:CAH,r:2.2,name:'look at the worn stone slab',off:()=>caGot('trap'),use:()=>{caGain('trap');CA.slab&&(CA.slab.position.x=1.7);toast('The slab grinds aside. Steps lead down into the dark.');close();}},
+  trap:{u:-5.5,v:-4,y:CAH,r:2.2,name:'look at the worn stone slab',off:()=>caGot('trap'),use:()=>{caGain('trap');CA.slab&&(CA.slab.position.x=ruinsArt?-5.5+1.7:1.7);toast('The slab grinds aside. Steps lead down into the dark.');close();}},
   well:{u:-2,v:11,y:CAH,r:2.2,name:'look into the well',use:()=>panel('The old well','','<div class="board" style="background:#5a6470;border-color:#3e444c"><p>You drop a pebble. A long moment… then a splash, far below.</p><p>'+(caGot('ring')?'Nothing glints down there now.':'Something down there catches the light.')+'</p></div>',[['Step back','',close]])},
   page1:{u:25,v:17,y:CAH+10.5,r:1.6,name:'pick up the old page',off:()=>caGot('page1'),use:()=>readPage('page1')},
   page2:{u:2.6,v:14.6,y:CAH-7,r:1.6,name:'pick up the damp page',off:()=>caGot('page2'),use:()=>readPage('page2')},
@@ -120,37 +123,45 @@ const CA_THINGS=Object.entries(CA_FIND).map(([id,f])=>{const [x,z]=caW(f.u,f.v);
 
 /* building it (once, near) */
 function castleBuild(){const P=new GB(),G=new GB(),U=new GB(),UC=new GB(),r=rng(1066),boxes=[],lamps=[];
+  const V=ruinsArt?new GB():null;
+  if(ruinsArt)P.uvy=MASON;
   const sol=(u0,v0,u1,v1,top,bot)=>{const [x,z]=caW((u0+u1)/2,(v0+v1)/2);boxes.push(oBoxMake(x,z,CA.h,Math.abs(u1-u0)/2,Math.abs(v1-v0)/2,top,bot));};
   const stone=()=>shade(pick([0xc4b8a2,0xb8ad98,0xcdc2ac,0xafa48f],r),0.92+r()*0.14);
   // a wall run from (u0, v0) to (u1, v1) (along one axis), broken to stumps here and there, a breach or two
   const wallRun=(u0,v0,u1,v1,hi,gaps=[])=>{const alongU=v0===v1,L=alongU?Math.abs(u1-u0):Math.abs(v1-v0),n=Math.ceil(L/2),sg=alongU?Math.sign(u1-u0):Math.sign(v1-v0);
     for(let i=0;i<n;i++){const a=i*L/n,b=(i+1)*L/n,m=(a+b)/2;if(gaps.some(([g0,g1])=>m>g0&&m<g1))continue;const h=r()<0.15?0.4+r()*0.8:hi*(0.45+r()*0.55),cu=alongU?u0+sg*m:u0,cv=alongU?v0:v0+sg*m;
       if(alongU){P.box(cu,CAH-0.3,cv,b-a+0.02,h+0.3,1.6,stone());sol(cu-(b-a)/2,cv-0.8,cu+(b-a)/2,cv+0.8,CAH+h,CAH-1);}else{P.box(cu,CAH-0.3,cv,1.6,h+0.3,b-a+0.02,stone());sol(cu-0.8,cv-(b-a)/2,cu+0.8,cv+(b-a)/2,CAH+h,CAH-1);}
+      if(ruinsArt)wallDress(P,V,CAH,cu,cv,h,alongU,b-a);
       if(h>2&&r()<0.5)P.box(cu+(alongU?0:(r()-0.5)*0.4),CAH+h,cv+(alongU?(r()-0.5)*0.4:0),alongU?(b-a)*0.5:0.7,0.5,alongU?0.7:(b-a)*0.5,stone());}};
   const rubble=(u,v,n,sp)=>{for(let i=0;i<n;i++)P.blob(u+(r()-0.5)*sp,CAH-0.25,v+(r()-0.5)*sp,0.5+r()*0.8,0.35+r()*0.5,0.5+r()*0.8,stone(),{seg:6,rings:3,lump:0.3});};
   // the curtain walls, the gatehouse, the round towers at the corners
   wallRun(-28,-24,-3,-24,6);wallRun(3,-24,28,-24,6);wallRun(-28,20,22,20,5,[[18,24]]);wallRun(-28,-24,-28,20,6,[[14,19]]);wallRun(28,-24,28,14,6,[[30,34]]);
   for(const s of [-1,1]){P.box(s*4.2,CAH-0.3,-24,3.2,9.3,4,stone());sol(s*4.2-1.6,-26,s*4.2+1.6,-22,CAH+9,CAH-1);}P.box(0,CAH+5.5,-24,5.2,2.5,3.6,stone());sol(-2.6,-25.8,2.6,-22.2,CAH+8,CAH+5.5);
-  for(const [u,v,hh] of [[-28,-24,7],[28,-24,9],[-28,20,5]]){P.cyl(u,CAH-0.3,v,3.2,hh,stone(),12,2.9);sol(u-3,v-3,u+3,v+3,CAH+hh,CAH-1);rubble(u+(u>0?-4:4),v+(v>0?-4:4),5,4);}
+  if(ruinsArt)gateway(P,V,CAH);
+  for(const [u,v,hh] of [[-28,-24,7],[28,-24,9],[-28,20,5]]){P.cyl(u,CAH-0.3,v,3.2,hh,stone(),12,2.9);if(ruinsArt)roundTower(P,CAH,u,v,hh);sol(u-3,v-3,u+3,v+3,CAH+hh,CAH-1);rubble(u+(u>0?-4:4),v+(v>0?-4:4),5,4);}
   rubble(16,-24,8,3);rubble(-28,16,8,3);rubble(20,20,6,3);rubble(28,32,1,1);
   // the keep: roofless, its walls broken, a doorway each side, a fireplace on its back wall; paved round it
+  if(ruinsArt)P.uvy=PAVING;
   P.quad([[KEEP_PAVE[0],CAH+0.02,KEEP_PAVE[1]],[KEEP_PAVE[2],CAH+0.02,KEEP_PAVE[1]],[KEEP_PAVE[2],CAH+0.02,TRAP[1]],[KEEP_PAVE[0],CAH+0.02,TRAP[1]]].reverse(),[0,1,0],0x8a8274);
   P.quad([[KEEP_PAVE[0],CAH+0.02,TRAP[3]],[KEEP_PAVE[2],CAH+0.02,TRAP[3]],[KEEP_PAVE[2],CAH+0.02,KEEP_PAVE[3]],[KEEP_PAVE[0],CAH+0.02,KEEP_PAVE[3]]].reverse(),[0,1,0],0x8a8274);
   for(const [a,b] of [[KEEP_PAVE[0],TRAP[0]],[TRAP[2],KEEP_PAVE[2]]])P.quad([[a,CAH+0.02,TRAP[1]],[b,CAH+0.02,TRAP[1]],[b,CAH+0.02,TRAP[3]],[a,CAH+0.02,TRAP[3]]].reverse(),[0,1,0],0x8a8274);
   for(let i=0;i<60;i++)P.box(KEEP_PAVE[0]+1+r()*28,CAH+0.025,KEEP_PAVE[1]+1+r()*22,0.9+r()*0.6,0.01,0.6+r()*0.5,shade(0x8a8274,0.85+r()*0.25));
+  if(ruinsArt)P.uvy=MASON;
   wallRun(-10,-8,10,-8,8.5);wallRun(-10,6,-2,6,7);wallRun(2,6,10,6,6);wallRun(-10,-8,-10,6,8,[[10,12]]);wallRun(10,-8,10,6,7.5,[[4,7]]);
   P.box(-5.5,CAH,-7.5,2.6,2.2,0.8,0x6a6258);P.box(-5.5,CAH+0.05,-7.3,1.6,1.4,0.6,0x2a2622);P.box(-5.5,CAH+2.2,-7.4,3.0,0.3,1.0,0x7a7266);sol(-6.8,-8,-4.2,-7.1,CAH+2.4,CAH-1);
   for(const [u,v] of [[-6,-1],[6,-1],[6,3]]){const h=1+r()*3;P.cyl(u,CAH,v,0.45,h,stone(),8);sol(u-0.45,v-0.45,u+0.45,v+0.45,CAH+h,CAH-0.05);}rubble(3,-3,7,4);rubble(-7,3,4,2);  // (the columns solid from the paving up: one stands over the steps below)
   const slab=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.1,3.9),new THREE.MeshLambertMaterial({color:0x7a7266}));slab.position.set(-5.5+(caGot('trap')?1.7:0),CAH+0.05,-4.1);CA.slab=slab;
   // the courtyard: the well, the carved stone by the gate
-  P.cyl(-2,CAH,11,1.2,0.85,stone(),12);P.cyl(-2,CAH+0.8,11,0.95,0.06,0x1a1816,12);sol(-3.2,9.8,-0.8,12.2,CAH+0.85,CAH-1);for(const s of [-1,1])P.box(-2+s*1.05,CAH+0.85,11,0.15,1.6,0.15,0x5a4632);P.box(-2,CAH+2.4,11,2.3,0.14,0.14,0x5a4632);
+  P.cyl(-2,CAH,11,1.2,0.85,stone(),12);P.cyl(-2,CAH+0.8,11,0.95,0.06,0x1a1816,12);sol(-3.2,9.8,-0.8,12.2,CAH+0.85,CAH-1);if(ruinsArt)P.uvy=.48;for(const s of [-1,1])P.box(-2+s*1.05,CAH+0.85,11,0.15,1.6,0.15,0x5a4632);P.box(-2,CAH+2.4,11,2.3,0.14,0.14,0x5a4632);
   P.box(5,CAH-0.2,-20,1.1,2.2,0.35,0x7d7468);sol(4.45,-20.2,5.55,-19.8,CAH+2,CAH-1);
+  if(ruinsArt)courtyard(P,V,CAH);
   // the watch tower: three storeys of stairs up to a roof with battlements (and a lamp someone keeps lighting)
   {const {u,v,hw}=CA_TW,st=CA_TW.st,top=CAH+3.5*CA_TW.n;
     for(const [a,b,c,d] of [[-hw-0.6,-hw-0.6,hw+0.6,-hw],[-hw-0.6,hw,hw+0.6,hw+0.6],[-hw-0.6,-hw,-hw,hw],[hw,-hw,hw+0.6,hw]]){
       const door=a<-hw&&b<-hw&&d===-hw;  // (the doorway in the landward wall)
       if(door){for(const [p,q] of [[a,-0.7],[0.7,c]]){P.box(u+(p+q)/2,CAH-0.3,v+(b+d)/2,q-p,top+1.2-CAH+0.3,d-b,stone());sol(u+p,v+b,u+q,v+d,top+1.2,CAH-1);}P.box(u,CAH+2.3,v+(b+d)/2,1.4,top+1.2-CAH-2.3,d-b,stone());}
       else{P.box(u+(a+c)/2,CAH-0.3,v+(b+d)/2,c-a,top+1.2-CAH+0.3,d-b,stone());sol(u+a,v+b,u+c,v+d,top+1.2,CAH-1);}}
+    if(ruinsArt)P.uvy=.48;
     for(let f=1;f<=CA_TW.n;f++){const y=CAH+3.5*f;for(const [a,b,c,d] of [[-hw,-hw,st.u0,hw],[st.u0,st.vH,st.u1,hw],[st.u0,-hw,st.u1,st.vT]])P.box(u+(a+c)/2,y-0.25,v+(b+d)/2,c-a,0.25,d-b,0x6a6258);
       P.box(u+(st.u0-0.05),y,v+(st.vT+1+st.vH)/2,0.08,1.0,st.vH-st.vT-1,0x5a4632);sol(u+st.u0-0.1,v+st.vT+1,u+st.u0,v+st.vH,y+1,y+0.2);P.box(u+(st.u0+st.u1)/2,y,v+st.vH,st.u1-st.u0,1,0.08,0x5a4632);sol(u+st.u0,v+st.vH-0.05,u+st.u1,v+st.vH+0.05,y+1,y+0.2);}  // (the railings round the stairwell: solid only from just above their floor, so your head clears them on the flight below)
     for(let f=0;f<CA_TW.n;f++){const y=CAH+3.5*f,n=12,dv=(st.vB-st.vT)/n;for(let i=0;i<n;i++)P.box(u+(st.u0+st.u1)/2,y+3.5*(i+1)/n-0.3,v+st.vB-dv*(i+0.5),st.u1-st.u0,0.3,dv+0.01,0x8a8274);}
@@ -166,10 +177,10 @@ function castleBuild(){const P=new GB(),G=new GB(),U=new GB(),UC=new GB(),r=rng(
   const light=(u,v,y)=>{let L=0.11;for(const [a,b] of torches){const d2=(u-a)**2+(v-b)**2;L+=0.85*Math.exp(-d2/14);}const m2=(u-mouth[0])**2+(v-mouth[1])**2;L+=0.45*Math.exp(-m2/22);
     if(Math.hypot(u+2,v-11)<2.4)L+=0.5;return clamp(L,0,1.1);};
   const crys=(u,v)=>{let k=0;for(const [a,b] of crystals)k+=Math.exp(-((u-a)**2+(v-b)**2)/6);return clamp(k,0,1);};
-  const vc=(col,u,v,y)=>{const L=light(u,v,y),k=crys(u,v),c=[((col>>16)&255)/255,((col>>8)&255)/255,(col&255)/255];return [c[0]*L+0.05*k,c[1]*L+0.25*k,c[2]*L+0.45*k];};
+  const vc=(col,u,v,y)=>{const L=ruinsArt?1:light(u,v,y),k=ruinsArt?0:crys(u,v),c=[((col>>16)&255)/255,((col>>8)&255)/255,(col&255)/255];return [c[0]*L+0.05*k,c[1]*L+0.25*k,c[2]*L+0.45*k];};
   const q4=(g,p,n,cols)=>{const e1=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]],e2=[p[2][0]-p[0][0],p[2][1]-p[0][1],p[2][2]-p[0][2]];
     if((e1[1]*e2[2]-e1[2]*e2[1])*n[0]+(e1[2]*e2[0]-e1[0]*e2[2])*n[1]+(e1[0]*e2[1]-e1[1]*e2[0])*n[2]<0){p=[p[0],p[3],p[2],p[1]];cols=[cols[0],cols[3],cols[2],cols[1]];}
-    const b=g.p.length/3;for(let i=0;i<4;i++){g.p.push(...p[i]);g.n.push(...n);g.c.push(...cols[i]);g.uv.push(0.02,0.48);}g.i.push(b,b+1,b+2,b,b+2,b+3);};
+    const b=g.p.length/3;for(let i=0;i<4;i++){g.p.push(...p[i]);g.n.push(...n);g.c.push(...cols[i]);g.uv.push(0.02,ruinsArt?(g===UC?CAVE:n[1]===1?PAVING:MASON):.48);}g.i.push(b,b+1,b+2,b,b+2,b+3);};
   const C=0.5,fl=(u,v)=>{const q=ugAt(u,v);return q?q.y:null;};
   let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(const p of CA_UG){const pts=p.k==='seg'?[p.a,p.b]:[[p.r[0],p.r[1]],[p.r[2],p.r[3]]];for(const [a,b] of pts){u0=Math.min(u0,a-2);u1=Math.max(u1,a+2);v0=Math.min(v0,b-2);v1=Math.max(v1,b+2);}}
   for(let i=Math.floor(u0/C);i<u1/C;i++)for(let j=Math.floor(v0/C);j<v1/C;j++){const a=i*C,b=j*C,q=ugAt(a+C/2,b+C/2);if(!q)continue;const g=q.p.cave?UC:U,isRock=q.p.k!=='room'||q.p.cave;
@@ -187,33 +198,67 @@ function castleBuild(){const P=new GB(),G=new GB(),U=new GB(),UC=new GB(),r=rng(
       sol(Math.min(e[0][0],e[1][0])-(du?0.15:0),Math.min(e[0][1],e[1][1])-(dv?0.15:0),Math.max(e[0][0],e[1][0])+(du?0.15:0),Math.max(e[0][1],e[1][1])+(dv?0.15:0),Math.max(...yt)+0.2,Math.min(...ys)-0.5);}}
   // down there: steps on the stair, the crypt (pillars, the pool under the well, a table, the chest, torches), crystals and a bottle in the cave
   for(let i=0;i<20;i++){const v=-6+12*(i+0.5)/20;U.box(-5.5,CAH-7*(i+1)/20,v,1.4,0.3,0.62,0x8a8274);}
+  if(ruinsArt)U.uvy=MASON;
   for(const [u,v] of [[-5,9],[1,9],[-5,13],[1,13]]){U.box(u,CAH-7,v,0.6,3.4,0.6,0x7a7266);sol(u-0.3,v-0.3,u+0.3,v+0.3,CAH-3.6,CAH-7.5);}
-  U.cyl(-2,CAH-7,11,1.5,0.3,0x5a5248,14);U.cyl(-2,CAH-6.95,11,1.3,0.27,0x2a5a6a,14);U.cyl(-2,CAH-3.6,11,0.95,3.6,0xa0c8d8,10,0.95,{bot:false,top:false,twoSided:true});
+  U.cyl(-2,CAH-7,11,1.5,0.3,0x5a5248,14);if(ruinsArt)U.uvy=POOL;U.cyl(-2,CAH-6.95,11,1.3,0.27,0x2a5a6a,14);if(ruinsArt)U.uvy=.48;else U.cyl(-2,CAH-3.6,11,0.95,3.6,0xa0c8d8,10,0.95,{bot:false,top:false,twoSided:true});
   sol(-3.5,9.5,-0.5,12.5,CAH-6.7,CAH-7.5);if(!caGot('ring'))U.box(-2.3,CAH-6.66,11.2,0.08,0.03,0.08,0xfff0c0);
   U.box(2.6,CAH-7,14.6,1.4,0.75,0.8,0x5a4632);sol(1.9,14.2,3.3,15,CAH-6.2,CAH-7.5);if(!caGot('page2'))U.box(2.6,CAH-6.24,14.6,0.3,0.01,0.22,0xe8dcc0);
   U.box(-7.6,CAH-7,7.2,1.1,0.55,0.65,0x5a4632);for(const s of [-1,1])U.box(-7.6+s*0.4,CAH-7,7.2,0.06,0.62,0.68,0x8a7a50);sol(-8.2,6.85,-7,7.55,CAH-6.4,CAH-7.5);
   const lid=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.18,0.65),new THREE.MeshBasicMaterial({color:0x4a3a28}));lid.geometry.translate(0,0.09,0.325);lid.position.set(-7.6,CAH-6.45,6.875);if(caGot('chest'))lid.rotation.x=-1.9;CA.lid=lid;
-  for(const [u,v] of torches){const q=ugAt(u,v);if(!q)continue;U.box(u,q.y+1.6,v,0.12,0.5,0.12,0x3e2e20);U.box(u,q.y+2.05,v,0.18,0.2,0.18,0xffb040);const [x,z]=caW(u,v);lamps.push(x,q.y+2,z,7,0.3);}
+  for(const [u,v] of torches){const q=ugAt(u,v);if(!q)continue;
+    if(ruinsArt){
+      const p=q.p;
+      let dx=0,dz=0;
+      if(p.k==='seg'){
+        const t=((u-p.a[0])*(p.b[0]-p.a[0])+(v-p.a[1])*(p.b[1]-p.a[1]))/((p.b[0]-p.a[0])**2+(p.b[1]-p.a[1])**2);
+        dx=(u-p.a[0]-t*(p.b[0]-p.a[0]))*.58;dz=(v-p.a[1]-t*(p.b[1]-p.a[1]))*.58;
+      }else if(p.cave){
+        U.cyl(u,q.y+2.64,v,.024,.91,0x302625,6);
+      }else dx=u<-7?-1:1;
+      fireBasket(U,u,q.y,v,dx,dz);
+    }else{U.box(u,q.y+1.6,v,0.12,0.5,0.12,0x3e2e20);U.box(u,q.y+2.05,v,0.18,0.2,0.18,0xffb040);}
+    const [x,z]=caW(u,v);lamps.push(x,q.y+2,z,7,0.3);}
+  if(ruinsArt)UC.uvy=CRYSTAL;
   for(const [u,v] of crystals){const q=ugAt(u,v);for(let k=0;k<5;k++)UC.tube(u,q.y,v,u+(r()-0.5)*0.6,q.y+0.5+r()*0.7,v+(r()-0.5)*0.6,0.12,0.02,0x7fd8ff,5);}
+  if(ruinsArt)UC.uvy=CAVE;
   {const q=ugAt(-181.2,CA_UG.vM-6);if(!caGot('page3'))UC.cyl(-181.2,q.y,CA_UG.vM-6,0.08,0.32,0x3f8a6a,6,0.05);if(!caGot('key'))UC.box(-188.6,CA_UG.yb+0.9,CA_UG.vM-7.4,0.25,0.04,0.08,0x8a5a3a);
-    UC.box(-188.6,CA_UG.yb,CA_UG.vM-7.4,1.0,0.9,0.6,0x5a5248);}
+    UC.box(-188.6,CA_UG.yb,CA_UG.vM-7.4,1.0,0.9,0.6,0x5a5248);
+    if(ruinsArt){
+      UC.box(-188.6,CA_UG.yb+.81,CA_UG.vM-7.4,1.11,.086,.71,0x92836b);
+      UC.uvy=.48;
+      if(!caGot('page3'))UC.cyl(-181.2,q.y+.3,CA_UG.vM-6,.036,.13,0x83b490,8);
+    }}
   {const q=ugAt(-63,7.6);U.box(-63,q.y+1.2,7.06,2.2,0.6,0.02,0x9a8e7a);signText(U,'FROM FIRE TO SEA',-63,q.y+1.42,7.09,0.03,0x3a3228,'+z');}
   // the way out at the shore: rocks framing the mouth in the buttress's face, a lintel over it, boulders on the shingle; the buttress solid
-  {const vM=CA_UG.vM,yb=CA_UG.yb;P.box(-185,yb+2.85,vM+3,4.6,1.5,0.7,0x6e6252);
-    for(let i=0;i<14;i++){const a=i/13*Math.PI,s=1.9+r()*0.8;P.blob(-185+Math.cos(a)*3.5,yb+Math.sin(a)*4.2-s/2,vM+3.2+(r()-0.5)*0.4,s,s*(0.9+r()*0.2),s,shade(0x7a6e5e,0.8+r()*0.3),{seg:7,rings:4,lump:0.35});}
-    for(let i=0;i<10;i++){const uu=-185+(i%2?1:-1)*(3.5+r()*6),s=1.2+r()*1.5;P.blob(uu,yb-0.6,vM+2+r()*6,s,0.9+r(),s,shade(0x7a6e5e,0.8+r()*0.3),{seg:6,rings:3,lump:0.35});}
+  const shore=ruinsArt?new GB():P;
+  if(ruinsArt){
+    vault(U,CAH,CA_UG);
+    caveDress(shore,UC,CA_UG.vM,CA_UG.yb);
+    shore.uvy=CAVE;
+  }
+  {const vM=CA_UG.vM,yb=CA_UG.yb;shore.box(-185,yb+2.85,vM+3,4.6,1.5,0.7,0x6e6252);
+    for(let i=0;i<14;i++){const a=i/13*Math.PI,s=1.9+r()*0.8;shore.blob(-185+Math.cos(a)*3.5,yb+Math.sin(a)*4.2-s/2,vM+3.2+(r()-0.5)*0.4,s,s*(0.9+r()*0.2),s,shade(0x7a6e5e,0.8+r()*0.3),{seg:7,rings:4,lump:0.35});}
+    for(let i=0;i<10;i++){const uu=-185+(i%2?1:-1)*(3.5+r()*6),s=1.2+r()*1.5;shore.blob(uu,yb-0.6,vM+2+r()*6,s,0.9+r(),s,shade(0x7a6e5e,0.8+r()*0.3),{seg:6,rings:3,lump:0.35});}
     sol(-191.8,vM+0.15,-187.15,vM+3.6,yb+4.5,yb-1);sol(-182.85,vM+0.15,-178.2,vM+3.6,yb+4.5,yb-1);}
   // the group, turned like the ruins
   const grp=new THREE.Group();grp.position.set(CA.x,0,CA.z);grp.rotation.y=CA.h;
-  const mP=meshOf(P,propMat,true),mG=meshOf(G,glowMat,false),mU=meshOf(U,tunMat,false),ucMat=tunMat.clone();ucMat.side=THREE.DoubleSide;const mUC=meshOf(UC,ucMat,false);
+  const outside=ruinsArt?ruinsMaterial(CAH,false):propMat,inside=ruinsArt?ruinsMaterial(CAH,true):tunMat;
+  const ucMat=ruinsArt?inside:tunMat.clone();ucMat.side=THREE.DoubleSide;
+  const mP=meshOf(P,outside,true),mG=meshOf(G,glowMat,false),mU=meshOf(U,inside,false),mUC=meshOf(UC,ucMat,false);
+  if(ruinsArt){
+    grp.add(gardenMesh(V),meshOf(shore,outside,true));
+    const flames=torches.map(([u,v])=>[u,v,ugAt(u,v).y+2.1]);
+    for(const m of [mU,mUC])bakeRuins(m,flames,crystals,CA_UG.vM);
+  }
   for(const m of [mP,mG,mU,mUC,slab,lid])if(m)grp.add(m);if(mU)mU.receiveShadow=false;if(mUC)mUC.receiveShadow=false;scene.add(grp);
   CA.grp=grp;CA.G=mG;CA.under=[mU,mUC,lid].filter(Boolean);CA.lampsAll=lamps;
   CA.S={raised:[],boxes,lamps:[],seats:[],built:true,near:(x,z)=>Math.hypot(x-CA.x,z-CA.z)<260};STRUCTS.push(CA.S);CA.built=true;}
 // every frame: build it when near; the lamp on the watch tower flickers at night; the lights down there while you're near them
 function updateCastle(dt){const d=Math.hypot(player.x-CA.x,player.z-CA.z);if(!CA.built){if(d<700)castleBuild();else return;}
   CA.grp.visible=d<1600;if(!CA.grp.visible)return;
+  if(ruinsArt)updateRuins(dt);
   if(CA.G){const f=night>0.5?0.75+0.25*Math.sin(performance.now()*0.011)*Math.sin(performance.now()*0.0047):1;CA.G.scale.setScalar(1);CA.G.visible=night<0.5||f>0.55;}
-  const c=player,under=castleUnder(c.x,c.z,c.y)||c.y<CAH-2&&d<230,[mx,mz]=caW(-185,CA_UG.vM+2);for(const m of CA.under)m.visible=under||d<40||Math.hypot(c.x-mx,c.z-mz)<70;
+  const c=player,under=castleUnder(c.x,c.z,c.y)||c.y<CAH-2&&d<230,[mx,mz]=caW(-185,CA_UG.vM+2);for(const m of CA.under)m.visible=under||d<40&&(!ruinsArt||caGot('trap'))||Math.hypot(c.x-mx,c.z-mz)<70;
   CA.S.lamps=under?CA.lampsAll:night>0.5&&CA.lamp?[CA.lamp.x,CA.lamp.y,CA.lamp.z,10,0.35]:[];}
 // the maps
 function castlePoly(u0,v0,u1,v1){return [[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>caW(u,v));}
