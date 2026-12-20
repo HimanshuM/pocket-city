@@ -229,6 +229,10 @@ const WATER_SNAP=700,WATER_U={wT:{value:0}};
   float c=max(dot(n,cv),0.0),fr=0.04+0.96*pow(1.0-c,5.0),k=clamp(0.1+0.85*fr,0.0,0.92);
   vec3 sky=mix(wHor,wTop,smoothstep(0.0,0.5,rf.y));
   float rw=reflAmt*(1.0-smoothstep(${(WATER_SNAP*0.6).toFixed(1)},${WATER_SNAP.toFixed(1)},distance(P,reflPos)));
+  #ifdef OCEAN_SURFACE
+  // At grazing angles the reflection probe can see below the horizon.
+  if(riv<.5)rw*=max(smoothstep(.012,.095,cv.y),1.-smoothstep(15.,60.,length(cameraPosition-P)));
+  #endif
   vec3 env=mix(sky,reflAt(P,normalize(rf),mix(0.4,0.2,riv)),rw);
   outgoingLight=mix(outgoingLight,env,k);}
 #include <envmap_fragment>`);};}

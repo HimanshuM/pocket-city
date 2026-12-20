@@ -24,6 +24,19 @@ if(terrainArt)groundScans();
 const coverGLSL=`
 uniform sampler2D groundStones,groundEarth,groundLeaves;
 vec3 outcrop(vec3 c){
+#ifdef SD_DUNES
+  // The north face uses marker 5. Project the grain up the cliff,
+  // with fine cracks and darker mineral stains below the ledges.
+  if(vSd>4.5){
+    vec2 wall=vec2(vNlW.x+.26*vNlW.z,vNlW.y);
+    vec4 chalk=texture2D(sdTex,wall*vec2(.16,.32));
+    vec3 grit=texture2D(groundStones,wall*.48).rgb;
+    float seams=texture2D(sdTex,wall*vec2(.095,.041)+.023*chalk.g).b;
+    float streak=texture2D(sdTex,wall*vec2(.084,.008)).g;
+    c*=.89+.32*chalk.g-.36*seams+.38*(grit.g-.45);
+    return c*mix(vec3(.71,.69,.67),vec3(1.06,1.03,.98),smoothstep(.18,.72,streak));
+  }
+#endif
   vec2 q=vNlW.xz+vNlW.y*vec2(.18,.36);
   vec3 stone=texture2D(groundStones,q*.28).rgb;
   float bed=texture2D(sdTex,q*.056).g;

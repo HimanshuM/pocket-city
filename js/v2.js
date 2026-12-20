@@ -21,7 +21,7 @@ import {MOUNT,mountAt,mountBare,mountH,mountOnMap,mountOnMini} from './v2mount.j
 import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,cartStopDraw,castleClear,castleHole,
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,forestFar,
   forestOnMap,forestOnMini,hotelClear,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,
-  horizonTree,marinaOnMap,marinaOnMini,oceanArt,RD_CELL,RD_GRID,RD_HW,rdNearRaw,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
+  coastArt,dressCoast,farCoast,horizonTree,marinaOnMap,marinaOnMini,oceanArt,RD_CELL,RD_GRID,RD_HW,rdNearRaw,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
   thingsDraw,trBankCell,trailOnMap,trailOnMini,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,
   twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
@@ -219,15 +219,16 @@ function v2Chunk(cx,cz){
   sigDraw(k,cx,cz);  // traffic lights' poles and stop lines (js/v2lights.js)
   tunDraw(k,cx,cz);  // the Ridge Tunnel (js/v2tunnel.js)
   seaDraw(k,cx,cz,Y);seaShells(k,cx,cz);thingsDraw(k,cx,cz);beachDraw(k,cx,cz,Y);  // the reef, the wreck and the oysters (js/v2sea.js)
+  if(coastArt)dressCoast(k);
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   evenLight(k.I);const mI=meshOf(k.I,k.I.roomMaterial||propMat,!k.I.roomMaterial),mGL=meshOf(k.GL,airGlassMat,false);if(mI)mI.receiveShadow=false;if(mGL)mGL.renderOrder=3;  // (the shops' insides: no shadows on them; their glass)
   const mU=meshOf(k.U,tunMat,false);if(mU)mU.receiveShadow=false;  // (underground: its own light baked in)
-  const propLimit=finishFittings(k.P),plantLimit=finishFittings(k.V);
-  const mV=gardenMesh(k.V),mP=meshOf(k.P,propMat,true),mPL=poolMeshes(k.PL,k.PW,meshOf),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(T,terMat,true),meshOf(k.G,glowMat,false),mI,mGL,mU,mV,...mPL].filter(Boolean);  // (mPL: swimming pools' basins, js/pools.js)
+  const propLimit=finishFittings(k.P),plantLimit=finishFittings(k.V),stoneLimit=finishFittings(T);
+  const mT=meshOf(T,terMat,true),mV=gardenMesh(k.V),mP=meshOf(k.P,propMat,true),mPL=poolMeshes(k.PL,k.PW,meshOf),meshes=[meshOf(k.B,facadeMat,true),mP,mT,meshOf(k.G,glowMat,false),mI,mGL,mU,mV,...mPL].filter(Boolean);  // (mPL: swimming pools' basins, js/pools.js)
   meshes.forEach(m=>{if(m!==mV&&m!==mI&&m.material!==propMat&&m!==mGL&&m!==mU&&!mPL.includes(m))m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:k.cars,signals:[],lamps:k.lamps,hlamps:k.hlamps,lanes:[],doors:[],raised:k.raised,rails:[],paved:[],glows:k.glows,
     type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs,v2f:hf,inner:mI};  // (inner: the shops' insides, drawn only near: updateShopFolk in js/v2shops.js)
-  if(propLimit!==null||plantLimit!==null)ch.fittings=[[mP,propLimit],[mV,plantLimit]].filter(([m,n])=>m&&n!==null);
+  if(propLimit!==null||plantLimit!==null||stoneLimit!==null)ch.fittings=[[mP,propLimit],[mV,plantLimit],[mT,stoneLimit]].filter(([m,n])=>m&&n!==null);
   for(const c of k.cars)c.src=ch;
   ch.ao=new Float32Array(k.ao);AO.v++;
   chunks.set(key,ch);}
@@ -281,6 +282,7 @@ function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>0&&performance.now()-V2_FAR_BUDGET
       const gi=clamp(Math.floor((x-cx*CH)/S),0,N-1),gj=clamp(Math.floor((z-cz*CH)/S),0,N-1),sl=Math.abs(H(gi+1,gj)-H(gi,gj))+Math.abs(H(gi,gj+1)-H(gi,gj));if(sl>S*0.9)continue;
       const fx=(x-cx*CH)/S-gi,fz=(z-cz*CH)/S-gj,gy=fz>fx?H(gi,gj)+fz*(H(gi,gj+1)-H(gi,gj))+fx*(H(gi+1,gj+1)-H(gi,gj+1)):H(gi,gj)+fx*(H(gi+1,gj)-H(gi,gj))+fz*(H(gi+1,gj+1)-H(gi+1,gj));
       v2FarTree(F,x,gy-0.7,z,s,g,a);}}  // (on the far ground as its 20 m grid draws it, which on a ridge is lower than the real ground)
+  if(landscape&&coastArt)farCoast(F,cx,cz);
   if(V2_HOOK.far)V2_HOOK.far(F,cx,cz);
   if(landscape)delete F.roadHeight;
   return F;}

@@ -1,5 +1,6 @@
 /* ---------- surface detail ---------- */
 import * as THREE from 'three';
+import {detailed} from './visuals.js';
 import {terrainArt,groundScans,coverGLSL} from './groundcover.js';
 import {OPT,rng} from './util.js';
 import {renderer} from './renderer.js';
@@ -153,6 +154,16 @@ vec3 surfDetail(vec3 c,float m){
 #endif
   float d=1.0+wO*(gr*0.09+b1*0.08)+wA*(gr*0.4+b1*0.15+b2*0.1)+wC*(gr*0.14+b1*0.1+b2*0.07)
     +wS*(gr*0.16+b1*0.1+(t1.a-0.5)*0.06)+wG*(((t1.a-0.5)+bl)*0.2+(t3.a-0.5)*0.14+b1*0.13+b2*0.09);
+#ifdef SD_DUNES
+  if(wS>.1&&vNlW.y<.7&&vNlW.y>-.77){
+    // Wind ripples break up into shorter crests. Fade before they alias.
+    float nearSand=wS*lvl*(1.-smoothstep(.045,.19,px));
+    float ridge=dot(p,vec2(5.4,17.9))+b1*5.+b2*9.+sin(p.x*1.8+p.y);
+    float ripples=sin(ridge)+.34*sin(2.*ridge+.9);
+    float grit=smoothstep(.73,.96,t1.r+.22*bl);
+    d*=1.+wS*(b1*.16+b2*.17)+nearSand*(ripples*(.032+.052*bl)-grit*.38);
+  }
+#endif
   float crk=lvl*smoothstep(0.0,0.14,b2);
   d*=1.0-(wA*0.42+wC*0.16)*crk*t2.b;  // cracks, in patches
   // relief: lumps at two sizes by what the surface is, the cracks' sides
@@ -227,7 +238,11 @@ vec3 rockDetail(vec3 c,out vec3 gr){
   if(w.x>0.03){k+=w.x*rockFace(P.zy,sg);gr+=w.x*(sg.x*ez+sg.y*ey);ws+=w.x;}
   if(w.z>0.03){k+=w.z*rockFace(P.xy+17.3,sg);gr+=w.z*(sg.x*ex+sg.y*ey);ws+=w.z;}
   if(w.y>0.03){k+=w.y*rockTop(P.xz,sg);gr+=w.y*(sg.x*ex+sg.y*ez);ws+=w.y;}
-  gr/=ws;return c*k/ws;}
+  gr/=ws;
+#ifdef SD_DUNES
+  if(vSd>4.5)gr*=.32;
+#endif
+  return c*k/ws;}
 /* Trees (the sixth step: plants; setting OPT.plants, sdFol). A tree's crown is a few lumpy blobs or cones: here each
    gets leaves. Its colour is broken into clumps and single leaves (the noise picture looked up on two slanted planes
    through the tree as it stands before the wind bends it, P, so the leaves ride with the branch), lighter and
@@ -285,7 +300,7 @@ function addSurface(mat,which,ground){
     sh.vertexShader='varying vec3 vSdV;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSdV=mvPosition.xyz;');
     if(tr)sh.vertexShader='varying float vSd,vSdU;varying vec3 vSdP;\n'+sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvSdU=uv.x;vSd=uv.x<-9.5?(uv.y<0.4?-1.0:-0.5):'+marker+';\n#ifdef USE_INSTANCING\nvSdP=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvSdP=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif\n');
-    sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vSdV;\n'+(tr?'varying float vSd,vSdU;varying vec3 vSdP;\n'+(which==='prop'?RAIL_GLSL:''):'')+(which==='prop'?'#define SD_PROP\n':'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+'#define SD_LEAF 0.085\n'+SD_GLSL+(scans?coverGLSL:'')+'void main() {')
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vSdV;\n'+(tr?'varying float vSd,vSdU;varying vec3 vSdP;\n'+(which==='prop'?RAIL_GLSL:''):'')+(which==='prop'?'#define SD_PROP\n':'')+(ground?'#define SD_GROUND\n#define SD_ASPH vec3(0.23,0.24,0.27)\n':'#define SD_ASPH vec3(0.29,0.3,0.32)\n')+(which==='ter'&&detailed('coast')?'#define SD_DUNES\n':'')+'#define SD_LEAF 0.085\n'+SD_GLSL+(scans?coverGLSL:'')+'void main() {')
       .replace('#include <color_fragment>','#include <color_fragment>\n  '+(which==='prop'?'if(vSd>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vSd<'+(SD_RAIL[1]+0.005).toFixed(3)+'){if(railGap(vSdU,vSd))discard;}else ':'')+(tr?'if(vSd<-0.25){if(sdFol>0.5)diffuseColor.rgb=folDetail(diffuseColor.rgb,vSd,vSdP);}else if(sdOn>0.5&&vSd>0.61)'+detail
         :'if(sdOn>0.5)diffuseColor.rgb=surfDetail(diffuseColor.rgb,0.9);'));
     const ph=mat.isMeshPhongMaterial;

@@ -144,6 +144,7 @@ export * from './v2service.js';
 export * from './v2doors.js';
 export * from './v2boats.js';
 export * from './v2beach.js';
+export * from './coastart.js';
 export * from './v2light.js';
 export * from './trailstone.js';
 export * from './v2trail.js';

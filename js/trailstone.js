@@ -5,7 +5,7 @@ import {terVN} from './terrain.js';
 import {MOUNT} from './v2mount.js';
 import {TRAIL,trailNear} from './index.js';
 
-function stoneFace(T,a,b,c,tint){
+function stoneFace(T,a,b,c,tint,cover=3){
   const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
   const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
   const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
@@ -16,7 +16,7 @@ function stoneFace(T,a,b,c,tint){
     T.p.push(v[0],v[1],v[2]);
     T.n.push(x/l,ny/l,z/l);
     T.c.push((tint>>16)*v[3]/255,((tint>>8)&255)*v[3]/255,(tint&255)*v[3]/255);
-    T.uv.push(1.02,3);
+    T.uv.push(1.02,cover);
   }
   T.i.push(start,start+1,start+2);
 }
@@ -114,4 +114,4 @@ function bankStones(T,X,Z,gy,B,deck,bank){
   }
 }
 
-export {ridgeBeds,peakStones,bankStones};
+export {slab,stoneFace,ridgeBeds,peakStones,bankStones};
