@@ -21,7 +21,7 @@ import {MOUNT,mountAt,mountBare,mountH,mountOnMap,mountOnMini} from './v2mount.j
 import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,cartStopDraw,castleClear,castleHole,
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,forestFar,
   forestOnMap,forestOnMini,hotelClear,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,
-  horizonTree,marinaOnMap,marinaOnMini,RD_CELL,RD_GRID,RD_HW,rdNearRaw,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
+  horizonTree,marinaOnMap,marinaOnMini,oceanArt,RD_CELL,RD_GRID,RD_HW,rdNearRaw,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
   thingsDraw,trBankCell,trailOnMap,trailOnMini,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,
   twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
 // A second island built by the new system, side by side with the grid world. The old systems see only sea here (it
@@ -248,7 +248,7 @@ const V2_FAR=24,V2_FAR_BUDGET={n:0,t:0};  // (V2_FAR_BUDGET: tiles worked out th
 function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>0&&performance.now()-V2_FAR_BUDGET.t>2)return undefined;V2_FAR_BUDGET.n++;const N=4,S=CH/N,hs=[],p=[],n=[],c=[];let land=false;
   for(let j=0;j<=N+2;j++)for(let i=0;i<=N+2;i++)hs.push(v2H(cx*CH+(i-1)*S,cz*CH+(j-1)*S));const H=(i,j)=>hs[(j+1)*(N+3)+i+1];
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=cx*CH+i*S,z=cz*CH+j*S,h=H(i,j),gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz),d=v2Dist(x,z);
-    if(h>SEA_Y-0.3)land=true;p.push(x,h-(landscape?0.08:0.4),z);n.push(-gx/l,1/l,-gz/l);let col=v2Color(h,d,1/l,x,z);
+    if(h>SEA_Y-0.3)land=true;p.push(x,h-(landscape||oceanArt?0.08:0.4),z);n.push(-gx/l,1/l,-gz/l);let col=v2Color(h,d,1/l,x,z);
     const wood=(landscape?0.14:1)*clamp((terVN(x/400+3.1,z/400+9.4)-0.45)/0.3,0,1)*clamp((d-55)/30,0,1)*(1-_v2Rk[0]);col=col.map((v,k)=>v*(1-0.55*wood)+[0.16,0.3,0.14][k]*0.55*wood);
     const fo=_v2Rk[0]<0.3?clamp(forestFar(x,z)*1.5,0,1)*0.8:0;if(fo>0)col=col.map((v,k)=>v*(1-fo)+[0.12,0.24,0.11][k]*fo);c.push(...col);}  // (Lone Peak's forest: canopy green, js/v2forest.js)
   if(!land)return null;

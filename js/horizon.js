@@ -7,7 +7,7 @@ import {SEA_Y,water,WATER_U} from './coast.js';
 import {NEW_WORLD,rng} from './util.js';
 import {landscape} from './distance.js';
 import {terFarMat} from './terrain.js';
-import {NWF_SEA_COLOR,NWF_SEA_U,nwfMat,nwfSeaMat} from './nwfar.js';
+import {NWF_SEA_COLOR,NWF_SEA_U,nwfMat,nwfSeaMat,oceanArt} from './nwfar.js';
 
 let silhouettes;
 function skylineTrees(){
@@ -101,7 +101,7 @@ function horizonTree(F,x,y,z,s,pine,seed,palm){
   F.i.push(k,k+1,k+2,k,k+2,k+3);
 }
 
-if(landscape){
+if(landscape||oceanArt){
   // At the outer edge of the water plane, match the far sea's base colour.
   // The near material retains its ripples, reflections and shoreline foam.
   if(NEW_WORLD){
@@ -118,12 +118,16 @@ if(landscape){
         #include <envmap_fragment>`);
     };
   }
-  // Install after the other landscapes have copied the base shader. Negative
-  // window seeds identify the island ground (-1), tiled roofs (-2) and trees (-3).
   // The old slope-dependent polygon offset pushed the low coastal strip
   // behind the sea at oblique angles. Keep only a constant depth bias.
   terFarMat.polygonOffsetFactor=0;terFarMat.polygonOffsetUnits=1;
   nwfMat.polygonOffsetFactor=0;
+  if(!landscape)terFarMat.fragmentShader=terFarMat.fragmentShader.replace(
+    'if(d<cut)discard;',`if(d<cut||vW.y<${SEA_Y.toFixed(2)})discard;`);
+}
+if(landscape){
+  // Install after the other landscapes have copied the base shader. Negative
+  // window seeds identify the island ground (-1), tiled roofs (-2) and trees (-3).
   shade=new THREE.DataTexture(new Uint8Array(size*size),size,size,
     renderer.capabilities.isWebGL2?THREE.RedFormat:THREE.LuminanceFormat);
   shade.magFilter=shade.minFilter=THREE.LinearFilter;shade.needsUpdate=true;
