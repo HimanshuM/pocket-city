@@ -4,11 +4,15 @@ import assert from 'node:assert/strict';
 import {existsSync,writeFileSync} from 'node:fs';
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
-  const page=await browser.newPage({viewport:{width:1024,height:960}});
   const errors=[];
-  page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',m=>{if(m.type()==='error'&&/THREE|shader/i.test(m.text()))errors.push(m.text());});
-  await page.route('https://**',r=>r.abort());
+  async function openPage(width,height){
+    const page=await browser.newPage({viewport:{width,height}});
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error'&&/THREE|shader/i.test(m.text()))errors.push(m.text());});
+    await page.route('https://**',r=>r.abort());
+    return page;
+  }
+  let page=await openPage(1024,960);
   const dir=new URL('../screenshots/fidelity/',import.meta.url);
   async function checkGallery(name,count){
     await page.goto(new URL(name+'.html',dir).href);
@@ -27,6 +31,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('marina.html',dir)))await checkGallery('marina',17);
   if(existsSync(new URL('beacon.html',dir)))await checkGallery('beacon',16);
   if(existsSync(new URL('ruins.html',dir)))await checkGallery('ruins',16);
   if(existsSync(new URL('coast.html',dir)))await checkGallery('coast',16);
@@ -53,7 +58,9 @@ try{
     await page.evaluate(()=>Promise.all([...document.querySelectorAll('#poses img')].map(img=>img.decode())));
     await page.screenshot({path:'screenshots/fidelity/refinements.png',fullPage:true});
   }
-  await page.setViewportSize({width:640,height:360});
+  // Release the galleries and their decoded images before creating WebGL.
+  await page.close();
+  page=await openPage(640,360);
   await page.goto(new URL('../dist/experiment.html',import.meta.url).href);
   await page.waitForFunction(()=>window.pocketCity?.ready,null,{timeout:150000});
   const loaded=await page.evaluate(async()=>{

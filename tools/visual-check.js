@@ -41,11 +41,12 @@ try {
   if(process.env.LIGHT)closeups.push('sunset','twilight','afterdark');
   if(process.env.OCEAN)closeups.push('strait','beach','surf','headland','offshore');
   if(process.env.COAST)closeups.push('bluff','shingle','cave','dunes','strand','tideline');
+  if(process.env.MARINA)closeups.push('marina','gatehouse','walkway','berths','speedboat','cockpit','dinghy','jetski','pier','moorings');
   if(process.env.BEACON)closeups.push('point','approach','keeper','entrance','spiral','lantern','gallery','sweep','bank');
   if(process.env.RUINS)closeups.push('ruins','gate','well','keep','crypt','grotto','passage');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
   for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
-    const {png,...view}=await page.evaluate(({name,samples,ocean})=>{
+    const {png,...view}=await page.evaluate(({name,samples,ocean,settlePlants})=>{
       const e=RD_EDGES.find(e=>e.name==='Market Street'),q=edgeAt(e,58);
       let x=q.x+q.nx*5,z=q.z+q.nz*5,eye=[-3,2.5,6],target=[-6,1,-15],fov=57;
       if(name==='harbour'){x=13960;z=-1760;eye=[-92,103,86];target=[32,0,-36];}
@@ -195,6 +196,25 @@ try {
         floor=LIGHT.y0;
         eye=[u,h,v];target=[tu,th,tv];fov=angle;
       }
+      // Offsets from the pontoon's west edge, except at the beach gate.
+      const dock={
+        marina:[-37,36,22,3,1,0,52],
+        gatehouse:[7,1.8,1.63,-2,0,1.7,49],
+        walkway:[27,-.65,1.55,-1,0,1.1,61],
+        berths:[-1.4,-6,1.68,-4.5,-14,.42,58],
+        speedboat:[-10.6,-18.2,1.5,-4.4,-14,.21,44],
+        cockpit:[-.45,-16.6,2.2,-4.7,-14,.32,54],
+        dinghy:[-5,-6.4,1.47,-3.5,-10.4,-.09,53],
+        jetski:[-.85,34.1,1.05,1.5,31,-.1,45],
+        pier:[9,9,.47,6,0,.42,49],
+        moorings:[-15,21,3,-1,11,.9,54]
+      }[name];
+      if(dock){
+        if(!MARINA.built)buildMarina();
+        const [u,v,h,tu,tv,th,angle]=dock;
+        x=name==='gatehouse'?MARINA.x0:MARINA.XW;z=MARINA.zc;floor=MARINA.MY;
+        eye=[u,h,v];target=[tu,th,tv];fov=angle;
+      }
       pocketCity.goTo(x,z);
       const F=focus();
       for(let i=0;i<450;i++){updateStreaming(F);updateNwTown(F);if(NEW_WORLD)updateNwCity(F);if(streamReady(F)&&(!v2Keep(F)||V2_KEEP.tiles.every(([a,b])=>chunks.has(a+","+b)))&&i>=45)break;}
@@ -204,8 +224,12 @@ try {
       player.man.g.visible=['market','portrait','player','arrival'].includes(name);
       camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      const time={sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
+      const time={moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
       setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
+      if(dock){
+        BOATS.forEach((b,i)=>b.t=.6+i*.78);
+        updateBoats(0);
+      }
       if(beacon){
         const now=performance.now;
         performance.now=()=>1500;
@@ -241,6 +265,13 @@ try {
         }
         if(NWF.queue.length||NWF.dirty.some(Boolean))throw Error('Incomplete distant coastline');
       }
+      if(settlePlants&&name==='farm'){
+        // Forestry has a real-time work budget. Wait for the last instance
+        // upload so a slow machine cannot change which hedges are present.
+        const pending=()=>!NWP.idle||NWP.job||NWP.dirty||NWP.fjob;
+        for(let i=0;i<4000&&pending();i++)updateNwPlants(.01);
+        if(pending())throw Error('Incomplete farm vegetation');
+      }
       updateShore(0,F);updateNightLights();updateWater(0,F);
       sky.position.copy(camera.position);stars.position.copy(camera.position);
       ground.position.set(Math.round(x/CH)*CH,0,Math.round(z/CH)*CH);
@@ -260,7 +291,7 @@ try {
       });
       const visibleMeshBytes=[...buffers].reduce((total,b)=>total+b.byteLength,0);
       return {time,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov,calls,triangles,...renderer.info.memory,visibleMeshBytes,times,png:canvas.toDataURL()};
-    },{name,samples:Number(process.env.SAMPLES||3),ocean:!!process.env.OCEAN});
+    },{name,samples:Number(process.env.SAMPLES||3),ocean:!!process.env.OCEAN,settlePlants:!!process.env.SETTLE_PLANTS});
     console.log(name,view.calls,view.triangles,view.times.slice(0,3),view.eye);
     report.views[name]=view;
     writeFileSync(dir+'/'+name+'.png',Buffer.from(png.split(',')[1],'base64'));

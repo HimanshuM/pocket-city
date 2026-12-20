@@ -275,7 +275,40 @@ async function run(visuals,missing=false){
     const sign=THINGS.find(t=>t.id==='lighthouse');
     const lighthouse={climb,keeper:lightKeeper(),boxes:LIGHT.boxes,lamps:LIGHT.lamps,path:LIGHT.path,
       seats:LIGHT.seats,sign:[sign.x,sign.y,sign.z,sign.r]};
-    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles,castle,lighthouse}};
+    if(pocketCity.marina()!=='ok')throw Error('Cannot reach marina');
+    camera.position.set(p.x,p.y+2,p.z);
+    updateBoats(0);
+    if(!MARINA.built||BOATS.length!==6)throw Error('Missing marina');
+    // Start each hull at the same phase, including its initial pitch and roll.
+    BOATS.forEach(b=>b.t=1);
+    updateBoats(0);
+    const voyages=[];
+    for(const boat of BOATS){
+      const {x,z,kind}=boat,side=Math.sign(z-MARINA.zc);
+      const distance={speed:12.4,row:11.6,jet:29.6}[kind];
+      pocketCity.goTo(x,MARINA.zc+side*distance);
+      if(nearBoat()!==boat)throw Error('Cannot board '+kind);
+      boatEnter(boat);
+      boatExit();
+      if(p.boat||Math.abs(p.y-MARINA.MY)>.02)throw Error('Missed pontoon from '+kind);
+      const trip=[[kind,x,z,p.x,p.z,p.y]];
+      boatEnter(boat);
+      for(let i=0;i<180;i++){
+        boatStep(1/30,{x:i>135?.22:0,y:1});
+        if(i%15===0)trip.push([boat.x,boat.z,boat.h,boat.v,boat.pitch,boat.roll,boat.row]);
+      }
+      if(boat.x>x-6||boat.aground)throw Error('Blocked departure '+kind);
+      if(boat.v>1.6){
+        boatExit();
+        if(!p.boat)throw Error('Exited at speed');
+      }
+      boat.v=0;
+      boatExit();
+      if(p.boat)throw Error('Failed to disembark');
+      voyages.push(trip);
+    }
+    const marina={voyages,boxes:MARINA.boxes,decks:MARINA.raised,seats:MARINA.seats,lamps:MARINA.lamps};
+    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles,castle,lighthouse,marina}};
   },missing);
   await page.close();
   return result;
@@ -285,6 +318,7 @@ try{
   assert.equal(original.loaded,false);
   assert.equal(enhanced.loaded,true);
   assert.deepEqual(enhanced.data,original.data);
+  console.log('Matched',original.data.marina.voyages.length,'boats, boarding, disembarking, motion and dock layout.');
   console.log('Matched',original.data.lighthouse.climb.length,'lighthouse stair samples, walls, keeper, seats, sign and lamps.');
   console.log('Matched',original.data.castle.walls.length,'castle boxes,',original.data.castle.pathHeights.length,'passage samples, slab, key and chest.');
   console.log('Matched',original.data.route.length,'trail waypoints across both directions and',original.data.tiles.length,'trail tiles.');

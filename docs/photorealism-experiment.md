@@ -1,7 +1,7 @@
 # Pocket City visual experiment
 
 This is an opt-in experiment on `photorealism-experiment`, starting from `e7beb49`.
-Visit Sunset Point Lighthouse or head to the castle on Sunset Cay and explore the passage from the keep to the sea cave.
+Explore Sunset Cay by boat from the marina or visit the lighthouse and the castle.
 At street level, start at Sunset Cay car hire and head to Market Street.
 
 ## Try it
@@ -9,6 +9,7 @@ At street level, start at Sunset Cay car hire and head to Market Street.
 Open `dist/experiment.html` after a build, or run `npm run dev` and use the address Vite
 prints with one of these query strings. The graphics preset is still under **O**.
 
+- `?world=new&visuals=all&start=marina` starts on the sand facing the pier.
 - `?world=new&visuals=all&start=beacon` starts by the lighthouse sign.
 - `?world=new&visuals=all&start=ruins` starts facing the gate on Sunset Cay.
 - `?world=new&visuals=all&start=trail` starts beside the Lone Peak sign.
@@ -20,6 +21,53 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Sunset Cay Marina
+
+Open `dist/marina.html` and walk under the sign to the floating dock.
+Press **E** beside a boat to board. Use **W** for throttle, **A** and **D**
+to steer and **S** to slow down or reverse. Once slow enough, **E** steps
+onto a nearby pontoon or drops you into the sea. In a running game, use
+`pocketCity.marina()` while on foot outdoors. The new shortcut keeps home
+and parking choices intact.
+
+The [performance report](marina-performance.md) and offline comparison at
+`screenshots/fidelity/marina.html` cover seven standard views and ten views
+at the marina. Both builds start the boats at matching phases of the swell.
+All seven standard views matched `cb604c3` pixel for pixel after the farm
+vegetation finished loading. In the ten marina views, the update added
+two draw calls and about 3.68 MiB of visible mesh buffers. The number
+of textures stayed the same. Average render time in these ten views
+rose from 1,701 ms to 2,028 ms on SwiftShader. Host load varied, including
+in the unchanged views, so the timing difference includes some noise.
+The report includes a separate 100-frame test on Low at car hire.
+
+The offline test walked from the beach to the end of the pier and used
+the in-game interaction to board and drive one of each type. It also
+checked that details disappear and return as the camera moves away and
+back. The gameplay comparison matched the dock layout, boarding points,
+exits and motion of all six boats over 180 simulation steps apiece.
+To see just this artwork, use `?world=new&visuals=marina&start=marina`.
+
+- `js/marina.js` builds hulls from cross sections. The sides turn inward
+  over the gunwales down to the floor, leaving room for the seats and
+  the player. The speedboats have raked windscreens, controls, a bow rail
+  and outboards. The rowing boats have ribs, thwarts and jointed oars.
+  The jet skis have contoured saddles, footwells, vents and grips.
+- The timber shader follows the direction of each dock. Plank joints and
+  paired fasteners fade with distance. Rails, fenders, cleats, rope coils,
+  lamps and lifebelts share the pier geometry. The deck heights, solid
+  boxes, seating, lamp positions and six berths use the original layout.
+- The boats and dock share one material using the game's sky colours and
+  surface noise. The existing 900 m boat range still applies. The renderer
+  skips small fittings past 72 m on boats and 180 m on the dock. The build
+  grew by 15,046 script bytes with no new art files or licences.
+- The windscreens simulate reflections with opaque tinted panels.
+  Fenders and cleats are decorative. The player leans into the helm or
+  handlebars and reaches for each oar as it turns. The oar nearest a
+  pontoon lifts during departure. The stroke uses the existing rowing
+  clock. Small gaps between the hands and handles remain possible at
+  the limits of reach. Some diagonal shadow banding remains on deck.
 
 ## Sunset Point Lighthouse
 
@@ -443,6 +491,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
+| `marina` | Timber piers, mooring fittings, speedboats, rowing boats and jet skis. |
 | `beacon` | Sunset Point Lighthouse, lens, cottage, gravel path and headland. |
 | `ruins` | Sunset Cay gate, masonry, courtyard, crypt, passage and sea cave. |
 | `coast` | Island rock faces, sand texture, beach debris and shoreline vegetation. Combine with `landscape` for distant palms and `terrain` for limestone grain. |
@@ -496,6 +545,24 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the marina comparison, set `PREVIOUS_URL` to the built
+`index.html` from `cb604c3`. Run the same capture tools for each build.
+
+```sh
+views='^(harbour|islands|market|portrait|jungle|summit|farm|marina|gatehouse|walkway|berths|speedboat|cockpit|dinghy|jetski|pier|moorings)$'
+for prefix in iteration13/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  MARINA=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}marina" "$views"
+  SETTLE_PLANTS=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}marina-farm" '^farm$'
+  PROFILE_NAME="${prefix}marina" PROFILE_URL="$url" node tools/visual-benchmark.js
+done
+node tools/visual-report.js --marina
+node tools/visual-marina-check.js
+node tools/visual-viewer-check.js
+node tools/visual-smoke.js
+```
 
 For the lighthouse comparison, set `PREVIOUS_URL` to the built
 `index.html` from `38e7045`. Run the same capture tools for each build.
