@@ -250,7 +250,32 @@ async function run(visuals,missing=false){
     if(!caGot('key')||!caGot('chest')||CA.lid.rotation.x===0)throw Error('Chest failed to open');
     const castle={walls:CA.S.boxes,lamps:CA.lampsAll,closed,opened,pathHeights,
       items:CA_THINGS.map(f=>[f.id,f.x,f.y,f.z,f.off?.()]),state:localStorage.getItem(CA_KEY)};
-    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles,castle}};
+    if(pocketCity.lighthouse()!=='ok')throw Error('Cannot reach lighthouse');
+    camera.position.set(p.x,p.y+1.6,p.z);
+    updateLight(0);
+    if(!LIGHT.built||!lightKeeper()||!LIGHT.seats.length)throw Error('Missing lighthouse or keeper');
+    for(const mesh of LIGHT.meshes){
+      const geo=mesh.geometry;
+      for(const attr of Object.values(geo.attributes))
+        if(!attr.array.every(Number.isFinite)||attr.count!==geo.attributes.position.count)
+          throw Error('Invalid lighthouse geometry');
+      if(!geo.index.array.every(i=>i<geo.attributes.position.count))throw Error('Invalid lighthouse index');
+    }
+    const climb=[];
+    for(let j=0;j<=400;j++){
+      const h=LIGHT.Ys+(LIGHT.Yw-LIGHT.Ys)*j/400,a=A0+(h-LIGHT.Ys)*Math.PI*2/PITCH;
+      const u=LIGHT.x+1.42*Math.cos(a),v=LIGHT.z+1.42*Math.sin(a);
+      const floor=lightFloor(u,v,h),ceil=lightCeil(u,v,h);
+      if(floor===null||Math.abs(floor-h)>.56)
+        throw Error('Blocked staircase at '+j);
+      // A camera probe can meet the gallery lip just before the stair
+      // opening. Compare that response with the original as well.
+      climb.push([floor,ceil,lightIn(u,v,h),lightCamBlock(u,h+1.6,v)]);
+    }
+    const sign=THINGS.find(t=>t.id==='lighthouse');
+    const lighthouse={climb,keeper:lightKeeper(),boxes:LIGHT.boxes,lamps:LIGHT.lamps,path:LIGHT.path,
+      seats:LIGHT.seats,sign:[sign.x,sign.y,sign.z,sign.r]};
+    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles,castle,lighthouse}};
   },missing);
   await page.close();
   return result;
@@ -260,6 +285,7 @@ try{
   assert.equal(original.loaded,false);
   assert.equal(enhanced.loaded,true);
   assert.deepEqual(enhanced.data,original.data);
+  console.log('Matched',original.data.lighthouse.climb.length,'lighthouse stair samples, walls, keeper, seats, sign and lamps.');
   console.log('Matched',original.data.castle.walls.length,'castle boxes,',original.data.castle.pathHeights.length,'passage samples, slab, key and chest.');
   console.log('Matched',original.data.route.length,'trail waypoints across both directions and',original.data.tiles.length,'trail tiles.');
   assert.deepEqual(await run('player',true),[false,['traveller'],1]);

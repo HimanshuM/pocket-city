@@ -1,7 +1,7 @@
 # Pocket City visual experiment
 
 This is an opt-in experiment on `photorealism-experiment`, starting from `e7beb49`.
-Visit the castle on Sunset Cay and explore the passage from the keep to the sea cave.
+Visit Sunset Point Lighthouse or head to the castle on Sunset Cay and explore the passage from the keep to the sea cave.
 At street level, start at Sunset Cay car hire and head to Market Street.
 
 ## Try it
@@ -9,6 +9,7 @@ At street level, start at Sunset Cay car hire and head to Market Street.
 Open `dist/experiment.html` after a build, or run `npm run dev` and use the address Vite
 prints with one of these query strings. The graphics preset is still under **O**.
 
+- `?world=new&visuals=all&start=beacon` starts by the lighthouse sign.
 - `?world=new&visuals=all&start=ruins` starts facing the gate on Sunset Cay.
 - `?world=new&visuals=all&start=trail` starts beside the Lone Peak sign.
 - `?world=new&visuals=all` enables every category, including the new world's crops.
@@ -19,6 +20,49 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Sunset Point Lighthouse
+
+Open `dist/beacon.html` to approach along the gravel path. Follow the bend
+around the cottage to the tower, climb the spiral staircase and step out
+onto the gallery. Hold **T** until nightfall to see the light sweep over
+the island. From an outdoor session on foot, use `pocketCity.lighthouse()`.
+The shortcut keeps the existing save, parking and home selection.
+
+The [performance report](beacon-performance.md) and local offline gallery
+at `screenshots/fidelity/beacon.html` compare 16 views with `38e7045`.
+All seven standard views matched pixel for pixel. In the nine local views
+the change added four draw calls, 43,010 triangles across all passes and
+2.18 MiB of visible geometry buffers on Medium. Texture counts matched.
+The nine lighthouse views averaged 889 ms before and 1,084 ms after
+in SwiftShader, about 22% longer. These timings include synchronous
+readback. The hardware cost on integrated graphics remains unknown.
+
+The offline test walked from the approach, around the cottage, up the
+stairs and through the gallery door. It compared lens pixels after a
+quarter turn and after 12 seconds. A separate gameplay run compared
+401 staircase samples, including camera clearance at the gallery lip,
+and matched the original boxes, seating, keeper, sign and lamps.
+
+- `js/beacon.js` wraps masonry courses around the tapered tower and
+  stairwell. It adds window frames, a stone entrance, tread edging,
+  a handrail, gallery brackets, a copper roof and a ribbed lens. The
+  lens highlights follow the existing 12-second sweep. The beam fades
+  towards the sides with a view-dependent shader.
+- The cottage now has a continuous roofline, shutters, a panelled
+  door, chimney pots and a slatted bench. A separate random seed places
+  rock ledges and low planting on the drawn terrain. The gravel follows
+  the road approach and bends around the house to the tower door.
+  The original map route and collision shapes remain unchanged.
+- The game builds the site once at the original streaming distance.
+  Planting, rocks and the interior disappear beyond 210, 510 and 80 m
+  respectively. The script grew by 11,778 bytes. All detail is generated
+  locally using the existing gravel scan, surface noise and garden
+  artwork. No additional assets or licences are required.
+- The lens simulates glints without real refraction. The new handrail and rocks
+  are decorative, so the player can clip through some details. The
+  keeper still uses the original static figure. Some striping remains
+  visible on sunlit ground and walls at low shadow resolutions.
 
 ## Castle ruins and sea cave
 
@@ -399,6 +443,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
+| `beacon` | Sunset Point Lighthouse, lens, cottage, gravel path and headland. |
 | `ruins` | Sunset Cay gate, masonry, courtyard, crypt, passage and sea cave. |
 | `coast` | Island rock faces, sand texture, beach debris and shoreline vegetation. Combine with `landscape` for distant palms and `terrain` for limestone grain. |
 | `ocean` | New-world coastal geometry, waves, shallows and swash. Use `?world=new&visuals=all` for the full effect with landscape, terrain and lighting. |
@@ -451,6 +496,23 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the lighthouse comparison, set `PREVIOUS_URL` to the built
+`index.html` from `38e7045`. Run the same capture tools for each build.
+
+```sh
+views='^(harbour|islands|market|portrait|jungle|summit|farm|point|approach|keeper|entrance|spiral|lantern|gallery|sweep|bank)$'
+for prefix in iteration12/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  BEACON=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}beacon" "$views"
+  PROFILE_NAME="${prefix}beacon" PROFILE_URL="$url" node tools/visual-benchmark.js
+done
+node tools/visual-report.js --beacon
+node tools/visual-beacon-check.js
+node tools/visual-viewer-check.js
+node tools/visual-smoke.js
+```
 
 For the castle comparison, set `PREVIOUS_URL` to the built
 `index.html` from `679b314`. Run the same capture tools for each build.

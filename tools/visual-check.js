@@ -41,6 +41,7 @@ try {
   if(process.env.LIGHT)closeups.push('sunset','twilight','afterdark');
   if(process.env.OCEAN)closeups.push('strait','beach','surf','headland','offshore');
   if(process.env.COAST)closeups.push('bluff','shingle','cave','dunes','strand','tideline');
+  if(process.env.BEACON)closeups.push('point','approach','keeper','entrance','spiral','lantern','gallery','sweep','bank');
   if(process.env.RUINS)closeups.push('ruins','gate','well','keep','crypt','grotto','passage');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
   for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
@@ -176,6 +177,24 @@ try {
         floor=['crypt','grotto','passage'].includes(name)?ugAt(u,v).y:CAH;
         eye=[0,h,0];target=[tx-x,th,tz-z];fov=angle;
       }
+      const beacon={
+        point:[57,46,11,-4,0,5,43],
+        approach:[-32,6,2,-6,0,8,55],
+        keeper:[-6,-3,1.7,-14,2,1.9,54],
+        entrance:[-9,2,1.65,-3,0,1.85,60],
+        spiral:[-2.6,0,1.95,.3,-1,2.3,72],
+        lantern:[-1.8,.56,21.52,0,0,21.33,68],
+        gallery:[-10,-8,21.8,0,0,21.3,39],
+        sweep:[-38,-25,12,0,0,16,42],
+        bank:[24,-26,2,0,0,7,58]
+      }[name];
+      if(beacon){
+        const [u,v,h,tu,tv,th,angle]=beacon;
+        x=LIGHT.x;z=LIGHT.z;
+        camera.position.set(x,35,z);updateLight(0);
+        floor=LIGHT.y0;
+        eye=[u,h,v];target=[tu,th,tv];fov=angle;
+      }
       pocketCity.goTo(x,z);
       const F=focus();
       for(let i=0;i<450;i++){updateStreaming(F);updateNwTown(F);if(NEW_WORLD)updateNwCity(F);if(streamReady(F)&&(!v2Keep(F)||V2_KEEP.tiles.every(([a,b])=>chunks.has(a+","+b)))&&i>=45)break;}
@@ -185,8 +204,13 @@ try {
       player.man.g.visible=['market','portrait','player','arrival'].includes(name);
       camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      const time={sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
+      const time={sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
       setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
+      if(beacon){
+        const now=performance.now;
+        performance.now=()=>1500;
+        try{updateLight(0);}finally{performance.now=now;}
+      }
       if(castle||['headland','bluff','shingle','cave'].includes(name))updateCastle(0);
       updateCayTraffic(.016,F);updateTownFolk(.016);updateWheels(.016,F);
       if(['cafe','books','bakery'].includes(name)){

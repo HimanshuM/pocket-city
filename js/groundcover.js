@@ -20,7 +20,7 @@ function groundScans(){
   return maps={groundStones:tile(gravel),groundEarth:tile(soil),groundLeaves:tile(leaves)};
 }
 
-if(terrainArt)groundScans();
+if(terrainArt||detailed('beacon'))groundScans();
 const coverGLSL=`
 uniform sampler2D groundStones,groundEarth,groundLeaves;
 vec3 outcrop(vec3 c){
