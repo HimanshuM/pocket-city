@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import {clamp,lerp,rng,wrapA} from './util.js';
 import {camera,scene} from './renderer.js';
 import {glowMat,propMat} from './textures.js';
+import {beaconArt,beaconMaterial,beaconTower,beaconWindow,beaconStep,beaconHouse,beaconGround,softenBeam,WHITEWASH} from './beacon.js';
+import {terMat} from './terrain.js';
 import {GB} from './geometry.js';
 import {STRUCTS} from './pier.js';
 import {bakePerson} from './cruise.js';
@@ -79,7 +81,8 @@ function lightBuild(){const L=LIGHT,P=new GB(),I=new GB(),G=new GB(),GLs=new GB(
   const at=(a,rr,y)=>[cx+Math.cos(a)*rr,y,cz+Math.sin(a)*rr];
   const ring=(top,bot,rr,th,skip)=>{for(let i=0;i<N;i++){const a=(i+0.5)*dA;if(skip&&skip(a))continue;const p=at(a,rr,0);L.boxes.push(oBoxMake(p[0],p[2],-Math.PI/2-a,rr*Math.sin(dA/2)+0.06,th,top,bot));}};
   // the plinth: a round stone step the tower stands on
-  P.cyl(cx,y0-1.2,cz,R_PLINTH,1.25,LH_STONE,28);
+  if(beaconArt){beaconTower(L,P,G,at,N);P.uvy=I.uvy=WHITEWASH;}
+  else P.cyl(cx,y0-1.2,cz,R_PLINTH,1.25,LH_STONE,28);
   // the tower's wall: outside in bands (white and red), inside lined (lit evenly); the doorway at the bottom
   const BANDS=[[0,2.4,LH_WH],[2.4,5,LH_WH],[5,9,LH_RED],[9,13,LH_WH],[13,17,LH_RED],[17,LH_HT,LH_WH]];
   for(const [h0,h1,col] of BANDS)for(let i=0;i<N;i++){const a0=i*dA,a1=a0+dA,am=a0+dA/2;if(h1<=2.4&&angIn(am,A_DOOR,DOOR_W))continue;
@@ -89,14 +92,17 @@ function lightBuild(){const L=LIGHT,P=new GB(),I=new GB(),G=new GB(),GLs=new GB(
   // the doorway's sides and lintel
   for(const s of [-1,1]){const a=A_DOOR+s*DOOR_W;Q(I,[at(a,rInn(0),y0),at(a,rOut(0),y0),at(a,rOut(0.12),y0+2.4),at(a,rInn(0.12),y0+2.4)],[-s*Math.sin(a),0,s*Math.cos(a)],0xd8d2c4);}
   {const a0=A_DOOR-DOOR_W,a1=A_DOOR+DOOR_W;Q(I,[at(a0,rInn(0.12),y0+2.4),at(a1,rInn(0.12),y0+2.4),at(a1,rOut(0.12),y0+2.4),at(a0,rOut(0.12),y0+2.4)],[0,-1,0],0xd8d2c4);}
+  P.uvy=I.uvy=.48;
   // windows up the tower (lit at night)
   for(let k=0;k<5;k++){const a=A0+0.5+k*2.1,yy=y0+4+k*3.4,t=(yy-y0)/LH_HT,p=at(a,rOut(t)+0.03,yy);
-    G.box(p[0],yy,p[2],0.5*Math.abs(Math.sin(a))+0.08,0.9,0.5*Math.abs(Math.cos(a))+0.08,0xffe7a8);}
+    if(beaconArt)beaconWindow(P,G,at,a,rOut(t),yy);
+    else G.box(p[0],yy,p[2],0.5*Math.abs(Math.sin(a))+0.08,0.9,0.5*Math.abs(Math.cos(a))+0.08,0xffe7a8);}
   // the base floor, the central column, the stairs (each step a wedge with its riser)
   I.cyl(cx,y0,cz,rInn(0),0.3,0xb8b2a6,N);
   I.cyl(cx,y0,cz,R_IN,Yw-y0,0xcfc9bb,10);
   const T=(Yw-Ys)/PITCH,SN=20,n=Math.ceil(T*SN);
   for(let i=0;i<n;i++){const t0=i/SN,t1=Math.min(T,(i+1)/SN),a0=A0+t0*Math.PI*2,a1=A0+t1*Math.PI*2,y=Ys+t1*PITCH;
+    if(beaconArt)beaconStep(I,at,i,a0,a1,y,Yw);
     Q(I,[at(a0,R_IN,y),at(a0,R_ST,y),at(a1,R_ST,y),at(a1,R_IN,y)],[0,1,0],LH_STEP);
     Q(I,[at(a0,R_IN,y-PITCH/SN),at(a0,R_ST,y-PITCH/SN),at(a0,R_ST,y),at(a0,R_IN,y)],[Math.sin(a0),0,-Math.cos(a0)],0x9c968a);
     Q(I,[at(a0,R_IN,y-0.25),at(a1,R_IN,y-0.25),at(a1,R_ST,y-0.25),at(a0,R_ST,y-0.25)],[0,-1,0],0x8a8478);}
@@ -116,8 +122,10 @@ function lightBuild(){const L=LIGHT,P=new GB(),I=new GB(),G=new GB(),GLs=new GB(
     const q0=at(a0,R_RAIL,0),q1=at(a1,R_RAIL,0);for(const hy of [0.5,1.05])P.tube(q0[0],Yw+hy,q0[2],q1[0],Yw+hy,q1[2],0.03,0.03,LH_DARK,5);
     if(i%2===0)P.tube(q0[0],Yw,q0[2],q0[0],Yw+1.05,q0[2],0.03,0.03,LH_DARK,5);}
   for(const s of [-1,1]){const p=at(A_GAL+s*GAL_W,R_GLASS,0);P.box(p[0],Yw,p[2],0.12,2.5,0.12,LH_DARK);}
+  if(!beaconArt){
   P.cyl(cx,Yw+2.5,cz,2.6,1.4,LH_DARK,N,0.15,{bot:true});P.blob(cx-0.3,Yw+3.75,cz-0.3,0.6,0.6,0.6,LH_DARK,{seg:8,rings:5});
   P.cyl(cx,Yw,cz,0.35,1.0,0x8a6a3a,10);G.cyl(cx,Yw+1.0,cz,0.55,0.95,0xfff3c8,12,0.45);P.cyl(cx,Yw+1.95,cz,0.5,0.12,0x8a6a3a,10);
+  }
   L.lamps.push(cx,Yw+1.5,cz,16,0.6);
   // solid: the walls (inside: a ring at the base and one above; outside at the bottom), the doorway's sides, the
   // lantern's glass (but its door), the railing, the lamp's pedestal, the column
@@ -127,24 +135,34 @@ function lightBuild(){const L=LIGHT,P=new GB(),I=new GB(),G=new GB(),GLs=new GB(
   {const n0=L.boxes.length;ring(Yw+2.6,Yw+0.05,R_GLASS,0.06,a=>angIn(a,A_GAL,GAL_W));for(let i=n0;i<L.boxes.length;i++)L.boxes[i].noCam=true;}ring(Yw+1.1,Yw-0.2,R_RAIL,0.05);
   L.boxes.push([cx-0.42,cz-0.42,cx+0.42,cz+0.42,Yw+2.2,Yw-0.2],[cx-0.32,cz-0.32,cx+0.32,cz+0.32,Yw-0.3,y0-0.5]);
   // the keeper's cottage (west), its lamp, a bench, the keeper; boulders round the knoll's edge; the path down
-  {const hx=cx-15,hz=cz+2,y=v2H(hx,hz);P.box(hx,y-0.6,hz,7.2,3.4,5.2,0xf1ece0);P.roof(hx,y+2.8,hz,7.6,1.9,5.6,0x8a3a2a,true,0xf1ece0);
+  {const hx=cx-15,hz=cz+2,y=v2H(hx,hz);
+    if(beaconArt)beaconHouse(P,G,hx,y,hz);
+    else {P.box(hx,y-0.6,hz,7.2,3.4,5.2,0xf1ece0);P.roof(hx,y+2.8,hz,7.6,1.9,5.6,0x8a3a2a,true,0xf1ece0);
     P.box(hx+2.2,y+3.5,hz-1.2,0.6,1.6,0.6,0x9a8f80);P.box(hx+3.61,y,hz,0.06,2.1,0.95,0x2b5d3a);
     for(const dz of [-1.7,1.7])G.box(hx+3.61,y+1.0,hz+dz,0.06,0.9,0.8,0xffe2a0);for(const dx of [-2,1])G.box(hx+dx,y+1.0,hz-2.61,0.9,0.9,0.06,0xffe2a0);
-    L.boxes.push([hx-3.6,hz-2.6,hx+3.6,hz+2.6,y+3,y-1]);G.box(hx+3.7,y+2.3,hz+0.8,0.2,0.2,0.2,0xfff1cc);L.lamps.push(hx+4,y+2.3,hz+0.8,8,0.35);
-    const bx=hx+4.6,bz=hz+3.2;P.box(bx,y,bz,1.8,0.45,0.5,0x8a5a3a);P.box(bx,y+0.45,bz+0.25,1.8,0.5,0.08,0x8a5a3a);seat({seats:L.seats},bx-0.8,bz,bx+0.8,bz,y+0.45,0,-1);L.boxes.push([bx-0.9,bz-0.3,bx+0.9,bz+0.3,y+0.5,y-0.2]);
+    }
+    L.boxes.push([hx-3.6,hz-2.6,hx+3.6,hz+2.6,y+3,y-1]);if(!beaconArt)G.box(hx+3.7,y+2.3,hz+0.8,0.2,0.2,0.2,0xfff1cc);L.lamps.push(hx+4,y+2.3,hz+0.8,8,0.35);
+    const bx=hx+4.6,bz=hz+3.2;if(!beaconArt){P.box(bx,y,bz,1.8,0.45,0.5,0x8a5a3a);P.box(bx,y+0.45,bz+0.25,1.8,0.5,0.08,0x8a5a3a);}seat({seats:L.seats},bx-0.8,bz,bx+0.8,bz,y+0.45,0,-1);L.boxes.push([bx-0.9,bz-0.3,bx+0.9,bz+0.3,y+0.5,y-0.2]);
     const kx=hx+4.4,kz=hz-1.2;bakePerson(P,kx,v2H(kx,kz),kz,1,0,'stand',r,[0x2d3a55,0x2d3a55,0xd8d2c4]);L.keeper={x:kx,z:kz,y:v2H(kx,kz)};L.cottage={x:hx,z:hz};}
-  for(let i=0;i<22;i++){const a=r()*6.283,rr=24+r()*18,x=cx+Math.cos(a)*rr,z=cz+Math.sin(a)*rr;if(Math.abs(wrapA(a-Math.PI))<0.5)continue;const s=0.6+r()*1.4;P.blob(x,v2H(x,z)-0.4*s,z,s*1.6,s,s*1.3,0x8f8a82,{seg:7,rings:4,lump:0.35});}
+  if(!beaconArt)for(let i=0;i<22;i++){const a=r()*6.283,rr=24+r()*18,x=cx+Math.cos(a)*rr,z=cz+Math.sin(a)*rr;if(Math.abs(wrapA(a-Math.PI))<0.5)continue;const s=0.6+r()*1.4;P.blob(x,v2H(x,z)-0.4*s,z,s*1.6,s,s*1.3,0x8f8a82,{seg:7,rings:4,lump:0.35});}
   {let x=cx-19,z=cz+2,px=x,pz=z;L.path=[[x,z]];for(let i=0;i<90;i++){const n=rdNear(x,z);if(n&&n.d!==undefined&&n.d<RD_HW+1.5)break;x-=2;z+=Math.sin(i*0.15)*0.5;L.path.push([x,z]);}
-    for(let i=0;i+1<L.path.length;i++){const [ax,az]=L.path[i],[bx,bz]=L.path[i+1],ya=v2H(ax,az)+0.1,yb=v2H(bx,bz)+0.1,dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)||1,nx=-dz/l*0.8,nz=dx/l*0.8;
+    if(!beaconArt)for(let i=0;i+1<L.path.length;i++){const [ax,az]=L.path[i],[bx,bz]=L.path[i+1],ya=v2H(ax,az)+0.1,yb=v2H(bx,bz)+0.1,dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)||1,nx=-dz/l*0.8,nz=dx/l*0.8;
       Q(P,[[ax-nx,ya,az-nz],[ax+nx,ya,az+nz],[bx+nx,yb,bz+nz],[bx-nx,yb,bz-nz]],[0,1,0],0xc9b99a);}}
   evenLight(I);
   const mk=(gb,mat,cast,recv)=>{const m=new THREE.Mesh(gb.build(),mat);m.castShadow=cast;m.receiveShadow=recv;scene.add(m);L.meshes.push(m);return m;};
-  L.mOut=mk(P,propMat,true,true);L.mIn=mk(I,propMat,false,false);L.mGlow=mk(G,glowMat,false,false);L.mGlass=mk(GLs,airGlassMat,false,false);
+  const paint=beaconArt?beaconMaterial(L):propMat;
+  if(beaconArt){
+    const T=new GB();
+    L.beds=beaconGround(L,P,T);scene.add(L.beds);L.meshes.push(L.beds);
+    L.rocks=mk(T,terMat,true,true);
+  }
+  L.mOut=mk(P,paint,true,true);L.mIn=mk(I,paint,false,false);L.mGlow=mk(G,glowMat,false,false);L.mGlass=mk(GLs,airGlassMat,false,false);
   // the beams: two long faint cones from the lamp, turning; the flare: a glow seen from afar as a beam swings past
   const cone=new THREE.ConeGeometry(9,240,18,8,true);cone.translate(0,-120,0);
   {const P=cone.attributes.position,C=[];for(let i=0;i<P.count;i++){const f=Math.pow(1+P.getY(i)/240,1.6);C.push(f,f,f);}cone.setAttribute('color',new THREE.Float32BufferAttribute(C,3));}  // (fading out along its length)
   cone.rotateZ(Math.PI/2);
   L.beamMat=new THREE.MeshBasicMaterial({color:0xfff0c0,vertexColors:true,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});  // (no fog: the light shows through the night's haze)
+  if(beaconArt)softenBeam(L.beamMat);
   L.beam=new THREE.Group();for(const s of [0,Math.PI]){const m=new THREE.Mesh(cone,L.beamMat);m.rotation.y=s;m.frustumCulled=false;L.beam.add(m);}
   L.beam.position.set(cx,Yw+1.45,cz);scene.add(L.beam);
   const cv=document.createElement('canvas');cv.width=cv.height=64;{const g=cv.getContext('2d'),gr=g.createRadialGradient(32,32,1,32,32,31);gr.addColorStop(0,'rgba(255,250,225,1)');gr.addColorStop(0.25,'rgba(255,236,170,0.6)');gr.addColorStop(1,'rgba(255,220,140,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);}
@@ -161,8 +179,14 @@ const lightClear=(x,z)=>Math.hypot(x-LIGHT.x,z-LIGHT.z)>32&&!(Math.abs(z-LIGHT.z
 function updateLight(dt){const L=LIGHT,c=camera.position,d=Math.hypot(c.x-L.x,c.z-L.z);
   if(!L.built){if(d<LIGHT_BUILD)lightBuild();else return;}
   const vis=d<3000;for(const m of L.meshes)m.visible=vis;L.mIn.visible=d<80;
-  const on=clamp(night*1.4+mist*0.8-0.1,0,1);L.beam.visible=on>0.02&&vis;L.flare.visible=L.beam.visible;if(!L.beam.visible)return;
+  const on=clamp(night*1.4+mist*0.8-0.1,0,1);
+  if(beaconArt){
+    L.beds.visible=d<210;L.rocks.visible=d<510;
+    L.optic.value[2]=on;
+  }
+  L.beam.visible=on>0.02&&vis;L.flare.visible=L.beam.visible;if(!L.beam.visible)return;
   L.beam.rotation.y=(performance.now()/1000/BEAM_T*Math.PI*2)%(Math.PI*2);
+  if(beaconArt){L.optic.value[0]=Math.cos(L.beam.rotation.y);L.optic.value[1]=-Math.sin(L.beam.rotation.y);}
   L.beamMat.opacity=on*(0.1+0.06*mist+0.03*rain);
   // the flare: how nearly a beam points at the camera (both beams: either end), seen from outside the lantern
   const ang=Math.atan2(-(c.z-L.z),c.x-L.x),k=Math.abs(Math.cos(wrapA(ang-L.beam.rotation.y))),toward=Math.pow(k,30);
