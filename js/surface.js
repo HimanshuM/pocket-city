@@ -274,7 +274,9 @@ function addSurface(mat,which,ground){
   const marker=which==='prop'?'uv.y':scans?'max(.9,uv.y)':'0.9';
   const ordinary=which==='ter'?ROCK_MIX:'diffuseColor.rgb=surfDetail(diffuseColor.rgb,vSd);';
   const detail=!scans?ordinary:which==='ter'?ROCK_MIX.replace(
-    'surfDetail(c0,vSd)','vSd>1.5&&c0.g>c0.r?groundCover(c0,vSd-3.,0.):surfDetail(c0,vSd)').replace(
+    // Ground cover uses values above 1.5. Sand still needs the ordinary
+    // terrain marker here or it inherits the worn road paint treatment.
+    'surfDetail(c0,vSd)','vSd>1.5&&c0.g>c0.r?groundCover(c0,vSd-3.,0.):surfDetail(c0,.9)').replace(
     'rockDetail(c0,g1);','rockDetail(c0,g1);if(vSd>1.5)c1=outcrop(c1);'):
     'if(abs(vSd-2.)<.01&&abs(vSdU)<2.)diffuseColor.rgb=groundCover(diffuseColor.rgb,0.,abs(vSdU));else '+ordinary;
   mat.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);Object.assign(sh.uniforms,SD_U);

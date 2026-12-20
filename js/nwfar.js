@@ -1,5 +1,6 @@
 /* ---------- new world far view ---------- */
 import {horizonIndex} from './distance.js';
+import {detailed} from './visuals.js';
 import * as THREE from 'three';
 import {CH,NEW_WORLD,OPT,R,clamp} from './util.js';
 import {nwDist} from './nwworld.js';
@@ -38,6 +39,7 @@ import {nrdTint,seaUnder} from './index.js';  // (files loaded later: index.js r
 
 
 const NWF_N=16,NWF_LV=[{c:20,reach:900},{c:80,reach:5000},{c:320,reach:26000},{c:1280,reach:Infinity}];
+const oceanArt=NEW_WORLD&&detailed('ocean');
 const NWF_HX=32000,NWF_HZ=24000;  // half the world's width and height: nothing further than this either way (it would be drawn twice)
 const NWF_LAKE=[0.36,0.55,0.66],NWF_MS=3,NWF_CLEAR=26000,NWF_SEA0=1250;
 const NWF={L:NWF_CLEAR,patches:new Map(),queue:[],key:'',dirty:false,mergeT:0,land:null,sea:null,box:null,stat:{built:0,ms:0,worst:0}};
@@ -64,6 +66,63 @@ const nwfMat=new THREE.ShaderMaterial({uniforms:NWF_U,
 /* a patch: level L, index (i, j) on that level's grid of patches; null if it's all sea */
 const nwfKey=(L,i,j)=>L+':'+i+':'+j;
 function nwfSun(x,z){const b=V2_CLUSTER,m=NWL_SUN*CH;return x>=b[0]*CH-m&&x<(b[2]+1)*CH+m&&z>=b[1]*CH-m&&z<(b[3]+1)*CH+m;}
+// End each coastal triangle at the waterline. Discarding its wet part in
+// the fragment shader left an elevated edge on steep or very coarse cells.
+// Reuse each crossing in both triangles and in the patch's seam below.
+function coastalGrid(N,drop,p,n,col,cd,idx){
+  const stride=N+1,edges=new Map(),bottom=new Map();
+  function crossing(a,b){
+    if(cd[a]<0)[a,b]=[b,a];
+    if(cd[a]===0)return a;
+    const key=a*stride*stride+b;
+    if(edges.has(key))return edges.get(key);
+    const t=cd[a]/(cd[a]-cd[b]),k=cd.length;
+    const mix=(v,j)=>v[3*a+j]*(1-t)+v[3*b+j]*t;
+    p.push(mix(p,0),SEA_Y,mix(p,2));
+    n.push(mix(n,0),mix(n,1),mix(n,2));
+    col.push(mix(col,0),mix(col,1),mix(col,2));
+    cd.push(0);edges.set(key,k);return k;
+  }
+  function face(a,b,c){
+    if(cd[a]>=0&&cd[b]>=0&&cd[c]>=0){idx.push(a,b,c);return;}
+    if(cd[a]<0&&cd[b]<0&&cd[c]<0)return;
+    const ring=[];
+    let prev=c;
+    for(const q of [a,b,c]){
+      if(cd[q]*cd[prev]<0)ring.push(crossing(prev,q));
+      if(cd[q]>=0)ring.push(q);
+      prev=q;
+    }
+    for(let i=2;i<ring.length;i++)idx.push(ring[0],ring[i-1],ring[i]);
+  }
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const q=j*stride+i,r=q+stride;
+    face(q,r,r+1);face(q,r+1,q+1);
+  }
+  // The compressed far depth can expose underwater seam geometry kilometres
+  // away. Stop the seam at sea level, keeping the full drop over dry land.
+  function foot(q){
+    if(bottom.has(q))return bottom.get(q);
+    const k=cd.length,i=q*3,y=p[i+1];
+    if(y<=SEA_Y)return q;
+    p.push(p[i],Math.max(SEA_Y,y-drop),p[i+2]);
+    n.push(n[i],n[i+1],n[i+2]);
+    col.push(col[i]*.8,col[i+1]*.8,col[i+2]*.8);
+    cd.push(cd[q]);bottom.set(q,k);return k;
+  }
+  function seam(a,b){
+    if(cd[a]<=0&&cd[b]<=0)return;
+    if(cd[a]<0)a=crossing(a,b);
+    if(cd[b]<0)b=crossing(a,b);
+    const i=foot(a),j=foot(b);
+    if(j!==b)idx.push(a,b,j,a,j,b);
+    if(i!==a)idx.push(a,j,i,a,i,j);
+  }
+  for(let q=0;q<N;q++){
+    seam(q,q+1);seam(N*stride+q,N*stride+q+1);
+    seam(q*stride,(q+1)*stride);seam(q*stride+N,(q+1)*stride+N);
+  }
+}
 function nwfPatch(L,i,j){const t0=performance.now(),c=NWF_LV[L].c,N=NWF_N,P=c*N,x0=i*P,z0=j*P,W=N+3,hs=new Float32Array(W*W),ds=new Float32Array(W*W),wm=new Uint8Array(W*W);let land=false;
   for(let b=-1;b<=N+1;b++)for(let a=-1;a<=N+1;a++){const x=x0+a*c,z=z0+b*c,q=(b+1)*W+a+1;
     if(nwfSun(x,z)){const d=v2Dist(x,z);ds[q]=d;hs[q]=v2H(x,z);}else{const d=nwDist(x,z);ds[q]=d;hs[q]=d>0?nwH(x,z,d):SEA_Y;if(d>0){const lk=nwLakeNear(x,z,0);if(lk){hs[q]=lk[0].level-1.5;wm[q]=1;}}}  // (in a lake: flat water, just under the real one's surface where that's drawn)
@@ -80,12 +139,15 @@ function nwfPatch(L,i,j){const t0=performance.now(),c=NWF_LV[L].c,N=NWF_N,P=c*N,
   for(let b=0;b<=N;b++)for(let a=0;a<=N;a++){const x=x0+a*c,z=z0+b*c,h=H(a,b),d=D(a,b),gx=(H(a+1,b)-H(a-1,b))/(2*c),gz=(H(a,b+1)-H(a,b-1))/(2*c),l=Math.hypot(gx,1,gz);
     if(wm[(b+1)*W+a+1]){p.push(x,h,z);n.push(0,1,0);col.push(...NWF_LAKE);cd.push(d);continue;}  // (a lake from afar)
     p.push(x,h,z);n.push(-gx/l,1/l,-gz/l);col.push(...(nwfSun(x,z)?v2Color(h,d,1/l,x,z):nrdTint(x,z,nwGroundCol(x,z,h,d,1/l))));cd.push(d);}  // (a road's line tinted in: nrdTint, js/nwroads.js)
+  if(oceanArt)coastalGrid(N,c*.6+2,p,n,col,cd,idx);
+  else{
   for(let b=0;b<N;b++)for(let a=0;a<N;a++){const q=b*(N+1)+a,r=q+N+1;idx.push(q,r,r+1,q,r+1,q+1);}
   // the skirt: each edge's points again, hanging down, both ways round (so it shows from either side)
   const drop=c*0.6+2;
   for(const [a0,b0,da,db] of [[0,0,1,0],[N,0,0,1],[N,N,-1,0],[0,N,0,-1]]){const base=p.length/3;
     for(let k=0;k<=N;k++){const a=a0+da*k,b=b0+db*k,q=b*(N+1)+a;p.push(p[q*3],p[q*3+1]-drop,p[q*3+2]);n.push(n[q*3],n[q*3+1],n[q*3+2]);col.push(col[q*3]*0.8,col[q*3+1]*0.8,col[q*3+2]*0.8);cd.push(cd[q]);}
     for(let k=0;k<N;k++){const a=a0+da*k,b=b0+db*k,q=b*(N+1)+a,q2=(b+db)*(N+1)+a+da,s=base+k;idx.push(q,q2,s+1,q,s+1,s,q,s+1,q2,q,s,s+1);}}
+  }
   const ms=performance.now()-t0;NWF.stat.built++;NWF.stat.ms+=ms;NWF.stat.worst=Math.max(NWF.stat.worst,ms);
   return {p:new Float32Array(p),n:new Float32Array(n),c:new Float32Array(col),cd:new Float32Array(cd),i:new Uint32Array(idx)};}
 // a patch if it's been worked out (null: all sea), else undefined and it's asked for
@@ -169,5 +231,5 @@ function nwHazeL(){const y=camera.position.y;return NWF_CLEAR*(1-0.6*night)*(1+1
 // console: nwFarStats()
 const nwFarStats=()=>({patches:NWF.patches.size,drawn:NWF.sel?NWF.sel.map(s=>s?s.split('|').length:0):0,queued:NWF.queue.length,triangles:NWF.tris&&NWF.tris.reduce((a,b)=>a+b,0),haze:Math.round(NWF.L),
   built:NWF.stat.built,mean:+(NWF.stat.ms/Math.max(1,NWF.stat.built)).toFixed(2),worst:+NWF.stat.worst.toFixed(1),merge:+(NWF.stat.merge||0).toFixed(1)});
-export {NWF_N,NWF_LV,NWF_HX,NWF_HZ,NWF_MS,NWF_CLEAR,NWF_SEA0,NWF,NWF_U,nwfMat,nwfKey,nwfSun,nwfPatch,nwfGet,nwfSelect,
+export {oceanArt,NWF_N,NWF_LV,NWF_HX,NWF_HZ,NWF_MS,NWF_CLEAR,NWF_SEA0,NWF,NWF_U,nwfMat,nwfKey,nwfSun,nwfPatch,nwfGet,nwfSelect,
   nwfRing,NWF_SEA_COLOR,NWF_SEA_U,nwfSeaMat,nwfSeaGeo,updateNwFar,nwfMerge,nwHazeL,nwFarStats,NWF_LAKE};

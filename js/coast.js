@@ -217,8 +217,14 @@ const WATER_SNAP=700,WATER_U={wT:{value:0}};
   vec2 p=vLandW;float riv=rivIn(p),a=mix(0.032,0.012,riv);
   // ripples: the slope of a few sine waves of different lengths and directions
   vec2 g=vec2(0.0);
+  #ifdef OCEAN_SURFACE
+  if(riv<.5)g=swell.slope*4.6;
+  else
+  #endif
+  {
   g+=vec2(0.8,0.6)*cos(dot(p,vec2(0.8,0.6))*0.9+wT*1.7)*0.9;g+=vec2(-0.5,0.85)*cos(dot(p,vec2(-0.5,0.85))*1.7+wT*2.3)*0.6;
   g+=vec2(0.95,-0.3)*cos(dot(p,vec2(0.95,-0.3))*3.1+wT*3.1)*0.4;g+=vec2(-0.2,-0.98)*cos(dot(p,vec2(-0.2,-0.98))*5.3+wT*4.0)*0.25;
+  }
   vec3 n=normalize(vec3(-g.x*a,1.0,-g.y*a)),P=vec3(p.x,${SEA_Y.toFixed(2)},p.y),cv=normalize(cameraPosition-P),rf=reflect(-cv,n);rf.y=max(rf.y,0.02);
   float c=max(dot(n,cv),0.0),fr=0.04+0.96*pow(1.0-c,5.0),k=clamp(0.1+0.85*fr,0.0,0.92);
   vec3 sky=mix(wHor,wTop,smoothstep(0.0,0.5,rf.y));

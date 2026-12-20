@@ -150,6 +150,7 @@ export * from './v2trail.js';
 export * from './v2tourists.js';
 export * from './v2taxi.js';
 export * from './horizon.js';
+export * from './ocean.js';
 export * from './v2far.js';
 export * from './ferry.js';
 export * from './main.js';
