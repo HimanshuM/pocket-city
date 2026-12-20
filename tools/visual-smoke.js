@@ -217,7 +217,40 @@ async function run(visuals,missing=false){
         route.push([dir,i,p.x,p.y,p.z,frames]);
       }
     }
-    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles}};
+    // Exercise the secret route in a disposable game. Compare every wall,
+    // lamp, passage height and interaction with the unmodified layout.
+    if(pocketCity.ruins()!=='ok')throw Error('Cannot reach gate');
+    updateCastle(0);
+    if(!CA.built)throw Error('Missing castle');
+    for(const mesh of CA.grp.children){
+      const geo=mesh.geometry;
+      for(const attr of Object.values(geo.attributes))
+        if(!attr.array.every(Number.isFinite)||attr.count!==geo.attributes.position.count)
+          throw Error('Invalid castle geometry');
+      if(!geo.index.array.every(i=>i<geo.attributes.position.count))throw Error('Castle index outside mesh');
+    }
+    const [tx,tz]=caW(-5.5,-4);
+    const closed=castleFloor(tx,tz,CAH);
+    CA_FIND.trap.use();
+    const opened=castleFloor(tx,tz,CAH);
+    if(!caGot('trap')||opened>=closed||Math.abs(CA.slab.position.x+5.5)<1.5)throw Error('Sealed staircase');
+    const pathHeights=[];
+    for(const seg of CA_UG.filter(s=>s.k==='seg')){
+      for(let j=0;j<=100;j++){
+        const t=j/100,[x,z]=caW(seg.a[0]*(1-t)+seg.b[0]*t,seg.a[1]*(1-t)+seg.b[1]*t);
+        const y=seg.ya*(1-t)+seg.yb*t,h=castleFloor(x,z,y),ceiling=castleCeil(x,z,y);
+        if(h===null||ceiling===null||ceiling-h<2)throw Error('Blocked tunnel');
+        pathHeights.push([h,ceiling]);
+      }
+    }
+    CA_FIND.chest.use();
+    if(caGot('chest'))throw Error('Chest opened without the key');
+    CA_FIND.key.use();
+    CA_FIND.chest.use();
+    if(!caGot('key')||!caGot('chest')||CA.lid.rotation.x===0)throw Error('Chest failed to open');
+    const castle={walls:CA.S.boxes,lamps:CA.lampsAll,closed,opened,pathHeights,
+      items:CA_THINGS.map(f=>[f.id,f.x,f.y,f.z,f.off?.()]),state:localStorage.getItem(CA_KEY)};
+    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles,castle}};
   },missing);
   await page.close();
   return result;
@@ -227,6 +260,7 @@ try{
   assert.equal(original.loaded,false);
   assert.equal(enhanced.loaded,true);
   assert.deepEqual(enhanced.data,original.data);
+  console.log('Matched',original.data.castle.walls.length,'castle boxes,',original.data.castle.pathHeights.length,'passage samples, slab, key and chest.');
   console.log('Matched',original.data.route.length,'trail waypoints across both directions and',original.data.tiles.length,'trail tiles.');
   assert.deepEqual(await run('player',true),[false,['traveller'],1]);
   assert.deepEqual(errors,[]);

@@ -1,7 +1,7 @@
 # Pocket City visual experiment
 
 This is an opt-in experiment on `photorealism-experiment`, starting from `e7beb49`.
-Visit the cliffs below the castle and the south beach on Sunset Cay to see the latest changes.
+Visit the castle on Sunset Cay and explore the passage from the keep to the sea cave.
 At street level, start at Sunset Cay car hire and head to Market Street.
 
 ## Try it
@@ -9,6 +9,7 @@ At street level, start at Sunset Cay car hire and head to Market Street.
 Open `dist/experiment.html` after a build, or run `npm run dev` and use the address Vite
 prints with one of these query strings. The graphics preset is still under **O**.
 
+- `?world=new&visuals=all&start=ruins` starts facing the gate on Sunset Cay.
 - `?world=new&visuals=all&start=trail` starts beside the Lone Peak sign.
 - `?world=new&visuals=all` enables every category, including the new world's crops.
 - `?world=new&visuals=original` uses the original artwork, also the default without a visuals flag.
@@ -18,6 +19,47 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Castle ruins and sea cave
+
+Open `dist/ruins.html` after a build. The gate is directly ahead. Look for
+the carved stone just inside, then explore the roofless keep. In an
+existing session on foot outdoors, `pocketCity.ruins()` takes you to the
+gate. To visit the shore directly, use
+`pocketCity.goTo(...caW(-185,CA_UG.vM+5))`.
+
+The [performance report](ruins-performance.md) covers 16 views paired
+with `679b314`. Open `screenshots/fidelity/ruins.html` for the offline
+slider. Start with the gate, the inside of the cave and the crypt.
+
+- The walls use the castle's own coordinates to line up chipped mortar
+  joints between sections. The gate has a segmented arch and arrow
+  slits. The well, hearth, parapets, paving edges, ivy and ferns share
+  the existing layout. The broken wall heights use the original random
+  sequence. New details draw from separate seeds.
+- The cave has a separate entrance mesh, rocky inner walls and ceiling,
+  and a sloped strip of damp stone across the threshold. The passage
+  ribs follow the existing gradient. The crypt has vaults and a pool
+  directly under the well. Torchlight, daylight and crystal glow use
+  separate vertex weights. A clock animates torch brightness and pool
+  highlights independently of the sun. These lights cast no moving
+  shadows. The original collision shapes still govern movement.
+- The game builds the geometry once when the castle comes into range.
+  `js/ruins.js` reuses the stone scan, procedural surface noise and leaf
+  artwork. The script grew by 12,074 bytes and requires no new asset
+  files, downloads or licences. The shortcut leaves saved homes and
+  parking alone.
+- Remaining limitations include abrupt changes in brightness at the
+  cave threshold, repeating stones along long passages and simple
+  furniture. The gate and interior look best up close. Small arch
+  details can disappear at a distance.
+
+The test run matched all 1,105 castle collision boxes and 303 sampled
+passage floor and ceiling heights. It opened the slab, checked that
+the chest stayed locked, then collected the key and opened the chest
+in an isolated save. A separate browser check loaded the gate shortcut
+and measured changes in the passage as the torch clock advanced.
+The seven standard views were pixel-identical to the previous build.
 
 ## Cliffs and beaches
 
@@ -52,8 +94,7 @@ for render times, draw calls and geometry costs.
 The smoke test rebuilds shore tiles twice and checks the geometry, the
 cave opening and the original terrain heights. At the cliff and beach
 cameras the new detail added 6 to 10 draw calls. Before enabling it by
-default, measure these views on the target hardware. The cave entrance
-still has a hard transition from the rocks to the flat interior floor.
+default, measure these views on the target hardware.
 
 ## Sunset Islands coast
 
@@ -358,6 +399,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
+| `ruins` | Sunset Cay gate, masonry, courtyard, crypt, passage and sea cave. |
 | `coast` | Island rock faces, sand texture, beach debris and shoreline vegetation. Combine with `landscape` for distant palms and `terrain` for limestone grain. |
 | `ocean` | New-world coastal geometry, waves, shallows and swash. Use `?world=new&visuals=all` for the full effect with landscape, terrain and lighting. |
 | `terrain` | Island meadows, roadside soil, footpaths, upper ridge rock, bridge, trail signs and ground cover. Pair with `vegetation` for the detailed canopy and ferns. |
@@ -409,6 +451,23 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the castle comparison, set `PREVIOUS_URL` to the built
+`index.html` from `679b314`. Run the same capture tools for each build.
+
+```sh
+views='^(harbour|islands|market|portrait|jungle|summit|farm|headland|cave|ruins|gate|well|keep|crypt|grotto|passage)$'
+for prefix in iteration11/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  RUINS=1 COAST=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}ruins" "$views"
+  PROFILE_NAME="${prefix}ruins" PROFILE_URL="$url" node tools/visual-benchmark.js
+done
+node tools/visual-report.js --ruins
+node tools/visual-ruins-check.js
+node tools/visual-viewer-check.js
+node tools/visual-smoke.js
+```
 
 For the cliff and beach comparison, set `PREVIOUS_URL` to the built
 `index.html` from `b43e3b2`. Use the current capture tools for both builds.

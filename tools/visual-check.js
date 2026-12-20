@@ -41,6 +41,7 @@ try {
   if(process.env.LIGHT)closeups.push('sunset','twilight','afterdark');
   if(process.env.OCEAN)closeups.push('strait','beach','surf','headland','offshore');
   if(process.env.COAST)closeups.push('bluff','shingle','cave','dunes','strand','tideline');
+  if(process.env.RUINS)closeups.push('ruins','gate','well','keep','crypt','grotto','passage');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
   for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
     const {png,...view}=await page.evaluate(({name,samples,ocean})=>{
@@ -157,10 +158,28 @@ try {
       if(name==='front'){eye=[-7,2,5];target=[4,4,-3];}
       if(name==='lamp'){const l=edgeAt(e,60);x=l.x-l.nx*4.05;z=l.z-l.nz*4.05;eye=[4,4,-4];target=[0,4.5,0];}
       if(name==='crowd'){eye=[-3,1.3,-2];target=[0,1.05,0];fov=38;}
+      // Fixed positions in castle metres, including the actual floor below the keep.
+      const castle={
+        ruins:[-39,-54,23,2,2,3,53],
+        gate:[5,-40,1.65,0,-24,4.1,61],
+        well:[-8,16,1.6,1,8,2,66],
+        keep:[1,3,1.65,-4,-7,1.6,72],
+        crypt:[-7.6,11,1.55,0,11.5,1.3,72],
+        grotto:[-184.8,CA_UG.vM+1.7,1.45,-185,CA_UG.vM-6,1.4,74],
+        passage:[-12,11,1.5,-24,11,.2,65]
+      }[name];
+      let floor;
+      if(castle){
+        const [u,v,h,tu,tv,th,angle]=castle;
+        [x,z]=caW(u,v);
+        const [tx,tz]=caW(tu,tv);
+        floor=['crypt','grotto','passage'].includes(name)?ugAt(u,v).y:CAH;
+        eye=[0,h,0];target=[tx-x,th,tz-z];fov=angle;
+      }
       pocketCity.goTo(x,z);
       const F=focus();
       for(let i=0;i<450;i++){updateStreaming(F);updateNwTown(F);if(NEW_WORLD)updateNwCity(F);if(streamReady(F)&&(!v2Keep(F)||V2_KEEP.tiles.every(([a,b])=>chunks.has(a+","+b)))&&i>=45)break;}
-      const y=player.y=groundY(x,z);
+      const y=player.y=floor??groundY(x,z);
       player.h=0;player.man.g.position.set(x,y,z);player.man.g.rotation.set(0,0,0);
       standPose(player.man);
       player.man.g.visible=['market','portrait','player','arrival'].includes(name);
@@ -168,7 +187,7 @@ try {
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
       const time={sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
       setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
-      if(['headland','bluff','shingle','cave'].includes(name))updateCastle(0);
+      if(castle||['headland','bluff','shingle','cave'].includes(name))updateCastle(0);
       updateCayTraffic(.016,F);updateTownFolk(.016);updateWheels(.016,F);
       if(['cafe','books','bakery'].includes(name)){
         updateShopFolk(1,camera.position.x,camera.position.z);
