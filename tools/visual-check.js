@@ -39,14 +39,20 @@ try {
   if(process.env.OUTDOORS)closeups.push('arrival','circle',...(process.env.HIKE?[]:['trail']));
   if(process.env.HIKE)closeups.push('trailhead','footpath','bend','crossing','ridge','verge','trail');
   if(process.env.LIGHT)closeups.push('sunset','twilight','afterdark');
+  if(process.env.OCEAN)closeups.push('strait','beach','surf','headland','offshore');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
   for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
-    const {png,...view}=await page.evaluate(({name,samples})=>{
+    const {png,...view}=await page.evaluate(({name,samples,ocean})=>{
       const e=RD_EDGES.find(e=>e.name==='Market Street'),q=edgeAt(e,58);
       let x=q.x+q.nx*5,z=q.z+q.nz*5,eye=[-3,2.5,6],target=[-6,1,-15],fov=57;
       if(name==='harbour'){x=13960;z=-1760;eye=[-92,103,86];target=[32,0,-36];}
       if(name==='islands'){x=13950;z=-1900;eye=[90,260,120];target=[140,0,-780];}
       if(name==='summit'){x=MOUNT.px;z=MOUNT.pz;eye=[0,9,0];target=[-440,-185,760];fov=47;}
+      if(name==='strait'){x=14500;z=-3050;eye=[-55,117,98];target=[-287,-35,-432];fov=53;}
+      if(name==='beach'){x=14250;z=-900;eye=[17,12,33];target=[-68,-6,-6];fov=60;}
+      if(name==='surf'){x=14250;z=-900;eye=[-5,2,-3];target=[-16,.3,8];fov=63;}
+      if(name==='headland'){x=14900;z=-2990;eye=[165,58,-220];target=[-189,4,125];fov=48;}
+      if(name==='offshore'){x=MOUNT.px;z=MOUNT.pz;eye=[0,4,0];target=[-855,-80,326];fov=17;}
       if(name==='sunset'||name==='twilight'){
         x=MOUNT.px;z=MOUNT.pz;eye=[0,3,0];target=[-620,-116,365];fov=56;
       }
@@ -171,6 +177,13 @@ try {
       for(let i=0;i<45;i++){updateFarTerrain(F);if(NEW_WORLD){updateNwFar(F);if(name==="farm"||name==="crops")updateNwPlants(.01);}}
       const key=Math.floor(x/CH)+','+Math.floor(z/CH)+',';
       for(let i=0;i<2500&&!terFarKey.startsWith(key);i++)updateFarTerrain(F);
+      if(ocean){
+        for(let i=0;i<2500;i++){
+          updateNwFar(F);
+          if(!NWF.queue.length&&!NWF.dirty.some(Boolean))break;
+        }
+        if(NWF.queue.length||NWF.dirty.some(Boolean))throw Error('Incomplete distant coastline');
+      }
       updateShore(0,F);updateNightLights();updateWater(0,F);
       sky.position.copy(camera.position);stars.position.copy(camera.position);
       ground.position.set(Math.round(x/CH)*CH,0,Math.round(z/CH)*CH);
@@ -190,7 +203,7 @@ try {
       });
       const visibleMeshBytes=[...buffers].reduce((total,b)=>total+b.byteLength,0);
       return {time,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov,calls,triangles,...renderer.info.memory,visibleMeshBytes,times,png:canvas.toDataURL()};
-    },{name,samples:Number(process.env.SAMPLES||3)});
+    },{name,samples:Number(process.env.SAMPLES||3),ocean:!!process.env.OCEAN});
     console.log(name,view.calls,view.triangles,view.times.slice(0,3),view.eye);
     report.views[name]=view;
     writeFileSync(dir+'/'+name+'.png',Buffer.from(png.split(',')[1],'base64'));

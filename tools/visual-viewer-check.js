@@ -27,6 +27,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('ocean.html',dir)))await checkGallery('ocean',13);
   if(existsSync(new URL('light.html',dir)))await checkGallery('light',14);
   if(existsSync(new URL('peak.html',dir)))await checkGallery('peak',9);
   if(existsSync(new URL('hike.html',dir)))await checkGallery('hike',9);
@@ -216,6 +217,57 @@ try{
     if(frame('medium',.41)<.99)throw Error('Clear daylight did not return');
   });
   console.log('Verified depth after resize, all three presets, Film look, Shadows and fog transitions.');
+  const sea=await page.evaluate(()=>{
+    if(!oceanArt)throw Error('Ocean shaders disabled');
+    const {shelfTex,shelfRect,swellTex}=nwfSeaMat.uniforms;
+    const {data,width,height}=shelfTex.value.image,rect=shelfRect.value;
+    const step=1/(rect.z*width);
+    for(const {seg} of V2_ISLES)for(const [x,z] of seg){
+      const i=Math.floor((x-rect.x)/step),j=Math.floor((z-rect.y)/step);
+      if(!(data[j*width+i]*160/255<step))throw Error('Missing shelf on a shoreline');
+    }
+    if(!swellTex.value.generateMipmaps)throw Error('Waves lack distance filtering');
+    let crossings=0;
+    for(const patch of NWF.patches.values()){
+      if(!patch)continue;
+      for(const i of patch.i){
+        const y=patch.p[3*i+1];
+        if(!Number.isFinite(y)||!(patch.cd[i]>=0))throw Error('Invalid coastal face');
+        if(patch.cd[i]===0){
+          if(Math.abs(y-SEA_Y)>.001)throw Error('Floating coastal edge');
+          crossings++;
+        }
+      }
+    }
+    if(!crossings)throw Error('No coastal geometry tested');
+    // Isolate the actual sea on the south side of Sunset Cay. Freeze
+    // everything except the shared wave clock, including reflection maps.
+    const gl=renderer.getContext(),eye=camera.clone(),mask=water.layers.mask;
+    const pos=water.position.clone(),time=WATER_U.wT.value;
+    const target=renderer.getRenderTarget();
+    const sample=t=>{
+      WATER_U.wT.value=t;
+      renderer.render(scene,eye);
+      const rgb=new Uint8Array(128*80*4);
+      gl.readPixels(176,95,128,80,gl.RGBA,gl.UNSIGNED_BYTE,rgb);
+      if(gl.getError()!==gl.NO_ERROR)throw Error('Sea readback failed');
+      return rgb;
+    };
+    const delta=(a,b)=>a.reduce((sum,x,i)=>sum+Math.abs(x-b[i]),0)/(128*80*3);
+    try{
+      renderer.setRenderTarget(null);
+      water.layers.set(30);eye.layers.set(30);
+      water.position.set(14240,SEA_Y,-800);
+      eye.position.set(14240,53,-800);eye.lookAt(14240,SEA_Y,-710);
+      const a=sample(0),moving=delta(a,sample(.7)),wrap=delta(a,sample(20*Math.PI));
+      if(moving<1||wrap>.1)throw Error('Unexpected wave motion '+JSON.stringify({moving,wrap}));
+      return {width,height,crossings,moving,wrap};
+    }finally{
+      water.layers.mask=mask;water.position.copy(pos);
+      WATER_U.wT.value=time;renderer.setRenderTarget(target);
+    }
+  });
+  console.log('Verified all four island shelves, coastal vertices and wave animation',sea);
   assert.deepEqual(errors,[]);
   console.log('Played the motion test, loaded the new world and all four offline models.');
 }finally{await browser.close();}

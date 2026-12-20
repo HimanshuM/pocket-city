@@ -1,7 +1,7 @@
 # Pocket City visual experiment
 
 This is an opt-in experiment on `photorealism-experiment`, starting from `e7beb49`.
-Start at the Lone Peak trailhead to see the latest changes on Sunset Cay.
+Look out to sea from Lone Peak or cross the bridge to Azure Isle to see the latest changes.
 At street level, start at Sunset Cay car hire and head to Market Street.
 
 ## Try it
@@ -18,6 +18,46 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Sunset Islands coast
+
+Open `dist/experiment.html` and head to the north shore of Sunset Cay.
+From the bridge to Azure Isle, look down at how the colour of the water
+changes between the two islands. For a closer look, run
+`pocketCity.goTo(14250,-905)` in the browser console while on foot outdoors.
+Look south and walk down the sand to the waterline.
+
+The slider at `screenshots/fidelity/ocean.html` compares 13 views with
+`6854338`. Start with the bridge, then compare the left edge of the
+mountains in the sunset view. The zoomed view of the distant coast makes
+the former vertical strips under the mountains particularly visible.
+The [measurements](ocean-performance.md) cover the same views and a live
+run at car hire.
+
+- Each patch of far terrain now ends at sea level where the coastline
+  crosses its triangles. Adjacent faces share each crossing. The strips
+  that close gaps between terrain resolutions also stop at sea level.
+  These changes only affect the distant view.
+- The sea uses a shared map of distance to the four Sunset Islands,
+  calculated from their original outlines at 8 m spacing. Turquoise
+  shallows follow the shoreline and fade into deeper blue. Distant
+  islands outside this group retain the open-water colour.
+- The wave texture combines 48 directional waves using a fixed local
+  seed. Both water surfaces sample it at the same world positions and
+  use the same clock. Smaller copies of the texture smooth out details
+  that would flicker at a distance. **Surface detail** adds two finer
+  scales and foam washing over the sand. Low uses two broad scales.
+  The terrain shader also keeps the road paint effect off beach sand.
+- The two textures are generated once. The 810 × 630 single-channel
+  shelf uses one byte per sample. The 256 × 256 wave texture uses about
+  0.33 MiB including its smaller copies, for about 0.82 MiB combined.
+  The built script grew by 7,480 bytes.
+  No asset downloads or new licences are needed.
+
+The surface remains level. The waves affect the shading and reflections,
+leaving swimming depth, boat movement, collisions and geography unchanged.
+Very low camera angles can still reveal the plane where it meets the
+sand. Complex coastlines lose detail at the longest viewing distances.
 
 ## Light on Sunset Cay
 
@@ -282,6 +322,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
+| `ocean` | New-world coastal geometry, waves, shallows and swash. Use `?world=new&visuals=all` for the full effect with landscape, terrain and lighting. |
 | `terrain` | Island meadows, roadside soil, footpaths, upper ridge rock, bridge, trail signs and ground cover. Pair with `vegetation` for the detailed canopy and ferns. |
 | `landscape` | Island and world terrain visibility, distant trees, ground shade, windows, shoreline and harbour detail ranges. |
 | `farm` | Existing wheat and barley cells grow instanced stems with grain heads and awns. The field fence uses capped posts, rails and a diagonal brace. Both respect existing placements. |
@@ -331,6 +372,23 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the coast comparison, set `PREVIOUS_URL` to the URL of the built
+`index.html` from `6854338`. After the standard checks, run both builds
+with the current capture tools. The ocean option waits for the distant
+terrain queue to empty before recording each view.
+
+```sh
+views='^(harbour|islands|market|portrait|jungle|summit|farm|strait|beach|surf|headland|offshore|sunset)$'
+for prefix in iteration9/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  LIGHT=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}ocean" "$views"
+  PROFILE_NAME="${prefix}ocean" PROFILE_URL="$url" node tools/visual-benchmark.js
+done
+node tools/visual-report.js --ocean
+node tools/visual-viewer-check.js
+```
 
 For the lighting comparison, set `PREVIOUS_URL` to the URL of the built
 `index.html` from `467926d`. After the standard checks, run both captures
@@ -449,6 +507,10 @@ levels in one trail tile. It checks that Plain hides the ferns and restoring Lus
 restores the original count. It also resizes the drawing buffer, switches
 graphics presets, checks the depth texture and shadow setting, and verifies
 that clear-air haze fades out in fog and returns as it lifts.
+The ocean checks sample each island outline against the shelf texture,
+verify that distant coastline crossings lie at sea level, and render the
+water separately. They compare pixels as the waves move and when their
+clock completes a full cycle.
 The new-world benchmark advances
 the game loop for 110 frames per build, including warmup.
 
@@ -477,9 +539,9 @@ python3 tools/assets/surfaces.py
 4. Match tree placement on steep slopes across detail levels and blend the ground
    colour at tile boundaries. Vary the four distant tree silhouettes and soften
    the dither pattern that appears as the canopy fades.
-5. Refine the distant coastline visible from Lone Peak. At sunset the bright
-   sea makes steps along the land's edge easy to see. Check the transition
-   between loaded shores and the distant mesh at varying heights.
+5. Vary the colour and width of the shallows with seabed type. Add
+   different breaking waves for the exposed headlands and sheltered
+   beaches. Check the far horizon at low angles during boat trips.
 6. Shelf contents and wall prints repeat, and the interior lighting uses fixed highlights.
    Add more stock variants and refine the lighting near entrances. Further work includes full vehicle bodies, boats, stone
    outcrops, logs and agricultural equipment. Current vehicle and farm changes are concentrated
