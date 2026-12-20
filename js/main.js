@@ -97,6 +97,7 @@ import {REEF,SW_TOP,updateSea} from './v2sea.js';
 import {updateThings} from './v2things.js';
 import {updateService} from './v2service.js';
 import {updateShopDoors} from './v2doors.js';
+import {marinaArt} from './marina.js';
 import {MARINA,boatStep,updateBoats} from './v2boats.js';
 import {updateBeach} from './v2beach.js';
 import {beaconArt} from './beacon.js';
@@ -148,6 +149,7 @@ function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
 // (a step marked 'old' is the old world's alone: skipped in the new world, NEW_WORLD; 'new' the other way round. A step
 // may be async (it returns a promise): boot waits for it)
 const preview=new URLSearchParams(location.search).get('start');
+const marinaStart=NEW_WORLD&&marinaArt&&preview==='marina';
 const beaconStart=NEW_WORLD&&beaconArt&&preview==='beacon';
 const trailStart=NEW_WORLD&&terrainArt&&preview==='trail',ruinsStart=NEW_WORLD&&ruinsArt&&preview==='ruins';
 const BOOT=[
@@ -171,6 +173,12 @@ const BOOT=[
   // for now the game starts on Sunset Cay, by the car hire lot at the ferry jetty (V2_START in js/v2.js), with your car there
   ['Sailing to Sunset Cay',0.1,()=>{
     // Outdoor previews leave saved homes and parking intact.
+    if(marinaStart){
+      pocketCity.goTo(13655,MARINA.zc);
+      cam.yaw=player.h=Math.PI/2;
+      $('introNote').textContent="You're at Sunset Cay Marina. Walk down the pier and press E beside a boat to take it out.";
+      return;
+    }
     if(beaconStart){
       pocketCity.goTo(LIGHT.x-28,LIGHT.z+3);
       cam.yaw=player.h=-1.43;
@@ -201,7 +209,7 @@ const BOOT=[
     if(OLD_WORLD)for(let i=0;i<OPT.crowd;i++)addPed();
     if(OLD_WORLD)initBuses();
     player.man.g.position.set(player.x,player.y,player.z);
-    if(trailStart||ruinsStart||beaconStart)camera.position.set(player.x+Math.sin(cam.yaw)*4,player.y+2.7,player.z+Math.cos(cam.yaw)*4);
+    if(trailStart||ruinsStart||beaconStart||marinaStart)camera.position.set(player.x+Math.sin(cam.yaw)*4,player.y+2.7,player.z+Math.cos(cam.yaw)*4);
     else camera.position.set(player.x,4,player.z+7);}]];
 const BOOT_NOW=BOOT.filter(s=>s[3]!==(OLD_WORLD?'new':'old'));
 const bootPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));  // (the next frame drawn)

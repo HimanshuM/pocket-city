@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {OLD_WORLD,clamp,lerp,rng,wrapA} from './util.js';
 import {camera,scene} from './renderer.js';
 import {glowMat,propMat} from './textures.js';
+import {marinaArt,marinaMaterial,marinaModel,helmPose,pierLamp,dockBench,dockTrim,CROSS,LONG} from './marina.js';
 import {GB} from './geometry.js';
 import {groundY} from './world.js';
 import {SEA_Y} from './coast.js';
@@ -49,7 +50,9 @@ const BOAT_T={
 const BOAT_GEO={};
 const B_WH=0xf4f1ea,B_DARK=0x2b2f36,B_GLASS=0x22364a,B_WOOD=0x9a6a44,B_TEAK=0xa8815a;
 // the models (front -z, waterline y 0); a loft's sections are [z, bottom, top, half width]: a V under the waterline (nB)
-function boatModel(kind,col){const B=new GB(),G=new GB(),OL=kind==='row'?new GB():null,OR=kind==='row'?new GB():null;
+function boatModel(kind,col){
+  if(marinaArt)return marinaModel(kind,col);
+  const B=new GB(),G=new GB(),OL=kind==='row'?new GB():null,OR=kind==='row'?new GB():null;
   const quad2=(p,n,c)=>{B.quad(p,n,c);B.quad(p.slice().reverse(),n.map(a=>-a),c);};
   if(kind==='speed'){
     B.loft([[-3.15,0.4,0.78,0.04],[-2.8,0.02,0.82,0.5],[-2.0,-0.32,0.84,0.96],[-0.8,-0.44,0.82,1.14],[1.0,-0.46,0.78,1.17],[3.0,-0.43,0.74,1.12],[3.12,-0.4,0.72,1.08]],B_WH,{nB:1.25,nT:8,seg:16});
@@ -77,12 +80,31 @@ function boatModel(kind,col){const B=new GB(),G=new GB(),OL=kind==='row'?new GB(
     for(const [O,s] of [[OL,-1],[OR,1]]){O.tube(0,0,0,s*1.5,-0.6,0,0.03,0.03,0xc9a06a,5);O.box(s*1.72,-0.72,0,0.5,0.03,0.16,0xc9a06a);O.tube(0,0,0,s*-0.55,0.1,0,0.03,0.03,0xc9a06a,5);}}
   return {body:B.build(),glow:G.build(),oars:OL?[OL.build(),OR.build()]:null};}
 function makeBoat(kind,col,x,z,h){const key=kind+col,M=BOAT_GEO[key]||(BOAT_GEO[key]=boatModel(kind,col)),T=BOAT_T[kind],g=new THREE.Group();g.rotation.order='YXZ';
-  const b=new THREE.Mesh(M.body,propMat);b.castShadow=true;b.receiveShadow=true;g.add(b);g.add(new THREE.Mesh(M.glow,glowMat));
-  let oars=null;if(M.oars){oars=M.oars.map((geo,i)=>{const o=new THREE.Mesh(geo,propMat);o.castShadow=true;o.position.set(i?0.74:-0.74,0.62,0.2);g.add(o);return o;});}
+  const b=new THREE.Mesh(M.body,marinaMaterial());b.castShadow=true;b.receiveShadow=true;g.add(b);g.add(new THREE.Mesh(M.glow,glowMat));
+  let oars=null;if(M.oars){oars=M.oars.map((geo,i)=>{const o=new THREE.Mesh(geo,marinaMaterial());o.castShadow=true;o.position.set(i?0.74:-0.74,0.62,0.2);g.add(o);return o;});}
   scene.add(g);const B={kind,T,g,oars,x,z,h,y:SEA_Y,v:0,vl:0,vx:0,vz:0,pitch:0,roll:0,t:Math.random()*9,row:0,crew:false,aground:false,foam:0};
   boatPose(B);BOATS.push(B);return B;}
 function boatPose(B){B.g.position.set(B.x,B.y,B.z);B.g.rotation.set(B.pitch,B.h,B.roll);
   // the oars: swept toward the bow (the catch), dipped and pulled toward the stern; shipped, blades up, when nobody's rowing
+  if(marinaArt&&B.oars&&!B.crew){
+    for(const [i,o] of B.oars.entries()){
+      const s=i?1:-1;
+      o.rotation.set(0,s*1.824,s*.311,'YXZ');
+    }
+    return;
+  }
+  if(marinaArt&&B.oars){
+    // Feather the blade above the pontoon until the rowlock is clear.
+    const a=.55*Math.sin(B.row),b=.16*Math.cos(B.row)+.04;
+    for(let i=0;i<2;i++){
+      const s=i?1:-1;
+      const x=B.x+s*Math.cos(B.h)*1.7,z=B.z-s*Math.sin(B.h)*1.7;
+      let gap=.87;
+      for(const q of MARINA.raised)gap=Math.min(gap,Math.hypot(Math.max(0,q.x0-x,x-q.x1),Math.max(0,q.z0-z,z-q.z1)));
+      B.oars[i].rotation.set(0,s*a,s*lerp(.48,b,clamp(gap/.87,0,1)),'YXZ');
+    }
+    return;
+  }
   if(B.oars){const a=B.crew?0.55*Math.sin(B.row):0,b=B.crew?0.16*Math.cos(B.row)+0.04:0.28;
     B.oars[0].rotation.set(0,-a,-b);B.oars[1].rotation.set(0,a,b);}}
 // the water under a point: how deep (on the cay's tiles, from its ground: v2H)
@@ -95,26 +117,39 @@ function buildMarina(){const M=MARINA,P=new GB(),G=new GB(),r=rng(4417),zc=M.zc,
   const XE=xc-50,XW=XE-3,box=(xa,xb,za,zb,y,h,col)=>P.box((xa+xb)/2,y,(za+zb)/2,xb-xa,h,zb-za,col);
   const flat=(xa,xb,za,zb)=>M.raised.push({x0:xa,z0:za,x1:xb,z1:zb,y:MY});
   const sol=(xa,xb,za,zb,top,bot)=>M.boxes.push([xa,za,xb,zb,top,bot]);
-  const DECK=0xa58a63,FLOAT=0x7c8288,RAIL=0xd8d2c4;
+  const DECK=marinaArt?0xae8057:0xa58a63,FLOAT=marinaArt?0x414d50:0x7c8288,RAIL=marinaArt?0x83522e:0xd8d2c4;
   // the walkway on piles, railings both sides (solid for boats too)
+  if(marinaArt)P.uvy=CROSS;
   box(XE,x0,zc-1.5,zc+1.5,MY-0.25,0.25,DECK);flat(XE,x0+0.3,zc-1.5,zc+1.5);
+  P.uvy=.48;
   for(let x=XE+3;x<x0;x+=6)for(const s of [-1,1])P.cyl(x,SEA_Y-3,zc+s*1.35,0.16,MY-0.25-(SEA_Y-3),0x5c4a38,7);
   for(const s of [-1,1]){const z=zc+s*1.5;box(XE,x0,z-0.04,z+0.04,MY+0.95,0.07,RAIL);box(XE,x0,z-0.03,z+0.03,MY+0.5,0.05,RAIL);
     for(let x=XE;x<=x0;x+=2.5)box(x-0.05,x+0.05,z-0.05,z+0.05,MY,1,RAIL);sol(XE,x0,z-0.15,z+0.15,MY+1.3,SEA_Y-1.5);}
   // the pontoon across its end, the fingers out west; floats under the deck (solid for boats, below your feet on it)
-  const pont=(xa,xb,za,zb)=>{box(xa,xb,za,zb,SEA_Y-0.45,MY-0.12-(SEA_Y-0.45),FLOAT);box(xa,xb,za,zb,MY-0.12,0.12,DECK);flat(xa,xb,za,zb);sol(xa,xb,za,zb,MY-0.3,SEA_Y-1.5);};
+  const pont=(xa,xb,za,zb)=>{box(xa,xb,za,zb,SEA_Y-0.45,MY-0.12-(SEA_Y-0.45),FLOAT);
+    if(marinaArt)P.uvy=xb-xa>zb-za?CROSS:LONG;
+    box(xa,xb,za,zb,MY-0.12,0.12,DECK);P.uvy=.48;flat(xa,xb,za,zb);sol(xa,xb,za,zb,MY-0.3,SEA_Y-1.5);};
   pont(XW,XE,zc-30,zc+30);for(const dz of [-24,-12,12,24])pont(XW-8,XW,zc+dz-0.6,zc+dz+0.6);
-  for(const dz of [-29,-18,-6,6,18,29])for(const x of [XE-0.25,XW+0.25])P.cyl(x,MY,zc+dz,0.11,0.32,0x2e3136,7);  // (cleats)
-  for(const dz of [-24,-12,12,24])P.cyl(XW-7.7,MY,zc+dz,0.1,0.3,0x2e3136,7);
+  if(!marinaArt)for(const dz of [-29,-18,-6,6,18,29])for(const x of [XE-0.25,XW+0.25])P.cyl(x,MY,zc+dz,0.11,0.32,0x2e3136,7);  // (cleats)
+  if(!marinaArt)for(const dz of [-24,-12,12,24])P.cyl(XW-7.7,MY,zc+dz,0.1,0.3,0x2e3136,7);
   // lamps (night lights), a bench on the pontoon looking out, a sign at the walkway's start, the name over it
-  const lampAt=(x,z)=>{P.cyl(x,MY,z,0.07,3.4,0x3a3d42,6);G.box(x,MY+3.4,z,0.32,0.18,0.32,0xfff1cc);M.lamps.push(x,MY+3.3,z,12,0.4);};
+  const lampAt=(x,z)=>{
+    if(marinaArt)pierLamp(P,G,x,MY,z);
+    else {P.cyl(x,MY,z,0.07,3.4,0x3a3d42,6);G.box(x,MY+3.4,z,0.32,0.18,0.32,0xfff1cc);}
+    M.lamps.push(x,MY+3.3,z,12,0.4);};
   for(let x=XE+8;x<x0-2;x+=14)lampAt(x,zc+1.3);for(const dz of [-28,0,28])lampAt(XE-0.3,zc+dz+(dz?0:2.2));
-  {const z0=zc+3.5,z1=zc+7.5,x=XE-0.9;box(x-0.25,x+0.25,z0,z1,MY,0.45,0x8a5a3a);box(x+0.2,x+0.3,z0,z1,MY+0.45,0.5,0x8a5a3a);
+  {const z0=zc+3.5,z1=zc+7.5,x=XE-0.9;
+    if(marinaArt)dockBench(P,x,MY,zc+5.5);
+    else {box(x-0.25,x+0.25,z0,z1,MY,0.45,0x8a5a3a);box(x+0.2,x+0.3,z0,z1,MY+0.45,0.5,0x8a5a3a);}
     seat({seats:M.seats},x,z0,x,z1,MY+0.45,-1,0);sol(x-0.3,x+0.3,z0,z1,MY+0.5,MY-0.2);if(r()<0.9)bakePerson(P,x,MY,zc+5,-1,0,'sit',r,false,0.45);}
-  for(const s of [-1,1])box(x0-0.6,x0-0.44,zc+s*1.7-0.08,zc+s*1.7+0.08,MY,3.4,0x3a3d42);
-  box(x0-0.6,x0-0.48,zc-1.8,zc+1.8,MY+2.75,0.7,0x1d2f5a);signText(G,'SUNSET CAY MARINA',x0-0.42,MY+2.98,zc,0.07,0xfff1cc,'+x');
+  if(marinaArt)signText(G,'SUNSET CAY MARINA',x0-.367,MY+2.95,zc,.066,0xfff1cc,'+x',true);
+  else {
+    for(const s of [-1,1])box(x0-0.6,x0-0.44,zc+s*1.7-0.08,zc+s*1.7+0.08,MY,3.4,0x3a3d42);
+    box(x0-0.6,x0-0.48,zc-1.8,zc+1.8,MY+2.75,0.7,0x1d2f5a);signText(G,'SUNSET CAY MARINA',x0-0.42,MY+2.98,zc,0.07,0xfff1cc,'+x');
+  }
   for(let i=0;i<2;i++)bakePerson(P,XE-1.5,MY,zc-14+i*26+r()*3,-1,0,'stand',r,false);
-  const pm=new THREE.Mesh(P.build(),propMat),gl=new THREE.Mesh(G.build(),glowMat);pm.castShadow=true;pm.receiveShadow=true;scene.add(pm,gl);M.meshes=[pm,gl];
+  if(marinaArt)M.far=dockTrim(P,{x0,XE,XW,MY,zc});
+  const pm=new THREE.Mesh(P.build(),marinaMaterial()),gl=new THREE.Mesh(G.build(),glowMat);pm.castShadow=true;pm.receiveShadow=true;scene.add(pm,gl);M.meshes=[pm,gl];
   Object.assign(M,{xc,x0,XE,XW,built:true});
   // the boats in their berths, bows out to sea
   const H=Math.PI/2;
@@ -156,7 +191,8 @@ function boatSeat(B,dt){const m=player.man,T=B.T,[sx,sy,sz]=T.seat,c=Math.cos(B.
   else if(T.ride==='jet'){for(const L of [m.legL,m.legR]){L.rotation.x=1.0;L.low.rotation.x=-1.4;}m.legL.rotation.z=0.28;m.legR.rotation.z=-0.28;
     m.armL.rotation.x=m.armR.rotation.x=1.15;m.armL.low.rotation.x=m.armR.low.rotation.x=0.35;}
   else{const ph=B.row,k=Math.sin(ph);m.armL.rotation.x=m.armR.rotation.x=0.9+0.55*k;m.armL.low.rotation.x=m.armR.low.rotation.x=0.35+0.5*(1+k)/2;
-    m.legL.low.rotation.x=m.legR.low.rotation.x=-1.5+0.35*k;}}
+    m.legL.low.rotation.x=m.legR.low.rotation.x=-1.5+0.35*k;}
+  if(marinaArt)helmPose(m,B);}
 function boatStep(dt,inp){const B=player.boat,T=B.T,p=player;
   // the throttle (or the oars), the drag of the water
   const th=inp.y;
@@ -240,7 +276,18 @@ function boatSound(){if(!actx)return;
 /* every frame: build the marina when near, boats nobody's in drift to a stop and bob, the foam, the sound */
 function updateBoats(dt){const p=player,cx=camera.position.x,cz=camera.position.z;
   if(!MARINA.built){if(Math.hypot(13640-p.x,MARINA.zc-p.z)<900&&Math.hypot(13640-cx,MARINA.zc-cz)<900)buildMarina();else return;}
-  for(const B of BOATS){B.g.visible=Math.hypot(B.x-cx,B.z-cz)<BOAT_SEE;if(B===p.boat)continue;
+  if(marinaArt){
+    const d=Math.hypot(cx-MARINA.XE,cz-MARINA.zc);
+    MARINA.meshes[0].geometry.setDrawRange(0,d<180?Infinity:MARINA.far);
+  }
+  for(const B of BOATS){
+    const d=Math.hypot(B.x-cx,B.z-cz);
+    B.g.visible=d<BOAT_SEE;
+    if(marinaArt){
+      const geo=B.g.children[0].geometry;
+      geo.setDrawRange(0,d<72?Infinity:geo.userData.far);
+    }
+    if(B===p.boat)continue;
     B.t+=dt;const sp=Math.hypot(B.vx,B.vz);if(sp>0.01){B.vx*=Math.exp(-dt*0.6);B.vz*=Math.exp(-dt*0.6);B.v=0;boatMove(B,dt,false);}
     if(!B.g.visible)continue;B.y=SEA_Y+0.025*Math.sin(B.t*1.9)-B.T.draft*0.15;B.pitch=0.02*Math.sin(B.t*1.7);B.roll=0.03*Math.sin(B.t*1.3+1);boatPose(B);}
   foamStep(dt);boatSound();}
