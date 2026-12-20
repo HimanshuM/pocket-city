@@ -112,7 +112,11 @@ async function run(visuals,missing=false){
     // the island, so the initially streamed chunks don't exercise these props.
     const island=[],tested=new Set(),plants=detailed('vegetation')?gardenMaterial():null;
     let batches=0;
-    const places=[V2_START,RD_NODES.w,{x:14545,z:-2710},...TW_BLD.filter(b=>b.road==='Market Street')];
+    const shore=[{x:14250,z:-920},...[110,60,-185].map(u=>{
+      const [x,z]=caW(u,footV(u)+3);
+      return {x,z};
+    })];
+    const places=[...shore,V2_START,RD_NODES.w,{x:14545,z:-2710},...TW_BLD.filter(b=>b.road==='Market Street')];
     for(const point of places){
       const cx=Math.floor(point.x/CH),cz=Math.floor(point.z/CH),key=cx+','+cz;
       if(tested.has(key))continue;
@@ -120,6 +124,29 @@ async function run(visuals,missing=false){
       const loaded=chunks.has(key);
       if(!loaded)v2Chunk(cx,cz);
       const ch=chunks.get(key);
+      if(shore.includes(point)&&coastArt){
+        const build=()=>{
+          const k={ox:(cx+.5)*CH,oz:(cz+.5)*CH,T:new GB(),V:new GB()};
+          dressCoast(k);
+          return k;
+        };
+        const a=build(),b=build();
+        for(const key of ['T','V']){
+          const g=a[key];
+          finishFittings(g);finishFittings(b[key]);
+          for(const attr of ['p','n','c','uv','i']){
+            if(g[attr].length!==b[key][attr].length||!g[attr].every((v,i)=>Number.isFinite(v)&&v===b[key][attr][i]))
+              throw Error('Invalid or unstable shoreline '+attr);
+          }
+          if(!g.i.every(i=>Number.isInteger(i)&&i>=0&&i<g.p.length/3))throw Error('Invalid coast index');
+          for(let i=0;i<g.p.length;i+=3){
+            const [u,v]=caL(a.ox+g.p[i],a.oz+g.p[i+2]);
+            if(Math.abs(u+185)<3&&Math.abs(v-CA_UG.vM)<8&&g.p[i+1]<CA_UG.yb+3)
+              throw Error('Scenery in cave entrance');
+          }
+        }
+        if(point===shore[0]&&(!a.T.i.length||!a.V.i.length))throw Error('Empty south beach');
+      }
       for(const mesh of ch.meshes){
         if(mesh.material!==plants)continue;
         if(mesh.customDepthMaterial?.map!==plants.map)throw Error('Missing foliage mask');
@@ -127,7 +154,7 @@ async function run(visuals,missing=false){
           if(!attr.array.every(Number.isFinite))throw Error('Bad plant data in '+key);
         batches++;
       }
-      island.push([key,ch.boxes.map(box=>({...box})),ch.parked.map(car=>car.obj.position.toArray()),ch.hlamps,ch.seats]);
+      island.push([key,ch.boxes.map(box=>({...box})),ch.parked.map(car=>car.obj.position.toArray()),ch.hlamps,ch.seats,shore.includes(point)?[...ch.v2f]:null]);
       if(!loaded)unloadChunk(ch);
     }
     if(plants&&batches<3)throw Error('Missing outdoor batches');

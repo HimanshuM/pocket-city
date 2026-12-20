@@ -1,7 +1,7 @@
 # Pocket City visual experiment
 
 This is an opt-in experiment on `photorealism-experiment`, starting from `e7beb49`.
-Look out to sea from Lone Peak or cross the bridge to Azure Isle to see the latest changes.
+Visit the cliffs below the castle and the south beach on Sunset Cay to see the latest changes.
 At street level, start at Sunset Cay car hire and head to Market Street.
 
 ## Try it
@@ -18,6 +18,42 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Cliffs and beaches
+
+Open `dist/experiment.html`. On foot outdoors, run
+`pocketCity.goTo(14250,-908)` in the browser console and look west along
+the beach. To visit the north cliff, run
+`pocketCity.goTo(...caW(110,footV(110)+4))`. Look along the narrow beach
+towards the castle. The slider at `screenshots/fidelity/coast.html` compares
+16 views with `b43e3b2`. See the [measurements](coast-performance.md)
+for render times, draw calls and geometry costs.
+
+- The north headland has uneven limestone shelves, vertical fractures,
+  mineral stains and fallen blocks. The ledges taper into the existing
+  rock around the sea cave. The original ground still determines where
+  the player can stand. New rocks and plants are decorative, so players
+  can pass through them.
+- The four islands use their shoreline outlines to place groups of
+  palms, ferns, dune grass, driftwood and stones. Each stretch has its
+  own seed. Managed beaches and the marina keep their existing layouts.
+  Surface detail adds wind ripples and grit to the sand. The ocean now
+  blends towards the sky near the horizon to soften dark reflection bands.
+- The terrain and foliage meshes carry the extra geometry. Fine grass,
+  pebbles and driftwood stop drawing beyond the existing detail range
+  of 54, 100 or 152 metres from the tile on Low, Medium or High.
+  With landscape enabled, distant palms use the same locations as
+  nearby palms. Small details can appear abruptly as tiles enter range.
+- The game generates the new shapes locally in `js/coastart.js`.
+  They reuse the existing plant artwork, surface noise and stone texture.
+  The built script grew by 5,399 bytes. No new asset files or licences
+  are required.
+
+The smoke test rebuilds shore tiles twice and checks the geometry, the
+cave opening and the original terrain heights. At the cliff and beach
+cameras the new detail added 6 to 10 draw calls. Before enabling it by
+default, measure these views on the target hardware. The cave entrance
+still has a hard transition from the rocks to the flat interior floor.
 
 ## Sunset Islands coast
 
@@ -322,6 +358,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
+| `coast` | Island rock faces, sand texture, beach debris and shoreline vegetation. Combine with `landscape` for distant palms and `terrain` for limestone grain. |
 | `ocean` | New-world coastal geometry, waves, shallows and swash. Use `?world=new&visuals=all` for the full effect with landscape, terrain and lighting. |
 | `terrain` | Island meadows, roadside soil, footpaths, upper ridge rock, bridge, trail signs and ground cover. Pair with `vegetation` for the detailed canopy and ferns. |
 | `landscape` | Island and world terrain visibility, distant trees, ground shade, windows, shoreline and harbour detail ranges. |
@@ -373,7 +410,22 @@ and a tracked Markdown report. PNG files, raw timings and motion sheets live und
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
 
-For the coast comparison, set `PREVIOUS_URL` to the URL of the built
+For the cliff and beach comparison, set `PREVIOUS_URL` to the built
+`index.html` from `b43e3b2`. Use the current capture tools for both builds.
+
+```sh
+views='^(harbour|islands|market|portrait|jungle|summit|farm|strait|beach|headland|bluff|shingle|cave|dunes|strand|tideline)$'
+for prefix in iteration10/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  COAST=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}coast" "$views"
+  PROFILE_NAME="${prefix}coast" PROFILE_URL="$url" node tools/visual-benchmark.js
+done
+node tools/visual-report.js --coast
+node tools/visual-viewer-check.js
+```
+
+For the ocean comparison, set `PREVIOUS_URL` to the URL of the built
 `index.html` from `6854338`. After the standard checks, run both builds
 with the current capture tools. The ocean option waits for the distant
 terrain queue to empty before recording each view.

@@ -27,6 +27,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('coast.html',dir)))await checkGallery('coast',16);
   if(existsSync(new URL('ocean.html',dir)))await checkGallery('ocean',13);
   if(existsSync(new URL('light.html',dir)))await checkGallery('light',14);
   if(existsSync(new URL('peak.html',dir)))await checkGallery('peak',9);

@@ -10,17 +10,18 @@ const interiors=process.argv.includes('--interiors');
 const outdoors=process.argv.includes('--outdoors');
 const hike=process.argv.includes('--hike');
 const peak=process.argv.includes('--peak');
+const coast=process.argv.includes('--coast');
 const ocean=process.argv.includes('--ocean');
 const lighting=process.argv.includes('--light');
 const landscape=process.argv.includes('--landscape');
-assert([comparePass,environment,interiors,outdoors,landscape,hike,peak,lighting,ocean].filter(Boolean).length<=1,'Choose one comparison per run');
-const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape&&!hike&&!peak&&!lighting&&!ocean;
-const prior=ocean?'iteration9/':lighting?'iteration8/':peak?'iteration7/':hike?'iteration6/':landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
+assert([comparePass,environment,interiors,outdoors,landscape,hike,peak,lighting,ocean,coast].filter(Boolean).length<=1,'Choose one comparison per run');
+const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape&&!hike&&!peak&&!lighting&&!ocean&&!coast;
+const prior=coast?'iteration10/':ocean?'iteration9/':lighting?'iteration8/':peak?'iteration7/':hike?'iteration6/':landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
 const series=folder=>{
   const baseline=original?'before':prior+folder;
   return {baseline,folder,before:json(dir+baseline+'/report.json'),after:json(dir+folder+'/report.json')};
 };
-const main=series(ocean?'ocean':lighting?'light':peak?'peak':hike?'hike':'after'),{before,after}=main;
+const main=series(coast?'coast':ocean?'ocean':lighting?'light':peak?'peak':hike?'hike':'after'),{before,after}=main;
 // Capture the same series from a fresh game on each side to match streaming history.
 const macro=environment||interiors?series('macro'):null;
 const rooms=interiors?series('rooms'):null;
@@ -33,7 +34,13 @@ for(const item of assets){
   assert.equal(file.length,item.bytes,item.local);
   assert.equal(createHash('sha256').update(file).digest('hex'),item.sha256,item.local);
 }
-const titles=ocean?{
+const titles=coast?{
+  bluff:'Limestone ledges',strand:'South beach on foot',headland:'Castle headland',
+  shingle:'Along the shingle',cave:'Sea cave',beach:'South beach from the water',
+  dunes:'Through the palms',tideline:'Sand and driftwood',strait:'Bridge to Azure Isle',
+  islands:'Neighbouring islands',summit:'Harbour Town from the summit',harbour:'Harbour Town aerial',
+  market:'Market Street',portrait:'Market Street portrait',jungle:'Lone Peak jungle',farm:'Farmland'
+}:ocean?{
   strait:'Across the bridge to Azure Isle',sunset:'Sunset from Lone Peak',beach:'South beach',
   surf:'Waterline',headland:'North cliffs',offshore:'Distant coast from Lone Peak',
   islands:'Neighbouring islands',summit:'Harbour Town from the summit',harbour:'Harbour Town aerial',
@@ -91,7 +98,7 @@ for(const [key,title] of Object.entries(titles)){
   const a=source.before.views[key],b=source.after.views[key];
   assert(a&&b,'Missing capture for '+key);
   for(const field of ['eye','rotation','fov'])assert.deepEqual(a[field],b[field],key+' '+field);
-  if(lighting||ocean){
+  if(lighting||ocean||coast){
     assert.equal(a.time,b.time,key+' time');
     assert.equal(a.time,{sunset:.712,twilight:.763,afterdark:.89}[key]??.41);
   }
@@ -150,7 +157,7 @@ storage, render targets, skeleton textures and driver overhead. Total GPU memory
 See [the experiment notes](photorealism-experiment.md) for reproduction and interpretation.
 `;
 if(original)writeFileSync('docs/visual-performance.md',report);
-if(ocean){
+if(ocean||coast){
   const start=json(dir+main.baseline+'/profile.json'),end=json(dir+main.folder+'/profile.json');
   assert.deepEqual(start.eye,end.eye);
   for(const run of [start,end]){
@@ -158,12 +165,13 @@ if(ocean){
     assert.equal(run.times.length,100);
   }
   const mean=i=>avg(framePairs.map(pair=>pair[i]));
-  writeFileSync('docs/ocean-performance.md',`# Sunset Islands coast
+  const pass=coast?'coast':'ocean';
+  writeFileSync('docs/'+pass+'-performance.md',`# ${coast?'Cliffs and beaches':'Sunset Islands coast'}
 
-Each pair compares the lighting build (\`6854338\`) with the coast update.
+Each pair compares \`${coast?'b43e3b2':'6854338'}\` with the ${coast?'cliff and beach':'ocean'} update.
 The new world uses all experimental artwork on Medium at 960 × 540.
 The script checks camera positions, orientations, fields of view and times.
-The clock is set to 0.41 of a clear day, or 0.712 at sunset. Both builds
+The clock is set to 0.41 of a clear day${coast?'':', or 0.712 at sunset'}. Both builds
 finish loading distant terrain before each measurement.
 
 | View | Mean ms | Render FPS | Calls | Triangles | Textures | Mesh MiB |
@@ -191,12 +199,11 @@ integrated Radeon or the M3.
 
 ## Resources
 
-The wave and shelf textures are generated locally and shared between the
-two sea meshes. The update adds no downloads or render passes. Triangle
+${coast?'Shoreline details share the terrain and foliage meshes.':'The wave and shelf textures are generated locally and shared between the two sea meshes.'} The update adds no downloads or render passes. Triangle
 counts include all passes, and mesh sizes cover distinct visible geometry
 buffers. The texture count includes previously visited scenes. Total GPU
 allocation was unavailable. See the [experiment notes](photorealism-experiment.md)
-for the texture sizes, limitations and reproduction steps.
+for ${coast?'':'the texture sizes, '}limitations and reproduction steps.
 `);
 }else if(lighting){
   const start=json(dir+main.baseline+'/profile.json'),end=json(dir+main.folder+'/profile.json');
@@ -430,13 +437,13 @@ const motion=json(dir+'motion/clip.json');
 assert.equal(motion.length,96);
 const previous=comparePass?json(dir+'iteration1/motion/clip.json'):null;
 if(previous)assert.equal(previous.length,motion.length);
-const output=dir+(ocean?'ocean':lighting?'light':peak?'peak':hike?'hike':landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
+const output=dir+(coast?'coast':ocean?'ocean':lighting?'light':peak?'peak':hike?'hike':landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
 let template=readFileSync('tools/visual-viewer.html','utf8');
 if(!original){
   const from=comparePass?'First pass':'Previous',to=comparePass?'Refined':'Updated';
   template=template.replaceAll('Original',from).replace('the original view','the '+from.toLowerCase()+' view')
     .replace('Experimental view',to+' view').replaceAll('Experiment',to).replace('→ experiment','→ '+to.toLowerCase())
-    .replace('Visual experiment',ocean?'Sunset Islands coast':lighting?'Light on Sunset Cay':peak?'Lone Peak on foot':hike?'Lone Peak trail':landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
+    .replace('Visual experiment',coast?'Cliffs and beaches':ocean?'Sunset Islands coast':lighting?'Light on Sunset Cay':peak?'Lone Peak on foot':hike?'Lone Peak trail':landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
 }
 writeFileSync(output,template.replace('/*SLIDES*/',()=>JSON.stringify(slides))
   .replace('/*MOTION*/',()=>JSON.stringify(motion)).replace('/*PREVIOUS*/',()=>JSON.stringify(previous)));

@@ -40,6 +40,7 @@ try {
   if(process.env.HIKE)closeups.push('trailhead','footpath','bend','crossing','ridge','verge','trail');
   if(process.env.LIGHT)closeups.push('sunset','twilight','afterdark');
   if(process.env.OCEAN)closeups.push('strait','beach','surf','headland','offshore');
+  if(process.env.COAST)closeups.push('bluff','shingle','cave','dunes','strand','tideline');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
   for(const name of ['harbour','islands','market','portrait','player','crowd','car','front','lamp','jungle','summit','farm','crops',...closeups].filter(n=>new RegExp(filter).test(n))){
     const {png,...view}=await page.evaluate(({name,samples,ocean})=>{
@@ -52,6 +53,18 @@ try {
       if(name==='beach'){x=14250;z=-900;eye=[17,12,33];target=[-68,-6,-6];fov=60;}
       if(name==='surf'){x=14250;z=-900;eye=[-5,2,-3];target=[-16,.3,8];fov=63;}
       if(name==='headland'){x=14900;z=-2990;eye=[165,58,-220];target=[-189,4,125];fov=48;}
+      if(name==='bluff'||name==='shingle'||name==='cave'){
+        const u=name==='cave'?-185:name==='bluff'?60:110;
+        const v=footV(u);
+        [x,z]=caW(u,v+4);
+        const offset=(a,b,h)=>{const [p,q]=caW(u+a,v+b);return [p-x,h,q-z];};
+        if(name==='bluff'){eye=offset(-27,67,11);target=offset(20,-4,13);fov=50;}
+        if(name==='shingle'){eye=offset(0,4,1.75);target=offset(-21,1,4);fov=68;}
+        if(name==='cave'){eye=offset(2,16,2.2);target=offset(0,0,2);fov=58;}
+      }
+      if(name==='dunes'){x=14250;z=-920;eye=[5,1.55,-5];target=[-12,1,5];fov=62;}
+      if(name==='strand'){x=14250;z=-908;eye=[2,1.7,3];target=[-25,1.3,-6];fov=65;}
+      if(name==='tideline'){x=14250;z=-910;eye=[-7,1,1];target=[-10,.05,-1];fov=59;}
       if(name==='offshore'){x=MOUNT.px;z=MOUNT.pz;eye=[0,4,0];target=[-855,-80,326];fov=17;}
       if(name==='sunset'||name==='twilight'){
         x=MOUNT.px;z=MOUNT.pz;eye=[0,3,0];target=[-620,-116,365];fov=56;
@@ -155,6 +168,7 @@ try {
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
       const time={sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
       setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
+      if(['headland','bluff','shingle','cave'].includes(name))updateCastle(0);
       updateCayTraffic(.016,F);updateTownFolk(.016);updateWheels(.016,F);
       if(['cafe','books','bakery'].includes(name)){
         updateShopFolk(1,camera.position.x,camera.position.z);
