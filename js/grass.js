@@ -177,7 +177,7 @@ function grCellV2(ch,i,j,L,r,g){const hs=g.hs;const S=5,ox=(ch.cx+0.5)*CH,oz=(ch
   if(1/l<0.82||v2Rock(1/l,xm,zm)[0]>0.35)return;  // (too steep: bare; or rock, scree)
   // (Coral Key's verges, walking track and greens are mown right back to the plots)
   const rm=I&&I.id==='coral'?11.5:0.7,open=(x,z,m)=>v2Open(x,z,rm+m,0.4+m,0.5+m,0.5+m,m-1.5);
-  const access=g.access;
+  const access=g.access?.segments.length&&pathDistance(g.access,...v2Wrap(xm,zm))<5.5?g.access:null;
   const all=!near&&dm>58&&open(xm,zm,3.6),sol=grSolid(ch,x0,z0),dry=clamp((1-1/l)*5,0,0.35),col=[0.5,0.7,0.37].map((v,q)=>v*(1-dry)+[0.55,0.5,0.4][q]*dry);
   for(let b=0;b<GR_N;b++)for(let a=0;a<GR_N;a++){const x=x0+(a+r())*S/GR_N,z=z0+(b+r())*S/GR_N,q=r(),q2=r(),dens=terVN(x/11+3.3,z/11+7.7);
     if(q>0.2+1.2*dens)continue;

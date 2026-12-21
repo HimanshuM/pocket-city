@@ -90,7 +90,7 @@ import {updateCayLights} from './v2lights.js';
 import {updateUpstairs} from './v2upstairs.js';
 import {updateCayTraffic} from './v2traffic.js';
 import {updateTownFolk} from './v2folk.js';
-import {D2,htW,updateHotel} from './v2hotel.js';
+import {D2,HOTEL,htW,updateHotel} from './v2hotel.js';
 import {ruinsArt} from './ruins.js';
 import {caHead,caW,updateCastle} from './v2castle.js';
 import {REEF,SW_TOP,updateSea} from './v2sea.js';
@@ -99,6 +99,7 @@ import {updateService} from './v2service.js';
 import {updateShopDoors} from './v2doors.js';
 import {marinaArt} from './marina.js';
 import {MARINA,boatStep,updateBoats} from './v2boats.js';
+import {accessArt} from './beachaccess.js';
 import {resortArt} from './resort.js';
 import {BEACH,beachLayout,updateBeach} from './v2beach.js';
 import {beaconArt} from './beacon.js';
@@ -150,6 +151,7 @@ function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
 // (a step marked 'old' is the old world's alone: skipped in the new world, NEW_WORLD; 'new' the other way round. A step
 // may be async (it returns a promise): boot waits for it)
 const preview=new URLSearchParams(location.search).get('start');
+const accessStart=NEW_WORLD&&accessArt&&preview==='access';
 const resortStart=NEW_WORLD&&resortArt&&preview==='resort';
 const marinaStart=NEW_WORLD&&marinaArt&&preview==='marina';
 const beaconStart=NEW_WORLD&&beaconArt&&preview==='beacon';
@@ -175,6 +177,12 @@ const BOOT=[
   // for now the game starts on Sunset Cay, by the car hire lot at the ferry jetty (V2_START in js/v2.js), with your car there
   ['Sailing to Sunset Cay',0.1,()=>{
     // Outdoor previews leave saved homes and parking intact.
+    if(accessStart){
+      pocketCity.goTo(...htW(-26,-29));
+      cam.yaw=player.h=HOTEL.h-.13;
+      $('introNote').textContent="You're beside Sunset Cay Hotel. Follow the sandy path through the palms to Cove Beach.";
+      return;
+    }
     if(resortStart){
       beachLayout();
       const bar=BEACH.bars.find(b=>b.beach.id==='town');
@@ -221,7 +229,7 @@ const BOOT=[
     if(OLD_WORLD)for(let i=0;i<OPT.crowd;i++)addPed();
     if(OLD_WORLD)initBuses();
     player.man.g.position.set(player.x,player.y,player.z);
-    if(trailStart||ruinsStart||beaconStart||marinaStart||resortStart)camera.position.set(player.x+Math.sin(cam.yaw)*4,player.y+2.7,player.z+Math.cos(cam.yaw)*4);
+    if(trailStart||ruinsStart||beaconStart||marinaStart||resortStart||accessStart)camera.position.set(player.x+Math.sin(cam.yaw)*4,player.y+2.7,player.z+Math.cos(cam.yaw)*4);
     else camera.position.set(player.x,4,player.z+7);}]];
 const BOOT_NOW=BOOT.filter(s=>s[3]!==(OLD_WORLD?'new':'old'));
 const bootPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));  // (the next frame drawn)

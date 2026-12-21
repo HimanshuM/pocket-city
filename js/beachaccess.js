@@ -159,14 +159,14 @@ function strandTint(t,x,z,d,col){
 function accessCell(T,t,a,c,x,z,size){
   if(!t?.segments.length)return false;
   [x,z]=v2Wrap(x,z);
-  if(pathDistance(t,x+.5*size,z+.5*size)>2.5+.71*size)return false;
-  const n=6,base=T.p.length/3;
+  if(pathDistance(t,x+.5*size,z+.5*size)>2.85+.71*size)return false;
+  const n=5,base=T.p.length/3;
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
     const u=i/n,v=j/n,wx=x+size*u,wz=z+size*v;
     const d=pathDistance(t,wx,wz),scatter=terVN(wx*.81,wz*.81)-.5;
     const edge=d+.31*scatter+.41*(terVN(wx*.19,wz*.19)-.5);
     const wear=smooth(2.1,1.04,edge),rim=smooth(2.45,1.48,edge)-wear;
-    const shade=.91+.11*scatter+.08*terVN(wx*.25,wz*.25)-.16*rim;
+    const light=.91+.11*scatter+.08*terVN(wx*.25,wz*.25)-.16*rim;
     const mid=u<v?c:a+1;
     const interpolate=(arr,stride,k)=>arr[a*stride+k]*(1-Math.max(u,v))+
       arr[mid*stride+k]*Math.abs(u-v)+arr[(c+1)*stride+k]*Math.min(u,v);
@@ -174,7 +174,7 @@ function accessCell(T,t,a,c,x,z,size){
       T.p.push(interpolate(T.p,3,k));
       T.n.push(interpolate(T.n,3,k));
       const old=interpolate(T.c,3,k);
-      T.c.push(old*(1-wear)*(1-.22*rim)+[.91,.777,.541][k]*shade*wear);
+      T.c.push(old*(1-wear)*(1-.22*rim)+[.91,.777,.541][k]*light*wear);
     }
     T.uv.push(interpolate(T.uv,2,0),interpolate(T.uv,2,1));
     if(i&&j){
@@ -203,6 +203,16 @@ function beachMat(P,X,Z,ground,{at,start,end}){
     }
   }
   const detail=P.i.length;
+  // Recessed dark edge and a pair of pegs in each slat. Both disappear
+  // with the rope at distance, leaving the continuous strip of timber.
+  for(let i=0;i<n;i++){
+    const a=start+i*step,d=a+step*.45;
+    for(const s of [-1,1]){
+      const l=Math.min(0,s),h=Math.max(0,s),u=.84*s;
+      P.quad([spot(a,l,.035),spot(a,h,.035),spot(a+.02,h,.035),spot(a+.02,l,.035)],[0,1,0],0x795236);
+      P.quad([spot(d,u-.017,.039),spot(d,u+.017,.039),spot(d+.034,u+.017,.039),spot(d+.034,u-.017,.039)],[0,1,0],0x50412d);
+    }
+  }
   for(const side of [-1,1]){
     const runs=Math.round((end-start)/2.8);
     let last;
@@ -237,13 +247,13 @@ function accessDraw(k,t){
   const grass=T.i.length,leaves=V.i.length;
   for(const b of t.beds){
     const r=rng(b.seed);
-    for(let j=0;j<11;j++){
+    for(let j=0;j<7;j++){
       const a=j*2.4+r(),d=j===0?0:Math.sqrt(j)*b.scale;
       const x=b.x+d*Math.cos(a),z=b.z+d*Math.sin(a);
-      if(pathDistance(t,x,z)<2.15||v2Dist(x,z)<17||!v2Open(x,z,2,2,2,2,2))continue;
-      const size=b.scale*(1.18-j*.06)*(.68+.63*r()),seed=hash2(23*x,23*z);
+      if(pathDistance(t,x,z)<2.55||v2Dist(x,z)<17||!v2Open(x,z,2,2,2,2,2))continue;
+      const size=b.scale*(1.09-j*.073)*(.68+.54*r()),seed=hash2(23*x,23*z);
       const y=ground(x,z)-.07;
-      if(j<5)gardenBed(V,x-X,y,z-Z,size,seed,j===1&&r()<.62);
+      if(j<5)gardenBed(V,x-X,y,z-Z,size,seed,j===1&&r()<.44);
       else duneGrass(T,x-X,y,z-Z,size*.81,seed);
     }
   }
