@@ -14,7 +14,7 @@ import {SD_PAINT,sdPave} from './surface.js';
 import {bldTrim} from './trim.js';
 import {MINI_R,v2Dist,v2Hn,v2Wrap} from './v2.js';
 import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_STEP,RD_Y,rdNear,v2Flatten} from './v2roads.js';
-import {SH_CEIL,SH_DOOR,shopDraw,shopSolids,upShell,homeArt,homeGarden,houseWalls} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {SH_CEIL,SH_DOOR,shopDraw,shopSolids,upShell,homeArt,homeGarden,townWalls,serviceArt,serviceRoof,serviceYard} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The harbour town round the roundabout by the jetty: the streets within TW_R of TW_C get pavements, and plots along
 // them get buildings. Nothing here follows the 80 m grid (tiles only say which one draws what).
 //   - Pavements (TW_TRI, triangles in world coordinates; TW_KERB, their kerb faces): a strip PV_W wide each side of
@@ -220,14 +220,14 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
   for(const C of T.zeb){const y=C.y+RD_Y+0.013,q=(a0,a1,l0,l1)=>{const c=(a,l)=>[C.x+C.tx*a+C.nx*l-X,y,C.z+C.tz*a+C.nz*l-Z];const Q=[c(a0,l0),c(a1,l0),c(a1,l1),c(a0,l1)];
       const cr=(Q[1][0]-Q[0][0])*(Q[2][2]-Q[0][2])-(Q[1][2]-Q[0][2])*(Q[2][0]-Q[0][0]);P.uvy=SD_PAINT;P.quad(cr>0?Q.reverse():Q,[0,1,0],0xf2f2ee);P.uvy=undefined;};  // (paint: it wears, js/surface.js)
     for(let l=-RD_HW+0.35;l<RD_HW-0.3;l+=0.9)q(-ZB_HALF,ZB_HALF,l,l+0.5);}  // (the stripes along the road, across it in a row)
-  const kk={P,G,garden:detailed('vegetation')?k.V:null},heights=homeArt?new Map():null;
+  const kk={P,G,garden:detailed('vegetation')?k.V:null},heights=homeArt||serviceArt?new Map():null;
   for(const B of T.bld){const {w,d,y0,yb,fl,col}=B,top=y0+fl*3.5,front=d/2;let inside=null;
     if(marketLines.has(B))marketPennants(P,marketLines.get(B),X,Z);
     twFrame([k.B,P,G,k.I,k.GL,k.V],B.x-X,B.z-Z,B.h,()=>{
       if(y0-yb>0.05)P.box(0,yb,0,w+0.1,y0-yb,d+0.1,0x9a958a);  // a stone plinth where the ground falls away
       if(B.shop){const [name,sc]=B.shop;
         // the shop you walk into (js/v2shops.js), the floors above it, a fascia with the name in lights, an awning
-        inside=shopDraw(k,B,P,G,k.I,k.GL);k.B.box(0,y0+3.5,0,w,(fl-1)*3.5,d,col,'classic');
+        inside=shopDraw(k,B,P,G,k.I,k.GL);townWalls(k.B,B);
         if(detailed('street'))shopDisplay(k.I,B,SH_DOOR);
         if(detailed('buildings'))shopFacade(P,G,B,SH_DOOR);
         else{
@@ -236,11 +236,13 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
           shopAwning(kk,0,front,0,1,w-0.6,y0+2.55,sc);
         }
       }
-      else{houseWalls(k.B,B);const dx=clamp(B.door,-w/2+1,w/2-1);P.box(dx,y0,front+0.02,1.1,2.3,0.08,shade(col,0.45));P.box(dx,y0+2.3,front+0.06,1.5,0.14,0.2,0xf4f1ea);}
+      else{townWalls(k.B,B);const dx=clamp(B.door,-w/2+1,w/2-1);P.box(dx,y0,front+0.02,1.1,2.3,0.08,shade(col,0.45));P.box(dx,y0+2.3,front+0.06,1.5,0.14,0.2,0xf4f1ea);}
       if(B.flat){P.box(0,top,0,w+0.2,0.25,d+0.2,shade(col,0.85));for(const [x,z,sx,sz] of [[0,d/2,w+0.2,0.25],[0,-d/2,w+0.2,0.25],[w/2,0,0.25,d],[-w/2,0,0.25,d]])P.box(x,top+0.25,z,sx,0.6,sz,shade(col,0.85));}
       else{P.box(0,top-0.05,0,w+0.3,0.2,d+0.3,0xf4f1ea);P.roof(0,top+0.15,0,w+0.5,Math.min(4,d*0.32),d+0.7,B.rc,true,col);if(detailed('buildings'))tileRoof(P,B);}
+      if(B.shop&&serviceArt)serviceRoof(P,B);
       const propStart=P.i.length,plantStart=k.V.i.length;
       if(detailed('buildings'))townJoinery(P,B);
+      if(B.shop&&serviceArt)serviceYard(P,G,k.V,B,heights);
       if(!B.shop&&homeArt)homeGarden(P,k.V,G,B,heights);
       if(!B.shop&&kk.garden&&(B.road==='Market Street'||hash2(B.x,B.z)%3===0))climbingRose(P,k.V,B);
       if(!B.shop&&detailed('street'))doorLight(P,G,B);

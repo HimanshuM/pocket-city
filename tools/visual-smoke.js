@@ -53,14 +53,14 @@ async function run(visuals,missing=false){
     const save=loadGame();
     if(!save||save.v!==1)throw Error('Load');
     const lots=TW_BLD.map(b=>[b.x,b.z,b.w,b.d,b.door,b.shop?.[0]]);
-    if(homeArt){
+    if(homeArt||serviceArt){
       // Each upright quad must end outside the window and its shutters.
       // Splitting a bay must also preserve the full original wall area.
-      let homes=0;
+      let walls=0;
       for(const b of TW_BLD){
-        if(b.shop)continue;
+        if(b.shop?!serviceArt:!homeArt)continue;
         const wall=new GB();
-        houseWalls(wall,b);
+        townWalls(wall,b);
         let perimeter=0;
         for(let i=0;i<wall.p.length;i+=12){
           if(wall.n[i+1])continue;
@@ -69,10 +69,10 @@ async function run(visuals,missing=false){
           if(!(span>0)||!(end<.61||end>3.39))throw Error('Cut window on '+b.road);
           perimeter+=span;
         }
-        if(Math.abs(perimeter-2*(b.w+b.d))>1e-6)throw Error('Incomplete house on '+b.road);
-        homes++;
+        if(Math.abs(perimeter-2*(b.w+b.d))>1e-6)throw Error('Incomplete wall on '+b.road);
+        walls++;
       }
-      if(!homes)throw Error('Expected residential walls');
+      if(!walls)throw Error('Expected Harbour Town walls');
     }
     const solids=Array.from(chunks.values(),ch=>[ch.key,ch.boxes.map(box=>({...box}))]);
     for(const type of Object.keys(CAR_TYPES)){

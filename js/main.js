@@ -100,7 +100,7 @@ import {updateShopDoors} from './v2doors.js';
 import {marinaArt} from './marina.js';
 import {MARINA,boatStep,updateBoats} from './v2boats.js';
 import {accessArt} from './beachaccess.js';
-import {homeArt,rearPoint,yardPlan} from './homegardens.js';
+import {homeArt,rearPoint,yardPlan,serviceArt} from './homegardens.js';
 import {TW_BLD} from './v2town.js';
 import {resortArt} from './resort.js';
 import {BEACH,beachLayout,updateBeach} from './v2beach.js';
@@ -155,6 +155,7 @@ function bootRing(rr){for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){
 const preview=new URLSearchParams(location.search).get('start');
 const accessStart=NEW_WORLD&&accessArt&&preview==='access';
 const homesStart=NEW_WORLD&&homeArt&&preview==='homes';
+const serviceStart=NEW_WORLD&&serviceArt&&preview==='service';
 const resortStart=NEW_WORLD&&resortArt&&preview==='resort';
 const marinaStart=NEW_WORLD&&marinaArt&&preview==='marina';
 const beaconStart=NEW_WORLD&&beaconArt&&preview==='beacon';
@@ -180,6 +181,15 @@ const BOOT=[
   // for now the game starts on Sunset Cay, by the car hire lot at the ferry jetty (V2_START in js/v2.js), with your car there
   ['Sailing to Sunset Cay',0.1,()=>{
     // Outdoor previews leave saved homes and parking intact.
+    if(serviceStart){
+      const bakery=TW_BLD.find(b=>b.shop?.[0]==='BAKERY'&&Math.hypot(b.x-13980,b.z+1835)<3);
+      if(bakery){
+        pocketCity.goTo(...rearPoint(bakery,1,7));
+        cam.yaw=player.h=bakery.h+Math.PI-.14;
+        $('introNote').textContent="You're behind the Market Street bakery. Follow the delivery signs along the shop row.";
+        return;
+      }
+    }
     if(homesStart){
       const house=TW_BLD.find(b=>!b.shop&&Math.hypot(b.x-13771,b.z+1868)<3);
       if(house){
@@ -241,7 +251,7 @@ const BOOT=[
     if(OLD_WORLD)for(let i=0;i<OPT.crowd;i++)addPed();
     if(OLD_WORLD)initBuses();
     player.man.g.position.set(player.x,player.y,player.z);
-    if(trailStart||ruinsStart||beaconStart||marinaStart||resortStart||accessStart||homesStart)camera.position.set(player.x+Math.sin(cam.yaw)*4,player.y+2.7,player.z+Math.cos(cam.yaw)*4);
+    if(trailStart||ruinsStart||beaconStart||marinaStart||resortStart||accessStart||homesStart||serviceStart)camera.position.set(player.x+Math.sin(cam.yaw)*4,player.y+2.7,player.z+Math.cos(cam.yaw)*4);
     else camera.position.set(player.x,4,player.z+7);}]];
 const BOOT_NOW=BOOT.filter(s=>s[3]!==(OLD_WORLD?'new':'old'));
 const bootPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));  // (the next frame drawn)

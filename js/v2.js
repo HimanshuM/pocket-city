@@ -234,6 +234,7 @@ function v2Chunk(cx,cz){
   const propLimit=finishFittings(k.P),plantLimit=finishFittings(k.V),stoneLimit=finishFittings(T);
   const mT=meshOf(T,terMat,true),mV=gardenMesh(k.V),mP=meshOf(k.P,propMat,true),mPL=poolMeshes(k.PL,k.PW,meshOf),meshes=[meshOf(k.B,facadeMat,true),mP,mT,meshOf(k.G,glowMat,false),mI,mGL,mU,mV,...mPL].filter(Boolean);  // (mPL: swimming pools' basins, js/pools.js)
   meshes.forEach(m=>{if(m!==mV&&m!==mI&&m.material!==propMat&&m!==mGL&&m!==mU&&!mPL.includes(m))m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);
+  if(k.P.shopMaterial)mP.material=k.P.shopMaterial;
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:k.cars,signals:[],lamps:k.lamps,hlamps:k.hlamps,lanes:[],doors:[],raised:k.raised,rails:[],paved:[],glows:k.glows,
     type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs,v2f:hf,inner:mI};  // (inner: the shops' insides, drawn only near: updateShopFolk in js/v2shops.js)
   if(propLimit!==null||plantLimit!==null||stoneLimit!==null)ch.fittings=[[mP,propLimit],[mV,plantLimit],[mT,stoneLimit]].filter(([m,n])=>m&&n!==null);

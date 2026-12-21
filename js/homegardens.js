@@ -1,4 +1,4 @@
-/* Harbour Town houses. Work in the same local frame as the walls, with
+/* Harbour Town plots. Work in the same local frame as the walls, with
    the street at +z. The yard extends from the back wall towards -z. */
 import {CH,hash2,rng,shade} from './util.js';
 import {detailed} from './visuals.js';
@@ -9,14 +9,15 @@ import {TW_BLD,TW_C,TW_R,bOverlap,twClear} from './v2town.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
 import {accessTile,pathDistance} from './beachaccess.js';
 
-const homeArt=detailed('homes');
+const homeArt=detailed('homes'),serviceArt=detailed('service');
 
 // Keep the four-metre bays aligned with the joinery. If the wall ends
 // inside a shutter or window, finish that bay with plain siding instead.
-function houseWalls(W,B){
-  const {w,d,y0,fl,col}=B,start=W.p.length/3;
-  W.box(0,y0,0,w,fl*3.5,d,col,'house');
-  if(!homeArt)return;
+function townWalls(W,B){
+  const {w,d,col,shop}=B,start=W.p.length/3;
+  const y0=B.y0+(shop?3.5:0),fl=B.fl-(shop?1:0);
+  W.box(0,y0,0,w,fl*3.5,d,col,shop?'classic':'house');
+  if(shop?!serviceArt:!homeArt)return;
   for(let f=0;f<4;f++){
     const {at,L,n}=trFace(0,0,w,d,f),tail=L%4;
     if(tail<.6||tail>=3.4)continue;
@@ -93,16 +94,42 @@ function planYards(){
       if(door)break;
     }
     lots.set(B,{seed,sides,depth,bays,bay,gate,door});
-    if(door){
-      const [x,z]=rearPoint(B,gate,0),half=depth/2;
-      const a=x-B.s*half,b=z-B.c*half;
-      for(let i=Math.floor((a-half-2)/CH);i<=Math.floor((a+half+2)/CH);i++){
-        for(let j=Math.floor((b-half-2)/CH);j<=Math.floor((b+half+2)/CH);j++){
-          const key=i+','+j;
-          if(!paths.has(key))paths.set(key,[]);
-          paths.get(key).push({x,z,c:B.c,s:B.s,depth});
-        }
-      }
+    if(door&&homeArt)reserve(B,gate,depth,0);
+  }
+  if(!serviceArt)return;
+  // Fit delivery pads after gardens so no new work displaces a house plot.
+  for(const B of TW_BLD){
+    if(!B.shop)continue;
+    const seed=hash2(B.x,B.z),s=seed%2?1:-1;
+    const width=Math.min(6.2,B.w-1.24),gate=s*(B.w-width)*.26;
+    let depth=0;
+    for(const d of [2.65,1.55]){
+      const [x,z]=rearPoint(B,gate,d/2);
+      const rect={x,z,w:width,d,c:B.c,s:B.s};
+      const overlaps=o=>o!==B&&Math.abs(o.x-x)<22&&Math.abs(o.z-z)<22&&bOverlap(rect,o,.4);
+      if(TW_BLD.some(overlaps)||taken.some(overlaps))continue;
+      const clear=(u,v)=>{
+        const [a,b]=rearPoint(B,gate+u,v),tile=accessTile(Math.floor(a/CH),Math.floor(b/CH));
+        return v2Open(a,b,3.6,.35,2,2,2)&&(!tile||pathDistance(tile,a,b)>2.9)&&
+          !trunks(Math.floor(a/CH),Math.floor(b/CH)).some(([p,q])=>Math.hypot(p-a,q-b)<1.06);
+      };
+      if(![-.5,-.25,0,.25,.5].every(f=>clear(width*f,d)&&clear(width*f,d*.5)))continue;
+      depth=d;taken.push(rect);
+      reserve(B,gate,d,width/2);
+      break;
+    }
+    lots.set(B,{seed,depth,gate,width});
+  }
+}
+
+function reserve(B,gate,depth,width){
+  const [x,z]=rearPoint(B,gate,0),half=depth/2,radius=half+width+2;
+  const a=x-B.s*half,b=z-B.c*half;
+  for(let i=Math.floor((a-radius)/CH);i<=Math.floor((a+radius)/CH);i++){
+    for(let j=Math.floor((b-radius)/CH);j<=Math.floor((b+radius)/CH);j++){
+      const key=i+','+j;
+      if(!paths.has(key))paths.set(key,[]);
+      paths.get(key).push({x,z,c:B.c,s:B.s,depth,width});
     }
   }
 }
@@ -113,7 +140,7 @@ function yardPlan(B){
 }
 
 function yardPaths(cx,cz){
-  if(!homeArt)return;
+  if(!homeArt&&!serviceArt)return;
   const i=wrapCX(cx),j=wrapCZ(cz);
   if(Math.hypot((i+.5)*CH-TW_C[0],(j+.5)*CH-TW_C[1])>TW_R+CH+20)return;
   if(!lots.size)planYards();
@@ -123,7 +150,7 @@ function yardPaths(cx,cz){
 function onStones(list,x,z,margin){
   for(const p of list){
     const u=x-p.x,v=z-p.z,d=-u*p.s-v*p.c;
-    if(d>=0&&d<p.depth&&Math.abs(u*p.c-v*p.s)<margin)return true;
+    if(d>=0&&d<p.depth+(p.width?.5:0)&&Math.abs(u*p.c-v*p.s)<(p.width?p.width+.4:margin))return true;
   }
   return false;
 }
@@ -301,4 +328,4 @@ function homeGarden(P,V,G,B,heights){
   border(P,V,B,depth,ground,r,trim,x);
 }
 
-export {homeArt,houseWalls,homeGarden,yardPlan,rearPoint,yardPaths,onStones};
+export {homeArt,serviceArt,townWalls,homeGarden,yardPlan,rearPoint,yardPaths,onStones};

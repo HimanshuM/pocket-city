@@ -220,4 +220,4 @@ function shopDisplay(I,B,opening){
     }
   }
 }
-export {shopDisplay};
+export {shopDisplay,windowCycle};
