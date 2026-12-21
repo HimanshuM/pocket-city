@@ -19,6 +19,7 @@ import {twClear,twFrame} from './v2town.js';
 import {AZ_SITES,azClear,azW} from './v2azure.js';
 import {hotelClear,htW} from './v2hotel.js';
 import {THINGS} from './v2things.js';
+import {resortArt,resortSpot,resortGuest} from './resort.js';
 import {MARINA} from './v2boats.js';
 // Two beaches (BEACHES): Town Beach along the west coast either side of the marina, and Cove Beach below the hotel.
 // Each is laid out once (beachLayout, its own seeded random numbers) along its waterline (coastPts: points on the
@@ -67,7 +68,9 @@ function beachLayout(){if(BEACH.laid)return;BEACH.laid=true;
   for(const Bc of BEACHES){const P=coastPts(Bc.a(),Bc.b(),2),L=P[P.length-1].s,r=rng(Bc.seed),I=BEACH.items,ppl=BEACH.ppl;Bc.P=P;Bc.L=L;
     const add=(t,q,d,o={})=>{const p=along(P,q,d);const it={t,x:p.x,z:p.z,h:o.h??faceSea(p),r:o.r??1.5,col:o.col,beach:Bc};I.push(it);return it;};
     const person=(kind,x,z,h,o={})=>{const sw=r()<0.45,skin=pick(SKINS,r),m=makePed(sw?skin:pick(SWIM,r),pick(SWIM,r),skin,pick(HAIRS,r));
-      if(o.kid)m.g.scale.setScalar(0.62);m.g.rotation.order='YXZ';const p={kind,man:m,x,z,h,y:0,th:o.th??r(),beach:Bc,...o};ppl.push(p);return p;};
+      if(o.kid)m.g.scale.setScalar(0.62);m.g.rotation.order='YXZ';const p={kind,man:m,x,z,h,y:0,th:o.th??r(),beach:Bc,...o};
+      if(resortArt)resortGuest(p,ppl.length);
+      ppl.push(p);return p;};
     // the bar, the court, the tower first (they need the most room), then the spots along the sand
     const fit=(t,s0,d,rad)=>{for(let k=0;k<30;k++){const s=s0+(k%2?1:-1)*Math.ceil(k/2)*4,p=along(P,s,d);if(s>6&&s<L-6&&beachFree(p.x,p.z,rad,Bc))return add(t,s,d,{r:rad});}return null;};
     const bar=fit('bar',L*0.42,27,4.5),court=fit('court',L*0.7,21,7),tower=fit('tower',L*0.22,11,2.2);
@@ -99,6 +102,7 @@ function beachDraw(k,cx,cz,Y){beachLayout();const key=wrapCX(cx)+','+wrapCZ(cz),
   for(const it of L){const lx=it.x-X,lz=it.z-Z,y=Y(lx,lz),c=Math.cos(it.h),s=Math.sin(it.h),W=(u,v)=>[lx+u*c+v*s,lz-u*s+v*c],ww=(u,v)=>[it.x+u*c+v*s,it.z-u*s+v*c];
     const sol=(u,v,r,top,bot)=>{const [a,b]=W(u,v);solidUp(k,a,b,r,r,top,bot);};
     twFrame([P,G],lx,lz,it.h,()=>{
+      if(resortArt){resortSpot(P,G,it,y,(a,b)=>Y(...W(a,b)));return;}
       if(it.t==='towels'||it.t==='loungers'){
         P.cyl(0.9,y-0.3,0.2,0.035,2.6,0xf4f1ea,6);P.cyl(0.9,y+1.95,0.2,1.45,0.5,it.para,10,0.06);P.cyl(0.9,y+2.42,0.2,0.08,0.1,0xf4f1ea,6);  // (the parasol)
         if(it.t==='towels')for(const [u,cl] of [[-0.6,it.col],[0.6,it.col2]]){P.box(u,y+0.005,0,0.85,0.02,1.8,cl);P.box(u,y+0.012,-0.75,0.85,0.02,0.12,0xffffff);}
@@ -139,7 +143,7 @@ const inView=(x,z)=>{const c=camera.position,dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,d
 function placeStill(p){const m=p.man,g=m.g,y=groundY(p.x,p.z);p.y=y;g.rotation.set(0,p.h,0);
   if(p.kind==='sun'){standPose(m);m.armL.rotation.x=m.armR.rotation.x=p.back?0.1:-0.1;g.rotation.x=p.back?Math.PI/2:-Math.PI/2;g.position.set(p.x,y+0.13,p.z);}
   else if(p.kind==='sit'){setPose(m,1.45,-0.25,-0.35,0.2);g.position.set(p.x,y+0.12-0.74,p.z);}
-  else if(p.kind==='lounge'){setPose(m,1.35,-0.1,0.25,0.5);g.rotation.x=0.45;g.position.set(p.x,y+0.36-0.74+0.12,p.z);}
+  else if(p.kind==='lounge'){if(resortArt)setPose(m,1.14,-.096,.14,.31);else setPose(m,1.35,-0.1,0.25,0.5);g.rotation.x=0.45;g.position.set(p.x,y+0.36-0.74+0.12,p.z);}
   else if(p.kind==='kid'){setPose(m,1.45,-1.6,0.9,0.4);g.position.set(p.x,y+0.08-0.74*0.62,p.z);}
   else if(p.kind==='cust'){sitPose(m);m.armL.rotation.x=m.armR.rotation.x=0.9;g.position.set(p.x,y+0.78-0.74,p.z);}
   else if(p.kind==='staff'){standPose(m);m.armL.rotation.x=0.6;g.position.set(p.x,y,p.z);}

@@ -125,6 +125,7 @@ export * from './nwfolk.js';
 export * from './v2tunnel.js';
 export * from './v2town.js';
 export * from './v2coral.js';
+export * from './resort.js';
 export * from './v2azure.js';
 export * from './v2cart.js';
 export * from './v2wild.js';

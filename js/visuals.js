@@ -1,6 +1,7 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
 import * as THREE from 'three';
 import {clamp} from './util.js';
+import {fitBeachKit} from './index.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {SkeletonUtils} from 'three/examples/jsm/utils/SkeletonUtils.js';
 
@@ -194,7 +195,7 @@ function poseCrowds(scene,camera,quality){
   previousAdults.clear();
   let count=0,slot=0;
   for(const {C,m,i} of choices.sort((a,b)=>a.d-b.d)){
-    const w=wardrobes[m.col[0].getHex()%wardrobes.length];
+    const w=wardrobes[m.beachKit?.variant??m.col[0].getHex()%wardrobes.length];
     if(!w.source)continue;
     if(!w.pool[w.used]){
       const model=dressedModel(w.source);
@@ -202,6 +203,7 @@ function poseCrowds(scene,camera,quality){
       w.pool.push(model);
     }
     const model=w.pool[w.used++],root=model.root;
+    fitBeachKit(model,m);
     root.visible=true;
     root.position.copy(m.g.position);
     root.position.y+=(m.bob||0)*m.g.scale.y;

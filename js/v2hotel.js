@@ -8,6 +8,7 @@ import {leafTree,meshOf} from './world.js';
 import {STRUCTS} from './pier.js';
 import {oBoxMake} from './collision.js';
 import {drawCrowd,makeCrowd,makePed,sitPose,standPose} from './people.js';
+import {resortArt,hotelScreens,parasol,daybed} from './resort.js';
 import {signText} from './depots.js';
 import {airGlassMat} from './airport.js';
 import {player} from './player.js';
@@ -124,6 +125,7 @@ function hotelBuild(){
     for(const [g0,g1] of [...seaGap,[W2-0.3,W2-0.3]]){if(g0-a>0.05){GL.box((a+g0)/2,y,-D2+0.1,g0-a,hh,0.05,0xcfe6f0);sol(a,-D2,g0,-D2+0.2,y+HT_H,y-0.1);}a=g1;}
     for(let u=-W2+SLOT;u<W2;u+=SLOT)P.box(u,y,-D2+0.1,0.14,hh,0.16,0xf4f1ea);
     P.box(0,y+2.3,-D2+0.1,1.5,hh-2.3,0.2,0xf4f1ea);if(f===0)P.box(9,y+2.5,-D2+0.1,2,hh-2.5,0.2,0xf4f1ea);}
+  if(resortArt)hotelScreens(P,G,GL,yf(0),HT_H,HT_TOP);
   // the roof: a parapet with a gap for the lift, the stair hut, a pool, loungers, a bar; the name in lights
   {const y=yf(HT_TOP);
     for(const [u0,v0,u1,v1] of [[-W2,D2-0.25,W2,D2],[-W2,-D2,-0.75,-D2+0.25],[0.75,-D2,W2,-D2+0.25],[-W2,-D2,-W2+0.25,D2],[W2-0.25,-D2,W2,D2]]){P.box((u0+u1)/2,y,(v0+v1)/2,u1-u0,1.1,v1-v0,HCOL);sol(u0,v0,u1,v1,y+1.1,y-0.1);}
@@ -133,10 +135,14 @@ function hotelBuild(){
     {const [x,z]=htW(pu,pv);poolAdd({x,z,h:HOTEL.h,hu:pw/2,hv:pd/2,top:yd+0.03,depth:1.45,cut:0.12});poolBasin(PL,PW,pu,pv,pw/2,pd/2,yd+0.03,1.45);}  // (a raised deck with the pool in it, one you can swim in: js/pools.js)
     for(let i=0;i<8;i++){const t=(i+1)/8;P.box(7,y,1+2.6*(1-(i+0.5)/8),2.4,HT_PD*t,2.6/8+0.01,0xb89a74);}  // (the steps up)
     for(const [u0,v0,u1,v1] of [[2,-7,14,-6.95],[2,-7,2.05,1],[13.95,-7,14,1],[2,0.95,5.8,1],[8.2,0.95,14,1]]){GL.box((u0+u1)/2,yd,(v0+v1)/2,u1-u0,1.0,v1-v0,0xcfe6f0);sol(u0,v0,u1,v1,yd+1.0,yd-0.1);}
-    for(let i=0;i<4;i++){const u=-14+i*3.2,v=-6;P.box(u,y,v,0.8,0.35,1.9,0xf4f1ea);P.box(u,y+0.35,v-0.75,0.8,0.4,0.4,HACC);sol(u-0.4,v-0.95,u+0.4,v+0.95,y+0.4,y-0.1);
+    for(let i=0;i<4;i++){const u=-14+i*3.2,v=-6;
+      if(resortArt)daybed(P,u,y+.35,v,-1,HACC);
+      else{P.box(u,y,v,0.8,0.35,1.9,0xf4f1ea);P.box(u,y+0.35,v-0.75,0.8,0.4,0.4,HACC);}
+      sol(u-0.4,v-0.95,u+0.4,v+0.95,y+0.4,y-0.1);
       if(i<2)man(u,v+0.2,y+0.35,0,1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,HT_TOP);}
     P.box(-12,y,4.5,5,1.1,0.8,HWOOD);P.box(-12,y+1.1,4.5,5.2,0.06,1,0xf4f1ea);sol(-14.5,4.1,-9.5,4.9,y+1.15,y-0.1);man(-12,5.5,y,0,-1,'stand',HACC);
-    for(const s of [-1,1]){P.cyl(-16+s*0.2,y,1,0.05,2.4,HDARK,6);P.cyl(-16,y+2.4,1,1.6,0.08,HACC,10,0.2);}
+    if(resortArt)parasol(P,-16,y+2.32,1,1.6,HACC,0);
+    else for(const s of [-1,1]){P.cyl(-16+s*0.2,y,1,0.05,2.4,HDARK,6);P.cyl(-16,y+2.4,1,1.6,0.08,HACC,10,0.2);}
     for(const s of [-1,1])P.box(0,y+1.1,s*(D2-0.12),10.8,1.1,0.1,0x2b2d33);  // (the name's backing boards, so from the roof it isn't backwards)
     signText(G,'SUNSET CAY HOTEL',0,y+1.25,D2+0.05,0.16,0xffe8c8,'+z');signText(G,'SUNSET CAY HOTEL',0,y+1.25,-D2-0.05,0.16,0xffe8c8,'-z');
     lamp(0,y+3,-4,12,0.4,HT_TOP);lamp(-12,y+3,3,10,0.4,HT_TOP);}
@@ -199,8 +205,13 @@ function hotelBuild(){
   // the pool terrace
   {const y=yf(0),tv=-D2-HT_TER/2;
     const pu=10,pv=tv-1.5,pw=12,pd=6;P.box(pu,y-0.3,pv,pw+0.8,0.33,pd+0.8,0xf4f1ea);{const [x,z]=htW(pu,pv);poolAdd({x,z,h:HOTEL.h,hu:pw/2,hv:pd/2,top:y+0.03,depth:1.7,cut:0.3});poolBasin(PL,PW,pu,pv,pw/2,pd/2,y+0.03,1.7);}  // (sunk into the terrace: js/pools.js)
-    for(let i=0;i<5;i++){const u=-15+i*3.4,v=tv-1;P.box(u,y,v,0.8,0.35,1.9,0xf4f1ea);P.box(u,y+0.35,v-0.75,0.8,0.4,0.4,HACC);sol(u-0.4,v-0.95,u+0.4,v+0.95,y+0.4,y-0.1);
-      if(i%2)man(u,v+0.2,y+0.35,0,1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,0);if(i%2===0){P.cyl(u+1.3,y,v,0.05,2.4,HDARK,6);P.cyl(u+1.3,y+2.4,v,1.5,0.08,i%4?0xf4f1ea:HACC,10,0.15);}}
+    for(let i=0;i<5;i++){const u=-15+i*3.4,v=tv-1;
+      if(resortArt)daybed(P,u,y+.35,v,-1,HACC);
+      else{P.box(u,y,v,0.8,0.35,1.9,0xf4f1ea);P.box(u,y+0.35,v-0.75,0.8,0.4,0.4,HACC);}
+      sol(u-0.4,v-0.95,u+0.4,v+0.95,y+0.4,y-0.1);
+      if(i%2)man(u,v+0.2,y+0.35,0,1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,0);if(i%2===0){
+        if(resortArt)parasol(P,u+1.3,y+2.32,v,1.5,HACC,i%4?0:1);
+        else{P.cyl(u+1.3,y,v,0.05,2.4,HDARK,6);P.cyl(u+1.3,y+2.4,v,1.5,0.08,i%4?0xf4f1ea:HACC,10,0.15);}}}
     for(const s of [-1,1]){P.box(s*(W2+5.8),y,tv,0.2,1,HT_TER,0xf4f1ea);sol(s*(W2+5.8)-0.1,-D2-HT_TER,s*(W2+5.8)+0.1,-D2,y+1,y-0.1);}
     P.box(0,y,-D2-HT_TER+0.1,HT_W+11.8,1,0.2,0xf4f1ea);sol(-W2-6,-D2-HT_TER,W2+6,-D2-HT_TER+0.2,y+1,y-0.1);
     for(const u of [-18,0,18])lamp(u,y+3,tv,10,0.35,0);}

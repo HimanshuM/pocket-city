@@ -17,6 +17,7 @@ import {seat} from './seats.js';
 import {v2Hn,v2Wrap} from './v2.js';
 import {addSpace} from './v2space.js';
 import {RD_EDGES,RD_FLAT,RD_HW,RD_NODES,RD_RT,RD_STEP,RD_Y,rdNear} from './v2roads.js';
+import {resortArt,parasol,daybed} from './resort.js';
 import {twFrame} from './v2town.js';
 import {CK_PLASTER,CK_TERRA,ckFountain,ckKit,eCourtAt} from './v2coral.js';
 import {crowdK,inView} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -177,8 +178,14 @@ function azLobby(K,S,vb,col){const g0=0.15,win=[[-13.4,-2.4,g0+0.25,3.8],[2.4,13
 // a pool with round ends (L the straight between them, w across) on paving
 function azPool(K,u,v,L,w){K.b(u,-0.15,v,L+w+3,0.24,w+3,ESTONE);K.b(u,0.09,v,L,0.02,w,EWATER);for(const s of [-1,1])K.cyl(u+s*L/2,0.09,v,w/2,0.02,EWATER,20);}
 // a sun lounger (its head toward +v unless flipped) you can sit on
-function azLounger(K,u,v,fv){K.b(u,0.12,v,0.8,0.3,1.9,0xf4f1ea);K.b(u,0.42,v+fv*0.75,0.8,0.4,0.3,0xf4f1ea);K.sol(u,v,0.8,1.9,0.5);K.seat(u-0.25,v,u+0.25,v,0.42,0,-fv);}
-function azParasol(K,u,v,col){K.b(u,0.07,v,0.08,2.3,0.08,0x777777);K.cyl(u,2.3,v,1.5,0.5,col,10,0.05);K.sol(u,v,0.2,0.2,2.3);}
+function azLounger(K,u,v,fv){
+  if(resortArt)daybed(K.k.P,u,K.Y+.42,v,fv,AZ_BLUE);
+  else{K.b(u,0.12,v,0.8,0.3,1.9,0xf4f1ea);K.b(u,0.42,v+fv*0.75,0.8,0.4,0.3,0xf4f1ea);}
+  K.sol(u,v,0.8,1.9,0.5);K.seat(u-0.25,v,u+0.25,v,0.42,0,-fv);}
+function azParasol(K,u,v,col){
+  if(resortArt)parasol(K.k.P,u,K.Y+2.3,v,1.5,col,1);
+  else{K.b(u,0.07,v,0.08,2.3,0.08,0x777777);K.cyl(u,2.3,v,1.5,0.5,col,10,0.05);}
+  K.sol(u,v,0.2,0.2,2.3);}
 // a villa facing the sea (-v), one you walk into (AZ_VW x AZ_VD): a door on the path side, a wide opening onto the
 // terrace and a big window on the sea side, a window at each end; inside a bed, bedside lamps, a sofa (a seat), a
 // coffee table, a desk under the front window, a wardrobe, a rug; the roof by style; outside its terrace with a
