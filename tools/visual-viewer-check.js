@@ -32,6 +32,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('people.html',dir)))await checkGallery('people',14);
   if(existsSync(new URL('pavement.html',dir)))await checkGallery('pavement',14);
   if(existsSync(new URL('service.html',dir)))await checkGallery('service',16);
   if(existsSync(new URL('homes.html',dir)))await checkGallery('homes',16);
@@ -74,7 +75,7 @@ try{
     await visualAssets.ready;
     return [pocketCity.world,!!player.man.visual,visualAssets.models.size,visualAssets.failures];
   });
-  assert.deepEqual(loaded,['new',true,4,[]]);
+  assert.deepEqual(loaded,['new',true,7,[]]);
   const turns=await page.evaluate(()=>{
     // Check coverage against actual vertices, independently of the bounds
     // test. A camera turn can cross the boundary of the repeated index strip.
@@ -286,5 +287,5 @@ try{
   });
   console.log('Verified all four island shelves, coastal vertices and wave animation',sea);
   assert.deepEqual(errors,[]);
-  console.log('Played the motion test, loaded the new world and all four offline models.');
+  console.log('Played the motion test, loaded the new world and all seven offline models.');
 }finally{await browser.close();}

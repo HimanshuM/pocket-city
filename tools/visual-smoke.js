@@ -400,6 +400,8 @@ try{
   console.log('Matched',original.data.castle.walls.length,'castle boxes,',original.data.castle.pathHeights.length,'passage samples, slab, key and chest.');
   console.log('Matched',original.data.route.length,'trail waypoints across both directions and',original.data.tiles.length,'trail tiles.');
   assert.deepEqual(await run('player',true),[false,['traveller'],1]);
+  const [hasPlayer,missing,headMask]=await run('npc',true);
+  assert.deepEqual([hasPlayer,missing.sort(),headMask],[false,['elder','neighbour','resident','runner','visitor','walker'],1]);
   assert.deepEqual(errors,[]);
   console.log('Matched movement, jump, car entry/exit, save, camera start,',original.data.lots.length,'lots,',original.data.rooms.length,'shop layouts,',original.data.solids.length,'chunks,',original.data.island.length,'island tiles and',original.data.forest.length,'forest views. 404 fallback OK.');
 }finally{await browser.close();}

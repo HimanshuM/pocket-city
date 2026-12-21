@@ -47,6 +47,7 @@ try {
   if(process.env.HOMES)closeups.push('gardens','patio','lane','sidewall','border','palmrow','hillside','porch','evening');
   if(process.env.SERVICE)closeups.push('deliveries','bread','workshop','flowers','shutter','flatdeck','pitches','quay','closing');
   if(process.env.PAVEMENT)closeups.push('walkwayEast','kerbstone','zebra','flowerpot','shopwalk','duskWalk');
+  if(process.env.PEOPLE)closeups.push('locals','friends','promenade','neighbours','distance');
   if(process.env.BEACON)closeups.push('point','approach','keeper','entrance','spiral','lantern','gallery','sweep','bank');
   if(process.env.RUINS)closeups.push('ruins','gate','well','keep','crypt','grotto','passage');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
@@ -165,6 +166,17 @@ try {
       if(name==='front'){eye=[-7,2,5];target=[4,4,-3];}
       if(name==='lamp'){const l=edgeAt(e,60);x=l.x-l.nx*4.05;z=l.z-l.nz*4.05;eye=[4,4,-4];target=[0,4.5,0];}
       if(name==='crowd'){eye=[-3,1.3,-2];target=[0,1.05,0];fov=38;}
+      const streetCast={
+        locals:[3,4,5],friends:[8,7,6],promenade:[15,17,10],
+        neighbours:[18,23,19],distance:[4,7,3,2,0,5,11,12,16]
+      }[name];
+      if(streetCast){
+        const A=edgeAt(e,51);
+        x=A.x-A.nx*5.12;z=A.z-A.nz*5.12;
+        const far=name==='distance',close=name==='friends'||name==='neighbours';
+        eye=[A.nx*(far?12:3.8),close?1.58:1.31,A.nz*(far?12:3.8)];
+        target=[0,close?1.42:.98,0];fov=far?28:close?24:34;
+      }
       // Fixed positions in castle metres, including the actual floor below the keep.
       const castle={
         ruins:[-39,-54,23,2,2,3,53],
@@ -339,6 +351,19 @@ try {
           const man=makePed(c,0x303c52,[0xcb8754,0x935933,0xe8b996][i],0x292025);
           const a=x+(i-1)*.33,b=z+(1-i)*.87;
           man.g.position.set(a,groundY(a,b),b);man.g.rotation.y=.86;standPose(man);return {man};
+        });
+        drawCrowd(TF.crowd,cast);
+      }
+      if(streetCast){
+        const cast=streetCast.map((key,i)=>{
+          const man=makePed(SHIRTS[key%SHIRTS.length],PANTS[key%PANTS.length],SKINS[key%SKINS.length],HAIRS[key%HAIRS.length],key);
+          const a=edgeAt(e,51+(i-(streetCast.length-1)/2)*.92);
+          const X=a.x-a.nx*5.12,Z=a.z-a.nz*5.12;
+          man.g.position.set(X,groundY(X,Z),Z);
+          man.g.rotation.y=Math.atan2(-a.nx,-a.nz)+(i%3-1)*.18;
+          standPose(man);
+          if(name==='promenade'){man.phase=1.7*i;animPerson(man,1.36,.12);}
+          return {man};
         });
         drawCrowd(TF.crowd,cast);
       }

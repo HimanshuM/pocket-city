@@ -27,6 +27,60 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## People of Harbour Town
+
+Open `dist/market.html` and walk past the shops towards the crossing.
+High shows up to six detailed adults at once. The local comparison in
+`screenshots/fidelity/people.html` includes street views and staged groups
+at the bookshop, using the same camera and positions in both builds.
+See the [crowd performance report](people-performance.md) for timings.
+
+The six dressed templates include three women and three men, with younger
+and older adults. The source models use MakeHuman's African, Asian and
+European shape presets and skin maps. These are art inputs. No ethnicity
+is assigned to a simulated character or used in behaviour.
+
+- `js/wardrobe.js` selects a stable appearance independently of shirt colour.
+  Town walkers derive the seed from two values already drawn at spawn.
+  The renderer uses a separate random sequence for height, build, hair,
+  skin, fabric colours and patterns. It leaves the game random stream
+  and the original clothing data alone.
+- Each template offers four skin tones. The same adjustment applies to
+  the face and exposed limbs. Tops and trousers use 16 and eight colours
+  respectively. The fabric shader uses the connected garment panels to
+  find the shirt, including its cuffs. It keeps the cloth folds and seams.
+  Some T-shirts have coloured bands. Jackets and pinstriped shirts keep
+  their original pattern. Hair has seven base colours and five greys.
+- At distance, the existing eight instanced parts carry the same palette
+  and proportions. Bob and ponytail silhouettes use an extra instance in
+  the hair batch. The distant bodies have simpler faces and clothing.
+  There is still a visible transition when a person changes detail.
+- People waiting at a zebra crossing keep individual places along the
+  kerb. The display offset fades when they start to cross. Routing, signal
+  timers, collision and interaction coordinates stay on the original
+  graph, so the displayed and logical positions can differ while waiting.
+  Moving pedestrians can still pass through one another.
+- The player, children and specialised beach uniforms keep their existing
+  models. Repeated faces, clothing cuts and logos remain visible. There
+  is no new player customisation menu.
+
+The built game script grew by 6,141 bytes from `1bb53a4`. The three new
+models add 4.79 MiB on disk plus 6.39 MiB for the offline copies.
+The [asset inventory](character-assets.json) records the files and hashes.
+The crowd test checks 600 appearance seeds, a town population, walking
+poses, model reuse across clothing changes, camera turns and a crossing
+with six people on each side. The fixed test population of 220 town
+walkers included all six models, with 30 to 44 people per model. Gameplay
+uses the normal spawn sequence, so the mix varies between sessions.
+The test saves standing and walking previews in
+`screenshots/fidelity/people-0.png` and `screenshots/fidelity/people-1.png`.
+
+Draw calls held steady in all 14 comparisons. On the software renderer,
+the Medium views took 12.4% longer on average. Low at car hire went from
+408.6 to 403.8 ms per frame with 109 draw calls in both final frames.
+That view only had the player in full detail, so it gives little indication
+of performance in a dense crowd. Hardware frame rates remain unmeasured.
+
 ## Market Street paving and visibility
 
 Open `dist/market.html` and walk along the shopfronts. Look down at the
@@ -675,7 +729,7 @@ batching and distance systems preserves the variation and scale of the world.
 | Flag | Implementation and coverage |
 |---|---|
 | `player` | A 38,710-triangle dressed MakeHuman character with an orange shirt, separate hair, face, eyebrows and eyes, fingers and shoes. The 21-joint skin follows the game's blended stride, torso, head, knee, elbow and seated poses. The simulation moves the actor. First person hides the head parts. |
-| `npc` | Three adult models with different faces, age, hair, clothing and build. Shirt color selects the variant deterministically. Low, Medium and High allow 1, 3 and 6 nearby detailed adults within 6, 10 and 16 m respectively. Distant people and special poses such as walking-stick users keep the original instances. The crowd comparison stages three adults on Market Street to show the variants together. |
+| `npc` | Six adult templates, individual wardrobes and kerb spacing. Low, Medium and High allow 1, 3 and 6 nearby detailed adults within 6, 10 and 16 m respectively. Distant people and special poses such as walking-stick users use the instanced crowd. |
 | `vegetation` | Nine near plant types at Lone Peak include broadleaf trees, a bush, palms, tree ferns and ground cover. Larger trees have tapered limbs, exposed roots and scanned bark. |
 | `buildings` | Harbour Town's lot coordinates drive window frames, sills, door panels, handles, eaves, gutters, downpipes, ridge caps and tiled slopes. Shops have illuminated signs, scalloped awnings, framed windows and furnished interiors. Plaster and weatherboard detail also apply to matching styles of the shared façade material. |
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
@@ -697,7 +751,7 @@ batching and distance systems preserves the variation and scale of the world.
 
 `js/visuals.js` prioritizes the player and caches one promise per model. The game continues
 drawing the procedural body until the replacement loads. A failed load leaves it available.
-The crowd pool shares geometry and materials and gives each clone its own skeleton. A small
+The crowd pool shares geometry and texture maps. Each clone has a skeleton and its own colour controls. A small
 set of templates and reusable clones remains resident until page unload. Existing chunk
 cleanup handles the added batched geometry. HTTP uses local GLBs. The offline build also
 emits script wrappers for browsers that restrict local fetches. The surface JPEGs are bundled
@@ -740,6 +794,25 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the crowd comparison, set `PREVIOUS_URL` to the file URL for
+`index.html` built from `1bb53a4`. Run the general comparison above first
+to generate the shared asset and motion checks.
+
+```sh
+views='^(harbour|islands|market|portrait|crowd|jungle|summit|farm|zebra|locals|friends|promenade|neighbours|distance)$'
+for prefix in iteration19/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  PROFILE_NAME="${prefix}people" PROFILE_URL="$url" node tools/visual-benchmark.js
+  PEOPLE=1 PAVEMENT=1 SETTLE_PLANTS=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}people" "$views"
+done
+node tools/visual-report.js --people
+node tools/visual-people-check.js
+node tools/visual-smoke.js
+node tools/visual-resort-check.js
+node tools/visual-viewer-check.js
+```
 
 For the street comparison, set `PREVIOUS_URL` to the file URL for
 `index.html` built from `e580c52`. Run the general comparison above first
@@ -1064,8 +1137,8 @@ python3 tools/assets/surfaces.py
 2. Improve character contact on steep slopes and stairs. The boot correction skips those surfaces.
    Fingers bend in groups and clothing can intersect during extreme poses. The checks cover common movements.
    Swimming, every vehicle seat, accessories and all first-person combinations still need review.
-3. Add more outfits and a transition between crowd levels. The same three adults recur, and
-   appearance can switch abruptly at the distance limit. Specialized crowds retain older artwork.
+3. Add more garment cuts, a transition between crowd levels and more variety
+   in specialised crowds. Match pedestrian spacing on the move to the kerb queues.
 4. Match tree placement on steep slopes across detail levels and blend the ground
    colour at tile boundaries. Vary the four distant tree silhouettes and soften
    the dither pattern that appears as the canopy fades.
