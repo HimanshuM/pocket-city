@@ -42,6 +42,7 @@ try {
   if(process.env.OCEAN)closeups.push('strait','beach','surf','headland','offshore');
   if(process.env.COAST)closeups.push('bluff','shingle','cave','dunes','strand','tideline');
   if(process.env.MARINA)closeups.push('marina','gatehouse','walkway','berths','speedboat','cockpit','dinghy','jetski','pier','moorings');
+  if(process.env.RESORT)closeups.push('parasols','lifeguard','bar','sundown','court','sunbeds','towels','sandcastle','seafront','azure');
   if(process.env.BEACON)closeups.push('point','approach','keeper','entrance','spiral','lantern','gallery','sweep','bank');
   if(process.env.RUINS)closeups.push('ruins','gate','well','keep','crypt','grotto','passage');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
@@ -215,6 +216,27 @@ try {
         x=name==='gatehouse'?MARINA.x0:MARINA.XW;z=MARINA.zc;floor=MARINA.MY;
         eye=[u,h,v];target=[tu,th,tv];fov=angle;
       }
+      const resort={
+        parasols:['town','loungers',3,-16,-9,5,5,0,1,49],
+        lifeguard:['town','tower',0,3,-6,1.6,0,0,2.38,52],
+        bar:['town','bar',0,-3,-6.5,1.6,0,-.7,1.84,50],
+        sundown:['cove','bar',0,3.5,-6,1.62,0,-1,1.8,51],
+        court:['town','court',0,8,-6,1.8,-1,.4,1.5,56],
+        sunbeds:['cove','loungers',1,-2.2,-3.4,1.36,.27,0,1.18,48],
+        towels:['az-lagoon','towels',2,2.7,-3.4,1.48,.45,0,1.05,48],
+        sandcastle:['town','castle',0,1.48,-1.83,.79,0,0,.37,43],
+        seafront:['cove','hotel',0,10,-26,10,0,6,10,51],
+        azure:['az-bay','loungers',2,14,-13,5,-5,9,1.6,50]
+      }[name];
+      if(resort){
+        beachLayout();
+        const [site,type,index,u,v,h,tu,tv,th,angle]=resort;
+        const it=type==='hotel'?HOTEL:BEACH.items.filter(i=>i.beach.id===site&&i.t===type)[index];
+        if(it===HOTEL){[x,z]=htW(0,-16);floor=HOTEL.HY;}
+        else{x=it.x;z=it.z;floor=v2H(x,z);}
+        const c=Math.cos(it.h),s=Math.sin(it.h),offset=(a,b,height)=>[a*c+b*s,height,-a*s+b*c];
+        eye=offset(u,v,h);target=offset(tu,tv,th);fov=angle;
+      }
       pocketCity.goTo(x,z);
       const F=focus();
       for(let i=0;i<450;i++){updateStreaming(F);updateNwTown(F);if(NEW_WORLD)updateNwCity(F);if(streamReady(F)&&(!v2Keep(F)||V2_KEEP.tiles.every(([a,b])=>chunks.has(a+","+b)))&&i>=45)break;}
@@ -224,8 +246,13 @@ try {
       player.man.g.visible=['market','portrait','player','arrival'].includes(name);
       camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      const time={moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
+      const time={sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
       setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
+      if(resort){
+        const now=performance.now;
+        performance.now=()=>1500;
+        try{updateHotel(0);for(let i=0;i<3;i++)updateBeach(.016);}finally{performance.now=now;}
+      }
       if(dock){
         BOATS.forEach((b,i)=>b.t=.6+i*.78);
         updateBoats(0);

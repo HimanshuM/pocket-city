@@ -10,6 +10,7 @@ const interiors=process.argv.includes('--interiors');
 const outdoors=process.argv.includes('--outdoors');
 const hike=process.argv.includes('--hike');
 const peak=process.argv.includes('--peak');
+const resort=process.argv.includes('--resort');
 const marina=process.argv.includes('--marina');
 const beacon=process.argv.includes('--beacon');
 const ruins=process.argv.includes('--ruins');
@@ -17,14 +18,14 @@ const coast=process.argv.includes('--coast');
 const ocean=process.argv.includes('--ocean');
 const lighting=process.argv.includes('--light');
 const landscape=process.argv.includes('--landscape');
-assert([comparePass,environment,interiors,outdoors,landscape,hike,peak,lighting,ocean,coast,ruins,beacon,marina].filter(Boolean).length<=1,'Choose one comparison per run');
-const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape&&!hike&&!peak&&!lighting&&!ocean&&!coast&&!ruins&&!beacon&&!marina;
-const prior=marina?'iteration13/':beacon?'iteration12/':ruins?'iteration11/':coast?'iteration10/':ocean?'iteration9/':lighting?'iteration8/':peak?'iteration7/':hike?'iteration6/':landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
+assert([comparePass,environment,interiors,outdoors,landscape,hike,peak,lighting,ocean,coast,ruins,beacon,marina,resort].filter(Boolean).length<=1,'Choose one comparison per run');
+const original=!comparePass&&!environment&&!interiors&&!outdoors&&!landscape&&!hike&&!peak&&!lighting&&!ocean&&!coast&&!ruins&&!beacon&&!marina&&!resort;
+const prior=resort?'iteration14/':marina?'iteration13/':beacon?'iteration12/':ruins?'iteration11/':coast?'iteration10/':ocean?'iteration9/':lighting?'iteration8/':peak?'iteration7/':hike?'iteration6/':landscape?'iteration5/':outdoors?'iteration4/':interiors?'iteration3/':environment?'iteration2/':comparePass?'iteration1/':'';
 const series=folder=>{
   const baseline=original?'before':prior+folder;
   return {baseline,folder,before:json(dir+baseline+'/report.json'),after:json(dir+folder+'/report.json')};
 };
-const main=series(marina?'marina':beacon?'beacon':ruins?'ruins':coast?'coast':ocean?'ocean':lighting?'light':peak?'peak':hike?'hike':'after'),{before,after}=main;
+const main=series(resort?'resort':marina?'marina':beacon?'beacon':ruins?'ruins':coast?'coast':ocean?'ocean':lighting?'light':peak?'peak':hike?'hike':'after'),{before,after}=main;
 // Capture the same series from a fresh game on each side to match streaming history.
 const macro=environment||interiors?series('macro'):null;
 const rooms=interiors?series('rooms'):null;
@@ -38,7 +39,13 @@ for(const item of assets){
   assert.equal(file.length,item.bytes,item.local);
   assert.equal(createHash('sha256').update(file).digest('hex'),item.sha256,item.local);
 }
-const titles=marina?{
+const titles=resort?{
+  bar:'Town Beach bar',lifeguard:'Lifeguard station',parasols:'Town Beach from the shallows',
+  court:'Beach volleyball',sunbeds:'Cove Beach sunbeds',towels:'Lagoon beach',sandcastle:'Sandcastle',
+  sundown:'Cove Beach at dusk',seafront:'Sunset Cay Hotel',azure:'Azure Bay',
+  islands:'Neighbouring islands',summit:'Harbour Town from the summit',harbour:'Harbour Town aerial',
+  market:'Market Street',portrait:'Market Street portrait',jungle:'Lone Peak jungle',farm:'Farmland'
+}:marina?{
   speedboat:'Speedboat at the berth',gatehouse:'Marina entrance',walkway:'Walkway to the boats',
   marina:'Sunset Cay Marina',berths:'Finger pontoons',cockpit:'At the helm',dinghy:'Rowing boat',
   jetski:'Jet ski',pier:'View from the water',moorings:'Moorings at dusk',
@@ -120,9 +127,9 @@ for(const [key,title] of Object.entries(titles)){
   const a=source.before.views[key],b=source.after.views[key];
   assert(a&&b,'Missing capture for '+key);
   for(const field of ['eye','rotation','fov'])assert.deepEqual(a[field],b[field],key+' '+field);
-  if(lighting||ocean||coast||ruins||beacon||marina){
+  if(lighting||ocean||coast||ruins||beacon||marina||resort){
     assert.equal(a.time,b.time,key+' time');
-    assert.equal(a.time,{moorings:.776,pier:.704,gallery:.735,sweep:.78,sunset:.712,twilight:.763,afterdark:.89}[key]??.41);
+    assert.equal(a.time,{sundown:.756,moorings:.776,pier:.704,gallery:.735,sweep:.78,sunset:.712,twilight:.763,afterdark:.89}[key]??.41);
   }
   assert.equal(a.times.length,b.times.length);
   assert(a.times.length&&b.calls&&a.calls);
@@ -179,7 +186,7 @@ storage, render targets, skeleton textures and driver overhead. Total GPU memory
 See [the experiment notes](photorealism-experiment.md) for reproduction and interpretation.
 `;
 if(original)writeFileSync('docs/visual-performance.md',report);
-if(ocean||coast||ruins||beacon||marina){
+if(ocean||coast||ruins||beacon||marina||resort){
   const start=json(dir+main.baseline+'/profile.json'),end=json(dir+main.folder+'/profile.json');
   assert.deepEqual(start.eye,end.eye);
   for(const run of [start,end]){
@@ -187,14 +194,14 @@ if(ocean||coast||ruins||beacon||marina){
     assert.equal(run.times.length,100);
   }
   const mean=i=>avg(framePairs.map(pair=>pair[i]));
-  const pass=marina?'marina':beacon?'beacon':ruins?'ruins':coast?'coast':'ocean';
-  writeFileSync('docs/'+pass+'-performance.md',`# ${marina?'Sunset Cay Marina':beacon?'Sunset Point Lighthouse':ruins?'Castle ruins and sea cave':coast?'Cliffs and beaches':'Sunset Islands coast'}
+  const pass=resort?'resort':marina?'marina':beacon?'beacon':ruins?'ruins':coast?'coast':'ocean';
+  writeFileSync('docs/'+pass+'-performance.md',`# ${resort?'Beaches and Sunset Cay Hotel':marina?'Sunset Cay Marina':beacon?'Sunset Point Lighthouse':ruins?'Castle ruins and sea cave':coast?'Cliffs and beaches':'Sunset Islands coast'}
 
-Each pair compares \`${marina?'cb604c3':beacon?'38e7045':ruins?'679b314':coast?'b43e3b2':'6854338'}\` with the ${marina?'marina':beacon?'lighthouse':ruins?'castle':coast?'cliff and beach':'ocean'} update.
+Each pair compares \`${resort?'efc47ec':marina?'cb604c3':beacon?'38e7045':ruins?'679b314':coast?'b43e3b2':'6854338'}\` with the ${resort?'resort':marina?'marina':beacon?'lighthouse':ruins?'castle':coast?'cliff and beach':'ocean'} update.
 The new world uses all experimental artwork on Medium at 960 × 540.
 The script checks camera positions, orientations, fields of view and times.
-The clock is set to 0.41 of a clear day${marina?', 0.704 in the evening or 0.776 at dusk':beacon?', 0.735 at sunset or 0.78 at night':coast||ruins?'':', or 0.712 at sunset'}. Both builds
-finish loading distant terrain before each measurement.${marina?' The farm pair runs separately in fresh sessions after the vegetation queue finishes.':''}
+The clock is set to 0.41 of a clear day${resort?' or 0.756 at dusk':marina?', 0.704 in the evening or 0.776 at dusk':beacon?', 0.735 at sunset or 0.78 at night':coast||ruins?'':', or 0.712 at sunset'}. Both builds
+finish loading distant terrain before each measurement.${resort?' Both farm views wait for the vegetation queue to finish.':marina?' The farm pair runs separately in fresh sessions after the vegetation queue finishes.':''}
 
 | View | Mean ms | Render FPS | Calls | Triangles | Textures | Mesh MiB |
 |---|---|---|---|---|---|---|
@@ -221,11 +228,11 @@ integrated Radeon or the M3.
 
 ## Resources
 
-${marina?'The docks and boats share one material and reuse existing surface noise and sky colours.':beacon?'The tower and cottage share a material. Rock and foliage batches reuse the island textures.':ruins?'The walls, cave, and masonry use existing textures. The castle has a separate foliage mesh.':coast?'Shoreline details share the terrain and foliage meshes.':'The wave and shelf textures are generated locally and shared between the two sea meshes.'} The update adds no downloads or render passes. Triangle
+${resort?'The beach furniture and hotel details share the existing prop and light batches.':marina?'The docks and boats share one material and reuse existing surface noise and sky colours.':beacon?'The tower and cottage share a material. Rock and foliage batches reuse the island textures.':ruins?'The walls, cave, and masonry use existing textures. The castle has a separate foliage mesh.':coast?'Shoreline details share the terrain and foliage meshes.':'The wave and shelf textures are generated locally and shared between the two sea meshes.'} The update adds no downloads or render passes. Triangle
 counts include all passes, and mesh sizes cover distinct visible geometry
 buffers. The texture count includes previously visited scenes. Total GPU
 allocation was unavailable. See the [experiment notes](photorealism-experiment.md)
-for ${coast||ruins||beacon||marina?'':'the texture sizes, '}limitations and reproduction steps.
+for ${coast||ruins||beacon||marina||resort?'':'the texture sizes, '}limitations and reproduction steps.
 `);
 }else if(lighting){
   const start=json(dir+main.baseline+'/profile.json'),end=json(dir+main.folder+'/profile.json');
@@ -459,13 +466,13 @@ const motion=json(dir+'motion/clip.json');
 assert.equal(motion.length,96);
 const previous=comparePass?json(dir+'iteration1/motion/clip.json'):null;
 if(previous)assert.equal(previous.length,motion.length);
-const output=dir+(marina?'marina':beacon?'beacon':ruins?'ruins':coast?'coast':ocean?'ocean':lighting?'light':peak?'peak':hike?'hike':landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
+const output=dir+(resort?'resort':marina?'marina':beacon?'beacon':ruins?'ruins':coast?'coast':ocean?'ocean':lighting?'light':peak?'peak':hike?'hike':landscape?'landscape':outdoors?'outdoors':interiors?'interiors':environment?'environment':comparePass?'refinements':'comparison')+'.html';
 let template=readFileSync('tools/visual-viewer.html','utf8');
 if(!original){
   const from=comparePass?'First pass':'Previous',to=comparePass?'Refined':'Updated';
   template=template.replaceAll('Original',from).replace('the original view','the '+from.toLowerCase()+' view')
     .replace('Experimental view',to+' view').replaceAll('Experiment',to).replace('→ experiment','→ '+to.toLowerCase())
-    .replace('Visual experiment',marina?'Sunset Cay Marina':beacon?'Sunset Point Lighthouse':ruins?'Castle ruins and sea cave':coast?'Cliffs and beaches':ocean?'Sunset Islands coast':lighting?'Light on Sunset Cay':peak?'Lone Peak on foot':hike?'Lone Peak trail':landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
+    .replace('Visual experiment',resort?'Beaches and Sunset Cay Hotel':marina?'Sunset Cay Marina':beacon?'Sunset Point Lighthouse':ruins?'Castle ruins and sea cave':coast?'Cliffs and beaches':ocean?'Sunset Islands coast':lighting?'Light on Sunset Cay':peak?'Lone Peak on foot':hike?'Lone Peak trail':landscape?'Island landscapes':outdoors?'Outdoors on Sunset Cay':interiors?'Shops and forest floor':environment?'Market Street and Lone Peak':'Character refinements');
 }
 writeFileSync(output,template.replace('/*SLIDES*/',()=>JSON.stringify(slides))
   .replace('/*MOTION*/',()=>JSON.stringify(motion)).replace('/*PREVIOUS*/',()=>JSON.stringify(previous)));

@@ -9,6 +9,7 @@ At street level, start at Sunset Cay car hire and head to Market Street.
 Open `dist/experiment.html` after a build, or run `npm run dev` and use the address Vite
 prints with one of these query strings. The graphics preset is still under **O**.
 
+- `?world=new&visuals=all&start=resort` faces the bar at Town Beach.
 - `?world=new&visuals=all&start=marina` starts on the sand facing the pier.
 - `?world=new&visuals=all&start=beacon` starts by the lighthouse sign.
 - `?world=new&visuals=all&start=ruins` starts facing the gate on Sunset Cay.
@@ -21,6 +22,39 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Town Beach, Cove Beach and Azure Isle
+
+Open `dist/resort.html` after building. Walk up to the counter at Town Beach,
+then turn left along the shore for the lifeguard tower or right for volleyball.
+Look toward Sunset Cay Hotel from Cove Beach to see the new timber screens,
+glass rails, blinds and terrace shades. The hotel ledges are decorative.
+Room access, the lift and both swimming pools work as before.
+
+The [performance report](resort-performance.md) and local comparison at
+`screenshots/fidelity/resort.html` include ten beach and hotel views. The
+seven standard images match `efc47ec` pixel for pixel. Beach layouts come
+from the same five seeded shorelines. Furniture and kiosk details use a
+separate random stream inside the existing tile and building meshes. The
+short bamboo fence at Lagoon previously produced invalid post coordinates.
+Both modes now draw its end posts without changing the solid boundary.
+
+`?world=new&visuals=resort&start=resort` isolates the furniture, buildings,
+crowd colours and poses. Add `npc` for the close-up outfits and caps. The
+game reuses the existing clothed models and their texture detail. The same
+trousers and shoes are still visible on sunbathers and volleyball players.
+At distance, guests use the regular instanced crowd. The role colours stay
+visible when a close-up model leaves the camera's detail range.
+
+The offline game script grew by 13,305 bytes compared with `efc47ec`.
+There are no extra model files. With landscape detail enabled, the renderer
+skips the umbrella ribs, towel fringe, sandcastles, counter fruit and bottles
+once the nearest edge of their tile is beyond 54 m on Low, 100 m on Medium
+or 152 m on High. The stored geometry stays available until the tile unloads.
+At the Low starting camera, the extra prop triangles fell from 26,990 in
+the first version to 9,499 with this change. The result still has 107 draw
+calls. Software frame time increased from 526 to 596 ms in the final
+100-frame comparison with the previous build.
 
 ## Sunset Cay Marina
 
@@ -491,6 +525,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
+| `resort` | Beach bars, lifeguard towers, nets, towels, parasols, sunbeds, beachgoers and the hotel seafront. |
 | `marina` | Timber piers, mooring fittings, speedboats, rowing boats and jet skis. |
 | `beacon` | Sunset Point Lighthouse, lens, cottage, gravel path and headland. |
 | `ruins` | Sunset Cay gate, masonry, courtyard, crypt, passage and sea cave. |
@@ -545,6 +580,25 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the beach comparison, set `PREVIOUS_URL` to the file URL for a build of
+`efc47ec`. The previous build logs a Three.js bounding sphere error after
+recording the views because of the short fence at Lagoon. Check that it saved
+all 17 views. The updated build should finish without errors.
+
+```sh
+views='^(harbour|islands|market|portrait|jungle|summit|farm|parasols|lifeguard|bar|sundown|court|sunbeds|towels|sandcastle|seafront|azure)$'
+for prefix in iteration14/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  RESORT=1 SETTLE_PLANTS=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}resort" "$views"
+  PROFILE_NAME="${prefix}resort" PROFILE_URL="$url" node tools/visual-benchmark.js
+done
+node tools/visual-report.js --resort
+node tools/visual-resort-check.js
+node tools/visual-viewer-check.js
+node tools/visual-smoke.js
+```
 
 For the marina comparison, set `PREVIOUS_URL` to the built
 `index.html` from `cb604c3`. Run the same capture tools for each build.

@@ -59,6 +59,55 @@ async function run(visuals,missing=false){
         if(!geo.attributes.position.array.every(Number.isFinite))throw Error('Invalid '+type);
     }
     const cameraStart=[camera.position.x,camera.position.y,camera.position.z];
+    // Start the rally before loop() advances a player or picks a landing
+    // point from Math.random, which the model loaders also use for IDs.
+    beachLayout();
+    // A short last span at Lagoon used to space its posts by dividing by zero.
+    const posts=[];
+    azFence({b:(...args)=>posts.push(args),sol:()=>{}},{style:'tropic'},0,0,0,.7);
+    if(posts.length!==5||!posts.flat().every(Number.isFinite))throw Error('Invalid short fence');
+    const beach={
+      layout:BEACH.items.map(i=>[i.beach.id,i.t,i.x,i.z,i.h,i.col,i.col2,i.para]),
+      people:BEACH.ppl.map(q=>[q.beach.id,q.kind,q.x,q.z,q.h,q.th,q.back]),
+      boxes:[],seats:[],rally:[]
+    };
+    for(const key of BEACH.tiles.keys()){
+      const [a,b]=key.split(',').map(Number);
+      const k={ox:(a+.5)*CH,oz:(b+.5)*CH,P:new GB(),G:new GB(),boxes:[]};
+      beachDraw(k,a,b,(u,v)=>v2H(k.ox+u,k.oz+v));
+      const limit=finishFittings(k.P);
+      if(resortArt&&BEACH.tiles.get(key).some(i=>i.t==='bar')&&!(limit>0&&limit<k.P.i.length))
+        throw Error('Missing distant bar or near fittings in '+key);
+      for(const g of [k.P,k.G]){
+        const n=g.p.length/3;
+        if(g.n.length!==3*n||g.c.length!==3*n||g.uv.length!==2*n||
+           ![g.p,g.n,g.c,g.uv].every(arr=>arr.every(Number.isFinite))||
+           !g.i.every(i=>i>=0&&i<n))throw Error('Invalid beach geometry in '+key);
+      }
+      beach.boxes.push(...k.boxes);
+      beach.seats.push(...(k.seats||[]));
+    }
+    if(!beach.seats.length||!beach.boxes.length)throw Error('Missing beach furniture');
+    beach.pools=AZ_SITES.filter(site=>site.kind==='resort').map(site=>{
+      const k={P:new GB(),boxes:[],seats:[]},kit=azKit(k,site,rng(site.seed));
+      azParasol(kit,0,0,0x117c78);
+      for(const dir of [-1,1])azLounger(kit,dir,0,dir);
+      if(!k.P.p.every(Number.isFinite)||k.seats.length!==2)throw Error('Invalid pool seating');
+      return [site.id,k.boxes,k.seats];
+    });
+    if(!HOTEL.built)hotelBuild();
+    beach.hotel={boxes:HOTEL.static,seats:HOTEL.S.seats};
+    const court=BEACH.items.find(i=>i.t==='court');
+    camera.position.set(court.x,3,court.z);
+    const random=Math.random;
+    Math.random=rng(912);
+    try{
+      for(let i=0;i<90;i++){
+        updateBeach(1/30);
+        if(i%10===0)beach.rally.push([court.ball.to,...court.pl.map(q=>[q.x,q.z,q.h,q.jump])]);
+      }
+    }finally{Math.random=random;camera.position.set(...cameraStart);}
+    if(!BEACH.ball?.visible||!beach.rally.some(([to])=>to!==2))throw Error('Inactive volleyball court');
     for(let i=0;i<2;i++)loop(performance.now()+i*16);
     // Exercise every shop, including narrow counters and cellar stairwells.
     // Compare the actual generated collision and seating records for each.
@@ -308,7 +357,7 @@ async function run(visuals,missing=false){
       voyages.push(trip);
     }
     const marina={voyages,boxes:MARINA.boxes,decks:MARINA.raised,seats:MARINA.seats,lamps:MARINA.lamps};
-    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles,castle,lighthouse,marina}};
+    return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles,castle,lighthouse,marina,beach}};
   },missing);
   await page.close();
   return result;
@@ -318,6 +367,7 @@ try{
   assert.equal(original.loaded,false);
   assert.equal(enhanced.loaded,true);
   assert.deepEqual(enhanced.data,original.data);
+  console.log('Matched',original.data.beach.layout.length,'beach props,',original.data.beach.people.length,'people, seats, collisions and volleyball.');
   console.log('Matched',original.data.marina.voyages.length,'boats, boarding, disembarking, motion and dock layout.');
   console.log('Matched',original.data.lighthouse.climb.length,'lighthouse stair samples, walls, keeper, seats, sign and lamps.');
   console.log('Matched',original.data.castle.walls.length,'castle boxes,',original.data.castle.pathHeights.length,'passage samples, slab, key and chest.');
