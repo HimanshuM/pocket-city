@@ -1,5 +1,6 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
 import * as THREE from 'three';
+import {styles,citizenLook,fitCitizen} from './wardrobe.js';
 import {clamp} from './util.js';
 import {fitBeachKit} from './index.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -142,7 +143,7 @@ export {visualAssets,detailed,loadModel,dressPlayer,posePlayer};
 
 // Draw a limited number of nearby adults with independent skeletons. The usual instanced
 // poses are still produced for accessories, so their transforms remain available to the simulation.
-const wardrobes=['walker','resident','elder'].map(name=>({name,pool:[],used:0}));
+const wardrobes=styles.map(([name])=>({name,pool:[],used:0}));
 const nearby=new Map();
 const hidden=new THREE.Matrix4().makeScale(0,0,0);
 const savedPoses=[];
@@ -155,7 +156,11 @@ async function loadPeople(m){
 }
 function crowdCandidates(C,list){
   // drawCrowd just refreshed every instance, including any masked on the previous frame.
-  if(detailed('npc'))nearby.set(C,{list,masked:[]});
+  if(!detailed('npc'))return;
+  for(const {man:m} of list){
+    if(!m.appearance&&m.g.scale.y>=.85&&!m.stick&&!m.leash&&!m.beachKit)m.appearance=citizenLook(m);
+  }
+  nearby.set(C,{list,masked:[]});
 }
 function poseCrowds(scene,camera,quality){
   posedAdults.length=0;
@@ -195,7 +200,7 @@ function poseCrowds(scene,camera,quality){
   previousAdults.clear();
   let count=0,slot=0;
   for(const {C,m,i} of choices.sort((a,b)=>a.d-b.d)){
-    const w=wardrobes[m.beachKit?.variant??m.col[0].getHex()%wardrobes.length];
+    const w=wardrobes[m.beachKit?.variant??m.appearance.variant];
     if(!w.source)continue;
     if(!w.pool[w.used]){
       const model=dressedModel(w.source);
@@ -203,12 +208,15 @@ function poseCrowds(scene,camera,quality){
       w.pool.push(model);
     }
     const model=w.pool[w.used++],root=model.root;
+    if(m.beachKit)fitCitizen(model,null);
     fitBeachKit(model,m);
+    if(!m.beachKit)fitCitizen(model,m.appearance);
     root.visible=true;
     root.position.copy(m.g.position);
     root.position.y+=(m.bob||0)*m.g.scale.y;
     root.quaternion.copy(m.g.quaternion);
     root.scale.copy(m.g.scale);
+    if(m.appearance)root.scale.multiply(m.appearance.scale);
     syncPose(model,m);
     previousAdults.add(m);
     posedAdults.push({model,actor:m.g});
@@ -221,7 +229,9 @@ function poseCrowds(scene,camera,quality){
       part.setMatrixAt(index,hidden);
       part.instanceMatrix.needsUpdate=true;
     };
-    for(const o of [C.torso,C.head,C.hair])hide(o,i);
+    hide(C.torso,i);hide(C.head,i);
+    const slots=C.hair.userData.slots;
+    for(let j=slots[i];j<slots[i+1];j++)hide(C.hair,j);
     for(const o of [C.leg,C.shin,C.arm,C.fore,C.hand]){
       hide(o,i*2);hide(o,i*2+1);
     }
@@ -265,7 +275,7 @@ function poseContacts(scene,p,ground){
   const batch=contacts||(contacts=makeContacts(scene)),strength=batch.geometry.attributes.strength;
   batch.count=0;
   function stamp(model,actor,floor){
-    const {x,z}=actor.position,s=actor.scale.y,c=Math.cos(actor.rotation.y),t=Math.sin(actor.rotation.y);
+    const {x,z}=actor.position,s=model===m.visual?actor.scale.y:model.root.scale.y,c=Math.cos(actor.rotation.y),t=Math.sin(actor.rotation.y);
     // Follow gentle grades, but avoid projecting the shadow over a step or a ledge.
     const east=ground(x+.24,z,floor),west=ground(x-.24,z,floor);
     const south=ground(x,z+.24,floor),north=ground(x,z-.24,floor);

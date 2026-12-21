@@ -1,5 +1,6 @@
 /* ---------- world v2: people in Sunset Cay's harbour town ---------- */
-import {HAIRS,OPT,PANTS,R0,SHIRTS,SKINS,clamp,pick} from './util.js';
+import {HAIRS,OPT,PANTS,R0,SHIRTS,SKINS,clamp,pick,hash2} from './util.js';
+import {detailed} from './visuals.js';
 import {camera} from './renderer.js';
 import {drawCrowd,makeCrowd,makePed,standPose} from './people.js';
 import {player} from './player.js';
@@ -81,7 +82,7 @@ function* tfGo(p,a,b){const G=TF.G,ids=tfPath(G,a,b);let seg=[];
   const pt=id=>{const q=G.nodes[id],[sx,sz]=G.side[id];return [q[0]+sx*p.lo,q[1]+sz*p.lo,q[2]];};
   for(const id of ids){const Z=G.zb[id];
     if(Z&&!p.zb){if(seg.length)yield {walk:seg};seg=[];const t0=performance.now(),q=G.nodes[id];  // (at the kerb, facing the road, till it's safe; after 25 s they go anyway)
-      yield {until:()=>{if(tfZebOk(Z)||performance.now()-t0>(Z.sigN?90000:25000)){Z.busy++;p.zb=Z;return true;}return false;},h:Math.atan2(-(q[0]-p.x),-(q[1]-p.z))};}
+      yield {crossing:Z,until:()=>{if(tfZebOk(Z)||performance.now()-t0>(Z.sigN?90000:25000)){Z.busy++;p.zb=Z;return true;}return false;},h:Math.atan2(-(q[0]-p.x),-(q[1]-p.z))};}
     seg.push(pt(id));
     if(!Z&&p.zb){yield {walk:seg};seg=[];p.zb.busy=Math.max(0,p.zb.busy-1);p.zb=null;}}
   if(seg.length)yield {walk:seg};}
@@ -98,7 +99,7 @@ function* tfWalker(p,from,door){const G=TF.G;let node=from;
   const d=pick(G.doors,R0);yield* tfGo(p,node,G.id[d.node]);yield {walk:[d.in.slice()]};}
 function tfNew(x,z,y,from,door){if(TF.people.length>=TF_MAX)return null;
   const p={man:null,x,z,y,h:R0()*6.3,v:1.05+R0()*0.45,lo:(R0()-0.5)*1.1,gen:null,cmd:null,pose:'stand',hidden:false,zb:null};
-  p.man=makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0));p.gen=tfWalker(p,from,door);TF.people.push(p);return p;}
+  p.man=makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0),hash2(p.lo*1e8,p.v*1e8));p.gen=tfWalker(p,from,door);TF.people.push(p);return p;}
 const tfNear=F=>Math.hypot(F.x-TW_C[0],F.z-TW_C[1])<TW_R+220;
 function tfClear(){for(const Z of TW_ZEB)Z.busy=0;TF.people.length=0;}
 const tfWant=()=>Math.round((TF_DAY+(TF_NIGHT-TF_DAY)*night)*crowdK());
@@ -119,15 +120,57 @@ function tfDodge(p){for(const c of [player.car,...CAYT]){if(!c)continue;const q=
   if(v<2.5||Math.abs(dx)>8||Math.abs(dz)>8||Math.abs(p.y-q.y)>1.5)continue;
   const fx=-Math.sin(c.h),fz=-Math.cos(c.h),a=dx*fx+dz*fz,l=dx*fz-dz*fx,reach=c.T.hw+0.9;if(a<-c.T.hl||a>c.T.hl+v*0.6||Math.abs(l)>reach)continue;
   const sg=l>=0?1:-1,k=reach-Math.abs(l)+0.3;p.x+=fz*sg*k;p.z-=fx*sg*k;}}
+// The routing graph has one waiting point per kerb. Keep those coordinates
+// for signals, conversations and collision tests. Space the drawn bodies
+// along the kerb, retaining their places when another walker leaves.
+function spaceCrossings(people,dt){
+  const occupied=new Map();
+  for(const p of people){
+    const Z=p.cmd?.crossing;
+    if(!Z||p.hidden)continue;
+    const side=(p.x-Z.x)*Z.nx+(p.z-Z.z)*Z.nz>0?1:-1;
+    if(!occupied.has(Z))occupied.set(Z,[new Set(),new Set()]);
+    const slots=occupied.get(Z)[side>0?0:1];
+    if(p.place?.cmd!==p.cmd)p.place={cmd:p.cmd,slots,side};
+    else{
+      slots.add(p.place.slot);
+      p.place.slots=slots;
+    }
+  }
+  for(const p of people){
+    const place=p.place;
+    if(!place)continue;
+    const {cmd,slots,side}=place,Z=cmd.crossing;
+    if(cmd===p.cmd&&!p.hidden){
+      if(place.slot===undefined){
+        let i=0;
+        while(slots.has(i))i++;
+        place.slot=i;slots.add(i);
+      }
+      const along=[0,-.67,.67,-1.3,1.3][place.slot%5],back=.34+Math.floor(place.slot/5)*.65;
+      const x=Z.x+Z.tx*along+Z.nx*side*(RD_HW+back),z=Z.z+Z.tz*along+Z.nz*side*(RD_HW+back);
+      const y=twPave(x,z);
+      if(y===null)continue;
+      place.dx=x-p.x;place.dz=z-p.z;
+      p.man.g.position.set(x,y,z);
+      if(!p.talk)p.man.g.rotation.y=Math.atan2(side*Z.nx,side*Z.nz);
+    }else if(p.zb===Z&&place.dx!==undefined){
+      const fade=Math.exp(-dt*3);
+      place.dx*=fade;place.dz*=fade;
+      p.man.g.position.x+=place.dx;p.man.g.position.z+=place.dz;
+    }else p.place=null;
+  }
+}
 function updateTownFolk(dt){const F=focus(),on=tfNear(F);
   updateShopFolk(dt,camera.position.x,camera.position.z);  // (the staff and seated customers in the shops near you: js/v2shops.js)
   if(!TF.crowd)TF.crowd=makeCrowd(TF_MAX);
   if(on!==TF.on){TF.on=on;tfClear();if(on){if(!TF.G)TF.G=tfMap();tfPopulate();}}
   if(on)tfTick(Math.min(dt,0.1));
   const c=camera.position;for(const p of TF.people){const m=p.man;m.g.position.set(p.x,p.y,p.z);m.g.rotation.y=p.h;m.g.visible=!p.hidden&&Math.abs(p.x-c.x)<TF_DRAW&&Math.abs(p.z-c.z)<TF_DRAW;if(p.pose!=='walk')standPose(m);}
+  if(detailed('npc'))spaceCrossings(TF.people,dt);
   drawCrowd(TF.crowd,TF.people);for(const o of Object.values(TF.crowd))o.visible=o.count>0;}
 // you can't walk through them (js/player.js)
 function townFolkPush(t,y){if(!TF.on)return;for(const q of TF.people){if(q.hidden||Math.abs(q.y-y)>1.5)continue;const dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);
   if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}}
 export {TF_MAX,TF_W,TF_DAY,TF_NIGHT,TF_DRAW,crowdK,TF,tfMap,tfPath,tfZebOk,_tz,tfGo,tfWalker,tfNew,tfNear,tfClear,
-  tfWant,tfPopulate,tfTick,updateTownFolk,townFolkPush,tfDodge,TF_NEAR,TF_FAR,tfNearPick};
+  tfWant,tfPopulate,tfTick,spaceCrossings,updateTownFolk,townFolkPush,tfDodge,TF_NEAR,TF_FAR,tfNearPick};

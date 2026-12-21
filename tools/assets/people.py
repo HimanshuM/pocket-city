@@ -262,6 +262,11 @@ class GLB:
     def piece(self,part,data,v,floor,path,size,tint=None):
         pos,uv,faces = data
         xyz,j,w = rig(pos,v,floor)
+        if part=='hair' and path.startswith('hair/bob01/'):
+            # Tuck the long diagonal fringe above the eyes on the older head.
+            x,y,z = xyz.T
+            fringe = ramp(-.075,-.137,z)*ramp(.103,.058,abs(x))
+            y += fringe*np.maximum(0,1.775-y)*.84
         # Smooth normals across UV seams before splitting face corners for glTF.
         norm = np.zeros_like(xyz)
         p = xyz[faces[:,:,0]]
@@ -329,14 +334,20 @@ def avatar(name,shape,skin,outfit,hair,shoes,tint=None):
     meshes = {key:fit(folder,v,mask) for key,folder in parts.items()}
     floor = meshes['shoes'][0][:,1].min()
     shoe, uv, sf = meshes['shoes']
-    meshes['shoes'] = shoe, uv, sf[shoe[sf[:,:,0],1].min(axis=1)<floor+1.12]
+    # Shorts expose the socks. Keep the complete shoe mesh up to the skin seam.
+    if outfit!='female_casualsuit02':
+        meshes['shoes'] = shoe, uv, sf[shoe[sf[:,:,0],1].min(axis=1)<floor+1.12]
     faces = base_faces[~mask[base_faces[:,:,0]].all(axis=1)]
     # Only covered characters are exported. Discard hidden skin under clothes and shoes.
     centers = v[faces[:,:,0]].mean(axis=1)
     def joint(key):
         return v[list(groups['joint-l-'+key])].mean(axis=0)
     shoulder, hip = joint('shoulder'), joint('upper-leg')
-    faces = faces[(centers[:,1]>shoulder[1]-.9)|((abs(centers[:,0])>shoulder[0]+.12)&(centers[:,1]>hip[1]-1.1))]
+    exposed = (centers[:,1]>shoulder[1]-.9)|((abs(centers[:,0])>shoulder[0]+.12)&(centers[:,1]>hip[1]-1.1))
+    if outfit=='female_casualsuit02':
+        # Preserve the legs below the shorts. The garment mask trims the hem.
+        exposed |= centers[:,1]<hip[1]
+    faces = faces[exposed]
     head = v[faces[:,:,0],1].mean(axis=1)>shoulder[1]+.96
     meshes['face'] = v,base_uv,faces[head]
     meshes['skin'] = v,base_uv,faces[~head]
@@ -359,9 +370,14 @@ def avatar(name,shape,skin,outfit,hair,shoes,tint=None):
     dest = OUT/(name+'.glb')
     model.write(dest)
     print(name,model.tris,dest.stat().st_size)
+    changes = 'Fit clothing, remove covered faces, fit a 21-joint skeleton with ankle and hand articulation, pack skin weights, bake local occlusion into vertex colors, resize maps and export GLB.'
+    if outfit=='female_casualsuit02':
+        changes += ' Keep exposed legs and full socks below the shorts.'
+    if hair=='bob01':
+        changes += ' Shorten the fringe above the eyes.'
     return dict(id=name,category='character',author='MakeHuman Team',license='CC0-1.0',attribution='None required',
                 source=PACK,licenseURL=LICENSE,originals=sorted(set(sources)),local=str(dest.relative_to(ROOT)),
-                modifications='Fit clothing, remove covered faces, fit a 21-joint skeleton with ankle and hand articulation, pack skin weights, bake local occlusion into vertex colors, resize maps and export GLB.',
+                modifications=changes,
                 triangles=model.tris,bytes=dest.stat().st_size,sha256=hashlib.sha256(dest.read_bytes()).hexdigest())
 
 
@@ -370,5 +386,8 @@ models.extend([
     avatar('walker','african-male-young','young_african_male','male_casualsuit03','afro01','shoes01'),
     avatar('resident','asian-female-young','young_asian_female','female_casualsuit01','short03','shoes02'),
     avatar('elder','caucasian-male-old','old_caucasian_male','male_casualsuit05','short04','shoes03'),
+    avatar('runner','african-female-young','young_african_female','female_casualsuit02','ponytail01','shoes02'),
+    avatar('visitor','asian-male-young','young_asian_male','male_casualsuit06','short01','shoes02'),
+    avatar('neighbour','caucasian-female-old','old_caucasian_female','female_casualsuit01','bob01','shoes03'),
 ])
 (ROOT/'docs/character-assets.json').write_text(json.dumps(models,indent=2)+'\n')
