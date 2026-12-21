@@ -123,6 +123,13 @@ vec3 surfDetail(vec3 c,float m){
   // a face really looks comes from the face itself there)
   ${SD_DERIV?'if(in_)n=normalize(cross(dFdx(vNlW),dFdy(vNlW)));':''}
   if(abs(n.y)<0.5||in_&&${SD_DERIV?'abs(n.y)<0.7':'n.y<0.95'}){  // a wall: grain, soft stains, streaks running down it, dirtier streaks in patches (outdoors)
+#ifdef SD_PROP
+    ${detailed('pavement')?`if(vSdU>2045.0 && vSdU<3100.0 && m>=.62 && m<.72){
+      float deep=64.0-100.0*m;
+      float seam=abs(fract(vSdU+.5)-.5);
+      c*=mix(1.08,.62,smoothstep(.01,.16,deep))*(.54+.46*smoothstep(.0,.012,seam));
+    }`:''}
+#endif
     vec2 q=abs(n.x)>abs(n.z)?vNlW.zy:vNlW.xy;
     float g=texture2D(sdTex,q*0.31).r-0.5,b=texture2D(sdTex,q*0.091).g-0.5,s=texture2D(sdTex,vec2(q.x*0.83,q.y*0.11)).a-0.5;
     if(in_)return c*(1.0+g*0.07+b*0.06);
@@ -204,6 +211,37 @@ vec3 surfDetail(vec3 c,float m){
   if(pv){sq=vec2(vSdU,(m-${SD_PAVE[0].toFixed(2)})*100.0-2.0);${SD_DERIV?`sw=fwidth(sq);
     {vec3 nv=normalize((viewMatrix*vec4(n,0.0)).xyz),sx=dFdx(vSdV),sy=dFdy(vSdV),r1=cross(sy,nv),r2=cross(nv,sx);float det=dot(sx,r1);
       if(abs(det)>1e-12){jx=(vec4(dFdx(sq.x)*r1+dFdy(sq.x)*r2,0.0)*viewMatrix).xyz/det;jz=(vec4(dFdx(sq.y)*r1+dFdy(sq.y)*r2,0.0)*viewMatrix).xyz/det;}}`:'jx=jz=vec3(0.0);'}
+    ${detailed('pavement')?`if(vSdU>2045.0 && vSdU<3100.0){
+      // Pale granite nosing, a double row of fired clay and a narrow shop edge.
+      float u=sq.x,y=sq.y;
+      float aa=max(.002,max(sw.x,sw.y));
+      float closeUp=1.-smoothstep(.02,.14,aa);
+      if(y<.20){
+        c*=vec3(1.14,1.13,1.12);
+        sq.y=y+.8;
+      }else if(y<.66||y>2.82){
+        bool studs=abs(u-3072.)<1. && y<.66;
+        vec2 size=studs?vec2(.5,.46):y>2.82?vec2(.25,.18):vec2(.333333,.23);
+        vec2 local=vec2(u,y-(y>2.82?2.82:.2));
+        sq=local/size;
+        sw/=size;jx/=size.x;jz/=size.y;
+        if(!studs)sq.x+=mod(floor(sq.y),2.)*.5;
+        float kiln=sdH(floor(sq));
+        c*=studs?vec3(1.27,.92,.32):mix(vec3(.56,.34,.27),vec3(.94,.65,.5),.46+closeUp*(kiln-.46));
+        if(studs){
+          vec2 v=fract(local/vec2(.0625,.0575))-.5;
+          float ring=length(v);
+          float fade=1.-smoothstep(.004,.025,aa);
+          c*=1.+fade*(.21-.49*smoothstep(.19,.3,ring))*(1.-smoothstep(.3,.44,ring));
+          sdGrad+=fade*(v.x*jx+v.y*jz)*.91*(1.-smoothstep(.18,.36,ring));
+        }
+      }else{
+        sq.y=(y-.66)/.72;
+        sq.x+=.5*mod(floor(sq.y),2.);
+        sw.y/=.72;jz/=.72;
+        c*=vec3(1.045,1.02,.98)*(.93+.07*smoothstep(.0,.16,min(y-.66,2.82-y)));
+      }
+    }else`:''}
     sq.x+=0.5*mod(floor(sq.y/${SD_SLAB.toFixed(1)}),2.0);}
 #else
   bool pv=false;
@@ -312,7 +350,7 @@ function addSurface(mat,which,ground){
 addSurface(groundMat,'all',true);addSurface(propMat,'prop');addSurface(terMat,'ter');addSurface(facadeMat,'all');  // (buildings: their walls' grain and streaks, their roofs)
 // the face just added to the builder P (GB.quad) is paving laid along a street: c its four corners' [along, across]
 // in metres (across: in from the kerb, -2..8), which the shader lays slabs by (SD_PAVE above)
-function sdPave(P,c){const u=P.uv,n=u.length-8;for(let i=0;i<4;i++){u[n+i*2]=64+c[i][0];u[n+i*2+1]=SD_PAVE[0]+(Math.max(-1.9,Math.min(7.9,c[i][1]))+2)*0.01;}}
+function sdPave(P,c,base=64){const u=P.uv,n=u.length-8;for(let i=0;i<4;i++){u[n+i*2]=base+c[i][0];u[n+i*2+1]=SD_PAVE[0]+(Math.max(-1.9,Math.min(7.9,c[i][1]))+2)*0.01;}}
 // the props' shadows: a railing's has its gaps too
 {const m=propDepthMat,prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);
   sh.vertexShader='varying vec2 vRl;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRl=uv;');

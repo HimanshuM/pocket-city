@@ -14,7 +14,7 @@ import {SD_PAINT,sdPave} from './surface.js';
 import {bldTrim} from './trim.js';
 import {MINI_R,v2Dist,v2Hn,v2Wrap} from './v2.js';
 import {RB_RO,RD_EDGES,RD_HW,RD_NODES,RD_STEP,RD_Y,rdNear,v2Flatten} from './v2roads.js';
-import {SH_CEIL,SH_DOOR,shopDraw,shopSolids,upShell,homeArt,homeGarden,townWalls,serviceArt,serviceRoof,serviceYard} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {SH_CEIL,SH_DOOR,shopDraw,shopSolids,upShell,homeArt,homeGarden,townWalls,serviceArt,serviceRoof,serviceYard,marketTroughs} from './index.js';  // (files loaded later: index.js runs every module in order)
 // The harbour town round the roundabout by the jetty: the streets within TW_R of TW_C get pavements, and plots along
 // them get buildings. Nothing here follows the 80 m grid (tiles only say which one draws what).
 //   - Pavements (TW_TRI, triangles in world coordinates; TW_KERB, their kerb faces): a strip PV_W wide each side of
@@ -37,7 +37,10 @@ const sideOK=(E,sg)=>!(E.name==='Jetty Road'&&sg<0);  // (the car hire lot is on
 const circR=N=>N.kind==='rb'?RB_RO:N.kind==='turn'?11:0;
 
 /* pavements */
-const TW_TRI=[],TW_KERB=[];
+const TW_TRI=[],TW_KERB=[],pavementArt=detailed('pavement');
+// Keep pavement U below the roof texture range (4096 and up). The
+// pattern repeats every 512 m, and the crossing uses its own local origin.
+const strips=new Map(),stripBase=s=>2048-512*Math.floor(s/512);
 const tri=(a,b,c)=>TW_TRI.push([a,b,c]);
 // a vertical face from a to b ([x, z]), top ya/yb, bottom ba/bb, facing n
 const kerb=(a,b,ya,yb,ba,bb,n)=>TW_KERB.push({a,b,ya,yb,ba,bb,n});
@@ -60,6 +63,10 @@ for(const E of RD_EDGES)for(const sg of [1,-1]){if(!sideOK(E,sg))continue;
   for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1];if(!a.inn||!b.inn)continue;
     tri(a.i,a.o,b.o);tri(a.i,b.o,b.i);
     kerb([a.i[0],a.i[2]],[b.i[0],b.i[2]],a.y,b.y,a.yr,b.yr,[-a.n[0],-a.n[1]]);
+    if(pavementArt){
+      strips.set(a.i,{E,s:(a.s+b.s)/2});
+      TW_KERB[TW_KERB.length-1].along=[a.s,b.s];
+    }
     kerb([a.o[0],a.o[2]],[b.o[0],b.o[2]],a.y,b.y,a.g-0.3,b.g-0.3,a.n);
     // a strip's end where the town ends: a face across it
     for(const [c,d,sgn] of [[a,S[k-1],-1],[b,S[k+2],1]])if(!d||!d.inn){const tx=(b.i[0]-a.i[0]),tz=(b.i[2]-a.i[2]),l=Math.hypot(tx,tz)||1;
@@ -121,6 +128,13 @@ for(const E of RD_EDGES){if(!sideOK(E,1)||!sideOK(E,-1))continue;const at=[];
     TW_ZEB.push({E,s,N:nodeOf.get(s),x:p.x,z:p.z,y:p.y,nx:p.nx,nz:p.nz,tx:p.nz,tz:-p.nx,busy:0});}}  // (N: the junction it's beside, if any: js/v2lights.js)
 // is (x, z) on a crossing's stripes (with margin m)?
 const onZeb=(Z,x,z,m)=>Math.abs((x-Z.x)*Z.tx+(z-Z.z)*Z.tz)<ZB_HALF+m&&Math.abs((x-Z.x)*Z.nx+(z-Z.z)*Z.nz)<RD_HW+m;
+
+// Encode straight runs separately from junction corners, rear yards and
+// beach paths. Centre the two-metre tactile inset inside the three-metre zebra.
+for(const [point,{E,s}] of strips){
+  const crossing=TW_ZEB.find(z=>z.E===E&&Math.abs(z.s-s)<3);
+  strips.set(point,crossing?3072-Math.round(crossing.s):stripBase(s));
+}
 
 /* buildings */
 const TW_PAL=[0xf2c6a0,0xece4cc,0xa9d4cc,0xf0d68a,0xe8a598,0xb8cde8,0xf4f1ea,0xd7c1e0,0xc9dfb0],TW_ROOF=[0xb5553a,0xa34a32,0xc06a45,0x5a6470,0x8a4a3a];
@@ -213,13 +227,19 @@ function marketPennants(P,[a,b],X,Z){
 function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)return;
   const P=k.P,G=k.G,X=k.ox+(wrapCX(cx)-cx)*CH,Z=k.oz+(wrapCZ(cz)-cz)*CH,v=p=>[p[0]-X,p[1],p[2]-Z];
   for(const [a,b,c] of T.tri){const A=v(a),B=v(b),C=v(c),cr=(B[0]-A[0])*(C[2]-A[2])-(B[2]-A[2])*(C[0]-A[0]);P.quad(cr>0?[A,C,B,B]:[A,B,C,C],[0,1,0],PV_COL);
-    sdPave(P,(cr>0?[a,c,b,b]:[a,b,c,c]).map(q=>[q[3],q[4]]));}  // (slabs laid along the street: js/surface.js)
+    sdPave(P,(cr>0?[a,c,b,b]:[a,b,c,c]).map(q=>[q[3],q[4]]),strips.get(a));}
   for(const q of T.kerb){let a=q.a,b=q.b,ya=q.ya,yb=q.yb,ba=q.ba,bb=q.bb;const dx=b[0]-a[0],dz=b[1]-a[1];
     if(-dz*q.n[0]+dx*q.n[1]<0){[a,b]=[b,a];[ya,yb]=[yb,ya];[ba,bb]=[bb,ba];}
-    P.quad([[a[0]-X,ba,a[1]-Z],[b[0]-X,bb,b[1]-Z],[b[0]-X,yb,b[1]-Z],[a[0]-X,ya,a[1]-Z]],[q.n[0],0,q.n[1]],KERB_COL);}
+    P.quad([[a[0]-X,ba,a[1]-Z],[b[0]-X,bb,b[1]-Z],[b[0]-X,yb,b[1]-Z],[a[0]-X,ya,a[1]-Z]],[q.n[0],0,q.n[1]],KERB_COL);
+    if(q.along){
+      const u=q.along[a===q.a?0:1],w=q.along[a===q.a?1:0];
+      sdPave(P,[[u,-PV_H],[w,-PV_H],[w,0],[u,0]],stripBase((u+w)/2));
+    }
+  }
   for(const C of T.zeb){const y=C.y+RD_Y+0.013,q=(a0,a1,l0,l1)=>{const c=(a,l)=>[C.x+C.tx*a+C.nx*l-X,y,C.z+C.tz*a+C.nz*l-Z];const Q=[c(a0,l0),c(a1,l0),c(a1,l1),c(a0,l1)];
       const cr=(Q[1][0]-Q[0][0])*(Q[2][2]-Q[0][2])-(Q[1][2]-Q[0][2])*(Q[2][0]-Q[0][0]);P.uvy=SD_PAINT;P.quad(cr>0?Q.reverse():Q,[0,1,0],0xf2f2ee);P.uvy=undefined;};  // (paint: it wears, js/surface.js)
     for(let l=-RD_HW+0.35;l<RD_HW-0.3;l+=0.9)q(-ZB_HALF,ZB_HALF,l,l+0.5);}  // (the stripes along the road, across it in a row)
+  if(pavementArt)marketTroughs(P,k.V,wrapCX(cx)+","+wrapCZ(cz),X,Z);
   const kk={P,G,garden:detailed('vegetation')?k.V:null},heights=homeArt||serviceArt?new Map():null;
   for(const B of T.bld){const {w,d,y0,yb,fl,col}=B,top=y0+fl*3.5,front=d/2;let inside=null;
     if(marketLines.has(B))marketPennants(P,marketLines.get(B),X,Z);
@@ -266,6 +286,6 @@ function twOnMini(mg,F){const R=MINI_R,g0=Math.floor((F.x-R)/TW_CELL),g1=Math.fl
   mg.fillStyle='#867a6b';mg.beginPath();for(const B of TW_BLD){if(Math.abs(B.x-F.x)>R+30||Math.abs(B.z-F.z)>R+30)continue;[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([u,v],i)=>{const x=u*B.w/2,z=v*B.d/2;mg[i?'lineTo':'moveTo'](B.x+x*B.c+z*B.s,B.z-x*B.s+z*B.c);});mg.closePath();}mg.fill();}
 function twOnMap(g,ox,oz){if(BM.s<0.5)return;g.fillStyle='#c9bfae';
   for(const B of TW_BLD){g.beginPath();for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=u*B.w/2,z=v*B.d/2;g.lineTo(bmX(B.x+x*B.c+z*B.s+ox),bmZ(B.z-x*B.s+z*B.c+oz));}g.fill();}}
-export {PV_W,PV_H,TW_C,TW_R,TW_FRONT,PV_COL,KERB_COL,twIn,edgeAt,sideOK,circR,TW_TRI,TW_KERB,tri,kerb,arms,sgNext,
+export {PV_W,PV_H,TW_C,TW_R,TW_FRONT,PV_COL,KERB_COL,pavementArt,twIn,edgeAt,sideOK,circR,TW_TRI,TW_KERB,tri,kerb,arms,sgNext,
   sgPrev,TW_CELL,TW_GRID,twPave,TW_PAL,TW_ROOF,TW_SHOPS,TW_BLD,bOverlap,bPts,twClear,keyOf,TW_TILES,tileL,twFrame,twDraw,
   TW_MINI,twOnMini,twOnMap,ZB_HALF,TW_ZEB,onZeb};

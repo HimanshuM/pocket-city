@@ -152,6 +152,7 @@ export * from './beachaccess.js';
 export * from './homegardens.js';
 export * from './shopmaterials.js';
 export * from './shopservice.js';
+export * from './marketwalk.js';
 export * from './beacon.js';
 export * from './v2light.js';
 export * from './trailstone.js';
