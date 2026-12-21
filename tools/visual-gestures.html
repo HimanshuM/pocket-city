@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Street life · Pocket City</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101718;color:#edf5f3;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1460px,94%);margin:4vh auto}header,footer,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}small,figcaption{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:700}
+small{color:#fbb36f}h1{margin:.2rem 0;font-size:clamp(24px,3.5vw,48px);letter-spacing:-.04em}
+section{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:1.5rem 0 1rem}
+figure{margin:0}img{display:block;width:100%;border-radius:9px;background:#192426;aspect-ratio:16/9;object-fit:contain}
+figcaption{margin-bottom:.6rem;color:#abbdc2}figure+figure figcaption{color:#81dbc2}
+button,select{background:#203033;color:inherit;border:1px solid #40565b;border-radius:9px;padding:10px 16px;font:inherit;cursor:pointer}
+button{min-width:100px}select{max-width:100%}button:hover{border-color:#81dbc2}
+input{flex:1;min-width:80px;accent-color:#81dbc2}output{font-variant-numeric:tabular-nums}p{color:#bac9cc;max-width:76ch}
+[hidden]{display:none}@media(max-width:740px){section{grid-template-columns:1fr;margin:1rem 0}main{margin:1rem auto}header{gap:4px}}
+</style>
+<main>
+<header><div><small>Pocket City &nbsp; / &nbsp; Sunset Cay</small><h1>People on the move</h1></div>
+<select aria-label="Comparison" id="view">
+<option value="motion">Walking and waiting</option><option value="faces">One face, three variations</option>
+<option value="rest">Resting poses</option><option value="step">Mid-stride</option>
+<option value="zebra">Market Street crossing</option><option value="promenade">Outside the bookshop</option>
+<option value="friends">Close up</option><option value="distance">Across the road</option>
+</select></header>
+<section>
+<figure><figcaption>Before</figcaption><img id="old" alt="Previous pedestrian rendering"></figure>
+<figure><figcaption>Updated</figcaption><img id="fresh" alt="Updated pedestrian rendering"></figure>
+</section>
+<footer id="controls"><button id="toggle">Pause</button>
+<input type="range" id="slider" aria-label="Frame" min="0" max="99" value="0">
+<output id="count"></output></footer>
+<p id="note"></p>
+</main>
+<script src="before/frames.js"></script>
+<script src="after/frames.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const view=el('view'),slider=el('slider'),toggle=el('toggle');
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+let start=performance.now();
+function display(i){
+  slider.value=i;
+  el('old').src=before[i];el('fresh').src=after[i];
+  el('count').textContent=(i+1)+' / '+after.length;
+}
+function resume(v){
+  playing=v;toggle.textContent=v?'Pause':'Play';
+  start=performance.now()-Number(slider.value)*1000/24;
+}
+function compare(){
+  const key=view.value,motion=key==='motion';
+  el('controls').hidden=!motion;
+  if(motion){display(0);resume(playing);}
+  else{el('old').src='before/'+key+'.png';el('fresh').src='after/'+key+'.png';}
+  el('note').textContent=motion?'Four pedestrians start, walk at the same speed and stop. The camera tracks the group. Pause and drag to compare individual steps.':
+    key==='faces'?'Three people share one base model. Compare jawlines, noses, eyebrows and expressions.':
+    key==='zebra'?'A live crossing on Market Street.':'A staged group with matching positions and lighting in both builds.';
+}
+toggle.onclick=()=>resume(!playing);
+slider.oninput=()=>{resume(false);display(+slider.value);};
+view.onchange=compare;compare();
+function tick(now){
+  if(playing&&view.value==='motion'){
+    const i=Math.floor(Math.max(0,now-start)*24/1000)%after.length;
+    if(i!==+slider.value)display(i);
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</html>

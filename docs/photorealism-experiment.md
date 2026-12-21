@@ -27,6 +27,88 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Walking and waiting
+
+Open `dist/market.html` and watch the pedestrians approach the crossing.
+To compare individual steps, open `screenshots/fidelity/gestures/index.html`
+locally. Pause and drag the slider. The menu also includes three people
+sharing one base face and four views from Market Street.
+
+- `js/streetmotion.js` uses the existing appearance seed to vary stance,
+  starting foot, step length, arm swing, expression and timing. A clock
+  advances once per game step. Extra renders leave it alone.
+- The visual walk uses distance travelled and body scale to time the
+  steps. The leg angles are solved from the target ankle position.
+  Walkers ease into a resting pose in 0.22 seconds. Their weight shifts
+  to one side as they breathe, glance around or rest a hand on a hip.
+  The distant crowd uses the same pose with simpler joints and faces.
+- Each dressed template shares vertex offsets for jaw shape, nose,
+  mouth corners, eyebrows and eyelids. Each nearby walker gets separate
+  weights for those offsets. Switching a model to beach duty clears them.
+  The six sets of offsets total 1,306,080 bytes of CPU arrays. Rendering
+  can also upload them to the GPU. The bundled script grew by 4,661 bytes.
+  No new models, textures or network requests are needed.
+- This pass covers ordinary adult pedestrians. The player, specialised
+  actions, seated poses and running retain their previous movement.
+  Faces still share skin maps and haircuts. Hand contact is approximate.
+  Steps can slip while turning, starting, stopping or crossing uneven ground.
+  A future pass could adapt the planted foot to the local slope and kerbs.
+
+The four-person replay covers 100 frames at 24 steps per second. The
+largest forward ankle drift measured between consecutive planted frames
+was 0.052 mm over 159 samples on level ground at 1.42 m/s. This excludes
+changes of pace and direction. The test also checked blinking, independent
+face shapes and the return to rest.
+
+### Render cost against `31970cf`
+
+The dedicated walking benchmark alternated two offline builds in Chromium
+using SwiftShader. Each rendered four walkers in isolation at 736 × 416.
+After ten warmup frames per build, it timed 20 blocks of five frames per
+build, reversing the order each block. Timing includes a pixel readback.
+The slowest of 100 frames determines the 1% low.
+
+| Four walkers | Mean ms | Mean FPS | 1% low FPS | Draw calls | Triangles |
+|---|---|---|---|---|---|
+| Previous | 138.2 | 7.24 | 4.83 | 28 | 124,324 |
+| Updated | 143.0 | 6.99 | 4.62 | 28 | 124,324 |
+
+The separate Medium street captures at 960 × 540 used one warmup and two
+timed frames per view. They ran in separate sessions. Calls, triangle
+counts and texture counts matched for each pair. The crossing uses live
+pedestrians. The other views use a fixed cast.
+
+| View | Mean ms before | Mean ms after | Calls | Triangles | Textures |
+|---|---|---|---|---|---|
+| Crossing | 3,315 | 4,457 | 260 | 1,083,080 | 77 |
+| Close up | 2,032 | 2,710 | 234 | 719,257 | 92 |
+| Bookshop | 2,059 | 2,748 | 239 | 764,896 | 122 |
+| Across the road | 1,987 | 2,535 | 225 | 707,867 | 122 |
+
+The isolated test took 3.5% longer. The separate street captures took
+28–34% longer and world readiness went from 14.17 to 19.35 seconds in
+one navigation each. The two tests cover different workloads. The street
+results include host and streaming variability. Neither test establishes
+the impact on the target GPUs.
+
+To reproduce the comparison, build `31970cf` separately and set
+`PREVIOUS_URL` to the file URL of that build's `index.html`. Then build
+this version and run the following from the project root.
+
+```sh
+PREVIOUS_URL="$PREVIOUS_URL" node tools/visual-gestures-check.js
+env -u PREVIOUS_URL node tools/visual-gestures-check.js
+for pass in before after; do
+  url="file://$PWD/dist/index.html"
+  if [ "$pass" = before ]; then url="$PREVIOUS_URL"; fi
+  PEOPLE=1 PAVEMENT=1 SETTLE_PLANTS=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "gestures/$pass" '^(zebra|friends|promenade|distance)$'
+done
+node tools/visual-gestures-viewer.js
+PREVIOUS_URL="$PREVIOUS_URL" node tools/visual-gestures-benchmark.js
+node tools/visual-people-check.js
+node tools/visual-smoke.js
+```
+
 ## People of Harbour Town
 
 Open `dist/market.html` and walk past the shops towards the crossing.
