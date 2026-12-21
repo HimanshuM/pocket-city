@@ -9,6 +9,7 @@ At street level, start at Sunset Cay car hire and head to Market Street.
 Open `dist/experiment.html` after a build, or run `npm run dev` and use the address Vite
 prints with one of these query strings. The graphics preset is still under **O**.
 
+- `?world=new&visuals=all&start=access` faces the path to Cove Beach beside Sunset Cay Hotel.
 - `?world=new&visuals=all&start=resort` faces the bar at Town Beach.
 - `?world=new&visuals=all&start=marina` starts on the sand facing the pier.
 - `?world=new&visuals=all&start=beacon` starts by the lighthouse sign.
@@ -22,6 +23,39 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Beach paths and gardens
+
+Open `dist/beach.html` and follow the sandy path from the hotel to Cove Beach.
+In Harbour Town there are paths from Coast Road near Market Street and the
+marina. A branch leads to the beach bar. On Azure Isle, take either beach
+gate at Azure Bay or Palm Cove, or the west beach gate at The Lagoon. The
+other Lagoon exit still serves the existing overwater boardwalk.
+
+The [performance comparison](access-performance.md) and the offline gallery
+at `screenshots/fidelity/access.html` cover seven standard views and ten
+coastal views, including all five beaches. Use `?world=new&visuals=access&start=access`
+to isolate this artwork. The build reuses the existing plant sheet and ground
+materials. No external assets or changes to saved games are required.
+
+- `js/beachaccess.js` plans nine routes around fixed trees and buildings. Each
+  resort route starts at the existing gate navigation node. Nearby terrain
+  cells subdivide along the original diagonal. The sandy tread blends into the
+  grass without adding a separate surface to walk on.
+- Palms, fern beds, flowers and dune grasses use their own seeds. The distant
+  terrain draws the same palms as silhouettes. Ropes, pegs and undergrowth
+  disappear at the existing detail distances. Grass still uses its original
+  random sequence, including the tufts trimmed from the paths.
+- Timber mats, ropes and planted palms are scenery. Players can cross their
+  edges and pass through new planting. The existing solid trees, beach
+  furniture and guest routes keep their original behaviour. The new paths
+  do not reroute pedestrians or add map markers.
+
+The offline walking test followed all nine paths in both directions with
+beachgoers present. It compared 5,580 points in 155 ground cells with the
+original height grid. All matched within 0.00001 metres. At car hire on Low,
+the update added two draw calls and 15,814 triangles. Mean frame time rose
+12% in the software renderer. Hardware performance remains unmeasured.
 
 ## Town Beach, Cove Beach and Azure Isle
 
@@ -525,6 +559,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
+| `access` | Dune crossings, planted paths, palms and the transition between grass and sand on the five managed beaches. |
 | `resort` | Beach bars, lifeguard towers, nets, towels, parasols, sunbeds, beachgoers and the hotel seafront. |
 | `marina` | Timber piers, mooring fittings, speedboats, rowing boats and jet skis. |
 | `beacon` | Sunset Point Lighthouse, lens, cottage, gravel path and headland. |
@@ -580,6 +615,24 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the beach path comparison, set `PREVIOUS_URL` to the file URL for
+`index.html` built from `bc90c9e`. Run these commands after the general
+comparison above to reuse its motion test and asset checks.
+
+```sh
+views='^(harbour|islands|market|portrait|jungle|summit|farm|bar|parasols|azure|approachway|crosswalk|crescent|covegate|baygate|lagoonwalk|covewalk)$'
+for prefix in iteration15/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  PROFILE_NAME="${prefix}access" PROFILE_URL="$url" node tools/visual-benchmark.js
+  ACCESS=1 RESORT=1 SETTLE_PLANTS=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}access" "$views"
+done
+node tools/visual-report.js --access
+node tools/visual-access-check.js
+node tools/visual-smoke.js
+node tools/visual-viewer-check.js
+```
 
 For the beach comparison, set `PREVIOUS_URL` to the file URL for a build of
 `efc47ec`. The previous build logs a Three.js bounding sphere error after

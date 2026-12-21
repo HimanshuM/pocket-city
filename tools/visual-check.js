@@ -43,6 +43,7 @@ try {
   if(process.env.COAST)closeups.push('bluff','shingle','cave','dunes','strand','tideline');
   if(process.env.MARINA)closeups.push('marina','gatehouse','walkway','berths','speedboat','cockpit','dinghy','jetski','pier','moorings');
   if(process.env.RESORT)closeups.push('parasols','lifeguard','bar','sundown','court','sunbeds','towels','sandcastle','seafront','azure');
+  if(process.env.ACCESS)closeups.push('approachway','crosswalk','crescent','covegate','baygate','lagoonwalk','covewalk');
   if(process.env.BEACON)closeups.push('point','approach','keeper','entrance','spiral','lantern','gallery','sweep','bank');
   if(process.env.RUINS)closeups.push('ruins','gate','well','keep','crypt','grotto','passage');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
@@ -237,6 +238,22 @@ try {
         const c=Math.cos(it.h),s=Math.sin(it.h),offset=(a,b,height)=>[a*c+b*s,height,-a*s+b*c];
         eye=offset(u,v,h);target=offset(tu,tv,th);fov=angle;
       }
+      const access={
+        approachway:['town',13745,-1953,1.7,13687,-1954,1.2,58],
+        crosswalk:['town',13681,-1831,1.64,13730,-1826,1.1,59],
+        crescent:['town',13721,-1878,44,13692,-1889,0,62],
+        covegate:['hotel',-26,-30,1.7,-17,-72,1.4,58],
+        baygate:['bay',-34,-72,1.65,-30,-113,1.28,58],
+        lagoonwalk:['lagoon',-35,-118,1.75,-43,-90,1.4,55],
+        covewalk:['cove',19,-60,1.62,18,-87,1.2,58]
+      }[name];
+      if(access){
+        const [site,a,b,h,tu,tv,th,angle]=access;
+        const at=site==='town'?((u,v)=>[u,v]):site==='hotel'?htW:azW.bind(null,AZ_SITES.find(s=>s.id===site));
+        [x,z]=at(a,b);
+        const [tx,tz]=at(tu,tv);
+        floor=v2Drawn(x,z);eye=[0,h,0];target=[tx-x,v2Drawn(tx,tz)+th-floor,tz-z];fov=angle;
+      }
       pocketCity.goTo(x,z);
       const F=focus();
       for(let i=0;i<450;i++){updateStreaming(F);updateNwTown(F);if(NEW_WORLD)updateNwCity(F);if(streamReady(F)&&(!v2Keep(F)||V2_KEEP.tiles.every(([a,b])=>chunks.has(a+","+b)))&&i>=45)break;}
@@ -248,7 +265,7 @@ try {
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
       const time={sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
       setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
-      if(resort){
+      if(resort||access){
         const now=performance.now;
         performance.now=()=>1500;
         try{updateHotel(0);for(let i=0;i<3;i++)updateBeach(.016);}finally{performance.now=now;}

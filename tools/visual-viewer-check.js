@@ -2,7 +2,8 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {existsSync,writeFileSync} from 'node:fs';
-const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const launch=()=>chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+let browser=await launch();
 try{
   const errors=[];
   async function openPage(width,height){
@@ -31,6 +32,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('access.html',dir)))await checkGallery('access',17);
   if(existsSync(new URL('resort.html',dir)))await checkGallery('resort',17);
   if(existsSync(new URL('marina.html',dir)))await checkGallery('marina',17);
   if(existsSync(new URL('beacon.html',dir)))await checkGallery('beacon',16);
@@ -59,8 +61,9 @@ try{
     await page.evaluate(()=>Promise.all([...document.querySelectorAll('#poses img')].map(img=>img.decode())));
     await page.screenshot({path:'screenshots/fidelity/refinements.png',fullPage:true});
   }
-  // Release the galleries and their decoded images before creating WebGL.
-  await page.close();
+  // Release the gallery image cache and GPU process before creating WebGL.
+  await browser.close();
+  browser=await launch();
   page=await openPage(640,360);
   await page.goto(new URL('../dist/experiment.html',import.meta.url).href);
   await page.waitForFunction(()=>window.pocketCity?.ready,null,{timeout:150000});

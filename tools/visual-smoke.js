@@ -165,7 +165,13 @@ async function run(visuals,missing=false){
       const [x,z]=caW(u,footV(u)+3);
       return {x,z};
     })];
-    const places=[...shore,V2_START,RD_NODES.w,{x:14545,z:-2710},...TW_BLD.filter(b=>b.road==='Market Street')];
+    const approaches=[[13742,-1953],[13719,-1827],[13679,-1880],htW(-26,-29),htW(-17,-70)];
+    for(const s of AZ_SITES.filter(s=>s.kind==='resort')){
+      for(const gate of Object.values(s.nav.N).filter(n=>/^gap[ew]$/.test(n.id)))
+        approaches.push(azW(s,gate.u,gate.v-5),azW(s,gate.u,gate.v-26));
+    }
+    const places=[...shore,...approaches.map(([x,z])=>({x,z})),V2_START,RD_NODES.w,
+      {x:14545,z:-2710},...TW_BLD.filter(b=>b.road==='Market Street')];
     for(const point of places){
       const cx=Math.floor(point.x/CH),cz=Math.floor(point.z/CH),key=cx+','+cz;
       if(tested.has(key))continue;
@@ -203,7 +209,7 @@ async function run(visuals,missing=false){
           if(!attr.array.every(Number.isFinite))throw Error('Bad plant data in '+key);
         batches++;
       }
-      island.push([key,ch.boxes.map(box=>({...box})),ch.parked.map(car=>car.obj.position.toArray()),ch.hlamps,ch.seats,shore.includes(point)?[...ch.v2f]:null]);
+      island.push([key,ch.boxes.map(box=>({...box})),ch.parked.map(car=>car.obj.position.toArray()),ch.hlamps,ch.seats,[...ch.v2f]]);
       if(!loaded)unloadChunk(ch);
     }
     if(plants&&batches<3)throw Error('Missing outdoor batches');
