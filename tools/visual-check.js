@@ -46,6 +46,7 @@ try {
   if(process.env.ACCESS)closeups.push('approachway','crosswalk','crescent','covegate','baygate','lagoonwalk','covewalk');
   if(process.env.HOMES)closeups.push('gardens','patio','lane','sidewall','border','palmrow','hillside','porch','evening');
   if(process.env.SERVICE)closeups.push('deliveries','bread','workshop','flowers','shutter','flatdeck','pitches','quay','closing');
+  if(process.env.PAVEMENT)closeups.push('walkwayEast','kerbstone','zebra','flowerpot','shopwalk','duskWalk');
   if(process.env.BEACON)closeups.push('point','approach','keeper','entrance','spiral','lantern','gallery','sweep','bank');
   if(process.env.RUINS)closeups.push('ruins','gate','well','keep','crypt','grotto','passage');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
@@ -256,6 +257,21 @@ try {
         const [tx,tz]=at(tu,tv);
         floor=v2Drawn(x,z);eye=[0,h,0];target=[tx-x,v2Drawn(tx,tz)+th-floor,tz-z];fov=angle;
       }
+      // Camera and aim along Market Street, across it, and above the pavement.
+      const zebra=TW_ZEB.find(c=>c.E===e);
+      const marketView={
+        walkwayEast:[54,5.16,1.58,66,4.32,1.24,68],
+        kerbstone:[56,2.85,.62,58,4.1,.23,66],
+        zebra:[zebra?.s-3.2,5.6,1.64,zebra?.s+.65,2.7,.2,61],
+        flowerpot:[50,-1.7,1.35,46,-4.26,.78,53],
+        shopwalk:[66,-5.1,1.62,51,-4.9,1.03,65],
+        duskWalk:[47,1,1.7,62,4.8,1.53,58]
+      }[name];
+      if(marketView){
+        const [a,u,h,b,v,th,angle]=marketView,A=edgeAt(e,a),B=edgeAt(e,b);
+        x=A.x+A.nx*u;z=A.z+A.nz*u;floor=A.y+RD_Y+PV_H;
+        eye=[0,h,0];target=[B.x+B.nx*v-x,B.y-A.y+th,B.z+B.nz*v-z];fov=angle;
+      }
       // Offsets along the house and out from its rear wall, in metres.
       const service={
         deliveries:[218,-10,14,3.6,5,1,2.7,58],
@@ -296,7 +312,7 @@ try {
       player.man.g.visible=['market','portrait','player','arrival'].includes(name);
       camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      const time={closing:.765,evening:.76,sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
+      const time={duskWalk:.743,closing:.765,evening:.76,sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
       setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
       if(resort||access){
         const now=performance.now;

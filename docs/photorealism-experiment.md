@@ -9,6 +9,7 @@ At street level, start at Sunset Cay car hire and head to Market Street.
 Open `dist/experiment.html` after a build, or run `npm run dev` and use the address Vite
 prints with one of these query strings. The graphics preset is still under **O**.
 
+- `?world=new&visuals=all&start=market` starts on the pavement facing the shopping street.
 - `?world=new&visuals=all&start=service` starts behind the Market Street bakery.
 - `?world=new&visuals=all&start=homes` starts in the gardens behind Coast Road.
 - `?world=new&visuals=all&start=access` faces the path to Cove Beach beside Sunset Cay Hotel.
@@ -25,6 +26,47 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Market Street paving and visibility
+
+Open `dist/market.html` and walk along the shopfronts. Look down at the
+two rows of terracotta pavers, the stone kerb and the yellow tactile
+panels at zebra crossings. The local gallery at
+`screenshots/fidelity/pavement.html` compares 14 views including the
+bookshop, the bakery yard and the street at dusk. The
+[performance report](pavement-performance.md) compares both builds.
+
+- The road strips use their existing along-street and cross-street
+  coordinates. The new pattern follows bends and grades, with kerb joints
+  at metre intervals. Corner patches keep their plain paving. The inset
+  texture and studs depend on surface detail being enabled. Neither
+  changes the walking surface or the crossing logic.
+- The 19 Market Street planters alternate with existing lamp posts. Their
+  flowers reuse the island garden texture. They are decorative and
+  passable, with no change to pathfinding, shop entrances or collision
+  boxes. The outermost planter corner lies 74 cm from the kerb. The
+  offline bundle grew by 5,621 bytes with no new asset files.
+- On `landscape`, the town groups nearby trim, back yards, foliage and
+  shop interiors by building inside the existing tile meshes. Each group
+  keeps its bounds and a copy of its original indices. The renderer skips
+  groups outside the camera view unless their shadows could reach it.
+  It updates the variable part of the index buffer when visibility
+  changes. The cached indices occupied 4.01 MiB of CPU memory during
+  the preview walk. A building directly behind
+  another can still draw if both are in the camera view.
+- With the new paving and planters active, five frames from a camera
+  turn matched the full geometry pixel for pixel. The renderer submitted
+  49,105 to 108,173 fewer triangles per frame in that check. The test
+  also checks that the view can return to its starting angle without
+  losing geometry and that a stationary view skips index updates.
+- The crossing comparison shows pedestrians overlapping while waiting
+  at the kerb in both builds. A follow-up should improve their spacing
+  while preserving the signal timing and traffic behaviour.
+- The Low test at car hire drew 20,228 fewer triangles with 109 draw calls
+  on both builds. Mean software frame time rose from 329.8 to 344.9 ms.
+  Across the 14 Medium views, mean time rose from 1,910 to 1,971 ms.
+  Measure the paving shader and index uploads on the target GPUs before
+  relying on a frame rate improvement.
 
 ## Harbour Town shops and roofs
 
@@ -639,6 +681,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
+| `pavement` | Harbour Town paving, kerb joints, tactile panels and Market Street flower troughs. |
 | `service` | Commercial roofs, rear walls, delivery signs and service areas in Harbour Town. |
 | `homes` | Harbour Town house walls, garden doors, stepping stones, low rails and climbing plants. |
 | `access` | Dune crossings, planted paths, palms and the transition between grass and sand on the five managed beaches. |
@@ -697,6 +740,25 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the street comparison, set `PREVIOUS_URL` to the file URL for
+`index.html` built from `e580c52`. Run the general comparison above first
+to generate the shared asset and motion checks.
+
+```sh
+views='^(harbour|islands|market|portrait|jungle|summit|farm|walkwayEast|kerbstone|zebra|flowerpot|shopwalk|duskWalk|bread)$'
+for prefix in iteration18/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  PROFILE_NAME="${prefix}pavement" PROFILE_URL="$url" node tools/visual-benchmark.js
+  PAVEMENT=1 SERVICE=1 SETTLE_PLANTS=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}pavement" "$views"
+done
+node tools/visual-report.js --pavement
+node tools/visual-market-check.js
+node tools/visual-town-check.js
+node tools/visual-smoke.js
+node tools/visual-viewer-check.js
+```
 
 For the shop comparison, set `PREVIOUS_URL` to the file URL for
 `index.html` built from `2eda181`. Run the general comparison above first
