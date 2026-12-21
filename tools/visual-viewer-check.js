@@ -32,6 +32,7 @@ try{
     assert.equal(await page.inputValue('#split'),'0');
     console.log(name,'verified',count,'image pairs and slider');
   }
+  if(existsSync(new URL('homes.html',dir)))await checkGallery('homes',16);
   if(existsSync(new URL('access.html',dir)))await checkGallery('access',17);
   if(existsSync(new URL('resort.html',dir)))await checkGallery('resort',17);
   if(existsSync(new URL('marina.html',dir)))await checkGallery('marina',17);

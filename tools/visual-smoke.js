@@ -53,6 +53,27 @@ async function run(visuals,missing=false){
     const save=loadGame();
     if(!save||save.v!==1)throw Error('Load');
     const lots=TW_BLD.map(b=>[b.x,b.z,b.w,b.d,b.door,b.shop?.[0]]);
+    if(homeArt){
+      // Each upright quad must end outside the window and its shutters.
+      // Splitting a bay must also preserve the full original wall area.
+      let homes=0;
+      for(const b of TW_BLD){
+        if(b.shop)continue;
+        const wall=new GB();
+        houseWalls(wall,b);
+        let perimeter=0;
+        for(let i=0;i<wall.p.length;i+=12){
+          if(wall.n[i+1])continue;
+          const span=Math.hypot(wall.p[i+3]-wall.p[i],wall.p[i+5]-wall.p[i+2]);
+          const end=(wall.uv[i/3*2+2]*16)%4;
+          if(!(span>0)||!(end<.61||end>3.39))throw Error('Cut window on '+b.road);
+          perimeter+=span;
+        }
+        if(Math.abs(perimeter-2*(b.w+b.d))>1e-6)throw Error('Incomplete house on '+b.road);
+        homes++;
+      }
+      if(!homes)throw Error('Expected residential walls');
+    }
     const solids=Array.from(chunks.values(),ch=>[ch.key,ch.boxes.map(box=>({...box}))]);
     for(const type of Object.keys(CAR_TYPES)){
       for(const geo of carGeo(type,0x334455))
@@ -171,7 +192,7 @@ async function run(visuals,missing=false){
         approaches.push(azW(s,gate.u,gate.v-5),azW(s,gate.u,gate.v-26));
     }
     const places=[...shore,...approaches.map(([x,z])=>({x,z})),V2_START,RD_NODES.w,
-      {x:14545,z:-2710},...TW_BLD.filter(b=>b.road==='Market Street')];
+      {x:14545,z:-2710},...TW_BLD];
     for(const point of places){
       const cx=Math.floor(point.x/CH),cz=Math.floor(point.z/CH),key=cx+','+cz;
       if(tested.has(key))continue;

@@ -9,6 +9,7 @@ At street level, start at Sunset Cay car hire and head to Market Street.
 Open `dist/experiment.html` after a build, or run `npm run dev` and use the address Vite
 prints with one of these query strings. The graphics preset is still under **O**.
 
+- `?world=new&visuals=all&start=homes` starts in the gardens behind Coast Road.
 - `?world=new&visuals=all&start=access` faces the path to Cove Beach beside Sunset Cay Hotel.
 - `?world=new&visuals=all&start=resort` faces the bar at Town Beach.
 - `?world=new&visuals=all&start=marina` starts on the sand facing the pier.
@@ -23,6 +24,41 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Harbour Town gardens
+
+Open `dist/homes.html` and follow the stepping stones toward the yellow house.
+Turn along the row to see the different balconies, garden borders and shades.
+The passage off Market Street also shows the side gardens from pavement level.
+Use `?world=new&visuals=homes&start=homes` to see this pass on its own.
+
+The [performance report](homes-performance.md) compares the previous build
+with this one. The local gallery at `screenshots/fidelity/homes.html` has nine
+residential views, including one at dusk, and seven wider views.
+The Low test at car hire kept 109 draw calls. Mean software frame time
+increased 5.7% on Low and 7.9% across the Medium views. The largest increase
+in visible mesh buffers was about 13.6 MiB. Hardware timings remain unmeasured.
+
+- `js/homegardens.js` uses the existing 330 residential footprints. The
+  layout fits 324 rear gardens and dresses 173 exposed side walls. It tries
+  smaller plots near other buildings, roads and beach paths. Each garden
+  has a fixed seed. Loading the neighbourhood from a different direction
+  leaves the layout intact.
+- A doorway needs a clear approach and a suitable ground height. The layout
+  tries another window bay if an existing tree blocks the way. The walking
+  test checks the shortcut, garden overlaps and all 223 paths against
+  tree trunks. The stones follow the terrain triangles. The grass and shrub
+  generators skip the paving after drawing their original random numbers.
+- The wall mesh finishes incomplete window bays with plain siding.
+  The regression test checks the window edges and total wall length of
+  each house. It also compares terrain and collisions across 73 island tiles.
+  Window frames, balcony rails, awnings, flowers and borders share the town's
+  existing meshes and detail distances. The extra 7,526 bytes in the game
+  script include the preview. No new third-party assets are required.
+- Rear doors are decorative. Houses retain their original solid walls.
+  Low fences and planting are passable, and some leaves may overlap nearby
+  shrubs. The small fittings disappear at a distance. Shops keep their
+  existing rear walls, so some rows still have plain shop backs.
 
 ## Beach paths and gardens
 
@@ -559,6 +595,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
+| `homes` | Harbour Town house walls, garden doors, stepping stones, low rails and climbing plants. |
 | `access` | Dune crossings, planted paths, palms and the transition between grass and sand on the five managed beaches. |
 | `resort` | Beach bars, lifeguard towers, nets, towels, parasols, sunbeds, beachgoers and the hotel seafront. |
 | `marina` | Timber piers, mooring fittings, speedboats, rowing boats and jet skis. |
@@ -615,6 +652,25 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the garden comparison, set `PREVIOUS_URL` to the file URL for
+`index.html` built from `0dc3c0c`. Run the general comparison above first
+to generate the shared asset and motion checks.
+
+```sh
+views='^(harbour|islands|market|portrait|jungle|summit|farm|gardens|patio|lane|sidewall|border|palmrow|hillside|porch|evening)$'
+for prefix in iteration16/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  PROFILE_NAME="${prefix}homes" PROFILE_URL="$url" node tools/visual-benchmark.js
+  HOMES=1 SETTLE_PLANTS=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}homes" "$views"
+done
+node tools/visual-report.js --homes
+node tools/visual-homes-check.js
+node tools/visual-access-check.js
+node tools/visual-smoke.js
+node tools/visual-viewer-check.js
+```
 
 For the beach path comparison, set `PREVIOUS_URL` to the file URL for
 `index.html` built from `bc90c9e`. Run these commands after the general

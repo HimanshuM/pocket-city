@@ -44,6 +44,7 @@ try {
   if(process.env.MARINA)closeups.push('marina','gatehouse','walkway','berths','speedboat','cockpit','dinghy','jetski','pier','moorings');
   if(process.env.RESORT)closeups.push('parasols','lifeguard','bar','sundown','court','sunbeds','towels','sandcastle','seafront','azure');
   if(process.env.ACCESS)closeups.push('approachway','crosswalk','crescent','covegate','baygate','lagoonwalk','covewalk');
+  if(process.env.HOMES)closeups.push('gardens','patio','lane','sidewall','border','palmrow','hillside','porch','evening');
   if(process.env.BEACON)closeups.push('point','approach','keeper','entrance','spiral','lantern','gallery','sweep','bank');
   if(process.env.RUINS)closeups.push('ruins','gate','well','keep','crypt','grotto','passage');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
@@ -254,6 +255,26 @@ try {
         const [tx,tz]=at(tu,tv);
         floor=v2Drawn(x,z);eye=[0,h,0];target=[tx-x,v2Drawn(tx,tz)+th-floor,tz-z];fov=angle;
       }
+      // Offsets along the house and out from its rear wall, in metres.
+      const home={
+        gardens:[91,-14,24,10,7,2,1.4,56],
+        patio:[91,-1,11.5,1.72,-.5,0,2.55,59],
+        lane:[235,8,-14,1.7,6,4,1.9,62],
+        sidewall:[181,-12,-1,1.75,-5,-5,3.2,69],
+        border:[425,-7,9,1.7,3,3,1.25,57],
+        palmrow:[324,0,12,5,-10,2,2.4,63],
+        hillside:[214,-6,14,2,3,1,2.85,60],
+        porch:[262,-2,6,1.65,-1,0,1.85,64],
+        evening:[75,8,13,2,-3,1,3,59]
+      }[name];
+      if(home){
+        const [i,a,b,h,u,v,th,angle]=home,B=TW_BLD[i];
+        if(B.shop)throw Error('Expected house at '+i);
+        const at=(p,q)=>[B.x+p*B.c-(q+B.d/2)*B.s,B.z-p*B.s-(q+B.d/2)*B.c];
+        [x,z]=at(a,b);
+        const [tx,tz]=at(u,v);
+        floor=v2Drawn(x,z);eye=[0,h,0];target=[tx-x,B.y0+th-floor,tz-z];fov=angle;
+      }
       pocketCity.goTo(x,z);
       const F=focus();
       for(let i=0;i<450;i++){updateStreaming(F);updateNwTown(F);if(NEW_WORLD)updateNwCity(F);if(streamReady(F)&&(!v2Keep(F)||V2_KEEP.tiles.every(([a,b])=>chunks.has(a+","+b)))&&i>=45)break;}
@@ -263,7 +284,7 @@ try {
       player.man.g.visible=['market','portrait','player','arrival'].includes(name);
       camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      const time={sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
+      const time={evening:.76,sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
       setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
       if(resort||access){
         const now=performance.now;
