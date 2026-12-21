@@ -1,5 +1,5 @@
 /* ---------- world v2: Sunset Cay's harbour town ---------- */
-import {nearFittings} from './distance.js';
+import {nearFittings,shopRange} from './distance.js';
 import {climbingRose} from './islandgarden.js';
 import {detailed} from './visuals.js';
 import {shopDisplay,shopFacade,shopLetters} from './shopfront.js';
@@ -226,9 +226,11 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
     twFrame([k.B,P,G,k.I,k.GL,k.V],B.x-X,B.z-Z,B.h,()=>{
       if(y0-yb>0.05)P.box(0,yb,0,w+0.1,y0-yb,d+0.1,0x9a958a);  // a stone plinth where the ground falls away
       if(B.shop){const [name,sc]=B.shop;
+        const roomStart=k.I.i.length;
         // the shop you walk into (js/v2shops.js), the floors above it, a fascia with the name in lights, an awning
         inside=shopDraw(k,B,P,G,k.I,k.GL);townWalls(k.B,B);
         if(detailed('street'))shopDisplay(k.I,B,SH_DOOR);
+        shopRange(k.I,roomStart);
         if(detailed('buildings'))shopFacade(P,G,B,SH_DOOR);
         else{
           P.box(0,y0+2.75,front+0.08,w-0.3,0.75,0.16,shade(sc,0.55));
@@ -242,12 +244,16 @@ function twDraw(k,cx,cz){const T=TW_TILES.get(wrapCX(cx)+','+wrapCZ(cz));if(!T)r
       if(B.shop&&serviceArt)serviceRoof(P,B);
       const propStart=P.i.length,plantStart=k.V.i.length;
       if(detailed('buildings'))townJoinery(P,B);
-      if(B.shop&&serviceArt)serviceYard(P,G,k.V,B,heights);
+      if(B.shop&&serviceArt){
+        const start=P.i.length;
+        serviceYard(P,G,k.V,B,heights);
+        nearFittings(P,start,true);
+      }
       if(!B.shop&&homeArt)homeGarden(P,k.V,G,B,heights);
       if(!B.shop&&kk.garden&&(B.road==='Market Street'||hash2(B.x,B.z)%3===0))climbingRose(P,k.V,B);
       if(!B.shop&&detailed('street'))doorLight(P,G,B);
       bldTrim(kk,0,0,w,d,y0,fl,B.shop?'classic':'house',col,{town:true,clearSign:B.shop&&detailed('buildings'),seed:[B.x,B.z],front:2,kind:B.shop?'shop':'house',roof:B.flat?'flat':'gable',p:0.62});
-      nearFittings(P,propStart);nearFittings(k.V,plantStart);
+      nearFittings(P,propStart,true);nearFittings(k.V,plantStart,true);
     });
     if(inside){shopSolids(k,B,inside);if(B.st)k.boxes.push(...upShell(B,top));else k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),y0+SH_CEIL+0.1));}  // (with stairs: only its outer walls, roof and cellar walls, js/v2upstairs.js)  // (its walls and fittings; the floors above, solid only from its ceiling up)
     else k.boxes.push(oBoxMake(B.x,B.z,B.h,w/2+0.05,d/2+0.05,top+(B.flat?0.9:4),yb-1));}}

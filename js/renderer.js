@@ -306,7 +306,7 @@ function mirUpdate(){const u=MIR.u,cu=MIR.cu,p=player;
     cu.mcOn.value=1-smooth(MIR_NEAR,MIR_FAR,c.d);cu.mcN.value.set(c.nx,c.nz,c.k);cu.mcA.value.set(c.cx,c.cz,c.tx,c.tz);cu.mcB.value.set(c.half,c.top);cu.mcRes.value.set(_mirS.x,_mirS.y);}
 }
 function renderFrame(){
-  showFittings(chunks,camera.position,OPT.preset);
+  showFittings(chunks,camera.position,OPT.preset,camera,sun);
   posePlayer(player.man,!!cam.fpOn);
   poseCrowds(scene,camera,OPT.preset);
   poseContacts(scene,player,groundY);

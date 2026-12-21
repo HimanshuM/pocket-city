@@ -1,5 +1,5 @@
 /* ---------- world v2: Sunset Cay ---------- */
-import {landscape,finishFittings} from './distance.js';
+import {landscape,finishFittings,townBatch} from './distance.js';
 import {terrainArt} from './groundcover.js';
 import {detailed} from './visuals.js';
 import {gardenBed,gardenMesh,islandTree,palmCrown} from './islandgarden.js';
@@ -238,6 +238,9 @@ function v2Chunk(cx,cz){
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:k.cars,signals:[],lamps:k.lamps,hlamps:k.hlamps,lanes:[],doors:[],raised:k.raised,rails:[],paved:[],glows:k.glows,
     type:'v2',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats:k.seats,v2h:hs,v2f:hf,inner:mI};  // (inner: the shops' insides, drawn only near: updateShopFolk in js/v2shops.js)
   if(propLimit!==null||plantLimit!==null||stoneLimit!==null)ch.fittings=[[mP,propLimit],[mV,plantLimit],[mT,stoneLimit]].filter(([m,n])=>m&&n!==null);
+  townBatch(ch,mP,k.P,propLimit);
+  townBatch(ch,mV,k.V,plantLimit);
+  townBatch(ch,mI,k.I);
   for(const c of k.cars)c.src=ch;
   ch.ao=new Float32Array(k.ao);AO.v++;
   chunks.set(key,ch);}

@@ -80,11 +80,16 @@ function horizonIndex(mesh,g,index,patches,focus){
 }
 // Move the indices of the small fittings to the end of their existing mesh.
 // Their vertices stay in the house frame until twFrame finishes the building.
-function nearFittings(builder,start){
+function nearFittings(builder,start,town=false){
   if(!landscape||start===builder.i.length)return;
   const tail=builder.closeIndices??=[];
+  if(town)(builder.townRanges??=[]).push([tail.length,tail.length+builder.i.length-start]);
   for(let i=start;i<builder.i.length;i++)tail.push(builder.i[i]);
   builder.i.length=start;
+}
+
+function shopRange(builder,start){
+  if(landscape&&builder.i.length>start)(builder.townRanges??=[]).push([start,builder.i.length]);
 }
 
 function finishFittings(builder){
@@ -94,18 +99,84 @@ function finishFittings(builder){
   return count;
 }
 
-function showFittings(chunks,position,quality){
+// The town still draws one batch per material. Save only the variable tail
+// of its index buffer. Vertices are in tile space now, after twFrame.
+function townBatch(ch,mesh,builder,offset=0){
+  if(!mesh||!builder.townRanges)return;
+  const g=mesh.geometry,idx=g.index,first=offset+builder.townRanges[0][0];
+  const source=idx.array.slice(first),pos=g.attributes.position;
+  const parts=builder.townRanges.map(([a,b])=>{
+    const start=offset+a-first,end=offset+b-first;
+    const box=new THREE.Box3(),point=new THREE.Vector3();
+    for(let i=start;i<end;i++)box.expandByPoint(point.fromBufferAttribute(pos,source[i]));
+    box.expandByScalar(.75);
+    return {start,end,box,keep:true};
+  });
+  idx.setUsage(THREE.DynamicDrawUsage);
+  (ch.townBatches??=[]).push({mesh,first,parts,source,count:Infinity});
+}
+
+const ray=new THREE.Vector3();
+function needed(box,p,shadow){
+  for(const plane of view.planes){
+    const n=plane.normal;
+    // Keep an offscreen caster whenever its shadow could enter the view.
+    if(shadow&&n.dot(ray)>-1e-5)continue;
+    if(n.x*(p.x+(n.x<0?box.min.x:box.max.x))+
+       n.y*(p.y+(n.y<0?box.min.y:box.max.y))+
+       n.z*(p.z+(n.z<0?box.min.z:box.max.z))+plane.constant<0)return false;
+  }
+  return true;
+}
+
+function selectTown(batch,p,cam,shadow){
+  const {mesh,parts,first,source}=batch,g=mesh.geometry,index=g.index;
+  let changed=false;
+  for(const part of parts){
+    const keep=!cam||needed(part.box,p,shadow&&mesh.castShadow);
+    if(keep!==part.keep){changed=true;part.keep=keep;}
+  }
+  if(changed){
+    let read=0,write=first;
+    // Preserve ungrouped fittings before, between and after town buildings.
+    for(const part of parts){
+      if(part.keep)continue;
+      index.array.set(source.subarray(read,part.start),write);
+      write+=part.start-read;
+      read=part.end;
+    }
+    index.array.set(source.subarray(read),write);
+    const count=write+source.length-read;
+    batch.count=count===index.count?Infinity:count;
+    if(count>first){
+      index.updateRange.offset=first;
+      index.updateRange.count=count-first;
+      index.needsUpdate=true;
+    }
+  }
+  g.setDrawRange(0,batch.count);
+}
+
+function showFittings(chunks,position,quality,cam,light){
   if(!landscape)return;
+  if(cam){
+    cam.updateMatrixWorld();
+    view.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    if(light?.castShadow)ray.subVectors(light.target.position,light.position).normalize();
+  }
   const range=quality==='low'?54:quality==='high'?152:100;
   for(const ch of chunks.values()){
-    if(!ch.fittings)continue;
+    if(!ch.fittings&&!ch.townBatches)continue;
     const p=ch.grp.position;
     const dx=Math.max(0,Math.abs(p.x-position.x)-HALF),dz=Math.max(0,Math.abs(p.z-position.z)-HALF);
     const near=dx*dx+dz*dz<=range*range;
-    for(const [mesh,limit] of ch.fittings){
+    if(ch.fittings)for(const [mesh,limit] of ch.fittings){
       mesh.visible=near||limit>0;
       mesh.geometry.setDrawRange(0,near?Infinity:limit);
     }
+    if(ch.townBatches)for(const batch of ch.townBatches){
+      if(batch.mesh===ch.inner?batch.mesh.visible:near)selectTown(batch,p,cam,light?.castShadow);
+    }
   }
 }
-export {landscape,horizonIndex,nearFittings,finishFittings,showFittings};
+export {landscape,horizonIndex,nearFittings,finishFittings,shopRange,townBatch,showFittings};
