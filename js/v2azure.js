@@ -275,7 +275,7 @@ function azBeach(S,nav,id,u,from){nav.n('gap'+id,u,-S.D/2+1);nav.n('sea'+id,u,-S
 function azFence(K,S,u0,v0,u1,v1){const cu=(u0+u1)/2,cv=(v0+v1)/2,su=Math.max(Math.abs(u1-u0),0.4),sv=Math.max(Math.abs(v1-v0),0.4),st=S.style,{r}=K;
   if(st==='modern'){K.b(cu,-0.4,cv,su,1.5,sv,0xf2f2ee);K.b(cu,1.1,cv,su+0.08,0.1,sv+0.08,AZ_BLUE);K.sol(cu,cv,su,sv,1.2);}
   else if(st==='tropic'){K.b(cu,0,cv,su,1.7,sv,0xc8b06a);for(const y of [0.35,1.3])K.b(cu,y,cv,su+0.06,0.08,sv+0.06,0x8a6a3a);
-    const L=Math.max(su,sv),n=Math.round(L/3);for(let i=0;i<=n;i++){const t=i/n-0.5;K.b(cu+(su>sv?t*su:0),0,cv+(sv>su?t*sv:0),0.16,1.95,0.16,AZ_DARK);}K.sol(cu,cv,su,sv,1.7);}
+    const L=Math.max(su,sv),n=Math.max(1,Math.round(L/3));for(let i=0;i<=n;i++){const t=i/n-0.5;K.b(cu+(su>sv?t*su:0),0,cv+(sv>su?t*sv:0),0.16,1.95,0.16,AZ_DARK);}K.sol(cu,cv,su,sv,1.7);}
   else{K.b(cu,-0.4,cv,su,2.2,sv,ESTONE);K.b(cu,1.8,cv,su+0.2,0.14,sv+0.2,ESTONE2);K.sol(cu,cv,su,sv,1.9);
     const L=Math.max(su,sv);for(let x=-L/2+2;x<L/2-1;x+=5+r()*4)if(r()<0.6){const a=su>sv?cu+x:cu,b=sv>su?cv+x:cv;K.k.P.blob(a,K.Y+1.6,b,2.2,0.9,1.0,pick([0xd04a8a,0xe0609a,0xb83a78],r),{seg:7,rings:4});}}}
 // what every resort has: the ground, its boundary (gaps in the back for the beach, the gate in front), the main building,
