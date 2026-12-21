@@ -1,5 +1,6 @@
 /* Stable adult appearances for both the skeletons and the instanced crowd.
    These choices never draw from the simulation's random sequence. */
+import {streetStyle} from './streetmotion.js';
 import * as THREE from 'three';
 import {hash2,pick,rng,SHIRTS,PANTS} from './util.js';
 
@@ -32,7 +33,7 @@ function citizenLook(m){
   const scale=new THREE.Vector3(width,height,.94+r()*.15);
   // Keep the original pinstripes, jacket lapels and work uniforms clear.
   const pattern=top===shirt||name==='walker'||name==='elder'?0:Math.max(0,Math.floor(r()*6)-2);
-  return {variant,col:[top,legs,tone,colour],scale,
+  return {variant,motion:streetStyle(key),col:[top,legs,tone,colour],scale,
     skin:gain,
     pattern,hairSize:[1.27,1.15,1.08,1.11,1.08,1.19][variant],
     shortSleeves:![0,2].includes(variant),shorts:variant===3};

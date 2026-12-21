@@ -1,4 +1,5 @@
 /* ---------- boot ---------- */
+import {stepStreetClock} from './streetmotion.js';
 import {$,CH,FAR_CZ,NEW_WORLD,OLD_WORLD,OPT,R,WORLD_KEY,clamp} from './util.js';
 import {nwBuild,nwOverlay} from './nwworld.js';
 import {updateRegions} from './nwregion.js';
@@ -293,6 +294,7 @@ function loop(now){
   requestAnimationFrame(loop);
   const raw=(now-last)/1000,dt=clamp(raw,0,0.05);last=now;  // (never negative: the first frame's time can come from before last was set)
   frame++;tickFps(raw);
+  stepStreetClock(dt);
   const inp=readInput();
   rigRest(player.man);  // (your body straight and your head level, unless walking says otherwise: js/people.js)
   OLD_WORLD&&updateShips(dt);  // (the old world's things: skipped in the new world, NEW_WORLD) (before you: aboard, you move with your ship)

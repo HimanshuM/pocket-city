@@ -1,4 +1,5 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
+import {prepareFace,poseFace} from './streetmotion.js';
 import * as THREE from 'three';
 import {styles,citizenLook,fitCitizen} from './wardrobe.js';
 import {clamp} from './util.js';
@@ -41,6 +42,7 @@ function loadModel(name){
         o.castShadow=o.receiveShadow=true;
         o.frustumCulled=false;
         const mat=o.material;
+        if(name!=='traveller')prepareFace(o);
         if(mat.name==='brows'){
           mat.alphaTest=.06;mat.transparent=true;mat.depthWrite=false;
         }
@@ -98,7 +100,7 @@ function extremities(b,m,side){
 
   // Counter the spread of the arms at speed and close the fingers progressively.
   const grip=.27+.65*run+.18*air;
-  b['wrist'+side].rotation.set(.055+.08*run,sign*.14,-sign*(.04+.16*run));
+  b['wrist'+side].rotation.set(.055+.08*run,sign*.14,(m['arm'+side].wrist||0)-sign*(.04+.16*run));
   b['knuckles'+side].rotation.z=-sign*grip*.76;
   b['fingers'+side].rotation.z=-sign*(.26+grip*.94);
   b['thumb'+side].rotation.set(-.13-.41*grip,0,-sign*grip*.18);
@@ -111,7 +113,9 @@ function syncPose(model,m){
     b.chest.scale.copy(m.up.scale);
     b.neck.quaternion.copy(m.neck.quaternion);
   }else{
-    b.chest.rotation.set(-(m.lean||0),m.tw||0,0);
+    b.chest.rotation.set(-(m.lean||0),m.tw||0,m.roll||0);
+    b.chest.scale.z=1+(m.breath||0);
+    b.neck.rotation.set(m.pitch||0,m.yaw||0,m.tilt||0);
   }
   for(const side of ['L','R']){
     const arm=m['arm'+side],leg=m['leg'+side];
@@ -212,12 +216,13 @@ function poseCrowds(scene,camera,quality){
     fitBeachKit(model,m);
     if(!m.beachKit)fitCitizen(model,m.appearance);
     root.visible=true;
-    root.position.copy(m.g.position);
-    root.position.y+=(m.bob||0)*m.g.scale.y;
+    // Use the exact translation and scale already computed for the distant body.
+    root.position.setFromMatrixPosition(m.g.matrix);
     root.quaternion.copy(m.g.quaternion);
     root.scale.copy(m.g.scale);
     if(m.appearance)root.scale.multiply(m.appearance.scale);
-    syncPose(model,m);
+    syncPose(model,m.streetPose||m);
+    poseFace(model.head,m.appearance?.motion);
     previousAdults.add(m);
     posedAdults.push({model,actor:m.g});
     const masked=nearby.get(C).masked;
