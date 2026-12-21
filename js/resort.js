@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {GB} from './geometry.js';
 import {rng,shade} from './util.js';
 import {detailed} from './visuals.js';
+import {nearFittings} from './distance.js';
 import {signText} from './depots.js';
 
 const resortArt=detailed('resort');
@@ -18,7 +19,8 @@ function cloth(P,q,n,col){
   P.quad(q.reverse(),n.map(x=>-x),shade(col,.84));
 }
 
-function parasol(P,x,y,z,radius,col,style){
+// Hotel meshes aren't streamed tiles. Keep all their indices in place.
+function parasol(P,x,y,z,radius,col,style,tiled=false){
   const hem=y+radius*.34,panels=style===1?10:8;
   const prev=P.uvy;
   P.uvy=.47;
@@ -39,25 +41,29 @@ function parasol(P,x,y,z,radius,col,style){
     const fall=j=>style===1?.085:.065+(j%2?.1:0);
     const tip=(j,h)=>point(j,1,-fall(j)+h);
     cloth(P,[point(i,1),point(i+1,1),tip(i+1,.015),tip(i,.015)],[c,0,s],fabric);
+    const start=P.i.length;
     cloth(P,[tip(i,.015),tip(i+1,.015),tip(i+1,0),tip(i,0)],[c,0,s],edge===linen?col:linen);
     if(!(i%2)){
       trim(P,[x,y-.08,z],rim(i,.62,-.02),.012,cedar);
       trim(P,rim(i,.62,-.02),rim(i,1,-.01),.011,teak);
     }
+    if(tiled)nearFittings(P,start);
   }
   if(style===1)P.cyl(x,hem-.015,z,radius*.32,.11,col,10,.055,{twoSided:true});
   P.cyl(x,hem+(style===1?.09:0),z,.062,.068,brass,8,.038);
   P.uvy=prev;
 }
 
-function daybed(P,x,y,z,dir,col){
+function daybed(P,x,y,z,dir,col,tiled=false){
   const Z=v=>z+v*dir;
   for(const side of [-1,1]){
     const a=x+side*.315;
     P.box(a,y-.12,z,.055,.09,1.89,teak);
     for(const v of [-.72,.65])P.box(a,y-.49,Z(v),.058,.39,.074,cedar);
+    const start=P.i.length;
     trim(P,[a,y-.06,Z(.32)],[a,y+.63,Z(.89)],.032,teak);
     trim(P,[a,y-.08,Z(.85)],[a,y+.37,Z(.67)],.022,brass);
+    if(tiled)nearFittings(P,start);
   }
   const prev=P.uvy;
   P.uvy=.47;
@@ -70,7 +76,9 @@ function daybed(P,x,y,z,dir,col){
     cloth(P,dir>0?q.reverse():q,[0,.65,-.76*dir],colour);
   };
   face(0,.79,col);face(.79,.86,linen);face(.86,1,col);
+  const start=P.i.length;
   P.blob(x,y+.44,Z(.70),.57,.18,.18,linen,{seg:8,rings:4,n:3});
+  if(tiled)nearFittings(P,start);
   P.uvy=prev;
 }
 
@@ -85,10 +93,12 @@ function blanket(P,x,Y,col){
     strip(a,b,-.42,.42,[2,4,11,13].includes(i)?linen:col);
     for(const s of [-1,1])strip(a,b,.434*s-.014,.434*s+.014,linen);
   }
+  const start=P.i.length;
   for(let i=-7;i<=7;i++)for(const s of [-1,1]){
     const a=.056*i;
     strip(s*.96,s*(1+.012*Math.cos(i)),a-.009,a+.009,linen);
   }
+  nearFittings(P,start);
   P.uvy=prev;
 }
 
@@ -134,10 +144,12 @@ function volleyball(P,y,Y){
     for(let j=0;j<6;j++)P.cyl(0,y+2.45+j*.115,4*s,.014,.116,j%2?rescue:linen,5);
   }
   const top=v=>y+2.47-.085*(1-v*v/21.16);
+  const start=P.i.length;
   for(let j=0;j<=50;j++){
     const v=(j-25)*.18;
     P.box(0,top(v)-.9,v,.013,.89,.013,ink);
   }
+  nearFittings(P,start);
   for(let j=0;j<=6;j++)for(let i=-3;i<3;i++){
     const v=4.6*i/3,w=4.6*(i+1)/3;
     const pt=z=>[0,top(z)-.15*j,z];
@@ -228,6 +240,7 @@ function kiosk(P,G,y,r,paint){
       P.box(s*1.27,y+h,1.29,1.29,.049,.32,teak);
       G.box(s*1.27,y+h-.015,1.25,1.24,.015,.053,0xffbe71);
     }
+    const start=P.i.length;
     for(let i=0;i<18;i++){
       const x=s*(.73+(i%6)*.208),h=y+.954+Math.floor(i/6)*.555;
       const glass=[0x168576,0x893b27,0x71c9ca,0xb16627,0x254753][i*7%5];
@@ -237,11 +250,14 @@ function kiosk(P,G,y,r,paint){
       P.cyl(x,h+H+.049,1.26,.024,.08,glass,6);
       P.cyl(x,h+.044,1.26,.054,.083,i%2?linen:brass,7);
     }
+    nearFittings(P,start);
     trim(P,[s*1.65,y+2.62,-1.52],[s*1.65,y+2.2,-1.52],.013,ink);
     P.cyl(s*1.65,y+2.15,-1.52,.18,.19,brass,10,.043);
     G.blob(s*1.65,y+2.04,-1.52,.16,.19,.16,0xffdf94,{seg:8,rings:5});
+    const fruit=P.i.length;
     P.cyl(s*1.67,y+1.12,-1.44,.11,.101,brass,9,.2);
     for(let i=0;i<6;i++)P.blob(s*1.67+.107*Math.cos(i*1.25),y+1.19+r()*.06,-1.44+.105*Math.sin(i*1.25),.114,.119,.115,i%2?0xf49623:0x94b02f,{seg:6,rings:4});
+    nearFittings(P,fruit);
   }
   P.box(0,y+1.17,1.37,1.18,1.24,.09,ink);
   for(const [i,label] of ['MANGO','LIME','COCO'].entries())signText(P,label,0,y+2.07-i*.33,1.31,.034,i===1?0xc6dc92:linen,'-z',true);
@@ -264,18 +280,24 @@ function resortSpot(P,G,it,y,Y){
     case 'bar': kiosk(P,G,y,r,paint);break;
     case 'tower': lifeguard(P,y);break;
     case 'court': volleyball(P,y,Y);break;
-    case 'castle': sandFort(P,y);break;
+    case 'castle': {
+      const start=P.i.length;
+      sandFort(P,y);
+      nearFittings(P,start);
+      break;
+    }
     case 'towels':
     case 'loungers': {
       const style=Math.floor(r()*3),colour=()=>canvas[Math.floor(r()*canvas.length)];
       const accent=r()<.42?paint:colour();
-      parasol(P,.9,y+2.04+r()*.19,.2,1.37+r()*.26,accent,style);
+      parasol(P,.9,y+2.04+r()*.19,.2,1.37+r()*.26,accent,style,true);
       for(const u of [-.6,.6]){
         const col=r()<.6?accent:colour();
-        if(it.t==='loungers')daybed(P,u,y+.34,0,1,col);
+        if(it.t==='loungers')daybed(P,u,y+.34,0,1,col,true);
         else blanket(P,u,Y,col);
       }
       if(r()<.58){
+        const start=P.i.length;
         const x=-1.23,z=.52,h=Y(x,z);
         P.cyl(x,h-.03,z,.124,.32,0xd39955,10,.20);
         P.cyl(x,h+.27,z,.204,.042,paint,10);
@@ -284,6 +306,7 @@ function resortSpot(P,G,it,y,Y){
           trim(P,[x-.13,h+.3,z+t],[x,h+.51,z+t],.015,teak);
           trim(P,[x,h+.51,z+t],[x+.13,h+.3,z+t],.015,teak);
         }
+        nearFittings(P,start);
       }
       break;
     }
