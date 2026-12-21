@@ -9,6 +9,7 @@ At street level, start at Sunset Cay car hire and head to Market Street.
 Open `dist/experiment.html` after a build, or run `npm run dev` and use the address Vite
 prints with one of these query strings. The graphics preset is still under **O**.
 
+- `?world=new&visuals=all&start=service` starts behind the Market Street bakery.
 - `?world=new&visuals=all&start=homes` starts in the gardens behind Coast Road.
 - `?world=new&visuals=all&start=access` faces the path to Cove Beach beside Sunset Cay Hotel.
 - `?world=new&visuals=all&start=resort` faces the bar at Town Beach.
@@ -24,6 +25,49 @@ The game remembers the world selection. Use `?world=old` to return to the origin
 The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
+
+## Harbour Town shops and roofs
+
+Open `dist/service.html` after building. Walk towards the tray rack behind
+the Market Street bakery. Follow the row to see how the signs, service doors
+and delivery space vary by shop. For overhead views, open
+`screenshots/fidelity/service.html` and select the skylights or the café roof.
+The [performance report](service-performance.md) covers the same 16 views.
+Use `?world=new&visuals=service&start=service` to isolate this pass.
+
+- The shop fittings use the existing building frames. `js/shopservice.js`
+  follows the roof pitch for solar panels, skylights and chimney stacks.
+  Flat roofs have raised panels, air conditioning and ducts. Roof details
+  stay with the streamed building. Small fixtures, signs, delivery pads and
+  planting follow the existing town detail distances.
+- `js/homegardens.js` fits the delivery pads after the residential plots.
+  It checks the road, garden, building, tree and beach path clearances.
+  On steep foundations the rear wall has a high window instead of a door.
+  The original counter, stairs, staff, seats and shop entrance stay in place.
+- `js/shopmaterials.js` generates one 1024 × 1024 texture sheet locally for
+  all 16 business types. It uses the existing shop colours and system fonts.
+  The game shares the sheet across the town and draws the details in the
+  tile's existing prop mesh. No new external files, licences or credits are
+  needed. The sheet and the art code are included in the offline build.
+- Service doors and rooftop windows are decorative. The original rear wall
+  stays solid. Players can pass through crates, plants and tray racks.
+  Equipment is static. The sky tint on the small panes is painted into the
+  sheet and does not change with the viewing angle.
+
+The walk test entered and left the bakery through the shopfront and
+reached the counters of all 186 businesses. It checked 155 paved delivery
+areas for overlap and grass clearance. Of the 186 roofs, 32 are flat.
+The offline script grew by 12,327 bytes. At car hire, Low held at 109
+draw calls, with 5,142 additional triangles. Mean frame time on SwiftShader
+rose from 314.8 to 356.9 ms. Profile the new fittings at street level on
+the target hardware before raising the detail distances.
+
+At the bakery, the Medium view added 86,065 triangles and 9.62 MiB of
+visible geometry across the scene. Mean frame time over the 16 views
+rose by 18.5%. Treat that figure as a rough guide. One of the two
+Harbour Lane frames took 6.04 seconds and the other took 2.49 seconds.
+For the next pass, check how much of the hidden rear detail still draws
+from the high street, especially the trays, canopy brackets and planters.
 
 ## Harbour Town gardens
 
@@ -595,6 +639,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
 | `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
+| `service` | Commercial roofs, rear walls, delivery signs and service areas in Harbour Town. |
 | `homes` | Harbour Town house walls, garden doors, stepping stones, low rails and climbing plants. |
 | `access` | Dune crossings, planted paths, palms and the transition between grass and sand on the five managed beaches. |
 | `resort` | Beach bars, lifeguard towers, nets, towels, parasols, sunbeds, beachgoers and the hotel seafront. |
@@ -652,6 +697,26 @@ sample counts. It writes an offline slider gallery at `screenshots/fidelity/comp
 and a tracked Markdown report. PNG files, raw timings and motion sheets live under
 `screenshots/fidelity/` in the local workspace. As with the game's other screenshots,
 Git ignores these files.
+
+For the shop comparison, set `PREVIOUS_URL` to the file URL for
+`index.html` built from `2eda181`. Run the general comparison above first
+to generate the shared asset and motion checks.
+
+```sh
+views='^(harbour|islands|market|portrait|jungle|summit|farm|deliveries|bread|workshop|flowers|shutter|flatdeck|pitches)$'
+for prefix in iteration17/ ''; do
+  url="file://$PWD/dist/index.html"
+  if [ -n "$prefix" ]; then url="$PREVIOUS_URL"; fi
+  PROFILE_NAME="${prefix}service" PROFILE_URL="$url" node tools/visual-benchmark.js
+  SERVICE=1 SETTLE_PLANTS=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}service" "$views"
+  SERVICE=1 SETTLE_PLANTS=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "${prefix}service-tail" '^(quay|closing)$'
+done
+node tools/visual-report.js --service
+node tools/visual-service-check.js
+node tools/visual-homes-check.js
+node tools/visual-smoke.js
+node tools/visual-viewer-check.js
+```
 
 For the garden comparison, set `PREVIOUS_URL` to the file URL for
 `index.html` built from `0dc3c0c`. Run the general comparison above first

@@ -45,6 +45,7 @@ try {
   if(process.env.RESORT)closeups.push('parasols','lifeguard','bar','sundown','court','sunbeds','towels','sandcastle','seafront','azure');
   if(process.env.ACCESS)closeups.push('approachway','crosswalk','crescent','covegate','baygate','lagoonwalk','covewalk');
   if(process.env.HOMES)closeups.push('gardens','patio','lane','sidewall','border','palmrow','hillside','porch','evening');
+  if(process.env.SERVICE)closeups.push('deliveries','bread','workshop','flowers','shutter','flatdeck','pitches','quay','closing');
   if(process.env.BEACON)closeups.push('point','approach','keeper','entrance','spiral','lantern','gallery','sweep','bank');
   if(process.env.RUINS)closeups.push('ruins','gate','well','keep','crypt','grotto','passage');
   if(process.env.PEAK)closeups.push('landing','descent','crest','cairn');
@@ -256,7 +257,18 @@ try {
         floor=v2Drawn(x,z);eye=[0,h,0];target=[tx-x,v2Drawn(tx,tz)+th-floor,tz-z];fov=angle;
       }
       // Offsets along the house and out from its rear wall, in metres.
-      const home={
+      const service={
+        deliveries:[218,-10,14,3.6,5,1,2.7,58],
+        bread:[218,1.5,6.1,1.68,0,0,1.85,62],
+        workshop:[385,5,9.5,1.68,-1,0,1.8,55],
+        flowers:[9,-3,7,1.72,1,0,1.7,61],
+        shutter:[328,1,5,1.54,0,0,1.7,63],
+        flatdeck:[323,7,4,20.5,0,-4.8,14.65,60],
+        pitches:[219,15,10,19,-6,-7,8.5,53],
+        quay:[264,14,16,6,-9,1,2,58],
+        closing:[275,-4,9,1.75,1,0,2,54]
+      }[name];
+      const home=service||{
         gardens:[91,-14,24,10,7,2,1.4,56],
         patio:[91,-1,11.5,1.72,-.5,0,2.55,59],
         lane:[235,8,-14,1.7,6,4,1.9,62],
@@ -269,7 +281,7 @@ try {
       }[name];
       if(home){
         const [i,a,b,h,u,v,th,angle]=home,B=TW_BLD[i];
-        if(B.shop)throw Error('Expected house at '+i);
+        if(!!B.shop!==!!service)throw Error('Unexpected building at '+i);
         const at=(p,q)=>[B.x+p*B.c-(q+B.d/2)*B.s,B.z-p*B.s-(q+B.d/2)*B.c];
         [x,z]=at(a,b);
         const [tx,tz]=at(u,v);
@@ -284,7 +296,7 @@ try {
       player.man.g.visible=['market','portrait','player','arrival'].includes(name);
       camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      const time={evening:.76,sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
+      const time={closing:.765,evening:.76,sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
       setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
       if(resort||access){
         const now=performance.now;
