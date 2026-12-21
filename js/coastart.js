@@ -172,4 +172,4 @@ function dressCoast(k){
   }
 }
 
-export {coastArt,dressCoast,farCoast};
+export {coastArt,dressCoast,farCoast,duneGrass};

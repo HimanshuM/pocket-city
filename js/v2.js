@@ -21,6 +21,7 @@ import {MOUNT,mountAt,mountBare,mountH,mountOnMap,mountOnMini} from './v2mount.j
 import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,cartStopDraw,castleClear,castleHole,
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,forestFar,
   forestOnMap,forestOnMini,hotelClear,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,
+  accessArt,accessTile,accessCell,accessDraw,accessFar,pathDistance,strandTint,
   coastArt,dressCoast,farCoast,horizonTree,marinaOnMap,marinaOnMini,oceanArt,RD_CELL,RD_GRID,RD_HW,rdNearRaw,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
   thingsDraw,trBankCell,trailOnMap,trailOnMini,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,
   twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -160,6 +161,7 @@ function coverAt(x,z){
 }
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
+  const access=accessTile(cx,cz);
   const k={V:new GB(),B:new GB(),P:new GB(),T:new GB(),G:new GB(),I:new GB(),GL:new GB(),U:new GB(),PL:new GB(),PW:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
   // The ground: a grid of F x F cells, 5 m each (V2_N across), or 2.5 m in a tile of steep ground (v2Fine: the
   // mountain's cliff and top), with a ring of points beyond the tile's edge so the shading at its edges is its
@@ -177,10 +179,13 @@ function v2Chunk(cx,cz){
   let hf=hs;if(fine){hf=new Float32Array((F+1)*(F+1));hf.N=F;for(let j=0;j<=F;j++)for(let i=0;i<=F;i++)hf[j*(F+1)+i]=H(i,j);}
   {const b=T.p.length/3,nAt=(i,j)=>{const gx=(H(i+1,j)-H(i-1,j))/(2*s),gz=(H(i,j+1)-H(i,j-1))/(2*s),l=Math.hypot(gx,1,gz);return [-gx/l,1/l,-gz/l];};
     for(let j=0;j<=F;j++)for(let i=0;i<=F;i++){const h=H(i,j),n=nAt(i,j),x=ox-HALF+i*s,z=oz-HALF+j*s;
-      T.p.push(-HALF+i*s,h,-HALF+j*s);T.n.push(...n);T.c.push(...v2Color(h,v2Dist(x,z),n[1],x,z));T.uv.push(0.02+_v2Rk[0],terrainArt?coverAt(x,z):.48);}
+      const d=v2Dist(x,z),col=v2Color(h,d,n[1],x,z);
+      if(access)strandTint(access,x,z,d,col);
+      T.p.push(-HALF+i*s,h,-HALF+j*s);T.n.push(...n);T.c.push(...col);T.uv.push(0.02+_v2Rk[0],terrainArt?coverAt(x,z):.48);}
     for(let j=0;j<F;j++)for(let i=0;i<F;i++){const x0=ox-HALF+i*s,z0=oz-HALF+j*s;
       if(!fine){if(caveCell(x0,z0)){caveSkin(T,i,j,nAt);continue;}if(tunHole(x0,z0)||castleHole(x0,z0)||hotelHole(x0,z0))continue;}  // (holes in front of the tunnel's mouths: js/v2tunnel.js; none in a fine tile)
       const a=b+j*(F+1)+i,c=a+F+1;
+      if(access&&accessCell(T,access,a,c,x0,z0,s))continue;
       if(terrainArt&&fine&&trBankCell(T,a,c,x0,z0,s))continue;
       T.i.push(a,c,c+1,a,c+1,a+1);}}
   // a cell of the cliff over the castle's cave, in fine cells (js/v2castle.js: caveSkinH): its edges are the ground's
@@ -209,6 +214,7 @@ function v2Chunk(cx,cz){
   {const rb=rng(hash2(cx,cz)^0x51ed),nb=Math.round(5+22*clamp((wood-0.4)/0.3,0,1));
     for(let i=0;i<nb;i++){const x=(rb()-0.5)*78,z=(rb()-0.5)*78,s=0.7+rb()*0.8,g=pick(GREENS,rb);
       if(v2Dist(ox+x,oz+z)<52||!v2Open(ox+x,oz+z,2.4+1.6*s,1.5,2,2,0)||v2Steep(hf,x,z,ox,oz)>0.6)continue;
+      if(access&&pathDistance(access,...v2Wrap(ox+x,oz+z))<2.65)continue;
       if(detailed('vegetation'))gardenBed(k.V,x,Y(x,z)-.1,z,s,hash2(ox+x,oz+z),false);
       else shrub(T,x,Y(x,z)-0.12,z,s,shade(g,0.92));}}
   V2_HOOK.draw&&V2_HOOK.draw(k,cx,cz);  // (the trail up Lone Peak: js/v2trail.js)
@@ -220,6 +226,7 @@ function v2Chunk(cx,cz){
   tunDraw(k,cx,cz);  // the Ridge Tunnel (js/v2tunnel.js)
   seaDraw(k,cx,cz,Y);seaShells(k,cx,cz);thingsDraw(k,cx,cz);beachDraw(k,cx,cz,Y);  // the reef, the wreck and the oysters (js/v2sea.js)
   if(coastArt)dressCoast(k);
+  if(access)accessDraw(k,access);
   const grp=new THREE.Group();grp.position.set(ox,0,oz);
   evenLight(k.I);const mI=meshOf(k.I,k.I.roomMaterial||propMat,!k.I.roomMaterial),mGL=meshOf(k.GL,airGlassMat,false);if(mI)mI.receiveShadow=false;if(mGL)mGL.renderOrder=3;  // (the shops' insides: no shadows on them; their glass)
   const mU=meshOf(k.U,tunMat,false);if(mU)mU.receiveShadow=false;  // (underground: its own light baked in)
@@ -283,6 +290,7 @@ function v2FarBlock(cx,cz){if(V2_FAR_BUDGET.n>0&&performance.now()-V2_FAR_BUDGET
       const fx=(x-cx*CH)/S-gi,fz=(z-cz*CH)/S-gj,gy=fz>fx?H(gi,gj)+fz*(H(gi,gj+1)-H(gi,gj))+fx*(H(gi+1,gj+1)-H(gi,gj+1)):H(gi,gj)+fx*(H(gi+1,gj)-H(gi,gj))+fz*(H(gi+1,gj+1)-H(gi+1,gj));
       v2FarTree(F,x,gy-0.7,z,s,g,a);}}  // (on the far ground as its 20 m grid draws it, which on a ridge is lower than the real ground)
   if(landscape&&coastArt)farCoast(F,cx,cz);
+  if(landscape&&accessArt)accessFar(F,cx,cz);
   if(V2_HOOK.far)V2_HOOK.far(F,cx,cz);
   if(landscape)delete F.roadHeight;
   return F;}

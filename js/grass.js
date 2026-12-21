@@ -19,7 +19,7 @@ import {terColor,terMat,terVN} from './terrain.js';
 import {MPR,MPR_W,MR_W,MTN_STREAMS,mprDist,mrKey,mtnStreamDist} from './mountains.js';
 import {addNightLights} from './nightlights.js';
 import {WIND_GLSL,WIND_U,addClouds} from './clouds.js';
-import {NWL_RK,castleHole,caveCell,hotelHole,nrdClear,nstKeep,ntwIn,nwField,nwGroundCol,nwWaterAt,tunHole,v2Dist,
+import {accessTile,pathDistance,v2Wrap,NWL_RK,castleHole,caveCell,hotelHole,nrdClear,nstKeep,ntwIn,nwField,nwGroundCol,nwWaterAt,tunHole,v2Dist,
   v2Grid,v2IsleAt,v2Open,v2Rock,TRAIL,trailNear,trBr} from './index.js';  // (files loaded later: index.js runs every module in order)
 /* Open ground was a flat sheet of green. Near the camera it now grows: tufts of grass (a few blades each, leaning
    every way, darker at the foot) and here and there drifts of wild flowers, swaying in the wind (js/clouds.js).
@@ -177,16 +177,20 @@ function grCellV2(ch,i,j,L,r,g){const hs=g.hs;const S=5,ox=(ch.cx+0.5)*CH,oz=(ch
   if(1/l<0.82||v2Rock(1/l,xm,zm)[0]>0.35)return;  // (too steep: bare; or rock, scree)
   // (Coral Key's verges, walking track and greens are mown right back to the plots)
   const rm=I&&I.id==='coral'?11.5:0.7,open=(x,z,m)=>v2Open(x,z,rm+m,0.4+m,0.5+m,0.5+m,m-1.5);
+  const access=g.access;
   const all=!near&&dm>58&&open(xm,zm,3.6),sol=grSolid(ch,x0,z0),dry=clamp((1-1/l)*5,0,0.35),col=[0.5,0.7,0.37].map((v,q)=>v*(1-dry)+[0.55,0.5,0.4][q]*dry);
   for(let b=0;b<GR_N;b++)for(let a=0;a<GR_N;a++){const x=x0+(a+r())*S/GR_N,z=z0+(b+r())*S/GR_N,q=r(),q2=r(),dens=terVN(x/11+3.3,z/11+7.7);
     if(q>0.2+1.2*dens)continue;
     if(!all&&(v2Dist(x,z)<46+8*q2||!open(x,z,0)))continue;
     const y=v2Grid(g.hf||hs,x-ox,z-oz);if(sol&&sol(x,y,z))continue;  // (hf: the ground as drawn, in finer cells on steep tiles)
+    const start=L.length;
     if(terrainArt){
       const lush=terVN(x*.43,z*.43);
       grPut(L,r,x,y,z,-gx/l,-gz/l,[.43+.09*lush,.53+.16*lush,.24+.06*lush],dens);
       L[L.length-GR_S+3]*=.69+lush*.71;
-    }else grPut(L,r,x,y,z,-gx/l,-gz/l,col,dens);}}
+    }else grPut(L,r,x,y,z,-gx/l,-gz/l,col,dens);
+    // Consume the same scatter sequence even for blades removed from the path.
+    if(access&&pathDistance(access,...v2Wrap(x,z))<1.89)L.length=start;}}
 // (a hill block's heights are read back from its ground mesh, hs: terH is far too slow to ask for every tuft)
 function grCellHill(ch,i,j,L,r,g){const hs=g.hs;const S=5,ox=(ch.cx+0.5)*CH,oz=(ch.cz+0.5)*CH,x0=ox-HALF+i*S,z0=oz-HALF+j*S,xm=x0+S/2,zm=z0+S/2;
   const h=(a,b)=>hs[(j+b)*17+i+a],hm=(h(0,0)+h(1,0)+h(0,1)+h(1,1))/4-0.2;if(hm<0.5||hm>240)return;
@@ -268,6 +272,7 @@ const GR_KINDS={v2:grCellV2,hills:grCellHill,park:grCellFlat,country:grCellFlat,
 // work on a block's tufts until `until` (performance.now); true once they're all there
 function grBuild(ch,until){let g=ch.gr;const f=GR_KINDS[ch.type];
   if(!g){g=ch.gr={c:0,L:[],off:new Uint32Array(257),a:null,r:rng(hash2(ch.cx,ch.cz)^0x2f6b),hs:ch.v2h,hf:ch.v2f};
+    if(ch.type==='v2')g.access=accessTile(ch.cx,ch.cz);
     // (the ground's heights at its 5 m grid's corners: a tile keeps them; a hill block's are its ground mesh's first 17 x 17 points, terGround)
     if(!g.hs&&ch.type==='hills'){const m=ch.meshes.find(m=>m.material===terMat),P=m&&m.geometry.attributes.position.array;g.hs=new Float32Array(289);if(P&&P.length>=867)for(let q=0;q<289;q++)g.hs[q]=P[q*3+1];}}
   while(g.c<256){g.off[g.c]=g.L.length/GR_S;f(ch,g.c&15,g.c>>4,g.L,g.r,g);g.c++;if(performance.now()>until)break;}
