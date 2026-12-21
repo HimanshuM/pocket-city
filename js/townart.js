@@ -87,6 +87,7 @@ function townJoinery(P,B){
   // Follow the FAC_WIN coordinates. A complete bay spans four metres by 3.5 metres.
   const half=shop?1.25:.75,bottom=shop?14/64:20/64,height=(shop?38:28)*3.5/64;
   for(let i=shop?1:0;i<fl;i++)for(let x=2-w/2;x+half+.17<w/2;x+=4){
+    if(!shop&&detailed('homes')&&x+1.4>w/2)continue;
     const y=y0+3.5*(i+bottom);
     if(!i&&Math.abs(B.door-x)<half+.8)continue;
     P.box(x,y-.11,z+.096,2*half+.35,.11,.235,trim);

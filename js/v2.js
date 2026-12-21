@@ -21,7 +21,7 @@ import {MOUNT,mountAt,mountBare,mountH,mountOnMap,mountOnMini} from './v2mount.j
 import {RD_FLAT,azClear,azDraw,azLevel,azOnMap,azOnMini,beachDraw,cartOnMini,cartStopDraw,castleClear,castleHole,
   castleLevel,castleOnMap,castleOnMini,caveCell,caveSkinH,ckClear,ckDraw,ckLevel,ckOnMap,evenLight,forestFar,
   forestOnMap,forestOnMini,hotelClear,hotelHole,hotelLevel,hotelOnMap,hotelOnMini,lightClear,lightOnMap,lightOnMini,
-  accessArt,accessTile,accessCell,accessDraw,accessFar,pathDistance,strandTint,
+  accessArt,accessTile,accessCell,accessDraw,accessFar,pathDistance,strandTint,yardPaths,onStones,
   coastArt,dressCoast,farCoast,horizonTree,marinaOnMap,marinaOnMini,oceanArt,RD_CELL,RD_GRID,RD_HW,rdNearRaw,rdClear,rdDraw,rdOnMap,rdOnMini,rdSurf,safariOnMini,seaDraw,seaShells,sigDraw,spaceFloor,
   thingsDraw,trBankCell,trailOnMap,trailOnMini,tunAt,tunDraw,tunHole,tunMat,tunOnMap,tunOnMini,twClear,twCut,twDraw,twOnMap,
   twOnMini,twPave,v2Flatten,wdLevel,wildClear,wildDraw,wildOnMap,wildOnMini} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -161,7 +161,7 @@ function coverAt(x,z){
 }
 function v2Chunk(cx,cz){
   const key=cx+','+cz,r=rng(hash2(cx,cz)),ox=(cx+0.5)*CH,oz=(cz+0.5)*CH;
-  const access=accessTile(cx,cz);
+  const access=accessTile(cx,cz),yards=yardPaths(cx,cz);
   const k={V:new GB(),B:new GB(),P:new GB(),T:new GB(),G:new GB(),I:new GB(),GL:new GB(),U:new GB(),PL:new GB(),PW:new GB(),boxes:[],cars:[],lamps:[],hlamps:[],glows:[],raised:[],seats:[],ox,oz,r,ao:[]};k.B.ao=k.P.ao=k.ao;
   // The ground: a grid of F x F cells, 5 m each (V2_N across), or 2.5 m in a tile of steep ground (v2Fine: the
   // mountain's cliff and top), with a ring of points beyond the tile's edge so the shading at its edges is its
@@ -215,6 +215,7 @@ function v2Chunk(cx,cz){
     for(let i=0;i<nb;i++){const x=(rb()-0.5)*78,z=(rb()-0.5)*78,s=0.7+rb()*0.8,g=pick(GREENS,rb);
       if(v2Dist(ox+x,oz+z)<52||!v2Open(ox+x,oz+z,2.4+1.6*s,1.5,2,2,0)||v2Steep(hf,x,z,ox,oz)>0.6)continue;
       if(access&&pathDistance(access,...v2Wrap(ox+x,oz+z))<2.65)continue;
+      if(yards&&onStones(yards,...v2Wrap(ox+x,oz+z),1.52))continue;
       if(detailed('vegetation'))gardenBed(k.V,x,Y(x,z)-.1,z,s,hash2(ox+x,oz+z),false);
       else shrub(T,x,Y(x,z)-0.12,z,s,shade(g,0.92));}}
   V2_HOOK.draw&&V2_HOOK.draw(k,cx,cz);  // (the trail up Lone Peak: js/v2trail.js)
@@ -308,7 +309,10 @@ function v2FarTree(F,x,y,z,s,g,a){const c=V2_FT[Math.floor(g*V2_FT.length)],R=2.
   for(const [dx,dz] of [[tw,0],[0,tw]]){tri([x-dx,y,z-dz],[x+dx,y,z+dz],[x+dx,yt,z+dz],tc,[dz/tw,0.3,-dx/tw]);tri([x-dx,y,z-dz],[x+dx,yt,z+dz],[x-dx,yt,z-dz],tc,[dz/tw,0.3,-dx/tw]);
     tri([x+dx,y,z+dz],[x-dx,y,z-dz],[x-dx,yt,z-dz],tc,[-dz/tw,0.3,dx/tw]);tri([x+dx,y,z+dz],[x-dx,yt,z-dz],[x+dx,yt,z+dz],tc,[-dz/tw,0.3,dx/tw]);}}
 // how much rock there is at (lx, lz) of a tile, by the slope of its ground there and what the mountain says (0..1)
-function v2Steep(hs,lx,lz,ox,oz){const d=1.5,gx=(v2Grid(hs,lx+d,lz)-v2Grid(hs,lx-d,lz))/(2*d),gz=(v2Grid(hs,lx,lz+d)-v2Grid(hs,lx,lz-d))/(2*d);
+function v2Steep(hs,lx,lz,ox,oz){
+  // Garden planning can visit a neighbouring tree site before its tile loads.
+  const h=hs?(x,z)=>v2Grid(hs,x,z):(x,z)=>v2Drawn(ox+x,oz+z);
+  const d=1.5,gx=(h(lx+d,lz)-h(lx-d,lz))/(2*d),gz=(h(lx,lz+d)-h(lx,lz-d))/(2*d);
   return v2Rock(1/Math.hypot(gx,1,gz),ox+lx,oz+lz)[0];}
 // the height of a tile's ground mesh at (lx, lz) round its middle, on the same triangles it's drawn with (hs: a
 // tile's heights, V2_N cells across, or hs.N in a tile of steep ground)
@@ -355,7 +359,7 @@ const V2_START={on:true,x:13734.4,z:-1728.5,h:0,car:[13734.4,-1736.5,0]};
 // the HUD badge's name for the island (islandAt doesn't know it)
 const v2Island=(cx,cz)=>v2Tile(cx,cz)?v2IsleAt((cx+0.5)*CH,(cz+0.5)*CH)[1]:null;  // (its tiles reach 2 blocks out to sea: the jetty's end is in them)
 export {V2_CP,V2_SEG,V2_BOX,V2_ISLES,V2_CLUSTER,v2Smooth,v2Isle,inBox,v2DistI,v2IsleAt,_v2At,v2Tile,v2Wrap,v2Inside,
-  V2_NEAR,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,
+  V2_NEAR,v2Segs,v2Dist,v2H,v2Color,V2_N,v2Chunk,v2Grid,v2Ground,v2OnMap,v2OnMini,V2_ISLAND,v2Island,v2Hn,v2Hn0,treeSites,
   V2_RIDGE,v2Ridge,V2_CLIFF,v2Cliff,V2_KNOLL,v2Knoll,V2_START,V2_FAR,v2FarBlock,V2_FAR_BUDGET,MINI_R,v2Open,v2Land,
   v2Slope,V2_ROCK,_v2Rk,v2Rock,V2_FINE,v2Fine,v2Steep,V2_TALL,V2_TALL_FAR,V2_KEEP,v2Keep,v2Drawn,V2_HOOK,v2Lv,_v2F,
   v2FineAdd,V2_FT,v2FarTree};
