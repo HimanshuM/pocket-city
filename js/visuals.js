@@ -1,5 +1,6 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
-import {chairPose,ridePose} from './seated.js';
+import {seatMotion,forgetSeat} from './seatmotion.js';
+import {ridePose} from './seated.js';
 import {vehicleGrip,passengerGrip} from './grips.js';
 import {fitArms,poseArm} from './arms.js';
 import {selectAdults,fadeInstance} from './crowddetail.js';
@@ -113,6 +114,7 @@ function extremities(b,m,side){
 function syncPose(model,m){
   const b=model.bones;
   model.seatFloor=null;
+  b.hips.rotation.y=0;
   b.hips.position.set(0,0,0);
   if(m.up){
     b.chest.quaternion.copy(m.up.quaternion);
@@ -144,15 +146,18 @@ async function dressPlayer(m){
   m.visual=model;
   syncPose(model,m);
 }
-function posePlayer(m,fp,vehicle,sitting){
+function posePlayer(m,fp,vehicle,sitting,ship,blocked=false){
   if(!m.visual)return;
   syncPose(m.visual,m);
-  if(vehicle&&m.g.parent===vehicle.rig)ridePose(m,vehicle);
+  if(vehicle||blocked||fp||!m.g.visible||m.air!=null){
+    forgetSeat(m);
+    if(vehicle&&m.g.parent===vehicle.rig)ridePose(m,vehicle);
+  }
   else if(sitting){
     const height=sitting.ship?.top??(sitting.st.y-sitting.back[2]);
     const lounge=sitting.st?.s?.lounge;
-    chairPose(m.visual,clamp(height,.24,.66),.74-(lounge?.drop??0),lounge?.back);
-  }
+    seatMotion(m.visual,m,clamp(height,.24,.66),.74-(lounge?.drop??0),lounge?.back,ship);
+  }else seatMotion(m.visual,m,0,0,0,ship);
   vehicleGrip(m,vehicle);
   for(const mesh of m.visual.head)mesh.visible=!fp;
 }
@@ -202,7 +207,7 @@ function poseCrowds(scene,camera,quality){
       const d=m.g.position.distanceToSquared(camera.position);
       if(d>=range*range||!wardrobes[m.beachKit?.variant??m.appearance.variant].source)continue;
       body.center.copy(m.g.position);body.center.y+=.9;
-      if(frustum.intersectsSphere(body))choices.push({C,m,i,d});
+      if(frustum.intersectsSphere(body))choices.push({C,m,i,d,ship:p.S?.pax?p.S:null});
     }
   }
 
@@ -211,7 +216,7 @@ function poseCrowds(scene,camera,quality){
     for(const model of w.pool)model.root.visible=false;
   }
   let slot=0;
-  for(const {C,m,i,coverage} of selectAdults(choices,cap,range)){
+  for(const {C,m,i,coverage,ship} of selectAdults(choices,cap,range)){
     const w=wardrobes[m.beachKit?.variant??m.appearance.variant];
     if(!w.pool[w.used]){
       const model=dressedModel(w.source);
@@ -232,7 +237,7 @@ function poseCrowds(scene,camera,quality){
     root.scale.copy(m.g.scale);
     if(m.appearance)root.scale.multiply(m.appearance.scale);
     syncPose(model,m.streetPose||m);
-    if(m.seatHeight)chairPose(model,m.seatHeight,m.seatBase,m.lounge);
+    seatMotion(model,m,m.seatHeight,m.seatBase,m.lounge,ship);
     passengerGrip(model,m);
     poseFace(model.head,m.appearance?.motion);
     const floor=m.streetPose?root.position.y-m.streetPose.bob*root.scale.y:m.g.position.y;
@@ -318,13 +323,17 @@ function poseContacts(scene,p,ground){
     let dx=0,dz=0;
     if(model.seatFloor!=null){
       const y=actor.position.y+model.seatFloor;
-      if(!model.lounging)add(x,z,y,.84*s,.76*s,.26);
+      if(!model.lounging){
+        model.bones.hips.getWorldPosition(sole);
+        add(sole.x,sole.z,y,.84*s,.76*s,.26);
+      }
       for(const f of feet){
         sole.set(0,-.079,model.lounging ? .065 : -.067);
         const ankle=model.bones['ankle'+f.side];
         ankle.updateWorldMatrix(true,false);
         ankle.localToWorld(sole);
-        add(sole.x,sole.z,y,.26*s,(model.lounging ? .23 : .51)*s,.6);
+        const weight=1-clamp((sole.y-y)/.15,0,1);
+        if(weight)add(sole.x,sole.z,y,.26*s,(model.lounging ? .23 : .51)*s,.6*weight);
       }
       return;
     }

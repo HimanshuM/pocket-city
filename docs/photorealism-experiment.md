@@ -27,6 +27,54 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Sitting down and standing up
+
+Open `dist/market.html` and press **E** near a bench. Press **E** again
+or start walking, including while the player is still bending their
+knees. At a lounger, watch the heels lift as the player reclines. The
+offline comparison at `screenshots/fidelity/seat-motion/index.html` has
+a pause button, a frame slider and nine stills.
+
+The detailed player and nearby guests turn, plant their feet and reach
+forward to balance. Contact shadows follow the hips and shoes. The
+motion follows each actor across changes of character model and stays
+relative to the deck on ships. The seat changes hands immediately.
+Movement and collision checks continue during the rise. This can still
+cause some sliding during quick exits or clipping near furniture.
+Distant characters keep the simpler poses.
+
+### Comparison against `4ff2c03`
+
+At 24 frames per second the largest single-frame movement of the left
+hip joint fell from 80.4 to 6.9 cm on a chair, 80.4 to 6.6 cm for a guest
+and 127.9 to 9.7 cm on a lounger. Both shoe markers stayed within 2 mm
+of their planted positions during the main bend. The replay also checks
+a half turn, an interrupted sit, accelerating walk and sprint exits and
+a chair on a translating, rotating deck. Player positions, headings and
+seat state matched the previous build throughout the scripted inputs.
+
+The isolated chair used 10 draws, 38,786 triangles and nine textures
+in both builds. The offline script grew by 3,359 bytes. The animation
+reuses the same skeletons, geometry, textures and contact shadow batch,
+so estimated additional GPU asset memory is zero.
+
+At 704 × 396 the chair replay averaged 33.76 → 32.74 ms per frame
+(29.62 → 30.55 FPS, 1% low 17.30 → 18.42 FPS). Time from opening the
+offline page to character assets ready was 4.16 → 4.28 seconds. Each
+Chromium SwiftShader run used six warmups and 100 timed frames including
+posing, rendering and a one-pixel readback. Image encoding was excluded.
+The 1% low is the slowest frame. Host load varies between runs. These
+figures do not establish performance on the Radeon or M3.
+
+Build `4ff2c03` separately, then run these commands in the new checkout.
+
+```sh
+npm run check
+npm run build
+PREVIOUS_URL=file:///absolute/path/to/previous/dist/index.html node tools/visual-seat-motion.js
+node tools/visual-seat-motion.js
+```
+
 ## Seated posture and foot placement
 
 Open `dist/market.html` and use **E** by a chair or bench. Move to stand
@@ -45,8 +93,7 @@ the angles of the driver's shoes. Each two-wheeler has separate targets
 for its footboards or pegs. The boarding anchors, controls, collision
 geometry and saved state stay the same. The pedals are static. Boots,
 fingers and clothing can still intersect nearby surfaces, particularly
-in low cabins. Distant figures retain their simpler poses. The next
-visible improvement would be to animate sitting down and standing up.
+in low cabins. Distant figures retain their simpler poses.
 
 ### Comparison against `c483157`
 

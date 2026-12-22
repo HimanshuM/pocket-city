@@ -120,6 +120,7 @@ try{
       });
       sitDown(seatNear(0,-.68,0,k.seats));
       sitStep(0,{x:0,y:0});
+      stepStreetClock(2); // Inspect the settled pose after a cut.
       posePlayer(m,false,null,player.sit);
       check(!m.visual.wheel.visible,'Wheel after exit');
       shadows();
@@ -134,7 +135,7 @@ try{
           if(i>=0)times.push(performance.now()-t);
         }
       }
-      sitStep(0,{x:1,y:0});posePlayer(m,false,null,player.sit);
+      sitStep(0,{x:1,y:0});stepStreetClock(2);posePlayer(m,false,null,player.sit);
       check(!player.sit&&!m.visual.bones.hips.position.length(),'Pose after standing');
       seatMesh.visible=false;
     }

@@ -1,7 +1,7 @@
 /* Seated poses for the detailed skeletons. Positions are in metres,
    facing -Z. Never move the actor's navigation or collision transform. */
 import * as THREE from 'three';
-import {clamp} from './util.js';
+import {clamp,lerp,smooth} from './util.js';
 import {restHand} from './grips.js';
 
 const down=new THREE.Vector3(0,-1,0),axis=new THREE.Vector3(),pole=new THREE.Vector3();
@@ -32,40 +32,81 @@ function bend(b,s,x,y,z,spread,pitch=0,toe=0){
   ankle.rotateY(-s*toe);
 }
 
+const armStart=new THREE.Quaternion(),elbowStart=new THREE.Quaternion(),wristStart=new THREE.Quaternion();
+const relaxed=new THREE.Euler();
+
 // The game places a seated character's origin .74 m below the cushion.
 // Account for each person's scale independently of the furniture.
-function chairPose(model,height,base=.74,lounge=0){
+function chairPose(model,height,base=.74,lounge=0,motion){
   const {bones:b,root}=model,scale=root.scale.y;
   const style=model.street?.look?.motion;
   const side=style?.side??1,stance=style?.stance??.072;
-  model.seatFloor=base-(lounge?0:height);
-  model.lounging=!!lounge;
-  const lean=lounge?-.52:.055+.15*(style?.elbow??.4);
-  b.chest.rotation.x=-lean;
-  b.neck.rotation.x=lean*.75;
-  // The lounge seat is registered partway down the mattress. Sit back
-  // against the raised end and extend the heels along the fabric.
-  const back=lounge?(lounge+.262)/root.scale.z:-(height>.48 ? .085 : .052);
-  b.hips.position.set(0,base/scale-.75,back);
+  const t=motion?.t??1,step=motion?.step??1;
+  const drop=smooth(.31,lounge ? .585 : .86,t);
+  const recline=lounge?smooth(.54,1,t):0;
+  const brace=smooth(.17,.49,t)*(1-smooth(.54,lounge ? .81 : .98,t));
+  const head=lerp(.055+.15*(style?.elbow??.4),-.52,recline);
+  const lean=head*drop+brace*.53;
+  const hands=smooth(.34,lounge ? .62 : .84,t);
+  const walk=motion?.walk??0;
+  model.seatFloor=base-height+(recline>.38?height:0);
+  model.lounging=recline>.5;
+  b.chest.rotation.x=lerp(-lean,b.chest.rotation.x,walk);
+  b.neck.rotation.x=lerp(lean*.75,b.neck.rotation.x,walk);
+  // For a lounger, first sit at the end, then lift the heels and slide
+  // back towards the raised headrest. Keep the legs clear of the frame.
+  const front=motion?.front??(height>.48 ? .085 : .052);
+  const back=lerp(-front,(lounge+.262)/root.scale.z,recline);
+  const rise=height/scale-.75;
+  const dip=motion ? motion.stride*.022*Math.sin(Math.PI*step) : 0;
+  b.hips.position.set(0,(base-height)/scale+drop*rise-dip,lerp(-step*(front+.425),back,drop));
   undo.identity();
   for(const s of sides){
-    const stagger=s*side;
-    if(lounge){
-      const pitch=.91;
-      bend(b,s,.125,.079*Math.cos(pitch)+.065*Math.sin(pitch)-.085,-.741+stagger*.009,.08,pitch,.08);
-    }else{
-      const drop=height/scale+.011;
-      const reach=Math.min(.425+stagger*stance*.74,Math.sqrt(Math.max(.022,.75**2-drop*drop)));
-      bend(b,s,.075+stance,-drop,-reach,stance,0,.12);
+    const stagger=s*side,which=s<0?'L':'R';
+    const leg=b['leg'+which],joint=b['knee'+which],ankle=b['ankle'+which];
+    if(walk){
+      armStart.copy(leg.quaternion);
+      elbowStart.copy(joint.quaternion);
+      wristStart.copy(ankle.quaternion);
     }
-    hand.copy(knee).multiplyScalar((lounge ? .38 : .61)+stagger*.055);
+    // During the approach the two feet move in succession. Subtract the
+    // pelvis travel from each foot so the supporting sole stays put.
+    const stride=motion?smooth(0,.56,t/.35-(s<0?0:.44)):1;
+    const shift=step-stride;
+    const lift=motion?Math.sin(Math.PI*stride)*.071*motion.stride:0;
+    const pitch=.91*recline;
+    const heel=.079*Math.cos(pitch)+.065*Math.sin(pitch);
+    const up=height/scale*recline+.128*Math.sin(Math.PI*recline)+.005*recline;
+    const reach=Math.min(.425+stagger*stance*.74,Math.sqrt(Math.max(.022,.75**2-(height/scale+.011)**2)));
+    const forward=.425*drop+(reach-.425)*stride-shift*(motion?.along??0);
+    const lateral=s*shift*(motion?.across??0);
+    bend(b,s,lerp(.1,lerp(.075+stance,.125,recline),stride)+lateral,
+      heel-.84-drop*rise+dip+lift+up,-lerp(forward,.741-stagger*.009,recline),
+      lerp(stance,.08,recline),pitch,step*lerp(.12,.08,recline));
+    if(walk){
+      leg.quaternion.slerp(armStart,walk);
+      joint.quaternion.slerp(elbowStart,walk);
+      ankle.quaternion.slerp(wristStart,walk);
+    }
+    const arm=b['arm'+which],fore=b['elbow'+which],wrist=b['wrist'+which];
+    if(hands<1){
+      // Reach forward for balance before settling the palms on the thighs.
+      armStart.setFromEuler(relaxed.set(brace*.71,0,s*(.045+.12*brace))).slerp(arm.quaternion,walk);
+      elbowStart.setFromEuler(relaxed.set(.1+.55*brace,0,0)).slerp(fore.quaternion,walk);
+      wristStart.copy(wrist.quaternion);
+    }
+    hand.copy(knee).multiplyScalar(lerp(.61,.38,recline)+stagger*.055);
     hand.x+=s*.084;
-    hand.y+=.84+.111;
+    hand.y+=.84+.111+.038*brace;
     hand.add(b.hips.position);
     restHand(b,s,hand,Math.atan2(knee.y,-knee.z));
+    if(hands<1){
+      arm.quaternion.slerp(armStart,1-hands);
+      fore.quaternion.slerp(elbowStart,1-hands);
+      wrist.quaternion.slerp(wristStart,1-hands);
+    }
   }
 }
-
 // Deck or peg top, ankle depth, foot spacing and knee spread.
 const bikes={
   scooter:[.32,-.123,.118,.12],
