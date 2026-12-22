@@ -8,6 +8,8 @@ export * from './seated.js';
 export * from './streetmotion.js';
 export * from './seatmotion.js';
 export * from './boardingpose.js';
+export * from './riderhelmet.js';
+export * from './riderpose.js';
 export * from './crowddetail.js';
 export * from './streetcrowd.js';
 export * from './wardrobe.js';

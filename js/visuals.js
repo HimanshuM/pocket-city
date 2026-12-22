@@ -1,6 +1,7 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
 import {seatMotion,forgetSeat} from './seatmotion.js';
 import {NPCB} from './carboard.js';
+import {ridingPose} from './riderpose.js';
 import {boardingPose} from './boardingpose.js';
 import {ridePose} from './seated.js';
 import {vehicleGrip,passengerGrip} from './grips.js';
@@ -164,7 +165,9 @@ function posePlayer(m,fp,vehicle,sitting,ship,blocked=false,boarding){
   const wheel=car&&!boarding.pass&&!car.jackD;
   vehicleGrip(m,wheel?car:vehicle,!!wheel);
   if(car)boardingPose(m.visual,boarding);
-  for(const mesh of m.visual.head)mesh.visible=!fp;
+  const bike=boarding?.c.T.bike?boarding.c:vehicle?.T.bike?vehicle:null;
+  const covered=ridingPose(m,bike,boarding);
+  for(const mesh of m.visual.head)mesh.visible=!fp&&!covered;
 }
 export {visualAssets,detailed,loadModel,dressPlayer,posePlayer};
 
@@ -323,7 +326,9 @@ const upAxis=new THREE.Vector3(0,1,0),normal=new THREE.Vector3(),localUp=new THR
 const legFrame=new THREE.Quaternion(),tilt=new THREE.Quaternion();
 function poseContacts(scene,p,ground){
   const m=p.man,show=m.visual&&m.g.visible&&m.g.parent===scene&&!p.board&&(!p.sit||m.visual.seatFloor!=null)&&!p.car&&!p.swim&&!p.fall;
-  if(!show&&!posedAdults.length){
+  const ride=p.board?.c||p.car;
+  const support=ride?.T.bike&&m.visual&&m.g.visible&&m.g.parent===ride.rig&&(p.board||ride.foot>.02);
+  if(!show&&!support&&!posedAdults.length){
     if(contacts)contacts.visible=false;
     return;
   }
@@ -338,6 +343,18 @@ function poseContacts(scene,p,ground){
     // Seats can be on a moving deck. Use the support under the shoe
     // instead of sampling terrain or lowering the already seated hips.
     let dx=0,dz=0;
+    if(support&&model===m.visual){
+      // Only shade a boot near the road. The vehicle has its own shadow.
+      for(const f of feet){
+        const ankle=model.bones['ankle'+f.side];
+        ankle.updateWorldMatrix(true,false);
+        ankle.localToWorld(sole.set(0,-.079,-.07));
+        const y=ground(sole.x,sole.z,floor);
+        const weight=1-clamp(Math.abs(sole.y-y)/.15,0,1);
+        if(weight)add(sole.x,sole.z,y,.26,.54,.63*weight);
+      }
+      return;
+    }
     if(model.seatFloor!=null){
       const y=actor.position.y+model.seatFloor;
       if(!model.lounging){
@@ -407,6 +424,7 @@ function poseContacts(scene,p,ground){
       if(f.weight>0)add(f.x,f.z,f.y,.25*s,.54*s,.58*f.weight);
     }
   }
+  if(support)stamp(m.visual,ride.obj,ride.obj.position.y,false);
   if(show&&m.air==null)stamp(m.visual,m.g,p.y,!p.inside&&!p.deck&&(m.striding||m.standing));
   for(const {model,actor,walking,floor} of posedAdults)stamp(model,actor,floor,walking);
   batch.visible=batch.count>0;

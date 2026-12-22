@@ -27,6 +27,64 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Riding a motorbike, scooter or cruiser
+
+Open `dist/experiment.html` and press **E** beside a parked bike. Try
+approaching from either side. Ride forward, come to a stop and press
+**E** again to get off. The offline comparison at
+`screenshots/fidelity/riding/index.html` lets you pause and drag through
+186 frames or pick a close-up of the visor, saddle or boot.
+
+The rider lifts the helmet with both hands, puts it on and reaches for
+the bars. On the motorbike and cruiser the far leg swings over the tail.
+On the scooter it steps through the front opening. At a stop the rider
+shifts weight and plants the left boot. Pulling away brings it back to
+the peg or floorboard. A rider who kept the helmet after a fall skips
+the pickup when getting back on.
+
+The animation follows the existing boarding phases and bike lean.
+Foot placement assumes a locally level road. Shoes and clothing can
+still intersect the bike or uneven ground. Traffic riders keep their
+simpler models.
+
+### Comparison against `9b5960b`
+
+All six combinations of bike and approach side matched the previous
+player positions, headings, phase timing and bike state in the test.
+Previously the stopped left heel floated 31–40 cm above the road.
+The heel and toe now land within 2 mm of the flat test surface.
+Both palms stayed within 1.5 cm of the helmet targets during the
+sampled lift and return. At speed the wrists and boots matched the
+previous riding contacts within 2 mm.
+
+| Isolated motorbike view | Draws | Triangles | Textures |
+|---|---:|---:|---:|
+| Picking up the helmet | 12 → 13 | 42,688 → 43,496 | 17 |
+| Stopped | 12 → 9 | 42,688 → 31,260 | 17 |
+| Riding | 12 → 8 | 42,688 → 31,258 | 17 |
+
+The boot shadow costs one draw near the ground. The full-face helmet
+hides the covered face and hair. The shared helmet buffers grew from
+5,160 to 39,332 bytes. Each visible parked helmet adds 806 triangles
+over the old model in the existing batch. The offline game script grew
+by 5,635 bytes. No new texture files are required.
+
+At 704 × 396 the isolated 24 Hz replay averaged 51.73 → 47.09 ms
+per rendered frame (19.33 → 21.24 FPS, 1% low 8.44 → 8.38 FPS).
+The 1% low uses the two slowest frames. Time from navigation to
+character assets ready with the game loop paused was 7.01 → 4.08 s.
+These are separate Chromium SwiftShader runs with six warmup frames.
+Frame times include a one-pixel readback and exclude image encoding.
+They do not predict performance on hardware in the full city.
+
+Build both revisions separately. Run these from the updated checkout
+with the first URL pointing to the earlier build.
+
+```sh
+PREVIOUS_URL=file:///path/to/previous/dist/index.html node tools/visual-riding.js
+node tools/visual-riding.js
+```
+
 ## Getting into and out of cars
 
 Open `dist/experiment.html` and press **E** alongside a parked car.

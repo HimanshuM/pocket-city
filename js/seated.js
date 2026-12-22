@@ -12,13 +12,13 @@ const across=new THREE.Vector3(1,0,0),sides=[-1,1];
 // The shortest rotation of the thigh brings the knee forward. A small
 // outward bias lets riders straddle the tank. Cancel both joint rotations
 // at the ankle so a shoe can rest flat even with the shin tilted.
-function bend(b,s,x,y,z,spread,pitch=0,toe=0){
+function bend(b,s,x,y,z,spread,pitch=0,toe=0,poleY=.72){
   const side=s<0?'L':'R',leg=b['leg'+side],joint=b['knee'+side],ankle=b['ankle'+side];
   const a=joint.position.length(),d=ankle.position.length();
   axis.set(s*x-leg.position.x,y,z);
   const length=clamp(axis.length(),Math.abs(a-d)+.001,a+d-.001);
   axis.normalize();
-  pole.set(s*spread,.72,-1);
+  pole.set(s*spread,poleY,-1);
   pole.addScaledVector(axis,-axis.dot(pole)).normalize();
   const along=(a*a-d*d+length*length)/(2*length);
   knee.copy(axis).multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
@@ -107,21 +107,10 @@ function chairPose(model,height,base=.74,lounge=0,motion){
     }
   }
 }
-// Deck or peg top, ankle depth, foot spacing and knee spread.
-const bikes={
-  scooter:[.32,-.123,.118,.12],
-  motorbike:[.42,.285,.239,.52],
-  cruiser:[.41,-.354,.279,.42]
-};
 function ridePose(m,c){
-  const b=m.visual.bones,bike=bikes[c.type];
-  if(!bike&&!c.drv)return;
+  if(!c.drv)return;
+  const b=m.visual.bones;
   undo.copy(m.g.quaternion).invert();
-  if(bike){
-    const [top,z,x,spread]=bike,r=c.T.ride;
-    for(const s of sides)bend(b,s,x,top+.079-r.hy,z-r.hz,spread,0,.055);
-    return;
-  }
   const seat=c.T._drv?.seat;
   if(!seat)return;
   const r=c.T._drv.ride,scale=m.g.scale.y;
@@ -136,8 +125,8 @@ function ridePose(m,c){
   }
 }
 // Boarding solves the legs in the upright frame of the turning pelvis.
-function boardFoot(b,s,x,y,z,spread,pitch,toe){
+function boardFoot(b,s,x,y,z,spread,pitch,toe,poleY){
   undo.identity();
-  bend(b,s,s*x,y,z,spread,pitch,toe);
+  bend(b,s,s*x,y,z,spread,pitch,toe,poleY);
 }
 export {chairPose,ridePose,boardFoot};

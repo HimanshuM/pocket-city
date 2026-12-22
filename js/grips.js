@@ -74,11 +74,6 @@ function steeringWheel(root){
   return mesh;
 }
 
-const bars={
-  scooter:[.32,1.1,-.42],
-  motorbike:[.298,.984,-.389],
-  cruiser:[.348,1.123,-.255]
-};
 const forward=rotation().setFromAxisAngle(vector().set(1,0,0),Math.PI/2);
 // One point on each side of the rim, shared by driving and boarding.
 function wheelContact(wheel,s,at,orientation){
@@ -89,15 +84,9 @@ function vehicleGrip(m,c,boarding=false){
   const model=m.visual,b=model.bones;
   if(model.wheel)model.wheel.visible=false;
   if(!c||m.g.parent!==c.rig)return;
-  const bike=bars[c.type],scale=m.g.scale.x;
+  const scale=m.g.scale.x;
   local.copy(m.g.quaternion).invert();
-  if(bike){
-    for(const s of sides){
-      point.set(bike[0]*s,bike[1],bike[2]).sub(m.g.position).applyQuaternion(local);
-      const q=rotationTarget.setFromEuler(angles.set(Math.PI/2,0,s*Math.PI/2,'ZXY')).premultiply(local);
-      reach(b,s,point,q,.052,.95);
-    }
-  }else if((boarding||c.drv)&&c.T._drv){
+  if((boarding||c.drv)&&c.T._drv){
     const wheel=model.wheel??=steeringWheel(model.root);
     const ride=c.T._drv.ride;
     wheel.visible=true;

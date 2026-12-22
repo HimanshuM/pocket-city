@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {SKINS,clamp,lerp} from './util.js';
 import {scene} from './renderer.js';
 import {propMat} from './textures.js';
+import {riderHelmet} from './riderhelmet.js';
+import {detailed} from './visuals.js';
 import {GB} from './geometry.js';
 import {CAR_TYPES,CHROME,GLASS,HEAD,TAIL,TRIM,carGeo} from './cars.js';
 import {FA,PP,SH,TH,UA,ppArm,ppHead,ppLeg,ppTorso,setPose,standPose} from './people.js';
@@ -97,7 +99,7 @@ function rideOff(c){c.wh=c.whv=0;c.rig.position.z=0;const m=player.man;if(_helme
 // on and put it back as you get off (the 'helmet' phase, js/carboard.js). The model is your own helmet's (helmGeo),
 // built round a head at full height, so helmMid is its middle and helmSeat where that goes on a type's seat.
 let _helmGeo=null,HELM=null;const HELM_MAX=64,_hm=new THREE.Matrix4();
-function helmGeo(){if(!_helmGeo){const B=new GB();ppHelmet(B,0xeef0f2);_helmGeo=B.build();_helmGeo.computeBoundingBox();}return _helmGeo;}
+function helmGeo(){if(!_helmGeo){const B=new GB();if(detailed('player'))riderHelmet(B);else ppHelmet(B,0xeef0f2);_helmGeo=B.build();_helmGeo.computeBoundingBox();}return _helmGeo;}
 const helmMid=()=>{const b=helmGeo().boundingBox;return [(b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2];};
 const helmSeat=T=>{const b=helmGeo().boundingBox;return [0,T.ride.hy-0.06+(b.max.y-b.min.y)/2,T.ride.hz+0.04];};
 const helmOn=c=>c.T.bike&&c.helm!==false&&!c.rider&&!c.down&&!c.knock&&c!==player.car&&Math.abs(c.obj.rotation.z)<0.5;
