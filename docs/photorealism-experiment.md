@@ -27,6 +27,71 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Walking on Sunset Cay
+
+Open `dist/market.html` for Harbour Town or `dist/trail.html` for Lone Peak.
+The offline comparison in `screenshots/fidelity/contact/index.html` has
+five matched views and a slider for the distance transition.
+
+- The player and nearby adult walkers sample the ground separately under
+  each shoe. On a slope, the renderer aligns the sole to the surface in
+  the shoe's own coordinates. At a kerb, it lowers the visible pelvis
+  and bends the higher knee. Drops beyond 19.5 cm are ignored. The camera,
+  collision body and walking controls stay on the original path.
+- Harbour Town pedestrians and Lone Peak hikers look ahead by up to 0.95
+  seconds. Nearby pairs use a four-metre grid to find potential conflicts.
+  Their visible sidesteps are limited to 88 cm in town and 53 cm on the
+  trail. The simulation retains the original positions, so interactions
+  can be slightly offset during a pass. Dense groups, narrow doorways,
+  obstacles and mixed crowds can still produce overlaps.
+- Ordinary adult walkers share pixels between their two levels of detail
+  near the distance limit. If two walkers compete for one slot, the first
+  fades out before the second fades in. The limits stay at one, three and
+  six detailed adults. The pattern can be visible on silhouettes. Beach
+  uniforms keep the previous switch. The new script adds 5,378 bytes to
+  the build, with no new art files.
+
+### Checks against `9fecfb4`
+
+The hiker's lowest sampled sole vertex sat 1.1 mm above the ground.
+The player passed a 15 cm kerb test and a two-metre drop test.
+Three staged encounters kept body centres at least 70 cm apart. These
+covered an oncoming pair in town, a walker passing a stationary person,
+and two hikers. The staged distance test measured mean absolute RGB change
+between consecutive frames at fixed framing. Its largest change fell
+from 5.59 to 0.90 on a scale of 0 to 255. The Low test also verified that
+a nearer person could take over the single slot without exceeding the cap.
+
+The crossing uses live pedestrians. The other four comparisons use fixed
+positions. Each view used one warmup and two timed Medium renders at
+960 × 540 with synchronous readback. Draw calls, triangles and texture
+counts matched for each pair. World readiness took 11.55 and 11.61 seconds
+in single launches. These Chromium software timings vary with host load.
+Frame rates on the target GPUs remain unmeasured.
+
+| View | Mean ms before | Mean ms after | Calls | Triangles | Textures |
+|---|---|---|---|---|---|
+| Passing | 2,436 | 2,421 | 238 | 735,985 | 76 |
+| Kerb | 2,180 | 2,198 | 186 | 659,752 | 46 |
+| Lone Peak | 1,196 | 1,208 | 137 | 460,003 | 77 |
+| Crossing | 2,648 | 2,318 | 277 | 1,070,777 | 93 |
+| Bookshop | 1,965 | 1,975 | 243 | 778,468 | 109 |
+
+Build `9fecfb4` separately and set `PREVIOUS_URL` to the file URL of its
+`index.html`. Build this version and run the following in the project root.
+
+```sh
+for pass in before after; do
+  url="file://$PWD/dist/index.html"
+  if [ "$pass" = before ]; then url="$PREVIOUS_URL"; fi
+  CONTACT=1 PEOPLE=1 PAVEMENT=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "contact/$pass" '^(zebra|promenade|kerbStep|passing|slopeStep)$'
+done
+PREVIOUS_URL="$PREVIOUS_URL" node tools/visual-contact-check.js
+node tools/rig-check.js
+node tools/visual-people-check.js
+node tools/visual-smoke.js
+```
+
 ## Walking and waiting
 
 Open `dist/market.html` and watch the pedestrians approach the crossing.
@@ -52,7 +117,7 @@ sharing one base face and four views from Market Street.
   actions, seated poses and running retain their previous movement.
   Faces still share skin maps and haircuts. Hand contact is approximate.
   Steps can slip while turning, starting, stopping or crossing uneven ground.
-  A future pass could adapt the planted foot to the local slope and kerbs.
+  The later walking pass adds slope and kerb support for nearby walkers.
 
 The four-person replay covers 100 frames at 24 steps per second. The
 largest forward ankle drift measured between consecutive planted frames
@@ -136,12 +201,12 @@ is assigned to a simulated character or used in behaviour.
 - At distance, the existing eight instanced parts carry the same palette
   and proportions. Bob and ponytail silhouettes use an extra instance in
   the hair batch. The distant bodies have simpler faces and clothing.
-  There is still a visible transition when a person changes detail.
+  The later walking pass blends ordinary pedestrians across the transition.
 - People waiting at a zebra crossing keep individual places along the
   kerb. The display offset fades when they start to cross. Routing, signal
   timers, collision and interaction coordinates stay on the original
   graph, so the displayed and logical positions can differ while waiting.
-  Moving pedestrians can still pass through one another.
+  The later walking pass adds visual spacing for moving pedestrians.
 - The player, children and specialised beach uniforms keep their existing
   models. Repeated faces, clothing cuts and logos remain visible. There
   is no new player customisation menu.
@@ -772,9 +837,8 @@ The new ankle joints let shoes level out as they touch down. Wrists, grouped fin
 separate thumbs relax while standing and curl progressively as the character runs. The
 existing walk cycle still determines stride, speed and body height. One batch of soft
 contact shadows follows the characters and fades under each raised shoe.
-On gentle outdoor slopes, planted boots now follow the ground angle and rise or fall
-by up to 5.5 cm. This adjustment uses the same four height samples as the contact
-shadows, fades out during the swing and leaves the player's position alone.
+The initial boot adjustment used four height samples on gentle outdoor
+slopes. The walking pass above adds individual shoe samples and knee bends.
 
 A one-time bake samples 48 directions around each mesh to darken small recesses in the
 face, shirt, hands and shoes. The facial materials also soften the brow edges and pick up
@@ -1216,11 +1280,11 @@ python3 tools/assets/surfaces.py
 1. Test on the integrated Radeon and M3 before changing defaults. The leaf clusters introduce
    substantial overlapping pixels, and the detailed residents add cost when clustered in the camera view.
    Profile a lower-cost middle distance for trees and people, then compress and share more textures.
-2. Improve character contact on steep slopes and stairs. The boot correction skips those surfaces.
+2. Improve contact on steep stairs, timber water bars and uneven ledges.
    Fingers bend in groups and clothing can intersect during extreme poses. The checks cover common movements.
    Swimming, every vehicle seat, accessories and all first-person combinations still need review.
-3. Add more garment cuts, a transition between crowd levels and more variety
-   in specialised crowds. Match pedestrian spacing on the move to the kerb queues.
+3. Add more garment cuts and improve the distant bodies and specialised
+   crowds. Check close passes in doorways and around street furniture.
 4. Match tree placement on steep slopes across detail levels and blend the ground
    colour at tile boundaries. Vary the four distant tree silhouettes and soften
    the dither pattern that appears as the canopy fades.

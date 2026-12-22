@@ -46,6 +46,7 @@ try {
   if(process.env.ACCESS)closeups.push('approachway','crosswalk','crescent','covegate','baygate','lagoonwalk','covewalk');
   if(process.env.HOMES)closeups.push('gardens','patio','lane','sidewall','border','palmrow','hillside','porch','evening');
   if(process.env.SERVICE)closeups.push('deliveries','bread','workshop','flowers','shutter','flatdeck','pitches','quay','closing');
+  if(process.env.CONTACT)closeups.push('kerbStep','passing','slopeStep');
   if(process.env.PAVEMENT)closeups.push('walkwayEast','kerbstone','zebra','flowerpot','shopwalk','duskWalk');
   if(process.env.PEOPLE)closeups.push('locals','friends','promenade','neighbours','distance');
   if(process.env.BEACON)closeups.push('point','approach','keeper','entrance','spiral','lantern','gallery','sweep','bank');
@@ -271,6 +272,35 @@ try {
       }
       // Camera and aim along Market Street, across it, and above the pavement.
       const zebra=TW_ZEB.find(c=>c.E===e);
+      let bootHeading;
+      if(name==='kerbStep'||name==='slopeStep'){
+        let nx,nz;
+        if(name==='kerbStep'){
+          const a=edgeAt(e,56);
+          nx=a.nx;nz=a.nz;
+          x=a.x+nx*(RD_HW+.018);z=a.z+nz*(RD_HW+.018);
+        }else{
+          const T=trailPlan();
+          let steep=0;
+          // Stand between timber water bars, away from the trail's bends.
+          for(let i=20;i<T.pts.length-20;i++){
+            const [u,v]=T.pts[i],[r,s]=T.pts[i+1];
+            const a=u+(r-u)*.25,b=v+(s-v)*.25;
+            const gx=groundY(a+.22,b)-groundY(a-.22,b);
+            const gz=groundY(a,b+.22)-groundY(a,b-.22);
+            const g=Math.hypot(gx,gz);
+            if(g>steep&&g<.15){x=a;z=b;nx=gx/g;nz=gz/g;steep=g;}
+          }
+        }
+        bootHeading=Math.atan2(-nz,nx);
+        eye=[nz*1.24-.38*nx,.37,-nx*1.24-.38*nz];target=[0,.14,0];fov=27;
+        if(name==='kerbStep'){target[1]=.045;fov=34;}
+      }
+      if(name==='passing'){
+        const a=edgeAt(e,51);
+        x=a.x-a.nx*5.12;z=a.z-a.nz*5.12;
+        eye=[a.nz*3.75+a.nx*1.28,1.42,-a.nx*3.75+a.nz*1.28];target=[0,1,0];fov=35;
+      }
       const marketView={
         walkwayEast:[54,5.16,1.58,66,4.32,1.24,68],
         kerbstone:[56,2.85,.62,58,4.1,.23,66],
@@ -322,6 +352,10 @@ try {
       player.h=0;player.man.g.position.set(x,y,z);player.man.g.rotation.set(0,0,0);
       standPose(player.man);
       player.man.g.visible=['market','portrait','player','arrival'].includes(name);
+      if(bootHeading!==undefined){
+        player.man.g.visible=true;player.man.g.rotation.y=bootHeading;
+        player.man.striding=true;
+      }
       camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
       const time={duskWalk:.743,closing:.765,evening:.76,sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
@@ -345,6 +379,32 @@ try {
       if(['cafe','books','bakery'].includes(name)){
         updateShopFolk(1,camera.position.x,camera.position.z);
         updateUpstairs();
+      }
+      if(bootHeading!==undefined)drawCrowd(TF.crowd,[]);
+      if(name==='slopeStep'){
+        player.man.g.visible=false;
+        const man=makePed(SHIRTS[2],PANTS[1],SKINS[2],HAIRS[0],6);
+        man.g.position.set(x,y,z);man.g.rotation.y=bootHeading;standPose(man);
+        drawCrowd(makeCrowd(1),[{man}]);
+      }
+      if(name==='passing'){
+        const a=edgeAt(e,51);
+        const cast=[-1,1].map((s,i)=>{
+          const man=makePed(SHIRTS[i],PANTS[i],SKINS[i],HAIRS[i],i?3:6);
+          const h=Math.atan2(-a.nz*s,a.nx*s);
+          man.g.rotation.y=h;
+          return {man,h,pose:'walk',v:1.25};
+        });
+        for(let j=0;j<=24;j++){
+          for(const p of cast){
+            p.x=x+(24-j)*.05*Math.sin(p.h);p.z=z+(24-j)*.05*Math.cos(p.h);
+            p.y=groundY(p.x,p.z);
+            p.man.g.position.set(p.x,p.y,p.z);
+            animPerson(p.man,p.v,.04);
+          }
+          window.spaceWalkers?.(cast,.04);
+        }
+        drawCrowd(TF.crowd,cast);
       }
       if(name==='crowd'){
         const cast=[0xb35127,0x2e858f,0x836496].map((c,i)=>{
@@ -372,7 +432,7 @@ try {
         if(_grNear.every(ch=>ch.gr?.a))break;
       }
       updateForest(0);
-      if(['jungle','summit','trail','trailhead','footpath','bend','crossing','ridge','verge'].includes(name))while(!FO.done)updateForest(.05);
+      if(['slopeStep','jungle','summit','trail','trailhead','footpath','bend','crossing','ridge','verge'].includes(name))while(!FO.done)updateForest(.05);
       for(let i=0;i<45;i++){updateFarTerrain(F);if(NEW_WORLD){updateNwFar(F);if(name==="farm"||name==="crops")updateNwPlants(.01);}}
       const key=Math.floor(x/CH)+','+Math.floor(z/CH)+',';
       for(let i=0;i<2500&&!terFarKey.startsWith(key);i++)updateFarTerrain(F);
@@ -399,6 +459,29 @@ try {
         renderFrame();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
         if(i)times.push(performance.now()-t);
       }
+      // Measure soles against the actual path. The staged walker faces
+      // diagonally downhill so a lost half-turn in the cloned rig is visible.
+      let soleGap;
+      if(name==='slopeStep'){
+        let min=Infinity,max=-Infinity;
+        scene.traverseVisible(o=>{
+          if(o.material?.name!=='shoes'||player.man.visual.root.getObjectById(o.id))return;
+          const bones=o.skeleton.bones,point=camera.position.clone();
+          const pos=o.geometry.attributes.position;
+          for(let i=0;i<pos.count;i++){
+            if(pos.getY(i)>.015)continue;
+            const left=pos.getX(i)<0;
+            const ankle=bones.find(b=>b.name===(left?'ankleL':'ankleR'));
+            point.fromBufferAttribute(pos,i);
+            point.x+=left?.1:-.1;point.y-=.079;
+            point.applyMatrix4(ankle.matrixWorld);
+            const gap=point.y-groundY(point.x,point.z,y);
+            min=Math.min(min,gap);max=Math.max(max,gap);
+          }
+        });
+        soleGap=[min,max];
+        if(!Number.isFinite(min))throw Error('Missing hiker');
+      }
       const {calls,triangles}=renderer.info.render;
       const buffers=new Set();
       scene.traverseVisible(o=>{
@@ -408,7 +491,7 @@ try {
           if(a?.array)buffers.add(a.array.buffer);
       });
       const visibleMeshBytes=[...buffers].reduce((total,b)=>total+b.byteLength,0);
-      return {time,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov,calls,triangles,...renderer.info.memory,visibleMeshBytes,times,png:canvas.toDataURL()};
+      return {time,soleGap,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov,calls,triangles,...renderer.info.memory,visibleMeshBytes,times,png:canvas.toDataURL()};
     },{name,samples:Number(process.env.SAMPLES||3),ocean:!!process.env.OCEAN,settlePlants:!!process.env.SETTLE_PLANTS});
     console.log(name,view.calls,view.triangles,view.times.slice(0,3),view.eye);
     report.views[name]=view;
