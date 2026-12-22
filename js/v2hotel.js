@@ -97,12 +97,12 @@ function hotelBuild(){
   const P=new GB(),B=new GB(),G=new GB(),GL=new GB(),PL=new GB(),PW=new GB(),I=[...Array(HT_TOP-HT_LOW)].map(()=>new GB()),r=rng(90210),boxes=[],lamps=[],seats=[],ppl=[];
   const sol=(u0,v0,u1,v1,top,bot)=>{const [x,z]=htW((u0+u1)/2,(v0+v1)/2);boxes.push(oBoxMake(x,z,HOTEL.h,Math.abs(u1-u0)/2,Math.abs(v1-v0)/2,top,bot));};
   const lamp=(u,y,v,reach,str,f)=>{const [x,z]=htW(u,v);lamps.push({f,l:[x,y,z,reach,str]});};
-  const seatAt=(u,v,y,fu,fv,f)=>{const [ax,az]=htW(u-fv*0.25,v+fu*0.25),[bx,bz]=htW(u+fv*0.25,v-fu*0.25),[x,z]=[fu*HOTEL.c+fv*HOTEL.s,-fu*HOTEL.s+fv*HOTEL.c];seats.push({ax,az,bx,bz,y,fx:x,fz:z});};
+  const seatAt=(u,v,y,fu,fv,f,lounge)=>{const [ax,az]=htW(u-fv*0.25,v+fu*0.25),[bx,bz]=htW(u+fv*0.25,v-fu*0.25),[x,z]=[fu*HOTEL.c+fv*HOTEL.s,-fu*HOTEL.s+fv*HOTEL.c];seats.push({ax,az,bx,bz,y,fx:x,fz:z,lounge:lounge?{back:.3,drop:.05}:undefined});};
   // an inside face on I (lit mostly as if facing up, so rooms are evenly lit), a centimetre off its wall
   const face=(g,a,b,ya,yb,n,c)=>{a=[a[0]+n[0]*0.012,a[1]+n[1]*0.012];b=[b[0]+n[0]*0.012,b[1]+n[1]*0.012];let p=a,q=b;if(-(q[1]-p[1])*n[0]+(q[0]-p[0])*n[1]<0)[p,q]=[q,p];
     g.quad([[p[0],ya,p[1]],[q[0],ya,q[1]],[q[0],yb,q[1]],[p[0],yb,p[1]]],[n[0]*0.45,0.89,n[1]*0.45],c);};
   const flat=(g,u0,v0,u1,v1,y,col,down)=>{const q=[[u0,y,v0],[u1,y,v0],[u1,y,v1],[u0,y,v1]];g.quad(down?q:q.reverse(),[0,1,0],col);};  // (down: seen from below, lit as if facing up)
-  const man=(u,v,y,fu,fv,pose,uni)=>ppl.push({u,v,y,fu,fv,pose,uni});
+  const man=(u,v,y,fu,fv,pose,uni,height,lounge)=>ppl.push({u,v,y,fu,fv,pose,uni,height,lounge});
   // the slabs, their edges, the ground floor's slab and the terrace and forecourt paving
   // (the terrace's paving round the lift's shaft, which goes on down; the forecourt's either side of the car park's ramp)
   P.box(-12.8,yf(0)-0.4,-D2-HT_TER/2,22.4,0.4,HT_TER,0xe2d6c0);P.box(12.8,yf(0)-0.4,-D2-HT_TER/2,22.4,0.4,HT_TER,0xe2d6c0);P.box(0,yf(0)-0.4,-D2-HT_TER/2-1.45,3.2,0.4,HT_TER-2.9,0xe2d6c0);
@@ -139,7 +139,7 @@ function hotelBuild(){
       if(resortArt)daybed(P,u,y+.35,v,-1,HACC);
       else{P.box(u,y,v,0.8,0.35,1.9,0xf4f1ea);P.box(u,y+0.35,v-0.75,0.8,0.4,0.4,HACC);}
       sol(u-0.4,v-0.95,u+0.4,v+0.95,y+0.4,y-0.1);
-      if(i<2)man(u,v+0.2,y+0.35,0,1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,HT_TOP);}
+      if(i<2)man(u,v+0.2,y+0.35,0,1,'sit',null,.35,.2);else seatAt(u,v+0.3,y+0.4,0,1,HT_TOP,true);}
     P.box(-12,y,4.5,5,1.1,0.8,HWOOD);P.box(-12,y+1.1,4.5,5.2,0.06,1,0xf4f1ea);sol(-14.5,4.1,-9.5,4.9,y+1.15,y-0.1);man(-12,5.5,y,0,-1,'stand',HACC);
     if(resortArt)parasol(P,-16,y+2.32,1,1.6,HACC,0);
     else for(const s of [-1,1]){P.cyl(-16+s*0.2,y,1,0.05,2.4,HDARK,6);P.cyl(-16,y+2.4,1,1.6,0.08,HACC,10,0.2);}
@@ -201,7 +201,7 @@ function hotelBuild(){
       g.box(uc+0.8,y,-D2+1.2,0.8,0.42,0.8,0x6b7f9a);g.box(uc+0.8,y+0.42,-D2+1.55,0.8,0.45,0.12,0x6b7f9a);
       if(k===3){sol(u0,-D2,u0+0.06,-cw,y+HT_H,y-0.1);sol(u1-0.06,-D2,u1,-cw,y+HT_H,y-0.1);sol(uc+0.05,-cw-2.5,uc+1.95,-cw-0.1,y+HT_H,y-0.1);
         sol(u0+0.1,-7.2,u0+2.1,-5.4,y+0.6,y-0.1);sol(u1-0.7,-5.3,u1-0.1,-3.9,y+0.8,y-0.1);seatAt(u0+1.1,-5.75,y+0.6,0,1,f);seatAt(uc+0.8,-D2+1.2,y+0.44,0,-1,f);}
-      if(f%2&&k===6)man(u0+1.1,-5.7,y+0.6,0,1,'sit');}}
+      if(f%2&&k===6)man(u0+1.1,-5.7,y+0.6,0,1,'sit',null,.6);}}
   // the pool terrace
   {const y=yf(0),tv=-D2-HT_TER/2;
     const pu=10,pv=tv-1.5,pw=12,pd=6;P.box(pu,y-0.3,pv,pw+0.8,0.33,pd+0.8,0xf4f1ea);{const [x,z]=htW(pu,pv);poolAdd({x,z,h:HOTEL.h,hu:pw/2,hv:pd/2,top:y+0.03,depth:1.7,cut:0.3});poolBasin(PL,PW,pu,pv,pw/2,pd/2,y+0.03,1.7);}  // (sunk into the terrace: js/pools.js)
@@ -209,7 +209,7 @@ function hotelBuild(){
       if(resortArt)daybed(P,u,y+.35,v,-1,HACC);
       else{P.box(u,y,v,0.8,0.35,1.9,0xf4f1ea);P.box(u,y+0.35,v-0.75,0.8,0.4,0.4,HACC);}
       sol(u-0.4,v-0.95,u+0.4,v+0.95,y+0.4,y-0.1);
-      if(i%2)man(u,v+0.2,y+0.35,0,1,'sit');else seatAt(u,v+0.3,y+0.4,0,1,0);if(i%2===0){
+      if(i%2)man(u,v+0.2,y+0.35,0,1,'sit',null,.35,.2);else seatAt(u,v+0.3,y+0.4,0,1,0,true);if(i%2===0){
         if(resortArt)parasol(P,u+1.3,y+2.32,v,1.5,HACC,i%4?0:1);
         else{P.cyl(u+1.3,y,v,0.05,2.4,HDARK,6);P.cyl(u+1.3,y+2.4,v,1.5,0.08,i%4?0xf4f1ea:HACC,10,0.15);}}}
     for(const s of [-1,1]){P.box(s*(W2+5.8),y,tv,0.2,1,HT_TER,0xf4f1ea);sol(s*(W2+5.8)-0.1,-D2-HT_TER,s*(W2+5.8)+0.1,-D2,y+1,y-0.1);}
@@ -299,7 +299,7 @@ function updateHotel(dt){const dx=player.x-HOTEL.x,dz=player.z-HOTEL.z,d=Math.hy
   hotelFilm(dt);
   HOTEL.S.lamps=[];for(const L of HOTEL.lamps)if(!inside||L.f===fp||(fp===0&&L.f===0))HOTEL.S.lamps.push(...L.l);
   if(!HOTEL.crowd){HOTEL.crowd=makeCrowd(44);const list=HOTEL.ppl.slice(0,44).map(p=>{const m=makePed(p.uni||pick(SHIRTS,R0),p.uni?0x2d3a55:pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0)),[x,z]=htW(p.u,p.v);
-      if(p.pose==='sit'){sitPose(m);m.g.position.set(x,p.y-0.74,z);}else{standPose(m);m.g.position.set(x,p.y,z);}  // (sitting: p.y is the seat's top)
+      if(p.pose==='sit'){sitPose(m,p.height??.47,.74,p.lounge);m.g.position.set(x,p.y-0.74,z);}else{standPose(m);m.g.position.set(x,p.y,z);}  // (sitting: p.y is the seat's top)
       m.g.rotation.y=htHead(p.fu,p.fv);m.g.visible=true;return {man:m};});HOTEL.list=list;drawCrowd(HOTEL.crowd,list);}
   for(const o of Object.values(HOTEL.crowd))o.visible=d<120;}
 // the maps: its footprint and terrace (minimap in world metres; big map through bmX/bmZ)

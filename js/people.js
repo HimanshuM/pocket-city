@@ -146,7 +146,7 @@ const TRI_K=0.985,TRI_N=Math.asin(TRI_K);
    in the knees on landing (m.dip); m.look, where the head should turn [left, back]; m.rollT, leaning into a turn;
    and standing still, breathing. */
 const AIR_UP=[0.8,-1.3,-0.15,-0.75,-0.5,1.0,1.0,1.1,0.12],AIR_DN=[0.4,-0.55,0.05,-0.3,0.5,0.5,0.55,0.55,0.5];  // [thigh, knee, thigh, knee, arm, arm, elbow, elbow, arms out] going up and coming down
-function animPerson(m,speed,dt){m.striding=true;
+function animPerson(m,speed,dt){m.seatHeight=0;m.striding=true;
   if(m.col&&detailed('npc')){
     m.pace=speed;
     m.metres=(m.metres||0)+speed*dt;
@@ -186,9 +186,15 @@ function animPerson(m,speed,dt){m.striding=true;
   m.armL.rotation.x=AL;m.armR.rotation.x=AR;m.armL.low.rotation.x=EL;m.armR.low.rotation.x=ER;poseRig(m);}
 // still poses for anyone made by makePerson or makePed: sitting (thighs on the seat, shins down, hands in the lap),
 // standing, and leaning on something in front (a rail, a counter)
-function setPose(m,leg,knee,arm,elbow){m.striding=false;m.standing=false;m.bob=0;m.lean=m.tw=0;if(m.up){m.roll=m.breath=0;if(m.nk)m.nk[0]=m.nk[1]=0;poseRig(m);}  // (m.amp, m.leanS, what animPerson eases, are left: some call this and then animPerson every frame)
+function setPose(m,leg,knee,arm,elbow){m.seatHeight=0;m.striding=false;m.standing=false;m.bob=0;m.lean=m.tw=0;if(m.up){m.roll=m.breath=0;if(m.nk)m.nk[0]=m.nk[1]=0;poseRig(m);}  // (m.amp, m.leanS, what animPerson eases, are left: some call this and then animPerson every frame)
   for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;L.rotation.z=0;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;A.rotation.z=0;}}
-const sitPose=m=>setPose(m,1.5,-1.5,0.3,0.85),standPose=m=>{setPose(m,0,0,0,0.1);m.standing=true;},leanPose=m=>{
+function sitPose(m,height=0,base=.74,lounge=0){
+  setPose(m,1.5,-1.5,.3,.85);
+  m.seatHeight=height;
+  m.seatBase=base;
+  m.lounge=lounge;
+}
+const standPose=m=>{setPose(m,0,0,0,0.1);m.standing=true;},leanPose=m=>{
   if(!detailed('npc'))return setPose(m,0,0,.95,.5);
   setPose(m,0,0,1.12,.95);
   m.lean=.52;

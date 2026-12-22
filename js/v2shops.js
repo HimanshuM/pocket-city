@@ -203,7 +203,7 @@ function updateShopFolk(dt,cx,cz){if(!SF.crowd)SF.crowd=makeCrowd(SF_MAX);SF.t-=
   for(const ch of chunks.values())if(ch.inner)ch.inner.visible=Math.hypot((ch.cx+0.5)*CH-cx,(ch.cz+0.5)*CH-cz)<SH_SEE;  // (the shops' insides only near: from further off you can't see in)
   const near=TW_BLD.filter(B=>B.ppl&&Math.hypot(B.x-cx,B.z-cz)<SF_SEE).sort((a,b)=>Math.hypot(a.x-cx,a.z-cz)-Math.hypot(b.x-cx,b.z-cz)),list=[];
   for(const B of near){if(!B.men)B.men=B.ppl.map(([u,v,fu,fv,pose,uni])=>{const m=makePed(uni||pick(SHIRTS,R0),uni?0x2d3a55:pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0)),[x,z]=shopW(B,u,v);
-      if(pose==='sit'){sitPose(m);m.g.position.set(x,B.y0+0.47-0.74,z);}else{standPose(m);m.g.position.set(x,B.y0+SH_FLOOR,z);}
+      if(pose==='sit'){sitPose(m,.47-SH_FLOOR);m.g.position.set(x,B.y0+0.47-0.74,z);}else{standPose(m);m.g.position.set(x,B.y0+SH_FLOOR,z);}
       m.g.rotation.y=shopH(B,fu,fv);m.g.visible=true;return {man:m};});
     if(list.length+B.men.length>SF_MAX)break;list.push(...B.men);}
   const same=list.length===SF.list.length&&list.every((p,i)=>p===SF.list[i]);SF.list=list;if(same)return;

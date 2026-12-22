@@ -3,8 +3,8 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {writeFileSync,mkdirSync} from 'node:fs';
 if(!process.env.PREVIOUS_URL)throw Error('Set PREVIOUS_URL to the previous build');
-const distant=process.argv.includes('--distant');
-const dir='screenshots/fidelity/'+(distant?'distant':process.argv.includes('--hands')?'hands':'gestures');
+const distant=process.argv.includes('--distant'),seated=process.argv.includes('--seats');
+const dir='screenshots/fidelity/'+(distant?'distant':seated?'seats':process.argv.includes('--hands')?'hands':'gestures');
 mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
@@ -19,7 +19,7 @@ try{
     const url=new URL(file);url.search='?world=new&visuals=all';
     await page.goto(url.href);
     await page.waitForFunction(()=>window.visualAssets,null,{polling:50});
-    calls.push(await page.evaluate(async distant=>{
+    calls.push(await page.evaluate(async ({distant,seated})=>{
       await visualAssets.ready;
       if(visualAssets.failures.length)throw Error('Missing models');
       const keys=distant?Array.from({length:24},(_,i)=>i):[3,6,17,10];
@@ -29,6 +29,7 @@ try{
           man.g.position.set((i%8-3.5)*.91+Math.floor(i/8)*.18,0,Math.floor(i/8)*2);
           man.phase=i*1.7;
         }else man.g.position.x=(i-1.5)*.86;
+        if(seated){sitPose(man,.45);man.g.position.y=.45-.74;}
         man.g.rotation.y=.25;
         return {man};
       });
@@ -40,13 +41,19 @@ try{
       sun.position.set(-3,5,-4);hemi.intensity=1.1;sun.intensity=1.18;
       renderer.shadowMap.enabled=false;
       drawCrowd(C,cast);poseCrowds(scene,camera,'high');
+      if(seated){
+        player.man.g.visible=false;
+        poseContacts(scene,player,()=>0);
+        scene.traverseVisible(o=>{if(o.geometry?.attributes?.strength)o.layers.set(6);});
+      }
       scene.traverseVisible(o=>{if(o.isSkinnedMesh&&!player.man.visual.root.getObjectById(o.id))o.layers.set(6);});
       const gl=renderer.getContext(),pixel=new Uint8Array(4);
       window.measureStep=()=>{
         const start=performance.now();
         window.stepStreetClock?.(1/24);
-        for(const {man} of cast)animPerson(man,1.42,1/24);
+        if(!seated)for(const {man} of cast)animPerson(man,1.42,1/24);
         drawCrowd(C,cast);poseCrowds(scene,camera,'high');
+        if(seated)poseContacts(scene,player,()=>0);
         renderer.render(scene,camera);
         gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
         return performance.now()-start;
@@ -54,10 +61,13 @@ try{
       for(let i=0;i<10;i++)window.measureStep();
       const {calls,triangles}=renderer.info.render;
       return {calls,triangles};
-    },distant));
+    },{distant,seated}));
   }
   if(distant){
     for(const result of calls)assert.equal(result.calls,8);
+  }else if(seated){
+    for(const result of calls)assert.equal(result.calls,29);
+    assert(calls[1].triangles<=calls[0].triangles+16);
   }else{
     assert.deepEqual(calls[0],calls[1]);
     assert.equal(calls[0].calls,28);

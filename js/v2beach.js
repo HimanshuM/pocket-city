@@ -132,7 +132,7 @@ function beachDraw(k,cx,cz,Y){beachLayout();const key=wrapCX(cx)+','+wrapCZ(cz),
     else if(it.t==='tower'){for(const [a,b] of [[-0.8,-0.8],[0.8,-0.8],[-0.8,0.8],[0.8,0.8]])sol(a,b,0.1,y+2.3,y-0.2);}
     else if(it.t==='court'){for(const v of [-4.6,4.6])sol(0,v,0.08,y+2.5,y-0.2);}
     else if(it.t==='towels'||it.t==='loungers'){sol(0.9,0.2,0.06,y+2.4,y-0.2);
-      if(it.t==='loungers')for(const u of [-0.6,0.6]){const [ax,az]=ww(u-0.15,-0.2),[bx,bz]=ww(u+0.15,-0.2);seat(k,ax,az,bx,bz,y+0.34,-Math.sin(it.h),-Math.cos(it.h));}}}}
+      if(it.t==='loungers')for(const u of [-0.6,0.6]){const [ax,az]=ww(u-0.15,-0.2),[bx,bz]=ww(u+0.15,-0.2);seat(k,ax,az,bx,bz,y+0.34,-Math.sin(it.h),-Math.cos(it.h)).lounge={back:.2};}}}}
 
 /* the people */
 // how busy the beach is: 0 at night, the morning filling up, full in the afternoon; rain and fog send people home

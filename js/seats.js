@@ -13,7 +13,11 @@ import {carThud} from './audio.js';
    pier's and the cruise terminals' in their STRUCTS' seats; aboard a ship, its seats from SHIP_NAV (in the ship's
    own frame). E near one sits you down (player.sit), on the spot nearest you along it; E again, or moving, gets
    you up in front of it. */
-function seat(k,ax,az,bx,bz,y,fx,fz,both=false){(k.seats||(k.seats=[])).push({ax,az,bx,bz,y,fx,fz,both});}
+function seat(k,ax,az,bx,bz,y,fx,fz,both=false){
+  const spot={ax,az,bx,bz,y,fx,fz,both};
+  (k.seats||(k.seats=[])).push(spot);
+  return spot;
+}
 const SEAT_NEAR=1.3;
 // the seat nearest (x, z) whose top is about a seat's height above feet at y: {s, x, z, y, fx, fz} or null
 function seatNear(x,z,y,list){let best=null,bd=SEAT_NEAR;

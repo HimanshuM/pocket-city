@@ -514,7 +514,7 @@ function updateAzureFolk(dt){const c=camera.position;let S=null,bd=1e9;
       if(p.t<=0&&(!p.hide||!inView(p.x,p.z))){if(p.sw){[p.x,p.z]=azW(S,o.u,o.v);p.sw=null;}p.hide=false;p.t=null;azLeave(S,p);}}
     if(p.hide||list.length>=AZF_MAX||Math.hypot(p.x-c.x,p.z-c.z)>AZF_SEE+40){g.visible=false;return;}
     let y=groundY(p.x,p.z,(o&&o.Y)??S.Y+0.5);g.rotation.set(0,p.h,0);standPose(m);
-    if(p.st==='do'&&o){if(o.kind==='chair'||o.sit){sitPose(m);y=(o.sy??S.Y+0.45)-0.74;sp=0;}  // (sy: the seat's height, if it isn't on the site's level)
+    if(p.st==='do'&&o){if(o.kind==='chair'||o.sit){sitPose(m,.45);y=(o.sy??S.Y+0.45)-0.74;sp=0;}  // (sy: the seat's height, if it isn't on the site's level)
       else if(o.kind==='lounger'||o.kind==='vlounge'){setPose(m,1.35,-0.1,0.25,0.5);g.rotation.x=0.45;y=(o.Y??S.Y)+0.42-0.62;sp=0;}
       else if(o.kind==='bar'||o.arm){m.armR.rotation.x=0.6;sp=0;}
       else if(p.sw){y=S.Y-1.4;m.armL.rotation.z=0.5;m.armR.rotation.z=-0.5;}}

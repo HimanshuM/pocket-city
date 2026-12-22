@@ -102,7 +102,6 @@ function vehicleGrip(m,c){
     wheel.position.sub(m.g.position).applyQuaternion(local).divideScalar(scale);
     wheel.quaternion.setFromEuler(angles.set(-.42,0,c.steer*.72,'XYZ')).premultiply(local);
     // Sit forward from the reclined boarding pose, aligned to the cushion.
-    if(c.T.cockpit)b.hips.position.y=.145;
     b.chest.rotation.x=-.24;
     b.neck.rotation.x=-.04;
     for(const s of sides){
@@ -156,4 +155,9 @@ function passengerGrip(model,m){
     }
   }
 }
-export {vehicleGrip,passengerGrip,phoneGeometry};
+function restHand(b,s,at,slope){
+  const q=rotationTarget.setFromEuler(angles.set(Math.PI/2,0,s*Math.PI/2,'ZXY'));
+  q.premultiply(local.setFromEuler(angles.set(slope,s*.31,0,'YXZ')));
+  reach(b,s,at,q,.039,.06);
+}
+export {vehicleGrip,passengerGrip,phoneGeometry,restHand};

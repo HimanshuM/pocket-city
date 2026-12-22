@@ -27,6 +27,77 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Seated posture and foot placement
+
+Open `dist/market.html` and use **E** by a chair or bench. Move to stand
+up. Try the loungers at the beach and hotel, or take a Roadster for a
+drive. The local viewer at `screenshots/fidelity/seats/index.html`
+compares 13 still views with matching cameras.
+
+The detailed characters now bend their knees to place each shoe on its
+support. Seat height, leg length and individual stance determine the pose.
+Palms rest along the slope of the thighs. A lounger lets the person lean
+back and extend both legs. Soft shadows use the existing contact batch.
+The floor on a moving ship follows the deck.
+
+The occupied car has a footrest and accelerator. Their inclines also set
+the angles of the driver's shoes. Each two-wheeler has separate targets
+for its footboards or pegs. The boarding anchors, controls, collision
+geometry and saved state stay the same. The pedals are static. Boots,
+fingers and clothing can still intersect nearby surfaces, particularly
+in low cabins. Distant figures retain their simpler poses. The next
+visible improvement would be to animate sitting down and standing up.
+
+### Comparison against `c483157`
+
+Heel markers were 10 cm high on the chair and 12 cm high on the bench.
+The six seated guests had gaps from 7.4 to 10.7 cm. Heel and forefoot
+markers now meet the test floors within 2 mm. The checks also cover the
+lounger, all three bikes and 11 cars, including both hands at centre and
+full steering lock. These measurements cover joint offsets only.
+
+| Isolated view | Draws | Triangles | Textures |
+|---|---:|---:|---:|
+| Player on a chair | 9 → 10 | 38,780 → 38,786 | 17 |
+| Three guests, first group | 31 | 83,090 → 83,102 | 45 |
+| Roadster | 11 | 44,368 → 44,572 | 10 |
+| Sedan | 11 | 44,466 → 44,806 | 10 |
+| Motorbike | 10 | 39,422 | 17 |
+
+The offline script grew by 3,860 bytes. No model or texture files were
+added. The occupied Roadster and sedan bodies add about 17.4 and 23.9 KiB
+respectively to their vertex and index buffers per cached variant.
+Texture counts accumulate during the run. The seated player adds one
+draw if no other character is already casting contact shadows.
+
+The isolated lap view at 800 × 450 averaged 51.95 → 66.41 ms per frame
+(19.25 → 15.06 FPS, 1% low 12.35 → 9.13 FPS). Offline navigation to
+character assets ready took 4.03 → 4.20 seconds with the game loop paused.
+These were separate runs with eight warmups followed by 100 timed frames.
+
+In the second test four seated adults at 736 × 416 used 29 draws in both
+builds and 124,332 → 124,348 triangles. After ten warmups the two builds
+alternated in five-frame blocks. Mean frame time was 104.79 → 106.09 ms
+(9.54 → 9.43 FPS, 1% low 6.38 → 5.25 FPS).
+
+Both tests use Chromium SwiftShader and a one-pixel readback. The 1% low
+is the slowest frame of 100. Host load affects these measurements. Neither
+test establishes full-world performance on the Radeon or M3.
+
+Build `c483157` separately and keep its offline build. From the updated
+checkout run
+
+```sh
+npm run check
+npm run build
+PREVIOUS_URL=file:///absolute/path/to/previous/dist/index.html node tools/visual-seats-check.js
+node tools/visual-seats-check.js
+PREVIOUS_URL=file:///absolute/path/to/previous/dist/index.html node tools/visual-gestures-benchmark.js --seats
+node tools/visual-smoke.js
+node tools/rig-check.js
+node tools/visual-people-check.js
+```
+
 ## Hands on the wheel, handlebars, phones and railings
 
 Open `dist/market.html` and drive a Roadster for the clearest view of the
@@ -49,7 +120,7 @@ tolerance at centre and both steering limits. It also checks a phone,
 two people at a rail, and removal of props when poses change. These are
 fixed contact points. Individual fingertips, clothing and legs can still
 clip, especially in tight cabins. The distant crowd uses simpler poses.
-A useful next step is to fit seated legs to cushions, floors and pedals.
+The seated posture pass above adds foot and cushion contacts.
 
 ### Comparison against `e475b98`
 

@@ -1,4 +1,5 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
+import {chairPose,ridePose} from './seated.js';
 import {vehicleGrip,passengerGrip} from './grips.js';
 import {fitArms,poseArm} from './arms.js';
 import {selectAdults,fadeInstance} from './crowddetail.js';
@@ -111,7 +112,8 @@ function extremities(b,m,side){
 
 function syncPose(model,m){
   const b=model.bones;
-  b.hips.position.y=0;
+  model.seatFloor=null;
+  b.hips.position.set(0,0,0);
   if(m.up){
     b.chest.quaternion.copy(m.up.quaternion);
     b.chest.scale.copy(m.up.scale);
@@ -142,9 +144,15 @@ async function dressPlayer(m){
   m.visual=model;
   syncPose(model,m);
 }
-function posePlayer(m,fp,vehicle){
+function posePlayer(m,fp,vehicle,sitting){
   if(!m.visual)return;
   syncPose(m.visual,m);
+  if(vehicle&&m.g.parent===vehicle.rig)ridePose(m,vehicle);
+  else if(sitting){
+    const height=sitting.ship?.top??(sitting.st.y-sitting.back[2]);
+    const lounge=sitting.st?.s?.lounge;
+    chairPose(m.visual,clamp(height,.24,.66),.74-(lounge?.drop??0),lounge?.back);
+  }
   vehicleGrip(m,vehicle);
   for(const mesh of m.visual.head)mesh.visible=!fp;
 }
@@ -224,6 +232,7 @@ function poseCrowds(scene,camera,quality){
     root.scale.copy(m.g.scale);
     if(m.appearance)root.scale.multiply(m.appearance.scale);
     syncPose(model,m.streetPose||m);
+    if(m.seatHeight)chairPose(model,m.seatHeight,m.seatBase,m.lounge);
     passengerGrip(model,m);
     poseFace(model.head,m.appearance?.motion);
     const floor=m.streetPose?root.position.y-m.streetPose.bob*root.scale.y:m.g.position.y;
@@ -291,7 +300,7 @@ const feet=[{side:'L'},{side:'R'}];
 const upAxis=new THREE.Vector3(0,1,0),normal=new THREE.Vector3(),localUp=new THREE.Vector3();
 const legFrame=new THREE.Quaternion(),tilt=new THREE.Quaternion();
 function poseContacts(scene,p,ground){
-  const m=p.man,show=m.visual&&m.g.visible&&m.g.parent===scene&&!p.board&&!p.sit&&!p.car&&!p.swim&&!p.fall;
+  const m=p.man,show=m.visual&&m.g.visible&&m.g.parent===scene&&!p.board&&(!p.sit||m.visual.seatFloor!=null)&&!p.car&&!p.swim&&!p.fall;
   if(!show&&!posedAdults.length){
     if(contacts)contacts.visible=false;
     return;
@@ -304,13 +313,28 @@ function poseContacts(scene,p,ground){
     // a heading beyond 90 degrees into a different yaw plus a half roll.
     const scale=model===m.visual?actor.scale:model.root.scale,s=scale.y;
     const c=Math.cos(actor.rotation.y),t=Math.sin(actor.rotation.y);
+    // Seats can be on a moving deck. Use the support under the shoe
+    // instead of sampling terrain or lowering the already seated hips.
+    let dx=0,dz=0;
+    if(model.seatFloor!=null){
+      const y=actor.position.y+model.seatFloor;
+      if(!model.lounging)add(x,z,y,.84*s,.76*s,.26);
+      for(const f of feet){
+        sole.set(0,-.079,model.lounging ? .065 : -.067);
+        const ankle=model.bones['ankle'+f.side];
+        ankle.updateWorldMatrix(true,false);
+        ankle.localToWorld(sole);
+        add(sole.x,sole.z,y,.26*s,(model.lounging ? .23 : .51)*s,.6);
+      }
+      return;
+    }
     const east=ground(x+.24,z,floor),west=ground(x-.24,z,floor);
     const south=ground(x,z+.24,floor),north=ground(x,z-.24,floor);
     // A step has two separate horizontal surfaces. Never tilt a boot across
     // the vertical face or draw a long, diagonal shadow over it.
     const plane=Math.abs(east+west-2*floor)<.035&&Math.abs(south+north-2*floor)<.035&&
       Math.hypot(east-west,south-north)<.24;
-    const dx=plane?(east-west)/.48:0,dz=plane?(south-north)/.48:0;
+    if(plane){dx=(east-west)/.48;dz=(south-north)/.48;}
     normal.set((-c*dx+t*dz)*scale.x/s,1,(-t*dx-c*dz)*scale.z/s);
     const clearance=.079*(normal.length()-1);
     normal.normalize();

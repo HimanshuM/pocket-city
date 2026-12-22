@@ -589,7 +589,7 @@ function shipLife(dt){
     const c=Math.cos(S.h),s=Math.sin(S.h);
     for(const q of S.pax){const m=q.man,[lx,lz,ly]=q.at,sit=q.mode==='sit'&&q.seat;
       m.g.position.set(S.x+lx*c+lz*s,sit&&q.seat.pose==='sit'?ly+q.seat.top-0.75:ly,S.z-lx*s+lz*c);m.g.rotation.y=q.h+S.h;m.g.visible=true;
-      if(sit){const sp=q.seat.pose;(sp==='sit'?sitPose:sp==='lean'?leanPose:standPose)(m);}
+      if(sit){const sp=q.seat.pose;if(sp==='sit')sitPose(m,q.seat.top,.75);else (sp==='lean'?leanPose:standPose)(m);}
       _paxList.push(q);}}
   if(!SHIP_CROWD)SHIP_CROWD=makeCrowd(64);drawCrowd(SHIP_CROWD,_paxList.length>64?_paxList.slice(0,64):_paxList);}
 export {SAIL,TERM_X,TERM_U,BERTH_V,STAIR_V0,STAIR_V1,TERMS,termCol,sailNow,nextSailing,clockStr,bakePerson,
