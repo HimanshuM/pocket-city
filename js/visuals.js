@@ -1,5 +1,5 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
-import {prepareFace,poseFace} from './streetmotion.js';
+import {bendLeg,prepareFace,poseFace} from './streetmotion.js';
 import * as THREE from 'three';
 import {styles,citizenLook,fitCitizen} from './wardrobe.js';
 import {clamp} from './util.js';
@@ -108,6 +108,7 @@ function extremities(b,m,side){
 
 function syncPose(model,m){
   const b=model.bones;
+  b.hips.position.y=0;
   if(m.up){
     b.chest.quaternion.copy(m.up.quaternion);
     b.chest.scale.copy(m.up.scale);
@@ -224,7 +225,7 @@ function poseCrowds(scene,camera,quality){
     syncPose(model,m.streetPose||m);
     poseFace(model.head,m.appearance?.motion);
     previousAdults.add(m);
-    posedAdults.push({model,actor:m.g});
+    posedAdults.push({model,actor:m.g,walking:!!m.streetPose});
     const masked=nearby.get(C).masked;
     const hide=(part,index)=>{
       const original=savedPoses[slot]||(savedPoses[slot]=new THREE.Matrix4());
@@ -271,6 +272,20 @@ function makeContacts(scene){
   scene.add(mesh);
   return mesh;
 }
+// Preserve horizontal reach while lifting a knee over a step. A small
+// translation handles gentle slopes without hyperextending a straight knee.
+function liftFoot(b,side,rise){
+  const leg=b['leg'+side],knee=b['knee'+side],ankle=b['ankle'+side];
+  const small=clamp(rise,-.032,.032);
+  leg.position.y+=small;
+  if(rise<=small)return;
+  const a=leg.rotation.x,shin=a+knee.rotation.x;
+  const forward=.42*Math.sin(a)+.341*Math.sin(shin);
+  const drop=.42*Math.cos(a)+.341*Math.cos(shin)-(rise-small);
+  bendLeg(leg,knee,forward,drop);
+  ankle.rotation.x+=shin-leg.rotation.x-knee.rotation.x;
+}
+const feet=[{side:'L'},{side:'R'}];
 function poseContacts(scene,p,ground){
   const m=p.man,show=m.visual&&m.g.visible&&m.g.parent===scene&&!p.board&&!p.sit&&!p.car&&!p.swim&&!p.fall;
   if(!show&&!posedAdults.length){
@@ -279,42 +294,56 @@ function poseContacts(scene,p,ground){
   }
   const batch=contacts||(contacts=makeContacts(scene)),strength=batch.geometry.attributes.strength;
   batch.count=0;
-  function stamp(model,actor,floor){
+  function stamp(model,actor,floor,walking){
     const {x,z}=actor.position,s=model===m.visual?actor.scale.y:model.root.scale.y,c=Math.cos(actor.rotation.y),t=Math.sin(actor.rotation.y);
-    // Follow gentle grades, but avoid projecting the shadow over a step or a ledge.
     const east=ground(x+.24,z,floor),west=ground(x-.24,z,floor);
     const south=ground(x,z+.24,floor),north=ground(x,z-.24,floor);
-    const dx=Math.abs(east-west)<.19?(east-west)/.48:0;
-    const dz=Math.abs(south-north)<.19?(south-north)/.48:0;
-    function add(a,b,w,h,opacity){
-      const y=floor+(a-x)*dx+(b-z)*dz+.009;
-      patch.set(c*w,-t*h,0,a,(c*dx-t*dz)*w,-(t*dx+c*dz)*h,1,y,-t*w,-c*h,0,b,0,0,0,1);
+    // A step has two separate horizontal surfaces. Never tilt a boot across
+    // the vertical face or draw a long, diagonal shadow over it.
+    const plane=Math.abs(east+west-2*floor)<.035&&Math.abs(south+north-2*floor)<.035&&
+      Math.hypot(east-west,south-north)<.24;
+    const dx=plane?(east-west)/.48:0,dz=plane?(south-north)/.48:0;
+    function add(a,b,y,w,h,opacity){
+      patch.set(c*w,-t*h,0,a,(c*dx-t*dz)*w,-(t*dx+c*dz)*h,1,y+.009,-t*w,-c*h,0,b,0,0,0,1);
       batch.setMatrixAt(batch.count,patch);
       strength.setX(batch.count++,opacity);
     }
-    add(x,z,.94*s,.87*s,.23);
-    // Use the same height samples for the player's boots. A kerb gives a
-    // discontinuous pair of heights, so leave the animation in charge there.
-    const grade=model===m.visual&&m.striding&&!p.inside&&!p.deck&&
-      Math.abs(east+west-2*floor)<.035&&Math.abs(south+north-2*floor)<.035&&Math.hypot(dx,dz)<.34;
-    for(const side of ['L','R']){
-      const ankle=model.bones['ankle'+side];
-      ankle.getWorldPosition(sole);
+    add(x,z,floor,.94*s,.87*s,.23);
+    const b=model.bones;
+    let lower=0;
+    for(const f of feet){
+      b['ankle'+f.side].getWorldPosition(sole);
       const weight=1-clamp((sole.y-floor-.079*s)/(.17*s),0,1);
-      if(grade&&weight>0){
-        // syncPose restores the uncorrected local pose on every frame. Only
-        // adjust the visible leg, easing the correction out while it swings.
-        const k=weight*weight*(3-2*weight)*(1-(m.airK||0));
-        const rise=(sole.x-x)*dx+(sole.z-z)*dz;
-        model.bones['leg'+side].position.y+=k*clamp(rise,-.055,.055);
-        ankle.rotation.x-=k*Math.atan(t*dx+c*dz);
-        ankle.rotation.z+=k*Math.atan(c*dx-t*dz);
+      const k=walking?weight*weight*(3-2*weight)*(model===m.visual?1-(m.airK||0):1):0;
+      let y=floor+(sole.x-x)*dx+(sole.z-z)*dz;
+      if(k>0){
+        const heel=ground(sole.x,sole.z,floor);
+        if(Math.abs(heel-floor)<.195)y=heel;
+        if(!plane){
+          const toe=ground(sole.x-.16*s*t,sole.z-.16*s*c,floor);
+          if(Math.abs(toe-floor)<.195&&Math.abs(toe-heel)<.195)y=Math.max(y,toe);
+        }
       }
-      if(weight>0)add(sole.x-.067*s*t,sole.z-.067*s*c,.25*s,.54*s,.58*weight);
+      f.k=k;f.rise=k*(y-floor)/s;f.weight=weight;
+      f.x=sole.x-.067*s*t;f.z=sole.z-.067*s*c;
+      f.y=y-.067*s*(t*dx+c*dz);
+      lower=Math.min(lower,f.rise+.032);
+    }
+    // Drop the visible pelvis toward the lower support. Neither the player's
+    // collision root nor the pedestrian's navigation height changes.
+    b.hips.position.y=lower;
+    for(const f of feet){
+      if(f.k>0||lower){
+        liftFoot(b,f.side,f.rise-lower);
+        const ankle=b['ankle'+f.side];
+        ankle.rotation.x-=f.k*Math.atan(t*dx+c*dz);
+        ankle.rotation.z+=f.k*Math.atan(c*dx-t*dz);
+      }
+      if(f.weight>0)add(f.x,f.z,f.y,.25*s,.54*s,.58*f.weight);
     }
   }
-  if(show&&m.air==null)stamp(m.visual,m.g,p.y);
-  for(const {model,actor} of posedAdults)stamp(model,actor,actor.position.y);
+  if(show&&m.air==null)stamp(m.visual,m.g,p.y,!p.inside&&!p.deck&&(m.striding||m.standing));
+  for(const {model,actor,walking} of posedAdults)stamp(model,actor,actor.position.y,walking);
   batch.visible=batch.count>0;
   batch.instanceMatrix.needsUpdate=strength.needsUpdate=true;
 }

@@ -81,6 +81,13 @@ try{
     if(a[0]<.11||a[1]<.07||a[2]<.846||m.g.position.length()||a.some((v,i)=>v!==b[i]))throw Error('Slope correction');
     const kerb=sample(x=>x>.15?.16:0);
     if(kerb[1]!==0||kerb[2]!==.84)throw Error('Step treated as slope');
+    const split=x=>x<0?-.15:0;
+    sample(split);
+    const height=a=>a.getWorldPosition(m.g.position.clone()).y-.079;
+    if(Math.abs(height(bones.ankleL)+.15)>.002||Math.abs(height(bones.ankleR))>.002||
+        bones.kneeR.rotation.x>-.5||m.g.position.length())throw Error('Kerb support');
+    sample(x=>x<0?-2:0);
+    if(bones.hips.position.y||bones.legL.position.y!==.84)throw Error('Reached over ledge');
     posePlayer(m,true);
     if(m.visual.head.some(o=>o.visible))throw Error('First-person head');
     m.g.visible=false;

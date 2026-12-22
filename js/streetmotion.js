@@ -24,11 +24,14 @@ function newPose(){
 
 // Solve the thigh and shin for a target ankle in the sagittal plane.
 // Lengths are the GLB's hip-to-knee and knee-to-ankle distances in metres.
-function placeLeg(leg,forward,drop,shift){
+function bendLeg(thigh,knee,forward,drop){
   const a=.42,b=.341;
   const bend=Math.acos(clamp((forward*forward+drop*drop-a*a-b*b)/(2*a*b),-1,1));
-  leg.rotation.x=Math.atan2(forward,drop)+Math.atan2(b*Math.sin(bend),a+b*Math.cos(bend));
-  leg.low.rotation.x=-bend;
+  thigh.rotation.x=Math.atan2(forward,drop)+Math.atan2(b*Math.sin(bend),a+b*Math.cos(bend));
+  knee.rotation.x=-bend;
+}
+function placeLeg(leg,forward,drop,shift){
+  bendLeg(leg,leg.low,forward,drop);
   leg.rotation.z=-shift/drop;
 }
 
@@ -84,7 +87,7 @@ function streetPose(m){
   }
   return pose;
 }
-export {stepStreetClock,streetStyle,streetPose};
+export {stepStreetClock,streetStyle,streetPose,bendLeg};
 
 // All six rigs share eye height and face forward along -Z. Shape the actual
 // meshes in the bind pose once. Clones share these deltas, with independent
