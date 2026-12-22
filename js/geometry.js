@@ -136,7 +136,10 @@ class GB{
       for(let i=0;i<N;i++){const a=i/N*Math.PI*2,c=Math.cos(a),s=Math.sin(a),up=s>0;
         V.push(X+w*pw(c,up?nT:nB)*(up?1-(1-t)*(o.lt?pw(s,nT):s):1),yc+h*pw(s,up?nT:nB),z,0,0,0,up?1:dk+(1-dk)*(1+s));}}
     // round each section; then the ends: a fan from the middle (its own vertices, so the edge stays crisp)
-    for(let k=0;k<K-1;k++)for(let i=0;i<N;i++){const a=k*N+i,b=k*N+(i+1)%N;I.push(a,b,b+N,a,b+N,a+N);}
+    for(let k=0;k<K-1;k++)for(let i=0;i<N;i++){
+      if(o.skipFace?.(k,i,N))continue;
+      const a=k*N+i,b=k*N+(i+1)%N;I.push(a,b,b+N,a,b+N,a+N);
+    }
     for(const [k,f] of [[0,-1],[K-1,1]]){const b=V.length/7,[z,y0,y1]=secs[k];
       V.push(X,(y0+y1)/2,z,0,0,0,1);for(let i=0;i<N;i++){const q=(k*N+i)*7;V.push(V[q],V[q+1],V[q+2],0,0,0,V[q+6]);}
       for(let i=0;i<N;i++){const p=b+1+i,q=b+1+(i+1)%N;f>0?I.push(b,p,q):I.push(b,q,p);}}

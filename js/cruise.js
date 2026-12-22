@@ -528,7 +528,10 @@ const SHIP_NAV=(()=>{
   // seats and places to stand
   for(const x of [-7,-4,-1,2,5])for(const z of [55,59])seat(x+0.5,z+0.1,A,0.35,0,-1,'sit',x<-2?'stl':x<2?'stc':'str');
   for(const s of [-1,1])for(const z of [-44,-40])seat(s*5,z,A,0.5,-s,0,'sit',s<0?'bbl':'bbr');
-  for(const s of [-1,1])for(const z of [-29,-20,-11,12,21,30,39,47])seat(s*9.6,z,A,0,s,0,'lean','p'+s+z);
+  for(const s of [-1,1])for(const z of [-29,-20,-11,12,21,30,39,47]){
+    seat(s*9.6,z,A,0,s,0,'lean','p'+s+z);
+    seats[seats.length-1].rail=SHIP_HW*.985-9.6;
+  }
   for(const z of RZ)for(const t of [-4.4,4.4])for(const s of [-1,1])seat(t+s*1.05,z,A,0.45,-s,0,'sit','r'+z);
   for(const z of CZ)for(const t of [1,4.6])for(const s of [-1,1])seat(t+s*0.95,z,A,0.45,-s,0,'sit','c'+z);
   for(const z of [37,41,45])seat(-5.6,z,A,0,-1,0,'stand',z<41?'sh38':'sh44');for(const z of [37,41])seat(5.6,z,A,0,1,0,'stand','sh38');

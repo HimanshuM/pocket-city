@@ -1,4 +1,5 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
+import {vehicleGrip,passengerGrip} from './grips.js';
 import {fitArms,poseArm} from './arms.js';
 import {selectAdults,fadeInstance} from './crowddetail.js';
 import {bendLeg,prepareFace,poseFace} from './streetmotion.js';
@@ -141,9 +142,10 @@ async function dressPlayer(m){
   m.visual=model;
   syncPose(model,m);
 }
-function posePlayer(m,fp){
+function posePlayer(m,fp,vehicle){
   if(!m.visual)return;
   syncPose(m.visual,m);
+  vehicleGrip(m,vehicle);
   for(const mesh of m.visual.head)mesh.visible=!fp;
 }
 export {visualAssets,detailed,loadModel,dressPlayer,posePlayer};
@@ -222,6 +224,7 @@ function poseCrowds(scene,camera,quality){
     root.scale.copy(m.g.scale);
     if(m.appearance)root.scale.multiply(m.appearance.scale);
     syncPose(model,m.streetPose||m);
+    passengerGrip(model,m);
     poseFace(model.head,m.appearance?.motion);
     const floor=m.streetPose?root.position.y-m.streetPose.bob*root.scale.y:m.g.position.y;
     posedAdults.push({model,actor:m.g,walking:!!m.streetPose,floor});

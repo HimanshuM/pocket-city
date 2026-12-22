@@ -27,6 +27,69 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Hands on the wheel, handlebars, phones and railings
+
+Open `dist/market.html` and drive a Roadster for the clearest view of the
+driver. Watch for sightseers taking pictures on Sunset Cay. The cruise
+ship passengers are in the old world with `?world=old&visuals=all`.
+Open `screenshots/fidelity/grips/index.html` locally to pause a turn,
+scrub through 100 frames or compare 12 still views.
+
+The detailed driver reaches for two points on the rotating rim or for
+the handlebar grips of each bike. The elbows bend to keep both hands in
+place. An occupied car has a recessed cabin so its body no longer covers
+the driver's arms. Traffic and empty cars retain their existing models.
+Sightseers share one batch of phones per crowd. The camera preview is a
+static illustration. Deck passengers lean forward to rest their palms on
+the rail, allowing for different heights. The original seat coordinates,
+steering input, gesture triggers and navigation are unchanged.
+
+The contact check measures wrist offsets in world space, with a 2 mm
+tolerance at centre and both steering limits. It also checks a phone,
+two people at a rail, and removal of props when poses change. These are
+fixed contact points. Individual fingertips, clothing and legs can still
+clip, especially in tight cabins. The distant crowd uses simpler poses.
+A useful next step is to fit seated legs to cushions, floors and pedals.
+
+### Comparison against `e475b98`
+
+| Isolated view | Draws | Triangles | Textures |
+|---|---:|---:|---:|
+| Roadster | 10 → 11 | 41,684 → 44,368 | 10 |
+| Sedan | 10 → 11 | 42,516 → 44,466 | 10 |
+| Motorbike | 10 | 39,422 | 17 |
+| Sightseer | 14 → 15 | 27,550 → 27,906 | 27 |
+| Two passengers | 22 | 62,412 | 45 |
+
+Texture counts accumulate across the views. No textures or external
+assets were added. The offline script grew by 7,355 bytes. The Roadster
+body and steering wheel use about 158.33 → 280.92 KiB of vertex and index
+buffers. A phone batch adds 23.1 KiB of geometry plus instance data.
+These estimates exclude cached variants, materials and driver overhead.
+
+At 800 × 450 in Chromium SwiftShader, the Roadster turn took
+114.08 → 129.37 ms per frame on average, equivalent to
+8.77 → 7.73 FPS. The 1% low was
+5.69 → 4.98 FPS. The test uses 10 warmups, then 100 timed frames,
+including a one-pixel readback to wait for rendering. Image encoding is
+outside the timer. Navigation to character assets ready took
+3.90 → 5.38 seconds in single offline launches with the world loop paused.
+Host load affects both runs. These isolated software captures cannot
+predict full-world frame rates on the Radeon or M3.
+
+To reproduce, build `e475b98` in a separate directory and keep its
+`dist` folder. Run the following from the updated checkout.
+
+```sh
+npm run check
+npm run build
+PREVIOUS_URL=file:///absolute/path/to/previous/dist/index.html node tools/visual-grips-check.js
+node tools/visual-grips-check.js
+node tools/rig-check.js
+node tools/visual-people-check.js
+node tools/visual-smoke.js
+```
+
 ## Hands, shoulders and clothing
 
 Open `dist/market.html` and look at people waiting to cross or walking
@@ -48,8 +111,8 @@ unchanged.
 The checks cover all seven skeletons, packed weights, the shoulder swing,
 the running grip and the 100-frame clip. The wrist poses are authored,
 so other combinations of proportions, clothing and gestures can still
-leave gaps or cause clipping. The hands do not yet adjust to objects
-such as steering wheels, handrails and seats.
+leave gaps or cause clipping. The object contacts added in the next
+pass are described above.
 
 ### Performance against `9d37ccf`
 

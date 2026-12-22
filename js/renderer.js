@@ -307,7 +307,7 @@ function mirUpdate(){const u=MIR.u,cu=MIR.cu,p=player;
 }
 function renderFrame(){
   showFittings(chunks,camera.position,OPT.preset,camera,sun);
-  posePlayer(player.man,!!cam.fpOn);
+  posePlayer(player.man,!!cam.fpOn,player.board?null:player.car);
   poseCrowds(scene,camera,OPT.preset);
   poseContacts(scene,player,groundY);
   MIR.u.mirOn.value=0;MIR.cu.mcOn.value=0;  // (not while drawing the reflection snapshot)

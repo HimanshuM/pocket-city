@@ -33,6 +33,21 @@ const carBody=(B,secs,col,o)=>{const O={nT:4,nB:10,tumble:0.9,...o};B._body={sec
 // (xo: a pair, either side of the middle: wings bulging over the front wheels of a low car)
 const carShell=(B,secs,col,o,xo)=>{const O={nT:4,nB:10,tumble:0.9,...o};(B._lofts||(B._lofts=[])).push({secs,nT:O.nT,nB:O.nB,t:O.tumble,xo});
   if(!B.lo&&detailed('vehicles'))O.seg=24;
+  // The occupied cabin needs a recess in the main shell. Wait for the
+  // window positions before emitting it. Surface queries keep the outer profile.
+  if(B.pilot&&B._lofts.length===1){
+    B.openCabin=(front,rear)=>{
+      const rings=secs.slice();
+      for(const z of [front,rear]){
+        const cut=bodySec(B,z);
+        if(cut&&!rings.some(r=>r[0]===z))rings.push(cut);
+      }
+      rings.sort((a,b)=>a[0]-b[0]);
+      B.loft(rings,col,{...O,skipFace:(k,i,n)=>
+        rings[k][0]>=front&&rings[k+1][0]<=rear&&i>=n/8&&i<3*n/8});
+    };
+    return;
+  }
   for(const x of xo?[-xo,xo]:[0])B.loft(secs,col,{...O,x,...(B.lo?{seg:6}:{})});};
 // the glasshouse (carGlass): flat glass panels like a real car's, each its own face so each catches the light its
 // own way: the windscreen, a side window each side (split by the B pillar, and a D pillar on an estate), the rear
@@ -59,6 +74,7 @@ function bodySec(B,z){const S=B._body&&B._body.secs;if(!S)return null;
 function bodyW(B,z,y){const S=bodySec(B,z);if(!S)return 0;const {nT,t}=B._body,[,y0,y1,w]=S,yc=(y0+y1)/2,h=(y1-y0)/2,f=(y-yc)/h;
   if(f>=1)return 0;if(f<=0)return w;const s=Math.pow(f,nT/2),c=Math.sqrt(1-s*s);return w*Math.pow(c,2/nT)*(1-(1-t)*s);}
 function carGlass(B,col,g){const {zf,zr,rf,rr,yr,wr}=g,pc=g.pillar??g.roof??col,rc=g.roof??col,N=8,zs=[];
+  if(B.openCabin)B.openCabin(zf+.17,zr-.045);
   for(let i=0;i<=N;i++)zs.push(zf+(zr-zf)*i/N);
   const yb=g.belt??Math.min(...zs.map(z=>{const S=bodySec(B,z);return S?S[2]:yr;}))-0.05;
   const wb=g.wb??Math.min(...zs.map(z=>bodyW(B,z,yb)||1e9))-0.02;
@@ -250,9 +266,37 @@ const CAR_TYPES={
   roadster:{name:'Roadster',top:40,accel:16,steer:1.2,grip:1.2,hw:0.92,hl:2,wr:0.33,wx:0.9,wz:1.3,pitch:1.25,cam:-0.3,hy:0.55,ty:0.68,cockpit:{seat:[0.94,0.42],wheel:[0.98,-0.2]},build(B,L,col){
     carBody(B,[[-2.02,0.3,0.54,0.72],[-1.9,0.22,0.64,0.88],[-1.4,0.2,0.72,0.92],[-0.3,0.2,0.78,0.92],[0.9,0.2,0.82,0.92],[1.75,0.22,0.84,0.9],[2.0,0.3,0.8,0.8]],col,{tumble:0.85});
     carShell(B,[[-1.95,0.3,0.6,0.1],[-1.82,0.25,0.72,0.18],[-1.3,0.2,0.83,0.21],[-0.8,0.2,0.8,0.19],[-0.45,0.22,0.76,0.08]],col,{nT:3,nB:6,tumble:0.8},0.7);  // the front wings
-    B.box(0,0.78,0.15,1.45,0.03,1.4,0x2a2422);  // the open cockpit
-    for(const sx of [-1,1]){B.box(sx*0.36,0.8,0.42,0.5,0.14,0.5,0xa8754e);B.blob(sx*0.36,0.8,0.74,0.5,0.52,0.18,0xa8754e,{seg:8,rings:4});}  // two leather seats
-    B.tube(-0.36,0.98,-0.2,-0.36,1.04,-0.13,0.15,0.15,TRIM,8);B.box(0,0.78,-0.48,1.45,0.2,0.16,TRIM);  // steering wheel, dashboard
+    if(B.pilot){
+      B.openCabin(-.5,.79);
+      B.box(0,.33,.15,1.45,.08,1.4,0x2a2422);
+      B.box(0,.41,.15,.18,.45,1.4,TRIM);
+      B.box(0,.41,-.47,1.45,.39,.1,TRIM);
+      B.box(0,.41,.78,1.45,.39,.1,TRIM);
+      for(const s of [-1,1]){
+        B.box(s*.696,.41,.15,.06,.4,1.4,0x2a2422);
+        B.tube(s*.724,.718,-.36,s*.815,.86,-.34,.046,.035,col,8);
+        B.box(s*.36,.41,.49,.41,.4,.4,TRIM);
+      }
+    }else B.box(0,.78,.15,1.45,.03,1.4,0x2a2422);
+    for(const sx of [-1,1]){
+      if(B.pilot)B.blob(sx*.36,.79,.42,.49,.085,.52,0x82513a,{seg:16,rings:6,n:4});
+      else B.box(sx*.36,.8,.42,.5,.14,.5,0xa8754e);
+      B.blob(sx*.36,.8,.74,.5,.52,.18,0xa8754e,{seg:8,rings:4});
+    }
+    B.box(0,.78,-.48,1.45,.2,.16,TRIM);
+    if(B.pilot){
+      B.blob(-.37,.88,-.397,.54,.23,.24,TRIM,{n:3,seg:16,rings:8});
+      for(const s of [-1,1]){
+        const x=-.37+s*.124;
+        B.tube(x,1.016,-.366,x,1.016,-.291,.072,.072,0xa5acaf,20);
+        B.tube(x,1.016,-.292,x,1.016,-.289,.065,.065,0x161a21,20);
+        for(let j=-5;j<=5;j++){
+          const a=j*.45;
+          B.box(x+.054*Math.sin(a),1.013+.054*Math.cos(a),-.287,.005,.006,.003,0xe6dfba);
+        }
+        B.tube(x,1.016,-.283,x+s*.027,1.045,-.283,.004,.002,0xee562d,6);
+      }
+    }else B.tube(-.36,.98,-.2,-.36,1.04,-.13,.15,.15,TRIM,8);
     B.loft([[-0.62,0.8,0.86,0.78],[-0.45,0.8,1.18,0.76]],GLASS,{nT:3,tumble:0.9,seg:12,dark:1});  // windscreen
     for(const sx of [-1,1])B.loft([[0.95,0.8,0.98,0.22],[1.6,0.78,0.88,0.16]],col,{x:sx*0.36,seg:8});  // humps behind the seats
     carBumper(B,-1.99,0.3,0.88,BUMP,0.08);carBumper(B,2.0,0.32,0.86,BUMP,0.08);carLamps(L,-1.94,1.98,0.5,0.64,0.6,{hf:0.1,wf:0.36,hr:0.1,wr:0.36});
@@ -277,10 +321,10 @@ const carGloss=c=>c===GLASS?0.85:c===CHROME?0.6:c===TRIM||c===BUMP||c===0x16181c
 const CAR_GEO=new Map();
 // (rider: a bike with its rider on it, for traffic: bikeRider in js/bikes.js. open: the model for a car near you, its
 // glass a third geometry of its own (see-through: carGlassMat) and its cabin inside (carCabin in js/carparts.js), with
-// a driver if open is 'd')
+// a driver if open is 'd', the player's recessed cabin if 'p')
 function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col+(lo?'|lo':'')+(rider?'|r':'')+(open?'|o'+open:'');let g=CAR_GEO.get(key);
   if(!g){const T=CAR_TYPES[type],B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;
-    if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.driver=open==='d';}
+    if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.pilot=open==='p';B.driver=open==='d';}
     T.build(B,L,col);if(rider)bikeRider(B,T,col);if(B._drv)T._drv=B._drv;
     g=open?[B.build(),L.build(),B.gl.build()]:[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
   return g;}
@@ -339,7 +383,8 @@ function updateWheels(dt,F){
 // side of CAR_NEAR both, dissolving from one to the other (carFadeMat in js/carparts.js; the low-detail one is the
 // extra mesh c.lm). Only cars (not bikes or buses) and only while it's wearing one of them (a bus you ride swaps in
 // its inside: js/bus.js)
-function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],drv=(c.src==='traffic'||c.wreck||c.jackD)&&!c.drvOut?'d':'e',gs=c.gs||(c.gs={});
+function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],pilot=c.drv&&c===player.car&&player.man.visual&&!player.board,
+  drv=pilot?'p':(c.src==='traffic'||c.wreck||c.jackD)&&!c.drvOut?'d':'e',gs=c.gs||(c.gs={});
   const get=k=>gs[k]||(gs[k]=dmgGeo(c,k==='n'?carGeo(c.type,c.col)[0]:k==='f'?carGeo(c.type,c.col,true)[0]:carGeo(c.type,c.col,false,false,k[1])[0]));  // (a dented car's own copies: js/damage.js)
   get('n');if(!Object.values(gs).includes(body.geometry))return;
   const band=Math.abs(d-CAR_NEAR)<CAR_FADE,tier=d<CAR_IN?2:d<CAR_NEAR||band?1:0,key=tier===2?'o'+drv:tier?'n':'f',g=get(key);

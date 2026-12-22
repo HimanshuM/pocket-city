@@ -1,4 +1,5 @@
 /* ---------- people ---------- */
+import {phoneGeometry} from './grips.js';
 import {streetCrowd,dressBatch} from './streetcrowd.js';
 import {streetPose} from './streetmotion.js';
 import {crowdCandidates,detailed} from './visuals.js';
@@ -187,7 +188,11 @@ function animPerson(m,speed,dt){m.striding=true;
 // standing, and leaning on something in front (a rail, a counter)
 function setPose(m,leg,knee,arm,elbow){m.striding=false;m.standing=false;m.bob=0;m.lean=m.tw=0;if(m.up){m.roll=m.breath=0;if(m.nk)m.nk[0]=m.nk[1]=0;poseRig(m);}  // (m.amp, m.leanS, what animPerson eases, are left: some call this and then animPerson every frame)
   for(const L of [m.legL,m.legR]){L.rotation.x=leg;L.low.rotation.x=knee;L.rotation.z=0;}for(const A of [m.armL,m.armR]){A.rotation.x=arm;A.low.rotation.x=elbow;A.rotation.z=0;}}
-const sitPose=m=>setPose(m,1.5,-1.5,0.3,0.85),standPose=m=>{setPose(m,0,0,0,0.1);m.standing=true;},leanPose=m=>setPose(m,0,0,0.95,0.5);
+const sitPose=m=>setPose(m,1.5,-1.5,0.3,0.85),standPose=m=>{setPose(m,0,0,0,0.1);m.standing=true;},leanPose=m=>{
+  if(!detailed('npc'))return setPose(m,0,0,.95,.5);
+  setPose(m,0,0,1.12,.95);
+  m.lean=.52;
+};
 const peds=[],MAXP=72,MAXKIDS=24,MAXPLAY=15;  // (and the children playing in the parks: js/parklife.js)  // (the children walking with a parent are drawn in the crowd too: js/pedkinds.js)
 /* the crowd is drawn with instancing: every pedestrian's torso, head, hair, thighs, shins, upper arms, forearms and
    hands share one mesh per part, so the whole crowd costs 8 draw calls instead of 8 per person. A pedestrian (makePed) is just a position,
@@ -210,6 +215,7 @@ const CROWD=makeCrowd(MAXP+MAXKIDS+MAXPLAY);
 function makePed(shirt,pants,skin,hair,styleSeed){
   const limb=()=>({rotation:{x:0},low:{rotation:{x:0}}}),C=h=>new THREE.Color(h);
   return {styleSeed,g:new THREE.Object3D(),legL:limb(),legR:limb(),armL:limb(),armR:limb(),phase:0,col:[C(shirt),C(pants),C(skin),C(hair)]};}
+const _phoneWhite=new THREE.Color();
 const _headPose=new THREE.Matrix4(),_pm=new THREE.Matrix4(),_pl=new THREE.Matrix4(),_pu=new THREE.Matrix4(),_pe=new THREE.Euler(),_crowdList=[];
 // one more person in the crowd (up to MAXP, the 'Pedestrians' setting picks how many)
 function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};pedKind(p);spawnPed(p,focus(),true);peds.push(p);}  // (a jogger, an older person, a parent with a child...: js/pedkinds.js)
@@ -219,10 +225,23 @@ function drawCrowd(C,list){
   crowdCandidates(C,list);
   let n=0,l=0;const {torso,head,hair,leg,shin,arm,fore,hand}=C,[hx,hy]=PP.hip,[sx,sy]=PP.sh;
   const custom=!!torso.geometry.attributes.wardrobe;
+  let phones=torso.userData.phones;
+  if(phones)phones.count=0;
   hair.count=0;
   const slots=hair.userData.slots??=[];
   for(const p of list){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.appearance?.col??m.col;
     if(m.appearance)M.scale(m.appearance.scale);
+    m.photo=custom&&p.pose==='photo';
+    m.rail=custom&&p.mode==='sit'&&p.seat?.rail;
+    if(m.photo){
+      if(!phones){
+        phones=torso.userData.phones=crowdPart(phoneGeometry,torso.instanceMatrix.count);
+        phones.name='Camera phone';
+        torso.add(phones);
+      }
+      phones.setMatrixAt(phones.count,M);
+      phones.setColorAt(phones.count++,_phoneWhite);
+    }
     // A reaction, a photo or a drink can override the normal walk after animPerson.
     const free=m.striding?m.pace<=2.25&&!m.jog&&m.armL.rotation.x===m.walkLeft&&m.armR.rotation.x===m.walkRight:
       m.standing&&!m.armL.rotation.x&&!m.armR.rotation.x;
@@ -237,8 +256,8 @@ function drawCrowd(C,list){
     // the chest, head and arms lean and turn about the hips (m.lean, m.tw: animPerson)
     let U=M;if(pose.lean||pose.tw){_pu.makeRotationFromEuler(_pe.set(-(pose.lean||0),pose.tw||0,pose.roll||0));const ue=_pu.elements;_pu.setPosition(-ue[4]*UPY,UPY-ue[5]*UPY,-ue[6]*UPY).premultiply(M);U=_pu;}
     let H=U;
-    if(m.streetPose){
-      _headPose.makeRotationFromEuler(_pe.set(pose.pitch,pose.yaw,pose.tilt));
+    if(m.streetPose||m.rail){
+      _headPose.makeRotationFromEuler(m.rail?_pe.set(.43,0,0):_pe.set(pose.pitch,pose.yaw,pose.tilt));
       const e=_headPose.elements;
       H=_headPose.setPosition(-1.5*e[4],1.5*(1-e[5]),-1.5*e[6]).premultiply(U);
     }
@@ -254,14 +273,19 @@ function drawCrowd(C,list){
     // the knee and elbow at the end of the upper part (upper part's matrix x its length down x the joint's bend)
     const limb=(o,lo,x,y,len,a,col,h,W=M)=>{
       if(m.streetPose)_pm.makeRotationFromEuler(_pe.set(a.rotation.x,0,a.rotation.z));
-      else _pm.makeRotationX(a.rotation.x);
+      else _pm.makeRotationX(m.photo&&h ? .96 : a.rotation.x);
       _pm.setPosition(x,y,0).premultiply(W);o.setMatrixAt(l,_pm);o.setColorAt(l,col);
-      if(m.streetPose&&h)_pl.makeRotationFromEuler(_pe.set(a.low.rotation.x,0,a.low.rotation.z));
+      if(m.photo&&h)_pl.makeRotationFromEuler(_pe.set(1.53,0,-Math.sign(x)*.42));
+      else if(m.streetPose&&h)_pl.makeRotationFromEuler(_pe.set(a.low.rotation.x,0,a.low.rotation.z));
       else _pl.makeRotationX(a.low.rotation.x);
       _pl.setPosition(0,-len,0).premultiply(_pm);lo.setMatrixAt(l,_pl);lo.setColorAt(l,(h?m.appearance?.shortSleeves:m.appearance?.shorts)?ck:col);if(h){h.setMatrixAt(l,_pl);h.setColorAt(l,ck);}};
     limb(leg,shin,-hx,hy,TH,pose.legL,cp);limb(arm,fore,-sx,sy,UA,pose.armL,cs,hand,U);l++;
     limb(leg,shin,hx,hy,TH,pose.legR,cp);limb(arm,fore,sx,sy,UA,pose.armR,cs,hand,U);l++;
     if(m.stick||m.leash)(m.handR||(m.handR=new THREE.Matrix4())).copy(_pl);}  // (where the right hand is, for a walking stick: js/pedkinds.js)
+  if(phones){
+    phones.visible=phones.count>0;
+    phones.instanceMatrix.needsUpdate=phones.instanceColor.needsUpdate=true;
+  }
   slots[n]=hair.count;
   torso.count=head.count=n;for(const o of [leg,shin,arm,fore,hand])o.count=l;
   for(const o of [torso,head,hair,leg,shin,arm,fore,hand]){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;

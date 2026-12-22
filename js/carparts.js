@@ -258,17 +258,26 @@ function carCabin(B,col,T){if(B.lo)return;if(!B._glass){if(T.cockpit)carCockpit(
   try{carCabin0(B,col,T);}finally{B.glossOf=og;B.geoU=undefined;B.uvy=ov;}}
 function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=G,{zf,rf,rr,yr}=g,[sc,tc]=(col>>2&1)?CABIN_TAN:CABIN_DARK;
   const top=z=>secAt(B,z)[1]+0.006,N=8;
-  // the tray: strips across following the body's top from the windscreen to the back window
-  for(let i=0;i<N;i++){const z0=zf+(g.zr-zf)*i/N,z1=zf+(g.zr-zf)*(i+1)/N,w=wb-0.01;facet(B,[[-w,top(z0),z0],[w,top(z0),z0],[w,top(z1),z1],[-w,top(z1),z1]],tc,[0,1,0]);}
+  // Leave room for the driver's lap and elbows below the window line.
+  if(B.pilot){
+    const z=(zf+g.zr)/2,d=g.zr-zf,floor=secAt(B,z)[0]+.055,h=yb-floor;
+    B.box(0,floor-.04,z,2*wb,.04,d,tc);
+    B.box(0,floor,z,.19,h*.55,d,tc);
+    for(const s of [-1,1]){
+      B.box(s*(wb-.045),floor,z,.1,h,d,tc);
+      B.box(0,floor,z+s*(d/2-.035),2*wb,h,.07,tc);
+    }
+  }else for(let i=0;i<N;i++){const z0=zf+(g.zr-zf)*i/N,z1=zf+(g.zr-zf)*(i+1)/N,w=wb-0.01;facet(B,[[-w,top(z0),z0],[w,top(z0),z0],[w,top(z1),z1],[-w,top(z1),z1]],tc,[0,1,0]);}
   // the seats: a rounded back and a headrest each, as tall as there's room for under the roof
   const seat=(x,z,w)=>{const y=top(z),hs=Math.min(0.6,yr-y-0.1);if(hs<0.15)return;
+    if(B.pilot)B.blob(x,y-.49,z-.17,w,.12,.52,sc,{seg:12,rings:5,n:4});
     B.blob(x,y-0.3,z,w,hs*0.78+0.3,0.17,sc,{seg:8,rings:4,n:3});B.blob(x,y+hs*0.74,z+0.02,Math.min(0.26,w*0.6),hs*0.26,0.12,sc,{seg:8,rings:3,n:2.6});};
   const zs=rf+(rr-rf)*0.42;for(const sx of [-1,1])seat(sx*0.37,zs,0.46);
   if(g.bz!=null&&rr-rf>0.9){const zb=rf+(rr-rf)*0.92;for(const sx of [-1,1])seat(sx*0.36,zb,0.5);}
   // the dashboard under the windscreen (no higher than the glass just behind its bottom edge), the steering wheel
   const zd=zf+0.3,yw=yb+(yr-yb)*0.14/Math.max(0.2,rf-zf),dt=Math.min(top(zf)+0.12,yw-0.02),y0=top(zd)-0.08;
   if(dt-y0>0.06){B.box(0,y0,zd,2*wb-0.12,dt-y0,0.36,tc);B.box(0,dt-0.02,zd+0.12,2*wb-0.2,0.02,0.1,0x111216);}
-  const wz=zd+0.24,wy=Math.max(dt+0.04,top(wz)+0.05);B.tube(-0.37,wy,wz,-0.37,wy+0.06,wz+0.04,0.16,0.16,0x141518,12,{bot:true});
+  const wz=zd+0.24,wy=Math.max(dt+0.04,top(wz)+0.05);if(!B.pilot)B.tube(-0.37,wy,wz,-0.37,wy+0.06,wz+0.04,0.16,0.16,0x141518,12,{bot:true});
   // the driver: hips on the seat, feet on the pedals, hands on the wheel, leaning back a little
   const lean=-0.28,hy=Math.min(top(zs)-0.42,yr-2.05*DRV_S*Math.cos(lean)+PP.hip[1]*DRV_S-0.06),hz=zs-0.16,ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
   B._drv={x:-0.37,ride};if(B.driver)carDriver(B,ride,col);}

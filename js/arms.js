@@ -143,6 +143,10 @@ function poseArm(b,m,side,run,air){
 
   const grip=.19+.66*run+.22*air+.07*Math.abs(swing)+(arm.curl||0);
   b['wrist'+side].rotation.set(.04+.06*run,sign*(.09+(arm.turn||0)),(arm.wrist||0)-sign*(.014+.075*run));
+  curlFingers(b,side,grip);
+}
+function curlFingers(b,side,grip){
+  const sign=side==='L'?-1:1;
   for(let i=0;i<digits.length;i++){
     const name=digits[i],curl=Math.min(1,grip+.035*i);
     b[name+side].rotation.set(spread[i],0,-sign*(.69*curl-.045));
@@ -152,4 +156,4 @@ function poseArm(b,m,side,run,air){
   b['thumb'+side].rotation.set(-.24-.42*grip,sign*(.2+.22*grip),sign*.05);
   b['thumbTip'+side].rotation.x=-.15-.41*grip;
 }
-export {fitArms,poseArm};
+export {fitArms,poseArm,curlFingers};
