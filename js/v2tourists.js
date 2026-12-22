@@ -12,7 +12,8 @@ import {v2Dist,v2Tile} from './v2.js';
 import {RD_EDGES,RD_HW,RD_STEP,rdNear} from './v2roads.js';
 import {tunStrip} from './v2tunnel.js';
 import {TW_C,TW_R} from './v2town.js';
-import {crowdK} from './v2folk.js';
+import {crowdK,spaceWalkers} from './v2folk.js';
+import {detailed} from './visuals.js';
 import {D2,HOTEL,HT_FC,W2,htW} from './v2hotel.js';
 import {CA,caW} from './v2castle.js';
 import {MARINA} from './v2boats.js';
@@ -102,7 +103,14 @@ function updateTourists(dt){const c=camera.position,on=v2Tile(Math.floor(c.x/CH)
     if(q.pose==='photo'){m.armR.rotation.x=m.armL.rotation.x=1.25;m.armR.low.rotation.x=m.armL.low.rotation.x=0.9;}  // (holding a phone up)
     else if(q.pose==='point'){m.armR.rotation.x=2.3;m.armR.low.rotation.x=0.1;}
     g.position.set(q.x,q.y,q.z);g.rotation.set(0,q.h+q.dh+0.15*Math.sin(performance.now()/4000+q.th*20),0);g.visible=true;list.push(q);}
-  drawCrowd(TR.crowd,list);for(const o of Object.values(TR.crowd))o.visible=o.count>0;}
+  if(detailed('npc'))spaceWalkers(list,dt,groundY);
+  drawCrowd(TR.crowd,list);
+  // Keep touristPush and next frame's height query on the original route.
+  if(detailed('npc'))for(const p of list)if(p.R?.trail&&p.avoid){
+    const {x,y,z}=p.avoid;
+    p.man.g.position.set(x,y,z);
+  }
+  for(const o of Object.values(TR.crowd))o.visible=o.count>0;}
 // you can't walk through them
 function touristPush(t,y){if(!TR.on)return;for(const L of [TR.walk,TR.sight])for(const p of L){const g=p.man.g;if(!g.visible)continue;const q=g.position,dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);
   if(Math.abs(q.y-y)>1.6)continue;if(d<0.6&&d>1e-4){t.x+=dx/d*(0.6-d);t.z+=dz/d*(0.6-d);}}}

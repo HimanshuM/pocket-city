@@ -123,7 +123,38 @@ try{
     waiting[1].cmd=null;waiting[1].zb=Z;
     spaceCrossings(waiting,1/60);
     check(points.every((q,i)=>i===1||q.equals(waiting[i].man.g.position)),'Unstable queue');
-    return {counts,variety,town,shots,waiters:points.length};
+    function pass(trail,stopped){
+      const walkers=[actor(3),actor(6)];
+      const a=edgeAt(Z.E,51),origin=trail?trailPlan().pts[42]:[a.x-5.12*a.nx,a.z-5.12*a.nz];
+      const heading=trail?0:Math.atan2(-a.nz,a.nx);
+      let gap=Infinity,maxStep=0;
+      for(let tick=-48;tick<=48;tick++){
+        for(const [i,p] of walkers.entries()){
+          p.h=heading+i*Math.PI;
+          p.v=stopped&&i?0:1.25;
+          p.pose=p.v?'walk':'stand';
+          p.x=origin[0]-p.v*tick/30*Math.sin(p.h);
+          p.z=origin[1]-p.v*tick/30*Math.cos(p.h);
+          p.y=groundY(p.x,p.z);
+          p.man.g.position.set(p.x,p.y,p.z);
+          if(trail){p.R={trail};p.man.pace=p.v;}
+        }
+        spaceWalkers(walkers,1/30,trail?groundY:null);
+        const [a,b]=walkers.map(p=>p.man.g.position);
+        gap=Math.min(gap,Math.hypot(a.x-b.x,a.z-b.z));
+        for(const p of walkers){
+          const q=p.man.g.position;
+          if(!trail)check(twPave(q.x,q.z)!==null,'Stepped off pavement');
+          if(!p.v)check(q.x===p.x&&q.z===p.z,'Moved stationary person');
+          if(p.prev)maxStep=Math.max(maxStep,p.prev.distanceTo(q));
+          p.prev=q.clone();
+        }
+      }
+      check(gap>.68&&maxStep<.15,'Close pass '+[gap,maxStep,trail,stopped]);
+      return {gap,maxStep};
+    }
+    const passes=[pass(false,false),pass(false,true),pass(true,false)];
+    return {counts,variety,town,shots,waiters:points.length,passes};
   });
   assert.deepEqual(errors,[]);
   console.log(stats);

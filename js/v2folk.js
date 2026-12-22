@@ -161,16 +161,105 @@ function spaceCrossings(people,dt){
     }else p.place=null;
   }
 }
+// Predict close passes from the route headings. Keep traffic reservations,
+// conversations and the path planner on their original coordinates.
+const lanes=new Map(),pairs=[],walkers=[];
+function spaceWalkers(people,dt,trailGround){
+  lanes.clear();pairs.length=0;walkers.length=0;
+  for(const p of people){
+    if(trailGround&&!p.R?.trail)continue;
+    const g=p.man.g;
+    if(!g.visible||p.hidden){p.avoid=null;continue;}
+    const a=p.avoid??={dx:0,dz:0};
+    a.p=p;a.x=g.position.x;a.z=g.position.z;
+    a.y=g.position.y;
+    if(trailGround)g.position.y-=p.man.bob||0;
+    a.moving=trailGround?p.man.pace>0:p.pose==='walk'&&!p.talk&&!p.cmd?.crossing;
+    a.vx=a.moving?-Math.sin(p.h)*p.v:0;
+    a.vz=a.moving?-Math.cos(p.h)*p.v:0;
+    a.goalX=a.goalZ=0;
+    walkers.push(a);
+    // Four metres covers two approaching walkers over the look-ahead.
+    const key=Math.floor(a.x/4)*65536+Math.floor(a.z/4);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      for(let b=lanes.get(key+i*65536+j);b;b=b.next){
+        if(!a.moving&&!b.moving||Math.abs(g.position.y-b.p.man.g.position.y)>.45)continue;
+        const x=a.x-b.x,z=a.z-b.z;
+        if(x*x+z*z>16)continue;
+        pairs.push(a,b);
+        const vx=a.vx-b.vx,vz=a.vz-b.vz,v2=vx*vx+vz*vz;
+        if(v2<.001)continue;
+        const time=-(x*vx+z*vz)/v2;
+        if(time<0||time>.95)continue;
+        const length=Math.sqrt(v2),nx=vz/length,nz=-vx/length;
+        const side=x*nx+z*nz,gap=.81-Math.abs(side);
+        if(gap<=0)continue;
+        const offset=(side<-.001?-1:1)*gap*clamp((.95-time)/.55,0,1)*(a.moving&&b.moving?.5:1);
+        a.goalX+=nx*offset;a.goalZ+=nz*offset;
+        b.goalX-=nx*offset;b.goalZ-=nz*offset;
+      }
+    }
+    a.next=lanes.get(key);lanes.set(key,a);
+  }
+  function shift(a,dx,dz){
+    if(!a.moving)return false;
+    const l=Math.hypot(dx,dz);
+    const limit=trailGround?.53:.88;
+    if(l>limit){dx*=limit/l;dz*=limit/l;}
+    const x=a.x+dx,z=a.z+dz,p=a.p;
+    if(trailGround){
+      const y=p.man.g.position.y;
+      if(Math.abs(trailGround(x,z,y)-y)>.26)return false;
+    }else if(!p.zb||!onZeb(p.zb,x,z,-.04)){
+      const y=twPave(x,z);
+      if(y===null||Math.abs(y-p.y)>.22)return false;
+    }
+    a.dx=dx;a.dz=dz;
+    return true;
+  }
+  const k=1-Math.exp(-dt*10);
+  for(const a of walkers){
+    if(!a.moving){a.dx=a.dz=0;continue;}
+    const x=a.dx+k*(a.goalX-a.dx),z=a.dz+k*(a.goalZ-a.dz);
+    if(x*x+z*z<1e-7||!shift(a,x,z))a.dx=a.dz=0;
+  }
+  // Account for stationary queues, parallel paths and late arrivals. If
+  // the kerb blocks one sidestep, let the other walker take the extra room.
+  for(let pass=0;pass<3;pass++)for(let i=0;i<pairs.length;i+=2){
+    const a=pairs[i],b=pairs[i+1];
+    const x=a.x+a.dx-b.x-b.dx,z=a.z+a.dz-b.z-b.dz;
+    const d=Math.hypot(x,z);
+    if(d>=.7)continue;
+    const heading=a.moving?a.p.h:b.p.h;
+    const nx=d>.0001?x/d:Math.cos(heading),nz=d>.0001?z/d:-Math.sin(heading);
+    const gap=.7-d;
+    const share=a.moving&&b.moving?.5:1;
+    const ok=shift(a,a.dx+nx*gap*share,a.dz+nz*gap*share);
+    const other=ok?share:1;
+    if(!shift(b,b.dx-nx*gap*other,b.dz-nz*gap*other)&&ok&&share<1)
+      shift(a,a.dx+nx*gap*share,a.dz+nz*gap*share);
+  }
+  for(const a of walkers){
+    if(!a.dx&&!a.dz)continue;
+    const pos=a.p.man.g.position;
+    pos.x+=a.dx;pos.z+=a.dz;
+    if(trailGround)pos.y=trailGround(pos.x,pos.z,pos.y);
+    else if(!a.p.zb)pos.y=twPave(pos.x,pos.z);
+  }
+}
 function updateTownFolk(dt){const F=focus(),on=tfNear(F);
   updateShopFolk(dt,camera.position.x,camera.position.z);  // (the staff and seated customers in the shops near you: js/v2shops.js)
   if(!TF.crowd)TF.crowd=makeCrowd(TF_MAX);
   if(on!==TF.on){TF.on=on;tfClear();if(on){if(!TF.G)TF.G=tfMap();tfPopulate();}}
   if(on)tfTick(Math.min(dt,0.1));
   const c=camera.position;for(const p of TF.people){const m=p.man;m.g.position.set(p.x,p.y,p.z);m.g.rotation.y=p.h;m.g.visible=!p.hidden&&Math.abs(p.x-c.x)<TF_DRAW&&Math.abs(p.z-c.z)<TF_DRAW;if(p.pose!=='walk')standPose(m);}
-  if(detailed('npc'))spaceCrossings(TF.people,dt);
+  if(detailed('npc')){
+    spaceCrossings(TF.people,dt);
+    spaceWalkers(TF.people,dt);
+  }
   drawCrowd(TF.crowd,TF.people);for(const o of Object.values(TF.crowd))o.visible=o.count>0;}
 // you can't walk through them (js/player.js)
 function townFolkPush(t,y){if(!TF.on)return;for(const q of TF.people){if(q.hidden||Math.abs(q.y-y)>1.5)continue;const dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);
   if(d<0.72&&d>1e-4){t.x+=dx/d*(0.72-d);t.z+=dz/d*(0.72-d);}}}
 export {TF_MAX,TF_W,TF_DAY,TF_NIGHT,TF_DRAW,crowdK,TF,tfMap,tfPath,tfZebOk,_tz,tfGo,tfWalker,tfNew,tfNear,tfClear,
-  tfWant,tfPopulate,tfTick,spaceCrossings,updateTownFolk,townFolkPush,tfDodge,TF_NEAR,TF_FAR,tfNearPick};
+  tfWant,tfPopulate,tfTick,spaceCrossings,spaceWalkers,updateTownFolk,townFolkPush,tfDodge,TF_NEAR,TF_FAR,tfNearPick};
