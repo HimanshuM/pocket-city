@@ -87,7 +87,7 @@ function streetPose(m){
   }
   return pose;
 }
-export {stepStreetClock,streetStyle,streetPose,bendLeg};
+export {seconds as streetTime,stepStreetClock,streetStyle,streetPose,bendLeg};
 
 // All six rigs share eye height and face forward along -Z. Shape the actual
 // meshes in the bind pose once. Clones share these deltas, with independent

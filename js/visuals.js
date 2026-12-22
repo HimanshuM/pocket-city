@@ -1,4 +1,5 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
+import {selectAdults,fadeInstance} from './crowddetail.js';
 import {bendLeg,prepareFace,poseFace} from './streetmotion.js';
 import * as THREE from 'three';
 import {styles,citizenLook,fitCitizen} from './wardrobe.js';
@@ -154,7 +155,6 @@ const hidden=new THREE.Matrix4().makeScale(0,0,0);
 const savedPoses=[];
 const posedAdults=[];
 const frustum=new THREE.Frustum(),viewMatrix=new THREE.Matrix4(),body=new THREE.Sphere(new THREE.Vector3(),1.12);
-const previousAdults=new Set();
 async function loadPeople(m){
   await dressPlayer(m);
   if(detailed('npc'))await Promise.all(wardrobes.map(async w=>{w.source=await loadModel(w.name);}));
@@ -189,12 +189,9 @@ function poseCrowds(scene,camera,quality){
       const i=index++;
       if(m.g.scale.y<.85||m.stick||m.leash||i>=C.torso.count)continue;
       const d=m.g.position.distanceToSquared(camera.position);
-      // Spend the skeleton budget on visible people. Retain a small margin for
-      // the current cast so that passing actors do not continually swap detail.
-      const keep=previousAdults.has(m),reach=range+(keep?.75:0);
-      if(d>=reach*reach)continue;
+      if(d>=range*range||!wardrobes[m.beachKit?.variant??m.appearance.variant].source)continue;
       body.center.copy(m.g.position);body.center.y+=.9;
-      if(frustum.intersectsSphere(body))choices.push({C,m,i,d:keep?d*.8:d});
+      if(frustum.intersectsSphere(body))choices.push({C,m,i,d});
     }
   }
 
@@ -202,11 +199,9 @@ function poseCrowds(scene,camera,quality){
     w.used=0;
     for(const model of w.pool)model.root.visible=false;
   }
-  previousAdults.clear();
-  let count=0,slot=0;
-  for(const {C,m,i} of choices.sort((a,b)=>a.d-b.d)){
+  let slot=0;
+  for(const {C,m,i,coverage} of selectAdults(choices,cap,range)){
     const w=wardrobes[m.beachKit?.variant??m.appearance.variant];
-    if(!w.source)continue;
     if(!w.pool[w.used]){
       const model=dressedModel(w.source);
       scene.add(model.root);
@@ -215,7 +210,10 @@ function poseCrowds(scene,camera,quality){
     const model=w.pool[w.used++],root=model.root;
     if(m.beachKit)fitCitizen(model,null);
     fitBeachKit(model,m);
-    if(!m.beachKit)fitCitizen(model,m.appearance);
+    if(!m.beachKit){
+      fitCitizen(model,m.appearance);
+      model.street.coverage.value=coverage;
+    }
     root.visible=true;
     // Use the exact translation and scale already computed for the distant body.
     root.position.setFromMatrixPosition(m.g.matrix);
@@ -224,10 +222,11 @@ function poseCrowds(scene,camera,quality){
     if(m.appearance)root.scale.multiply(m.appearance.scale);
     syncPose(model,m.streetPose||m);
     poseFace(model.head,m.appearance?.motion);
-    previousAdults.add(m);
-    posedAdults.push({model,actor:m.g,walking:!!m.streetPose});
+    const floor=m.streetPose?root.position.y-m.streetPose.bob*root.scale.y:m.g.position.y;
+    posedAdults.push({model,actor:m.g,walking:!!m.streetPose,floor});
     const masked=nearby.get(C).masked;
     const hide=(part,index)=>{
+      if(coverage<1){fadeInstance(part,index,coverage);return;}
       const original=savedPoses[slot]||(savedPoses[slot]=new THREE.Matrix4());
       slot++;
       part.getMatrixAt(index,original);
@@ -241,7 +240,6 @@ function poseCrowds(scene,camera,quality){
     for(const o of [C.leg,C.shin,C.arm,C.fore,C.hand]){
       hide(o,i*2);hide(o,i*2+1);
     }
-    if(++count===cap)break;
   }
 }
 export {loadPeople,crowdCandidates,poseCrowds};
@@ -286,6 +284,8 @@ function liftFoot(b,side,rise){
   ankle.rotation.x+=shin-leg.rotation.x-knee.rotation.x;
 }
 const feet=[{side:'L'},{side:'R'}];
+const upAxis=new THREE.Vector3(0,1,0),normal=new THREE.Vector3(),localUp=new THREE.Vector3();
+const legFrame=new THREE.Quaternion(),tilt=new THREE.Quaternion();
 function poseContacts(scene,p,ground){
   const m=p.man,show=m.visual&&m.g.visible&&m.g.parent===scene&&!p.board&&!p.sit&&!p.car&&!p.swim&&!p.fall;
   if(!show&&!posedAdults.length){
@@ -295,7 +295,11 @@ function poseContacts(scene,p,ground){
   const batch=contacts||(contacts=makeContacts(scene)),strength=batch.geometry.attributes.strength;
   batch.count=0;
   function stamp(model,actor,floor,walking){
-    const {x,z}=actor.position,s=model===m.visual?actor.scale.y:model.root.scale.y,c=Math.cos(actor.rotation.y),t=Math.sin(actor.rotation.y);
+    const {x,z}=walking&&model!==m.visual?model.root.position:actor.position;
+    // Read yaw from the actor. Decomposing the clone's quaternion can turn
+    // a heading beyond 90 degrees into a different yaw plus a half roll.
+    const scale=model===m.visual?actor.scale:model.root.scale,s=scale.y;
+    const c=Math.cos(actor.rotation.y),t=Math.sin(actor.rotation.y);
     const east=ground(x+.24,z,floor),west=ground(x-.24,z,floor);
     const south=ground(x,z+.24,floor),north=ground(x,z-.24,floor);
     // A step has two separate horizontal surfaces. Never tilt a boot across
@@ -303,6 +307,9 @@ function poseContacts(scene,p,ground){
     const plane=Math.abs(east+west-2*floor)<.035&&Math.abs(south+north-2*floor)<.035&&
       Math.hypot(east-west,south-north)<.24;
     const dx=plane?(east-west)/.48:0,dz=plane?(south-north)/.48:0;
+    normal.set((-c*dx+t*dz)*scale.x/s,1,(-t*dx-c*dz)*scale.z/s);
+    const clearance=.079*(normal.length()-1);
+    normal.normalize();
     function add(a,b,y,w,h,opacity){
       patch.set(c*w,-t*h,0,a,(c*dx-t*dz)*w,-(t*dx+c*dz)*h,1,y+.009,-t*w,-c*h,0,b,0,0,0,1);
       batch.setMatrixAt(batch.count,patch);
@@ -324,7 +331,7 @@ function poseContacts(scene,p,ground){
           if(Math.abs(toe-floor)<.195&&Math.abs(toe-heel)<.195)y=Math.max(y,toe);
         }
       }
-      f.k=k;f.rise=k*(y-floor)/s;f.weight=weight;
+      f.k=k;f.rise=k*((y-floor)/s+clearance);f.weight=weight;
       f.x=sole.x-.067*s*t;f.z=sole.z-.067*s*c;
       f.y=y-.067*s*(t*dx+c*dz);
       lower=Math.min(lower,f.rise+.032);
@@ -335,15 +342,19 @@ function poseContacts(scene,p,ground){
     for(const f of feet){
       if(f.k>0||lower){
         liftFoot(b,f.side,f.rise-lower);
-        const ankle=b['ankle'+f.side];
-        ankle.rotation.x-=f.k*Math.atan(t*dx+c*dz);
-        ankle.rotation.z+=f.k*Math.atan(c*dx-t*dz);
+        if(dx||dz){
+          // Resolve the slope in the shoe's own frame, including toe-out.
+          const ankle=b['ankle'+f.side];
+          legFrame.copy(b['leg'+f.side].quaternion).multiply(b['knee'+f.side].quaternion).multiply(ankle.quaternion).invert();
+          localUp.copy(normal).applyQuaternion(legFrame).lerp(upAxis,1-f.k).normalize();
+          ankle.quaternion.multiply(tilt.setFromUnitVectors(upAxis,localUp));
+        }
       }
       if(f.weight>0)add(f.x,f.z,f.y,.25*s,.54*s,.58*f.weight);
     }
   }
   if(show&&m.air==null)stamp(m.visual,m.g,p.y,!p.inside&&!p.deck&&(m.striding||m.standing));
-  for(const {model,actor,walking} of posedAdults)stamp(model,actor,actor.position.y,walking);
+  for(const {model,actor,walking,floor} of posedAdults)stamp(model,actor,floor,walking);
   batch.visible=batch.count>0;
   batch.instanceMatrix.needsUpdate=strength.needsUpdate=true;
 }

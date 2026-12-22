@@ -1,5 +1,6 @@
 /* Stable adult appearances for both the skeletons and the instanced crowd.
    These choices never draw from the simulation's random sequence. */
+import {fadeSkin} from './crowddetail.js';
 import {streetStyle} from './streetmotion.js';
 import * as THREE from 'three';
 import {hash2,pick,rng,SHIRTS,PANTS} from './util.js';
@@ -66,7 +67,7 @@ function streetMaterials(model){
   const top={value:new THREE.Color()},legs={value:new THREE.Color()},pattern={value:0};
   const skin=[],hair=[],original=[];
   model.root.traverse(o=>{
-    if(!o.isMesh||!['skin','face','hair','outfit'].includes(o.material.name))return;
+    if(!o.isSkinnedMesh)return;
     const base=o.material,mat=base.clone();
     original.push([o,base,mat]);
     mat.onBeforeCompile=base.onBeforeCompile;
@@ -104,7 +105,9 @@ function streetMaterials(model){
           diffuseColor.rgb=mix(dye*folds,diffuseColor.rgb,.1);`);
     };
   });
-  return {top,legs,skin,hair,pattern,original};
+  const coverage={value:1};
+  for(const [,,mat] of original)fadeSkin(mat,coverage);
+  return {top,legs,skin,hair,pattern,original,coverage};
 }
 function fitCitizen(model,look){
   if(!look&&!model.street)return;
