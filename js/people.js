@@ -1,4 +1,5 @@
 /* ---------- people ---------- */
+import {streetCrowd,dressBatch} from './streetcrowd.js';
 import {streetPose} from './streetmotion.js';
 import {crowdCandidates,detailed} from './visuals.js';
 import * as THREE from 'three';
@@ -29,9 +30,9 @@ const PP={hip:[0.1,0.84],sh:[0.205,1.47],shoe:0x2b2b2e},LIMB=0.84;
 const ppShade=(c,k)=>(Math.min(255,((c>>16)&255)*k)<<16)|(Math.min(255,((c>>8)&255)*k)<<8)|Math.min(255,(c&255)*k);
 // a smooth shape through rounded cross-sections stacked up y: S = [[y, half width, half depth, z of its middle], ...]
 // from the bottom up, closed with a point at each end (n sides; e: how square the sections are, 2 an ellipse)
-function ppLoft(B,S,col,n=10,dy=0,dz=0,e=2.3,R=null,s0=0.82,s1=1.02){const V=[],I=[],m=S.length,pw=v=>Math.sign(v)*Math.pow(Math.abs(v),2/e),gr=v=>Math.sign(v)*Math.pow(Math.abs(v),e-1);
+function ppLoft(B,S,col,n=10,dy=0,dz=0,e=2.3,R=null,s0=0.82,s1=1.02,start=0){const V=[],I=[],m=S.length,pw=v=>Math.sign(v)*Math.pow(Math.abs(v),2/e),gr=v=>Math.sign(v)*Math.pow(Math.abs(v),e-1);
   for(let i=0;i<m;i++){const [y,rx,rz,zc=0]=S[i],A=S[Math.max(0,i-1)],C=S[Math.min(m-1,i+1)],sl=(C[1]+C[2]-A[1]-A[2])/2/Math.max(1e-4,C[0]-A[0]);
-    for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,c=pw(Math.cos(a)),s=pw(Math.sin(a));let nx=gr(c)/rx,nz=gr(s)/rz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;const nl=Math.hypot(1,sl);
+    for(let j=0;j<=n;j++){const a=start+j/n*Math.PI*2,c=pw(Math.cos(a)),s=pw(Math.sin(a));let nx=gr(c)/rx,nz=gr(s)/rz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;const nl=Math.hypot(1,sl);
       V.push(c*rx,y+dy,zc+dz+s*rz,nx/nl,-sl/nl,nz/nl,s0+(s1-s0)*i/(m-1));}}
   for(let i=0;i<m-1;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;I.push(b,b+1,a,b+1,a+1,a);}
   const t=V.length/7;V.push(0,S[m-1][0]+dy,(S[m-1][3]||0)+dz,0,1,0,s1,0,S[0][0]+dy,(S[0][3]||0)+dz,0,-1,0,s0-0.02);
@@ -199,26 +200,17 @@ function crowdPart(boxes,n){
   m.setColorAt(0,new THREE.Color());m.count=0;m.castShadow=true;m.frustumCulled=false;scene.add(m);return m;}
 // a crowd of up to n people: white parts are tinted per person by the instance colour; the eyes stay dark
 // (the shoes and eyes keep their own dark colour, tinted a little; the hands are a part of their own, in the skin colour)
-const makeCrowd=n=>({
-  torso:crowdPart(B=>{
-    ppTorso(B,0xffffff);
-    if(detailed('npc'))B.cyl(0,1.507,.012,.094,.035,0xbababa,8,.079);
-  },n),
-  head:crowdPart(B=>{
-    ppHead(B,0xffffff);
-    if(detailed('npc')){
-      B.box(0,1.61,-.108,.046,.009,.014,0x995e51);
-      for(const t of [-1,1])B.box(t*.04,1.722,-.109,.045,.009,.012,0x483630);
-    }
-  },n),
-  hair:crowdPart(B=>ppHair(B,0xffffff),detailed('npc')?2*n:n),
+const makeCrowd=n=>detailed('npc')?streetCrowd(n,crowdMat,crowdPart,ppLoft):({
+  torso:crowdPart(B=>ppTorso(B,0xffffff),n),
+  head:crowdPart(B=>ppHead(B,0xffffff),n),
+  hair:crowdPart(B=>ppHair(B,0xffffff),n),
   leg:crowdPart(B=>ppThigh(B,0,0,0,0,0xffffff),n*2),shin:crowdPart(B=>ppShin(B,0,0,0,0,0xffffff),n*2),
   arm:crowdPart(B=>ppUpper(B,0,0,0,0,0xffffff),n*2),fore:crowdPart(B=>ppFore(B,0,0,0,0,0xffffff),n*2),hand:crowdPart(B=>ppHand(B,0,0,0,0,0xffffff),n*2)});
 const CROWD=makeCrowd(MAXP+MAXKIDS+MAXPLAY);
 function makePed(shirt,pants,skin,hair,styleSeed){
   const limb=()=>({rotation:{x:0},low:{rotation:{x:0}}}),C=h=>new THREE.Color(h);
   return {styleSeed,g:new THREE.Object3D(),legL:limb(),legR:limb(),armL:limb(),armR:limb(),phase:0,col:[C(shirt),C(pants),C(skin),C(hair)]};}
-const _headPose=new THREE.Matrix4(),_hairPose=new THREE.Matrix4(),_pm=new THREE.Matrix4(),_pl=new THREE.Matrix4(),_pu=new THREE.Matrix4(),_pe=new THREE.Euler(),_crowdList=[];
+const _headPose=new THREE.Matrix4(),_pm=new THREE.Matrix4(),_pl=new THREE.Matrix4(),_pu=new THREE.Matrix4(),_pe=new THREE.Euler(),_crowdList=[];
 // one more person in the crowd (up to MAXP, the 'Pedestrians' setting picks how many)
 function addPed(){const p={man:makePed(pick(SHIRTS,R0),pick(PANTS,R0),pick(SKINS,R0),pick(HAIRS,R0))};pedKind(p);spawnPed(p,focus(),true);peds.push(p);}  // (a jogger, an older person, a parent with a child...: js/pedkinds.js)
 function drawPeds(){_crowdList.length=0;for(const p of peds)_crowdList.push(p);drawCrowd(CROWD,parkKidList(kidList(_crowdList)));drawSticks();drawDogs();}  // (with the children and the walking sticks: js/pedkinds.js)
@@ -226,6 +218,7 @@ function drawPeds(){_crowdList.length=0;for(const p of peds)_crowdList.push(p);d
 function drawCrowd(C,list){
   crowdCandidates(C,list);
   let n=0,l=0;const {torso,head,hair,leg,shin,arm,fore,hand}=C,[hx,hy]=PP.hip,[sx,sy]=PP.sh;
+  const custom=!!torso.geometry.attributes.wardrobe;
   hair.count=0;
   const slots=hair.userData.slots??=[];
   for(const p of list){const m=p.man;if(!m.g.visible)continue;m.g.updateMatrix();const M=m.g.matrix,[cs,cp,ck,ch]=m.appearance?.col??m.col;
@@ -251,18 +244,10 @@ function drawCrowd(C,list){
     }
     torso.setMatrixAt(n,U);torso.setColorAt(n,cs);head.setMatrixAt(n,H);head.setColorAt(n,ck);
     slots[n]=hair.count;
-    if(m.appearance){
-      const k=m.appearance.hairSize;
-      _hairPose.makeScale(k,k,k).setPosition(0,1.7*(1-k)+.037,.012).premultiply(H);
-      hair.setMatrixAt(hair.count,_hairPose);
-    }else hair.setMatrixAt(hair.count,U);
-    hair.setColorAt(hair.count++,ch);
-    // A second scaled instance extends the bob or ponytail in the same draw.
-    if(m.appearance?.variant===3||m.appearance?.variant===5){
-      const bob=m.appearance.variant===5;
-      _hairPose.makeScale(bob?1.17:.53,bob?.85:1.14,bob?.81:.54)
-        .setPosition(0,bob?.195:-.3,bob?.046:.145).premultiply(H);
-      hair.setMatrixAt(hair.count,_hairPose);hair.setColorAt(hair.count++,ch);
+    if(custom)dressBatch(C,n,m.appearance,cp,ck,ch);
+    if(!custom||m.appearance?.variant===3){
+      hair.setMatrixAt(hair.count,H);
+      hair.setColorAt(hair.count++,ch);
     }
     n++;
     // limbs swing from the hip and shoulder (person matrix x joint position x rotation), and their lower parts from
@@ -279,7 +264,8 @@ function drawCrowd(C,list){
     if(m.stick||m.leash)(m.handR||(m.handR=new THREE.Matrix4())).copy(_pl);}  // (where the right hand is, for a walking stick: js/pedkinds.js)
   slots[n]=hair.count;
   torso.count=head.count=n;for(const o of [leg,shin,arm,fore,hand])o.count=l;
-  for(const o of [torso,head,hair,leg,shin,arm,fore,hand]){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}
+  for(const o of [torso,head,hair,leg,shin,arm,fore,hand]){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;
+    if(o.geometry.attributes.wardrobe)o.geometry.attributes.wardrobe.needsUpdate=true;}
 }
 // (R: the loop's rectangle [x0, x1, z0, z1] where it isn't the usual ±32: the boulevard's blocks, js/boulevard.js)
 const pathAt=(s,R)=>{const side=Math.floor(s/64)%4,t=s%64-32;if(!R)return side===0?[t,-32]:side===1?[32,t]:side===2?[-t,32]:[-32,-t];

@@ -12,6 +12,8 @@ The credit is voluntary. No attribution is required by CC0.
 Only fitted, dressed, triangulated and rigged exports are used by the game.
 The runner, visitor and neighbour use the same system pack for their
 ponytail, cropped hair and bob. The bob has a shortened fringe.
+The [distant crowd atlas](docs/crowd-asset.json) uses the same six CC0 street
+models. Run `python3 tools/assets/crowd.py` to regenerate it from the local GLBs.
 The generator reads data files directly. No MakeHuman application code is bundled.
 
 ## Scanned textures

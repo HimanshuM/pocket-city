@@ -27,6 +27,73 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Distant pedestrians
+
+Open `dist/market.html` and watch people across the street as you approach
+the crossing. The offline comparison at `screenshots/fidelity/distant/index.html`
+includes four street views and a 21-frame sequence of the same six adults.
+
+The distant crowd uses the same skin tones, hair colours, outfit choices
+and gestures as the close-up walkers. The [crowd texture](crowd-asset.json)
+stores separate tint weights for six sets of features and clothing. Its
+generator traces horizontal rings through the existing dressed models,
+including the eyes, brows, hairlines and jacket panels. One material reads
+the texture and adjusts the shapes and hem lengths for each person.
+The separate hair mesh now draws just the loose ponytails. The original
+graphics mode keeps its existing models. Low, Medium and High still allow
+one, three and six nearby detailed adults respectively.
+
+The fixed-framing High test backs away from 11.9 to 18.3 metres. Mean
+absolute RGB change across the image between the first and last frames
+fell from 14.11 to 9.78 out of 255 against `9b67514`. That includes the
+change in perspective and idle motion. The simpler hands, shoes, shoulder
+joins and shaded faces remain visible if you zoom in. Short sleeves can
+also clip on the close-up rigs. Specialised crowds still need their own
+matching distant uniforms.
+
+### Performance against `9b67514`
+
+The isolated walking test drew 24 adults at 736 × 416 in Chromium
+SwiftShader. It alternated between builds over 100 measured frames per
+build after ten warmup frames. The 1% low here is the slowest frame.
+The more complex shading costs time in software even with slightly fewer
+triangles. The integrated Radeon and M3 still need hardware measurements.
+
+| Walking crowd | Previous | Updated |
+|---|---:|---:|
+| Draw calls | 8 | 8 |
+| Triangles | 28,368 | 28,256 |
+| Mean frame time | 28.93 ms | 36.50 ms |
+| Average FPS | 34.56 | 27.40 |
+| 1% low FPS | 25.13 | 21.60 |
+
+Medium street views used one warmup and two synchronous renders per view
+at 960 × 540. Texture counts include earlier views. World readiness was
+11.87 seconds in both single launches. The embedded 127,103-byte PNG
+and renderer changes added 174,732 bytes to the offline script. Estimated
+extra GPU storage is 1.33 MiB for a 512 × 512 RGBA texture with mipmaps
+plus 38,412 bytes of visible mesh buffers in these scenes.
+
+| View | Mean ms before → after | Calls | Triangles before → after | Textures |
+|---|---:|---:|---:|---:|
+| Market Street | 2,814 → 2,828 | 200 | 912,023 → 908,427 | 46 → 47 |
+| Crossing | 2,481 → 2,459 | 248 | 1,017,008 → 1,014,940 | 62 → 63 |
+| Nearby walkers | 1,974 → 1,951 | 237 | 773,288 → 772,508 | 92 → 93 |
+| Across the pavement | 1,938 → 1,866 | 220 | 717,293 → 716,561 | 92 → 93 |
+
+Build `9b67514` separately and set `PREVIOUS_URL` to the file URL of
+its `index.html`. Build this version, then run the checks below.
+
+```sh
+for pass in before after; do
+  url="file://$PWD/dist/index.html"
+  if [ "$pass" = before ]; then url="$PREVIOUS_URL"; fi
+  PEOPLE=1 PAVEMENT=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "distant/$pass" '^(market|zebra|distance|promenade)$'
+done
+PREVIOUS_URL="$PREVIOUS_URL" node tools/visual-contact-check.js --distant
+PREVIOUS_URL="$PREVIOUS_URL" node tools/visual-gestures-benchmark.js --distant
+```
+
 ## Walking on Sunset Cay
 
 Open `dist/market.html` for Harbour Town or `dist/trail.html` for Lone Peak.
@@ -1272,6 +1339,7 @@ The [art credits](../THIRD_PARTY_ASSETS.md) link to the individual source record
 ```sh
 python3 -m pip install numpy==2.2.6 Pillow==12.2.0
 python3 tools/assets/people.py
+python3 tools/assets/crowd.py
 python3 tools/assets/surfaces.py
 ```
 
@@ -1283,7 +1351,7 @@ python3 tools/assets/surfaces.py
 2. Improve contact on steep stairs, timber water bars and uneven ledges.
    Fingers bend in groups and clothing can intersect during extreme poses. The checks cover common movements.
    Swimming, every vehicle seat, accessories and all first-person combinations still need review.
-3. Add more garment cuts and improve the distant bodies and specialised
+3. Add more garment cuts and fit matching uniforms for specialised
    crowds. Check close passes in doorways and around street furniture.
 4. Match tree placement on steep slopes across detail levels and blend the ground
    colour at tile boundaries. Vary the four distant tree silhouettes and soften

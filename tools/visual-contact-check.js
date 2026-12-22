@@ -1,14 +1,15 @@
-// Compare the same receding pedestrian at constant framing in two offline builds.
+// Compare the same receding pedestrians at constant framing in two offline builds.
 import {chromium} from 'playwright';
 import {writeFileSync,mkdirSync,readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 
-const dir='screenshots/fidelity/contact/';
+const distant=process.argv.includes('--distant');
+const dir='screenshots/fidelity/'+(distant?'distant':'contact')+'/';
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
   const errors=[];
   for(const pass of ['before','after']){
-    const page=await browser.newPage({viewport:{width:360,height:360}});
+    const page=await browser.newPage({viewport:{width:distant?900:360,height:360}});
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     await page.route('https://**',r=>r.abort());
@@ -17,7 +18,7 @@ try{
     url.search='?world=new&visuals=all';
     await page.goto(url.href);
     await page.waitForFunction(()=>window.visualAssets,null,{polling:50});
-    const {frames,...stats}=await page.evaluate(async updated=>{
+    const {frames,...stats}=await page.evaluate(async ({updated,distant})=>{
       await visualAssets.ready;
       const check=(v,label)=>{if(!v)throw Error(label);};
       check(!visualAssets.failures.length,'Missing models');
@@ -26,6 +27,46 @@ try{
         standPose(man);
         return {man};
       };
+      if(distant){
+        const C=makeCrowd(6),cast=[11,6,4,3,2,7].map(actor);
+        for(const [i,{man:m}] of cast.entries())m.g.position.x=(i-2.5)*.82;
+        for(const part of Object.values(C))part.layers.set(6);
+        camera.layers.set(6);
+        for(const light of [hemi,sun])light.layers.enable(6);
+        sun.position.set(-3,5,-4);hemi.intensity=1.1;sun.intensity=1.18;
+        renderer.shadowMap.enabled=false;renderer.setClearColor(0x9caeb7);
+        renderer.info.autoReset=false;
+        const frames=[],stats=[],gl=renderer.getContext();
+        const pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
+        let reference;
+        for(let i=0;i<=20;i++){
+          const d=11.9+i*.32;
+          camera.position.set(0,.98,-d);camera.lookAt(0,.98,0);
+          camera.fov=Math.atan(1.12/d)*360/Math.PI;camera.updateProjectionMatrix();
+          stepStreetClock(1/15);
+          drawCrowd(C,cast);poseCrowds(scene,camera,'high');
+          let active=0;
+          scene.traverseVisible(o=>{
+            if(o.isSkinnedMesh&&!player.man.visual.root.getObjectById(o.id)){
+              o.layers.set(6);
+              if(o.material.name==='outfit')active++;
+            }
+          });
+          renderer.info.reset();
+          renderer.render(scene,camera);
+          const {calls,triangles}=renderer.info.render;
+          check(active===(i<13?6:0),'Unexpected detailed count at '+d);
+          if(!active)check(calls<=8,'Exceeded eight crowd draws');
+          frames.push(canvas.toDataURL('image/webp',.96));
+          gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+          check(gl.getError()===gl.NO_ERROR,'WebGL error');
+          reference??=pixels.slice();
+          let delta=0;
+          for(let j=0;j<pixels.length;j++)delta+=Math.abs(pixels[j]-reference[j]);
+          stats.push({d,active,calls,triangles,change:delta/(pixels.length*.75)});
+        }
+        return {frames,stats};
+      }
       const C=makeCrowd(2),a=actor(3),b=actor(6);
       for(const part of Object.values(C))part.layers.set(6);
       camera.layers.set(6);
@@ -87,16 +128,17 @@ try{
         check(handoff.every(([u,v],i)=>!i||(u<=handoff[i-1][0]&&v>=handoff[i-1][1])),'Handoff flicker');
       }
       return {frames,changes,weights};
-    },pass==='after');
+    },{updated:pass==='after',distant});
     mkdirSync(dir+pass,{recursive:true});
     writeFileSync(dir+pass+'/fade.json',JSON.stringify(stats,null,2));
     frames.forEach((s,i)=>writeFileSync(dir+pass+'/fade'+i+'.webp',Buffer.from(s.split(',')[1],'base64')));
-    console.log(pass,'maximum frame change',Math.max(...stats.changes),'weights',stats.weights.map(v=>v.toFixed(2)));
+    if(distant)console.log(pass,stats.stats.at(-1));
+    else console.log(pass,'maximum frame change',Math.max(...stats.changes),'weights',stats.weights.map(v=>v.toFixed(2)));
     await page.close();
   }
   assert.deepEqual(errors,[]);
   const pair=['before','after'].map(p=>JSON.parse(readFileSync(dir+p+'/report.json')));
-  const titles={passing:'Passing outside the shops',kerbStep:'One foot on the kerb',slopeStep:'Standing on Lone Peak',
+  const titles=distant?{distance:'Across the pavement',zebra:'Market Street crossing',market:'Looking down Market Street',promenade:'Nearby walkers'}:{passing:'Passing outside the shops',kerbStep:'One foot on the kerb',slopeStep:'Standing on Lone Peak',
     zebra:'Market Street crossing',promenade:'Walking past the bookshop'};
   const slides=[];
   for(const [name,title] of Object.entries(titles)){
@@ -115,7 +157,8 @@ try{
   const paths=pass=>JSON.stringify(Array.from({length:21},(_,i)=>pass+'/fade'+i+'.webp'));
   const html=readFileSync('tools/visual-viewer.html','utf8')
     .replace('/*SLIDES*/',JSON.stringify(slides)).replace('/*MOTION*/',paths('after')).replace('/*PREVIOUS*/',paths('before'))
-    .replace('Visual experiment','Walking on Sunset Cay').replaceAll('Original','Previous').replaceAll('Experimental','Updated').replaceAll('Experiment','Updated')
+    .replace('Visual experiment',distant?'Street crowds at a distance':'Walking on Sunset Cay').replaceAll('Original','Previous').replaceAll('Experimental','Updated').replaceAll('Experiment','Updated')
+    .replace('Previous → experiment','Previous → updated')
     .replace('First pass','Previous').replace('Player motion test · 96 frames','Changing detail with distance · 21 frames')
     .replace(/Isolated rig[^<]+/,'The camera pulls back at fixed framing to make the transition easier to see. Use the slider or play in slow motion.')
     .replace('max="95"','max="20"').replace('1000/30','1000/8').replace('<details>','<details open>');

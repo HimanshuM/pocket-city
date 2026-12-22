@@ -1,0 +1,21 @@
+{
+  "id": "street-crowd",
+  "category": "texture",
+  "author": "MakeHuman Team",
+  "license": "CC0-1.0",
+  "attribution": "None required",
+  "source": "docs/character-assets.json",
+  "licenseURL": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+  "originals": [
+    "public/models/walker.glb",
+    "public/models/resident.glb",
+    "public/models/elder.glb",
+    "public/models/runner.glb",
+    "public/models/visitor.glb",
+    "public/models/neighbour.glb"
+  ],
+  "local": "art/crowd.png",
+  "modifications": "Project faces, hair and outfits onto horizontal rings. Pack dye weights into RGB.",
+  "bytes": 127103,
+  "sha256": "a4df289ef420c16577153dd0ea1ffc77dc9d0f636329e34e7208ab37eecf8c97"
+}

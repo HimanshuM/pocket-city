@@ -4,6 +4,7 @@
 export * from './util.js';
 export * from './streetmotion.js';
 export * from './crowddetail.js';
+export * from './streetcrowd.js';
 export * from './wardrobe.js';
 export * from './visuals.js';
 export * from './lighting.js';

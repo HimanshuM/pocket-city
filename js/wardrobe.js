@@ -36,7 +36,7 @@ function citizenLook(m){
   const pattern=top===shirt||name==='walker'||name==='elder'?0:Math.max(0,Math.floor(r()*6)-2);
   return {variant,motion:streetStyle(key),col:[top,legs,tone,colour],scale,
     skin:gain,
-    pattern,hairSize:[1.27,1.15,1.08,1.11,1.08,1.19][variant],
+    pattern,
     shortSleeves:![0,2].includes(variant),shorts:variant===3};
 }
 
