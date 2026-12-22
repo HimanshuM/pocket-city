@@ -1,9 +1,11 @@
 // Alternate the same walkers in two builds to limit drift in host load.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {writeFileSync} from 'node:fs';
+import {writeFileSync,mkdirSync} from 'node:fs';
 if(!process.env.PREVIOUS_URL)throw Error('Set PREVIOUS_URL to the previous build');
 const distant=process.argv.includes('--distant');
+const dir='screenshots/fidelity/'+(distant?'distant':process.argv.includes('--hands')?'hands':'gestures');
+mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
   const errors=[],pages=[],times=[[],[]],calls=[];
@@ -70,5 +72,5 @@ try{
     const mean=samples.reduce((a,b)=>a+b,0)/samples.length;
     return {mean,fps:1000/mean,low:1000/Math.max(...samples)};
   }));
-  writeFileSync('screenshots/fidelity/'+(distant?'distant':'gestures')+'/profile.json',JSON.stringify({calls,times},null,2));
+  writeFileSync(dir+'/profile.json',JSON.stringify({calls,times},null,2));
 }finally{await browser.close();}

@@ -17,7 +17,14 @@ try{
     const m=player.man;
     if(!m.visual||visualAssets.failures.length)throw Error('Character load failed');
     const bones=m.visual.bones;
-    if(Object.keys(bones).length!==21)throw Error('Missing hand or foot joints');
+    for(const side of ['L','R']){
+      if(bones['arm'+side].parent!==bones['clavicle'+side])throw Error('Missing clavicle');
+      for(const finger of ['index','middle','ring','little']){
+        const tip=bones[finger+'Tip'+side];
+        if(tip.parent!==bones[finger+'Bend'+side]||tip.parent.parent!==bones[finger+side]||
+           tip.parent.parent.parent!==bones['wrist'+side])throw Error('Invalid finger chain');
+      }
+    }
     const shoes=[];
     m.visual.root.traverse(o=>{
       if(o.material?.name!=='shoes')return;
@@ -53,8 +60,8 @@ try{
       camera.position.set(2.75,1.25,-2.05);camera.lookAt(0,.88,0);
       renderer.render(scene,camera);
       if(m.visual.root.position.length()!==0)throw Error('root motion');
-      if(!i)relaxed=bones.fingersL.rotation.z;
-      if(i===48&&bones.fingersL.rotation.z-relaxed<.35)throw Error('No running grip');
+      if(!i)relaxed=bones.middleBendL.rotation.z;
+      if(i===48&&bones.middleBendL.rotation.z-relaxed<.35)throw Error('No running grip');
       if(i<55)for(const [ankle,x,y,z] of shoes){
         const a=ankle.matrixWorld.elements;
         minHeight=Math.min(minHeight,a[1]*x+a[5]*y+a[9]*z+a[13]);

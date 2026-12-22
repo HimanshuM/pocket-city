@@ -1,4 +1,5 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
+import {fitArms,poseArm} from './arms.js';
 import {selectAdults,fadeInstance} from './crowddetail.js';
 import {bendLeg,prepareFace,poseFace} from './streetmotion.js';
 import * as THREE from 'three';
@@ -38,6 +39,7 @@ function loadModel(name){
     const pending=modelBytes(name).then(bytes=>new Promise((ok,fail)=>{
       new GLTFLoader().parse(bytes,'',gltf=>ok(gltf.scene),fail);
     })).then(root=>{
+      fitArms(root);
       root.traverse(o=>{
         if(!o.isMesh)return;
         o.castShadow=o.receiveShadow=true;
@@ -78,8 +80,12 @@ function loadModel(name){
 
 function dressedModel(template){
   const root=SkeletonUtils.clone(template),bones={},head=[];
+  let rig;
   root.traverse(o=>{
     if(o.isBone)bones[o.name]=o;
+    // SkeletonUtils clones a skeleton per mesh. The seven pieces all use
+    // the same joints, so update and upload one set of matrices per actor.
+    if(o.isSkinnedMesh)o.skeleton=rig??=o.skeleton;
     if(o.isMesh&&['face','brows','eyes','hair'].includes(o.material.name))head.push(o);
   });
   return {root,bones,head};
@@ -99,12 +105,7 @@ function extremities(b,m,side){
   ankle.rotation.set((pitch-shin)*weight,-sign*.085*(1-run)*(1-air),0);
   thigh.position.y=.84+clamp(-lift,0,.036)*weight;
 
-  // Counter the spread of the arms at speed and close the fingers progressively.
-  const grip=.27+.65*run+.18*air;
-  b['wrist'+side].rotation.set(.055+.08*run,sign*.14,(m['arm'+side].wrist||0)-sign*(.04+.16*run));
-  b['knuckles'+side].rotation.z=-sign*grip*.76;
-  b['fingers'+side].rotation.z=-sign*(.26+grip*.94);
-  b['thumb'+side].rotation.set(-.13-.41*grip,0,-sign*grip*.18);
+  poseArm(b,m,side,run,air);
 }
 
 function syncPose(model,m){

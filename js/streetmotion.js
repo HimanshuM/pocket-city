@@ -77,13 +77,18 @@ function streetPose(m){
       .761+pose.bob-w*rise,pose.shift);
     const arc=sign*Math.cos(Math.PI*phase-.19);
     const hip=style.rest===0&&relaxed,front=style.rest===1;
-    const reach=hip?-.27:front?.21+.035*sign:relaxed?-.16:.04;
-    const spread=hip?.44:front?-.065:relaxed?.014:-.021;
+    // Offset the forearms in height and depth. The upper hand lies across
+    // the opposite wrist, with the free thumb clear of the lower palm.
+    const top=front&&relaxed;
+    const reach=hip?-.216:front?(top?.237:.165):relaxed?-.16:.04;
+    const spread=hip?.44:front?-.04:relaxed?.025:.005;
     arm.rotation.x=mix(reach+.024*breath,arc*style.swing-.08,w);
     arm.rotation.z=sign*mix(spread,.024,w)-.55*pose.roll;
-    arm.low.rotation.x=mix((hip?1.08:front?.35:relaxed?style.elbow:.18)+.035*balance,.28+.26*Math.max(0,arc),w);
-    arm.low.rotation.z=-sign*rest*(hip?1.02:front?.65:0);
-    arm.wrist=sign*rest*(hip?.72:front?.45:0);
+    arm.low.rotation.x=mix((hip?1.04:front?(top?.44:.375):relaxed?style.elbow:.18)+.035*balance,.28+.26*Math.max(0,arc),w);
+    arm.low.rotation.z=-sign*rest*(hip?.96:front?(top?.75:.60):0);
+    arm.wrist=sign*rest*(hip?.63:front?(top?.56:.46):0);
+    arm.turn=rest*(top?.71:front?-.05:hip?.16:0);
+    arm.curl=rest*(top?.27:front?.025:hip?-.095:relaxed?.08:0);
   }
   return pose;
 }

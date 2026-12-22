@@ -27,6 +27,81 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Hands, shoulders and clothing
+
+Open `dist/market.html` and look at people waiting to cross or walking
+past the shops. Open `screenshots/fidelity/hands/index.html` locally
+to compare walking, running and 13 still views. The folded hands appear
+from two angles. The raised sleeves test shows the backs of two shirts.
+
+The player and six adult pedestrians use their existing local models.
+At load time `js/arms.js` fits the joints in each hand to its width, assigns
+three segments per finger and two per thumb, and adds collarbones. The
+resulting 45 joints share the original four bytes of skin weights per vertex.
+The shoulders move with the arm swing. A compensating rotation keeps the
+upper arm pointing in the intended direction. The fitter leaves room
+beneath short sleeves and collars. The folded pose offsets the wrists in
+height and depth, and each finger curls by a different amount as the
+hand relaxes or closes for a run. Navigation and gesture triggers are
+unchanged.
+
+The checks cover all seven skeletons, packed weights, the shoulder swing,
+the running grip and the 100-frame clip. The wrist poses are authored,
+so other combinations of proportions, clothing and gestures can still
+leave gaps or cause clipping. The hands do not yet adjust to objects
+such as steering wheels, handrails and seats.
+
+### Performance against `9d37ccf`
+
+The body, face, hair, brows, eyes, outfit and shoes now share one skeleton
+per actor. Three.js uses a 16 × 16 floating-point texture for both the
+21-joint source and the 45-joint fitted skeleton on this renderer. Sharing
+it saves six textures, an estimated 24 KiB per detailed character. Visible
+mesh storage and local model sizes stayed the same. The offline script
+grew by 3,430 bytes.
+
+In an isolated four-person walk, both builds used 28 draws and 124,324
+triangles. After ten warmups, 100 timed frames per build alternated in
+five-frame blocks at 736 × 416. Mean frame time changed from 119.20 to
+117.76 ms, average FPS from 8.39 to 8.49 and the 1% low from 5.02 to
+5.85 FPS. The 1% low is the slowest frame in this sample. These are
+Chromium SwiftShader results. The small difference in average speed
+could reflect host load. The Radeon and M3 remain untested.
+
+The three Medium views at 960 × 540 kept the same draw counts. The
+crossing includes live traffic. The other two views use fixed groups.
+Texture counts accumulate as the camera visits each scene.
+
+| View | Calls | Triangles before → after | Textures before → after |
+|---|---:|---:|---:|
+| Market Street crossing | 260 | 1,080,416 → 1,080,328 | 78 → 60 |
+| Bookshop close-up | 232 | 718,517 → 718,517 | 93 → 69 |
+| Outside the bookshop | 239 | 763,836 → 763,836 | 123 → 87 |
+
+The matched launches before the last wrist adjustment took 12.18 and
+12.76 seconds, with the three views averaging 3,569 → 3,270 ms,
+2,044 → 2,087 ms and 2,365 → 2,067 ms over two renders each. In a
+later session, the final captures took 19.46 seconds to launch and
+10,817, 6,044 and 6,376 ms to render respectively. Those single launches
+and short samples vary too much to infer a change in game speed.
+
+Build `9d37ccf` separately and set `PREVIOUS_URL` to the file URL of
+its `index.html`. Build this version and run the checks below.
+
+```sh
+for pass in before after; do
+  url="file://$PWD/dist/index.html"
+  if [ "$pass" = before ]; then url="$PREVIOUS_URL"; fi
+  PEOPLE=1 PAVEMENT=1 OCEAN=1 SAMPLES=2 GAME_URL="$url" node tools/visual-check.js "hands/$pass" '^(zebra|friends|promenade)$'
+done
+PREVIOUS_URL="$PREVIOUS_URL" node tools/visual-hands-check.js
+env -u PREVIOUS_URL node tools/visual-hands-check.js
+PREVIOUS_URL="$PREVIOUS_URL" node tools/visual-gestures-benchmark.js --hands
+node tools/rig-check.js
+node tools/visual-people-check.js
+node tools/visual-smoke.js
+```
+
 ## Distant pedestrians
 
 Open `dist/market.html` and watch people across the street as you approach
@@ -1349,7 +1424,7 @@ python3 tools/assets/surfaces.py
    substantial overlapping pixels, and the detailed residents add cost when clustered in the camera view.
    Profile a lower-cost middle distance for trees and people, then compress and share more textures.
 2. Improve contact on steep stairs, timber water bars and uneven ledges.
-   Fingers bend in groups and clothing can intersect during extreme poses. The checks cover common movements.
+   Check individual finger placement on props and clothing in extreme poses. The checks cover common movements.
    Swimming, every vehicle seat, accessories and all first-person combinations still need review.
 3. Add more garment cuts and fit matching uniforms for specialised
    crowds. Check close passes in doorways and around street furniture.
