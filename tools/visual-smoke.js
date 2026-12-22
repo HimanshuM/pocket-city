@@ -40,7 +40,7 @@ async function run(visuals,missing=false){
     }
     if(Math.max(...trace.map(t=>t[4]))<=0||p.vy!==0)throw Error('Jump or landing');
     const advance=()=>{
-      for(let i=0;i<250&&p.board;i++){boardStep(.04);posePlayer(m,false);}
+      for(let i=0;i<250&&p.board;i++){boardStep(.04);posePlayer(m,false,p.board?null:p.car,null,null,false,p.board);}
       if(p.board)throw Error('Boarding timed out');
     };
     pocketCity.goTo(c.obj.position.x-1.6,c.obj.position.z);

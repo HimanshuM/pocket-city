@@ -1,10 +1,10 @@
-// Alternate the same walkers in two builds to limit drift in host load.
+// Alternate the same character poses in two builds to limit drift in host load.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {writeFileSync,mkdirSync} from 'node:fs';
 if(!process.env.PREVIOUS_URL)throw Error('Set PREVIOUS_URL to the previous build');
-const distant=process.argv.includes('--distant'),seated=process.argv.includes('--seats');
-const dir='screenshots/fidelity/'+(distant?'distant':seated?'seats':process.argv.includes('--hands')?'hands':'gestures');
+const boarding=process.argv.includes('--boarding'),distant=process.argv.includes('--distant'),seated=process.argv.includes('--seats');
+const dir='screenshots/fidelity/'+(boarding?'boarding':distant?'distant':seated?'seats':process.argv.includes('--hands')?'hands':'gestures');
 mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
@@ -19,9 +19,37 @@ try{
     const url=new URL(file);url.search='?world=new&visuals=all';
     await page.goto(url.href);
     await page.waitForFunction(()=>window.visualAssets,null,{polling:50});
-    calls.push(await page.evaluate(async ({distant,seated})=>{
+    calls.push(await page.evaluate(async ({distant,seated,boarding})=>{
       await visualAssets.ready;
       if(visualAssets.failures.length)throw Error('Missing models');
+      const gl=renderer.getContext(),pixel=new Uint8Array(4);
+      if(boarding){
+        const c=makeCar(0x305778,'sedan'),m=player.man;
+        camera.layers.set(6);camera.position.set(-4.58,1.18,1.36);
+        camera.lookAt(-1.03,.89,.11);camera.fov=39;camera.updateProjectionMatrix();
+        for(const light of [hemi,sun])light.layers.enable(6);
+        renderer.shadowMap.enabled=false;
+        carLod(c,1);
+        const D=doorFor(c,-1);
+        player.x=-1.5;player.y=0;player.z=D.zB+.18;player.h=0;
+        boardIn(c);boardStep(0);
+        for(let n=0;n<26;n++){rigRest(m);boardStep(1/24);}
+        const a=player.board;
+        if(a?.ph!=='sit')throw Error('Expected driver in doorway');
+        carLod(c,1);
+        posePlayer(m,false,null,null,null,false,a);
+        c.obj.traverse(o=>{if(o.isMesh&&!o.userData.originalBody)o.layers.set(6);});
+        window.measureStep=()=>{
+          const start=performance.now();
+          posePlayer(m,false,null,null,null,false,a);
+          renderer.render(scene,camera);
+          gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+          return performance.now()-start;
+        };
+        for(let i=0;i<10;i++)window.measureStep();
+        const {calls,triangles}=renderer.info.render;
+        return {calls,triangles};
+      }
       const keys=distant?Array.from({length:24},(_,i)=>i):[3,6,17,10];
       const cast=keys.map((key,i)=>{
         const man=makePed(SHIRTS[0],PANTS[1],SKINS[2],HAIRS[0],key);
@@ -47,7 +75,6 @@ try{
         scene.traverseVisible(o=>{if(o.geometry?.attributes?.strength)o.layers.set(6);});
       }
       scene.traverseVisible(o=>{if(o.isSkinnedMesh&&!player.man.visual.root.getObjectById(o.id))o.layers.set(6);});
-      const gl=renderer.getContext(),pixel=new Uint8Array(4);
       window.measureStep=()=>{
         const start=performance.now();
         window.stepStreetClock?.(1/24);
@@ -61,9 +88,12 @@ try{
       for(let i=0;i<10;i++)window.measureStep();
       const {calls,triangles}=renderer.info.render;
       return {calls,triangles};
-    },{distant,seated}));
+    },{distant,seated,boarding}));
   }
-  if(distant){
+  if(boarding){
+    assert(calls[0].calls>0&&calls[1].calls<=calls[0].calls+1);
+    assert(calls[1].triangles<=calls[0].triangles+2500);
+  }else if(distant){
     for(const result of calls)assert.equal(result.calls,8);
   }else if(seated){
     for(const result of calls)assert.equal(result.calls,29);

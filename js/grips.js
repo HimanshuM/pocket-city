@@ -80,7 +80,12 @@ const bars={
   cruiser:[.348,1.123,-.255]
 };
 const forward=rotation().setFromAxisAngle(vector().set(1,0,0),Math.PI/2);
-function vehicleGrip(m,c){
+// One point on each side of the rim, shared by driving and boarding.
+function wheelContact(wheel,s,at,orientation){
+  at.set(s*radius,0,0).applyQuaternion(wheel.quaternion).multiplyScalar(wheel.scale.x).add(wheel.position);
+  orientation.multiplyQuaternions(wheel.quaternion,forward);
+}
+function vehicleGrip(m,c,boarding=false){
   const model=m.visual,b=model.bones;
   if(model.wheel)model.wheel.visible=false;
   if(!c||m.g.parent!==c.rig)return;
@@ -92,7 +97,7 @@ function vehicleGrip(m,c){
       const q=rotationTarget.setFromEuler(angles.set(Math.PI/2,0,s*Math.PI/2,'ZXY')).premultiply(local);
       reach(b,s,point,q,.052,.95);
     }
-  }else if(c.drv&&c.T._drv){
+  }else if((boarding||c.drv)&&c.T._drv){
     const wheel=model.wheel??=steeringWheel(model.root);
     const ride=c.T._drv.ride;
     wheel.visible=true;
@@ -101,13 +106,13 @@ function vehicleGrip(m,c){
       clamp(ride.bar[1],ride.hz-.395,ride.hz-.265));
     wheel.position.sub(m.g.position).applyQuaternion(local).divideScalar(scale);
     wheel.quaternion.setFromEuler(angles.set(-.42,0,c.steer*.72,'XYZ')).premultiply(local);
+    if(boarding)return;
     // Sit forward from the reclined boarding pose, aligned to the cushion.
     b.chest.rotation.x=-.24;
     b.neck.rotation.x=-.04;
     for(const s of sides){
-      point.set(s*radius,0,0).applyQuaternion(wheel.quaternion).divideScalar(scale).add(wheel.position);
-      const q=rotationTarget.multiplyQuaternions(wheel.quaternion,forward);
-      reach(b,s,point,q,.05,.97,.114,true);
+      wheelContact(wheel,s,point,rotationTarget);
+      reach(b,s,point,rotationTarget,.05,.97,.114,true);
     }
   }
 }
@@ -160,4 +165,4 @@ function restHand(b,s,at,slope){
   q.premultiply(local.setFromEuler(angles.set(slope,s*.31,0,'YXZ')));
   reach(b,s,at,q,.039,.06);
 }
-export {vehicleGrip,passengerGrip,phoneGeometry,restHand};
+export {vehicleGrip,passengerGrip,phoneGeometry,restHand,reach,wheelContact};

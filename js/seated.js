@@ -135,4 +135,9 @@ function ridePose(m,c){
     bend(b,s,.13,y,dz,.105,angle);
   }
 }
-export {chairPose,ridePose};
+// Boarding solves the legs in the upright frame of the turning pelvis.
+function boardFoot(b,s,x,y,z,spread,pitch,toe){
+  undo.identity();
+  bend(b,s,s*x,y,z,spread,pitch,toe);
+}
+export {chairPose,ridePose,boardFoot};

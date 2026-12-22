@@ -1,5 +1,7 @@
 /* Optional render assets. Simulation, saves and the world RNG never depend on a download. */
 import {seatMotion,forgetSeat} from './seatmotion.js';
+import {NPCB} from './carboard.js';
+import {boardingPose} from './boardingpose.js';
 import {ridePose} from './seated.js';
 import {vehicleGrip,passengerGrip} from './grips.js';
 import {fitArms,poseArm} from './arms.js';
@@ -114,7 +116,7 @@ function extremities(b,m,side){
 function syncPose(model,m){
   const b=model.bones;
   model.seatFloor=null;
-  b.hips.rotation.y=0;
+  b.hips.quaternion.identity();
   b.hips.position.set(0,0,0);
   if(m.up){
     b.chest.quaternion.copy(m.up.quaternion);
@@ -146,10 +148,10 @@ async function dressPlayer(m){
   m.visual=model;
   syncPose(model,m);
 }
-function posePlayer(m,fp,vehicle,sitting,ship,blocked=false){
+function posePlayer(m,fp,vehicle,sitting,ship,blocked=false,boarding){
   if(!m.visual)return;
   syncPose(m.visual,m);
-  if(vehicle||blocked||fp||!m.g.visible||m.air!=null){
+  if(vehicle||boarding||blocked||fp||!m.g.visible||m.air!=null){
     forgetSeat(m);
     if(vehicle&&m.g.parent===vehicle.rig)ridePose(m,vehicle);
   }
@@ -158,7 +160,10 @@ function posePlayer(m,fp,vehicle,sitting,ship,blocked=false){
     const lounge=sitting.st?.s?.lounge;
     seatMotion(m.visual,m,clamp(height,.24,.66),.74-(lounge?.drop??0),lounge?.back,ship);
   }else seatMotion(m.visual,m,0,0,0,ship);
-  vehicleGrip(m,vehicle);
+  const car=boarding&&!boarding.c.T.bike&&boarding.ph!=='walk'?boarding.c:null;
+  const wheel=car&&!boarding.pass&&!car.jackD;
+  vehicleGrip(m,wheel?car:vehicle,!!wheel);
+  if(car)boardingPose(m.visual,boarding);
   for(const mesh of m.visual.head)mesh.visible=!fp;
 }
 export {visualAssets,detailed,loadModel,dressPlayer,posePlayer};
@@ -179,9 +184,14 @@ function crowdCandidates(C,list){
   // drawCrowd just refreshed every instance, including any masked on the previous frame.
   if(!detailed('npc'))return;
   for(const {man:m} of list){
-    if(!m.appearance&&m.g.scale.y>=.85&&!m.stick&&!m.leash&&!m.beachKit)m.appearance=citizenLook(m);
+    if(!m.appearance&&(m.g.scale.y>=.85||driverBoard(m))&&!m.stick&&!m.leash&&!m.beachKit)m.appearance=citizenLook(m);
   }
   nearby.set(C,{list,masked:[]});
+}
+// Drivers shrink to the cabin scale (.84), just below the usual adult
+// cutoff. Keep their individual rig until the car takes over.
+function driverBoard(m){
+  return NPCB.length?NPCB.find(a=>a.m===m&&!a.c.T.bike&&a.ph!=='walk'):null;
 }
 function poseCrowds(scene,camera,quality){
   posedAdults.length=0;
@@ -203,11 +213,12 @@ function poseCrowds(scene,camera,quality){
       const m=p.man;
       if(!m.g.visible)continue;
       const i=index++;
-      if(m.g.scale.y<.85||m.stick||m.leash||i>=C.torso.count)continue;
+      const board=p.held?driverBoard(m):null;
+      if((m.g.scale.y<.85&&!board)||m.stick||m.leash||i>=C.torso.count)continue;
       const d=m.g.position.distanceToSquared(camera.position);
       if(d>=range*range||!wardrobes[m.beachKit?.variant??m.appearance.variant].source)continue;
       body.center.copy(m.g.position);body.center.y+=.9;
-      if(frustum.intersectsSphere(body))choices.push({C,m,i,d,ship:p.S?.pax?p.S:null});
+      if(frustum.intersectsSphere(body))choices.push({C,m,i,d,board,ship:p.S?.pax?p.S:null});
     }
   }
 
@@ -216,7 +227,7 @@ function poseCrowds(scene,camera,quality){
     for(const model of w.pool)model.root.visible=false;
   }
   let slot=0;
-  for(const {C,m,i,coverage,ship} of selectAdults(choices,cap,range)){
+  for(const {C,m,i,coverage,board,ship} of selectAdults(choices,cap,range)){
     const w=wardrobes[m.beachKit?.variant??m.appearance.variant];
     if(!w.pool[w.used]){
       const model=dressedModel(w.source);
@@ -237,11 +248,17 @@ function poseCrowds(scene,camera,quality){
     root.scale.copy(m.g.scale);
     if(m.appearance)root.scale.multiply(m.appearance.scale);
     syncPose(model,m.streetPose||m);
-    seatMotion(model,m,m.seatHeight,m.seatBase,m.lounge,ship);
-    passengerGrip(model,m);
+    if(board){
+      forgetSeat(m);
+      root.position.copy(m.g.position);
+      boardingPose(model,board);
+    }else{
+      seatMotion(model,m,m.seatHeight,m.seatBase,m.lounge,ship);
+      passengerGrip(model,m);
+      const floor=m.streetPose?root.position.y-m.streetPose.bob*root.scale.y:m.g.position.y;
+      posedAdults.push({model,actor:m.g,walking:!!m.streetPose,floor});
+    }
     poseFace(model.head,m.appearance?.motion);
-    const floor=m.streetPose?root.position.y-m.streetPose.bob*root.scale.y:m.g.position.y;
-    posedAdults.push({model,actor:m.g,walking:!!m.streetPose,floor});
     const masked=nearby.get(C).masked;
     const hide=(part,index)=>{
       if(coverage<1){fadeInstance(part,index,coverage);return;}

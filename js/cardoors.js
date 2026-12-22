@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {carMat} from './textures.js';
+import {detailed} from './visuals.js';
 import {GB} from './geometry.js';
 import {carGlassMat,carSideAt,secAt} from './carparts.js';
 import {GLASS,TRIM,carBar,carGloss,facet,v3} from './cars.js';
@@ -32,6 +33,19 @@ function carDoorParts(B,col,D,ys,yb){const G=B._glass,out=[];if(D.length<2)retur
     for(let k=0;k<NY;k++){for(const [j,dz] of [[0,-1],[NZ,1]]){const a=P[j][k],d=P[j][k+1];facet(Dg,[a.p,d.p,inner(d),inner(a)],col,[0,0,dz]);}}  // its front and back edges
     for(let j=0;j<NZ;j++){const a=P[j][0],b=P[j+1][0],c=P[j][NY],d=P[j+1][NY];facet(Dg,[a.p,b.p,inner(b),inner(a)],col,[0,-1,0]);facet(Dg,[c.p,d.p,inner(d),inner(c)],col,[0,1,0]);}  // bottom, top
     {const a=carSideAt(B,sx,zB-0.29,yb-0.1,0),b=carSideAt(B,sx,zB-0.11,yb-0.1,0);if(a&&b)carBar(Dg,a.p,b.p,a.n,0.038,0.04,TRIM);}  // the handle
+    // Inner door card, padded armrest and a recessed grab handle.
+    // Keep the hand target in hinge space so it turns with the paint.
+    const length=zB-zA,midZ=zA+length*.48,h=yb-yBot;
+    const padY=yBot+h*.59,padX=xin-sx*.037;
+    const grabX=xin-sx*.089,grabY=padY+.048;
+    if(detailed('player')||detailed('npc')){
+      Dg.box(xin-sx*.009,yBot+h*.11,midZ,.022,h*.74,length*.83,0x423936);
+      Dg.box(padX,padY-.055,midZ,.081,.055,length*.62,0x211e20);
+      const span=Math.min(.115,length*.16);
+      for(const sign of [-1,1])Dg.box(grabX+sx*.025,padY,midZ+sign*span,.077,.056,.024,0x181719);
+      Dg.box(grabX,grabY-.016,midZ,.033,.032,2*span+.025,0x938981);
+    }
+    const grab=[grabX-hx,midZ-hz,grabY];
     // its share of the side window: the pane (belt F-R at yb, wb out; roof TF-TR at yr, wr out) clipped to the door's z
     if(G){const {zf,zr,rf,rr,yr,wr}=G.g,wb=G.wb;let poly=[[sx*wb,yb,zf],[sx*wb,yb,zr],[sx*wr,yr,rr],[sx*wr,yr,rf]];
       const clip=(pl,keep)=>{const o=[];for(let k=0;k<pl.length;k++){const A=pl[k],C=pl[(k+1)%pl.length],ka=keep(A),kc=keep(C);if(ka>=0)o.push(A);
@@ -53,7 +67,7 @@ function carDoorParts(B,col,D,ys,yb){const G=B._glass,out=[];if(D.length<2)retur
     facet(W,[[xin,fy,zA],[ox,fy,zA],[ox,ceil,zA],[xin,ceil,zA]],DOOR_IN,[0,0,1]);facet(W,[[xin,fy,zB],[ox,fy,zB],[ox,ceil,zB],[xin,ceil,zB]],DOOR_IN,[0,0,-1]);
     const dg=Dg.build(),gg=Gl.build();for(const g of [dg,gg])g.translate(-hx,0,-hz);
     const hd=carSideAt(B,sx,zB-0.2,yb-0.1,0);
-    out.push({sx,i,zA,zB,hx,hz,yBot,yb,minW,geo:[dg,gg,W.build()],hand:hd?[hd.p[0]-hx,hd.p[2]-hz]:[0,zB-zA-0.2],
+    out.push({sx,i,zA,zB,hx,hz,yBot,yb,minW,grab,geo:[dg,gg,W.build()],hand:hd?[hd.p[0]-hx,hd.p[2]-hz]:[0,zB-zA-0.2],
       cutB:[zA-0.004,zB+0.004,yBot-0.02,top+0.03,minW-0.06],cutT:[zA-0.004,zB+0.004,yb-0.04,top+0.04,0.05],cutG:G?[zA,zB,yb-0.02,G.g.yr+0.02,Math.min(G.wb,G.g.wr)-0.1]:null});}
   return out;}
 // a car's doors (built once per type and colour), and the one for side sx, the front (or the back: rear)
@@ -78,5 +92,5 @@ function setDoor(c,D,a){const on=!!D&&a>0.001&&c.gm&&c.gm.visible,body=c.rig.chi
     if(D.cutG){const [g0,g1,h0,h1,xg]=D.cutG;q.dcZ.value.set(g0,g1,h0,h1);q.dcX.value.set(D.sx,xg,0.5);}else q.dcX.value.set(0,0,9);}
   c.dr.p.rotation.y=D.sx*a;c.dcOn=true;body.material=c.dcM;c.gm.material=c.dcG;}
 // where door D's handle is (car frame x, z) at angle a
-function doorHandle(D,a){const [x,z]=D.hand,f=D.sx*a,cs=Math.cos(f),sn=Math.sin(f);return [D.hx+x*cs+z*sn,D.hz-x*sn+z*cs];}
+function doorHandle(D,a,inside=false){const [x,z]=inside?D.grab:D.hand,f=D.sx*a,cs=Math.cos(f),sn=Math.sin(f);return [D.hx+x*cs+z*sn,D.hz-x*sn+z*cs];}
 export {DOOR_A,DOOR_IN,DOOR_GEO,doorGloss,carDoorParts,carDoors,doorFor,doorCutMat,setDoor,doorHandle};

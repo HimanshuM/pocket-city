@@ -27,6 +27,78 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Getting into and out of cars
+
+Open `dist/experiment.html` and press **E** alongside a parked car.
+Try both front doors. Press **E** again at a stop to get out. The
+offline viewer at `screenshots/fidelity/boarding/index.html` includes
+a 100-frame replay and 16 stills. Pause and drag through the doorway
+or select **Inside pull** for a closer view.
+
+The player reaches for the handle, steps over the sill one foot at a
+time, ducks under the roof and turns onto the cushion. The driver's
+footwell and steering wheel appear as the door opens. The arms and legs
+settle onto the same wheel and pedal targets used while driving. The
+inside door trim, armrest and pull move with the door. Nearby drivers
+can keep their detailed appearance through boarding, within the usual
+crowd limit. Once they drive away the car uses its regular traffic driver.
+
+The game still controls the boarding sequence, car and camera. Taxi
+passengers use the existing rear seat and disappear during the ride.
+The van retains its fixed doors. Bikes and high-speed bailouts keep
+their existing animations. The motion uses joint targets and has no
+collision solver for clothing, arms or shoes. Some intersections and
+short reaches remain, especially on long doors and tall vehicles.
+
+### Comparison against `e90a1b5`
+
+The player and door transforms and the timing of each boarding phase
+matched across 11 car models, a passenger-side entry and a rear-seat
+ride. In the sedan the lowest heel went from 16.6 cm below the road
+to level with it. The left heel previously jumped 20.1 cm when driving
+started. Both heels and wrists now move less than 1 mm at that instant.
+The palm marker stayed within 1.5 cm of the inside pull on the four
+sampled frames. The checks also followed two nearby drivers getting
+out and back in.
+
+| Isolated sedan view | Draws | Triangles | Textures |
+|---|---:|---:|---:|
+| Player stepping in | 15 → 16 | 49,335 → 51,675 | 17 |
+| Player driving | 13 | 51,328 | 17 |
+| Nearby driver opening the door | 15 → 22 | 11,793 → 38,225 | 18 → 27 |
+| Nearby driver stepping out | 22 | 38,175 → 38,225 | 27 |
+
+The nearby character model and textures now appear earlier. Texture
+counts are cumulative. The driver's door adds 4,700 bytes of vertex
+and index buffers per cached sedan colour. The wheel, cabin and people
+reuse existing assets. The offline script grew by 4,184 bytes.
+
+At 704 × 396, the isolated sedan replay averaged 105.55 → 126.94 ms
+per frame (9.47 → 7.88 FPS, 1% low 2.60 → 5.10 FPS). Character assets
+were ready in 4.17 → 4.60 seconds with the world loop paused. Each build
+ran separately with six warmups and 100 frames of motion. The timer
+included posing, rendering and a one-pixel readback, excluding encoding.
+
+The second test alternated builds in five-frame blocks with the driver
+partway through the doorway, after ten warmups per build. At 736 × 416,
+the car and player alone used 13 → 14 draws and 42,813 → 45,153 triangles.
+Frame time increased from 75.41 to 91.67 ms (13.26 → 10.91 FPS, 1% low
+10.09 → 4.81 FPS). The extra cost is visible in both boarding tests.
+
+Both measurements use Chromium SwiftShader. The 1% low is the slowest
+of 100 frames. Host load varies. Testing on the Radeon and M3 remains open.
+
+Build `e90a1b5` separately and keep its offline files. In the updated
+checkout run the comparison with
+
+```sh
+npm run check
+npm run build
+PREVIOUS_URL=file:///absolute/path/to/previous/dist/index.html node tools/visual-boarding.js
+node tools/visual-boarding.js
+PREVIOUS_URL=file:///absolute/path/to/previous/dist/index.html node tools/visual-gestures-benchmark.js --boarding
+```
+
 ## Sitting down and standing up
 
 Open `dist/market.html` and press **E** near a bench. Press **E** again
