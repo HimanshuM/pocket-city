@@ -14,6 +14,7 @@ export * from './crowddetail.js';
 export * from './streetcrowd.js';
 export * from './wardrobe.js';
 export * from './visuals.js';
+export * from './trafficpeople.js';
 export * from './lighting.js';
 export * from './groundcover.js';
 export * from './distance.js';

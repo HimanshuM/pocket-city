@@ -1,8 +1,8 @@
 /* Full-face shell shared by the worn helmet and the parked bike batch.
    Rings run from the neck opening to the crown. The chin projects
    forward and the sides of the visor sweep back to the two pivots. */
-function riderHelmet(B){
-  const trim=0x181f28,white=0xebecea,accent=0xe75d2c;
+function riderHelmet(B,white=0xebecea,accent=0xe75d2c){
+  const trim=0x181f28;
   // height, half width, front and back depths
   const profile=[
     [1.525,.113,.158,.098],[1.542,.125,.184,.115],[1.56,.131,.198,.132],

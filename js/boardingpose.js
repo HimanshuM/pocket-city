@@ -14,6 +14,14 @@ const arc=x=>Math.sin(Math.PI*x);
 const point=new THREE.Vector3(),doorPalm=new THREE.Quaternion();
 const wheelPalm=new THREE.Quaternion();
 
+// Only the visible body shrinks under the sports roof. Keep the door,
+// camera and the actor's own boarding transform on the original timeline.
+function cabinFit(c,a){
+  const fit=c?.T.bucket?.fit??1;
+  if(!a||fit===1)return fit;
+  const u=a.t/BOARD_T.sit;
+  return lerp(1,fit,a.ph==='sit'?smooth(.08,.73,a.out?1-u:u):a.ph==='dclose'||a.ph==='slide'?1:0);
+}
 function boardingPose(model,a){
   const {c,ph,side,D,g,S,pass}=a,d=c.T._drv;
   if(!d?.seat||!['dopen','sit','dclose','slide'].includes(ph))return;
@@ -26,7 +34,7 @@ function boardingPose(model,a){
   // Scale a nearby driver to the same cabin as the player, preserving
   // their individual height until the descent starts.
   const height=a.npc?model.root.scale.y/g.scale.y:1;
-  const scale=g.scale.y*lerp(height,1,smooth(0,.8,t));
+  const scale=g.scale.y*lerp(height,1,smooth(0,.8,t))*cabinFit(c,a);
   if(a.npc)model.root.scale.setScalar(scale);
   const start=D?S.door-.27:S.door;
   const z=d.ride.hz+(pass ? .9 : 0);
@@ -123,4 +131,4 @@ function boardingPose(model,a){
   b.hips.position.copy(hip).sub(g.position).applyQuaternion(inverse).divideScalar(scale)
     .sub(point.set(0,.84,0).applyQuaternion(b.hips.quaternion));
 }
-export {boardingPose};
+export {boardingPose,cabinFit};

@@ -27,6 +27,83 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Traffic drivers and riders
+
+Open `dist/experiment.html` and watch traffic go by at street level.
+The [offline comparison](../screenshots/fidelity/traffic/index.html)
+puts the same vehicles side by side. Choose **Roadster · traffic**,
+**Sports · traffic**, either player view, or **Turning and leaning**
+for a 96-frame replay of the roadster and motorbike.
+
+The roadster now has a recessed footwell, a lower seat, a centre
+console and a framed windscreen. Its driver remains visible out to
+61 m. The sports car's cushion previously sat 2 cm below the floor.
+It now sits 6 cm above it. The visible character scales to 86% of
+the usual seated size while getting under the low roof. The actual
+actor keeps the original boarding path, scale, camera and controls.
+The player and nearby traffic use the same steering and pedal targets.
+
+With `npc` enabled, nearby vehicles reuse the six local adult models,
+including their different builds, skin tones and clothes. Bike riders
+wear full-face helmets in four paint schemes, lean with the bike and
+put a boot down when stopped. The game chooses an appearance once
+per vehicle without drawing from the world's random sequence.
+The [existing character credits](../THIRD_PARTY_ASSETS.md) apply.
+No new model or texture files are required.
+
+| Graphics preset | Detailed traffic occupants | Camera range |
+|---|---:|---:|
+| Low | 1 | 9 m |
+| Medium | 2 | 13 m |
+| High | 4 | 17 m |
+
+These limits are separate from the pedestrian limit. The nearest
+visible vehicles get priority, with a small preference for people
+already visible. Beyond the limit or if a character file fails to
+load, the vehicle uses its simpler built-in occupant. A change of
+clothes, pose or helmet can be visible at that switch. Other car types
+retain their existing traffic drivers.
+
+### Comparison against `347d624`
+
+| Isolated traffic view | Draw calls | Triangles |
+|---|---:|---:|
+| Roadster | 6 → 14 | 10,254 → 39,400 |
+| Sports car | 6 → 14 | 10,906 → 43,474 |
+| Motorbike | 5 → 9 | 9,074 → 23,921 |
+| Cruiser | 5 → 9 | 10,146 → 25,651 |
+| Scooter | 5 → 9 | 9,275 → 24,780 |
+| Motorbike at 18 m | 5 | 9,074 |
+
+The offline script grew by 4,704 bytes. Cumulative texture count in
+the isolated sequence rose from 18 to 46 as different outfits were
+drawn. The models and maps are shared with pedestrians. Each additional
+visible occupant has an independent skeleton and clothing colours.
+
+The 864 × 486 replay circles a roadster and a motorbike for 48 frames
+each after four warmup frames per vehicle. Chromium SwiftShader averaged
+159.60 → 165.95 ms per frame (6.27 → 6.03 FPS, 1% low 2.74 → 3.02 FPS).
+The slowest frame supplies the 1% low. Timings include a one-pixel
+readback and exclude image encoding. Character assets were ready after
+5.72 → 5.31 s with the simulation paused. This software test isolates
+the vehicles. Full-city performance on hardware remains unmeasured.
+
+The player’s hair now clears the sports car roof by 6 cm. In the
+roadster the player's eye height dropped from 1.69 to 1.29 m above
+the road. The comparison checks the wheel and handlebar contacts,
+three stationary left boots, driver removal, reuse and all three
+graphics limits. The car boarding check compares the two revised
+seats against their cushion, pedal, wheel and headroom measurements,
+and checks unchanged gameplay transforms against the earlier build.
+
+To reproduce, build both versions separately. Run these in the updated
+checkout with the first URL pointing to the previous offline build.
+
+```sh
+PREVIOUS_URL=file:///path/to/previous/dist/index.html node tools/visual-traffic.js
+node tools/visual-traffic.js
+```
+
 ## Bike bodywork
 
 Open `dist/experiment.html` to see the new models in traffic and at

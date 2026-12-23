@@ -84,17 +84,19 @@ function vehicleGrip(m,c,boarding=false){
   const model=m.visual,b=model.bones;
   if(model.wheel)model.wheel.visible=false;
   if(!c||m.g.parent!==c.rig)return;
-  const scale=m.g.scale.x;
+  const scale=m.g.scale.x*model.root.scale.x;
   local.copy(m.g.quaternion).invert();
-  if((boarding||c.drv)&&c.T._drv){
+  if((boarding||c.drv||c.occupant===m)&&c.T._drv){
     const wheel=model.wheel??=steeringWheel(model.root);
     const ride=c.T._drv.ride;
     wheel.visible=true;
     wheel.scale.setScalar(1/scale);
-    wheel.position.set(c.T._drv.x,ride.hy+(c.T.cockpit ? .39 : .595),
+    wheel.position.set(c.T._drv.x,c.T.bucket?.wheelY??ride.hy+.595,
       clamp(ride.bar[1],ride.hz-.395,ride.hz-.265));
     wheel.position.sub(m.g.position).applyQuaternion(local).divideScalar(scale);
-    wheel.quaternion.setFromEuler(angles.set(-.42,0,c.steer*.72,'XYZ')).premultiply(local);
+    // Traffic supplies a front-wheel angle. The player supplies steering input.
+    const turn=c.occupant===m?clamp(c.wsteer/.55,-1,1):c.steer;
+    wheel.quaternion.setFromEuler(angles.set(-.42,0,turn*.72,'XYZ')).premultiply(local);
     if(boarding)return;
     // Sit forward from the reclined boarding pose, aligned to the cushion.
     b.chest.rotation.x=-.24;

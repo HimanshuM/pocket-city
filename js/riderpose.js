@@ -28,17 +28,18 @@ const arc=t=>Math.sin(Math.PI*t);
 
 // The game attaches the helmet to the original head. Express our shell's
 // centre and orientation relative to that attachment, even during pickup.
-function moveHelmet(c){
-  const parent=_helmet.parent;
+function moveHelmet(c,mesh){
+  const parent=mesh.parent;
   parent.updateWorldMatrix(true,false);
   matrix.copy(parent.matrixWorld).invert().multiply(c.rig.matrixWorld);
-  _helmet.quaternion.setFromRotationMatrix(matrix).multiply(shell);
-  _helmet.position.copy(cap).applyMatrix4(matrix).sub(point.copy(centre).applyQuaternion(_helmet.quaternion));
+  mesh.quaternion.setFromRotationMatrix(matrix).multiply(shell);
+  mesh.position.copy(cap).applyMatrix4(matrix).sub(point.copy(centre).applyQuaternion(mesh.quaternion));
 }
 
 function ridingPose(m,c,a){
   const ph=a?.ph;
-  const helmet=!!_helmet&&_helmet.parent===m.hat;
+  const mesh=m.helmet||_helmet;
+  const helmet=!!mesh&&mesh.parent===m.hat;
   if(!c||m.g.parent!==c.rig||a&&ph!=='helmet'&&ph!=='sit'&&ph!=='kick')return helmet;
   const b=m.visual.bones,r=c.T.ride;
   const f=a?clamp(a.t/BOARD_T[ph==='sit'?'mount':ph],0,1):1;
@@ -55,14 +56,16 @@ function ridingPose(m,c,a){
   const beside=lerp(from,side*.51,take?smooth(0,.23,u):remount?smooth(0,.28,t):1);
   const across=smooth(.055,.81,t),settle=smooth(.49,1,t);
   // Transfer support from the mounting side to the left boot at rest.
-  const stance=smooth(.04,.96,c.foot||0);
+  const stance=c.occupant===m?1-smooth(.1,1.8,Math.abs(c.v)):smooth(.04,.96,c.foot||0);
   const kick=ph==='kick'?1-smooth(.26,1,u):0;
   const down=ph==='sit'?smooth(.07,.6,t):lerp(stance,1,kick);
   const support=ph==='sit'?side:ph==='kick'?lerp(-1,side,kick):-1;
   const roll=clamp(c.obj.rotation.z,-.15,.15);
   road.setFromAxisAngle(forward,-roll);
   const shift=down*clamp((r.hy-.75)*.82,.04,.18);
-  const drop=down*Math.max(0,r.hy-.865);
+  // Traffic bikes stop upright. The player bike already leans towards
+  // the supporting boot, bringing the hip closer to the road.
+  const drop=down*Math.max(0,r.hy-(c.occupant===m ? .848 : .865));
   hip.set(beside,.837-.115*pickup,r.hz).applyQuaternion(road);
   hip.lerp(point.set(support*shift,r.hy-drop,r.hz),across);
   // Tilt the pelvis as weight passes over the supporting leg.
@@ -95,7 +98,7 @@ function ridingPose(m,c,a){
       cap.lerp(point,1-fit);
       shell.identity().slerp(pelvis,lift).slerp(head,fit);
     }
-    moveHelmet(c);
+    moveHelmet(c,mesh);
   }
 
   const [top,z,x,spread]=footrests[c.type],bar=bars[c.type];

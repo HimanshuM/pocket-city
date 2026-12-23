@@ -2,7 +2,7 @@
 import {seatMotion,forgetSeat} from './seatmotion.js';
 import {NPCB} from './carboard.js';
 import {ridingPose} from './riderpose.js';
-import {boardingPose} from './boardingpose.js';
+import {boardingPose,cabinFit} from './boardingpose.js';
 import {ridePose} from './seated.js';
 import {vehicleGrip,passengerGrip} from './grips.js';
 import {fitArms,poseArm} from './arms.js';
@@ -151,6 +151,7 @@ async function dressPlayer(m){
 }
 function posePlayer(m,fp,vehicle,sitting,ship,blocked=false,boarding){
   if(!m.visual)return;
+  m.visual.root.scale.setScalar(cabinFit(boarding?.c||vehicle,boarding));
   syncPose(m.visual,m);
   if(vehicle||boarding||blocked||fp||!m.g.visible||m.air!=null){
     forgetSeat(m);
@@ -280,7 +281,7 @@ function poseCrowds(scene,camera,quality){
     }
   }
 }
-export {loadPeople,crowdCandidates,poseCrowds};
+export {loadPeople,crowdCandidates,poseCrowds,dressedModel,wardrobes};
 
 // One transparent batch for the soft light blocked by the body and the two shoes.
 // These small patches help ground the characters even when the sun is behind a building.

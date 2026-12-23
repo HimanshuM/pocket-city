@@ -1,4 +1,5 @@
 /* ---------- cars ---------- */
+import {updateOccupants,releaseOccupant} from './trafficpeople.js';
 import {detailed} from './visuals.js';
 import * as THREE from 'three';
 import {CAR_COLS,CH,OLD_WORLD,OPT,R,R0,clamp,pick,shade,wrapA} from './util.js';
@@ -175,7 +176,8 @@ const CAR_TYPES={
     for(const sx of [-1,1]){B.box(sx*0.56,0.58,-1.905,0.46,0.2,0.06,TRIM);B.box(sx*0.66,0.58,1.905,0.28,0.35,0.06,TRIM);}
     carDetails(B,col,{mw:0.8,my:1,mz:-0.66,gz:-1.9,gy:0.58,gw:0.58,gh:0.15,sl:[0.92,0.05,1.9],gk:1});
     carParts(B,L,col,this,{doors:[-0.72,0.72],bonnet:[-1.82,-0.96],gate:[0.48,0.58,0.92],pf:[-1.97,0.41],pr:[1.906,0.5],aerial:1});}},
-  sports:{name:'Sports',top:41,accel:17,steer:1.1,grip:1.25,hw:0.98,hl:2.2,wr:0.34,wx:0.97,wz:1.42,pitch:1.2,cam:0,hy:0.48,ty:0.62,build(B,L,col){
+  sports:{name:'Sports',top:41,accel:17,steer:1.1,grip:1.25,hw:0.98,hl:2.2,wr:0.34,wx:0.97,wz:1.42,pitch:1.2,cam:0,hy:0.48,ty:0.62,
+    bucket:{floor:.23,cushion:.29,wheelY:.754,fit:.86},build(B,L,col){
     carBody(B,[[-2.22,0.3,0.52,0.82],[-2.08,0.22,0.6,0.95],[-1.6,0.2,0.68,0.98],[-0.7,0.2,0.74,0.98],[0.5,0.2,0.82,1],[1.45,0.2,0.86,1],[2.0,0.22,0.86,0.97],[2.2,0.28,0.82,0.9],[2.24,0.36,0.76,0.78]],col,{tumble:0.85});
     carShell(B,[[-2.08,0.3,0.6,0.1],[-1.95,0.25,0.74,0.19],[-1.42,0.22,0.84,0.23],[-0.95,0.22,0.79,0.22],[-0.6,0.24,0.74,0.1]],col,{nT:3,nB:6,tumble:0.8},0.76);  // the front wings
     carGlass(B,col,{zf:-0.85,zr:1.65,rf:-0.15,rr:0.75,yr:1.16,wr:0.64});
@@ -263,29 +265,37 @@ const CAR_TYPES={
     carBumper(B,-1.38,0.3,0.76,CHROME,0.07,0.12);carBumper(B,1.4,0.32,0.76,CHROME,0.07,0.12);  // chrome, like its trim
     carDetails(B,top,{mw:0.72,my:1.0,mz:-0.62,sl:[0.8,0.05,1.5]});carGrille(B,-1.435,0.4,0.56,0.08,1);
     carParts(B,L,col,this,{doors:[-0.5,0.5],bonnet:[-1.3,-0.95],gate:true,pf:[-1.465,0.3],pr:[1.446,0.5]});}},
-  roadster:{name:'Roadster',top:40,accel:16,steer:1.2,grip:1.2,hw:0.92,hl:2,wr:0.33,wx:0.9,wz:1.3,pitch:1.25,cam:-0.3,hy:0.55,ty:0.68,cockpit:{seat:[0.94,0.42],wheel:[0.98,-0.2],floor:.56,cushion:.875},build(B,L,col){
+  roadster:{name:'Roadster',top:40,accel:16,steer:1.2,grip:1.2,hw:0.92,hl:2,wr:0.33,wx:0.9,wz:1.3,pitch:1.25,cam:-0.3,hy:0.55,ty:0.68,cockpit:{seat:[0.94,0.42],wheel:[0.98,-0.2],floor:.56,cushion:.875},
+    bucket:{floor:.247,cushion:.482,wheelY:.936,fit:1},build(B,L,col){
     carBody(B,[[-2.02,0.3,0.54,0.72],[-1.9,0.22,0.64,0.88],[-1.4,0.2,0.72,0.92],[-0.3,0.2,0.78,0.92],[0.9,0.2,0.82,0.92],[1.75,0.22,0.84,0.9],[2.0,0.3,0.8,0.8]],col,{tumble:0.85});
     carShell(B,[[-1.95,0.3,0.6,0.1],[-1.82,0.25,0.72,0.18],[-1.3,0.2,0.83,0.21],[-0.8,0.2,0.8,0.19],[-0.45,0.22,0.76,0.08]],col,{nT:3,nB:6,tumble:0.8},0.7);  // the front wings
     if(B.pilot){
       B.openCabin(-.5,.79);
-      B.box(0,this.cockpit.floor-.08,.15,1.45,.08,1.4,0x2a2422);
-      B.box(0,.41,.15,.18,.45,1.4,TRIM);
-      B.box(0,.41,-.47,1.45,.39,.1,TRIM);
-      B.box(0,.41,.78,1.45,.39,.1,TRIM);
-      for(const s of [-1,1]){
-        B.box(s*.696,.41,.15,.06,.4,1.4,0x2a2422);
-        B.tube(s*.724,.718,-.36,s*.815,.86,-.34,.046,.035,col,8);
-        B.box(s*.36,.41,.49,.41,.4,.4,TRIM);
+      const floor=this.bucket.floor;
+      B.box(0,floor-.04,.15,1.45,.04,1.4,0x2a2422);
+      B.box(0,floor,.15,.18,.345,1.4,TRIM);
+      B.box(0,.592,.33,.145,.034,.354,0x533b30);
+      B.tube(0,.579,.012,0,.73,-.016,.023,.018,0x55585e,7);
+      B.blob(0,.694,-.016,.067,.062,.069,TRIM,{seg:8,rings:4});
+      for(const side of [-1,1]){
+        B.box(0,floor,side<0?-.47:.78,1.45,.8-floor,.1,TRIM);
+        B.box(side*.696,floor,.15,.06,.81-floor,1.4,0x2a2422);
+        B.tube(side*.724,.718,-.36,side*.815,.86,-.34,.046,.035,col,8);
+        B.box(side*.36,floor,.49,.41,.17,.4,TRIM);
+        B.blob(side*.37,this.bucket.cushion-.085,.42,.49,.085,.52,0x82513a,{seg:12,rings:4,n:4});
+        B.blob(side*.37,.42,.69,.49,.625,.19,0x82513a,{seg:12,rings:6,n:4});
+        B.blob(side*.37,1.015,.708,.311,.192,.16,0x613826,{seg:12,rings:4,n:3});
       }
-    }else B.box(0,.78,.15,1.45,.03,1.4,0x2a2422);
-    for(const sx of [-1,1]){
-      if(B.pilot)B.blob(sx*.36,this.cockpit.cushion-.085,.42,.49,.085,.52,0x82513a,{seg:16,rings:6,n:4});
-      else B.box(sx*.36,.8,.42,.5,.14,.5,0xa8754e);
-      B.blob(sx*.36,.8,.74,.5,.52,.18,0xa8754e,{seg:8,rings:4});
+    }else{
+      B.box(0,.78,.15,1.45,.03,1.4,0x2a2422);
+      for(const sx of [-1,1]){
+        B.box(sx*.36,.8,.42,.5,.14,.5,0xa8754e);
+        B.blob(sx*.36,.8,.74,.5,.52,.18,0xa8754e,{seg:8,rings:4});
+      }
     }
     B.box(0,.78,-.48,1.45,.2,.16,TRIM);
     if(B.pilot){
-      B.blob(-.37,.88,-.397,.54,.23,.24,TRIM,{n:3,seg:16,rings:8});
+      B.blob(-.37,.88,-.397,.54,.23,.24,TRIM,{n:3,seg:12,rings:6});
       for(const s of [-1,1]){
         const x=-.37+s*.124;
         B.tube(x,1.016,-.366,x,1.016,-.291,.072,.072,0xa5acaf,20);
@@ -297,7 +307,12 @@ const CAR_TYPES={
         B.tube(x,1.016,-.283,x+s*.027,1.045,-.283,.004,.002,0xee562d,6);
       }
     }else B.tube(-.36,.98,-.2,-.36,1.04,-.13,.15,.15,TRIM,8);
-    B.loft([[-0.62,0.8,0.86,0.78],[-0.45,0.8,1.18,0.76]],GLASS,{nT:3,tumble:0.9,seg:12,dark:1});  // windscreen
+    if(B.pilot||detailed('vehicles')){
+      B.box(0,.73,-.526,1.56,.133,.14,TRIM);
+      const corners=[[-.78,.854,-.582],[.78,.854,-.582],[.699,1.351,-.294],[-.699,1.351,-.294]];
+      facet(B,corners,GLASS,[0,0,-1]);
+      for(const i of [1,2,3])B.tube(...corners[i],...corners[(i+1)%4],.027,.027,TRIM,7);
+    }else B.loft([[-0.62,0.8,0.86,0.78],[-0.45,0.8,1.18,0.76]],GLASS,{nT:3,tumble:0.9,seg:12,dark:1});  // windscreen
     for(const sx of [-1,1])B.loft([[0.95,0.8,0.98,0.22],[1.6,0.78,0.88,0.16]],col,{x:sx*0.36,seg:8});  // humps behind the seats
     carBumper(B,-1.99,0.3,0.88,BUMP,0.08);carBumper(B,2.0,0.32,0.86,BUMP,0.08);carLamps(L,-1.94,1.98,0.5,0.64,0.6,{hf:0.1,wf:0.36,hr:0.1,wr:0.36});
     carDetails(B,col,{mw:0.84,my:0.86,mz:-0.35,sl:[0.92,0.1,1.9]});
@@ -324,7 +339,10 @@ const CAR_GEO=new Map();
 // a driver if open is 'd', the player's recessed cabin if 'p')
 function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col+(lo?'|lo':'')+(rider?'|r':'')+(open?'|o'+open:'');let g=CAR_GEO.get(key);
   if(!g){const T=CAR_TYPES[type],B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;
-    if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.pilot=open==='p';B.driver=open==='d';}
+    if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.driver=open==='d';
+      B.pilot=open==='p'||(T.bucket&&(B.driver||T.cockpit)&&(detailed('vehicles')||detailed('npc')));
+      B.empty=open==='e';
+    }
     if(T.bike&&detailed('vehicles')){
       B.minSize=0;
       bikeBody(B,L,type,col);
@@ -371,6 +389,7 @@ function layTyreMarks(c,sliding){
   tyreMarks.instanceMatrix.needsUpdate=true;
 }
 function updateWheels(dt,F){
+  updateOccupants(traffic,camera,OPT.preset);
   let n=0,m=0;const cp=camera.position;
   const add=c=>{const o=c.obj,d2=(o.position.x-cp.x)**2+(o.position.z-cp.z)**2;carLod(c,Math.sqrt(d2));
     if(n+m>WMAX-4||Math.abs(o.position.x-F.x)>170||Math.abs(o.position.z-F.z)>170)return;  // far cars are hidden by fog anyway
@@ -389,12 +408,13 @@ function updateWheels(dt,F){
 // its inside: js/bus.js)
 function carLod(c,d){
   if(c.T.bike){
-    if(!detailed('vehicles'))return;
+    if(!detailed('vehicles')&&!detailed('npc'))return;
     // Start small. Swap both meshes together, retaining any baked traffic rider.
-    const [body,lamps]=c.rig.children,far=d>(c.bikeFar===false?36:32);
-    if(c.bikeFar!==far||c.bikeRider!==c.rider){
-      [body.geometry,lamps.geometry]=carGeo(c.type,c.col,far,c.rider);
-      c.bikeFar=far;c.bikeRider=c.rider;
+    const [body,lamps]=c.rig.children,far=detailed('vehicles')&&d>(c.bikeFar===false?36:32);
+    const baked=c.rider&&!c.occupant;
+    if(c.bikeFar!==far||c.bikeRider!==baked){
+      [body.geometry,lamps.geometry]=carGeo(c.type,c.col,far,baked);
+      c.bikeFar=far;c.bikeRider=baked;
     }
     return;
   }
@@ -402,10 +422,12 @@ function carLod(c,d){
   const body=c.rig.children[0],b=player.board;
   // Keep the recessed footwell and cushions visible through the doorway.
   const pilot=(b?b.c===c&&!b.pass&&!c.jackD&&b.ph!=='walk':c.drv&&c===player.car)&&player.man.visual,
-  drv=pilot?'p':(c.src==='traffic'||c.wreck||c.jackD)&&!c.drvOut?'d':'e',gs=c.gs||(c.gs={});
+  drv=pilot||c.occupant?'p':(c.src==='traffic'||c.wreck||c.jackD)&&!c.drvOut?'d':'e',gs=c.gs||(c.gs={});
   const get=k=>gs[k]||(gs[k]=dmgGeo(c,k==='n'?carGeo(c.type,c.col)[0]:k==='f'?carGeo(c.type,c.col,true)[0]:carGeo(c.type,c.col,false,false,k[1])[0]));  // (a dented car's own copies: js/damage.js)
   get('n');if(!Object.values(gs).includes(body.geometry))return;
-  const band=Math.abs(d-CAR_NEAR)<CAR_FADE,tier=d<CAR_IN?2:d<CAR_NEAR||band?1:0,key=tier===2?'o'+drv:tier?'n':'f',g=get(key);
+  // The open roadster has no roof to hide an empty cabin at medium range.
+  const inside=c.T.cockpit&&(detailed('vehicles')||detailed('npc'))?CAR_NEAR-CAR_FADE:CAR_IN;
+  const band=Math.abs(d-CAR_NEAR)<CAR_FADE,tier=d<inside?2:d<CAR_NEAR||band?1:0,key=tier===2?'o'+drv:tier?'n':'f',g=get(key);
   if(body.geometry!==g){body.geometry=g;
     if(tier===2){const gl=dmgGeo(c,carGeo(c.type,c.col,false,false,drv)[2]);if(!c.gm){c.gm=new THREE.Mesh(gl,carGlassMat());c.gm.renderOrder=2;c.rig.add(c.gm);}else c.gm.geometry=gl;}
     if(c.gm)c.gm.visible=tier===2;}
@@ -413,7 +435,7 @@ function carLod(c,d){
   if(band&&!c.lm){c.lm=new THREE.Mesh(get('f'),carFadeMat(true));c.lm.receiveShadow=true;c.rig.add(c.lm);}
   if(c.lm)c.lm.visible=band;}
 function placeCar(c,x,z,h){c.obj.position.set(x,groundY(x,z),z);c.h=h;c.obj.rotation.y=h;if(c.T.bike)c.obj.rotation.z=BIKE_STAND;}  // (a bike leans on its stand)
-function disposeCar(c){scene.remove(c.obj);if(c.dg)for(const g of c.dg.values())g.dispose();DAMAGED.delete(c);c.rig.children.forEach(m=>{if(!m.geometry.userData.shared)m.geometry.dispose();if(m.material!==carLightMat&&m.material.userData.lu)m.material.dispose();});}  // (the shared models stay: carGeo; a car's own lamp material goes: updateCarLamps)
+function disposeCar(c){releaseOccupant(c);scene.remove(c.obj);if(c.dg)for(const g of c.dg.values())g.dispose();DAMAGED.delete(c);c.rig.children.forEach(m=>{if(!m.geometry.userData.shared)m.geometry.dispose();if(m.material!==carLightMat&&m.material.userData.lu)m.material.dispose();});}  // (the shared models stay: carGeo; a car's own lamp material goes: updateCarLamps)
 function detach(c){
   if(c.src==='traffic')traffic.splice(traffic.indexOf(c),1);
   else if(c.src==='free')freeCars.splice(freeCars.indexOf(c),1);

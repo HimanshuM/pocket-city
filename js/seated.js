@@ -108,14 +108,15 @@ function chairPose(model,height,base=.74,lounge=0,motion){
   }
 }
 function ridePose(m,c){
-  if(!c.drv)return;
+  if(!c.drv&&c.occupant!==m)return;
   const b=m.visual.bones;
   undo.copy(m.g.quaternion).invert();
   const seat=c.T._drv?.seat;
   if(!seat)return;
-  const r=c.T._drv.ride,scale=m.g.scale.y;
+  const r=c.T._drv.ride,scale=m.g.scale.y*m.visual.root.scale.y;
   const hip=seat.top+.09*scale;
-  b.hips.position.set(0,hip-r.hy,0).applyQuaternion(undo).divideScalar(scale);
+  b.hips.position.set(c.T._drv.x,hip,r.hz).sub(m.g.position).applyQuaternion(undo).divideScalar(scale);
+  b.hips.position.y-=.84;
   for(const pad of seat.pads){
     // Rotate about the heel, keeping it on the mat at the base of the pad.
     const {s,angle,z}=pad,cos=Math.cos(angle),sin=Math.sin(angle);
