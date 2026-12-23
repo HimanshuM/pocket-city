@@ -3,7 +3,7 @@
 import {shade} from './util.js';
 import {atlasUv,facet} from './index.js';  // files loaded later
 
-function cabinArt(g){
+function cabinArt(g,needles=true){
   const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
   const circle=(x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=c;g.fill();};
   const line=(points,w,c)=>{
@@ -27,9 +27,10 @@ function cabinArt(g){
     }
     g.font='bold 8px sans-serif';g.fillStyle='#85dae8';
     g.fillText(x===320?'x1000':'km/h',x,y+22);
-    line([[x+5,y-4],[x-31,y+(x===320?4:22)]],3,'#ff521d');
+    if(needles)line([[x+5,y-4],[x-31,y+(x===320?4:22)]],3,'#ff521d');
     circle(x,y,7,'#83868a');circle(x,y,5,'#242b30');
   }
+  if(!needles){g.restore();return;}
   // Navigation display, twin air vents and climate controls.
   rect(0,128,256,128,'#101b26');rect(8,135,189,114,'#253844');
   for(let j=0;j<6;j++)for(let i=0;i<8;i++)
@@ -72,13 +73,23 @@ function cabinArt(g){
 }
 
 const dark=0x252831,metal=0xb4babd;
+// The baked atlas and the driver's live displays share the same sloped surfaces.
+function dashPanel(x,h,z,sx,sy){
+  const at=(u,v)=>[x+u*sx/2,h+v*sy/2,z-v*sy*.085];
+  return [at(-1,-1),at(1,-1),at(1,1),at(-1,1)];
+}
+// Keep the pod close to the steering column, even with the roadster's deep dash.
+// Offset the centre stack to clear the right hand at the wheel.
+const stackX=.074;
+function instrumentFaces(seat,roadster){
+  const y=seat.wheelY,z=roadster?-.315:seat.wheelZ-.18;
+  return [dashPanel(-.37,y+.016,seat.wheelZ-.125,.335,.14),dashPanel(stackX,y-.057,z+.047,.268,.128)];
+}
 function dashboard(B,seat,w,nose,trim,roadster=false){
   const {wheelY:y,wheelZ,top,hz}=seat;
   const z=roadster?-.315:wheelZ-.18;
-  const panel=(x,h,d,sx,sy,uv,col=0xffffff)=>{
-    const at=(u,v)=>[x+u*sx/2,h+v*sy/2,z+d-v*sy*.085];
-    B.tquad([at(-1,-1),at(1,-1),at(1,1),at(-1,1)],[0,.168,.986],col,atlasUv(...uv));
-  };
+  const panel=(points,uv)=>B.tquad(points,[0,.168,.986],0xffffff,atlasUv(...uv));
+  const [gauges,screen]=instrumentFaces(seat,roadster);
   // A padded brow, sloping fascia and a lower glovebox.
   const face=y+.036;
   const base=B._glass?.yb??.83;
@@ -93,16 +104,16 @@ function dashboard(B,seat,w,nose,trim,roadster=false){
     const end=profile.map(([h,d])=>[s*w,h,d]);
     for(let i=1;i+1<end.length;i++)facet(B,[end[0],end[i],end[i+1]],dark,[s,0,0]);
   }
-  const rim=0x101419;
-  B.loft([[z-.112,y-.057,y+.052,.16],[z-.03,y-.06,y+.111,.203],[z+.032,y-.06,y+.11,.203]],rim,{x:-.37,nT:4,seg:12});
-  panel(-.37,y+.026,.049,.335,.14,[256,0,512,128]);
+  const rim=0x101419,pod=wheelZ-.142;
+  B.loft([[z-.112,y-.057,y+.052,.16],[z-.03,y-.07,y+.101,.203],[pod,y-.07,y+.10,.203]],rim,{x:-.37,nT:4,seg:12});
+  panel(gauges,[256,0,512,128]);
   for(const s of [-1,1]){
-    panel(s*(w-.1),y-.036,.015,.141,.061,[256,128,512,192]);
-    panel(s*.079,y-.143,.04,.144,.034,[256,128,512,192]);
+    panel(dashPanel(s*(w-.1),y-.036,z+.015,.141,.061),[256,128,512,192]);
+    panel(dashPanel(stackX+s*.079,y-.143,z+.04,.144,.034),[256,128,512,192]);
   }
-  B.box(0,y-.225,z+.012,.306,.238,.031,rim);
-  panel(0,y-.057,.047,.268,.128,[0,128,256,256]);
-  panel(0,y-.185,.052,.238,.061,[256,192,512,256]);
+  B.box(stackX,y-.225,z+.012,.306,.238,.031,rim);
+  panel(screen,[0,128,256,256]);
+  panel(dashPanel(stackX,y-.185,z+.052,.238,.061),[256,192,512,256]);
   B.box(.37,y-.126,z+.02,.115,.019,.015,metal);
   if(!roadster){
     const h=top+.117;
@@ -135,4 +146,4 @@ function doorPanel(B,s,x,base,z,h,len){
   B.box(x-s*.021,base+h*.765,z-len*.223,.048,.034,.143,0x13161b);
   B.box(x-s*.046,base+h*.772,z-len*.214,.014,.016,.095,metal);
 }
-export {cabinArt,dashboard,seatInserts,doorPanel};
+export {stackX,cabinArt,dashPanel,instrumentFaces,dashboard,seatInserts,doorPanel};

@@ -27,20 +27,95 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Driver view
+
+[Compare the dashboards on Market Street](../screenshots/fidelity/driver/index.html).
+Try the roadster, then **Steering and shifting** and **After dark**.
+The previous build uses a test camera at the same seat position for comparison.
+
+In the [experimental game](../dist/experiment.html), get into a car with **E**.
+Press **V** after Far, or choose **Driver** under **O → Camera**.
+Move the mouse or drag to look around. After 1.2 seconds without input,
+the view eases back toward the road. Press **V** again for Close.
+Getting out in Driver restores your last external camera setting.
+The option appears only when the detailed player is seated at the wheel.
+Bikes, passenger rides and the original visuals keep their usual views.
+
+The speedometer reads km/h. The left dial shows engine speed in thousands
+of RPM. The centre display mirrors the minimap and shows speed, gears D1
+through D5, reverse, starter and engine-off states. **Z**, **X** and **B**
+flash the corresponding arrows with the exterior indicators. The map
+shows your surroundings without route guidance. On tight turns your arm
+can pass in front of the map, and the side mirrors remain decorative.
+The next useful driving improvement would be working mirrors with a
+low-cost option for slower devices.
+
+### How it works
+
+- `js/camera.js` follows the seat and suspension, including pitch and
+  banking. It hides the driver's head and leaves both arms on the wheel.
+  Driver view keeps a fixed lens and disables speed blur for readability.
+- `js/audio.js` computes gear and RPM once for the sound and instruments.
+  The dials also work when muted and before audio starts.
+- `js/cabindetail.js` shares dashboard positions with `js/driverdisplay.js`.
+  The pod follows the steering column so the roadster's deep dash no
+  longer puts the needles behind the wheel. The screen sits farther right
+  to clear the driver's hand.
+- One reusable 512 × 128 texture updates at most 20 times a second in
+  Driver view. It costs 256 KiB of pixel storage without mipmaps. The
+  display adds one draw call and four triangles. Other views use the
+  existing static artwork. The JavaScript bundle grew by 4,044 bytes.
+  No extra models, downloads or third-party assets are required.
+
+### Matched views against `a465aac`
+
+| Market Street view | Draw calls | Triangles |
+|---|---:|---:|
+| Sedan | 308 → 309 | 1,705,375 → 1,705,379 |
+| Sedan at night | 349 → 350 | 1,942,337 → 1,942,341 |
+| Sports car | 297 → 298 | 1,674,393 → 1,674,397 |
+| Van | 278 → 279 | 1,651,289 → 1,651,293 |
+| Roadster | 277 → 278 | 1,650,322 → 1,650,326 |
+
+All 22 matched views from 11 vehicles added the same one call, four
+triangles and one texture. Peak texture count went from 58 to 59.
+Total GPU memory was unavailable.
+
+Chromium rendered the full street at 960 × 540 in software with SwiftShader.
+Excluding the first cold frame, the other 21 staged views averaged
+3,755 → 3,992 ms (0.27 → 0.25 FPS). The slowest sample gives a rough
+1% low of 0.15 FPS in both runs. The timer included a pixel readback
+and excluded screenshot encoding. Time through the first world frame
+was 16.48 → 30.58 seconds. Other browser tests overlapped these runs,
+including during startup. These timings cannot isolate the dashboard cost
+or predict hardware performance. The display itself is allocated on first
+entry into Driver view, after startup.
+
+To repeat the comparison, keep the previous build in a separate directory
+with its models. Run the previous build first, then the current build.
+The script writes screenshots and reports under `screenshots/fidelity/driver/`.
+
+```sh
+npm run check
+npm run build
+PREVIOUS_URL=file:///path/to/previous/dist/index.html node tools/visual-driver.js
+node tools/visual-driver.js
+node tools/visual-cabins.js
+node tools/visual-smoke.js
+```
+
 ## Vehicle interiors
 
 Open the [cabin comparison](../screenshots/fidelity/cabins/index.html).
 Start with **Van · exterior**, then try **Van · seating**, **Sedan ·
-dashboard**, **Sedan · door** and **Steering**. The dashboard camera
-hides the driver's head to show the instruments. This camera only
-exists in the comparison. In the game, use the close follow camera
-or look through the side windows while walking past a parked car.
+dashboard**, **Sedan · door** and **Steering**. These fixed cameras show the cabin
+trim and seating. For working gauges, see Driver view above.
 
 The van now has one continuous side window on each side of the cab,
 framed glass, a raised sill, wheel housings and a partition between
 the seats and cargo bay. The front seats moved back inside the shell.
 The muscle car's racing stripes now stop at the cabin. The game keeps
-the original boarding paths, handling, collision dimensions and cameras.
+the original boarding paths, handling, collision dimensions and follow cameras.
 
 | Vehicle | Seat moved back | Horizontal distance from hips to wheel hub |
 |---|---:|---:|
@@ -53,7 +128,7 @@ The animated driver, pedals and steering column share the new positions.
 The cushions have side supports and perforated inserts. The door trim
 includes latch recesses, speakers and stitching. The dashboards have
 hooded gauges, vents, navigation and climate controls. The dial faces
-and map are decorative. The steering wheel follows the driver's input.
+and map come alive in Driver view. The steering wheel follows the driver's input.
 
 ### Comparison against `0fef96e`
 

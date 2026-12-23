@@ -315,7 +315,7 @@ function renderFrame(){
   reflUpdate();mirUpdate();
   // builds from 78 km/h (21.8 m/s), with an extra notch above 121 km/h (33.6 m/s); full blur only at the
   // sports car's top speed (148 km/h), so slow cars like the van get very little
-  const c=player.car,sp=c?Math.hypot(c.v,c.vl):0,amt=OPT.blur?0.12*clamp((sp-21.8)/19.3,0,1)+0.07*clamp((sp-33.6)/7.5,0,1):0,bloom=OPT.bloom&&bloomAmt>0.01;
+  const c=player.car,sp=c?Math.hypot(c.v,c.vl):0,amt=OPT.blur&&!cam.driverOn?0.12*clamp((sp-21.8)/19.3,0,1)+0.07*clamp((sp-33.6)/7.5,0,1):0,bloom=OPT.bloom&&bloomAmt>0.01;
   if(amt<0.002&&!bloom&&!OPT.film){renderer.render(viewScene,camera);return;}  // (nothing to do afterwards: straight to the screen)
   renderer.getDrawingBufferSize(_bs);if(blurRT.width!==_bs.x||blurRT.height!==_bs.y)blurRT.setSize(_bs.x,_bs.y);
   renderer.setRenderTarget(blurRT);renderer.render(viewScene,camera);

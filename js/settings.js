@@ -5,7 +5,7 @@ import {FAC_U,facadeMat,groundMat,propMat} from './textures.js';
 import {disposeCar,traffic} from './cars.js';
 import {addPed,crowdMat,peds} from './people.js';
 import {BUSES} from './bus.js';
-import {CAM_MODES,camMode,setCam} from './camera.js';
+import {CAM_MODES,camMode,setCam,canDriveView,cameraChoice} from './camera.js';
 import {keys,playing} from './input.js';
 import {SD_U} from './surface.js';
 import {grassMat} from './grass.js';
@@ -30,7 +30,7 @@ const SET_ROWS=[
   ['plants','Plants','Leaves on the trees and bushes; tufts of grass and wild flowers near you on open ground.',[[0,'Plain'],[1,'Some'],[2,'Lush']]],
   ['film','Film look','Colours like a camera: soft highlights, richer colour. Costs one extra step a frame.',[[false,'Off'],[true,'On']]],
   ['skyline','Distant skyline','The far-off city beyond the streets around you.',[[false,'Off'],[true,'On']]],
-  ['cam','Camera','How closely the camera follows you, on foot and in a car. V switches too.',[[0,'Close'],[1,'Medium'],[2,'Far']]],
+  ['cam','Camera','Press V to change views on foot or in a car.',[[0,'Close'],[1,'Medium'],[2,'Far']]],
   ['fps','Show FPS','Frames per second, top left. About 30 or more feels smooth.',[[false,'Off'],[true,'On']]]];
 const PRESET_NAMES={low:'Low',medium:'Medium',high:'High',custom:'Custom'};
 
@@ -60,8 +60,14 @@ function setPreset(name){Object.assign(OPT,PRESETS[name]);OPT.preset=name;applyR
 // G: Low -> Medium -> High -> Low
 function cyclePreset(){const order=['low','medium','high'],i=order.indexOf(OPT.preset);setPreset(order[(i+1)%3]);toast('Graphics: '+PRESET_NAMES[OPT.preset]+' (O for settings)');}
 
-// V (on foot or in a car): Close -> Medium -> Far -> Close
-function cycleCam(){setCam(((OPT.cam|0)+1)%CAM_MODES.length);saveSettings();if(!$('settings').classList.contains('hidden'))drawSettings();toast('Camera: '+camMode().name+' (V to change)');}
+// V adds Driver after Far when the player's cabin is available.
+function cycleCam(){
+  const count=CAM_MODES.length+(canDriveView()?1:0);
+  setCam((cameraChoice()+1)%count);saveSettings();
+  if(!$('settings').classList.contains('hidden'))drawSettings();
+  const name=cameraChoice()===CAM_MODES.length?'Driver':camMode().name;
+  toast('Camera: '+name+' (V to change)');
+}
 
 // the screen: a row of preset buttons, then one row per setting with a button for each choice
 function drawSettings(){
@@ -71,8 +77,12 @@ function drawSettings(){
   const rows=$('setRows');rows.innerHTML='';
   for(const [key,label,help,choices] of SET_ROWS){
     const row=document.createElement('div');row.className='setrow';
-    row.innerHTML=`<div><b>${label}</b><small>${help}</small></div>`;const seg=document.createElement('div');seg.className='seg';
-    for(const [v,t] of choices){const b=document.createElement('button');b.textContent=t;b.className=OPT[key]===v?'on':'';b.onclick=()=>setOpt(key,v);seg.appendChild(b);}
+    const driver=key==='cam'&&canDriveView();
+    const hint=driver?'Press V to change views. Driver lasts until you get out.':help;
+    row.innerHTML=`<div><b>${label}</b><small>${hint}</small></div>`;const seg=document.createElement('div');seg.className='seg';
+    const views=driver?[...choices,[CAM_MODES.length,'Driver']]:choices;
+    const selected=key==='cam'?cameraChoice():OPT[key];
+    for(const [v,t] of views){const b=document.createElement('button');b.textContent=t;b.className=selected===v?'on':'';b.onclick=()=>setOpt(key,v);seg.appendChild(b);}
     row.appendChild(seg);rows.appendChild(row);}
 }
 function showSettings(show){

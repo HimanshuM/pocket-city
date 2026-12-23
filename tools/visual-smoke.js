@@ -46,9 +46,9 @@ async function run(visuals,missing=false){
     pocketCity.goTo(c.obj.position.x-1.6,c.obj.position.z);
     if(!canBoard(c))throw Error('No driving seat');
     boardIn(c);advance();
-    if(p.car!==c)throw Error('Entry');
+    if(p.car!==c||canDriveView()!==!!m.visual)throw Error('Entry or driver view availability');
     boardOut();advance();
-    if(p.car||m.g.parent!==scene)throw Error('Exit');
+    if(p.car||m.g.parent!==scene||canDriveView())throw Error('Exit');
     setDayT(.41);saveGame();
     const save=loadGame();
     if(!save||save.v!==1)throw Error('Load');
@@ -384,6 +384,34 @@ async function run(visuals,missing=false){
       voyages.push(trip);
     }
     const marina={voyages,boxes:MARINA.boxes,decks:MARINA.raised,seats:MARINA.seats,lamps:MARINA.lamps};
+    // Exercise actual keyboard and settings controls after the world comparisons.
+    if(m.visual){
+      pocketCity.goTo(c.obj.position.x-1.6,c.obj.position.z);
+      boardIn(c);advance();
+      $('go').click();setMuted(true);setCam(2);
+      const key=code=>{for(const kind of ['keydown','keyup'])dispatchEvent(new KeyboardEvent(kind,{code}));};
+      if(ticketsOpen())key('Escape');
+      if(!playing()||!canDriveView())throw Error('Cannot start driving test');
+      key('KeyV');
+      if(cameraChoice()!==3)throw Error('V did not select Driver');
+      if(JSON.parse(localStorage.getItem(SETTINGS_KEY)).cam!==2)throw Error('Driver setting persisted');
+      const frame=()=>{
+        updateCamera(.05,focus(),performance.now());updateAudio(.05,input);updateInstruments(.05);
+      };
+      frame();
+      if(!cam.driverOn||!instruments.mesh.visible)throw Error('V did not enable driver view');
+      key('KeyO');
+      const button=name=>[...$('setRows').querySelectorAll('button')].find(b=>b.textContent===name);
+      if(!button('Driver')?.classList.contains('on'))throw Error('Camera selection');
+      button('Close').click();frame();
+      if(cam.driverOn||instruments.mesh.visible)throw Error('Settings did not disable driver view');
+      button('Driver').click();key('KeyO');
+      c.ign=0;c.eng=null;
+      for(let i=0;i<20;i++){drive(.016,{x:0,y:1,jump:false});frame();}
+      if(!cam.driverOn||!motor.gear||motor.rpm<=0||!Number.isFinite(camera.position.y))throw Error('Muted driving');
+      boardOut();frame();advance();
+      if(cam.driverOn||cam.fpOn||instruments.mesh.visible||cameraChoice()!==0)throw Error('Stale driver view');
+    }
     return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles,castle,lighthouse,marina,beach}};
   },missing);
   await page.close();

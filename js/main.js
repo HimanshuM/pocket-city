@@ -47,6 +47,7 @@ import {keys,playing,readInput} from './input.js';
 import {drawMap,updateHud} from './hud.js';
 import {updateBigMap} from './worldmap.js';
 import {updateAudio} from './audio.js';
+import {updateInstruments} from './driverdisplay.js';
 import {updateNightLights} from './nightlights.js';
 import {updateClouds} from './clouds.js';
 import {updateGrass} from './grass.js';
@@ -304,7 +305,7 @@ function loop(now){
   updateStreaming(F);updateNwTown(F);NEW_WORLD&&updateNwCity(F);updateRegions(F);OLD_WORLD&&updateSignals(dt);OLD_WORLD&&updateInterSched(dt);updateRideFast(dt);OLD_WORLD&&updateDepotRuns(dt,F);updateTraffic(dt,F);updateCayTraffic(dt,F);NEW_WORLD&&updateNwTraffic(dt,F);NEW_WORLD&&updateNwLights();updateNwShips();NEW_WORLD&&updateTolls(dt);NEW_WORLD&&updateNwTrains();updateCayLights();updateNpcBoards(dt);updateDepartures(dt);updateDamage(dt);updateChimneySmoke(dt);updateBreakables(dt);OLD_WORLD&&updateHeliTraffic(dt);updateHelis(dt);updateTaxi(dt);OLD_WORLD&&updateTrains(F);OLD_WORLD&&updateMetro();OLD_WORLD&&updateGptGates(dt);OLD_WORLD&&updatePlanes();OLD_WORLD&&updateAirFolk(dt);OLD_WORLD&&updateCastleFolk(dt);updateTownFolk(dt);updateNwFolk(dt);updateHotel(dt);updateSea(dt);updateBoats(dt);updateBeach(dt);updateCoralFolk(dt);updateAzureFolk(dt);updateAnimals(dt);updateSafari(dt);updateCarts(dt);updatePools(dt);updateTourists(dt);updateLight(dt);updateThings();updateService(dt);updateShopDoors(dt);updateUpstairs();updateCastle(dt);OLD_WORLD&&updateFlightBoards();OLD_WORLD&&updateDepotBoards();OLD_WORLD&&updateDrivenBus(dt,F);OLD_WORLD&&updateBusSigns();updateWheels(dt,F);OLD_WORLD&&updateParkGames(dt,F);updatePeds(dt,F);updateReactions(dt);updateSky(dt,F);updateCamera(dt,player.inside?{x:player.x,y:player.y,z:player.z}:F,now);updateWeather(dt);updateClouds(dt);updateGrass();updateForest(dt);NEW_WORLD&&updateNwPlants(dt);updateShore(dt,F);updateSkyline(F);updateFarTerrain(F);NEW_WORLD&&updateNwFar(F);NEW_WORLD&&updateNwWater();OLD_WORLD&&updateMtnFar();updateNightLights();updateInterior();updateAudio(dt,inp);OLD_WORLD&&updatePlaneSound();updateWater(dt,F);OLD_WORLD&&updatePier(dt,F);OLD_WORLD&&updateTerminals(dt,F);OLD_WORLD&&shipLife(dt);
   ground.position.set(Math.round(F.x/CH)*CH,0,Math.round(F.z/CH)*CH);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
-  if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();updateBigMap();
+  if(frame%4===0)drawMap(F);if(frame%10===0)updateHud();updateBigMap();updateInstruments(dt);
   if(!fadeDark)renderFrame();  // (nothing to draw while the screen is black after a jump: the blocks load faster)
 }
 boot();

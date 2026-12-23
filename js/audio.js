@@ -22,7 +22,7 @@ function initAudio(){
   o1.setPeriodicWave(actx.createPeriodicWave(harm,new Float32Array(harm.length)));o2.type='sine';
   sub.gain.value=0.6;lp.type='lowpass';lp.Q.value=0.5;g.gain.value=0;
   o1.connect(lp);o2.connect(sub);sub.connect(lp);lp.connect(g);g.connect(master);o1.start();o2.start();
-  eng={o1,o2,lp,g,rpm:850};
+  eng={o1,o2,lp,g};
   // white noise, shared by the tyre screech (a narrow band of it) and crashes
   noiseBuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   const src=actx.createBufferSource(),bp=actx.createBiquadFilter(),sg=actx.createGain();
@@ -37,27 +37,37 @@ function setMuted(m){muted=m;if(master)master.gain.setTargetAtTime(m?0:0.7,actx.
 document.addEventListener('visibilitychange',()=>{if(!actx)return;if(document.hidden)actx.suspend();else actx.resume();});
 
 const GEARS=[0,8,15,22,29,40];  // m/s where each of the 5 gears starts
-function updateAudio(dt,inp){
-  if(!actx)return;const c=player.car,t=actx.currentTime;
-  updateHorn(!!(c&&playing()&&inp.horn));
-  const muf=c||player.inside||player.bus||player.train||player.taxi;rainSnd.g.gain.setTargetAtTime(playing()?rain*(muf?(c?0.07:0.05):0.1):0,t,0.5);rainSnd.lp.frequency.setTargetAtTime(muf?(c?1800:1100):4500,t,0.2);  // muffled in a car or indoors
-  if(!c||!playing()){eng.g.gain.setTargetAtTime(0,t,0.25);eng.o1.frequency.setTargetAtTime(28,t,0.18);eng.o2.frequency.setTargetAtTime(14,t,0.18);eng.rpm=0;  // (switched off: it winds down)
-   screech.g.gain.setTargetAtTime(0,t,0.05);return;}
-  // a stalled or dead engine (js/damage.js) is silent; cranking it: the starter's low chug, a few beats a second
-  if(c.eng||c.ign>0){const k=c.eng==='crank'||c.ign>0;  // (c.ign: the starter as you get in, js/carboard.js)
-   eng.rpm=k?260:0;eng.o1.frequency.setTargetAtTime(k?52*c.T.pitch:30,t,0.03);eng.o2.frequency.setTargetAtTime(26,t,0.03);eng.lp.frequency.setTargetAtTime(500,t,0.05);
-    eng.g.gain.setTargetAtTime(k?0.05*(0.5+0.5*Math.sin(t*2*Math.PI*6.5)):0,t,0.02);
-    const sl=clamp((Math.abs(c.vl)-2)/7,0,1);screech.g.gain.setTargetAtTime(sl*0.22,t,0.05);return;}
+// Shared by the synthesizer and the dashboard, even without an AudioContext.
+const motor={rpm:850,gear:1,thr:0,tg:0};
+function updateMotor(c,dt,inp){
+  if(!c){motor.rpm=0;return;}
+  if(c.eng||c.ign>0){motor.rpm=c.eng==='crank'||c.ign>0?260:0;motor.gear=0;return;}
   // gears are spread over each car's own top speed; pitch makes vans deeper and sports cars higher
   const sp=Math.abs(c.v)*34/c.T.top,thr=Math.abs(inp.y);let gi=0;while(gi<4&&sp>GEARS[gi+1])gi++;
   const tg=(sp-GEARS[gi])/(GEARS[gi+1]-GEARS[gi]);
   // revs climb through each gear and drop at the change; standing still, the throttle just revs the engine
-  if(c.blip){c.blip=false;eng.rpm=2700;}  // (it caught: a rev, settling to idle)
+  if(c.blip){c.blip=false;motor.rpm=2700;}  // (it caught: a rev, settling to idle)
   const target=sp<0.5?850+thr*1800:gi?2200+tg*2800:850+tg*4150;
-  eng.rpm+=(target-eng.rpm)*(1-Math.exp(-dt*8));
-  const f=eng.rpm/15*c.T.pitch;  // 850 rpm ~ 57 Hz up to 5000 rpm ~ 333 Hz: low enough to hum, high enough for earphones to play
+  motor.rpm+=(target-motor.rpm)*(1-Math.exp(-dt*8));
+  motor.gear=gi+1;motor.thr=thr;motor.tg=tg;
+}
+function updateAudio(dt,inp){
+  const c=player.car;
+  updateMotor(c,dt,inp);
+  if(!actx)return;const t=actx.currentTime;
+  updateHorn(!!(c&&playing()&&inp.horn));
+  const muf=c||player.inside||player.bus||player.train||player.taxi;rainSnd.g.gain.setTargetAtTime(playing()?rain*(muf?(c?0.07:0.05):0.1):0,t,0.5);rainSnd.lp.frequency.setTargetAtTime(muf?(c?1800:1100):4500,t,0.2);  // muffled in a car or indoors
+  if(!c||!playing()){eng.g.gain.setTargetAtTime(0,t,0.25);eng.o1.frequency.setTargetAtTime(28,t,0.18);eng.o2.frequency.setTargetAtTime(14,t,0.18);  // (switched off: it winds down)
+   screech.g.gain.setTargetAtTime(0,t,0.05);return;}
+  // a stalled or dead engine (js/damage.js) is silent; cranking it: the starter's low chug, a few beats a second
+  if(c.eng||c.ign>0){const k=c.eng==='crank'||c.ign>0;  // (c.ign: the starter as you get in, js/carboard.js)
+   eng.o1.frequency.setTargetAtTime(k?52*c.T.pitch:30,t,0.03);eng.o2.frequency.setTargetAtTime(26,t,0.03);eng.lp.frequency.setTargetAtTime(500,t,0.05);
+    eng.g.gain.setTargetAtTime(k?0.05*(0.5+0.5*Math.sin(t*2*Math.PI*6.5)):0,t,0.02);
+    const sl=clamp((Math.abs(c.vl)-2)/7,0,1);screech.g.gain.setTargetAtTime(sl*0.22,t,0.05);return;}
+  const {rpm,thr,tg}=motor;
+  const f=rpm/15*c.T.pitch;  // 850 rpm ~ 57 Hz up to 5000 rpm ~ 333 Hz: low enough to hum, high enough for earphones to play
   eng.o1.frequency.setTargetAtTime(f,t,0.03);eng.o2.frequency.setTargetAtTime(f/2,t,0.03);
-  eng.lp.frequency.setTargetAtTime(250+eng.rpm*0.1+thr*250,t,0.05);
+  eng.lp.frequency.setTargetAtTime(250+rpm*0.1+thr*250,t,0.05);
   eng.g.gain.setTargetAtTime(0.05+0.06*thr+0.02*tg,t,0.08);
   const slide=clamp((Math.abs(c.vl)-2)/7,0,1);  // screech grows with sideways speed
   screech.g.gain.setTargetAtTime(slide*0.22,t,0.05);screech.bp.frequency.setTargetAtTime(1500+Math.random()*500+slide*400,t,0.04);
@@ -135,5 +145,5 @@ function updateHorn(on){
   if(on&&!myHorn)myHorn=hornVoice(player.car.T.pitch);
   if(myHorn){myHorn.g.gain.setTargetAtTime(on?0.11:0,t,0.012);if(!on){const h=myHorn;myHorn=null;h.os.forEach(o=>o.stop(t+0.1));}}
 }
-export {actx,master,eng,screech,rainSnd,noiseBuf,lastThud,muted,initAudio,setMuted,GEARS,updateAudio,carThud,fireSnd,
+export {actx,master,eng,screech,rainSnd,noiseBuf,lastThud,muted,initAudio,setMuted,GEARS,motor,updateMotor,updateAudio,carThud,fireSnd,
   fireSound,glassBreak,thunder,indTick,hornWave,myHorn,hornOn,hornVoice,_hr,carHorn,updateHorn};

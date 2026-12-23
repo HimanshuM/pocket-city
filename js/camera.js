@@ -25,10 +25,28 @@ const CAM_MODES=[
   {name:'Medium',foot:4.5,sh:0.3, eye:1.66,pitch:0.22,fov:58,car:7.8,ck:0.85,cv:0.065,cy:1.68,cp:0.19,ct:0.02, cpf:0.045,cfov:59},
   {name:'Far',   foot:5.5,sh:0,   eye:1.7, pitch:0.32,fov:62,car:9.5,ck:1,   cv:0.08, cy:1.6, cp:0.26,ct:0,    cpf:0.06, cfov:62}];
 const camMode=()=>CAM_MODES[OPT.cam]||CAM_MODES[0];
+// Driver is temporary. Keep the saved chase distance when getting out or changing vehicles.
+function canDriveView(){
+  const c=player.car;
+  return !!(c?.drv&&c.T._drv?.seat&&player.man.visual&&!player.board&&!player.fly);
+}
+function cameraChoice(){return cam.driver&&cam.driver===player.car?CAM_MODES.length:OPT.cam;}
 // (changing it on foot tilts the camera by the difference, so each starts from its own usual tilt)
-function setCam(i){const was=camMode();OPT.cam=i;const M=camMode();if(!player.car)cam.pitch=clamp(cam.pitch+M.pitch-was.pitch,-1.4,1.25);}
+function setCam(i){
+  if(i===CAM_MODES.length){
+    if(canDriveView()){cam.driver=player.car;cam.glance=cam.tilt=0;}
+    return;
+  }
+  cam.driver=null;
+  const was=camMode();OPT.cam=i;const M=camMode();if(!player.car)cam.pitch=clamp(cam.pitch+M.pitch-was.pitch,-1.4,1.25);}
 cam.pitch=camMode().pitch;cam.sx=0;
-function look(mx,my){cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4,1.25);cam.lastLook=performance.now();}
+function look(mx,my){
+  if(cam.driver){
+    cam.glance=clamp(cam.glance-mx*.0028,-1.46,1.46);
+    cam.tilt=clamp(cam.tilt+my*.0022,-.68,.64);
+    cam.lastLook=performance.now();return;
+  }
+  cam.yaw-=mx*0.0028;cam.pitch=clamp(cam.pitch+my*0.0022,-1.4,1.25);cam.lastLook=performance.now();}
 // The camera's near plane: 0.3 m, or 8 cm looking out from your own eyes (first person, a seat on a train, the metro,
 // a bus, a plane or the big wheel), so the seat and table beside you aren't cut away
 function camNear(n){if(camera.near!==n){camera.near=n;camera.updateProjectionMatrix();}}
@@ -42,11 +60,43 @@ function fpLook(x,y,z,turn){const p=clamp(cam.pitch,-1.3,1.35),sy=Math.sin(cam.y
   if(turn){player.h=cam.yaw;player.man.g.rotation.y=cam.yaw;}player.man.g.visible=true;fpHead(false);cam.fpOn=true;
   camera.position.set(x-sy*0.16,y+1.72,z-cy*0.16);camera.lookAt(camera.position.x-sy*Math.cos(p),camera.position.y-Math.sin(p),camera.position.z-cy*Math.cos(p));
   if(Math.abs(camera.fov-70)>0.05){camera.fov=lerp(camera.fov,70,0.2);camera.updateProjectionMatrix();}}
-function updateCamera(dt,F,now){cam.fpOn=false;camMain(dt,F,now);
+function cameraShake(dt,scale){
+  if(cam.shake>0){camera.position.x+=(R0()-0.5)*cam.shake*scale;camera.position.y+=(R0()-0.5)*cam.shake*scale;cam.shake=Math.max(0,cam.shake-dt*2.5);}
+}
+const driverRotation=new THREE.Quaternion(),driverAngles=new THREE.Euler();
+function driverCamera(c,dt,now){
+  const {x,seat}=c.T._drv;
+  if(now-cam.lastLook>1200){
+    const k=Math.exp(-dt*6);
+    cam.glance*=k;cam.tilt*=k;
+  }
+  cam.yaw=c.h+cam.glance;
+  // Follow the sprung body on slopes. Keep the lens fixed at speed so the wheel stays put.
+  const eye=seat.top+.82*(c.T.bucket?.fit??1)+(c.type==='sports' ? .04 : 0);
+  c.rig.getWorldQuaternion(camera.quaternion);
+  c.rig.localToWorld(camera.position.set(x,eye,seat.hz+.015));
+  camera.quaternion.multiply(driverRotation.setFromEuler(driverAngles.set(-.235-cam.tilt,cam.glance,0,'YXZ')));
+  cameraShake(dt,.035);
+  const fov=78+clamp((1.4-camera.aspect)*16,0,14);
+  if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+  camNear(.05);
+}
+function updateCamera(dt,F,now){
+  const leaving=cam.driverOn;
+  cam.driverOn=!!(cam.driver&&cam.driver===player.car&&canDriveView());
+  cam.fpOn=cam.driverOn;
+  if(cam.driverOn){cam.fp=false;driverCamera(cam.driver,dt,now);return;}
+  cam.driver=null;
+  if(leaving){
+    cam.yaw=player.car?.h??player.h;
+    cam.pitch=player.car?camMode().cp:camMode().pitch;
+    cam.lastLook=0;
+  }
+  camMain(dt,F,now,leaving);
   if(!cam.fpOn){cam.fp=false;fpHead(true);}
   const P=player,seat=P.train&&P.train.view==='in'||P.plane&&P.plane.view==='in'||P.bus&&P.bus.view==='in'||P.wheel&&P.wheel.view==='in';
   camNear(cam.fpOn||seat?0.08:0.3);}
-function camMain(dt,F,now){
+function camMain(dt,F,now,snap=false){
   if(player.boat){boatCamera(dt,now);return;}  // at the helm of a boat (js/v2boats.js)
   if(player.fly){nwFlyCamera();return;}  // the debug fly-over (js/nwmap.js)
   if(player.heli){heliCamera(dt,now);return;}  // flying a helicopter (js/helicopter.js)
@@ -84,18 +134,18 @@ function camMain(dt,F,now){
   const tx=px+camDir.x*d,tyy=ty+camDir.y*d-0.8*ku,tz=pz+camDir.z*d;
   // indoors, when a wall gets in the way the camera jumps in at once, so it never glides through a wall corner
   const camTun=!player.inside&&mtnInTunnel(F.x,F.z)&&F.y<terH(F.x,F.z)-4;  // down in a railway tunnel (js/mountains.js): under its roof
-  const k=(tight||tunIn(F.x,F.z,F.y))&&d<camera.position.distanceTo(_camTgt.set(F.x,ty,F.z))-0.05?1:1-Math.exp(-dt*12);
+  const k=snap||(tight||tunIn(F.x,F.z,F.y))&&d<camera.position.distanceTo(_camTgt.set(F.x,ty,F.z))-0.05?1:1-Math.exp(-dt*12);
   camera.position.set(lerp(camera.position.x,tx,k),Math.max(player.swim?-60:0.6,lerp(camera.position.y,tyy,k),camTun||player.swim||und?-60:camFloor(camera.position.x,camera.position.z)),lerp(camera.position.z,tz,k));
   if(lh&&spaceCam(camera.position.x,camera.position.y,camera.position.z))camera.position.set(tx,tyy,tz);  // (gliding out round a space's odd shapes, the lighthouse's spiral stairs: never through a step)
   if(player.swim&&!c){const W=player.swim.wl,g=groundY(camera.position.x,camera.position.z)+0.4,u=player.y+1.8<W;camera.position.y=Math.max(g,u?Math.min(camera.position.y,W-0.2):Math.max(camera.position.y,W+0.35));}  // (swimming: above the sea floor, and on your head's side of the surface: js/v2sea.js)
   if(player.inside)camera.position.y=Math.min(camera.position.y,intCeil(ins,camera.position.x,camera.position.z,F.y)-0.35);
   else{const cy=v2Ceil(camera.position.x,camera.position.z,F.y);if(cy!==null)camera.position.y=Math.min(camera.position.y,cy-0.3);}  // (a shop, the hotel or the tunnel on Sunset Cay)
   if(camTun)camera.position.y=Math.min(camera.position.y,MR_TH-0.8);  // stay under the ceiling of your floor
-  if(cam.shake>0){camera.position.x+=(R0()-0.5)*cam.shake*0.5;camera.position.y+=(R0()-0.5)*cam.shake*0.5;cam.shake=Math.max(0,cam.shake-dt*2.5);}
+  cameraShake(dt,.5);
   if(up>0){const hx=px-camera.position.x,hz=pz-camera.position.z,hl=Math.hypot(hx,hz)||1,cu=Math.cos(up)*10/hl;
     camera.lookAt(camera.position.x+hx*cu,camera.position.y+Math.sin(up)*10,camera.position.z+hz*cu);}
   else if(c){const la=clamp(c.v,0,34)*0.12;camera.lookAt(px-Math.sin(c.h)*la,ty,pz-Math.cos(c.h)*la);}  // look a little ahead at speed
   else camera.lookAt(px,ty,pz);
-  const fov=c?M.cfov+clamp(Math.abs(c.v)/34,0,1)*10:tight?Math.max(60,M.fov):M.fov;if(Math.abs(camera.fov-fov)>0.05){camera.fov=lerp(camera.fov,fov,0.1);camera.updateProjectionMatrix();}
+  const fov=c?M.cfov+clamp(Math.abs(c.v)/34,0,1)*10:tight?Math.max(60,M.fov):M.fov;if(Math.abs(camera.fov-fov)>0.05){camera.fov=snap?fov:lerp(camera.fov,fov,0.1);camera.updateProjectionMatrix();}
 }
-export {camDir,_camTgt,CAM_MODES,camMode,setCam,look,updateCamera,camNear,FP_IN,FP_OUT,_fpNo,fpHead,fpLook,camMain};
+export {camDir,_camTgt,CAM_MODES,camMode,setCam,canDriveView,cameraChoice,driverRotation,driverAngles,driverCamera,cameraShake,look,updateCamera,camNear,FP_IN,FP_OUT,_fpNo,fpHead,fpLook,camMain};
