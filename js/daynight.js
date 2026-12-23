@@ -53,7 +53,7 @@ function updateSky(dt,F){
   }
   dy=Math.max(dy,0.1);const L=Math.hypot(dx,dy,dz);
   sun.position.set(F.x+dx/L*160,F.y+dy/L*160,F.z+dz/L*160);sun.target.position.set(F.x,F.y,F.z);  // (F.y: shadows follow you up the tower)
-  if(lightingArt&&sun.castShadow)snapShadow(sun,F.x,F.y,F.z,dx/L,dy/L,dz/L,90);
+  if(sun.castShadow)snapShadow(sun,F.x,F.y,F.z,dx/L,dy/L,dz/L,sun.shadow.camera.right);
   nearShadowFollow(F,dx/L,dy/L,dz/L);
   // the sky's light: the sky's colour half way up (greyer under cloud or fog), cool in the golden hour's shade
   _skyA.copy(u.hor.value).lerp(u.top.value,0.5);let sl=lumOf(_skyA);_skyA.lerp(_gryA.setScalar(sl),Math.min(1,AMB_GREY+0.5*murk)).multiplyScalar(AMB_SKY*(1+AMB_LOW*low));

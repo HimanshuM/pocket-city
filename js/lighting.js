@@ -25,7 +25,9 @@ function daylight(sky,sun,el){
 }
 
 const airGLSL=`
-uniform sampler2D sceneZ;
+// A low-precision texture read turns continuous slopes into depth steps.
+// Keep the resolved depth at high precision before reconstructing view Z.
+uniform highp sampler2D sceneZ;
 uniform mat3 airBasis;
 uniform vec4 airLens,airLight;
 uniform vec2 airPixel;
@@ -37,22 +39,21 @@ float viewZ(vec2 uv){
 }
 // Opposing samples cancel on a sloping plane. Reject depths outside the
 // small physical neighbourhood so foreground branches don't outline the sky.
-float horizonSlope(vec2 uv,float z,float span){
-  float dz=z-viewZ(uv);
+float horizonSlope(float dz,float span){
   float accept=1.-smoothstep(span*1.4,span*3.8,abs(dz));
   return dz*inversesqrt(span*span+dz*dz)*accept;
 }
-float valley(vec2 offset,float z,float span){
-  float a=horizonSlope(vUv+offset,z,span),b=horizonSlope(vUv-offset,z,span);
-  return max(0.,a+b-.08);
+float valley(vec2 offset,float z,float span,float threshold){
+  float a=z-viewZ(vUv+offset),b=z-viewZ(vUv-offset);
+  float bend=smoothstep(threshold,2.*threshold,a+b);
+  return max(0.,horizonSlope(a,span)+horizonSlope(b,span)-.08)*bend;
 }
-float groundShade(float z){
-  float pixel=2.*airLens.w*z*airPixel.y;
+float groundShade(float z,float pixel,float threshold){
   float r=clamp(.22/pixel,2.,10.);
   vec2 p=airPixel*r;
   float d=pixel*r;
-  float v=valley(vec2(p.x,0.),z,d)+valley(vec2(0.,p.y),z,d);
-  v+=valley(p*.34,z,d*.481)+valley(p*vec2(.34,-.34),z,d*.481);
+  float v=valley(vec2(p.x,0.),z,d,threshold)+valley(vec2(0.,p.y),z,d,threshold);
+  v+=valley(p*.34,z,d*.481,threshold)+valley(p*vec2(.34,-.34),z,d*.481,threshold);
   return min(.36,v*.156)*(1.-smoothstep(18.,51.,z));
 }
 vec3 airLightAt(vec3 c){
@@ -62,7 +63,12 @@ vec3 airLightAt(vec3 c){
   vec3 dir=normalize(ray);
   float day=airLight.x,warm=airLight.y,clear=airLight.z;
   float l=dot(c,vec3(.213,.715,.072));
-  if(z<51.&&airLight.w>.5)c*=1.-groundShade(z)*(.47+.53*day);
+  // Ignore centimetre-scale relief like paint. Convert the clearance
+  // to view depth on slopes before branching on the centre depth.
+  float pixel=2.*airLens.w*z*airPixel.y;
+  vec2 slope=vec2(dFdx(z),dFdy(z))/pixel;
+  float threshold=.016*sqrt(1.+dot(slope,slope));
+  if(z<51.&&airLight.w>.5)c*=1.-groundShade(z,pixel,threshold)*(.47+.53*day);
   // Lift cool, dark midtones without washing out true black or night.
   float shade=(1.-smoothstep(.18,.58,l))*day;
   c+=vec3(.019,.036,.054)*shade*smoothstep(.012,.18,l);

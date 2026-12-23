@@ -351,10 +351,13 @@ addSurface(groundMat,'all',true);addSurface(propMat,'prop');addSurface(terMat,'t
 // the face just added to the builder P (GB.quad) is paving laid along a street: c its four corners' [along, across]
 // in metres (across: in from the kerb, -2..8), which the shader lays slabs by (SD_PAVE above)
 function sdPave(P,c,base=64){const u=P.uv,n=u.length-8;for(let i=0;i<4;i++){u[n+i*2]=base+c[i][0];u[n+i*2+1]=SD_PAVE[0]+(Math.max(-1.9,Math.min(7.9,c[i][1]))+2)*0.01;}}
-// the props' shadows: a railing's has its gaps too
+// Road paint receives shadows but its raised anti-z-fighting quads must
+// never cast them on the road. Keep the gaps in railings in this pass too.
 {const m=propDepthMat,prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);
   sh.vertexShader='varying vec2 vRl;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRl=uv;');
-  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec2 vRl;\n'+RAIL_GLSL+'void main() {\nif(vRl.x>-1.0&&vRl.y>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vRl.y<'+(SD_RAIL[1]+0.005).toFixed(3)+'&&railGap(vRl.x,vRl.y))discard;');};
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec2 vRl;\n'+RAIL_GLSL+'void main() {\n'+
+    'if(abs(vRl.y-'+SD_PAINT.toFixed(3)+')<.0001)discard;\n'+
+    'if(vRl.x>-1.0&&vRl.y>'+(SD_RAIL[0]-0.005).toFixed(3)+'&&vRl.y<'+(SD_RAIL[1]+0.005).toFixed(3)+'&&railGap(vRl.x,vRl.y))discard;');};
   const key=m.customProgramCacheKey;m.customProgramCacheKey=()=>(key?key.call(m):'')+'+rail';
   if(!renderer.capabilities.isWebGL2&&SD_DERIV)m.extensions=Object.assign(m.extensions||{},{derivatives:true});m.needsUpdate=true;}
 // a builder's own shapes get the detail (not models copied in with GB.geo): before it's built into a mesh

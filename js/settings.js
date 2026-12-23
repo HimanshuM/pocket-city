@@ -1,6 +1,6 @@
 /* ---------- settings: tune the detail so the game runs smoothly ---------- */
 import {$,OPT,PRESETS,SETTINGS_KEY,setR} from './util.js';
-import {renderer,sun,sunNear} from './renderer.js';
+import {fitShadowBias,renderer,sun,sunNear} from './renderer.js';
 import {FAC_U,facadeMat,groundMat,propMat} from './textures.js';
 import {disposeCar,traffic} from './cars.js';
 import {addPed,crowdMat,peds} from './people.js';
@@ -43,7 +43,17 @@ let _shadowSize=0;
 function applyRender(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,OPT.scale));renderer.setSize(innerWidth,innerHeight);
   const on=OPT.shadows>0,size=OPT.shadows>1?2048:1024;
-  if(on&&size!==_shadowSize){sun.shadow.mapSize.set(size,size);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}_shadowSize=size;}
+  if(on&&size!==_shadowSize){
+    // Keep the single-map preset near 11 cm per texel. High adds its own
+    // close-up map, so its outer map can cover a larger area.
+    const shadow=sun.shadow,extent=size===1024?56:90;
+    shadow.mapSize.set(size,size);
+    Object.assign(shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
+    shadow.camera.updateProjectionMatrix();
+    fitShadowBias(shadow);
+    if(shadow.map){shadow.map.dispose();shadow.map=null;}
+    _shadowSize=size;
+  }
   sunNear.castShadow=on&&OPT.shadows>1;
   if(renderer.shadowMap.enabled!==on){renderer.shadowMap.enabled=on;sun.castShadow=on;[facadeMat,propMat,groundMat,crowdMat,grassMat].forEach(m=>m.needsUpdate=true);}
   SD_U.sdOn.value=FAC_U.fwOn.value=OPT.detail?1:0;SD_U.sdFol.value=OPT.plants?1:0;

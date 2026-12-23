@@ -27,6 +27,14 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Shadows on Market Street
+
+[Compare the shadows in motion](../screenshots/fidelity/shadows/index.html)
+or read the [shadow audit and GPU measurements](shadow-audit.md).
+The contact pass now reads scene depth at high precision. Road paint
+receives sunlight and shadows without casting a separate shadow onto
+the asphalt. Both shadow settings fade at the edge of their coverage.
+
 ## Dashboard materials and cabin lighting
 
 [Watch the dashboard at dusk](../screenshots/fidelity/dashboard/index.html),

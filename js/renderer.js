@@ -17,19 +17,25 @@ const hemi = new THREE.HemisphereLight(0xd6ecff, 0x5a4a3a, 0.6); scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xffffff, 1);
 sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:420});
-sun.shadow.bias=lightingArt?-.00017:-.0006;
-if(lightingArt)sun.shadow.normalBias=.032;
+// Orthographic depth is linear. Scale the offsets with the actual texel
+// footprint and cap them for the lower resolution setting.
+function fitShadowBias(shadow){
+  const c=shadow.camera,texel=(c.right-c.left)/shadow.mapSize.x;
+  shadow.bias=-Math.min(.07,.5*texel)/(c.far-c.near);
+  shadow.normalBias=Math.min(.032,.32*texel);
+}
+fitShadowBias(sun.shadow);
 scene.add(sun, sun.target);
 /* sharper shadows near you (Shadows: High): the sun's shadow map covers 180 m round you, ~9 cm a texel, so shadows up
    close were blocky. A second light the same way as the sun (sunNear, no brightness of its own) casts a fine shadow
    map over SUN_NEAR m either side of a point a little ahead of you (nearShadowFollow, js/daynight.js, snapped to its
    texels so the edges don't crawl as you move). three.js's shadow code is patched once here (sunShadow): the sun's
    light uses the fine map inside its square, fading to the wide one toward its edges, so there's no seam, and the
-   second light's own shadow is never applied (it adds no light anyway). With one shadow light it's unchanged. */
+   second light's own shadow is never applied (it adds no light anyway). Both settings fade the outer map to daylight. */
 const SUN_NEAR=24;
 const sunNear=new THREE.DirectionalLight(0xffffff,0);sunNear.shadow.mapSize.set(2048,2048);
 Object.assign(sunNear.shadow.camera,{left:-SUN_NEAR,right:SUN_NEAR,top:SUN_NEAR,bottom:-SUN_NEAR,near:1,far:420});
-sunNear.shadow.bias=-0.0002;sunNear.shadow.normalBias=0.015;scene.add(sunNear,sunNear.target);
+fitShadowBias(sunNear.shadow);scene.add(sunNear,sunNear.target);
 /* Light adds up as light does (the colour pipeline, 2026-12-11). The numbers in the picture say how bright a thing
    looks, which is about the square root of how much light comes off it; the game's colours and lights are all chosen
    as such numbers. Adding the sun's and the sky's share as they were (c x (sun x facing + sky)) made half-lit
@@ -52,19 +58,45 @@ for(const k of ['lambert','phong']){const L=THREE.ShaderLib[k],a='vec3 outgoingL
   L.fragmentShader=L.fragmentShader.replace('void main() {',LC_GLSL+'void main() {').replace(a,'vec3 outgoingLight = lcLight( reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, diffuseColor.rgb )');}
 {const C=THREE.ShaderChunk;
   C.shadowmap_pars_fragment+=`
-#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
-float sunShadow(){DirectionalLightShadow f=directionalLightShadows[0];
-  float sf=getShadow(directionalShadowMap[0],f.shadowMapSize,f.shadowBias,f.shadowRadius,vDirectionalShadowCoord[0]);
-  vec3 c=vDirectionalShadowCoord[1].xyz/vDirectionalShadowCoord[1].w;float w=smoothstep(0.02,0.12,min(min(c.x,1.0-c.x),min(c.y,1.0-c.y)))*step(c.z,1.0);
-  if(w<0.001)return sf;DirectionalLightShadow n=directionalLightShadows[1];
-  return mix(sf,getShadow(directionalShadowMap[1],n.shadowMapSize,n.shadowBias,n.shadowRadius,vDirectionalShadowCoord[1]),w);}
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+float mapEdge(vec4 coord){
+  vec3 c=coord.xyz/coord.w;
+  vec3 edge=min(c,1.0-c);
+  return min(min(edge.x,edge.y),edge.z);
+}
+float sunShadow(){
+  // Only sample both PCF kernels in the overlap.
+  #if NUM_DIR_LIGHT_SHADOWS > 1
+    float w=smoothstep(.02,.12,mapEdge(vDirectionalShadowCoord[1]));
+    float fine=1.0;
+    if(w>0.0){
+      DirectionalLightShadow n=directionalLightShadows[1];
+      fine=getShadow(directionalShadowMap[1],n.shadowMapSize,n.shadowBias,n.shadowRadius,vDirectionalShadowCoord[1]);
+      if(w>=1.0)return fine;
+    }
+  #endif
+  float coverage=smoothstep(.002,.10,mapEdge(vDirectionalShadowCoord[0]));
+  float wide=1.0;
+  if(coverage>0.0){
+    DirectionalLightShadow f=directionalLightShadows[0];
+    wide=mix(1.0,getShadow(directionalShadowMap[0],f.shadowMapSize,f.shadowBias,f.shadowRadius,vDirectionalShadowCoord[0]),coverage);
+  }
+  #if NUM_DIR_LIGHT_SHADOWS > 1
+    return mix(wide,fine,w);
+  #else
+    return wide;
+  #endif
+}
 #endif
 `;
   const m=C.shadowmask_pars_fragment,a=m.indexOf('\tDirectionalLightShadow directionalLight;'),b=m.indexOf('#pragma unroll_loop_end',a)+'#pragma unroll_loop_end'.length;
   const l=C.lights_fragment_begin,s0=l.indexOf('\t\tdirectLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ]'),s1=l.indexOf('\n',s0);
   if(a<0||s0<0)console.warn('sharper shadows: three.js shadow code not as expected, left alone');
-  else{C.shadowmask_pars_fragment=m.slice(0,a)+'#if NUM_DIR_LIGHT_SHADOWS > 1\n\tshadow *= receiveShadow ? sunShadow() : 1.0;\n#else\n'+m.slice(a,b)+'\n#endif'+m.slice(b);
-    C.lights_fragment_begin=l.slice(0,s0)+'#if NUM_DIR_LIGHT_SHADOWS > 1\n#if UNROLLED_LOOP_INDEX == 0\n\t\tdirectLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? sunShadow() : 1.0;\n#endif\n#else\n'+l.slice(s0,s1)+'\n#endif'+l.slice(s1);}}
+  else{
+    C.shadowmask_pars_fragment=m.slice(0,a)+'\tshadow *= receiveShadow ? sunShadow() : 1.0;\n'+m.slice(b);
+    C.lights_fragment_begin=l.slice(0,s0)+'#if UNROLLED_LOOP_INDEX == 0\n\t\tdirectLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? sunShadow() : 1.0;\n#endif'+l.slice(s1);
+  }
+}
 
 /* sky dome with sun glow */
 // (skyAdd: the wide glows round the sun are added only as far as there's room below white, so the sky round a low sun
@@ -335,7 +367,7 @@ function renderFrame(){
 }
 function setBloomAmt(v){return bloomAmt=v;}  // (other files can't assign an import: they call this)
 function setBloomThr(v){return bloomThr=v;}  // (other files can't assign an import: they call this)
-export {renderer,canvas,scene,camera,hemi,sun,SUN_NEAR,sunNear,skyMat,sky,starMat,stars,FILM_HDR,blurRT,bloomRT,fsVert,
+export {renderer,canvas,scene,camera,hemi,fitShadowBias,sun,SUN_NEAR,sunNear,skyMat,sky,starMat,stars,FILM_HDR,blurRT,bloomRT,fsVert,
   brightMat,gaussMat,copyMat,shaftRT,shaftMask,shaftMat,blurMat,blurScene,blurCam,_bs,_cv,fsQuad,fsPass,bloomAmt,
   bloomThr,renderBloom,_sd,_cd,renderShafts,TRAFFIC_LAYER,REFL_LAYER,REFL_FAR,REFL,reflSetup,_rp,REFL_BAND,REFL_OPEN,REFL_GLSL,
   reflBox,reflUpdate,MIR_LAYER,MIR_NEAR,MIR_FAR,MIR,_mirS,_mirC,mirWall,mirCar,mirDraw,mirUpdate,renderFrame,
