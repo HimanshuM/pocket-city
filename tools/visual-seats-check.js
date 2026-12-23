@@ -66,6 +66,7 @@ try{
       const r=bike?c.T.ride:c.T._drv.ride;
       vehicles[type]=[r.hy,r.hz,...r.foot,...m.g.position.toArray()];
       measure(type,m.visual.root,c.rig,c.T._drv?.seat?.floor);
+      if(!bike)contacts[type].seatZ=c.T._drv.seat.hz;
       const body=c.rig.children[0].geometry;
       contacts[type].bytes=[...Object.values(body.attributes),body.index].reduce((n,a)=>n+(a?.array.byteLength||0),0);
       if(!bike){
@@ -172,11 +173,11 @@ try{
     assert.deepEqual(stats.vehicles,old.vehicles);
     assert.equal(Object.keys(stats.vehicles).length,14);
     const levels={scooter:.32,motorbike:.42,cruiser:.41};
-    for(const [key,{floor,soles,wheelGap}] of Object.entries(stats.contacts)){
+    for(const [key,{floor,soles,wheelGap,seatZ}] of Object.entries(stats.contacts)){
       if(wheelGap!=null)assert(wheelGap<.002,key+' steering contact');
       soles.forEach(([heel,toe],i)=>{
         if(wheelGap!=null){
-          const z=stats.vehicles[key][1]-(i?.495:.46),a=i?.77:.61;
+          const z=seatZ-(i?.495:.46),a=i?.77:.61;
           assert(Math.hypot(heel[1]-floor,heel[2]-z)<.002,key+' heel');
           assert(Math.abs((toe[1]-floor)*Math.cos(a)+(toe[2]-z)*Math.sin(a))<.002,key+' pad');
         }else if(key==='lounge'){

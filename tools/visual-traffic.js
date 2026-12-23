@@ -4,7 +4,11 @@ import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 
 const previous=process.env.PREVIOUS_URL,pass=previous?'before':'after',quick=!!process.env.QUICK;
-const dir='screenshots/fidelity/traffic/';
+const fleet=!!process.env.FLEET;
+const dir='screenshots/fidelity/'+(fleet?'fleet':'traffic')+'/';
+// These paints exercise all six driver appearances at the test location.
+const cars={sedan:0x962d24,hatch:0x286485,suv:0x365f58,pickup:0x894038,wagon:0x56687d,
+  muscle:0xd5972c,city:0x3d8689,van:0xefeee8,taxi:0xf2c12e};
 mkdirSync(dir+pass,{recursive:true});
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
@@ -21,7 +25,7 @@ try{
   await page.waitForFunction(()=>window.visualAssets,null,{polling:50});
   await page.evaluate(()=>visualAssets.ready.then(()=>true));
   const readyMs=Date.now()-start;
-  const {shots,frames,...stats}=await page.evaluate(quick=>{
+  const {shots,frames,...stats}=await page.evaluate(({quick,fleet,previous,cars})=>{
     const shots={},views={},contacts={},times=[],path=[],frames=[];
     const p=player,m=p.man,gl=renderer.getContext(),pixel=new Uint8Array(4);
     camera.layers.set(6);camera.near=.06;
@@ -30,21 +34,33 @@ try{
     renderer.shadowMap.enabled=false;renderer.setClearColor(0x98b2c0);
     renderer.info.autoReset=false;
     const show=o=>{if(o.isMesh&&!o.userData.originalBody)o.layers.set(6);};
+    const storage=rig=>{
+      const buffers=new Set(),maps=new Set();
+      rig.traverseVisible(o=>{
+        if(!o.isMesh||!o.layers.test(camera.layers))return;
+        const g=o.geometry;
+        for(const a of [...Object.values(g.attributes),g.index])if(a)buffers.add(a.array);
+        for(const t of Object.values(o.material))if(t?.isTexture&&t.image?.width)maps.add(t);
+      });
+      const meshBytes=[...buffers].reduce((n,a)=>n+a.byteLength,0);
+      const mapBytes=[...maps].reduce((n,t)=>n+t.image.width*t.image.height*4*(t.generateMipmaps?4/3:1),0);
+      return {meshBytes,mapBytes};
+    };
     [wheels,wheelsLo,carShadows].forEach(show);
     const ground=groundY(0,0,0);
     const floor=crowdPart(B=>B.box(0,ground-.06,0,60,.06,60,0x696a6d),1);
     floor.count=1;floor.setMatrixAt(0,m.g.matrix.clone().identity());show(floor);
-    const frame=(x,y,z,h=.65,fov=31)=>{
-      camera.position.set(x,ground+y,z);camera.lookAt(0,ground+h,0);
+    const frame=(x,y,z,h=.65,fov=31,aimZ=0,aimX=0)=>{
+      camera.position.set(x,ground+y,z);camera.lookAt(aimX,ground+h,aimZ);
       camera.fov=fov;camera.updateProjectionMatrix();
     };
     const point=camera.position.clone();
     const target=point.clone();
     const bars={scooter:[.32,1.1,-.42],motorbike:[.298,.984,-.389],cruiser:[.348,1.123,-.255]};
-    const enhanced=!!window.updateOccupants;
+    const enhanced=!!window.updateOccupants&&(!fleet||!previous);
     let worst=0;
     const check=(v,msg)=>{if(!v)throw Error(msg);};
-    const models={sports:0xb52026,roadster:0x2b5679,motorbike:0x1965ad,cruiser:0x872729,scooter:0x349583};
+    const models=fleet?cars:{sports:0xb52026,roadster:0x2b5679,motorbike:0x1965ad,cruiser:0x872729,scooter:0x349583};
     for(const [type,col] of Object.entries(models)){
       const c=makeCar(col,type,true),bike=c.T.bike;
       c.obj.position.y=ground;c.src='traffic';traffic.push(c);c.v=6;
@@ -68,7 +84,8 @@ try{
         if(key){
           check(gl.getError()===gl.NO_ERROR,'WebGL '+key);
           const {calls,triangles}=renderer.info.render;
-          views[key]={calls,triangles,textures:renderer.info.memory.textures,eye:camera.position.toArray()};
+          views[key]={calls,triangles,textures:renderer.info.memory.textures,eye:camera.position.toArray(),
+            ...storage(c.rig),variant:c.occupant?.variant};
           shots[key]=canvas.toDataURL();
           if(model){
             const local=c.rig.matrixWorld.clone().invert();
@@ -91,17 +108,22 @@ try{
           }
         }
       };
-      const front=()=>bike?frame(-2.93,1.35,-2.28,.91,34):frame(-2.24,1.63,-2.62,.94,29);
-      const side=()=>bike?frame(-3.88,1.16,.37,.91,33):frame(-3.19,1.27,.03,.99,28);
+      const y={sedan:1.15,taxi:1.15,hatch:1.15,suv:1.5,pickup:1.46,wagon:1.15,city:1.18,muscle:1.08,van:1.56}[type];
+      if(fleet)carGeo(type,col,false,false,'p');
+      const hz=c.T._drv?.ride.hz;
+      const centre=type==='wagon' ? .27 : type==='suv' ? .32 : hz;
+      const high=()=>fleet?frame(.47,y+.18,centre-.28,y,70,centre,-.37):frame(-1.48,2.72,1.91,.84,35);
+      const front=()=>fleet?frame(-1.34,y+.25,hz-3.68,y,28,hz):bike?frame(-2.93,1.35,-2.28,.91,34):frame(-2.24,1.63,-2.62,.94,29);
+      const side=()=>fleet?frame(-3.32,y+.14,hz-.46,y,27,hz):bike?frame(-3.88,1.16,.37,.91,33):frame(-3.19,1.27,.03,.99,28);
       front();update(type);
       side();update(type+'Side');
-      if(!bike){frame(-1.48,2.72,1.91,.84,35);update(type+'High');}
-      if(!quick&&(type==='motorbike'||type==='roadster')){
+      if(!bike){high();update(type+'High');}
+      if(!quick&&(fleet?type==='sedan'||type==='suv':type==='motorbike'||type==='roadster')){
         for(let i=-4;i<48;i++){
           const a=i*Math.PI/24,turn=Math.sin(a)*.76;
           c.wsteer=turn*(bike ? .25 : .55);
           c.obj.rotation.z=bike?bikeLean(turn,c.v):0;
-          frame(-3.74*Math.cos(a),1.58,3.74*Math.sin(a),.92,34);
+          frame(-3.74*Math.cos(a),1.58,3.74*Math.sin(a),y??.92,34);
           const t=performance.now();update(null,1/24);
           if(i>=0){
             times.push(performance.now()-t);
@@ -112,7 +134,7 @@ try{
         }
       }
       c.wsteer=0;c.obj.rotation.z=0;
-      frame(-18,1,0,.94,8);update(type+'Far');
+      frame(-18,y??1,0,y??.94,8,fleet?hz:0);update(type+'Far');
       check(!c.occupant,'Costly distant model');
       frame(-38,1,0,.94,6);update(type+'Distant');
       if(enhanced&&type==='roadster')check(c.rig.children[0].geometry===carGeo(type,col,false,false,'d')[0],'Empty roadster');
@@ -125,6 +147,20 @@ try{
           c.v=0;update(type+'Stopped');c.v=6;
           check(Math.abs(contacts[type+'Stopped'].heel[1])<.002,'No support at rest '+type);
         }
+        if(type==='taxi'){
+          c.v=0;c.taxi={job:'ride'};
+          p.x=c.T.hw+.5;p.y=ground;p.z=hz+.9;p.h=0;
+          for(const board of [boardIn,boardOut]){
+            board(c,{pass:true});
+            for(let i=0;i<120&&p.board;i++){
+              boardStep(.05);updateWheels(0,p);
+              if(p.board){rigRest(m);posePlayer(m,false,null,null,null,true,p.board);}
+              check(c.occupant===who&&who.g.parent===c.rig,'Lost cab driver');
+            }
+            check(!p.board&&!p.car&&m.g.visible===(board===boardOut),'Taxi passenger');
+          }
+          c.taxi=null;
+        }
         c.drvOut=true;update();
         check(!c.occupant&&!who.g.parent,'Driver remained attached');
         c.drvOut=false;update();
@@ -134,27 +170,30 @@ try{
       if(!bike){
         p.car=c;carDriveOn(c);rigRest(m);posePlayer(m,false,c);m.g.visible=true;
         front();update(type+'Player');side();update(type+'PlayerSide');
-        frame(-1.48,2.72,1.91,.84,35);update(type+'PlayerHigh');
+        high();update(type+'PlayerHigh');
         carDriveOff(c);m.g.visible=false;p.car=null;
       }
       c.obj.visible=false;updateWheels(0,p);
     }
     if(enhanced){
       frame(0,1.5,-4,1,60);
-      const line=Array.from({length:6},(_,i)=>{
-        const bike=makeCar(0x703033+i,'scooter',true);
-        bike.obj.position.set((i-2.5)*.86,ground,0);
-        return bike;
+      const types=['taxi','hatch','scooter','sedan','suv','pickup'];
+      const line=types.map((type,i)=>{
+        const c=makeCar(0x703033+i,fleet?type:'scooter',true);
+        c.obj.position.set((i-2.5)*.86,ground,0);
+        return c;
       });
+      if(fleet)line[0].taxi={job:'ride'};
       for(const [quality,count] of [['high',4],['medium',2],['low',1]]){
         updateOccupants(line,camera,quality);
+        if(fleet)check(line[0].occupant,'Cab priority '+quality);
         check(line.filter(c=>c.occupant).length===count,'Detail limit '+quality);
       }
       for(const c of line)disposeCar(c);
       check(line.every(c=>!c.occupant),'Leaked rider');
     }
     return {shots,contacts,views,times,path,worst,frames};
-  },quick);
+  },{quick,fleet,previous:!!previous,cars});
   assert.deepEqual(errors,[]);
   for(const [key,src] of Object.entries(shots))writeFileSync(dir+pass+'/'+key+'.png',Buffer.from(src.split(',')[1],'base64'));
   if(!quick){
@@ -165,23 +204,36 @@ try{
   if(!previous&&!quick){
     const old=JSON.parse(readFileSync(dir+'before/report.json'));
     assert.deepEqual(JSON.parse(JSON.stringify(stats.path)),old.path);
+    if(fleet)assert.equal(new Set(Object.keys(cars).map(k=>stats.views[k].variant)).size,6);
     for(const [key,v] of Object.entries(stats.views)){
       const b=old.views[key];
       assert.deepEqual(v.eye,b.eye);
       assert(v.calls<=b.calls+8,key+' draw budget');
       assert(v.triangles<=b.triangles+55000,key+' triangle budget');
     }
-    for(const type of ['sports','roadster'])for(const role of ['','Player']){
+    for(const type of fleet?Object.keys(cars):['sports','roadster'])for(const role of ['','Player']){
       const {seat,heel,hip,top}=stats.contacts[type+role];
       assert(seat.top>seat.floor&&hip[1]>seat.top);
       assert(Math.abs(heel[1]-seat.floor)<.002);
+      if(fleet){
+        const roof={sedan:1.47,taxi:1.47,hatch:1.47,suv:2.04,pickup:1.94,wagon:1.48,muscle:1.37,city:1.53,van:2.12};
+        assert(Math.max(...Object.values(top))<roof[type]-.03,type+' headroom');
+        assert(Math.abs(hip[2]-seat.hz)<.001,type+' seat');
+        if(type==='suv'||type==='wagon')assert(hip[2]<(type==='suv' ? .2 : 0),type+' front row');
+      }
       if(type==='sports')assert(Math.max(...Object.values(top))<1.13);
-      else assert(top.eyes>1.1&&top.eyes<1.351);
+      else if(!fleet)assert(top.eyes>1.1&&top.eyes<1.351);
     }
-    const labels={roadsterSide:'Roadster · traffic',sportsSide:'Sports · traffic',motion:'Turning and leaning',
+    const labels=fleet?{sedanSide:'Sedan · traffic',motion:'Steering'}:{roadsterSide:'Roadster · traffic',sportsSide:'Sports · traffic',motion:'Turning and leaning',
       roadsterHigh:'Roadster · cabin',roadsterPlayerSide:'Roadster · player',roadsterPlayerHigh:'Roadster · controls',
       sportsPlayerSide:'Sports · player',sportsHigh:'Sports · cabin',sportsFar:'Sports · 18 m',roadsterDistant:'Roadster · 38 m'};
-    for(const [type,name] of [['motorbike','Motorbike'],['scooter','Scooter'],['cruiser','Cruiser']]){
+    if(fleet)for(const type of Object.keys(cars)){
+      const name=type==='suv'?'SUV':type[0].toUpperCase()+type.slice(1);
+      labels[type+'Side']=name+' · traffic';labels[type]=name+' · front';
+      labels[type+'High']=name+' · cabin';labels[type+'Far']=name+' · 18 m';
+      labels[type+'PlayerSide']=name+' · player';
+    }
+    else for(const [type,name] of [['motorbike','Motorbike'],['scooter','Scooter'],['cruiser','Cruiser']]){
       labels[type]=name;labels[type+'Side']=name+' · side';labels[type+'Stopped']=name+' · stopped';
     }
     const options=Object.entries(labels).map(([key,title])=>'<option value="'+key+'">'+title+'</option>').join('\n');
@@ -192,7 +244,8 @@ try{
       .replace('max="99"','max="'+(frames.length-1)+'"')
       .replaceAll('pedestrian rendering','vehicle occupant')
       .replace(/'Four pedestrians[\s\S]+?both builds\.'/, `'The camera circles the roadster and motorbike. Pause and drag to inspect each frame.':
-    'Both builds use the same camera and lighting. Select another view to compare the player and nearby traffic.'`);
+    'Both builds use the same camera and lighting. Select another view to compare the player and nearby traffic.'`)
+      .replace('roadster and motorbike',fleet?'sedan and SUV':'roadster and motorbike');
     writeFileSync(dir+'index.html',html);
     await page.goto(new URL('../'+dir+'index.html',import.meta.url).href);
     await page.setViewportSize({width:1340,height:645});
@@ -205,7 +258,7 @@ try{
     for(const value of Object.keys(labels)){
       await page.selectOption('#view',value);
       await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
-      if(value==='roadsterSide'||value==='sportsSide')await page.screenshot({path:dir+value+'.png',fullPage:true});
+      if(value.endsWith('Side')&&!value.includes('Player'))await page.screenshot({path:dir+value+'.png',fullPage:true});
     }
     assert.deepEqual(errors,[]);
   }

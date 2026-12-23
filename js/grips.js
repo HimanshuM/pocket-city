@@ -55,7 +55,7 @@ function steeringWheel(root){
   rim.setAttribute('color',colours);
   B.geo(rim,0,0,0);rim.dispose();
   const disc=(z,r,h,c)=>B.tube(0,0,z,0,0,z+h,r,r,c,24,{bot:true});
-  B.tube(0,0,-.48,0,0,-.065,.052,.038,0x202226,16,{bot:true});
+  B.tube(0,0,-.133,0,0,-.065,.052,.038,0x202226,16,{bot:true});
   disc(-.082,.048,.083,0x15171c);
   disc(-.015,.064,.04,0x282b31);
   disc(.025,.029,.003,0xa6afb4);
@@ -88,11 +88,10 @@ function vehicleGrip(m,c,boarding=false){
   local.copy(m.g.quaternion).invert();
   if((boarding||c.drv||c.occupant===m)&&c.T._drv){
     const wheel=model.wheel??=steeringWheel(model.root);
-    const ride=c.T._drv.ride;
+    const {wheelY,wheelZ}=c.T._drv.seat;
     wheel.visible=true;
     wheel.scale.setScalar(1/scale);
-    wheel.position.set(c.T._drv.x,c.T.bucket?.wheelY??ride.hy+.595,
-      clamp(ride.bar[1],ride.hz-.395,ride.hz-.265));
+    wheel.position.set(c.T._drv.x,wheelY,wheelZ);
     wheel.position.sub(m.g.position).applyQuaternion(local).divideScalar(scale);
     // Traffic supplies a front-wheel angle. The player supplies steering input.
     const turn=c.occupant===m?clamp(c.wsteer/.55,-1,1):c.steer;

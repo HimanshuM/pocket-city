@@ -194,6 +194,7 @@ const CAR_TYPES={
     carBody(B,[[-2.52,0.4,0.88,0.92],[-2.4,0.3,1.06,1.02],[-1.9,0.28,1.15,1.03],[2.35,0.28,1.15,1.03],[2.52,0.34,1.12,0.98]],col,{nT:6});
     carShell(B,[[-1.55,1.05,1.15,0.98],[-1.15,1.05,2.27,1],[2.38,1.05,2.3,1.0],[2.52,1.05,2.26,0.97]],col,{nT:6,nB:12,tumble:0.95});  // the box
     carGlass(B,col,{zf:-2.38,zr:-1.5,rf:-1.6,rr:-1.5,yr:2.12,wr:0.92,rear:false,roofSlab:false});
+    if(detailed('vehicles')||detailed('npc'))B.box(0,2.09,-1.33,1.91,.085,.61,col);
     for(const sx of [-1,1])B.box(sx*1.0,1.4,-1.25,0.04,0.62,0.6,GLASS);B.box(0,1.45,2.535,1.6,0.6,0.03,GLASS);  // cab side windows, back windows
     carBumper(B,-2.5,0.38,1.02);carBumper(B,2.52,0.38,1.02);carLamps(L,-2.42,2.5,0.78,1.0,0.72,{noHead:1,hr:0.42,wr:0.22,xr:0.88});
     lampUnit(L,true,0.68,0.66,-2.535,0.42,0.18,0.06,true);for(const sx of [-1,1])B.box(sx*0.68,0.64,-2.52,0.46,0.22,0.05,TRIM);  // head lamps in dark housings
@@ -340,7 +341,7 @@ const CAR_GEO=new Map();
 function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col+(lo?'|lo':'')+(rider?'|r':'')+(open?'|o'+open:'');let g=CAR_GEO.get(key);
   if(!g){const T=CAR_TYPES[type],B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;
     if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.driver=open==='d';
-      B.pilot=open==='p'||(T.bucket&&(B.driver||T.cockpit)&&(detailed('vehicles')||detailed('npc')));
+      B.pilot=open==='p'||((B.driver||T.cockpit)&&(detailed('vehicles')||detailed('npc')));
       B.empty=open==='e';
     }
     if(T.bike&&detailed('vehicles')){

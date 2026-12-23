@@ -258,10 +258,15 @@ function carCabin(B,col,T){if(B.lo)return;if(!B._glass){if(T.cockpit)carCockpit(
   try{carCabin0(B,col,T);}finally{B.glossOf=og;B.geoU=undefined;B.uvy=ov;}}
 // Use the same heel locations and slopes for the visible footrest and
 // accelerator as for the soles. Leave the boarding anchors on ride alone.
-function driverSeat(B,ride,top,floor){
-  const pads=[{s:-1,angle:.61,z:ride.hz-.46},{s:1,angle:.77,z:ride.hz-.495}];
+function driverSeat(B,T,ride,top,floor,hz=ride.hz){
+  const wheelY=T.bucket?.wheelY??top+.53;
+  const wheelZ=clamp(ride.bar[1],hz-.395,hz-.265);
+  const pads=[{s:-1,angle:.61,z:hz-.46},{s:1,angle:.77,z:hz-.495}];
   if(B.pilot){
-    for(const {s,angle,z} of pads){
+    // Mount the column inside the dash, even in the van's short nose.
+    const base=B._glass?B._glass.g.zf+.29:-.385;
+    B.tube(-.37,wheelY-.19,base,-.37,wheelY-.043,wheelZ-.096,.067,.047,TRIM,8);
+    if(!B.driver)for(const {s,angle,z} of pads){
       const x=-.37+s*.13*DRV_S,c=Math.cos(angle),t=Math.sin(angle);
       const at=(u,v,d)=>[x+u,floor+t*v+c*d,z-c*v+t*d];
       const normal=[0,c,t],width=s<0 ? .105 : .076;
@@ -273,12 +278,15 @@ function driverSeat(B,ride,top,floor){
       B.tube(...at(0,.17,-.025),x,floor,z-.2,.017,.017,0x303236,6);
     }
   }
-  return {top,floor,pads};
+  return {top,floor,pads,hz,wheelY,wheelZ};
 }
 function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=G,{zf,rf,rr,yr}=g,[sc,tc]=(col>>2&1)?CABIN_TAN:CABIN_DARK;
   const top=z=>secAt(B,z)[1]+0.006,N=8;
   const zs=rf+(rr-rf)*.42,z=(zf+g.zr)/2;
-  const cushion=T.bucket?.cushion??Math.min(top(zs)-.37,yr-.935);
+  // Long roofs extend over the cargo area. Keep the front seats ahead of
+  // the door post without moving the actor or changing the boarding path.
+  const front=Math.min(zs,(g.bz??Infinity)-.10);
+  const cushion=T.bucket?.cushion??Math.min(top(front)-.37,yr-.99);
   const floor=T.bucket?.floor??Math.max(secAt(B,z)[0]+.045,cushion-.315);
   // Leave room for the driver's lap and elbows below the window line.
   if(B.pilot){
@@ -298,30 +306,37 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
   // the seats: a rounded back and a headrest each, as tall as there's room for under the roof
   const seat=(x,z,w)=>{const y=top(z),hs=Math.min(0.6,yr-y-0.1);if(hs<0.15)return;
     if(B.pilot){
-      B.blob(x,cushion-.12,z-.17,w,.12,.49,sc,{seg:12,rings:6,n:4});
+      B.blob(x,cushion-.12,z-.17,w,.12,.49,sc,{seg:10,rings:4,n:4});
       if(cushion>floor+.09)B.box(x,floor,z-.17,w*.82,cushion-floor-.08,.36,tc);
     }
     if(T.bucket&&B.pilot){
       B.blob(x,cushion-.04,z+.048,w,.645,.142,sc,{seg:12,rings:5,n:3});
       B.blob(x,.865,z+.06,.255,.178,.114,sc,{seg:10,rings:4,n:3});
+    }else if(B.pilot){
+      B.blob(x,cushion-.05,z+.043,w,.685,.155,sc,{seg:8,rings:4,n:3.4});
+      for(const s of [-1,1])B.cyl(x+s*.073,cushion+.61,z+.055,.009,.082,0x77797c,5);
+      B.blob(x,cushion+.665,z+.068,.266,.169,.135,sc,{seg:8,rings:4,n:3.4});
     }else{
       B.blob(x,y-0.3,z,w,hs*0.78+0.3,0.17,sc,{seg:8,rings:4,n:3});B.blob(x,y+hs*0.74,z+0.02,Math.min(0.26,w*0.6),hs*0.26,0.12,sc,{seg:8,rings:3,n:2.6});
     }};
-  for(const sx of [-1,1])seat(sx*0.37,zs,0.46);
-  if(g.bz!=null&&rr-rf>0.9){const zb=rf+(rr-rf)*0.92;for(const sx of [-1,1])seat(sx*0.36,zb,0.5);}
+  for(const sx of [-1,1])seat(sx*0.37,B.pilot?front:zs,0.46);
+  if(g.bz!=null&&rr-rf>0.9){
+    const zb=B.pilot&&g.dz!=null?g.dz-.13:rf+(rr-rf)*.92;
+    for(const sx of [-1,1])seat(sx*0.36,zb,0.5);
+  }
   // the dashboard under the windscreen (no higher than the glass just behind its bottom edge), the steering wheel
   const zd=zf+0.3,yw=yb+(yr-yb)*0.14/Math.max(0.2,rf-zf),dt=Math.min(top(zf)+0.12,yw-0.02),y0=top(zd)-0.08;
   if(dt-y0>0.06){B.box(0,y0,zd,2*wb-0.12,dt-y0,0.36,tc);B.box(0,dt-0.02,zd+0.12,2*wb-0.2,0.02,0.1,0x111216);}
   const wz=zd+0.24,wy=Math.max(dt+0.04,top(wz)+0.05);if(!B.pilot)B.tube(-0.37,wy,wz,-0.37,wy+0.06,wz+0.04,0.16,0.16,0x141518,12,{bot:true});
   // the driver: hips on the seat, feet on the pedals, hands on the wheel, leaning back a little
   const lean=-0.28,hy=Math.min(top(zs)-0.42,yr-2.05*DRV_S*Math.cos(lean)+PP.hip[1]*DRV_S-0.06),hz=zs-0.16,ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
-  B._drv={x:-.37,ride,seat:driverSeat(B,ride,cushion,floor)};if(B.driver)carDriver(B,ride,col,T);}
+  B._drv={x:-.37,ride,seat:driverSeat(B,T,ride,cushion,floor,front-.16)};if(B.driver)carDriver(B,ride,col,T);}
 // an open car (no glass: the roadster) builds its own seats and wheel; T.cockpit says where: seat [y, z] (the top of its
 // cushion, the middle of it along the car), wheel [y, z] (the bottom of its rim). Only where the driver sits is worked
 // out here (the same pose as under a roof: hands on the wheel, feet under the dashboard), so you and traffic drivers sit in it
 function carCockpit(B,col,T){const [sy,sz]=T.cockpit.seat,[wy,wz]=T.cockpit.wheel,lean=-0.28,hy=sy-0.12,hz=sz+0.06;
   const ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
-  B._drv={x:-.37,ride,seat:driverSeat(B,ride,T.bucket.cushion,T.bucket.floor)};
+  B._drv={x:-.37,ride,seat:driverSeat(B,T,ride,T.bucket.cushion,T.bucket.floor)};
   if(B.driver||B.pilot&&B.empty)carDriver(B,ride,col,T);}
 // (people are stylised, big heads and all, about 2 m tall: drivers sit at DRV_S of that, so they fit under the roof;
 // drvPose works out the pose for the full-size body and where its feet go at that scale)
@@ -329,27 +344,27 @@ const DRV_S=0.84;
 function drvPose(ride,s=DRV_S){const R={hy:ride.hy/s,hz:ride.hz/s,foot:ride.foot.map(v=>v/s),bar:ride.bar.map(v=>v/s),lean:ride.lean},P=riderPose({ride:R}),[y,z]=riderAt(R,P.lean);return {P,y:y*s,z:z*s};}
 function carDriver(B,ride,col,T){const {P,y,z}=drvPose(ride),G=new GB(),h=Math.imul(col+7,2654435761)>>>0;
   const top=RIDER_TOPS[h%RIDER_TOPS.length],skin=SKINS[(h>>>9)%SKINS.length],hair=HAIRS[(h>>>13)%HAIRS.length];
-  if(B.pilot&&T.bucket){
+  if(B.pilot){
     // The distant driver uses the same cushion and rim as the live skeleton.
-    const s=DRV_S*T.bucket.fit,hip=T.bucket.cushion+.09*s,x=-.37;
-    const wy=T.bucket.wheelY,wz=clamp(ride.bar[1],ride.hz-.395,ride.hz-.265);
-    B.tube(x,wy-.14,wz-.38,x,wy,wz,.037,.048,TRIM,6);
+    const {seat}=B._drv,s=DRV_S*(T.bucket?.fit??1),hip=seat.top+.09*s,x=-.37;
+    const {hz,wheelY:wy,wheelZ:wz}=seat;
+    B.tube(x,wy-.05,wz-.11,x,wy,wz,.047,.048,TRIM,6);
     const rim=a=>[x+.166*Math.cos(a),wy+.152*Math.sin(a),wz-.068*Math.sin(a)];
     for(let i=0;i<16;i++)B.tube(...rim(i*Math.PI/8),...rim((i+1)*Math.PI/8),.018,.018,TRIM,5,{top:false});
     B.tube(x-.166,wy,wz,x+.166,wy,wz,.021,.021,TRIM,5);
     if(B.empty)return;
     ppTorso(G,top,0,0,0x293344);ppHead(G,skin);ppHair(G,hair);
     const g=G.build();
-    g.applyMatrix4(new THREE.Matrix4().makeScale(s,s,s).setPosition(x,hip-.84*s,ride.hz));
+    g.applyMatrix4(new THREE.Matrix4().makeScale(s,s,s).setPosition(x,hip-.84*s,hz));
     B.geo(g,0,0,0);g.dispose();
     for(const side of [-1,1]){
-      const px=x+side*.166,kx=x+side*.116,kz=ride.hz-.253;
-      const elbow=[x+side*.204,hip+.248,ride.hz-.128];
-      B.tube(px,hip+.61*s,ride.hz,...elbow,.061,.048,top,7);
+      const px=x+side*.166,kx=x+side*.116,kz=hz-.253;
+      const elbow=[x+side*.204,hip+.248,hz-.128];
+      B.tube(px,hip+.61*s,hz,...elbow,.061,.048,top,7);
       B.tube(...elbow,px,wy,wz,.047,.036,top,7);
       B.blob(px,wy-.052,wz,.085,.114,.092,skin);
-      B.tube(kx,hip,ride.hz,kx,hip+.102,kz,.098,.062,0x293344,7);
-      B.tube(kx,hip+.102,kz,kx,T.bucket.floor+.05,ride.hz-.47,.062,.042,0x293344,7);
+      B.tube(kx,hip,hz,kx,hip+.102,kz,.098,.062,0x293344,7);
+      B.tube(kx,hip+.102,kz,kx,seat.floor+.05,hz-.47,.062,.042,0x293344,7);
     }
     return;
   }

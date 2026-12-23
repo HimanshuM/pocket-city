@@ -113,15 +113,15 @@ function ridePose(m,c){
   undo.copy(m.g.quaternion).invert();
   const seat=c.T._drv?.seat;
   if(!seat)return;
-  const r=c.T._drv.ride,scale=m.g.scale.y*m.visual.root.scale.y;
+  const scale=m.g.scale.y*m.visual.root.scale.y;
   const hip=seat.top+.09*scale;
-  b.hips.position.set(c.T._drv.x,hip,r.hz).sub(m.g.position).applyQuaternion(undo).divideScalar(scale);
+  b.hips.position.set(c.T._drv.x,hip,seat.hz).sub(m.g.position).applyQuaternion(undo).divideScalar(scale);
   b.hips.position.y-=.84;
   for(const pad of seat.pads){
     // Rotate about the heel, keeping it on the mat at the base of the pad.
     const {s,angle,z}=pad,cos=Math.cos(angle),sin=Math.sin(angle);
     const y=(seat.floor-hip)/scale+.079*cos+.065*sin;
-    const dz=(z-r.hz)/scale+.079*sin-.065*cos;
+    const dz=(z-seat.hz)/scale+.079*sin-.065*cos;
     bend(b,s,.13,y,dz,.105,angle);
   }
 }

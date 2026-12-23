@@ -190,21 +190,16 @@ try{
       }
       if(key==='rear')continue;
       const i=path.findIndex(p=>p.phase==='done');
-      // The two lowered seats have new contact points. Check them against
-      // the current cabin rather than the old floating or buried poses.
-      const {bucket,ride,x}=stats.specs[key];
-      if(bucket){
-        const row=path[i],s=.84*bucket.fit;
-        assert(dist(row.hip,[x-.1*s,bucket.cushion+.09*s,ride.hz])<.001,key+' cushion');
-        assert(row.head[1]<(key==='sports'?1.13:1.42),key+' headroom');
-        for(const [j,foot] of ['left','right'].entries()){
-          assert(dist(row[foot],[x+(j?1:-1)*.13*s,bucket.floor,ride.hz-(j ? .495 : .46)])<.001,key+' pedal');
-        }
-        const hubZ=Math.min(ride.hz-.265,Math.max(ride.hz-.395,ride.bar[1]));
-        assert(dist(row.outerPalm,[x-.166,bucket.wheelY,hubZ])<.001,key+' wheel');
+      // The logical trace above stays unchanged. The visible pose must
+      // meet the cushion, pedals and rim in the current cabin.
+      const {bucket,seat,x}=stats.specs[key],row=path[i],s=.84*(bucket?.fit??1);
+      assert(dist(row.hip,[x-.1*s,seat.top+.09*s,seat.hz])<.001,key+' cushion');
+      if(bucket)assert(row.head[1]<(key==='sports'?1.13:1.42),key+' headroom');
+      for(const [j,foot] of ['left','right'].entries()){
+        assert(dist(row[foot],[x+(j?1:-1)*.13*s,seat.floor,seat.hz-(j ? .495 : .46)])<.001,key+' pedal');
       }
+      assert(dist(row.outerPalm,[x+(key==='right' ? .166 : -.166),seat.wheelY,seat.wheelZ])<.001,key+' wheel');
       for(const joint of ['hip','head','left','right','inner','outer']){
-        if(!bucket)assert(dist(path[i][joint],old.samples[key][i][joint])<.001,key+' seated '+joint);
         assert(dist(path[i][joint],path[i-1][joint])<.035,key+' handover '+joint);
       }
     }

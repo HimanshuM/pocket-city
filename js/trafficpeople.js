@@ -79,11 +79,12 @@ function updateOccupants(traffic,camera,quality){
   frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const choices=[];
   for(const c of traffic){
-    if(!c.obj.visible||c.drvOut||c.down||c.throwQ||!(c.T.bike?c.rider:c.T.bucket))continue;
+    if(!c.obj.visible||c.drvOut||c.down||c.throwQ||c.type==='bus'||(c.T.bike&&!c.rider))continue;
     bounds.center.copy(c.obj.position);bounds.center.y+=1;
     const d=camera.position.distanceToSquared(bounds.center);
     if(d>range*range||!frustum.intersectsSphere(bounds)||!wardrobes[appearance(c).variant].source)continue;
-    choices.push({c,cost:c.occupant?d*.8:d});
+    // Keep a hired cab's driver at the wheel while the player uses the rear door.
+    choices.push({c,cost:c.taxi?.job==='ride'?0:c.occupant?d*.8:d});
   }
   choices.sort((a,b)=>a.cost-b.cost);
   choices.length=Math.min(cap,choices.length);

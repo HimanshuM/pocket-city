@@ -27,6 +27,69 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Drivers across the fleet
+
+Open the [fleet comparison](../screenshots/fidelity/fleet/index.html)
+and select **Sedan · traffic** to see how the old driver disappeared
+into the seat back. **Wagon · player** shows the front row moving
+ahead of the door post. **Steering** replays the same turns in a
+sedan and an SUV. In the game, open `dist/experiment.html` and watch
+the traffic at a junction.
+
+Sedans, hatchbacks, wagons, SUVs, pickups, vans, muscle cars, city
+cars and taxis now share the nearby driver pool with the two sports
+models and the bikes. A hired taxi gets priority within range so
+its driver stays at the wheel during passenger boarding. Buses
+keep their separate boarding and interior system.
+
+The cabin supplies one set of seat, pedal and steering positions for
+the driver and player. The visible body follows these positions from
+the doorway into the seat. The original boarding path, camera, driving
+controls and vehicle dimensions stay the same. The van's steering
+column now ends inside the dashboard. Lower cushions give the driver
+headroom in the smaller cars. At a distance, a simpler seated driver
+shares the same steering position but holds the wheel still.
+
+The check covers all six adult appearances, both hands through turns,
+roof clearance, heel contact, taxi entry and exit, and the shared
+limits on all three graphics presets. The other seat, steering and
+boarding checks cover the player. No new model or texture files
+are required. The [existing credits](../THIRD_PARTY_ASSETS.md) apply.
+
+### Comparison against `5b9b1f2`
+
+| Isolated traffic view | Draw calls | Triangles |
+|---|---:|---:|
+| Sedan | 6 → 14 | 11,086 → 38,696 |
+| SUV | 6 → 14 | 10,618 → 46,058 |
+| Pickup | 6 → 14 | 10,432 → 38,602 |
+| Taxi | 6 → 14 | 11,266 → 38,876 |
+| Sedan at 18 m | 6 | 11,086 → 11,937 |
+
+The 864 × 486 steering replay covers 48 frames per vehicle after
+four warmup frames each. Chromium SwiftShader took 142.91 → 201.01 ms
+per frame on average, or 7.00 → 4.97 FPS. The slowest of the 96
+frames gives a 1% low of 4.57 → 3.71 FPS. This includes a one-pixel
+readback and excludes image encoding. The local character files
+were ready after 4.01 → 4.75 s. These are isolated software-rendering
+measurements. Full-city frame rates on hardware remain unmeasured.
+
+The offline script grew by 447 bytes. The nearby sedan and its driver
+use an estimated 0.27 → 1.14 MiB of visible mesh buffers. The driver's
+shared maps account for about 11.67 MiB assuming RGBA and mipmaps.
+This estimate excludes shared wheels, shader uniforms, bone textures
+and renderer overhead. Total GPU memory was unavailable. Cumulative
+texture count across the test rose from 18 to 72 as the sequence
+exercised all six outfits. These maps are also used by pedestrians.
+
+Build both versions separately. In the updated checkout run the two
+commands below with the first URL pointing to the older build.
+
+```sh
+FLEET=1 PREVIOUS_URL=file:///path/to/previous/dist/index.html node tools/visual-traffic.js
+FLEET=1 node tools/visual-traffic.js
+```
+
 ## Traffic drivers and riders
 
 Open `dist/experiment.html` and watch traffic go by at street level.
@@ -61,8 +124,7 @@ These limits are separate from the pedestrian limit. The nearest
 visible vehicles get priority, with a small preference for people
 already visible. Beyond the limit or if a character file fails to
 load, the vehicle uses its simpler built-in occupant. A change of
-clothes, pose or helmet can be visible at that switch. Other car types
-retain their existing traffic drivers.
+clothes, pose or helmet can be visible at that switch.
 
 ### Comparison against `347d624`
 
@@ -92,9 +154,9 @@ The player’s hair now clears the sports car roof by 6 cm. In the
 roadster the player's eye height dropped from 1.69 to 1.29 m above
 the road. The comparison checks the wheel and handlebar contacts,
 three stationary left boots, driver removal, reuse and all three
-graphics limits. The car boarding check compares the two revised
-seats against their cushion, pedal, wheel and headroom measurements,
-and checks unchanged gameplay transforms against the earlier build.
+graphics limits. The car boarding check compares the seats against
+their cushion, pedal and wheel measurements, and checks unchanged
+gameplay transforms against the earlier build.
 
 To reproduce, build both versions separately. Run these in the updated
 checkout with the first URL pointing to the previous offline build.

@@ -37,7 +37,7 @@ function boardingPose(model,a){
   const scale=g.scale.y*lerp(height,1,smooth(0,.8,t))*cabinFit(c,a);
   if(a.npc)model.root.scale.setScalar(scale);
   const start=D?S.door-.27:S.door;
-  const z=d.ride.hz+(pass ? .9 : 0);
+  const z=seat.hz+(pass ? .9 : 0);
   // The wheel is close to the door post in a pickup, further back in
   // a wagon. Lean towards the pull as it travels around the hinge.
   const angle=doorAt(a,u,f);
@@ -82,7 +82,7 @@ function boardingPose(model,a){
     const toe=1-step;
     const fromX=outside+s*.1*cos,fromZ=standZ-s*.1*sin;
     const footX=lerp(fromX,x+s*.13*scale,step);
-    const footZ=lerp(fromZ,pad.z+z-d.ride.hz,step)-.16*lift;
+    const footZ=lerp(fromZ,pad.z+z-seat.hz,step)-.16*lift;
     const sill=D?.yBot??seat.floor;
     const footY=seat.floor*step+lift*Math.max(.19,sill+.09-seat.floor*.45)+bounce;
     const dx=footX-hip.x,dz=footZ-hip.z;
