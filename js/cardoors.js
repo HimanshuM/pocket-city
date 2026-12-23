@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {carMat} from './textures.js';
 import {detailed} from './visuals.js';
+import {doorPanel} from './cabindetail.js';
 import {GB} from './geometry.js';
 import {carGlassMat,carSideAt,secAt} from './carparts.js';
 import {GLASS,TRIM,carBar,carGloss,facet,v3} from './cars.js';
@@ -38,8 +39,9 @@ function carDoorParts(B,col,D,ys,yb){const G=B._glass,out=[];if(D.length<2)retur
     const length=zB-zA,midZ=zA+length*.48,h=yb-yBot;
     const padY=yBot+h*.59,padX=xin-sx*.037;
     const grabX=xin-sx*.089,grabY=padY+.048;
-    if(detailed('player')||detailed('npc')){
+    if(detailed('player')||detailed('npc')||detailed('vehicles')){
       Dg.box(xin-sx*.009,yBot+h*.11,midZ,.022,h*.74,length*.83,0x423936);
+      doorPanel(Dg,sx,xin-sx*.021,yBot+h*.11,midZ,h*.74,length*.83);
       Dg.box(padX,padY-.055,midZ,.081,.055,length*.62,0x211e20);
       const span=Math.min(.115,length*.16);
       for(const sign of [-1,1])Dg.box(grabX+sx*.025,padY,midZ+sign*span,.077,.056,.024,0x181719);
@@ -88,7 +90,7 @@ function setDoor(c,D,a){const on=!!D&&a>0.001&&c.gm&&c.gm.visible,body=c.rig.chi
   if(!c.dr||c.dr.D!==D){if(c.dr)c.rig.remove(c.dr.g);
     const g=new THREE.Group(),p=new THREE.Group(),paint=new THREE.Mesh(D.geo[0],carMat),glass=new THREE.Mesh(D.geo[1],carGlassMat()),well=new THREE.Mesh(D.geo[2],carMat);
     paint.castShadow=true;paint.receiveShadow=true;well.receiveShadow=true;glass.renderOrder=2;p.position.set(D.hx,0,D.hz);p.add(paint,glass);g.add(p,well);c.rig.add(g);c.dr={D,g,p};
-    const b=c.dcM.userData.dc,q=c.dcG.userData.dc,[z0,z1,y0,y1,xi]=D.cutB;b.dcZ.value.set(z0,z1,y0,y1);b.dcX.value.set(D.sx,xi,-1);{const [t0,t1,u0,u1,xt]=D.cutT;b.dcZ2.value.set(t0,t1,u0,u1);b.dcX2.value.set(D.sx,xt,0.6);}  // (and the flat faces over it: the tray, the shoulder)
+    const b=c.dcM.userData.dc,q=c.dcG.userData.dc,[z0,z1,y0,y1,xi]=D.cutB;b.dcZ.value.set(z0,z1,y0,y1);b.dcX.value.set(D.sx,detailed('vehicles')||detailed('npc') ? .625 : xi,-1);{const [t0,t1,u0,u1,xt]=D.cutT;b.dcZ2.value.set(t0,t1,u0,u1);b.dcX2.value.set(D.sx,xt,0.6);}  // (and the flat faces over it: the tray, the shoulder)
     if(D.cutG){const [g0,g1,h0,h1,xg]=D.cutG;q.dcZ.value.set(g0,g1,h0,h1);q.dcX.value.set(D.sx,xg,0.5);}else q.dcX.value.set(0,0,9);}
   c.dr.p.rotation.y=D.sx*a;c.dcOn=true;body.material=c.dcM;c.gm.material=c.dcG;}
 // where door D's handle is (car frame x, z) at angle a

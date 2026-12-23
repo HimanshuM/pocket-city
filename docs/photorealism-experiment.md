@@ -27,6 +27,73 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Vehicle interiors
+
+Open the [cabin comparison](../screenshots/fidelity/cabins/index.html).
+Start with **Van · exterior**, then try **Van · seating**, **Sedan ·
+dashboard**, **Sedan · door** and **Steering**. The dashboard camera
+hides the driver's head to show the instruments. This camera only
+exists in the comparison. In the game, use the close follow camera
+or look through the side windows while walking past a parked car.
+
+The van now has one continuous side window on each side of the cab,
+framed glass, a raised sill, wheel housings and a partition between
+the seats and cargo bay. The front seats moved back inside the shell.
+The muscle car's racing stripes now stop at the cabin. The game keeps
+the original boarding paths, handling, collision dimensions and cameras.
+
+| Vehicle | Seat moved back | Horizontal distance from hips to wheel hub |
+|---|---:|---:|
+| Van | 44.8 cm | 26.5 → 39.5 cm |
+| Pickup | 19.9 cm | 26.5 → 38.2 cm |
+| Muscle car | 16.2 cm | 26.5 → 38.0 cm |
+| Sports car | 11.5 cm | 27.8 → 39.3 cm |
+
+The animated driver, pedals and steering column share the new positions.
+The cushions have side supports and perforated inserts. The door trim
+includes latch recesses, speakers and stitching. The dashboards have
+hooded gauges, vents, navigation and climate controls. The dial faces
+and map are decorative. The steering wheel follows the driver's input.
+
+### Comparison against `0fef96e`
+
+| Matched view | Draw calls | Triangles |
+|---|---:|---:|
+| Van with driver | 14 | 51,036 → 51,421 |
+| Sedan with driver | 14 | 51,298 → 51,297 |
+| Sports car with driver | 14 | 50,934 → 50,929 |
+| Parked van | 6 | 10,300 → 11,835 |
+| Parked sedan | 6 | 10,330 → 11,711 |
+| Open sedan door | 9 | 10,677 → 12,080 |
+
+Looking back at the van partition now draws the wheel, which used to
+sit behind that camera. This view went from 13 to 14 calls. The other
+angles kept their draw counts. The additional trim shares the vehicle
+and door meshes. A simpler rotating wheel offsets some of its cost.
+
+`js/cabindetail.js` draws the artwork locally on the existing car
+texture sheet. The sheet grows from 256 × 128 to 512 × 512 for detailed
+cabins, adding about 1.17 MiB with RGBA mipmaps. The sequence still
+reaches 18 textures. The occupied van's body buffers grew from 239 to
+309 KiB. Total GPU memory was unavailable. The bundle grew by 7,246
+bytes. There are no additional downloads or third-party assets.
+
+The 864 × 486 Chromium SwiftShader replay uses 32 steering frames each
+in the van and sedan with three warmup frames per vehicle. The two runs
+averaged 253.61 → 145.39 ms per frame (3.94 → 6.88 FPS). The slowest
+frame gives a 1% low of 2.73 → 6.26 FPS. Character files were ready
+after 5.38 → 4.23 s. Timings include pixel readback and exclude image
+encoding. The software runs were hours apart and sensitive to machine
+load. They cannot establish a speedup or predict hardware frame rates.
+
+To reproduce, build the two versions separately and run both commands
+in the updated checkout.
+
+```sh
+PREVIOUS_URL=file:///path/to/previous/dist/index.html node tools/visual-cabins.js
+node tools/visual-cabins.js
+```
+
 ## Drivers across the fleet
 
 Open the [fleet comparison](../screenshots/fidelity/fleet/index.html)

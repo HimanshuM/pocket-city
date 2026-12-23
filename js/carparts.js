@@ -1,4 +1,5 @@
 /* ---------- car parts ---------- */
+import {cabinArt,dashboard,doorPanel,seatInserts} from './cabindetail.js';
 import {detailed} from './visuals.js';
 import * as THREE from 'three';
 import {HAIRS,R0,SKINS,clamp,shade} from './util.js';
@@ -16,9 +17,9 @@ import {CAR_NEAR,CHROME,HEAD,PP,RIDER_TOPS,TAIL,TRIM,carBar,carDoorParts,facet,i
 // triangles but no draw calls; the low-detail scenery model (B.lo) leaves it all out.
 
 /* the car atlas: one small picture for every car (number plates, grilles), read by carMat for faces made with GB.tquad.
-   256 x 128: plates in the left half (4 rows: white front and yellow rear, two numbers), grilles in the right
-   (slats on top, a honeycomb mesh below). */
-const CAR_ATLAS=(()=>{const W=256,H=128,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+   The first 256 x 128 pixels hold plates and grilles. Detailed cabins use the rest of a 512 x 512 sheet. */
+const interior=detailed('vehicles')||detailed('player')||detailed('npc');
+const CAR_ATLAS=(()=>{const W=interior?512:256,H=interior?512:128,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
   const plates=[['#f4f4ee','PC 21 KX'],['#f2c94a','PC 21 KX'],['#f4f4ee','AM 7 RLN'],['#f2c94a','AM 7 RLN']];
   plates.forEach(([bg,t],i)=>{const y=i*32;g.fillStyle='#202226';g.fillRect(0,y,128,32);g.fillStyle=bg;g.fillRect(2,y+2,124,28);
     g.fillStyle='#3060b8';g.fillRect(2,y+2,12,28);g.fillStyle='#16181c';g.font='bold 21px monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(t,70,y+17);});
@@ -29,10 +30,12 @@ const CAR_ATLAS=(()=>{const W=256,H=128,cv=document.createElement('canvas');cv.w
   // honeycomb: rows of dark holes in a grey mesh
   g.fillStyle='#3a3d44';g.fillRect(128,64,128,64);g.fillStyle='#08090b';
   for(let r=0;r<9;r++)for(let c=0;c<15;c++){const x=132+c*8.4+(r%2)*4.2,y=68+r*6.6;g.beginPath();g.ellipse(x+3,y+2.5,3,2.4,0,0,Math.PI*2);g.fill();}
+  if(interior)cabinArt(g);
   const t=new THREE.CanvasTexture(cv);t.anisotropy=4;return t;})();
 // an area of the atlas in pixels -> the [u, v] of its corners, in the order tquad takes them (bottom left, bottom right,
 // top right, top left), shrunk by a pixel so the neighbours don't bleed in
-const atlasUv=(x0,y0,x1,y1)=>{const u0=(x0+1)/256,u1=(x1-1)/256,v0=1-(y1-1)/128,v1=1-(y0+1)/128;return [[u0,v0],[u1,v0],[u1,v1],[u0,v1]];};
+const atlasUv=(x0,y0,x1,y1)=>{const {width,height}=CAR_ATLAS.image;
+  const u0=(x0+1)/width,u1=(x1-1)/width,v0=1-(y1-1)/height,v1=1-(y0+1)/height;return [[u0,v0],[u1,v0],[u1,v1],[u0,v1]];};
 
 // the roles of the lamps on a car's light mesh, in its uv.y (set with L.uvy while drawing; js/geometry.js): plain (head
 // lamps, the tail lamps' glow), brake (the tail lamps, brighter when braking), reverse, left and right indicators
@@ -260,13 +263,13 @@ function carCabin(B,col,T){if(B.lo)return;if(!B._glass){if(T.cockpit)carCockpit(
 // accelerator as for the soles. Leave the boarding anchors on ride alone.
 function driverSeat(B,T,ride,top,floor,hz=ride.hz){
   const wheelY=T.bucket?.wheelY??top+.53;
-  const wheelZ=clamp(ride.bar[1],hz-.395,hz-.265);
+  const wheelZ=clamp(ride.bar[1],hz-.395,hz-.38);
   const pads=[{s:-1,angle:.61,z:hz-.46},{s:1,angle:.77,z:hz-.495}];
   if(B.pilot){
     // Mount the column inside the dash, even in the van's short nose.
-    const base=B._glass?B._glass.g.zf+.29:-.385;
+    const base=T.cockpit?-.385:wheelZ-.253;
     B.tube(-.37,wheelY-.19,base,-.37,wheelY-.043,wheelZ-.096,.067,.047,TRIM,8);
-    if(!B.driver)for(const {s,angle,z} of pads){
+    if(!B.driver&&!B.empty)for(const {s,angle,z} of pads){
       const x=-.37+s*.13*DRV_S,c=Math.cos(angle),t=Math.sin(angle);
       const at=(u,v,d)=>[x+u,floor+t*v+c*d,z-c*v+t*d];
       const normal=[0,c,t],width=s<0 ? .105 : .076;
@@ -282,17 +285,27 @@ function driverSeat(B,T,ride,top,floor,hz=ride.hz){
 }
 function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=G,{zf,rf,rr,yr}=g,[sc,tc]=(col>>2&1)?CABIN_TAN:CABIN_DARK;
   const top=z=>secAt(B,z)[1]+0.006,N=8;
-  const zs=rf+(rr-rf)*.42,z=(zf+g.zr)/2;
+  const anchor=g.anchor??g,zs=anchor.rf+(anchor.rr-anchor.rf)*.42,z=(zf+g.zr)/2;
   // Long roofs extend over the cargo area. Keep the front seats ahead of
   // the door post without moving the actor or changing the boarding path.
-  const front=Math.min(zs,(g.bz??Infinity)-.10);
-  const cushion=T.bucket?.cushion??Math.min(top(front)-.37,yr-.99);
+  const front=T.seatZ!=null ? T.seatZ+.16 : Math.min(zs,(g.bz??Infinity)-.10);
+  const cushion=T.cushion??T.bucket?.cushion??Math.min(top(front)-.37,yr-.99);
   const floor=T.bucket?.floor??Math.max(secAt(B,z)[0]+.045,cushion-.315);
   // Leave room for the driver's lap and elbows below the window line.
   if(B.pilot){
     const d=g.zr-zf,h=yb-floor;
     B.box(0,floor-.04,z,2*wb,.04,d,tc);
-    B.box(0,floor,z,.19,h*.55,d,tc);
+    B.box(0,floor,z,.19,h*.44,d,0x25262b);
+    if(g.anchor){
+      // A lined partition separates the cab from the cargo box.
+      for(const s of [-1,1])B.box(s*.817,floor,-1.75,.14,.22,.742,TRIM);
+      const rear=g.zr-.066;
+      B.box(0,floor,rear,1.86,yr-floor,.065,0x44494d);
+      for(const x of [-.79,-.61,-.15,.15,.61,.79])B.box(x,1.13,rear-.041,.046,.94,.028,0x62676b);
+      B.box(0,1.438,rear-.067,1.167,.544,.048,TRIM);
+      B.box(0,1.468,rear-.094,1.098,.477,.019,0x303940);
+      for(let i=-4;i<=4;i++)B.box(i*.115,1.462,rear-.11,.013,.49,.015,0x777c7f);
+    }
     if(T.bucket){
       // Rear shelf and bulkhead keep the wheel wells out of the cabin.
       B.box(0,floor,(zs+g.zr)/2+.06,2*wb,.765-floor,g.zr-zs-.12,tc);
@@ -300,6 +313,10 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
     }
     for(const s of [-1,1]){
       B.box(s*(wb-.045),floor,z,.1,h,d,tc);
+      const len=Math.min(1.01,front-zf-.065);
+      const inside=s*(wb-.101);
+      doorPanel(B,s,inside,floor+.04,front-len*.46,h-.045,len);
+      B.box(inside-s*.025,floor+h*.54,front-.293,.063,.048,.448,TRIM);
       B.box(0,floor,z+s*(d/2-.035),2*wb,h,.07,tc);
     }
   }else for(let i=0;i<N;i++){const z0=zf+(g.zr-zf)*i/N,z1=zf+(g.zr-zf)*(i+1)/N,w=wb-0.01;facet(B,[[-w,top(z0),z0],[w,top(z0),z0],[w,top(z1),z1],[-w,top(z1),z1]],tc,[0,1,0]);}
@@ -307,6 +324,7 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
   const seat=(x,z,w)=>{const y=top(z),hs=Math.min(0.6,yr-y-0.1);if(hs<0.15)return;
     if(B.pilot){
       B.blob(x,cushion-.12,z-.17,w,.12,.49,sc,{seg:10,rings:4,n:4});
+      if(w<.5)seatInserts(B,x,z,cushion,w,sc,!!T.bucket);
       if(cushion>floor+.09)B.box(x,floor,z-.17,w*.82,cushion-floor-.08,.36,tc);
     }
     if(T.bucket&&B.pilot){
@@ -325,23 +343,35 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
     for(const sx of [-1,1])seat(sx*0.36,zb,0.5);
   }
   // the dashboard under the windscreen (no higher than the glass just behind its bottom edge), the steering wheel
-  const zd=zf+0.3,yw=yb+(yr-yb)*0.14/Math.max(0.2,rf-zf),dt=Math.min(top(zf)+0.12,yw-0.02),y0=top(zd)-0.08;
-  if(dt-y0>0.06){B.box(0,y0,zd,2*wb-0.12,dt-y0,0.36,tc);B.box(0,dt-0.02,zd+0.12,2*wb-0.2,0.02,0.1,0x111216);}
+  const belt=g.anchor ? secAt(B,zf)[1]-.05 : yb;
+  const zd=zf+0.3,yw=belt+(anchor.yr-belt)*0.14/Math.max(0.2,anchor.rf-zf),dt=Math.min(top(zf)+0.12,yw-0.02),y0=top(zd)-0.08;
+  if(!B.pilot&&dt-y0>0.06){B.box(0,y0,zd,2*wb-0.12,dt-y0,0.36,tc);B.box(0,dt-0.02,zd+0.12,2*wb-0.2,0.02,0.1,0x111216);}
   const wz=zd+0.24,wy=Math.max(dt+0.04,top(wz)+0.05);if(!B.pilot)B.tube(-0.37,wy,wz,-0.37,wy+0.06,wz+0.04,0.16,0.16,0x141518,12,{bot:true});
   // the driver: hips on the seat, feet on the pedals, hands on the wheel, leaning back a little
-  const lean=-0.28,hy=Math.min(top(zs)-0.42,yr-2.05*DRV_S*Math.cos(lean)+PP.hip[1]*DRV_S-0.06),hz=zs-0.16,ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
-  B._drv={x:-.37,ride,seat:driverSeat(B,T,ride,cushion,floor,front-.16)};if(B.driver)carDriver(B,ride,col,T);}
+  const lean=-0.28,hy=Math.min(top(zs)-0.42,anchor.yr-2.05*DRV_S*Math.cos(lean)+PP.hip[1]*DRV_S-0.06),hz=zs-0.16,ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
+  B._drv={x:-.37,ride,seat:driverSeat(B,T,ride,cushion,floor,front-.16)};
+  if(B.pilot)dashboard(B,B._drv.seat,wb-.039,zf+.106,sc);
+  if(B.driver||B.pilot&&B.empty)carDriver(B,ride,col,T);}
 // an open car (no glass: the roadster) builds its own seats and wheel; T.cockpit says where: seat [y, z] (the top of its
 // cushion, the middle of it along the car), wheel [y, z] (the bottom of its rim). Only where the driver sits is worked
 // out here (the same pose as under a roof: hands on the wheel, feet under the dashboard), so you and traffic drivers sit in it
 function carCockpit(B,col,T){const [sy,sz]=T.cockpit.seat,[wy,wz]=T.cockpit.wheel,lean=-0.28,hy=sy-0.12,hz=sz+0.06;
   const ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
   B._drv={x:-.37,ride,seat:driverSeat(B,T,ride,T.bucket.cushion,T.bucket.floor)};
+  if(B.pilot){
+    dashboard(B,B._drv.seat,.705,-.523,0x82513a,true);
+    for(const s of [-1,1]){
+      seatInserts(B,s*.37,.626,T.bucket.cushion,.49,0x82513a,false);
+      doorPanel(B,s,s*.661,.306,.054,.458,.916);
+    }
+  }
   if(B.driver||B.pilot&&B.empty)carDriver(B,ride,col,T);}
 // (people are stylised, big heads and all, about 2 m tall: drivers sit at DRV_S of that, so they fit under the roof;
 // drvPose works out the pose for the full-size body and where its feet go at that scale)
 const DRV_S=0.84;
 function drvPose(ride,s=DRV_S){const R={hy:ride.hy/s,hz:ride.hz/s,foot:ride.foot.map(v=>v/s),bar:ride.bar.map(v=>v/s),lean:ride.lean},P=riderPose({ride:R}),[y,z]=riderAt(R,P.lean);return {P,y:y*s,z:z*s};}
+// Share the continuous rim between all parked and distant drivers.
+let parkedRim;
 function carDriver(B,ride,col,T){const {P,y,z}=drvPose(ride),G=new GB(),h=Math.imul(col+7,2654435761)>>>0;
   const top=RIDER_TOPS[h%RIDER_TOPS.length],skin=SKINS[(h>>>9)%SKINS.length],hair=HAIRS[(h>>>13)%HAIRS.length];
   if(B.pilot){
@@ -349,9 +379,16 @@ function carDriver(B,ride,col,T){const {P,y,z}=drvPose(ride),G=new GB(),h=Math.i
     const {seat}=B._drv,s=DRV_S*(T.bucket?.fit??1),hip=seat.top+.09*s,x=-.37;
     const {hz,wheelY:wy,wheelZ:wz}=seat;
     B.tube(x,wy-.05,wz-.11,x,wy,wz,.047,.048,TRIM,6);
-    const rim=a=>[x+.166*Math.cos(a),wy+.152*Math.sin(a),wz-.068*Math.sin(a)];
-    for(let i=0;i<16;i++)B.tube(...rim(i*Math.PI/8),...rim((i+1)*Math.PI/8),.018,.018,TRIM,5,{top:false});
+    if(!parkedRim){
+      parkedRim=new THREE.TorusGeometry(.166,.018,5,20).rotateX(-.42);
+      const colours=new Float32Array(parkedRim.attributes.position.count*3);
+      parkedRim.setAttribute('color',new THREE.BufferAttribute(colours.fill(.135),3));
+    }
+    B.geo(parkedRim,x,wy,wz);
     B.tube(x-.166,wy,wz,x+.166,wy,wz,.021,.021,TRIM,5);
+    B.tube(x,wy,wz,x,wy-.151,wz+.068,.016,.018,TRIM,5);
+    B.tube(x,wy,wz,x,wy+.013,wz+.03,.065,.055,0x37393e,12);
+    B.tube(x,wy+.013,wz+.03,x,wy+.014,wz+.034,.023,.023,0xb5b7b8,10);
     if(B.empty)return;
     ppTorso(G,top,0,0,0x293344);ppHead(G,skin);ppHair(G,hair);
     const g=G.build();

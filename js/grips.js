@@ -44,7 +44,7 @@ function reach(b,s,at,orientation,depth,curl,span=.096,thumbUp=false){
 // A single rotating mesh for the driven car, in metres relative to the hub.
 const radius=.166;
 function steeringWheel(root){
-  const B=new GB(),rim=new THREE.TorusGeometry(radius,.018,10,48);
+  const B=new GB(),rim=new THREE.TorusGeometry(radius,.018,8,36);
   const colours=new THREE.BufferAttribute(new Float32Array(rim.attributes.position.count*3),3);
   const pos=rim.attributes.position;
   for(let i=0;i<colours.count;i++){
@@ -54,7 +54,7 @@ function steeringWheel(root){
   }
   rim.setAttribute('color',colours);
   B.geo(rim,0,0,0);rim.dispose();
-  const disc=(z,r,h,c)=>B.tube(0,0,z,0,0,z+h,r,r,c,24,{bot:true});
+  const disc=(z,r,h,c)=>B.tube(0,0,z,0,0,z+h,r,r,c,16,{bot:true});
   B.tube(0,0,-.133,0,0,-.065,.052,.038,0x202226,16,{bot:true});
   disc(-.082,.048,.083,0x15171c);
   disc(-.015,.064,.04,0x282b31);

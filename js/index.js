@@ -50,6 +50,7 @@ export * from './mltrack.js';
 export * from './trains.js';
 export * from './metro.js';
 export * from './collision.js';
+export * from './cabindetail.js';
 export * from './carparts.js';
 export * from './cars.js';
 export * from './signals.js';
