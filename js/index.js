@@ -82,6 +82,7 @@ export * from './input.js';
 export * from './hud.js';
 export * from './worldmap.js';
 export * from './audio.js';
+export * from './instrumenttrim.js';
 export * from './driverdisplay.js';
 export * from './drivermirrors.js';
 export * from './nightlights.js';

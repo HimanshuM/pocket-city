@@ -293,12 +293,18 @@ const carMat=new THREE.MeshLambertMaterial({vertexColors:true});
 carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}},REFL.u,CAB.u,MIR.cu);
   sh.vertexShader='varying float vGloss;varying vec2 vCarUv;uniform vec3 carSunDir;uniform vec4 cabA['+CAB_MAX+'],cabB['+CAB_MAX+'],cabC['+CAB_MAX+'];varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;\n'+sh.vertexShader
   .replace('#include <begin_vertex>',`#include <begin_vertex>
-vGloss=uv.x>1.5?0.14:uv.x;vCarUv=uv;vCA=vec4(0.0,-9.0,0.0,0.0);vCB=vec4(0.0);vCC=vec4(0.0);vCabP=transformed;vec3 cabW=normalize(carSunDir);
+vGloss=uv.x>1.5?0.14:uv.x;vCarUv=uv;
+float cabinId=uv.y;
+if(uv.x<0.0){
+  cabinId=mod(uv.y,32.0);
+  vGloss=cabinId<${CAB_MAX}.0?${CABIN_U.toFixed(3)}:0.06;
+}
+vCA=vec4(0.0,-9.0,0.0,0.0);vCB=vec4(0.0);vCC=vec4(0.0);vCabP=transformed;vec3 cabW=normalize(carSunDir);
 vCabS=normalize(vec3(dot(cabW,modelMatrix[0].xyz),dot(cabW,modelMatrix[1].xyz),dot(cabW,modelMatrix[2].xyz)));
-float cabT=0.0;if(abs(uv.x-${CABIN_U.toFixed(3)})<0.004){int ci=int(uv.y+0.5);vCA=cabA[ci];vCB=cabB[ci];vCC=cabC[ci];
+float cabT=0.0;if(abs(vGloss-${CABIN_U.toFixed(3)})<0.004){int ci=int(cabinId+0.5);vCA=cabA[ci];vCB=cabB[ci];vCC=cabC[ci];
   cabT=vCabS.y>0.02?clamp((vCB.z-transformed.y)/vCabS.y,0.0,4.0)+0.15:0.0;}`)
   .replace('#include <shadowmap_vertex>','#ifdef USE_SHADOWMAP\nworldPosition.xyz+=cabW*cabT;  // (the cabin: read the shadow where the sun gets in)\n#endif\n#include <shadowmap_vertex>');
-  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;uniform sampler2D mcTex;uniform float mcOn;uniform vec3 mcN;uniform vec4 mcA;uniform vec2 mcB,mcRes;\n'+REFL_GLSL+
+  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform float cabNight;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;uniform sampler2D mcTex;uniform float mcOn;uniform vec3 mcN;uniform vec4 mcA;uniform vec2 mcB,mcRes;\n'+REFL_GLSL+
   // how much sun reaches cabin point P (car type's glasshouse A, B, C: see CAB in js/carparts.js), s = toward the sun
   'float cabSun(vec3 P,vec3 s,vec4 A,vec4 B,vec4 C){if(s.y<0.02)return 0.0;float m=1.0,e=0.03;'+
   'if(P.y<A.x){vec3 Q=P+s*((A.x-P.y)/s.y);m*=(1.0-smoothstep(A.y-e,A.y+e,abs(Q.x)))*smoothstep(A.z-e,A.z+e,Q.z)*(1.0-smoothstep(A.w-e,A.w+e,Q.z));}'+
@@ -314,14 +320,13 @@ float cabT=0.0;if(abs(uv.x-${CABIN_U.toFixed(3)})<0.004){int ci=int(uv.y+0.5);vC
   env=mix(env,mix(carHor*0.25,sky*1.1,smoothstep(-0.03,0.03,rf.y)),cr);
   float rw=reflAmt*(1.0-smoothstep(35.0,70.0,distance(vNlW,reflPos)));
   float rb=mix(mix(mix(3.5,1.2,pt),0.0,cr),0.3,gl);  // (box projected, blending from the snapshot before to the newest)
-  vec3 rc=reflAt(vNlW,rf,rb);
-  env=mix(env,rc*mix(mix(1.0,0.9,pt),1.15,cr),rw);
+  if(reflAmt>0.0)env=mix(env,reflAt(vNlW,rf,rb)*mix(mix(1.0,0.9,pt),1.15,cr),rw);
   float cab=1.0-step(0.004,abs(vGloss-${CABIN_U.toFixed(3)}));  // (the cabin, CABIN_U in js/carparts.js: in the roof's shade, no shine)
   float k=mix(vGloss*(0.25+0.6*fr),0.13+0.45*fr,gl);k=mix(k,0.025+0.32*fr,pt);k=mix(k,0.72,cr);
   k=mix(k,mix(mix(k,0.06+0.5*fr,pt),0.24+0.6*fr,gl),rw);  // (the real street is darker than the sky: a stronger mirror in paint and glass to show it)
   k*=1.0-cab;float sp=max(dot(rf,normalize(carSunDir)),0.0)*(1.0-cab);
   // (you, mirrored in the car beside you: MIR in js/renderer.js; a blurred picture, more on paint, a little on glass)
-  {float on=mcOn*(1.0-cab)*(1.0-step(0.45,abs(dot(mcN.xy,vNlW.xz)-mcN.z)))*(1.0-step(mcB.x+0.25,abs(dot(mcA.zw,vNlW.xz-mcA.xy))))*step(0.35,dot(cn.xz,mcN.xy))*(1.0-step(mcB.y,vNlW.y));
+  if(mcOn>0.0){float on=mcOn*(1.0-cab)*(1.0-step(0.45,abs(dot(mcN.xy,vNlW.xz)-mcN.z)))*(1.0-step(mcB.x+0.25,abs(dot(mcA.zw,vNlW.xz-mcA.xy))))*step(0.35,dot(cn.xz,mcN.xy))*(1.0-step(mcB.y,vNlW.y));
    float rad=mix(mix(mix(9.0,7.0,pt),0.5,cr),2.0,gl);vec2 uv0=gl_FragCoord.xy/mcRes,px=rad/mcRes;vec4 acc=texture2D(mcTex,uv0)*2.0;
    for(int i=0;i<8;i++){float a=float(i)*0.7854+0.4;acc+=texture2D(mcTex,uv0+vec2(cos(a),sin(a))*px);}acc/=10.0;
    float ma=acc.a*on;env=mix(env,acc.rgb/max(acc.a,0.001),ma);k=mix(k,max(k,mix(mix(mix(0.12,0.3+0.3*fr,pt),0.75,cr),0.42+0.3*fr,gl)),ma);}
@@ -335,6 +340,37 @@ float cabT=0.0;if(abs(uv.x-${CABIN_U.toFixed(3)})<0.004){int ci=int(uv.y+0.5);vC
 #endif
   // (the cabin: CABIN_AMB of the sky's light, the sun only where it gets in: CAB in js/carparts.js)
   if(cab>0.5)outgoingLight+=lcLight(reflectedLight.directDiffuse*cabSun(vCabP,vCabS,vCA,vCB,vCC),reflectedLight.indirectDiffuse*${CABIN_AMB.toFixed(3)},diffuseColor.rgb)-lcLight(reflectedLight.directDiffuse,reflectedLight.indirectDiffuse,diffuseColor.rgb);
+  // Dashboard surfaces are tagged by dashboard() in cabindetail.js.
+  if(vCarUv.x<0.0){
+    float finish=floor(.5-vCarUv.x),h=vCarUv.x+finish;
+    float light=cabNight*step(31.5,vCarUv.y);
+    float brushed=1.0-step(.5,abs(finish-3.0));
+    float detail=1.0-smoothstep(.6,1.7,distance(vNlW,cameraPosition));
+    vec2 p=vec2(vCabP.x,h-vCabP.z*.61);
+    vec3 q=fract(floor(p.xyx*mix(vec3(570.),vec3(22.,930.,22.),brushed))*.1031);
+    q+=dot(q,q.yzx+33.33);
+    float grain=fract((q.x+q.y)*q.z)-.5;
+    outgoingLight*=1.0+grain*.215*detail;
+    if(brushed>.5){
+      float shine=.48+.47*smoothstep(-.098,-.086,h)+.28*pow(max(0.,dot(cv,cn)),8.);
+      outgoingLight*=shine;
+      float strip=1.-smoothstep(.0009,.0025,abs(h+.0885));
+      outgoingLight+=vec3(.55,.63,.69)*shine*(1.-cabNight)*(.27+.17*grain*detail);
+      outgoingLight+=vec3(.135,.56,.69)*light*strip;
+    }else{
+      // Two seams follow the brow and the lower edge of the trim.
+      float seam=abs(h-(finish>3.5?-.113:.018));
+      if(finish<4.5&&seam<.005){
+        outgoingLight*=.55+.45*smoothstep(.001,.004,seam);
+        float stitch=(1.0-smoothstep(.00065,.00145,seam))*(1.0-smoothstep(.25,.4,abs(fract(p.x*96.)-.5)));
+        outgoingLight+=vec3(.288,.245,.195)*stitch*detail*(1.0-.7*cabNight);
+      }
+      float edge=exp(-abs(h+.099)*32.);
+      float spill=exp(-abs(p.x-.074)*4.)+exp(-abs(p.x+.37)*7.);
+      outgoingLight+=light*(vec3(.027,.14,.18)*edge+vec3(.04,.087,.137)*spill);
+      outgoingLight+=vec3(.065,.077,.09)*(1.0-cabNight)*fr;
+    }
+  }
   }
 #include <envmap_fragment>`);};
 const glowMat=new THREE.MeshBasicMaterial({color:0x8a8270,vertexColors:true});  // k.G boxes: white = normal lamp glow, other colours tint it

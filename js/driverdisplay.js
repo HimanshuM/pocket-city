@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import {clamp} from './util.js';
 import {scene} from './renderer.js';
-import {cabinArt,instrumentFaces} from './cabindetail.js';
+import {instrumentGeometry} from './instrumenttrim.js';
+import {cabinArt} from './cabindetail.js';
+import {CAB} from './carparts.js';
 import {cam} from './player.js';
 import {map} from './hud.js';
 import {motor} from './audio.js';
@@ -11,39 +13,61 @@ import {motor} from './audio.js';
 let instruments=null;
 function makeInstruments(){
   const faces=document.createElement('canvas'),canvas=document.createElement('canvas');
-  faces.width=256;canvas.width=512;faces.height=canvas.height=128;
+  const scale=1.5;
+  faces.width=256*scale;canvas.width=512*scale;faces.height=canvas.height=128*scale;
   const bg=faces.getContext('2d');
-  bg.translate(-256,0);cabinArt(bg,false);
+  bg.scale(scale,scale);bg.translate(-256,0);cabinArt(bg,false);
   const texture=new THREE.CanvasTexture(canvas);
   texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(24),3));
-  geo.setAttribute('uv',new THREE.Float32BufferAttribute([
-    0,0,.499,0,.499,1,0,1, .501,0,1,0,1,1,.501,1],2));
-  geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
-  const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:texture}));
+  const material=new THREE.MeshLambertMaterial({map:texture,vertexColors:true});
+  material.onBeforeCompile=sh=>{
+    sh.uniforms.dashNight=CAB.u.cabNight;
+    sh.vertexShader='varying vec3 trimNormal;\n'+sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntrimNormal=normalMatrix*normal;');
+    sh.fragmentShader='varying vec3 trimNormal;uniform float dashNight;\n'+sh.fragmentShader
+      .replace('#include <map_fragment>',`if(vUv.x>=0.){
+        vec3 lcd=texture2D(map,vUv).rgb;
+        vec3 dim=mix(vec3(1.),vec3(.65,.78,.86),dashNight);
+        float glass=.055*smoothstep(.42,1.,vUv.y)*(1.-dashNight);
+        gl_FragColor=vec4(lcd*dim+glass*vec3(.7,.9,1.),1.);
+        return;
+      }`)
+      .replace('#include <envmap_fragment>',`{
+        float metal=step(-2.5,vUv.x)*(1.-step(-1.5,vUv.x));
+        float glow=1.-step(-2.5,vUv.x);
+        vec3 fill=mix(vec3(.14),vec3(.11,.25,.35),dashNight);
+        float glint=pow(max(0.,dot(normalize(trimNormal),vec3(-.24,.59,.77))),10.);
+        outgoingLight=outgoingLight*.72+diffuseColor.rgb*(fill+metal*.14+glow*.58);
+        outgoingLight+=vec3(.7,.88,1.)*glint*(.09+metal*.25)*(1.-.65*dashNight);
+      }`);
+  };
+  const mesh=new THREE.Mesh(new THREE.BufferGeometry(),material);
+  const g=canvas.getContext('2d');g.scale(scale,scale);
   mesh.matrixAutoUpdate=false;
   scene.add(mesh);
-  return {mesh,texture,faces,g:canvas.getContext('2d'),car:null,elapsed:0};
+  return {mesh,texture,faces,g,car:null,seat:null,elapsed:0};
 }
 function paintInstruments(display,c){
   const {g,faces}=display;
   const speed=Math.abs(c.v)*3.6;
-  g.drawImage(faces,0,0);
+  g.drawImage(faces,0,0,256,128);
   for(const [x,f] of [[64,motor.rpm/8000],[192,speed/200]]){
     const a=(clamp(f,0,1)-.5)*4.76;
-    g.save();g.translate(x,64);g.rotate(a);
-    g.beginPath();g.moveTo(-3,9);g.lineTo(0,-49);g.lineTo(3,9);g.fillStyle='#ff512c';g.fill();
+    g.save();g.translate(x,64);g.scale(.85,1);g.rotate(a);
+    g.beginPath();g.moveTo(-2.6,10);g.lineTo(-.9,-48);g.lineTo(.9,-48);g.lineTo(2.6,10);
+    g.fillStyle='#ff582c';g.fill();
+    g.fillStyle='#ffc081';g.fillRect(-.6,-47,1.2,43);
     g.fillStyle='#dce8ed';g.beginPath();g.arc(0,0,4,0,Math.PI*2);g.fill();g.restore();
   }
   if(c.ind&&c.indOn){
     g.fillStyle='#43ff98';
     for(const s of [-1,1])if(c.ind===s||c.ind===2){
-      g.beginPath();g.moveTo(128+s*38,15);g.lineTo(128+s*21,4);g.lineTo(128+s*21,26);g.fill();
-      g.fillRect(128+s*5,10,s*17,10);
+      g.beginPath();g.moveTo(128+s*22,10);g.lineTo(128+s*12,2);g.lineTo(128+s*12,18);g.fill();
+      g.fillRect(128+s*3,7,s*10,6);
     }
   }
-  g.fillStyle='#0b1c29';g.fillRect(256,0,256,128);
+  g.fillStyle='#09141f';g.fillRect(256,0,256,128);
+  g.fillStyle='#345062';g.fillRect(383,7,1,114);
+  g.fillStyle='#192e3a';g.fillRect(400,92,95,31);
   if(map.width&&map.height)g.drawImage(map,258,2,124,124);
   g.textAlign='center';g.textBaseline='middle';
   g.fillStyle='#efffff';g.font='bold 58px sans-serif';g.fillText(String(Math.round(speed)),447,38,120);
@@ -59,11 +83,12 @@ function updateInstruments(dt){
   }
   const c=cam.driver,d=instruments||(instruments=makeInstruments()),mesh=d.mesh;
   if(d.car!==c){
-    const pos=mesh.geometry.attributes.position;
-    const panels=instrumentFaces(c.T._drv.seat,c.type==='roadster');
-    let i=0;
-    for(const panel of panels)for(const [x,y,z] of panel)pos.setXYZ(i++,x,y,z+.002);
-    pos.needsUpdate=true;mesh.geometry.computeBoundingSphere();
+    const seat=c.T._drv.seat;
+    if(d.seat!==seat){
+      mesh.geometry.dispose();
+      mesh.geometry=instrumentGeometry(seat,c.type==='roadster');
+      d.seat=seat;
+    }
     mesh.visible=true;d.car=c;d.elapsed=.05;
   }
   mesh.matrix.copy(c.rig.matrixWorld);mesh.matrixWorldNeedsUpdate=true;

@@ -255,7 +255,7 @@ const CABIN_DARK=[0x26272c,0x1c1d21],CABIN_TAN=[0x8c7c68,0x5e5346];
    (the vertex shader moves the point there), so a building shading the car shades the cabin too, without the car's
    own roof's coarse, jagged shadow. */
 const CABIN_U=0.03,CABIN_AMB=0.45,CAB_MAX=24;
-const CAB={n:0,u:{cabA:{value:[]},cabB:{value:[]},cabC:{value:[]}}};
+const CAB={n:0,u:{cabNight:{value:0},cabA:{value:[]},cabB:{value:[]},cabC:{value:[]}}};
 for(let i=0;i<CAB_MAX;i++)for(const k of ['cabA','cabB','cabC'])CAB.u[k].value.push(new THREE.Vector4(0,-9,0,0));
 function cabId(B,T){if(T._cab!=null)return T._cab;if(CAB.n>=CAB_MAX)return 0;const {g,yb,wb}=B._glass,i=CAB.n++;
   CAB.u.cabA.value[i].set(yb,wb,g.zf,g.zr);CAB.u.cabB.value[i].set(g.rf,g.rr,g.yr,g.wr);CAB.u.cabC.value[i].set(g.bz??-99,g.dz??-99,0,0);return T._cab=i;}
@@ -352,7 +352,8 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
   // the driver: hips on the seat, feet on the pedals, hands on the wheel, leaning back a little
   const lean=-0.28,hy=Math.min(top(zs)-0.42,anchor.yr-2.05*DRV_S*Math.cos(lean)+PP.hip[1]*DRV_S-0.06),hz=zs-0.16,ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
   B._drv={x:-.37,ride,seat:driverSeat(B,T,ride,cushion,floor,front-.16)};
-  if(B.pilot)dashboard(B,B._drv.seat,wb-.039,zf+.106,sc);
+  B._drv.seat.dashWidth=wb-.039;
+  if(B.pilot)dashboard(B,B._drv.seat,zf+.106,sc);
   if(B.driver||B.pilot&&B.empty)carDriver(B,ride,col,T);}
 // an open car (no glass: the roadster) builds its own seats and wheel; T.cockpit says where: seat [y, z] (the top of its
 // cushion, the middle of it along the car), wheel [y, z] (the bottom of its rim). Only where the driver sits is worked
@@ -360,8 +361,9 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
 function carCockpit(B,col,T){const [sy,sz]=T.cockpit.seat,[wy,wz]=T.cockpit.wheel,lean=-0.28,hy=sy-0.12,hz=sz+0.06;
   const ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
   B._drv={x:-.37,ride,seat:driverSeat(B,T,ride,T.bucket.cushion,T.bucket.floor)};
+  B._drv.seat.dashWidth=.705;
   if(B.pilot){
-    dashboard(B,B._drv.seat,.705,-.523,0x82513a,true);
+    dashboard(B,B._drv.seat,-.523,0x82513a,true);
     for(const s of [-1,1]){
       seatInserts(B,s*.37,.626,T.bucket.cushion,.49,0x82513a,false);
       doorPanel(B,s,s*.661,.306,.054,.458,.916);

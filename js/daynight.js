@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {DAY_LEN,lerp,smooth} from './util.js';
 import {SUN_NEAR,camera,hemi,scene,setBloomAmt,setBloomThr,skyMat,starMat,sun,sunNear} from './renderer.js';
 import {FAC_U,carLightMat,facadeMat,glowMat} from './textures.js';
+import {CAB} from './carparts.js';
 import {trClock} from './trains.js';
 import {keys,murk,playing} from './index.js';  // (files loaded later: index.js runs every module in order)
 let dayT=10/24;  // time of day as 0..1 (0.5 = noon); start at 10:00
@@ -28,6 +29,7 @@ function updateSky(dt,F){
   dayT=(dayT+dt*(keys.KeyT&&playing()?40:1)/DAY_LEN)%1;
   const ang=(dayT-0.25)*Math.PI*2,el=Math.sin(ang),day=smooth(-0.1,0.35,el),dusk=1-smooth(0,0.3,Math.abs(el+0.03));
   night=1-smooth(-0.22,0.02,el);dayLit=day;
+  CAB.u.cabNight.value=night;
   // golden hour: the low sun just after sunrise and before sunset (strongest a few degrees up): warm strong light, long
   // shadows tinted blue by the sky, a warm band along the horizon toward the sun and a pink one opposite, sun rays
   goldH=smooth(-0.07,0.0,el)*(1-smooth(0.1,0.3,el));

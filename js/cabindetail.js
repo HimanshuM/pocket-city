@@ -12,23 +12,37 @@ function cabinArt(g,needles=true){
     g.stroke();
   };
   g.save();
-  rect(256,0,256,128,'#10151b');
-  // Two inset dials. Redline and speed markings stay legible beside the rim.
+  rect(256,0,256,128,'#070b10');
+  // A recessed dial face under each polished ring. Keep the angles in
+  // step with the live pointers in driverdisplay.js.
+  g.textAlign='center';g.textBaseline='middle';
   for(const x of [320,448]){
-    const y=64;
-    circle(x,y,59,'#69747e');circle(x,y,56,'#d6dadd');circle(x,y,54,'#161c23');
-    g.font='bold 10px sans-serif';g.textAlign='center';g.textBaseline='middle';
+    const tach=x===320,y=64;
+    g.save();
+    g.translate(x,y);g.scale(.85,1);
+    if(needles){circle(0,0,63,'#424d59');circle(0,0,60,'#bbc3c6');}
+    const dial=g.createRadialGradient(0,-9,5,0,0,59);
+    dial.addColorStop(0,'#273744');dial.addColorStop(.79,'#14202c');dial.addColorStop(1,'#06090e');
+    circle(0,0,58,dial);
+    const arc=(r,a,b,w,c)=>{
+      g.beginPath();g.arc(0,0,r,a-Math.PI/2,b-Math.PI/2);
+      g.strokeStyle=c;g.lineWidth=w;g.stroke();
+    };
+    arc(53,-2.38,2.38,2,'#66a6bb');
+    if(tach)arc(52,1.43,2.38,5,'#db3f26');
+    g.font='bold 10px sans-serif';
     for(let j=0;j<=40;j++){
       const a=(j-20)*.119;
-      const at=r=>[x+r*Math.sin(a),y-r*Math.cos(a)];
-      const ink=x===320&&j>=32?'#ff5036':'#e4f5ff';
-      line([at(50),at(j%5?46:41)],j%5?1.2:2.6,ink);
-      if(!(j%5)){g.fillStyle=ink;g.fillText(String(x===320?j/5:j*5),...at(32));}
+      const at=r=>[r*Math.sin(a),-r*Math.cos(a)];
+      const ink=tach&&j>=32?'#ff7d5e':'#e0f3ff';
+      line([at(51),at(j%5?47:42)],j%5?1.2:2.6,ink);
+      if(!(j%5)){g.fillStyle=ink;g.fillText(String(tach?j/5:j*5),...at(33));}
     }
-    g.font='bold 8px sans-serif';g.fillStyle='#85dae8';
-    g.fillText(x===320?'x1000':'km/h',x,y+22);
-    if(needles)line([[x+5,y-4],[x-31,y+(x===320?4:22)]],3,'#ff521d');
-    circle(x,y,7,'#83868a');circle(x,y,5,'#242b30');
+    g.font='bold 8px sans-serif';g.fillStyle='#87cfe2';
+    g.fillText(tach?'×1000':'km/h',0,22);
+    if(needles)line([[5,-4],[-34,tach?4:22]],3,'#ff521d');
+    circle(0,0,7,'#98a6b2');circle(0,0,5,'#18232e');
+    g.restore();
   }
   if(!needles){g.restore();return;}
   // Navigation display, twin air vents and climate controls.
@@ -81,15 +95,29 @@ function dashPanel(x,h,z,sx,sy){
 // Keep the pod close to the steering column, even with the roadster's deep dash.
 // Offset the centre stack to clear the right hand at the wheel.
 const stackX=.074;
-function instrumentFaces(seat,roadster){
+function dashLayout(seat,roadster){
   const y=seat.wheelY,z=roadster?-.315:seat.wheelZ-.18;
-  return [dashPanel(-.37,y+.016,seat.wheelZ-.125,.335,.14),dashPanel(stackX,y-.057,z+.047,.268,.128)];
+  const vents=[],climate=[stackX,y-.203,z+.052,.238,.061];
+  for(const s of [-1,1]){
+    vents.push([s*(seat.dashWidth-.1),y-.036,z+.015,.141,.061,4]);
+    vents.push([stackX+s*.079,y-.151,z+.04,.144,.024,2]);
+  }
+  const pod=seat.wheelZ-.125;
+  const gauges=dashPanel(-.37,y+.016,pod,.335,.14);
+  const screen=dashPanel(stackX,y-.057,z+.047,.268,.128);
+  return {y,z,pod,vents,climate,gauges,screen};
 }
-function dashboard(B,seat,w,nose,trim,roadster=false){
-  const {wheelY:y,wheelZ,top,hz}=seat;
-  const z=roadster?-.315:wheelZ-.18;
+function dashboard(B,seat,nose,trim,roadster=false){
+  const {top,hz,dashWidth:w}=seat,{y,z,pod,vents,climate,gauges,screen}=dashLayout(seat,roadster);
+  // Negative U carries the finish and height relative to the steering
+  // column. V keeps the cabin lighting index, plus 32 for an occupied car.
+  function finish(start,kind){
+    for(let i=start;i<B.uv.length;i+=2){
+      B.uv[i]=-kind+B.p[i/2*3+1]-y;
+      B.uv[i+1]=(roadster?31:B.uvy)+(B.empty?0:32);
+    }
+  }
   const panel=(points,uv)=>B.tquad(points,[0,.168,.986],0xffffff,atlasUv(...uv));
-  const [gauges,screen]=instrumentFaces(seat,roadster);
   // A padded brow, sloping fascia and a lower glovebox.
   const face=y+.036;
   const base=B._glass?.yb??.83;
@@ -97,23 +125,23 @@ function dashboard(B,seat,w,nose,trim,roadster=false){
     [face-.122,z+.016],[face-.134,z+.016],[face-.23,z-.016],[face-.314,z-.087]];
   for(let i=1;i<profile.length;i++){
     const [a,b]=profile[i-1],[c,d]=profile[i];
-    facet(B,[[-w,a,b],[w,a,b],[w,c,d],[-w,c,d]],i===5?metal:i>5?trim:dark,[0,d-b,a-c]);
+    const start=B.uv.length;
+    facet(B,[[-w,a,b],[w,a,b],[w,c,d],[-w,c,d]],i===6?metal:i>6?trim:0x343943,[0,d-b,a-c]);
+    finish(start,i===6?3:i>6?4:2);
   }
   // Close the two ends above the window sill, visible through the glass.
   for(const s of [-1,1]){
     const end=profile.map(([h,d])=>[s*w,h,d]);
     for(let i=1;i+1<end.length;i++)facet(B,[end[0],end[i],end[i+1]],dark,[s,0,0]);
   }
-  const rim=0x101419,pod=wheelZ-.142;
-  B.loft([[z-.112,y-.057,y+.052,.16],[z-.03,y-.07,y+.101,.203],[pod,y-.07,y+.10,.203]],rim,{x:-.37,nT:4,seg:12});
+  const rim=0x151a22,start=B.uv.length;
+  B.loft([[z-.112,y-.057,y+.052,.16],[z-.03,y-.07,y+.101,.203],[pod-.017,y-.07,y+.10,.203]],rim,{x:-.37,nT:4,seg:16});
+  finish(start,5);
   panel(gauges,[256,0,512,128]);
-  for(const s of [-1,1]){
-    panel(dashPanel(s*(w-.1),y-.036,z+.015,.141,.061),[256,128,512,192]);
-    panel(dashPanel(stackX+s*.079,y-.143,z+.04,.144,.034),[256,128,512,192]);
-  }
-  B.box(stackX,y-.225,z+.012,.306,.238,.031,rim);
+  for(const vent of vents)panel(dashPanel(...vent),[256,128,512,192]);
+  B.box(stackX,y-.24,z+.012,.306,.253,.031,rim);
   panel(screen,[0,128,256,256]);
-  panel(dashPanel(stackX,y-.185,z+.052,.238,.061),[256,192,512,256]);
+  panel(dashPanel(...climate),[256,192,512,256]);
   B.box(.37,y-.126,z+.02,.115,.019,.015,metal);
   if(!roadster){
     const h=top+.117;
@@ -146,4 +174,4 @@ function doorPanel(B,s,x,base,z,h,len){
   B.box(x-s*.021,base+h*.765,z-len*.223,.048,.034,.143,0x13161b);
   B.box(x-s*.046,base+h*.772,z-len*.214,.014,.016,.095,metal);
 }
-export {stackX,cabinArt,dashPanel,instrumentFaces,dashboard,seatInserts,doorPanel};
+export {stackX,dashLayout,cabinArt,dashPanel,dashboard,seatInserts,doorPanel};

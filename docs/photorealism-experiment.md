@@ -27,6 +27,68 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Dashboard materials and cabin lighting
+
+[Watch the dashboard at dusk](../screenshots/fidelity/dashboard/index.html),
+[compare the centre console](../screenshots/fidelity/dashboard/stack.png)
+or [see the night view on Market Street](../screenshots/fidelity/driver/after/night.png).
+In the [experimental game](../dist/experiment.html), enter a car and press
+**V** after Far. Hold **T** to advance through sunset. The screens dim
+as the blue strip above the glovebox comes on. Try **B** to see both
+indicator arrows between the dials.
+
+The padded dashboard has fine grain, stitched seams and a brushed metal
+strip. The light follows the day–night clock, so cloud cover won't switch
+it off. The glow on nearby trim is simulated in the car material. It
+doesn't cast shadows or light the driver's arms. The car shader also
+skips reflection samples when the corresponding effect is off.
+
+In Driver view, `js/instrumenttrim.js` builds the raised dial rings, screen
+housing, slatted vents and three knobs into the same mesh as the live
+displays. They share the layout in `js/cabindetail.js` with the flat
+artwork seen through the windows. Only the active driver needs the extra
+geometry. The vents and climate controls are decorative. The map, speed,
+RPM, gear and indicators keep using live game data.
+
+### Dashboard compared with `d1af2b4`
+
+| Sedan in Driver view | Previous | Updated |
+|---|---:|---:|
+| Draw calls | 9 | 9 |
+| Triangles | 34,831 | 37,359 |
+| Textures | 7 | 7 |
+| Live display mesh buffers | 184 bytes | 226,644 bytes |
+| Live display texture | 256 KiB | 576 KiB |
+
+The live texture now measures 768 × 192 pixels and refreshes at most 20
+times a second. The extra mesh and pixel storage totals about 541 KiB.
+Total GPU memory was unavailable. The JavaScript bundle grew by 5,899
+bytes. All new artwork is generated in the game. No external assets
+or licences were added.
+
+The 960 × 540 comparison isolates the cabin against the sky. The map
+has no streets in this test. The separate Market Street run loads the
+world and checks turns, reverse, the starter and camera changes.
+
+| 36-frame dusk replay in Chromium with SwiftShader | Previous | Updated |
+|---|---:|---:|
+| Average frame time including readback | 301.13 ms | 283.38 ms |
+| Average FPS | 3.32 | 3.53 |
+| Approximate 1% low FPS (slowest frame) | 2.22 | 3.16 |
+| Time until character assets were ready | 7.65 s | 5.43 s |
+
+These are consecutive software-rendered runs after three warm-up frames.
+Frame timing excludes image encoding. Asset readiness excludes world
+startup. Timing varied considerably with machine load. An earlier run
+of the same updated build averaged 216.11 ms per frame, so this comparison
+can't establish a speedup. A hardware GPU test is still needed.
+
+```sh
+PREVIOUS_URL=file:///path/to/d1af2b4/dist/index.html node tools/visual-dashboard.js
+node tools/visual-dashboard.js
+node tools/visual-driver.js
+```
+
 ## Driver hands and steering
 
 [Replay the steering comparison](../screenshots/fidelity/steering/index.html)
@@ -284,11 +346,10 @@ can pass in front of the map.
   The pod follows the steering column so the roadster's deep dash no
   longer puts the needles behind the wheel. The screen sits farther right
   to clear the driver's hand.
-- One reusable 512 × 128 texture updates at most 20 times a second in
-  Driver view. It costs 256 KiB of pixel storage without mipmaps. The
-  display adds one draw call and four triangles. Other views use the
-  existing static artwork. The JavaScript bundle grew by 4,044 bytes.
-  No extra models, downloads or third-party assets are required.
+- The first version used a 512 × 128 texture and four triangles. The
+  JavaScript bundle grew by 4,044 bytes. The current display still uses
+  one draw call. See [Dashboard materials and cabin lighting](#dashboard-materials-and-cabin-lighting)
+  for the updated resolution and geometry.
 
 ### Matched views against `a465aac`
 
