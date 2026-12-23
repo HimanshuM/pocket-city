@@ -98,6 +98,7 @@ export * from './grass.js';
 export * from './shore.js';
 export * from './pools.js';
 export * from './weather.js';
+export * from './windscreen.js';
 export * from './skyline.js';
 export * from './interiors.js';
 export * from './oldshops.js';

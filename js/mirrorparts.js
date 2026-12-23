@@ -2,10 +2,11 @@
    car mesh. In local space +Z points out of the glass towards the driver. */
 import {TRIM,v3} from './index.js';
 
-function mirrorHousing(B,side,paint,center,angle){
+function mirrorHousing(B,side,paint,center,angle,compact=false){
   const wing=side!==0,s=Math.sin(angle),c=Math.cos(angle);
   const at=(x,y,d)=>[center[0]+x*c+d*s,center[1]+y,center[2]-x*s+d*c];
-  const w=wing ? .114 : .153,h=wing ? .072 : .046,r=wing ? .039 : .015,steps=wing?3:2;
+  const w=wing ? .114 : compact ? .126 : .153,h=wing ? .072 : compact ? .038 : .046;
+  const r=wing ? .039 : .015,steps=wing?3:2;
   // Walk the perimeter counterclockwise, rounding each corner separately.
   function ring(inset,d,scale=1){
     const points=[];
@@ -72,15 +73,28 @@ function buildMirrors(B){
   }
   if(!B.pilot||!seat)return;
   const roof=B._glass?.g,top=roof?roof.yr-.022:1.351;
-  const y=roof?Math.min(top-.073,seat.top+.984):1.337;
-  const z=roof?Math.max(seat.hz-.74,Math.min(seat.hz-.42,roof.rf-.08)):-.222;
-  const at=mirrorHousing(B,0,0x262a30,[-.055,y,z],-.34);
+  const compact=roof&&roof.yr-B._glass.yb<.5;
+  let x=-.055,y=1.337,z=-.222;
+  if(roof){
+    // Keep the tilted housing behind the glass at its uppermost corner.
+    // On steeply raked screens slide the mount down the glass a little
+    // to keep the right edge of the mirror in the driver's view.
+    const slope=(roof.rf-roof.zf)/(roof.yr-B._glass.yb);
+    y=Math.min(top-.073,seat.top+.984);
+    const clearance=roof.zf+slope*(y+(compact ? .038 : .046)-B._glass.yb)+(compact ? .08 : .09);
+    const distance=compact ? .394 : .445;
+    const drop=slope>0?Math.min(.036,Math.max(0,clearance-seat.hz+distance)/slope):0;
+    y-=drop;
+    z=Math.max(clearance-slope*drop,seat.hz-.74,Math.min(seat.hz-.42,roof.rf-.08));
+    x-=Math.max(0,distance-(seat.hz-z));
+  }
+  const at=mirrorHousing(B,0,0x262a30,[x,y,z],-.34,compact);
   // The roadster's top rail takes the place of the headliner.
   if(roof){
     // Rise behind the top edge before turning toward the headliner.
     const bend=at(0,.064,-.022);
     B.tube(...at(0,.031,-.022),...bend,.013,.011,TRIM,8);
-    B.tube(...at(0,.064,-.031),-.055,top,roof.rf+.025,.011,.014,TRIM,8,{bot:true});
+    B.tube(...at(0,.064,-.031),x,top,roof.rf+.025,.011,.014,TRIM,8,{bot:true});
   }else B.tube(...at(0,0,-.021),-.055,top,-.294,.012,.016,TRIM,8);
 }
 export {mirrorHousing,buildMirrors};

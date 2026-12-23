@@ -27,6 +27,56 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Rain on the windscreen
+
+[Watch the wipes side by side](../screenshots/fidelity/windscreen/index.html)
+or compare the [sedan](../screenshots/fidelity/windscreen/sedan.png)
+and [city car](../screenshots/fidelity/windscreen/city.png).
+In the [experiment](../dist/experiment.html), enter a car with **E**,
+press **V** until Driver appears, then use **R** for rain and **R** again
+for a storm. The blades speed up in heavier rain and finish their return
+stroke when the shower ends. Switching back to chase view keeps them running.
+
+The detailed player's car uses one detachable windscreen assembly. Its
+rubber seals, glass and blade travel follow the dimensions of each model.
+The narrow city car gets one longer blade. The rear-view mirror sits
+inside the sloping glass, with a smaller housing for low roofs.
+The shader uses each blade's angle and speed to work out how long ago it
+passed a point. Water beads and trails reform there over time. Simple
+rain omits the fine droplets and turning reflections off removes the
+dashboard reflection.
+
+The dashboard reflection is an approximation of its top edge and
+instrument hood. Drops don't refract the street behind them. Traffic and
+parked cars retain their existing low-cost glass. No new textures, external
+assets or licences were needed. The next useful test would be visibility
+under streetlights on a wet night.
+
+### Market Street compared with `2f7bd59`
+
+The offline comparison covers all 11 car models. To reproduce it, set
+`PREVIOUS_URL` to the file URL of the earlier build's `dist/index.html`
+for the first run of `node tools/visual-windscreen.js`. Run it again
+without the variable to check the new build and create the gallery.
+
+| 1280 × 720 in Chromium on AMD Radeon Graphics | Previous | Updated |
+|---|---:|---:|
+| Mean frame time | 30.77 ms | 32.41 ms |
+| Average FPS | 32.50 | 30.86 |
+| Approximate 1% low FPS | 27.70 | 22.40 |
+| Sedan draw calls | 352 | 355 |
+| Sedan triangles | 2,007,110 | 2,007,540 |
+| Textures | 51 | 51 |
+| Time to first ready scene | 14.32 s | 14.52 s |
+
+The 120 timed frames use the taxi on Market Street in a thunderstorm
+with live mirrors on High. The vehicle stays in place with its speed
+set to 43 km/h. Each frame includes a one-pixel readback to wait for the
+GPU. Image encoding is excluded. The 1% low uses the two slowest frames,
+so a single stall can move it considerably. This short test doesn't cover
+world streaming. GPU memory was unavailable. The built script grew by
+7,606 bytes. The gallery uses a separate 48-frame recording in the sedan.
+
 ## Shadows on Market Street
 
 [Compare the shadows in motion](../screenshots/fidelity/shadows/index.html)

@@ -18,7 +18,7 @@ import {AMBER,CAR_FADE,CSHADOW_SEE,LR,carFadeMat,carGlassMat,carGrille,carParts,
   lampUnit,sideSeam,updateCarLamps,wheelModel,wheelModelLo} from './carparts.js';
 import {BIKE_MIX,BIKE_SHARE,BIKE_STAND,BUSES,CAYT,DAMAGED,TAXI_COL,bikeBody,bikeLean,bikeRider,busChooseNext,busDrive,busTurned,
   carHorn,dmgGeo,dmgRepair,hasSignals,helmDone,helmOn,helmPut,lookScenes,lookSlow,peds,player,signalAt,taxiChooseNext,
-  taxiCityAt,taxiDrive,updateKnocked,wheelieFront} from './index.js';  // (files loaded later: index.js runs every module in order)
+  taxiCityAt,taxiDrive,updateKnocked,updateWindscreen,wheelieFront} from './index.js';  // (files loaded later: index.js runs every module in order)
 const traffic=[],freeCars=[];  // (how many traffic cars: OPT.traffic, the 'Traffic' setting)
 /* car types. Models face -z, y is the bottom of each box. hw/hl = half width/length (collisions), wr = wheel
    radius, wx/wz = wheel positions, top = top speed in m/s (x 3.6 = km/h), accel/steer/grip = handling,
@@ -128,6 +128,13 @@ function carGlass(B,col,g){const {zf,zr,rf,rr,yr,wr}=g,pc=g.pillar??g.roof??col,
     if(g.sail){const [cz,ct]=g.sail;facet(B,[SD(sx,cz,0,0.008),SD(sx,zr,0,0.008),SD(sx,rr,1,0.008),SD(sx,rr-ct,1,0.008)],pc,sn);
       facet(B,[SD(sx,cz-0.035,0,0.01),SD(sx,cz,0,0.01),SD(sx,rr-ct,1,0.01),SD(sx,rr-ct-0.035,1,0.01)],TRIM,sn);}}
   if(B.lo)return;
+  if(B.liveScreen){
+    B.screen={yb,zf,yr,rf,wb,wr,side:.074};
+    // Recess the seal inside the painted pillars and under the roof lip.
+    for(const s of [-1,1])carBar(B,WS(s,.077,.015,-.003),WS(s,.077,.976,-.003),nW,.017,.021,TRIM);
+    carBar(B,WS(-1,.071,.965,-.004),WS(1,.071,.965,-.004),nW,.024,.02,TRIM);
+    return;
+  }
   // wipers resting at the bottom of the windscreen
   const ws=(a,t)=>v3.add(v3.add(v3.add(F(-1),v3.sub(F(1),F(-1)),a),v3.sub(v3.add(TF(-1),v3.sub(TF(1),TF(-1)),a),v3.add(F(-1),v3.sub(F(1),F(-1)),a)),t),nW,0.012);
   for(const a of [0.08,0.52])carBar(B,ws(a,0.05),ws(a+0.38,0.16),nW,0.022,0.02,TRIM);}
@@ -351,6 +358,7 @@ const CAR_TYPES={
       B.box(0,.73,-.526,1.56,.133,.14,TRIM);
       const corners=[[-.78,.854,-.582],[.78,.854,-.582],[.699,1.351,-.294],[-.699,1.351,-.294]];
       facet(B,corners,GLASS,[0,0,-1]);
+      if(B.liveScreen)B.screen={yb:corners[0][1],zf:corners[0][2],yr:corners[2][1],rf:corners[2][2],wb:corners[1][0],wr:corners[2][0],side:.026};
       for(const i of [1,2,3])B.tube(...corners[i],...corners[(i+1)%4],.027,.027,TRIM,7);
     }else B.loft([[-0.62,0.8,0.86,0.78],[-0.45,0.8,1.18,0.76]],GLASS,{nT:3,tumble:0.9,seg:12,dark:1});  // windscreen
     for(const sx of [-1,1])B.loft([[0.95,0.8,0.98,0.22],[1.6,0.78,0.88,0.16]],col,{x:sx*0.36,seg:8});  // humps behind the seats
@@ -376,11 +384,12 @@ const carGloss=c=>c===GLASS?0.85:c===CHROME?0.6:c===TRIM||c===BUMP||c===0x16181c
 const CAR_GEO=new Map();
 // (rider: a bike with its rider on it, for traffic: bikeRider in js/bikes.js. open: the model for a car near you, its
 // glass a third geometry of its own (see-through: carGlassMat) and its cabin inside (carCabin in js/carparts.js), with
-// a driver if open is 'd', the player's recessed cabin if 'p')
+// a driver if open is 'd', the recessed cabin if 'p' or the active car with moving wipers if 'w')
 function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col+(lo?'|lo':'')+(rider?'|r':'')+(open?'|o'+open:'');let g=CAR_GEO.get(key);
   if(!g){const T=CAR_TYPES[type],B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;
     if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.driver=open==='d';
-      B.pilot=open==='p'||detailed('vehicles')||detailed('npc');
+      B.liveScreen=open==='w';
+      B.pilot=B.liveScreen||open==='p'||detailed('vehicles')||detailed('npc');
       B.empty=open==='e';
     }
     if(T.bike&&detailed('vehicles')){
@@ -388,6 +397,7 @@ function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col
       bikeBody(B,L,type,col);
     }else T.build(B,L,col);
     if(rider)bikeRider(B,T,col);if(B._drv)T._drv=B._drv;
+    if(B.screen)T.screen=B.screen;
     g=open?[B.build(),L.build(),B.gl.build()]:[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
   return g;}
 // a parked car that's only scenery, baked into a block's builder gb (no draw call of its own): the low-detail model
@@ -439,6 +449,7 @@ function updateWheels(dt,F){
     if(T.bike)for(let i=0;i<2;i++){_we.set(c.spin,i?0:c.wsteer,0);_wq.setFromEuler(_we);if(!i&&c.wh){const f=wheelieFront(T,c.wh);_wp.set(0,f[0],f[1]);}else _wp.set(0,T.wr,i?T.wz:-T.wz);put();}  // (a bike: two thin ones in the middle)
     else for(let i=0;i<4;i++){_we.set(c.spin,i<2?c.wsteer:0,0);_wq.setFromEuler(_we);_wp.set(i%2?T.wx:-T.wx,T.wr,i<2?-T.wz:T.wz);put();}};  // front pair first (cars face -z)
   traffic.forEach(add);freeCars.forEach(add);if(player.car)add(player.car);
+  updateWindscreen(dt);
   for(const ch of chunks.values())ch.parked.forEach(add);
   wheels.count=n;wheelsLo.count=m;carShadowDone();helmDone();wheels.instanceMatrix.needsUpdate=true;wheelsLo.instanceMatrix.needsUpdate=true;
 }
@@ -463,7 +474,7 @@ function carLod(c,d){
   const body=c.rig.children[0],b=player.board;
   // Keep the recessed footwell and cushions visible through the doorway.
   const pilot=(b?b.c===c&&!b.pass&&!c.jackD&&b.ph!=='walk':c.drv&&c===player.car)&&player.man.visual,
-  drv=pilot||c.occupant?'p':(c.src==='traffic'||c.wreck||c.jackD)&&!c.drvOut?'d':'e',gs=c.gs||(c.gs={});
+  drv=pilot&&c===player.car&&c.drv?'w':pilot||c.occupant?'p':(c.src==='traffic'||c.wreck||c.jackD)&&!c.drvOut?'d':'e',gs=c.gs||(c.gs={});
   const get=k=>gs[k]||(gs[k]=dmgGeo(c,k==='n'?carGeo(c.type,c.col)[0]:k==='f'?carGeo(c.type,c.col,true)[0]:carGeo(c.type,c.col,false,false,k[1])[0]));  // (a dented car's own copies: js/damage.js)
   get('n');if(!Object.values(gs).includes(body.geometry))return;
   // The open roadster has no roof to hide an empty cabin at medium range.
