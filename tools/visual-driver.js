@@ -46,7 +46,7 @@ try{
         check(!renderer.getContext().getError(),'WebGL error');
       }
       setCam(2);
-      if(!previous){cycleCam();check(cameraChoice()===3&&OPT.cam===2,'driver choice');}
+      if(!previous){cycleCam();check(cameraChoice()===3&&OPT.carCam===2&&OPT.cam===0,'driver choice');}
       c.v=14;
       if(!previous)for(let i=0;i<24;i++)updateAudio(.05,{y:1});
       frame(type);
@@ -80,7 +80,7 @@ try{
       carDriveOff(c);p.car=null;disposeCar(c);
       if(!previous){
         updateCamera(.016,focus(),performance.now());updateInstruments(.016);
-        check(!cam.driver&&!instruments.mesh.visible&&cameraChoice()===2&&!canDriveView(),'exit');
+        check(!cam.driver&&!instruments.mesh.visible&&cameraChoice()===0&&!canDriveView(),'exit');
       }
       return {shots,stats};
     },{type,previous:!!previous,quick});

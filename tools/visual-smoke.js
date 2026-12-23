@@ -387,6 +387,7 @@ async function run(visuals,missing=false){
     // Exercise actual keyboard and settings controls after the world comparisons.
     if(m.visual){
       pocketCity.goTo(c.obj.position.x-1.6,c.obj.position.z);
+      setCam(1);
       boardIn(c);advance();
       $('go').click();setMuted(true);setCam(2);
       const key=code=>{for(const kind of ['keydown','keyup'])dispatchEvent(new KeyboardEvent(kind,{code}));};
@@ -394,7 +395,8 @@ async function run(visuals,missing=false){
       if(!playing()||!canDriveView())throw Error('Cannot start driving test');
       key('KeyV');
       if(cameraChoice()!==3)throw Error('V did not select Driver');
-      if(JSON.parse(localStorage.getItem(SETTINGS_KEY)).cam!==2)throw Error('Driver setting persisted');
+      const prefs=JSON.parse(localStorage.getItem(SETTINGS_KEY));
+      if(prefs.cam!==1||prefs.carCam!==2||!prefs.driverView)throw Error('Independent camera preferences');
       const frame=()=>{
         updateCamera(.05,focus(),performance.now());updateAudio(.05,input);updateInstruments(.05);
       };
@@ -412,7 +414,15 @@ async function run(visuals,missing=false){
       for(let i=0;i<20;i++){drive(.016,{x:0,y:1,jump:false});frame();}
       if(!cam.driverOn||!motor.gear||motor.rpm<=0||!Number.isFinite(camera.position.y))throw Error('Muted driving');
       boardOut();frame();advance();
-      if(cam.driverOn||cam.fpOn||instruments.mesh.visible||cameraChoice()!==0)throw Error('Stale driver view');
+      if(cam.driverOn||cam.fpOn||instruments.mesh.visible||cameraChoice()!==1)throw Error('Walking camera lost');
+      key('KeyV');boardIn(c);advance();frame();
+      if(!cam.driverOn||cam.driver!==c||!instruments.mesh.visible)throw Error('Driver view lost');
+      key('KeyV');key('KeyV');frame();
+      boardOut();frame();advance();
+      if(cameraChoice()!==2||cam.driverOn)throw Error('Foot distance overwritten');
+      boardIn(c);advance();frame();
+      if(cameraChoice()!==1||cam.driverOn)throw Error('Chase distance overwritten');
+      boardOut();frame();advance();
     }
     return {loaded:!!m.visual,data:{trace,lots,solids,save,cameraStart,rooms,forest,island,route,tiles,castle,lighthouse,marina,beach}};
   },missing);

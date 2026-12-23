@@ -332,7 +332,10 @@ In the [experimental game](../dist/experiment.html), get into a car with **E**.
 Press **V** after Far, or choose **Driver** under **O → Camera**.
 Move the mouse or drag to look around. After 1.2 seconds without input,
 the view eases back toward the road. Press **V** again for Close.
-Getting out in Driver restores your last external camera setting.
+Walking and driving distances are saved separately. Getting out restores
+the walking view. The next eligible car also remembers Driver view,
+even after a reload. Bikes and taxi rides use the last chase distance
+without clearing the Driver preference.
 The option appears only when the detailed player is seated at the wheel.
 Bikes, passenger rides and the original visuals keep their usual views.
 

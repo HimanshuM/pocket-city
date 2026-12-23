@@ -30,7 +30,7 @@ const SET_ROWS=[
   ['plants','Plants','Leaves on the trees and bushes; tufts of grass and wild flowers near you on open ground.',[[0,'Plain'],[1,'Some'],[2,'Lush']]],
   ['film','Film look','Colours like a camera: soft highlights, richer colour. Costs one extra step a frame.',[[false,'Off'],[true,'On']]],
   ['skyline','Distant skyline','The far-off city beyond the streets around you.',[[false,'Off'],[true,'On']]],
-  ['cam','Camera','Press V to change views on foot or in a car.',[[0,'Close'],[1,'Medium'],[2,'Far']]],
+  ['cam','Camera','V changes the view. Walking and driving distances are saved separately.',[[0,'Close'],[1,'Medium'],[2,'Far']]],
   ['fps','Show FPS','Frames per second, top left. About 30 or more feels smooth.',[[false,'Off'],[true,'On']]]];
 const PRESET_NAMES={low:'Low',medium:'Medium',high:'High',custom:'Custom'};
 
@@ -88,7 +88,7 @@ function drawSettings(){
   for(const [key,label,help,choices] of SET_ROWS){
     const row=document.createElement('div');row.className='setrow';
     const driver=key==='cam'&&canDriveView();
-    const hint=driver?'Press V to change views. Driver lasts until you get out.':help;
+    const hint=driver?'V changes the view. Your driving view is remembered across cars.':help;
     row.innerHTML=`<div><b>${label}</b><small>${hint}</small></div>`;const seg=document.createElement('div');seg.className='seg';
     const views=driver?[...choices,[CAM_MODES.length,'Driver']]:choices;
     const selected=key==='cam'?cameraChoice():OPT[key];

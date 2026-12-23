@@ -13,7 +13,7 @@ import {MR_TH,mtnInTunnel} from './mountains.js';
 import {cam,player} from './player.js';
 import {boatCamera,heliCamera,intCeil,nwFlyCamera,planeCamera,spaceCam,spaceTight,spaceUnder,tunIn,v2Ceil,v2Indoor} from './index.js';  // (files loaded later: index.js runs every module in order)
 const camDir=new THREE.Vector3(),_camTgt=new THREE.Vector3();
-// How closely the camera follows you (the Camera setting, OPT.cam; V steps through them). Close: on foot `foot` m
+// How closely the camera follows you (V steps through the Camera settings). Close: on foot `foot` m
 // behind you and `sh` m to your right, so you stand left of the middle and look past your shoulder (cam.sx: eased to
 // 0 where a wall is in the way on that side), turning about a point `eye` above your feet, `pitch` its tilt to start
 // with, through a narrower lens `fov`; behind a car `car` m (plus its type's own T.cam: all of it for a big vehicle,
@@ -24,21 +24,31 @@ const CAM_MODES=[
   {name:'Close', foot:3.6,sh:0.5, eye:1.62,pitch:0.14,fov:54,car:6.2,ck:0.7, cv:0.05, cy:1.75,cp:0.12,ct:0.045,cpf:0.03, cfov:56},
   {name:'Medium',foot:4.5,sh:0.3, eye:1.66,pitch:0.22,fov:58,car:7.8,ck:0.85,cv:0.065,cy:1.68,cp:0.19,ct:0.02, cpf:0.045,cfov:59},
   {name:'Far',   foot:5.5,sh:0,   eye:1.7, pitch:0.32,fov:62,car:9.5,ck:1,   cv:0.08, cy:1.6, cp:0.26,ct:0,    cpf:0.06, cfov:62}];
-const camMode=()=>CAM_MODES[OPT.cam]||CAM_MODES[0];
-// Driver is temporary. Keep the saved chase distance when getting out or changing vehicles.
+// Seed both distances from the shared preference on older saves. Driver
+// is a separate preference so a bike or passenger ride can use chase view.
+if(!CAM_MODES[OPT.carCam])OPT.carCam=OPT.cam;
+const chaseVehicle=()=>player.car||player.taxi?.c;
+const chaseChoice=()=>chaseVehicle()?OPT.carCam:OPT.cam;
+const camMode=()=>CAM_MODES[chaseChoice()]||CAM_MODES[0];
 function canDriveView(){
   const c=player.car;
   return !!(c?.drv&&c.T._drv?.seat&&player.man.visual&&!player.board&&!player.fly);
 }
-function cameraChoice(){return cam.driver&&cam.driver===player.car?CAM_MODES.length:OPT.cam;}
-// (changing it on foot tilts the camera by the difference, so each starts from its own usual tilt)
+function cameraChoice(){return OPT.driverView&&canDriveView()?CAM_MODES.length:chaseChoice();}
 function setCam(i){
   if(i===CAM_MODES.length){
-    if(canDriveView()){cam.driver=player.car;cam.glance=cam.tilt=0;}
+    if(canDriveView())OPT.driverView=true;
     return;
   }
-  cam.driver=null;
-  const was=camMode();OPT.cam=i;const M=camMode();if(!player.car)cam.pitch=clamp(cam.pitch+M.pitch-was.pitch,-1.4,1.25);}
+  if(!CAM_MODES[i])return;
+  if(chaseVehicle()){
+    OPT.carCam=i;
+    if(canDriveView())OPT.driverView=false;
+  }else{
+    const was=camMode();OPT.cam=i;
+    cam.pitch=clamp(cam.pitch+camMode().pitch-was.pitch,-1.4,1.25);
+  }
+}
 cam.pitch=camMode().pitch;cam.sx=0;
 function look(mx,my){
   if(cam.driver){
@@ -83,10 +93,15 @@ function driverCamera(c,dt,now){
 }
 function updateCamera(dt,F,now){
   const leaving=cam.driverOn;
-  cam.driverOn=!!(cam.driver&&cam.driver===player.car&&canDriveView());
+  const riding=!!chaseVehicle();
+  if(cam.riding&&!riding)cam.pitch=camMode().pitch;
+  cam.riding=riding;
+  const driver=cameraChoice()===CAM_MODES.length?player.car:null;
+  if(driver!==cam.driver)cam.glance=cam.tilt=0;
+  cam.driver=driver;
+  cam.driverOn=!!driver;
   cam.fpOn=cam.driverOn;
   if(cam.driverOn){cam.fp=false;driverCamera(cam.driver,dt,now);return;}
-  cam.driver=null;
   if(leaving){
     cam.yaw=player.car?.h??player.h;
     cam.pitch=player.car?camMode().cp:camMode().pitch;
@@ -105,7 +120,7 @@ function camMain(dt,F,now,snap=false){
   if(player.wheel){wheelCamera(dt);return;}
   if(player.train){rideCamera(dt);return;}  // riding a train (js/trains.js)
   if(player.bus){busCamera(dt);return;}  // riding a bus (js/bus.js)  // on the big wheel (js/pier.js)
-  const c=player.car||(player.taxi&&player.taxi.c);  // (in a taxi, js/taxi.js: the same camera, behind the cab)
+  const c=chaseVehicle();  // (in a taxi, js/taxi.js: the same camera, behind the cab)
   const sp=c?Math.hypot(c.v,c.vl):0,fast=clamp(sp/34,0,1),M=camMode();
   if(c&&now-cam.lastLook>1200){
     // swing behind the car; during a slide, partly toward the direction of travel so you see the car's side.
