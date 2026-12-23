@@ -1,0 +1,134 @@
+// Matching vehicles in all three mirrors. The red hatchback is on the driver's left.
+import {marketScene,models} from './driver-scene.js';
+import {chromium} from 'playwright';
+import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+
+const previous=process.env.PREVIOUS_URL,quick=!!process.env.QUICK;
+const dir='screenshots/fidelity/mirrors/'+(previous?'before':'after');
+mkdirSync(dir,{recursive:true});
+const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{
+  const page=await browser.newPage({viewport:{width:960,height:540}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,240));}});
+  const report=await marketScene(page,previous);
+  await page.evaluate(()=>{
+    const road=RD_EDGES.find(e=>e.name==='Market Street'),a=edgeAt(road,64);
+    const h=Math.atan2(-a.nz,a.nx);
+    const place=(c,x,z)=>{
+      placeCar(c,a.x+x*Math.cos(h)+z*Math.sin(h),a.z-x*Math.sin(h)+z*Math.cos(h),h);
+      // Settle the body on the same incline as drive() before taking the picture.
+      const pos=c.obj.position,len=c.T.hl*.8;
+      const height=d=>slopeY(pos.x-d*Math.sin(h),pos.z-d*Math.cos(h),pos.y);
+      c.obj.rotation.order='YXZ';
+      c.obj.rotation.x=Math.atan2(height(len)-height(-len),2*len);
+    };
+    const follow=(type,col,x,z)=>{
+      const b=makeCar(col,type);b.src='free';freeCars.push(b);place(b,x,z);return b;
+    };
+    follow('hatch',0xf33320,-3.25,7);follow('city',0x2787ed,3.25,7);
+    const behind=follow('sedan',0xffb923,0,11);
+    window.fixture={place,behind};
+  });
+  for(const type of quick?models.slice(0,4):models){
+    const {shots,stats}=await page.evaluate(({type,previous,quick})=>{
+      const p=player,c=makeCar(0x2c5277,type),shots={},stats={};
+      const {place,behind}=fixture;
+      const gl=renderer.getContext(),pixel=new Uint8Array(4);
+      const check=(ok,msg)=>{if(!ok)throw Error(type+' '+msg);};
+      place(c,0,0);p.car=c;carGeo(type,c.col,false,false,'e');carDriveOn(c);rigRest(p.man);
+      const F=focus();
+      setCam(2);cycleCam();c.v=10;OPT.refl=2;
+      function frame(name,yaw=0){
+        const start=performance.now();
+        cam.glance=yaw;cam.lastLook=start;
+        updateWheels(.05,F);updateCamera(.05,F,start);drawMap(F);
+        updateAudio(.05,{y:1});updateInstruments(.05);
+        renderer.info.reset();renderFrame();
+        gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        const {calls,triangles}=renderer.info.render;
+        stats[name]={calls,triangles,textures:renderer.info.memory.textures,ms:Math.round(performance.now()-start)};
+        shots[name]=canvas.toDataURL();
+        if(!previous){
+          check(driverMirrors.mesh.visible===!!OPT.refl,'mirror visibility');
+          if(OPT.refl)check(driverMirrors.target.width===(OPT.refl===2?512:256),'mirror size');
+          check(c.obj.visible&&renderer.shadowMap.autoUpdate&&renderer.getRenderTarget()===null,'render state');
+        }
+        check(!gl.getError(),'WebGL error');
+      }
+      frame(type);
+      if(type==='sedan'&&!previous){
+        const {target}=driverMirrors,{width,height}=target;
+        const data=new Uint8Array(width*height*4);
+        renderer.readRenderTargetPixels(target,0,0,width,height,data);
+        const cv=document.createElement('canvas');cv.width=width;cv.height=height;
+        const ctx=cv.getContext('2d');
+        const row=width*4;
+        for(let y=0;y<height;y++)ctx.putImageData(new ImageData(new Uint8ClampedArray(data.buffer,y*row,row),width,1),0,height-y-1);
+        shots.rear=cv.toDataURL();
+        // Rear camera faces backwards. The panes reverse its X axis again.
+        let red=0,blue=0;
+        for(let i=0;i<data.length;i+=4){
+          const x=i/4%width,r=data[i],b=data[i+2];
+          if(x>width*.65&&r>125&&r>b*2)red++;
+          if(x<width*.35&&b>85&&b>r*2)blue++;
+        }
+        check(red>80&&blue>80,'missing traffic or wrong handedness');
+        const {next}=driverMirrors;
+        const calls=renderer.info.render.calls;
+        updateDriverMirrors(next-1);
+        check(driverMirrors.next===next&&renderer.info.render.calls===calls,'mirror refresh limit');
+      }
+      if(type==='sedan'){
+        frame('left',.71);frame('right',-1.04);
+        if(!quick){
+          place(behind,0,7);frame('close');place(behind,0,11);
+          setDayT(.02);updateSky(0,F);updateLight(0);frame('night');
+          setDayT(.41);updateSky(0,F);updateLight(0);
+          OPT.refl=1;frame('low');
+          OPT.refl=0;frame('off');
+        }
+      }
+      cycleCam();updateCamera(.016,F,performance.now());updateInstruments(.016);
+      if(!previous){
+        updateDriverMirrors();
+        check(!driverMirrors.mesh.visible&&!driverMirrors.car,'mirror still on outside');
+      }
+      carDriveOff(c);p.car=null;disposeCar(c);
+      return {shots,stats};
+    },{type,previous:!!previous,quick});
+    for(const [name,data] of Object.entries(shots))writeFileSync(dir+'/'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
+    Object.assign(report,stats);console.log(type,stats[type]);
+  }
+  if(!previous&&!quick&&existsSync(dir+'/../before/taxi.png')){
+    const labels={sedan:'Sedan',left:'Look left',right:'Look right',close:'Car approaching',night:'After dark',
+      low:'Low reflections',off:'Reflections off'};
+    for(const id of models)labels[id]=id==='suv'?'SUV':id[0].toUpperCase()+id.slice(1);
+    const options=Object.entries(labels).map(([key,title])=>'<option value="'+key+'">'+title+'</option>').join('\n');
+    const html=readFileSync('tools/visual-gestures.html','utf8').split('<footer')[0]
+      .replace(/<option[\s\S]*?<\/select>/,options+'</select>')
+      .replace('People on the move','Driver mirrors').replace('Street life','Driver mirrors')
+      .replaceAll('pedestrian rendering','driver view')+`
+      <p>Look for a red hatchback on the left, a yellow sedan behind and a blue car on the right.
+      Switch to Car approaching to see the yellow sedan move closer.</p>
+      </main>
+      <script>
+        const view=document.getElementById('view');
+        function show(){
+          document.getElementById('old').src='before/'+view.value+'.png';
+          document.getElementById('fresh').src='after/'+view.value+'.png';
+        }
+        view.onchange=show;show();
+      </script></html>`;
+    writeFileSync(dir+'/../index.html',html);
+    await page.goto(new URL('../'+dir+'/../index.html',import.meta.url).href);
+    for(const key of Object.keys(labels)){
+      await page.selectOption('#view',key);
+      await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
+    }
+  }
+  assert.deepEqual(errors,[]);
+  writeFileSync(dir+'/report.json',JSON.stringify(report,null,2));
+}finally{await browser.close();}

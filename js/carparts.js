@@ -3,7 +3,7 @@ import {cabinArt,dashboard,doorPanel,seatInserts} from './cabindetail.js';
 import {detailed} from './visuals.js';
 import * as THREE from 'three';
 import {HAIRS,R0,SKINS,clamp,shade} from './util.js';
-import {scene} from './renderer.js';
+import {scene,TRAFFIC_LAYER} from './renderer.js';
 import {carLightMat,carMat} from './textures.js';
 import {GB} from './geometry.js';
 import {groundY} from './world.js';
@@ -444,7 +444,7 @@ const carShadows=(()=>{const N=64,cv=document.createElement('canvas');cv.width=c
   g.putImageData(im,0,0);const tex=new THREE.CanvasTexture(cv);
   const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({color:0x000000,map:tex,transparent:true,opacity:0.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6}),CSHADOW_MAX);
-  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.renderOrder=1;m.count=0;scene.add(m);return m;})();
+  m.layers.enable(TRAFFIC_LAYER);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.renderOrder=1;m.count=0;scene.add(m);return m;})();
 const _csm=new THREE.Matrix4(),_csp=new THREE.Vector3(),_csq=new THREE.Quaternion(),_css=new THREE.Vector3(),_csy=new THREE.Vector3(0,1,0);
 let _csn=0;
 function carShadowAdd(c){if(_csn>=CSHADOW_MAX||!c.obj.visible)return;const o=c.obj.position,T=c.T;

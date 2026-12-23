@@ -208,7 +208,7 @@ const peds=[],MAXP=72,MAXKIDS=24,MAXPLAY=15;  // (and the children playing in th
 const crowdMat=new THREE.MeshLambertMaterial({vertexColors:true});
 function crowdPart(boxes,n){
   const B=new GB();boxes(B);const m=new THREE.InstancedMesh(B.build(),crowdMat,n);
-  m.setColorAt(0,new THREE.Color());m.count=0;m.castShadow=true;m.frustumCulled=false;scene.add(m);return m;}
+  m.userData.crowdPart=true;m.setColorAt(0,new THREE.Color());m.count=0;m.castShadow=true;m.frustumCulled=false;scene.add(m);return m;}
 // a crowd of up to n people: white parts are tinted per person by the instance colour; the eyes stay dark
 // (the shoes and eyes keep their own dark colour, tinted a little; the hands are a part of their own, in the skin colour)
 const makeCrowd=n=>detailed('npc')?streetCrowd(n,crowdMat,crowdPart,ppLoft):({

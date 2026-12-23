@@ -400,6 +400,8 @@ async function run(visuals,missing=false){
       };
       frame();
       if(!cam.driverOn||!instruments.mesh.visible)throw Error('V did not enable driver view');
+      updateDriverMirrors();
+      if(driverMirrors)throw Error('Mirrors allocated with reflections off');
       key('KeyO');
       const button=name=>[...$('setRows').querySelectorAll('button')].find(b=>b.textContent===name);
       if(!button('Driver')?.classList.contains('on'))throw Error('Camera selection');

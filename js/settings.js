@@ -25,7 +25,7 @@ const SET_ROWS=[
   ['dist','Draw distance','How far around you the city is built.',[[2,'Near'],[3,'Normal'],[4,'Far']]],
   ['traffic','Traffic','How many cars drive around.',[[14,'Light'],[22,'Normal'],[30,'Busy']]],
   ['crowd','Pedestrians','How many people walk around.',[[30,'Few'],[48,'Some'],[72,'Many']]],
-  ['refl','Reflections','Cars mirror the street, the buildings and the sky around them.',[[0,'Off'],[1,'Low'],[2,'High']]],
+  ['refl','Reflections','Controls car reflections and live rear and side mirrors in Driver view.',[[0,'Off'],[1,'Low'],[2,'High']]],
   ['detail','Surface detail','Grain and cracks on roads, paving joints, patchy grass; windows with depth and rooms behind them.',[[false,'Off'],[true,'On']]],
   ['plants','Plants','Leaves on the trees and bushes; tufts of grass and wild flowers near you on open ground.',[[0,'Plain'],[1,'Some'],[2,'Lush']]],
   ['film','Film look','Colours like a camera: soft highlights, richer colour. Costs one extra step a frame.',[[false,'Off'],[true,'On']]],

@@ -1,4 +1,5 @@
 // Offline Market Street drive. Hold simulation time still between captures.
+import {marketScene,models} from './driver-scene.js';
 import {chromium} from 'playwright';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -12,27 +13,7 @@ try{
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await page.route('https://**',r=>r.abort());
-  await page.addInitScript(()=>{
-    localStorage.clear();
-    Date.now=()=>1800000000000;
-    let seed=125;
-    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-    const raf=requestAnimationFrame.bind(window);
-    window.requestAnimationFrame=f=>raf(t=>{if(!window.pocketCity?.ready||window.loop!==f)f(t);});
-  });
-  const url=new URL(previous||new URL('../dist/index.html',import.meta.url));
-  url.search='?world=new&visuals=all&start=market';
-  const start=Date.now();
-  await page.goto(url.href);
-  await page.waitForFunction(()=>window.pocketCity?.ready,null,{timeout:150000});
-  await page.evaluate(async()=>{
-    await visualAssets.ready;setDayT(.41);
-    loop(last+1000/60);
-    renderer.info.autoReset=false;renderer.setPixelRatio(1);renderer.setSize(960,540,false);
-  });
-  const report={startupMs:Date.now()-start};
-  const models=['sedan','sports','van','roadster','pickup','suv','hatch','city','wagon','muscle','taxi'];
+  const report=await marketScene(page,previous);
   for(const type of quick?models.slice(0,4):models){
     const {shots,stats}=await page.evaluate(({type,previous,quick})=>{
       const c=makeCar(0x2c5277,type),p=player,shots={},stats={};

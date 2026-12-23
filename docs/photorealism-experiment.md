@@ -27,6 +27,90 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Driver mirrors
+
+[Compare the same views on Market Street](../screenshots/fidelity/mirrors/index.html).
+The red hatchback is to the left, the blue car to the right and the
+yellow sedan directly behind. Choose **Car approaching** to see the
+yellow sedan four metres closer.
+
+In the [experimental game](../dist/experiment.html), get into a car and
+press **V** after Far. Look right with the mouse or drag to check the
+passenger mirror. Use **O → Reflections** for the following options.
+
+| Reflections | Rear camera | Maximum updates per second | What you see |
+|---|---|---:|---|
+| High | 512 × 160 | 15 | Road, scenery, vehicles and pedestrian groups |
+| Low | 256 × 80 | 8 | Road, scenery and vehicles |
+| Off | Disabled | 0 | Original door housings and a clear windscreen |
+
+The Low graphics preset sets Reflections to Off. You can enable Low
+reflections separately. At that setting the rear camera skips frames
+when the engine updates the reflections on the paint.
+
+`js/drivermirrors.js` uses one wide camera just behind the car. It
+follows the road incline. The glass and mounts move with the suspension
+every frame. Each pane samples its own part of the picture, reversing
+left and right and correcting the perspective at the edges.
+The roadster uses the windscreen rail and the van can see past its
+cargo partition. The camera reuses the main shadows and skips the
+driver's own car. Its rendering layers keep traffic out of the existing
+paint reflections. The panes and mount share one mesh and one draw.
+
+This shared camera approximates the three viewpoints. It cannot see
+directly alongside the doors or show the car's own flanks. The scene
+cuts off at 85 m and omits fine details such as shop interiors.
+Turning your head reveals a different pane while the mirrors stay
+aimed down the road. A future improvement would be better coverage
+of vehicles overtaking beside the doors.
+
+### Matched views against `09b24b7`
+
+| Market Street view | Draw calls | Triangles |
+|---|---:|---:|
+| Sedan on High | 333 → 383 | 1,985,966 → 2,280,242 |
+| Sedan on Low | 287 → 336 | 1,848,146 → 2,125,070 |
+| Sedan with reflections off | 287 → 287 | 1,848,146 → 1,848,146 |
+| Sedan at night | 354 → 404 | 2,033,100 → 2,327,376 |
+| Roadster on High | 303 → 353 | 1,904,495 → 2,198,771 |
+| Van on High | 322 → 372 | 1,929,662 → 2,223,938 |
+
+The table counts complete frames that refresh the mirrors. Between
+refreshes, showing all three panes and the mount adds one draw and
+eight triangles. High uses one batch of simplified body parts for visible
+pedestrians, using the same joint positions and colours as the main view.
+This reduced the sedan's added triangles from 546,796 to 294,276 per
+refresh. Low omits the pedestrian batch.
+
+Peak texture count rose from 58 to 59. The reusable colour image takes
+320 KiB on High or 80 KiB on Low, plus a depth buffer. The optional
+pedestrian batch reserves another 76 KiB for transforms and colours.
+These resources are allocated on first use and retained for reuse.
+Total GPU memory was unavailable. The built script grew by 5,064 bytes.
+There are no new asset files, network requests or external licences.
+
+The test staged three following cars on the slope, moved the centre car
+four metres closer and checked both sides, night, the refresh interval,
+resolution changes and exit. Chromium used SwiftShader at 960 × 540.
+Across the 16 views after the first cold render, average time including
+pixel readback went from 3,154 to 3,448 ms (0.32 → 0.29 FPS). The
+slowest frame gives a rough 1% low of 0.25 → 0.24 FPS. Time through the
+first world frame went from 17.15 to 18.60 seconds, before mirror
+allocation. These are single software runs. Hardware frame rates and the
+average cost across repeated frames on a GPU remain unmeasured.
+
+The comparison uses two local builds. Keep the previous build and its
+models in a separate directory. The scripts generate the comparison
+under `screenshots/fidelity/mirrors/`.
+
+```sh
+npm run check
+npm run build
+PREVIOUS_URL=file:///path/to/previous/dist/index.html node tools/visual-mirrors.js
+node tools/visual-mirrors.js
+node tools/visual-smoke.js
+```
+
 ## Driver view
 
 [Compare the dashboards on Market Street](../screenshots/fidelity/driver/index.html).
@@ -46,9 +130,7 @@ of RPM. The centre display mirrors the minimap and shows speed, gears D1
 through D5, reverse, starter and engine-off states. **Z**, **X** and **B**
 flash the corresponding arrows with the exterior indicators. The map
 shows your surroundings without route guidance. On tight turns your arm
-can pass in front of the map, and the side mirrors remain decorative.
-The next useful driving improvement would be working mirrors with a
-low-cost option for slower devices.
+can pass in front of the map.
 
 ### How it works
 

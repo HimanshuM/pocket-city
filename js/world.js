@@ -5,7 +5,7 @@ import {AWN,BLD,BRICK_COLS,B_PAL,CAR_COLS,CH,COAST_CZ,CONT_COLS,FAC_PAL,FAR_CZ,G
   setTALL_PAL,shade} from './util.js';
 import {cityAt,coastAt,isCountry,isLand,islandAt} from './worldplan.js';
 import {drawStreetSigns} from './streets.js';
-import {REFL_LAYER,scene} from './renderer.js';
+import {REFL_LAYER,scene,TRAFFIC_LAYER} from './renderer.js';
 import {facadeMat,glowMat,propMat} from './textures.js';
 import {GB,swayed} from './geometry.js';
 import {AO,BRK_REC,DEPOT_AT,GPT_SITE,HW_BLOCKS,LANE_W,ML_TB,QUAY_COVER,RIV_BLOCKS,RIV_MOUTHS,airGlassMat,airportAt,
@@ -370,6 +370,7 @@ function makeChunk(cx,cz){
   k.I.indoor=true;  // (insides: plain grain, no wear, js/surface.js)
   const gl=meshOf(k.GL,airGlassMat,false),ins=meshOf(k.I,propMat,true);if(gl)gl.renderOrder=3;if(ins)ins.receiveShadow=false;  // (the airport's glass, and its insides: no shadows on them, so they're bright like a skylit hall)
   const mP=meshOf(P,propMat,true),mG=meshOf(k.G,glowMat,false),meshes=[meshOf(k.B,facadeMat,true),mP,meshOf(k.T,terMat,true),mG,gl,ins,meshOf(k.W,riverUnderMat,false),...poolMeshes(k.PL,k.PW,meshOf)].filter(Boolean);  // (k.W: the water under a river's bridges)
+  if(mP)mP.layers.enable(TRAFFIC_LAYER);
   meshes.forEach(m=>{if(m.material===facadeMat||m.material===glowMat||m.material===terMat)m.layers.enable(REFL_LAYER);grp.add(m);});scene.add(grp);  // (buildings, lights and hills are seen by the reflection snapshot, js/renderer.js; props are too small to be worth drawing again)
   const ch={key,cx,cz,grp,meshes,boxes:k.boxes,parked:[],signals:k.signals,lamps:k.lamps,hlamps:k.hlamps,lanes:k.lanes,doors:k.doors,raised:k.raised,rails:k.rails,paved:k.paved,glows:k.glows,type:k.type,peds:!coast&&!pw&&!yd&&!cty&&!es&&!rl&&!dp&&!RIV_BLOCKS.has(key)&&!castleTouch(cx,cz),cover:k.cover,coast:k.coast,hwy:k.hwy,river:k.river,shoreRow:dist==='shore'&&!RIV_MOUTHS.has(key)?'pc':dist==='quay'?'pa':null};
   for(const c of k.cars){c.src=ch;ch.parked.push(c);}

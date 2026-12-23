@@ -4,7 +4,7 @@ import {detailed} from './visuals.js';
 import * as THREE from 'three';
 import {CAR_COLS,CH,OLD_WORLD,OPT,R,R0,clamp,pick,shade,wrapA} from './util.js';
 import {cityAt,countryRoad,roadKey,roadLand} from './worldplan.js';
-import {camera,scene} from './renderer.js';
+import {camera,scene,TRAFFIC_LAYER} from './renderer.js';
 import {carLightMat,carMat,propMat} from './textures.js';
 import {GB} from './geometry.js';
 import {chunks,groundY} from './world.js';
@@ -144,6 +144,7 @@ function carBumper(B,z,y,w,col=BUMP,r=0.1,back=0.18){const f=Math.sign(z);if(B.l
   for(const sx of [-1,1]){const P=[[z,y-h*0.98,y+h*0.98,0.045],[z-f*back,y-h*0.85,y+h*0.85,0.035]];B.loft(f<0?P:P.reverse(),col,{x:sx*(w-0.035),nT:6,nB:6,seg:8,dark:0.7});}}
 // door mirrors, a dark grille and the dark sills under the doors
 function carDetails(B,col,o){const {mw,my,mz,gz,gy,gw,gh=0.16,sl}=o;if(B.lo)return;
+  if(B.pilot)B.mirrors={x:mw+.15,y:my+.016,z:mz+.142,roof:B._glass?.g.yr,front:B._glass?.g.rf};
   for(const sx of [-1,1]){B.tube(sx*(mw-0.05),my,mz,sx*(mw+0.12),my+0.02,mz+0.06,0.035,0.03,col,4);if(!detailed('vehicles'))B.blob(sx*(mw+0.13),my-0.06,mz+0.06,0.08,0.13,0.17,col,{seg:6,rings:3});}
   if(B.pilot&&B._glass&&!B._glass.g.anchor){
     const {g,yb,wb}=B._glass,t=clamp((my-yb)/(g.yr-yb),0,1);
@@ -390,6 +391,7 @@ function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col
       bikeBody(B,L,type,col);
     }else T.build(B,L,col);
     if(rider)bikeRider(B,T,col);if(B._drv)T._drv=B._drv;
+    if(B.mirrors)T.mirrors=B.mirrors;
     g=open?[B.build(),L.build(),B.gl.build()]:[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
   return g;}
 // a parked car that's only scenery, baked into a block's builder gb (no draw call of its own): the low-detail model
@@ -402,6 +404,7 @@ const sceneryCarType=f=>CAR_MIX[Math.min(CAR_MIX.length-1,f*CAR_MIX.length|0)];
 function makeCar(col,type='sedan',rider=false){
   const T=CAR_TYPES[type],ridden=rider&&!!T.bike,[bg,lg]=carGeo(type,col,!!T.bike&&detailed('vehicles'),ridden);
   const obj=new THREE.Group(),rig=new THREE.Group(),body=new THREE.Mesh(bg,carMat),lights=new THREE.Mesh(lg,carLightMat);
+  body.layers.enable(TRAFFIC_LAYER);lights.layers.enable(TRAFFIC_LAYER);
   body.castShadow=true;body.receiveShadow=true;rig.add(body,lights);obj.add(rig);scene.add(obj);if(T.bike)obj.rotation.order='YXZ';  // (a bike leans about its own length: rotation.z)
   // spin/wsteer drive the wheels; sy/svy (bounce) and pa/pw (nose up/down) are the body's springs
   return {T,type,col,rider:ridden,obj,rig,h:0,v:0,vl:0,steer:0,src:null,spin:0,wsteer:0,sy:0,svy:0,pa:0,pw:0,marks:[null,null]};
@@ -413,7 +416,7 @@ function makeCar(col,type='sedan',rider=false){
    the camera (CAR_NEAR), the low-detail one (carGeo's lo, as baked into scenery) beyond. */
 const WHEEL_R=0.35,WMAX=1024,WHEEL_NEAR=40,CAR_NEAR=70,CAR_IN=28;  // the wheel model's radius; each car type scales it to its own wr
 const wheels=new THREE.InstancedMesh(wheelModel(WHEEL_R),propMat,WMAX),wheelsLo=new THREE.InstancedMesh(wheelModelLo(WHEEL_R),propMat,WMAX);  // (the models: js/carparts.js)
-for(const w of [wheels,wheelsLo]){w.instanceMatrix.setUsage(THREE.DynamicDrawUsage);w.frustumCulled=false;w.castShadow=true;w.receiveShadow=true;w.count=0;scene.add(w);}
+for(const w of [wheels,wheelsLo]){w.layers.enable(TRAFFIC_LAYER);w.instanceMatrix.setUsage(THREE.DynamicDrawUsage);w.frustumCulled=false;w.castShadow=true;w.receiveShadow=true;w.count=0;scene.add(w);}
 const _wm=new THREE.Matrix4(),_wq=new THREE.Quaternion(),_we=new THREE.Euler(0,0,0,'YXZ'),_wp=new THREE.Vector3(),_ws=new THREE.Vector3(1,1,1),_ms=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
 /* tyre marks: dark strips laid behind the rear wheels while sliding. One instanced mesh holds the latest
    MARKS strips; when it is full the oldest strip is reused. */
@@ -471,7 +474,7 @@ function carLod(c,d){
   const inside=c.T.cockpit&&(detailed('vehicles')||detailed('npc'))?CAR_NEAR-CAR_FADE:CAR_IN;
   const band=Math.abs(d-CAR_NEAR)<CAR_FADE,tier=d<inside?2:d<CAR_NEAR||band?1:0,key=tier===2?'o'+drv:tier?'n':'f',g=get(key);
   if(body.geometry!==g){body.geometry=g;
-    if(tier===2){const gl=dmgGeo(c,carGeo(c.type,c.col,false,false,drv)[2]);if(!c.gm){c.gm=new THREE.Mesh(gl,carGlassMat());c.gm.renderOrder=2;c.rig.add(c.gm);}else c.gm.geometry=gl;}
+    if(tier===2){const gl=dmgGeo(c,carGeo(c.type,c.col,false,false,drv)[2]);if(!c.gm){c.gm=new THREE.Mesh(gl,carGlassMat());c.gm.layers.enable(TRAFFIC_LAYER);c.gm.renderOrder=2;c.rig.add(c.gm);}else c.gm.geometry=gl;}
     if(c.gm)c.gm.visible=tier===2;}
   const mat=band?carFadeMat(false):c.dcOn?c.dcM:carMat;if(body.material!==mat)body.material=mat;  // (a door open: js/cardoors.js)
   if(band&&!c.lm){c.lm=new THREE.Mesh(get('f'),carFadeMat(true));c.lm.receiveShadow=true;c.rig.add(c.lm);}

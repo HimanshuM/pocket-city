@@ -4,7 +4,7 @@ import {showFittings} from './distance.js';
 import {poseContacts,poseCrowds,posePlayer} from './visuals.js';
 import * as THREE from 'three';
 import {$,CH,OPT,R,clamp,rng,smooth} from './util.js';
-import {cam,chunks,freeCars,glU,goldH,groundY,murk,player,seaUnder,spaceUnder,traffic,viewScene} from './index.js';  // (files loaded later: index.js runs every module in order)
+import {cam,chunks,freeCars,glU,goldH,groundY,murk,player,seaUnder,spaceUnder,traffic,updateDriverMirrors,viewScene} from './index.js';  // (files loaded later: index.js runs every module in order)
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -187,6 +187,8 @@ function renderShafts(w,h){const B=blurMat.uniforms;B.shAmt.value=0;
    other frame), 2 high (128 px, a picture a frame: a new snapshot ~10 times a second). reflAmt stays 0 until the
    first one is whole. */
 const REFL_LAYER=1,REFL_FAR=180;
+// Roads, vehicles and crowds in the driver's mirrors, separate from the scenery-only paint reflections.
+const TRAFFIC_LAYER=3;
 // (1 while a snapshot is being drawn: the sea is solid in it, js/shore.js: the snapshot doesn't see the props, so the sea bed
 // showing through the shallows would be a dark hole, mirrored far across the water)
 const REFL_PASS={value:0};
@@ -312,7 +314,7 @@ function renderFrame(){
   poseCrowds(scene,camera,OPT.preset);
   poseContacts(scene,player,groundY);
   MIR.u.mirOn.value=0;MIR.cu.mcOn.value=0;  // (not while drawing the reflection snapshot)
-  reflUpdate();mirUpdate();
+  reflUpdate();mirUpdate();updateDriverMirrors();
   // builds from 78 km/h (21.8 m/s), with an extra notch above 121 km/h (33.6 m/s); full blur only at the
   // sports car's top speed (148 km/h), so slow cars like the van get very little
   const c=player.car,sp=c?Math.hypot(c.v,c.vl):0,amt=OPT.blur&&!cam.driverOn?0.12*clamp((sp-21.8)/19.3,0,1)+0.07*clamp((sp-33.6)/7.5,0,1):0,bloom=OPT.bloom&&bloomAmt>0.01;
@@ -335,6 +337,6 @@ function setBloomAmt(v){return bloomAmt=v;}  // (other files can't assign an imp
 function setBloomThr(v){return bloomThr=v;}  // (other files can't assign an import: they call this)
 export {renderer,canvas,scene,camera,hemi,sun,SUN_NEAR,sunNear,skyMat,sky,starMat,stars,FILM_HDR,blurRT,bloomRT,fsVert,
   brightMat,gaussMat,copyMat,shaftRT,shaftMask,shaftMat,blurMat,blurScene,blurCam,_bs,_cv,fsQuad,fsPass,bloomAmt,
-  bloomThr,renderBloom,_sd,_cd,renderShafts,REFL_LAYER,REFL_FAR,REFL,reflSetup,_rp,REFL_BAND,REFL_OPEN,REFL_GLSL,
+  bloomThr,renderBloom,_sd,_cd,renderShafts,TRAFFIC_LAYER,REFL_LAYER,REFL_FAR,REFL,reflSetup,_rp,REFL_BAND,REFL_OPEN,REFL_GLSL,
   reflBox,reflUpdate,MIR_LAYER,MIR_NEAR,MIR_FAR,MIR,_mirS,_mirC,mirWall,mirCar,mirDraw,mirUpdate,renderFrame,
   setBloomAmt,setBloomThr,REFL_PASS,LC_GLSL};

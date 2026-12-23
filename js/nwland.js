@@ -5,7 +5,7 @@ import {NW} from './nwplan.js';
 import {NWW,nwBil,nwColor,nwCover,nwDist,nwFlags,nwHeight,nwP} from './nwworld.js';
 import {biomeAt} from './nwregion.js';
 import {wrapCX,wrapCZ} from './worldplan.js';
-import {REFL_LAYER,scene} from './renderer.js';
+import {REFL_LAYER,scene,TRAFFIC_LAYER} from './renderer.js';
 import {glowMat,propMat} from './textures.js';
 import {GB} from './geometry.js';
 import {chunks,meshOf,raisedAt,surfH} from './world.js';
@@ -114,7 +114,7 @@ function nwChunk(cx,cz){const t0=performance.now(),key=cx+','+cz,ox=(cx+0.5)*CH,
   // the roads through it (js/nwroads.js): their own props mesh, and their solid parts
   const P=new GB(),G=new GB(),U=new GB(),boxes=[],hlamps=[],glows=[],seats=[];nrdDraw(P,G,U,boxes,hlamps,glows,cx,cz,seats);
   const mP=meshOf(P,propMat,true),mG=meshOf(G,glowMat,false),mU=meshOf(U,tunMat,false),meshes=[m];
-  if(mU)mU.receiveShadow=false;for(const q of [mP,mG,mU])if(q){grp.add(q);meshes.push(q);}  // (mU: tunnels' tubes, their own light baked in)
+  if(mU)mU.receiveShadow=false;for(const q of [mP,mG,mU])if(q){q.layers.enable(TRAFFIC_LAYER);grp.add(q);meshes.push(q);}  // (mU: tunnels' tubes, their own light baked in)
   const ch={key,cx,cz,grp,meshes,boxes,parked:[],signals:[],lamps:[],hlamps,lanes:[],doors:[],raised:[],rails:[],paved:[],glows,
     type:'nw',peds:false,cover:null,coast:null,hwy:[],river:[],shoreRow:null,clutter:null,chimneys:null,stacks:null,ads:null,pitch:null,seats,v2h:hs,v2f:hs,mini,ao:new Float32Array(0)};
   ch.ntw=ntwHas(cx,cz);  // (a town's buildings here: built a frame or more later, ntwBuild in js/nwtown.js)
