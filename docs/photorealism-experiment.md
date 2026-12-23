@@ -27,6 +27,58 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Driver hands and steering
+
+[Replay the steering comparison](../screenshots/fidelity/steering/index.html)
+or [inspect the grip in a left turn](../screenshots/fidelity/steering/high.png).
+In the [experimental game](../dist/experiment.html), enter a car and press
+**V** after Far. Steer with **A** and **D**. The hands stay at nine and
+three on the wheel while the shoulders and elbows follow the turn.
+
+In `js/grips.js` the elbow moves towards the forearm direction that
+would keep the wrist straight. The forearm takes most of the twist,
+and each finger has a separate bend around the rim. The same pose
+blends in as a driver boards and releases as they reach for the door.
+The spokes now pass below the fingers. Driver view adds a stitched
+rim and decorative switches. Traffic and outside views share a lighter
+wheel. The steering input, wheel rotation and vehicle handling are unchanged.
+
+### Steering compared with `e2bcd3b`
+
+The test follows both hands through 21 steering positions on all 11
+models. The largest wrist joint rotation relative to the forearm fell
+from 96.1° to 45.6°. Palm targets stayed within 1 mm of the rim centreline.
+The test also samples the posed hand surfaces at five wheel angles per
+model. In the sedan, 250 vertices used to come within 9 mm of the rim
+centreline. The revised grip had zero that deep across all models.
+Some shallow overlap remains where the fingers press against the 16 mm
+rim, especially with the smaller sports-car driver. The hands keep
+a fixed grip throughout the game's steering range.
+
+| Sedan close-up | Previous | Updated |
+|---|---:|---:|
+| Draw calls | 7 | 7 |
+| Triangles | 32,963 | 34,299 |
+| Textures | 6 | 6 |
+| Driver wheel buffers | 43,448 bytes | 108,312 bytes |
+| Exterior wheel buffers | 43,448 bytes | 42,180 bytes |
+
+The two wheel geometries are built on demand and shared across models.
+The bundle grew by 1,809 bytes. No new assets or licences were needed.
+Total GPU memory was unavailable.
+
+The 48-frame replay at 896 × 504 isolates the car and driver. Chromium
+with SwiftShader averaged 141.48 → 145.02 ms per frame including pixel
+readback (7.07 → 6.90 FPS). The slowest frame gives an approximate 1%
+low of 6.25 → 5.61 FPS. Time until the character assets were ready went
+from 4.42 to 4.40 seconds. These figures exclude world startup and do
+not predict performance on a hardware GPU.
+
+```sh
+PREVIOUS_URL=file:///path/to/e2bcd3b/dist/index.html node tools/visual-steering.js
+node tools/visual-steering.js
+```
+
 ## Driver mirrors
 
 [Watch a hatchback overtake](../screenshots/fidelity/mirror-passing/motion.html)

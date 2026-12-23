@@ -164,7 +164,7 @@ function posePlayer(m,fp,vehicle,sitting,ship,blocked=false,boarding){
   }else seatMotion(m.visual,m,0,0,0,ship);
   const car=boarding&&!boarding.c.T.bike&&boarding.ph!=='walk'?boarding.c:null;
   const wheel=car&&!boarding.pass&&!car.jackD;
-  vehicleGrip(m,wheel?car:vehicle,!!wheel);
+  vehicleGrip(m,wheel?car:vehicle,!!wheel,fp);
   if(car)boardingPose(m.visual,boarding);
   const bike=boarding?.c.T.bike?boarding.c:vehicle?.T.bike?vehicle:null;
   const covered=ridingPose(m,bike,boarding);

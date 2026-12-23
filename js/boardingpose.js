@@ -114,7 +114,7 @@ function boardingPose(model,a){
     palm.setFromEuler(euler.set(.13+.47*duck+.84*handle+.71*inside,0,s*.08));
     if(grip)palm.slerp(wheelPalm,grip);
     if(inside)palm.slerp(doorPalm.setFromEuler(euler.set(.42+.78*forward,0,s*(1.29-.98*forward-1.7*low),'XYZ')),inside);
-    reach(b,s,target,palm,.05,.2+.77*grip+.46*(handle+inside),.096+.018*grip,grip>.8);
+    reach(b,s,target,palm,.05,.2+.77*grip+.46*(handle+inside),.096+.018*grip,false,grip*(1-inside));
     const free=1-Math.max(sit,grip,handle,inside);
     if(free){
       const arm=b['arm'+which],fore=b['elbow'+which];
