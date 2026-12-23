@@ -35,6 +35,7 @@ try {
   });
   console.log(report);
   const closeups=process.env.CLOSEUPS?['grove','palm','shop']:[];
+  if(process.env.BIKES)closeups.push('showcase');
   if(process.env.INTERIORS)closeups.push('cafe','books','bakery');
   if(process.env.OUTDOORS)closeups.push('arrival','circle',...(process.env.HIKE?[]:['trail']));
   if(process.env.HIKE)closeups.push('trailhead','footpath','bend','crossing','ridge','verge','trail');
@@ -164,6 +165,10 @@ try {
       if(name==='portrait'){eye=[0.36,1.63,-1.06];target=[0,1.53,0];fov=36;}
       if(name==='player'){eye=[-1.8,1.28,-2.6];target=[0,.94,0];fov=38;}
       if(name==='car'){[x,z]=V2_START.car;eye=[3.7,1.42,-4.7];target=[0,.65,0];fov=38;}
+      if(name==='showcase'){
+        x=q.x+q.nx*2.65;z=q.z+q.nz*2.65;
+        eye=[-5.45*q.nx,1.39,-5.45*q.nz];target=[0,.68,0];fov=37;
+      }
       if(name==='front'){eye=[-7,2,5];target=[4,4,-3];}
       if(name==='lamp'){const l=edgeAt(e,60);x=l.x-l.nx*4.05;z=l.z-l.nz*4.05;eye=[4,4,-4];target=[0,4.5,0];}
       if(name==='crowd'){eye=[-3,1.3,-2];target=[0,1.05,0];fov=38;}
@@ -358,7 +363,7 @@ try {
       }
       camera.position.set(x+eye[0],y+eye[1],z+eye[2]);camera.lookAt(x+target[0],y+target[1],z+target[2]);
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      const time={duskWalk:.743,closing:.765,evening:.76,sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
+      const time={showcase:.56,duskWalk:.743,closing:.765,evening:.76,sundown:.756,moorings:.776,pier:.704,sweep:.78,gallery:.735,sunset:.712,twilight:.763,afterdark:.89}[name]??.41;
       setDayT(time);updateSky(0,F);updateWeather(0);updateClouds(0);
       if(resort||access){
         const now=performance.now;
@@ -375,6 +380,14 @@ try {
         try{updateLight(0);}finally{performance.now=now;}
       }
       if(castle||['headland','bluff','shingle','cave'].includes(name))updateCastle(0);
+      if(name==='showcase'){
+        // Stage three parked bikes at the kerb only for this capture.
+        for(const [type,col,offset] of [['scooter',0x349583,-1.81],['motorbike',0x1965ad,0],['cruiser',0x872729,1.81]]){
+          const bike=makeCar(col,type);
+          placeCar(bike,x+q.nz*offset,z-q.nx*offset,Math.atan2(q.nx,q.nz)+.68);
+          bike.src='free';freeCars.push(bike);
+        }
+      }
       updateCayTraffic(.016,F);updateTownFolk(.016);updateWheels(.016,F);
       if(['cafe','books','bakery'].includes(name)){
         updateShopFolk(1,camera.position.x,camera.position.z);

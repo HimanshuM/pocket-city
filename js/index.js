@@ -56,6 +56,7 @@ export * from './people.js';
 export * from './pedkinds.js';
 export * from './parklife.js';
 export * from './bikes.js';
+export * from './bikebodies.js';
 export * from './bus.js';
 export * from './taxi.js';
 export * from './depots.js';

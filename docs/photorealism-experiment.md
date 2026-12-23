@@ -27,6 +27,88 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Bike bodywork
+
+Open `dist/experiment.html` to see the new models in traffic and at
+parking spots. Use `?visuals=vehicles` to try the vehicles alone.
+The [offline gallery](../screenshots/fidelity/bikes/index.html) compares
+the models from the front, side and rear and shows both player and
+traffic riders. The three bikes outside the Market Street cycle shop
+were staged for the comparison. Their normal spawn locations are unchanged.
+
+The motorbike has a vented fairing, a split headlight, a raised tail and
+a short upswept silencer. The cruiser has a two-tone tank, a finned
+V-twin, twin pipes and a sprung rear suspension. The scooter has an
+open footwell, a chrome-trimmed leg shield and a vented engine cover.
+These are original procedural meshes built by `js/bikebodies.js`.
+They use the existing paint, glass, metal and lamp shaders. There are
+no added third-party assets, texture files or downloads.
+
+Bikes start with a simpler body. The detailed one appears within 32 m
+of the camera and stays until the bike passes 36 m. Both versions use
+the same two meshes for bodywork and lights and the existing rotating
+wheel instances. The geometry cache distinguishes type, colour, detail
+and presence of a traffic rider. Controls, collisions, wheel positions,
+boarding and the original artwork path are unchanged.
+
+### Comparison against `f01aeea`
+
+| Body and lamps | Previous triangles | Near | Distant | Near buffer bytes | Distant buffer bytes |
+|---|---:|---:|---:|---:|---:|
+| Motorbike | 600 | 4,710 | 636 | 237,436 | 33,076 |
+| Cruiser | 570 | 5,782 | 822 | 293,764 | 43,784 |
+| Scooter | 572 | 4,911 | 615 | 238,026 | 30,838 |
+
+These are vertex and index buffer sizes per cached colour, excluding
+wheels, helmets and riders. A traffic rider adds 1,096 triangles and
+41,116 bytes at either distance. The offline script grew by 11,978 bytes.
+In the staged Market Street view, draws stayed at 201 and textures at
+33. Rendered triangles rose from 863,004 to 890,314. Visible mesh
+buffers grew by 680,498 bytes. These estimates exclude driver overhead.
+
+The isolated motorbike test moves the camera around a leaning rider at
+864 × 486. After six warmup frames it measures 100 frames including a
+one-pixel readback. On Chromium SwiftShader the back-to-back comparison
+averaged 75.03 → 97.67 ms (13.33 → 10.24 FPS, 1% low 9.72 → 6.53 FPS).
+The 1% low here is just one frame. An earlier pair averaged
+70.84 → 101.13 ms. The extra detail has a measurable cost in this
+software renderer. These results cannot predict hardware frame rates
+in the city. Navigation to character assets ready with the game loop
+paused took 5.16 → 4.73 seconds in the back-to-back run.
+
+All seven world views matched camera position, orientation, field of
+view and game time. The farmland capture waits for the distant terrain
+and vegetation queues to finish before comparing the horizon.
+The 186-frame replay checks mounting from both sides, helmet handling,
+foot placement, riding contacts and getting off. The rider budget
+accounts for the measured change in body and light geometry separately.
+
+The distant switch can still reveal a change in trim. The simpler
+traffic riders can intersect the tank or footboards. The mirrors and
+instruments are decorative and the forks stay fixed as the wheel steers.
+
+### Reproduce the comparison
+
+Build each revision separately. From the updated checkout, set
+`old` to the previous offline build. The tools write under
+`screenshots/fidelity/bikes/`, which is ignored by Git.
+
+```sh
+old=file:///path/to/previous/dist/index.html
+views='^(harbour|islands|market|jungle|summit|portrait)$'
+for pass in before after; do
+  url="$old"
+  if [ "$pass" = after ]; then url="file://$PWD/dist/index.html"; fi
+  GAME_URL="$url" SAMPLES=1 node tools/visual-check.js bikes/$pass "$views"
+  GAME_URL="$url" OCEAN=1 SETTLE_PLANTS=1 SAMPLES=1 node tools/visual-check.js bikes/$pass/fields '^farm$'
+  GAME_URL="$url" BIKES=1 SAMPLES=1 node tools/visual-check.js bikes/$pass/street '^showcase$'
+done
+BIKES=1 PREVIOUS_URL="$old" node tools/visual-riding.js
+BIKES=1 node tools/visual-riding.js
+PREVIOUS_URL="$old" node tools/visual-bikes.js
+node tools/visual-bikes.js
+```
+
 ## Riding a motorbike, scooter or cruiser
 
 Open `dist/experiment.html` and press **E** beside a parked bike. Try
@@ -1332,7 +1414,7 @@ batching and distance systems preserves the variation and scale of the world.
 | `vegetation` | Nine near plant types at Lone Peak include broadleaf trees, a bush, palms, tree ferns and ground cover. Larger trees have tapered limbs, exposed roots and scanned bark. |
 | `buildings` | Harbour Town's lot coordinates drive window frames, sills, door panels, handles, eaves, gutters, downpipes, ridge caps and tiled slopes. Shops have illuminated signs, scalloped awnings, framed windows and furnished interiors. Plaster and weatherboard detail also apply to matching styles of the shared façade material. |
 | `street` | Kerb lamps keep their original positions and gain a flared base, curved arm, brace and lens. Also controls Market Street baskets, house lanterns, letter slots and shop displays. |
-| `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details and instanced wheels with split spokes and hub hardware. The existing vehicle types, lights, physics, steering and distant meshes remain. |
+| `vehicles` | Close-range car shells, projector housings, grille bars, mirrors, saloon details, instanced wheels and two levels of detail for motorbikes, scooters and cruisers. |
 | `lighting` | Sunlight, sky, cloud edges, sea glints, distance haze and shadows. Try `?world=new&visuals=lighting` to isolate this pass. |
 | `pavement` | Harbour Town paving, kerb joints, tactile panels and Market Street flower troughs. |
 | `service` | Commercial roofs, rear walls, delivery signs and service areas in Harbour Town. |

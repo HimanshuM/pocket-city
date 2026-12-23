@@ -15,7 +15,7 @@ import {MT_ST} from './metro.js';
 import {obbDist} from './collision.js';
 import {AMBER,CAR_FADE,CSHADOW_SEE,LR,carFadeMat,carGlassMat,carGrille,carParts,carShadowAdd,carShadowDone,lampRole,
   lampUnit,sideSeam,updateCarLamps,wheelModel,wheelModelLo} from './carparts.js';
-import {BIKE_MIX,BIKE_SHARE,BIKE_STAND,BUSES,CAYT,DAMAGED,TAXI_COL,bikeLean,bikeRider,busChooseNext,busDrive,busTurned,
+import {BIKE_MIX,BIKE_SHARE,BIKE_STAND,BUSES,CAYT,DAMAGED,TAXI_COL,bikeBody,bikeLean,bikeRider,busChooseNext,busDrive,busTurned,
   carHorn,dmgGeo,dmgRepair,hasSignals,helmDone,helmOn,helmPut,lookScenes,lookSlow,peds,player,signalAt,taxiChooseNext,
   taxiCityAt,taxiDrive,updateKnocked,wheelieFront} from './index.js';  // (files loaded later: index.js runs every module in order)
 const traffic=[],freeCars=[];  // (how many traffic cars: OPT.traffic, the 'Traffic' setting)
@@ -325,7 +325,11 @@ const CAR_GEO=new Map();
 function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col+(lo?'|lo':'')+(rider?'|r':'')+(open?'|o'+open:'');let g=CAR_GEO.get(key);
   if(!g){const T=CAR_TYPES[type],B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;
     if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.pilot=open==='p';B.driver=open==='d';}
-    T.build(B,L,col);if(rider)bikeRider(B,T,col);if(B._drv)T._drv=B._drv;
+    if(T.bike&&detailed('vehicles')){
+      B.minSize=0;
+      bikeBody(B,L,type,col);
+    }else T.build(B,L,col);
+    if(rider)bikeRider(B,T,col);if(B._drv)T._drv=B._drv;
     g=open?[B.build(),L.build(),B.gl.build()]:[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
   return g;}
 // a parked car that's only scenery, baked into a block's builder gb (no draw call of its own): the low-detail model
@@ -336,7 +340,7 @@ function bakeCar(gb,type,col,x,y,z,h){const T=CAR_TYPES[type],c=Math.cos(h),s=Ma
 // a type for a scenery car, from a number 0..1 (posRand: so it doesn't use the block's random numbers)
 const sceneryCarType=f=>CAR_MIX[Math.min(CAR_MIX.length-1,f*CAR_MIX.length|0)];
 function makeCar(col,type='sedan',rider=false){
-  const T=CAR_TYPES[type],ridden=rider&&!!T.bike,[bg,lg]=carGeo(type,col,false,ridden);
+  const T=CAR_TYPES[type],ridden=rider&&!!T.bike,[bg,lg]=carGeo(type,col,!!T.bike&&detailed('vehicles'),ridden);
   const obj=new THREE.Group(),rig=new THREE.Group(),body=new THREE.Mesh(bg,carMat),lights=new THREE.Mesh(lg,carLightMat);
   body.castShadow=true;body.receiveShadow=true;rig.add(body,lights);obj.add(rig);scene.add(obj);if(T.bike)obj.rotation.order='YXZ';  // (a bike leans about its own length: rotation.z)
   // spin/wsteer drive the wheels; sy/svy (bounce) and pa/pw (nose up/down) are the body's springs
@@ -383,7 +387,19 @@ function updateWheels(dt,F){
 // side of CAR_NEAR both, dissolving from one to the other (carFadeMat in js/carparts.js; the low-detail one is the
 // extra mesh c.lm). Only cars (not bikes or buses) and only while it's wearing one of them (a bus you ride swaps in
 // its inside: js/bus.js)
-function carLod(c,d){if(c.T.bike||c.type==='bus')return;const body=c.rig.children[0],b=player.board;
+function carLod(c,d){
+  if(c.T.bike){
+    if(!detailed('vehicles'))return;
+    // Start small. Swap both meshes together, retaining any baked traffic rider.
+    const [body,lamps]=c.rig.children,far=d>(c.bikeFar===false?36:32);
+    if(c.bikeFar!==far||c.bikeRider!==c.rider){
+      [body.geometry,lamps.geometry]=carGeo(c.type,c.col,far,c.rider);
+      c.bikeFar=far;c.bikeRider=c.rider;
+    }
+    return;
+  }
+  if(c.type==='bus')return;
+  const body=c.rig.children[0],b=player.board;
   // Keep the recessed footwell and cushions visible through the doorway.
   const pilot=(b?b.c===c&&!b.pass&&!c.jackD&&b.ph!=='walk':c.drv&&c===player.car)&&player.man.visual,
   drv=pilot?'p':(c.src==='traffic'||c.wreck||c.jackD)&&!c.drvOut?'d':'e',gs=c.gs||(c.gs={});

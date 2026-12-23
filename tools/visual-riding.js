@@ -3,7 +3,7 @@ import {chromium} from 'playwright';
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const previous=process.env.PREVIOUS_URL,pass=previous?'before':'after';
-const dir='screenshots/fidelity/riding/';
+const dir=process.env.BIKES?'screenshots/fidelity/bikes/riding/':'screenshots/fidelity/riding/';
 mkdirSync(dir+pass,{recursive:true});
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
@@ -40,6 +40,7 @@ try{
     };
     const ground=groundY(0,0,0);
     fixture(B=>B.box(0,ground-.06,0,20,.06,20,0x777574));
+    let bikeTriangles=0;
     function render(key){
       renderer.info.reset();renderer.render(scene,camera);
       gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
@@ -47,13 +48,15 @@ try{
       if(key){
         const {calls,triangles}=renderer.info.render;
         shots[key]=canvas.toDataURL();
-        views[key]={calls,triangles,textures:renderer.info.memory.textures};
+        views[key]={calls,triangles,bikeTriangles,textures:renderer.info.memory.textures};
       }
     }
     const specs={};
     show(wheels);
     for(const type of ['motorbike','scooter','cruiser'])for(const side of [-1,1]){
       const c=makeCar(0x235579,type),r=c.T.ride;
+      // Track the body and lenses separately from the rider and helmet.
+      bikeTriangles=carGeo(type,c.col).reduce((n,g)=>n+g.index.count/3,0);
       const key=type+(side>0?'Right':''),main=key==='motorbike';
       c.obj.position.y=ground;c.obj.rotation.z=BIKE_STAND;
       p.x=side*(c.T.hw+.35);p.y=ground;p.z=r.hz;p.h=0;
@@ -192,7 +195,8 @@ try{
     for(const [key,v] of Object.entries(stats.views)){
       const prev=old.views[key];
       assert.equal(v.textures,prev.textures);
-      assert(v.calls<=prev.calls+1&&v.triangles<=prev.triangles+900,key+' drawing budget');
+      const delta=prev.bikeTriangles==null?0:v.bikeTriangles-prev.bikeTriangles;
+      assert(v.calls<=prev.calls+1&&v.triangles-delta<=prev.triangles+900,key+' rider drawing budget');
     }
     const viewer=await browser.newPage({viewport:{width:1280,height:620},reducedMotion:'reduce'});
     viewer.on('pageerror',e=>errors.push(e.message));
