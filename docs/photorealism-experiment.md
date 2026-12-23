@@ -29,6 +29,12 @@ The [performance comparison](visual-performance.md) covers the 13 original views
 
 ## Driver mirrors
 
+[Watch a hatchback overtake](../screenshots/fidelity/mirror-passing/motion.html)
+or [compare the two door views](../screenshots/fidelity/mirror-passing/index.html).
+On High, look for the red hatchback on the left and the blue car on
+the right as they draw level with the driver. A narrow strip of your
+own door and rear wheel provides a reference along each inner edge.
+
 [Inspect the mirror fit from both sides](../screenshots/fidelity/mirror-frames/index.html).
 Choose **Driver side · rim** for the edge view. The old mirror had a
 separate flat panel over the original rounded housing. The current
@@ -38,8 +44,7 @@ outer lip. The interior mirror has its own case with the mount behind it.
 `js/mirrorparts.js` builds the opening and pane from the same perimeter.
 The glass is part of the car body. Only the player's car uses a live
 picture in Driver view. When parked or seen from outside, the
-glass reflects the environment like chrome. The mirror camera angles,
-driving controls and collisions are unchanged.
+glass reflects the environment like chrome. Driving controls and collisions are unchanged.
 
 [Compare the same views on Market Street](../screenshots/fidelity/mirrors/index.html).
 The red hatchback is to the left, the blue car to the right and the
@@ -50,9 +55,9 @@ In the [experimental game](../dist/experiment.html), get into a car and
 press **V** after Far. Look right with the mouse or drag to check the
 passenger mirror. Use **O → Reflections** for the following options.
 
-| Reflections | Rear camera | Maximum updates per second | What you see |
+| Reflections | Camera images | Scheduled updates per second | What you see |
 |---|---|---:|---|
-| High | 512 × 160 | 15 | Road, scenery, vehicles and pedestrian groups |
+| High | Rear 512 × 160, two sides 256 × 160 each | 15 | Road, scenery, vehicles and pedestrian groups |
 | Low | 256 × 80 | 8 | Road, scenery and vehicles |
 | Off | Disabled | 0 | Fitted cases and static glass |
 
@@ -60,21 +65,64 @@ The Low graphics preset sets Reflections to Off. You can enable Low
 reflections separately. At that setting the rear camera skips frames
 when the engine updates the reflections on the paint.
 
-`js/drivermirrors.js` uses one wide camera just behind the car. It
-follows the road incline. The glass and mounts move with the suspension
-every frame. Each pane samples its own part of the picture, reversing
-left and right and correcting the perspective at the edges.
-The roadster uses the windscreen rail and the van can see past its
-cargo partition. The camera reuses the main shadows and skips the
-driver's own car. Its rendering layers keep traffic out of the existing
-paint reflections. The car body, housings and glass share a draw call.
+`js/mirrorparts.js` records the glass centres and outlines while building
+the housings. On High, `js/drivermirrors.js` uses these positions to look
+back along each side of the car. The side views travel with the sprung
+body and point 28 degrees outwards with a horizontal field of view of
+about 73 degrees. The centre view still looks straight back from the tail
+so that the van can see past its cargo partition.
 
-This shared camera approximates the three viewpoints. It cannot see
-directly alongside the doors or show the car's own flanks. The scene
-cuts off at 85 m and omits fine details such as shop interiors.
-Turning your head reveals a different pane while the mirrors stay
-aimed down the road. A future improvement would be better coverage
-of vehicles overtaking beside the doors.
+All three pictures share one texture. Each refresh writes only the
+rectangles for panes that intersect the driver's field of view. Turning
+your head brings a newly visible pane up to date immediately. During
+capture the body uses its ordinary paint material to avoid reflecting
+the mirrors inside themselves. The other cars keep their usual materials.
+
+Low keeps the single wide rear camera and samples three parts of that
+picture. This saves work but misses vehicles directly alongside. Both
+settings reuse the main shadows, keep traffic out of the paint reflections
+and reverse the images on the glass. The scene cuts off at 85 m and omits
+fine details such as shop interiors. The views have fixed aim and do
+not shift with the driver's eye position. A vehicle can still leave a
+side mirror as it passes beyond its outer edge.
+
+### Passing traffic compared with `a2f0114`
+
+| Market Street view | Draw calls | Triangles |
+|---|---:|---:|
+| Sedan looking forward | 382 → 410 | 2,285,322 → 2,469,524 |
+| Looking left during a pass | 388 → 387 | 2,325,761 → 2,310,141 |
+| Looking right during a pass | 338 → 365 | 2,002,398 → 2,147,183 |
+| Hatchback with all three mirrors in view | 367 → 436 | 2,223,010 → 2,654,293 |
+| Sedan on Low | 335 → 335 | 2,130,150 → 2,130,150 |
+| Sedan with reflections off | 287 → 287 | 1,851,962 → 1,851,962 |
+
+The first four rows use High. Counts are for complete frames that
+refresh the mirrors. Between updates, displaying the glass adds no
+draw calls. Peak texture count stayed at 59.
+
+At 960 × 540 in Chromium with SwiftShader, 18 staged frames after the
+first cold render averaged 3,661 → 3,749 ms including pixel readback
+(0.273 → 0.267 FPS). The slowest sample gives a rough 1% low of 0.23 →
+0.22 FPS. Startup through the first world frame took 16.19 → 17.14 s,
+before any mirror allocation. These are single software runs and do
+not establish hardware frame rates.
+
+The High colour buffer grows from 320 to 640 KiB, plus depth storage.
+Low stays at 80 KiB. Total GPU memory was unavailable. The bundled
+script grew by 1,607 bytes. There are no new assets or licences.
+
+Run the following with the previous build alongside the current one.
+The motion check samples a hatchback moving past at 6 m/s. The stills
+test both directions, the glass fit on all 11 models, refresh timing,
+quality settings and returning to the outside camera.
+
+```sh
+PASSING=1 PREVIOUS_URL=file:///path/to/a2f0114/dist/index.html node tools/visual-mirrors.js
+PASSING=1 node tools/visual-mirrors.js
+MOTION=1 PREVIOUS_URL=file:///path/to/a2f0114/dist/index.html node tools/visual-mirrors.js
+MOTION=1 node tools/visual-mirrors.js
+```
 
 ### Mirror fit compared with `57fd663`
 
@@ -123,7 +171,7 @@ pedestrians, using the same joint positions and colours as the main view.
 This reduced the sedan's added triangles from 546,796 to 294,276 per
 refresh. Low omits the pedestrian batch.
 
-Peak texture count rose from 58 to 59. The reusable colour image takes
+Peak texture count rose from 58 to 59. The original colour image took
 320 KiB on High or 80 KiB on Low, plus a depth buffer. The optional
 pedestrian batch reserves another 76 KiB for transforms and colours.
 These resources are allocated on first use and retained for reuse.

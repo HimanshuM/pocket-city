@@ -5,8 +5,8 @@ import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 
 const previous=process.env.PREVIOUS_URL,quick=!!process.env.QUICK;
-const fit=!!process.env.FIT;
-const dir='screenshots/fidelity/'+(fit?'mirror-frames/':'mirrors/')+(previous?'before':'after');
+const motion=!!process.env.MOTION,fit=!!process.env.FIT,passing=motion||!!process.env.PASSING;
+const dir='screenshots/fidelity/'+(passing?'mirror-passing/':fit?'mirror-frames/':'mirrors/')+(previous?'before':'after');
 mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
@@ -29,12 +29,12 @@ try{
     const follow=(type,col,x,z)=>{
       const b=makeCar(col,type);b.src='free';freeCars.push(b);place(b,x,z);return b;
     };
-    follow('hatch',0xf33320,-3.25,7);follow('city',0x2787ed,3.25,7);
+    const left=follow('hatch',0xf33320,-3.25,7),right=follow('city',0x2787ed,3.25,7);
     const behind=follow('sedan',0xffb923,0,11);
-    window.fixture={place,behind};
+    window.fixture={place,behind,left,right};
   });
-  for(const type of quick?models.slice(0,4):models){
-    const {shots,stats}=await page.evaluate(({type,previous,quick,fit})=>{
+  for(const type of motion?['sedan']:quick?models.slice(0,4):models){
+    const {shots,stats,frames}=await page.evaluate(({type,previous,quick,fit,passing,motion})=>{
       const p=player,c=makeCar(0x2c5277,type),shots={},stats={};
       const {place,behind}=fixture;
       const gl=renderer.getContext(),pixel=new Uint8Array(4);
@@ -54,7 +54,14 @@ try{
         shots[name]=canvas.toDataURL();
         if(!previous){
           check((c.rig.children[0].material===driverMirrors.material)===!!OPT.refl,'mirror visibility');
-          if(OPT.refl)check(driverMirrors.target.width===(OPT.refl===2?512:256),'mirror size');
+          if(OPT.refl){
+            const {target,split,mask}=driverMirrors;
+            const high=OPT.refl===2;
+            check(target.width===(high?512:256)&&target.height===(high?320:80),'mirror size');
+            check(split.value===high&&target.scissorTest===high,'mirror quality');
+            if((type==='sedan'||type==='roadster')&&high&&!yaw)check(mask===3,'off-screen passenger mirror');
+            if(name==='passLeft')check(mask===2,'only left pane should be visible');
+          }
           check(c.obj.visible&&renderer.shadowMap.autoUpdate&&renderer.getRenderTarget()===null,'render state');
         }
         check(!gl.getError(),'WebGL error');
@@ -85,22 +92,7 @@ try{
         }
         check(!glass.size,'glass outside rim');
       }
-      if(fit&&type==='sedan'){
-        const lens=camera.clone(),shadows=renderer.shadowMap.autoUpdate;
-        renderer.shadowMap.autoUpdate=false;
-        function detail(name,x,y,z,tx,ty,tz,fov){
-          lens.position.set(x,y,z);c.rig.localToWorld(lens.position);
-          lens.lookAt(c.rig.localToWorld(lens.position.clone().set(tx,ty,tz)));
-          lens.fov=fov;lens.updateProjectionMatrix();
-          renderer.render(scene,lens);shots[name]=canvas.toDataURL();
-        }
-        detail('wing',-.63,1.16,-.125,-1,1.02,-.56,23);
-        detail('edge',-1.36,1.17,-.12,-1,1.02,-.59,25);
-        detail('housing',-1.45,1.22,-1.1,-1,1.02,-.61,28);
-        detail('inside',-.33,1.32,.11,-.055,1.376,-.32,24);
-        renderer.shadowMap.autoUpdate=shadows;
-      }
-      if(type==='sedan'&&!previous){
+      function pixels(){
         const {target}=driverMirrors,{width,height}=target;
         const data=new Uint8Array(width*height*4);
         renderer.readRenderTargetPixels(target,0,0,width,height,data);
@@ -108,22 +100,75 @@ try{
         const ctx=cv.getContext('2d');
         const row=width*4;
         for(let y=0;y<height;y++)ctx.putImageData(new ImageData(new Uint8ClampedArray(data.buffer,y*row,row),width,1),0,height-y-1);
-        shots.rear=cv.toDataURL();
-        // Rear camera faces backwards. The panes reverse its X axis again.
-        let red=0,blue=0;
-        for(let i=0;i<data.length;i+=4){
-          const x=i/4%width,r=data[i],b=data[i+2];
-          if(x>width*.65&&r>125&&r>b*2)red++;
-          if(x<width*.35&&b>85&&b>r*2)blue++;
+        return {image:cv.toDataURL(),data,width,height};
+      }
+      function checkWing(side,name){
+        if(previous)return;
+        const {image,data,width,height}=pixels();
+        shots[name]=image;
+        check(height===320&&(driverMirrors.mask&(side<0?2:4)),'door view inactive');
+        const origin=c.rig.localToWorld(camera.position.clone().fromArray(c.T._drv.mirrors[side].center));
+        check(driverMirrors.wing.position.distanceTo(origin)<.001,'camera away from mirror');
+        let count=0;
+        for(let y=0;y<height/2;y++)for(let x=0;x<width/2;x++){
+          // Exclude the strip containing the driver's own blue bodywork.
+          if(side<0?x<60:x>196)continue;
+          const i=(y*width+x+(side<0?0:width/2))*4,r=data[i],b=data[i+2];
+          if(side<0?r>125&&r>b*2:b>85&&b>r*2)count++;
         }
-        check(red>80&&blue>80,'missing traffic or wrong handedness');
+        check(count>(name.startsWith('passing')?1000:80),name+' missing traffic '+count);
+      }
+      if(type==='sedan'&&!previous){
         const {next}=driverMirrors;
         const calls=renderer.info.render.calls;
         updateDriverMirrors(next-1);
         check(driverMirrors.next===next&&renderer.info.render.calls===calls,'mirror refresh limit');
+        checkWing(-1,'rear');
+      }
+      if((fit||passing)&&type==='sedan'){
+        const lens=camera.clone(),shadows=renderer.shadowMap.autoUpdate;
+        function detail(name,x,y,z,tx,ty,tz,fov){
+          lens.position.set(x,y,z);c.rig.localToWorld(lens.position);
+          lens.lookAt(c.rig.localToWorld(lens.position.clone().set(tx,ty,tz)));
+          lens.fov=fov;lens.updateProjectionMatrix();
+          renderer.shadowMap.autoUpdate=false;
+          renderer.render(scene,lens);shots[name]=canvas.toDataURL();
+          renderer.shadowMap.autoUpdate=shadows;
+        }
+        if(motion){
+          // Match a 15 Hz mirror while the hatchback overtakes at 6 m/s.
+          const frames=[];
+          renderer.setSize(480,270,false);
+          for(let i=0;i<20;i++){
+            place(fixture.left,-3.25,7-.4*i);
+            updateWheels(1/15,F);
+            updateDriverMirrors(driverMirrors.next+.01);
+            detail('moving',-.63,1.16,-.125,-1,1.02,-.56,23);
+            frames.push(shots.moving);
+            if(!previous&&i<=17)checkWing(-1,'motion');
+            check(!gl.getError(),'motion WebGL error');
+          }
+          return {frames};
+        }
+        detail('wing',-.63,1.16,-.125,-1,1.02,-.56,23);
+        if(passing){
+          const {left,right}=fixture;
+          place(left,-3.25,.35);place(right,3.25,.35);
+          frame('passLeft',.71);
+          checkWing(-1,'passingLeft');
+          detail('nearLeft',-.63,1.16,-.125,-1,1.02,-.56,23);
+          frame('passRight',-1.04);
+          checkWing(1,'passingRight');
+          detail('nearRight',.63,1.16,-.125,1,1.02,-.56,23);
+          place(left,-3.25,7);place(right,3.25,7);
+        }else{
+          detail('edge',-1.36,1.17,-.12,-1,1.02,-.59,25);
+          detail('housing',-1.45,1.22,-1.1,-1,1.02,-.61,28);
+          detail('inside',-.33,1.32,.11,-.055,1.376,-.32,24);
+        }
       }
       if(type==='sedan'){
-        frame('left',.71);frame('right',-1.04);
+        frame('left',.71);frame('right',-1.04);checkWing(1,'passenger');
         if(!quick){
           place(behind,0,7);frame('close');place(behind,0,11);
           setDayT(.02);updateSky(0,F);updateLight(0);frame('night');
@@ -139,13 +184,37 @@ try{
       }
       carDriveOff(c);p.car=null;disposeCar(c);
       return {shots,stats};
-    },{type,previous:!!previous,quick,fit});
+    },{type,previous:!!previous,quick,fit,passing,motion});
+    if(motion){
+      const tag=previous?'before':'after';
+      writeFileSync(dir+'/frames.js','const '+tag+'='+JSON.stringify(frames)+';');
+      console.log(tag,frames.length,'frames');
+      continue;
+    }
     for(const [name,data] of Object.entries(shots))writeFileSync(dir+'/'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
     Object.assign(report,stats);console.log(type,stats[type]);
   }
-  if(!previous&&!quick&&existsSync(dir+'/../before/taxi.png')){
+  if(motion&&!previous){
+    const html=readFileSync('tools/visual-gestures.html','utf8')
+      .replace(/<option[\s\S]*?<\/select>/,'<option value="motion">Left mirror</option></select>')
+      .replace('People on the move','Overtaking on Market Street').replace('Street life','Driver mirrors')
+      .replaceAll('pedestrian rendering','driver mirror').replace('max="99"','max="19"')
+      .replaceAll('1000/24','1000/15').replace('*24/1000','*15/1000')
+      .replace(/motion\?'Four pedestrians[\s\S]*?both builds\.'/, "'Pause and drag to follow the hatchback as it passes the driver’s door.'");
+    writeFileSync(dir+'/../motion.html',html);
+    await page.goto(new URL('../'+dir+'/../motion.html',import.meta.url).href);
+    await page.click('#toggle');
+    for(let i=0;i<20;i++){
+      await page.evaluate(async i=>{
+        display(i);
+        await Promise.all([...document.images].map(img=>img.decode()));
+      },i);
+      if(i===16)await page.screenshot({path:dir+'/../motion.png'});
+    }
+  }else if(!motion&&!previous&&!quick&&existsSync(dir+'/../before/taxi.png')){
     const labels={sedan:'Sedan',left:'Look left',right:'Look right',close:'Car approaching',night:'After dark',
       low:'Low reflections',off:'Reflections off'};
+    if(passing)Object.assign(labels,{wing:'Driver side · approaching',nearLeft:'Driver side · alongside',nearRight:'Passenger side · alongside',passLeft:'Look left during pass',passRight:'Look right during pass'});
     if(fit)Object.assign(labels,{wing:'Driver side · glass',edge:'Driver side · rim',housing:'Driver side · shell',inside:'Interior mirror'});
     for(const id of models)labels[id]=id==='suv'?'SUV':id[0].toUpperCase()+id.slice(1);
     const options=Object.entries(labels).map(([key,title])=>'<option value="'+key+'">'+title+'</option>').join('\n');
@@ -154,7 +223,7 @@ try{
       .replace('People on the move','Driver mirrors').replace('Street life','Driver mirrors')
       .replaceAll('pedestrian rendering','driver view')+`
       <p>Look for a red hatchback on the left, a yellow sedan behind and a blue car on the right.
-      Switch to Car approaching to see the yellow sedan move closer.</p>
+      ${passing?'Choose either side to see what happens as traffic draws level with the doors.':'Switch to Car approaching to see the yellow sedan move closer.'}</p>
       </main>
       <script>
         const view=document.getElementById('view');
@@ -162,6 +231,7 @@ try{
           document.getElementById('old').src='before/'+view.value+'.png';
           document.getElementById('fresh').src='after/'+view.value+'.png';
         }
+        view.value='${passing?'nearLeft':'sedan'}';
         view.onchange=show;show();
       </script></html>`;
     writeFileSync(dir+'/../index.html',html);
@@ -172,5 +242,5 @@ try{
     }
   }
   assert.deepEqual(errors,[]);
-  writeFileSync(dir+'/report.json',JSON.stringify(report,null,2));
+  if(!motion)writeFileSync(dir+'/report.json',JSON.stringify(report,null,2));
 }finally{await browser.close();}

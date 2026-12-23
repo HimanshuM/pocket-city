@@ -55,17 +55,20 @@ function mirrorHousing(B,side,paint,center,angle){
   band(ring(.011,.004),TRIM);
   band(ring(.011,0),0x0d1014);
   cap(true);
+  // The renderer tests the actual glass outline in car-local coordinates.
+  if(B._drv)B._drv.mirrors[side]={center,outline:prev};
   return at;
 }
 
 function buildMirrors(B){
   const {mw,my,mz,col}=B.mirrors,seat=B._drv?.seat;
+  if(B._drv)B._drv.mirrors={};
   for(const side of [-1,1]){
     const x=side*(mw+.15),y=my+.016,z=mz+.142;
     const angle=Math.atan2(x+.37,(seat?.hz??mz+.8)+.015-z);
     const tilt=-angle*.64-side*.14;
     const at=mirrorHousing(B,side,col,[x,y,z],tilt);
-    B.tube(side*(mw-.05),my,mz,...at(-side*.068,-.017,-.047),.036,.027,TRIM,8,{top:false});
+    B.tube(side*(mw-.05),my,mz-.05,...at(0,-.023,-.074),.036,.027,TRIM,8,{top:false});
   }
   if(!B.pilot||!seat)return;
   const roof=B._glass?.g,top=roof?roof.yr-.022:1.351;
