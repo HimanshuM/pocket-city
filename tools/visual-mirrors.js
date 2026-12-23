@@ -5,7 +5,8 @@ import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 
 const previous=process.env.PREVIOUS_URL,quick=!!process.env.QUICK;
-const dir='screenshots/fidelity/mirrors/'+(previous?'before':'after');
+const fit=!!process.env.FIT;
+const dir='screenshots/fidelity/'+(fit?'mirror-frames/':'mirrors/')+(previous?'before':'after');
 mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
@@ -33,7 +34,7 @@ try{
     window.fixture={place,behind};
   });
   for(const type of quick?models.slice(0,4):models){
-    const {shots,stats}=await page.evaluate(({type,previous,quick})=>{
+    const {shots,stats}=await page.evaluate(({type,previous,quick,fit})=>{
       const p=player,c=makeCar(0x2c5277,type),shots={},stats={};
       const {place,behind}=fixture;
       const gl=renderer.getContext(),pixel=new Uint8Array(4);
@@ -52,13 +53,53 @@ try{
         stats[name]={calls,triangles,textures:renderer.info.memory.textures,ms:Math.round(performance.now()-start)};
         shots[name]=canvas.toDataURL();
         if(!previous){
-          check(driverMirrors.mesh.visible===!!OPT.refl,'mirror visibility');
+          check((c.rig.children[0].material===driverMirrors.material)===!!OPT.refl,'mirror visibility');
           if(OPT.refl)check(driverMirrors.target.width===(OPT.refl===2?512:256),'mirror size');
           check(c.obj.visible&&renderer.shadowMap.autoUpdate&&renderer.getRenderTarget()===null,'render state');
         }
         check(!gl.getError(),'WebGL error');
       }
       frame(type);
+      if(!previous){
+        // At every glass vertex a casing wall must share the exact position
+        // and extend beyond the pane toward the driver.
+        const g=c.rig.children[0].geometry,{position,normal,uv}=g.attributes;
+        const point=i=>camera.position.clone().fromBufferAttribute(position,i);
+        const glass=new Map(),panes=new Set();
+        for(let i=0;i<uv.count;i++)if(uv.getY(i)<-1.5){
+          panes.add(Math.round((uv.getY(i)+6)/3));
+          glass.set(point(i).toArray().join(','),i);
+        }
+        check(panes.size===3,'missing mirror glass');
+        const index=g.index.array;
+        for(let i=0;i<index.length&&glass.size;i+=3){
+          for(let j=0;j<3;j++){
+            const a=index[i+j];
+            if(uv.getY(a)<-1.5)continue;
+            const key=[position.getX(a),position.getY(a),position.getZ(a)].join(',');
+            if(!glass.has(key))continue;
+            const n=camera.position.clone().fromBufferAttribute(normal,glass.get(key));
+            const depth=k=>point(index[i+(j+k)%3]).sub(point(a)).dot(n);
+            if(Math.max(depth(1),depth(2))>.003)glass.delete(key);
+          }
+        }
+        check(!glass.size,'glass outside rim');
+      }
+      if(fit&&type==='sedan'){
+        const lens=camera.clone(),shadows=renderer.shadowMap.autoUpdate;
+        renderer.shadowMap.autoUpdate=false;
+        function detail(name,x,y,z,tx,ty,tz,fov){
+          lens.position.set(x,y,z);c.rig.localToWorld(lens.position);
+          lens.lookAt(c.rig.localToWorld(lens.position.clone().set(tx,ty,tz)));
+          lens.fov=fov;lens.updateProjectionMatrix();
+          renderer.render(scene,lens);shots[name]=canvas.toDataURL();
+        }
+        detail('wing',-.63,1.16,-.125,-1,1.02,-.56,23);
+        detail('edge',-1.36,1.17,-.12,-1,1.02,-.59,25);
+        detail('housing',-1.45,1.22,-1.1,-1,1.02,-.61,28);
+        detail('inside',-.33,1.32,.11,-.055,1.376,-.32,24);
+        renderer.shadowMap.autoUpdate=shadows;
+      }
       if(type==='sedan'&&!previous){
         const {target}=driverMirrors,{width,height}=target;
         const data=new Uint8Array(width*height*4);
@@ -94,17 +135,18 @@ try{
       cycleCam();updateCamera(.016,F,performance.now());updateInstruments(.016);
       if(!previous){
         updateDriverMirrors();
-        check(!driverMirrors.mesh.visible&&!driverMirrors.car,'mirror still on outside');
+        check(c.rig.children[0].material===carMat&&!driverMirrors.car,'mirror still on outside');
       }
       carDriveOff(c);p.car=null;disposeCar(c);
       return {shots,stats};
-    },{type,previous:!!previous,quick});
+    },{type,previous:!!previous,quick,fit});
     for(const [name,data] of Object.entries(shots))writeFileSync(dir+'/'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
     Object.assign(report,stats);console.log(type,stats[type]);
   }
   if(!previous&&!quick&&existsSync(dir+'/../before/taxi.png')){
     const labels={sedan:'Sedan',left:'Look left',right:'Look right',close:'Car approaching',night:'After dark',
       low:'Low reflections',off:'Reflections off'};
+    if(fit)Object.assign(labels,{wing:'Driver side · glass',edge:'Driver side · rim',housing:'Driver side · shell',inside:'Interior mirror'});
     for(const id of models)labels[id]=id==='suv'?'SUV':id[0].toUpperCase()+id.slice(1);
     const options=Object.entries(labels).map(([key,title])=>'<option value="'+key+'">'+title+'</option>').join('\n');
     const html=readFileSync('tools/visual-gestures.html','utf8').split('<footer')[0]

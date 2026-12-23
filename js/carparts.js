@@ -1,4 +1,5 @@
 /* ---------- car parts ---------- */
+import {buildMirrors} from './mirrorparts.js';
 import {cabinArt,dashboard,doorPanel,seatInserts} from './cabindetail.js';
 import {detailed} from './visuals.js';
 import * as THREE from 'three';
@@ -108,6 +109,7 @@ function carGrille(B,z,y,w,h,kind=0){const zz=z-0.004,P=[[w/2,y,zz],[-w/2,y,zz],
    shut lines as [z, y] points), handles ([z, y]), endLines (lines on the back as [x, y]); tail: where the back is, if
    not the main body's end} */
 function carParts(B,L,col,T,p){if(B.lo)return;if(B.open)carCabin(B,col,T);
+  if(B.mirrors&&!B.wantDoors)buildMirrors(B);
   const seam=shade(col,0.28),G=B._glass,yb=G?G.yb:secAt(B,0)[1]-0.02,S=B._lofts[0].secs,nose=S[0][0],tail=p.tail??S[S.length-1][0];
   const ra=T.wr+0.075,ybot=z=>secAt(B,z)[0]+0.03,ytop=z=>{let t=secAt(B,z)[1];for(const Lf of B._lofts)if(Lf.xo){const S=Lf.secs;if(z>S[0][0]&&z<S[S.length-1][0])t=Math.max(t,carTopY(B,z,Lf.xo+0.12)??t);}return t-0.07;},seamCol=p.seam??seam;
   // wheel arches: a dark well round each wheel, and a lip flaring out round its edge (squashed under a low bonnet)

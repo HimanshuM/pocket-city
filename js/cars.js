@@ -144,8 +144,11 @@ function carBumper(B,z,y,w,col=BUMP,r=0.1,back=0.18){const f=Math.sign(z);if(B.l
   for(const sx of [-1,1]){const P=[[z,y-h*0.98,y+h*0.98,0.045],[z-f*back,y-h*0.85,y+h*0.85,0.035]];B.loft(f<0?P:P.reverse(),col,{x:sx*(w-0.035),nT:6,nB:6,seg:8,dark:0.7});}}
 // door mirrors, a dark grille and the dark sills under the doors
 function carDetails(B,col,o){const {mw,my,mz,gz,gy,gw,gh=0.16,sl}=o;if(B.lo)return;
-  if(B.pilot)B.mirrors={x:mw+.15,y:my+.016,z:mz+.142,roof:B._glass?.g.yr,front:B._glass?.g.rf};
-  for(const sx of [-1,1]){B.tube(sx*(mw-0.05),my,mz,sx*(mw+0.12),my+0.02,mz+0.06,0.035,0.03,col,4);if(!detailed('vehicles'))B.blob(sx*(mw+0.13),my-0.06,mz+0.06,0.08,0.13,0.17,col,{seg:6,rings:3});}
+  if(B.pilot||detailed('vehicles'))B.mirrors={mw,my,mz,col};
+  else for(const sx of [-1,1]){
+    B.tube(sx*(mw-.05),my,mz,sx*(mw+.12),my+.02,mz+.06,.035,.03,col,4);
+    B.blob(sx*(mw+.13),my-.06,mz+.06,.08,.13,.17,col,{seg:6,rings:3});
+  }
   if(B.pilot&&B._glass&&!B._glass.g.anchor){
     const {g,yb,wb}=B._glass,t=clamp((my-yb)/(g.yr-yb),0,1);
     for(const side of [-1,1]){
@@ -153,16 +156,10 @@ function carDetails(B,col,o){const {mw,my,mz,gz,gy,gw,gh=0.16,sl}=o;if(B.lo)retu
         side*(mw+.012),my,mz+.02,.049,.032,TRIM,6,{top:false});
     }
   }
-  if(detailed('vehicles')){
-    for(const side of [-1,1]){
-      B.blob(side*(mw+.146),my-.054,mz+.055,.185,.137,.145,col,{seg:10,rings:6,n:2.8});
-      B.blob(side*(mw+.15),my-.036,mz+.121,.142,.104,.026,0x93afbd,{seg:9,rings:4});
-    }
-    if(gz!==undefined){
-      for(const edge of [gy,gy+gh])B.box(0,edge-.012,gz-.035,gw+.033,.024,.019,CHROME);
-      for(let i=1;i<4;i++)B.box(0,gy+gh*i/4,gz-.041,gw,.012,.014,0x56616a);
-      B.tube(0,gy+gh/2,gz-.042,0,gy+gh/2,gz-.067,.05,.044,CHROME,12);
-    }
+  if(detailed('vehicles')&&gz!==undefined){
+    for(const edge of [gy,gy+gh])B.box(0,edge-.012,gz-.035,gw+.033,.024,.019,CHROME);
+    for(let i=1;i<4;i++)B.box(0,gy+gh*i/4,gz-.041,gw,.012,.014,0x56616a);
+    B.tube(0,gy+gh/2,gz-.042,0,gy+gh/2,gz-.067,.05,.044,CHROME,12);
   }
   if(gz!==undefined){B.box(0,gy,gz,gw,gh,0.06,TRIM);carGrille(B,gz-0.03,gy,gw,gh,o.gk||0);}
   if(sl)for(const sx of [-1,1])B.box(sx*(sl[0]),0.22,sl[1],0.06,0.1,sl[2],TRIM);}
@@ -391,7 +388,6 @@ function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col
       bikeBody(B,L,type,col);
     }else T.build(B,L,col);
     if(rider)bikeRider(B,T,col);if(B._drv)T._drv=B._drv;
-    if(B.mirrors)T.mirrors=B.mirrors;
     g=open?[B.build(),L.build(),B.gl.build()]:[B.build(),L.build()];for(const x of g)x.userData.shared=true;CAR_GEO.set(key,g);}
   return g;}
 // a parked car that's only scenery, baked into a block's builder gb (no draw call of its own): the low-detail model

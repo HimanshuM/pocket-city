@@ -29,6 +29,18 @@ The [performance comparison](visual-performance.md) covers the 13 original views
 
 ## Driver mirrors
 
+[Inspect the mirror fit from both sides](../screenshots/fidelity/mirror-frames/index.html).
+Choose **Driver side · rim** for the edge view. The old mirror had a
+separate flat panel over the original rounded housing. The current
+model has a painted shell, dark gasket and glass set 6 mm behind the
+outer lip. The interior mirror has its own case with the mount behind it.
+
+`js/mirrorparts.js` builds the opening and pane from the same perimeter.
+The glass is part of the car body. Only the player's car uses a live
+picture in Driver view. When parked or seen from outside, the
+glass reflects the environment like chrome. The mirror camera angles,
+driving controls and collisions are unchanged.
+
 [Compare the same views on Market Street](../screenshots/fidelity/mirrors/index.html).
 The red hatchback is to the left, the blue car to the right and the
 yellow sedan directly behind. Choose **Car approaching** to see the
@@ -42,7 +54,7 @@ passenger mirror. Use **O → Reflections** for the following options.
 |---|---|---:|---|
 | High | 512 × 160 | 15 | Road, scenery, vehicles and pedestrian groups |
 | Low | 256 × 80 | 8 | Road, scenery and vehicles |
-| Off | Disabled | 0 | Original door housings and a clear windscreen |
+| Off | Disabled | 0 | Fitted cases and static glass |
 
 The Low graphics preset sets Reflections to Off. You can enable Low
 reflections separately. At that setting the rear camera skips frames
@@ -55,7 +67,7 @@ left and right and correcting the perspective at the edges.
 The roadster uses the windscreen rail and the van can see past its
 cargo partition. The camera reuses the main shadows and skips the
 driver's own car. Its rendering layers keep traffic out of the existing
-paint reflections. The panes and mount share one mesh and one draw.
+paint reflections. The car body, housings and glass share a draw call.
 
 This shared camera approximates the three viewpoints. It cannot see
 directly alongside the doors or show the car's own flanks. The scene
@@ -64,7 +76,36 @@ Turning your head reveals a different pane while the mirrors stay
 aimed down the road. A future improvement would be better coverage
 of vehicles overtaking beside the doors.
 
-### Matched views against `09b24b7`
+### Mirror fit compared with `57fd663`
+
+| Market Street view | Draw calls | Triangles |
+|---|---:|---:|
+| Sedan on High | 383 → 382 | 2,280,242 → 2,285,322 |
+| Roadster on High | 353 → 352 | 2,198,771 → 2,203,755 |
+| Sedan on Low | 336 → 335 | 2,125,070 → 2,130,150 |
+| Sedan with reflections off | 287 → 287 | 1,848,146 → 1,851,962 |
+
+The live views saved one draw call by removing the separate overlay.
+The extra triangles include the other cars in the street. Peak texture
+count stayed at 59. The script grew by 172 bytes with no new assets or
+render targets. Total GPU memory was unavailable.
+
+The same 16 views after the first cold render averaged 3,981 → 3,942 ms
+in Chromium at 960 × 540 with SwiftShader and pixel readback. Both runs
+averaged 0.25 FPS. The slowest sample gives a rough 1% low of 0.22 →
+0.21 FPS. Time through the first world frame went from 16.61 to 16.89
+seconds. Software rendering does not predict hardware performance.
+
+The test checks that every point around each pane meets a wall that
+extends out towards the driver. It also captures the side mirror from
+the glass side, edge and back, plus a close view of the interior mirror.
+
+```sh
+FIT=1 PREVIOUS_URL=file:///path/to/57fd663/dist/index.html node tools/visual-mirrors.js
+FIT=1 node tools/visual-mirrors.js
+```
+
+### Initial live mirrors compared with `09b24b7`
 
 | Market Street view | Draw calls | Triangles |
 |---|---:|---:|
@@ -75,9 +116,9 @@ of vehicles overtaking beside the doors.
 | Roadster on High | 303 → 353 | 1,904,495 → 2,198,771 |
 | Van on High | 322 → 372 | 1,929,662 → 2,223,938 |
 
-The table counts complete frames that refresh the mirrors. Between
-refreshes, showing all three panes and the mount adds one draw and
-eight triangles. High uses one batch of simplified body parts for visible
+The table counts complete frames that refresh the mirrors. In that version,
+showing all three panes and the mount between refreshes added one draw
+and eight triangles. High uses one batch of simplified body parts for visible
 pedestrians, using the same joint positions and colours as the main view.
 This reduced the sedan's added triangles from 546,796 to 294,276 per
 refresh. Low omits the pedestrian batch.
