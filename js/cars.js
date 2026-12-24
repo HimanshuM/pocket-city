@@ -45,8 +45,19 @@ const carShell=(B,secs,col,o,xo)=>{const O={nT:4,nB:10,tumble:0.9,...o};(B._loft
         if(cut&&!rings.some(r=>r[0]===z)){cut[0]=z;rings.push(cut);}
       }
       rings.sort((a,b)=>a[0]-b[0]);
+      const start=B.p.length;
       B.loft(rings,col,{...O,skipFace:(k,i,n)=>
         rings[k][0]>=front&&rings[k+1][0]<=rear&&i>=n/8&&i<3*n/8});
+      // Retain the exact edge of the cut for the inner door sill. The
+      // opposite side mirrors the same points at 3n/8 around each ring.
+      if(B.liveScreen){
+        const n=O.seg||16;
+        B.sill=[];
+        for(let k=0;k<rings.length;k++)if(rings[k][0]>=front&&rings[k][0]<=rear){
+          const offset=start+3*(k*n+n/8);
+          B.sill.push(B.p.slice(offset,offset+3));
+        }
+      }
     };
     return;
   }

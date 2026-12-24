@@ -27,6 +27,57 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Cabin trim
+
+[Look around the cabin](../screenshots/fidelity/cabin-trim/index.html)
+or compare the [headliner](../screenshots/fidelity/cabin-trim/sedanRoof.png)
+and [passenger door](../screenshots/fidelity/cabin-trim/sedanSide.png).
+In the [experimental game](../dist/experiment.html), press **E** to enter
+a car and **V** to select Driver. Look up past the rear-view mirror, then
+turn towards the passenger seat. Hold **T** until dusk to see the thin blue
+light on each door come on with the instrument panel.
+
+The ten closed cars have shaped windscreen pillars, a fabric headliner,
+folded visors, reading light lenses and a passenger grab handle.
+The roadster keeps its open top. All eleven models have padded armrests,
+window switches, inset door pulls and a glovebox fitted to the slope of
+the dashboard. The visors, lights, switches and glovebox are decorative.
+Seat positions, controls and the camera are unchanged.
+
+`js/cabintrim.js` builds the trim into the body mesh of the car driven
+by the detailed player. The window sill meets the cut edge of the body shell.
+The cloth grain fades with distance. The light strip uses the dashboard's
+existing night setting. Parked cars, traffic and the swinging door during
+entry retain their simpler panels. No external artwork or new textures
+are required.
+
+### Market Street compared with `aea36be`
+
+To regenerate the gallery, build both versions in separate folders.
+Run `node tools/visual-trim.js` with `PREVIOUS_URL` set to the file URL of
+the earlier build's `dist/index.html`, then repeat without the variable.
+The comparison checks the camera position, rotation, lens and time of day
+in 36 views. It also checks the parked body buffer size for every model.
+
+| Sedan at 1152 × 648 in Chromium on AMD Radeon Graphics | Previous | Updated |
+|---|---:|---:|
+| Draw calls facing forward | 371 | 371 |
+| Frame triangles facing forward | 2,028,348 | 2,033,684 |
+| Textures | 49 | 49 |
+| Body mesh triangles | 4,793 | 6,127 |
+| Body mesh buffer bytes | 314,318 | 402,578 |
+| Mean frame time looking right | 29.89 ms | 30.82 ms |
+| Average FPS | 33.46 | 32.44 |
+| Approximate 1% low FPS | 25.91 | 24.27 |
+| Time to ready scene | 18.13 s | 14.15 s |
+
+The timed sample uses 84 frames at a fixed position after the 36-frame
+camera turn. Each includes a one-pixel GPU readback. The 1% low uses
+the slowest frame. Mirrors refresh on a timer, so calls can vary between
+captures. The two short runs don't measure streaming or establish a
+loading improvement. Total GPU memory was unavailable. The bundle grew
+by 4,638 bytes.
+
 ## Rain on the windscreen
 
 [Watch the wipes side by side](../screenshots/fidelity/windscreen/index.html)

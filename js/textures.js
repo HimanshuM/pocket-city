@@ -340,8 +340,18 @@ float cabT=0.0;if(abs(vGloss-${CABIN_U.toFixed(3)})<0.004){int ci=int(cabinId+0.
 #endif
   // (the cabin: CABIN_AMB of the sky's light, the sun only where it gets in: CAB in js/carparts.js)
   if(cab>0.5)outgoingLight+=lcLight(reflectedLight.directDiffuse*cabSun(vCabP,vCabS,vCA,vCB,vCC),reflectedLight.indirectDiffuse*${CABIN_AMB.toFixed(3)},diffuseColor.rgb)-lcLight(reflectedLight.directDiffuse,reflectedLight.indirectDiffuse,diffuseColor.rgb);
-  // Dashboard surfaces are tagged by dashboard() in cabindetail.js.
-  if(vCarUv.x<0.0){
+  // Soft fill inside the cabin. Keep the roadster's open-air lighting.
+  if(vCarUv.x < -6.5){
+    outgoingLight+=diffuseColor.rgb*(.26+.15*fr)*(1.-.92*cabNight)*step(vCarUv.y,30.);
+  }else if(vCarUv.x < -5.5){
+    vec3 q=fract(floor(vCabP*1480.)*.1031);
+    q+=dot(q,q.yzx+33.33);
+    float grain=fract((q.x+q.y)*q.z)-.5;
+    float falloff=1.-smoothstep(.23,.73,distance(vNlW,cameraPosition));
+    outgoingLight+=diffuseColor.rgb*vec3(.145,.155,.174)*(1.-.92*cabNight);
+    outgoingLight*=1.+grain*.16*falloff;
+  }else if(vCarUv.x<0.0){
+    // Dashboard surfaces are tagged by dashboard() in cabindetail.js.
     float finish=floor(.5-vCarUv.x),h=vCarUv.x+finish;
     float light=cabNight*step(31.5,vCarUv.y);
     float brushed=1.0-step(.5,abs(finish-3.0));

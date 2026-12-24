@@ -1,6 +1,7 @@
 /* Cabin artwork shares the plate and grille atlas. All pieces go into
    the car or the swinging door, so they use the existing draw calls. */
 import {shade} from './util.js';
+import {doorTrim,glovebox} from './cabintrim.js';
 import {atlasUv,facet} from './index.js';  // files loaded later
 
 function cabinArt(g,needles=true){
@@ -142,7 +143,8 @@ function dashboard(B,seat,nose,trim,roadster=false){
   B.box(stackX,y-.24,z+.012,.306,.253,.031,rim);
   panel(screen,[0,128,256,256]);
   panel(dashPanel(...climate),[256,192,512,256]);
-  B.box(.37,y-.126,z+.02,.115,.019,.015,metal);
+  if(B.liveScreen)glovebox(B,w,y,z,trim);
+  else B.box(.37,y-.126,z+.02,.115,.019,.015,metal);
   if(!roadster){
     const h=top+.117;
     B.box(0,seat.floor,hz-.215,.208,h-seat.floor,.695,dark);
@@ -171,6 +173,7 @@ function seatInserts(B,x,z,top,w,trim,sport){
 function doorPanel(B,s,x,base,z,h,len){
   const at=(u,v)=>[x,base+h*v,z+s*len*u];
   B.tquad([at(-.5,0),at(.5,0),at(.5,1),at(-.5,1)],[-s,0,0],0xffffff,atlasUv(192,256,512,512));
+  if(B.liveScreen)return doorTrim(B,s,x,base,z,h,len);
   B.box(x-s*.021,base+h*.765,z-len*.223,.048,.034,.143,0x13161b);
   B.box(x-s*.046,base+h*.772,z-len*.214,.014,.016,.095,metal);
 }

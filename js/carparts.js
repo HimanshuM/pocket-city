@@ -1,5 +1,6 @@
 /* ---------- car parts ---------- */
 import {buildMirrors} from './mirrorparts.js';
+import {cabinRoof} from './cabintrim.js';
 import {cabinArt,dashboard,doorPanel,seatInserts} from './cabindetail.js';
 import {detailed} from './visuals.js';
 import * as THREE from 'three';
@@ -296,6 +297,7 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
   // Leave room for the driver's lap and elbows below the window line.
   if(B.pilot){
     const d=g.zr-zf,h=yb-floor;
+    if(B.liveScreen)cabinRoof(B,!!T.bucket,sc===CABIN_TAN[0]);
     B.box(0,floor-.04,z,2*wb,.04,d,tc);
     B.box(0,floor,z,.19,h*.44,d,0x25262b);
     if(g.anchor){
@@ -318,7 +320,7 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
       const len=Math.min(1.01,front-zf-.065);
       const inside=s*(wb-.101);
       doorPanel(B,s,inside,floor+.04,front-len*.46,h-.045,len);
-      B.box(inside-s*.025,floor+h*.54,front-.293,.063,.048,.448,TRIM);
+      if(!B.liveScreen)B.box(inside-s*.025,floor+h*.54,front-.293,.063,.048,.448,TRIM);
       B.box(0,floor,z+s*(d/2-.035),2*wb,h,.07,tc);
     }
   }else for(let i=0;i<N;i++){const z0=zf+(g.zr-zf)*i/N,z1=zf+(g.zr-zf)*(i+1)/N,w=wb-0.01;facet(B,[[-w,top(z0),z0],[w,top(z0),z0],[w,top(z1),z1],[-w,top(z1),z1]],tc,[0,1,0]);}
