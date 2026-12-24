@@ -3,6 +3,7 @@
 // modules import names from files that load later through it, so importing never changes that order.
 export * from './util.js';
 export * from './arms.js';
+export * from './cabinstyle.js';
 export * from './grips.js';
 export * from './seated.js';
 export * from './streetmotion.js';

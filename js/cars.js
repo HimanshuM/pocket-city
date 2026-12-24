@@ -409,6 +409,7 @@ function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col
   if(!g){const T=CAR_TYPES[type],B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;
     if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.driver=open==='d';
       B.liveScreen=open==='w';
+      if(B.liveScreen)B.cabinType=type;
       B.pilot=B.liveScreen||open==='p'||detailed('vehicles')||detailed('npc');
       B.empty=open==='e';
     }

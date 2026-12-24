@@ -1,6 +1,7 @@
 /* Hand targets for the detailed characters, in the model's local frame.
    The game still drives the actor, seat, gestures and steering angle. */
 import * as THREE from 'three';
+import {cabinStyle} from './cabinstyle.js';
 import {clamp} from './util.js';
 import {curlFingers} from './arms.js';
 import {GB} from './index.js';
@@ -82,8 +83,12 @@ function reach(b,s,at,orientation,depth,curl,span=.096,thumbUp=false,wheel=0){
 }
 
 // A single rotating mesh for the driven car, in metres relative to the hub.
-const radius=.166,wheelsByDetail=[];
-function wheelGeometry(close){
+const radius=.166,wheelsByDetail=new Map();
+function wheelGeometry(close,style){
+  const sport=style==='sport',classic=style==='classic',utility=style==='utility';
+  // Flatten the bottom section around its centre line, keeping the
+  // tube thickness and both grip centres intact.
+  const shape=(y,r)=>sport&&y<0?Math.max(y,-.127+(radius-r)):y;
   const B=new GB(),rim=new THREE.TorusGeometry(radius,.016,close?10:8,close?64:36);
   const colours=new THREE.BufferAttribute(new Float32Array(rim.attributes.position.count*3),3);
   const pos=rim.attributes.position;
@@ -91,32 +96,67 @@ function wheelGeometry(close){
     const x=pos.getX(i),y=pos.getY(i),r=Math.hypot(x,y);
     const grip=Math.abs(y)<.07,shade=grip ? .118 : .081;
     colours.setXYZ(i,shade,shade+.008,shade+.023);
+    if(sport)pos.setY(i,shape(y,r));
+    if(classic)colours.setXYZ(i,.52,.226,.103);
+    if(style==='compact'&&!grip)colours.setXYZ(i,.104,.35,.34);
     // Short, sharp edges for the straight-ahead marker.
-    if(y>.14&&Math.abs(x)<.019){
+    if(!classic&&!utility&&y>.14&&Math.abs(x)<.019){
       pos.setXY(i,x*.5,Math.sqrt(r*r-x*x*.25));
       if(Math.abs(x)<.002)colours.setXYZ(i,.88,.55,.21);
     }
   }
+  if(sport)rim.computeVertexNormals();
   rim.setAttribute('color',colours);
   B.geo(rim,0,0,0);rim.dispose();
   // Stitch the inner seam, stopping at the hand grips and lower spoke.
   if(close)for(const s of sides){
-    const seam=(a,r)=>[s*r*Math.cos(a),r*Math.sin(a),.0127];
-    for(let i=-24;i<=27;i++){
-      if(Math.abs(i)<10)continue;
-      B.quad([seam(i*.056,.156),seam(i*.056,.1575),seam(i*.056+s*.03,.1575),seam(i*.056+s*.03,.156)],[0,0,1],0x827469);
+    const seam=(a,r)=>[s*r*Math.cos(a),shape(r*Math.sin(a),r),.0127];
+    for(let i=sport?-28:-24;i<=27;i++){
+      if(Math.abs(i)<10||sport&&i<0&&Math.abs(i+20)<3)continue;
+      B.quad([seam(i*.056,.156),seam(i*.056,.1575),seam(i*.056+s*.03,.1575),seam(i*.056+s*.03,.156)],[0,0,1],sport?0xfe4731:classic?0xdfb57a:0x827469);
     }
   }
   const disc=(z,r,h,c,end=r)=>B.tube(0,0,z,0,0,z+h,r,end,c,close?28:12);
   B.tube(0,0,-.133,0,0,-.065,.052,.038,0x202226,16,{bot:true});
   disc(-.082,.048,.083,0x15171c);
+  // Punched metal spokes, a horn button and six exposed fasteners.
+  if(classic){
+    for(const angle of [-.29,Math.PI+.29,-Math.PI/2]){
+      const at=(r,z)=>[Math.cos(angle)*r,Math.sin(angle)*r,z];
+      B.tube(...at(.032,0),...at(.16,0),.024,.014,0xbcc2c4,8);
+      for(const r of [.068,.097,.125]){
+        const depth=.024-(r-.032)*.078;
+        B.tube(...at(r,depth-.004),...at(r,depth+.001),.008,.006,0x191e20,10);
+      }
+    }
+    disc(-.012,.055,.036,0x9caaae,.051);
+    disc(.024,.051,.008,0x26201d,.046);
+    disc(.032,.032,.008,0xd5c2a0,.028);
+    disc(.04,.024,.002,0x34231c);
+    for(let j=0;j<6;j++){
+      const x=.04*Math.cos(j*Math.PI/3),y=.04*Math.sin(j*Math.PI/3);
+      B.tube(x,y,.031,x,y,.034,.0036,.0036,0xd2d3ce,6);
+    }
+    return B.build();
+  }
+  if(utility){
+    for(const s of sides){
+      B.box(.092*s,-.058,0,.104,.05,.022,0x393c3d);
+      B.tube(s*.044,-.031,0,s*.11,-.123,0,.026,.014,0x292d32,8);
+      B.box(.112*s,-.05,.013,.041,.004,.005,0x929ca4);
+    }
+    B.blob(0,-.069,.01,.185,.105,.062,0x30343b,{seg:20,rings:8,n:5});
+    B.box(0,-.026,.039,.081,.032,.006,0x171d23);
+    for(let i=-1;i<=1;i++)B.box(i*.017,-.015,.043,.012,.01,.005,0xb5c0c2);
+    return B.build();
+  }
   B.tube(0,0,-.015,0,0,.018,.06,.067,0x171a1f,close?28:12,{bot:true});
   disc(.018,.066,.009,0x262a31,.06);
   disc(.027,.06,.005,0x31353b,.051);
   if(close)disc(.032,.028,.002,0x101319);
   disc(close ? .034 : .032,.025,close ? .003 : .005,0x909ba4,.023);
   disc(.037,.02,.001,0x1c2634);
-  B.box(0,-.002,.039,.026,.004,.002,0xccd6d8);
+  if(!sport)B.box(0,-.002,.039,.026,.004,.002,0xccd6d8);
   // Sweep the spokes below the fingers and leave the back of the rim clear.
   for(const s of sides){
     const start=B.p.length;
@@ -133,6 +173,14 @@ function wheelGeometry(close){
       const t=(s*B.p[i]-.045)/.107;
       B.p[i+1]=B.p[i+1]*(1-.35*t)-.055*t;
     }
+  }
+  if(sport){
+    for(const s of sides){
+      B.tube(s*.018,-.052,0,s*.066,-.13,0,.018,.012,0x747e8b,7);
+      B.tube(s*.018,-.052,.015,s*.066,-.126,.011,.004,.003,0xdb3023,6);
+    }
+    disc(.038,.021,.002,0xbb221a);
+    return B.build();
   }
   B.box(0,-.158,0,.031,.113,.02,0x26272d);
   B.box(0,-.152,.011,.009,.1,.003,0x949a9c);
@@ -161,9 +209,12 @@ function vehicleGrip(m,c,boarding=false,close=false){
   const scale=m.g.scale.x*model.root.scale.x;
   local.copy(m.g.quaternion).invert();
   if((boarding||c.drv||c.occupant===m)&&c.T._drv){
-    // Share two immutable geometries across the fleet. Only the driver sees
-    // the closely stitched rim and the individual switch caps.
-    const geometry=wheelsByDetail[close?1:0]??=wheelGeometry(close);
+    // Traffic keeps one lightweight wheel. Cache the driver's wheel
+    // separately so looking outside doesn't change its silhouette.
+    const style=c.occupant===m?'traffic':cabinStyle(c.type).rim;
+    const key=close?style+'Close':style;
+    if(!wheelsByDetail.has(key))wheelsByDetail.set(key,wheelGeometry(close,style));
+    const geometry=wheelsByDetail.get(key);
     const wheel=model.wheel??=steeringWheel(model.root,geometry);
     wheel.geometry=geometry;
     const {wheelY,wheelZ}=c.T._drv.seat;

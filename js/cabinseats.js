@@ -27,6 +27,8 @@ function cushion(B,x,y,z,back,length,col){
   trimFinish(B,start,9);
   for(let i=start;i<B.uv.length;i+=2){
     const p=i/2*3;
+    // The upper bank of V selects contrasting thread on the sports seats.
+    if(B.cabinType==='sports')B.uv[i+1]+=32;
     B.uv[i]-=back?B.p[p+1]-y:z-B.p[p+2];
   }
 }
@@ -116,6 +118,7 @@ function frontBelts(B,seat,fit){
 // move. A common uniform also lights the matching letter beside the slot.
 function centreConsole(B,seat,trim){
   const {top,floor,hz}=seat,z=hz-.353,y=top+.143;
+  const width=B.cabinType==='suv' ? .24 : .208;
   const leather=0x30343b,black=0x10151b,bright=0xbec8ca;
   const part=(kind,build)=>{
     const start=B.uv.length;
@@ -124,8 +127,8 @@ function centreConsole(B,seat,trim){
   };
   const pad=(x,h,d,w,t,l,col)=>B.blob(x,y+h,z+d,w,t,l,col,{n:6,seg:12,rings:4});
   part(8,()=>{
-    B.box(0,floor,hz-.216,.208,y-floor-.012,.724,leather);
-    pad(0,-.037,.085,.218,.043,.688,leather);
+    B.box(0,floor,hz-.216,width,y-floor-.012,.724,leather);
+    pad(0,-.037,.085,width+.01,.043,.688,leather);
     // Raised leather arm pad, with a welt around its lower edge.
     pad(0,.001,.366,.201,.043,.262,black);
     pad(0,.028,.366,.195,.045,.257,trim);

@@ -287,7 +287,7 @@ function driverSeat(B,T,ride,top,floor,hz=ride.hz){
   }
   return {top,floor,pads,hz,wheelY,wheelZ};
 }
-function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=G,{zf,rf,rr,yr}=g,[sc,tc]=(col>>2&1)?CABIN_TAN:CABIN_DARK;
+function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=G,{zf,rf,rr,yr}=g,[sc,tc]=B.cabinType==='sports'?CABIN_DARK:(col>>2&1)?CABIN_TAN:CABIN_DARK;
   const top=z=>secAt(B,z)[1]+0.006,N=8;
   const anchor=g.anchor??g,zs=anchor.rf+(anchor.rr-anchor.rf)*.42,z=(zf+g.zr)/2;
   // Long roofs extend over the cargo area. Keep the front seats ahead of

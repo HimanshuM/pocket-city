@@ -373,7 +373,7 @@ float cabT=0.0;if(abs(vGloss-${CABIN_U.toFixed(3)})<0.004){int ci=int(cabinId+0.
         float seam=abs(x-.121);
         outgoingLight*=.56+.44*smoothstep(.001,.005,seam);
         float thread=(1.-smoothstep(.0006,.0017,seam))*(1.-smoothstep(.25,.41,abs(fract(d*88.)-.5)));
-        outgoingLight+=vec3(.53,.42,.29)*thread*detail*(.24+.76*daylight);
+        outgoingLight+=mix(vec3(.53,.42,.29),vec3(.96,.055,.025),step(31.5,vCarUv.y))*thread*detail*(.24+.76*daylight);
       }
     }
   }else if(vCarUv.x < -6.5){
@@ -397,7 +397,14 @@ float cabT=0.0;if(abs(vGloss-${CABIN_U.toFixed(3)})<0.004){int ci=int(cabinId+0.
     q+=dot(q,q.yzx+33.33);
     float grain=fract((q.x+q.y)*q.z)-.5;
     outgoingLight*=1.0+grain*.215*detail;
-    if(brushed>.5){
+    if(finish<1.5){
+      // Long polished grain follows the fascia on the touring and classic cars.
+      float fibre=h+sin(p.x*12.)*.003+sin(27.*p.x+18.*h)*.0018;
+      float wood=sin(fibre*590.+1.4*sin(fibre*210.));
+      outgoingLight+=diffuseColor.rgb*(.19+.14*(1.-cabNight));
+      outgoingLight*=1.+detail*(.13*wood+.12*grain);
+      outgoingLight+=vec3(.16,.13,.09)*fr;
+    }else if(brushed>.5){
       float shine=.48+.47*smoothstep(-.098,-.086,h)+.28*pow(max(0.,dot(cv,cn)),8.);
       outgoingLight*=shine;
       float strip=1.-smoothstep(.0009,.0025,abs(h+.0885));
