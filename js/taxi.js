@@ -7,7 +7,8 @@ import {chunks,groundY,makeChunk} from './world.js';
 import {roadOpen} from './parkway.js';
 import {linkAt} from './highway.js';
 import {boxNear,gatherBoxes,obbDist} from './collision.js';
-import {CAR_TYPES,chooseNext,freeCars,legLen,makeCar,roadPt,spawnTraffic,tPose,traffic,turnGeom} from './cars.js';
+import {carSideAt} from './carparts.js';
+import {CAR_TYPES,facet,chooseNext,freeCars,legLen,makeCar,roadPt,spawnTraffic,tPose,traffic,turnGeom} from './cars.js';
 import {STOP_LANDMARKS,busStopNear,smooth01} from './bus.js';
 import {BM,actx,bmX,bmZ,boardIn,boardOut,cam,canBoard,carHorn,carThud,cayHail,cayTaxiHere,ctMenu,dayT,fadeSwap,fading,
   master,muted,player,playing,setDayT,showBigMap,toast} from './index.js';  // (files loaded later: index.js runs every module in order)
@@ -21,9 +22,22 @@ import {BM,actx,bmX,bmZ,boardIn,boardOut,cam,canBoard,carHorn,carThud,cayHail,ca
 // A cab on a job: c.taxi = {job: 'come' | 'ride', ph: 'go' | 'wait' | 'arrived', city, goal: {node, d, s}, from}.
 // It follows the shortest way through the city's streets (taxiRoute, worked out again at every junction, so a
 // detour round a blocked junction just gets a new route) and stops at goal.s along the street goal.node -> d.
+// Paint the checks on the curved door skins so they stop at the gaps
+// and follow the handles when a passenger opens a door.
+function cabChecks(B,target,s,start,end){
+  const at=(z,y)=>carSideAt(B,s,z,y,.008).p;
+  for(let i=0;i<12;i++){
+    const a=Math.max(start,-.9+i*.153),b=Math.min(end,-.9+(i+1)*.153);
+    if(b<=a)continue;
+    for(let j=0;j<2;j++){
+      const y=.474+j*.072;
+      facet(target,[at(a,y),at(a,y+.072),at(b,y+.072),at(b,y)],(i+j)%2?0x16181c:0xf4f4f0,[s,0,0]);
+    }
+  }
+}
 CAR_TYPES.taxi={name:'Taxi',top:34,accel:12,steer:1,grip:1,hw:1,hl:2.25,wr:0.35,wx:0.95,wz:1.38,pitch:1,cam:0,build(B,L,col){
-  CAR_TYPES.sedan.build(B,L,col);
-  for(const sx of [-1,1])for(let i=0;i<8;i++)B.box(sx*1.0,0.56,-1.75+i*0.5,0.02,0.14,0.25,i%2?0x16181c:0xf4f4f0);  // the chequered stripe
+  CAR_TYPES.sedan.build(B,L,col,cabChecks);
+  if(!B.panels)for(const sx of [-1,1])for(let i=0;i<8;i++)B.box(sx*1.0,0.56,-1.75+i*0.5,0.02,0.14,0.25,i%2?0x16181c:0xf4f4f0);  // the chequered stripe
   B.box(0,1.52,0.35,0.5,0.06,0.32,0x16181c);L.box(0,1.58,0.35,0.62,0.2,0.3,0xffe58a);}};  // the TAXI light on the roof (lit at night)
 const TAXI_COL=0xf2c12e,TAXI_V=11,TAXI_LO=-1.5;  // colour, cruising speed on a job (m/s), how far toward the kerb it pulls in
 const TAXI_CITY=c=>c&&!c.town&&!c.estate?c:null;  // (cities only: no taxis in the towns)

@@ -2,7 +2,7 @@
    brake, reverse and indicator channels. No extra lights or reflection maps. */
 import {GB} from './geometry.js';
 import {shade} from './util.js';
-import {AMBER,CHROME,HEAD,LR,REVW,TRIM,carBar,facet,lampRole,sideSeam,topSeam} from './index.js';
+import {AMBER,CHROME,HEAD,LR,REVW,TRIM,carBar,carSideAt,facet,lampRole,topSeam} from './index.js';
 
 const rubber=0x14171c,graphite=0x343a40,bright=0xc8cdd1;
 
@@ -139,7 +139,22 @@ function roadsterBody(B,L){
     B.box(s*.56,.329,-2.071,.467,.018,.014,CHROME);
     B.box(s*.577,.35,2.08,.455,.019,.014,CHROME);
     // Chrome edging along the sill, below the painted door.
-    B.box(s*.95,.29,.1,.01,.019,1.83,CHROME);
+    B.box(s*.95,.29,0,.01,.015,1.685,CHROME);
+  }
+}
+
+// Keep the tapered brake intake below the handle and within the door.
+function sportsIntake(B,target,s){
+  const at=(z,y,off)=>carSideAt(B,s,z,y,off).p;
+  const outline=[[.46,.341],[.846,.353],[.925,.523],[.566,.413]];
+  const lip=outline.map(([z,y])=>at(z,y,.019));
+  facet(target,lip,0x101317,[s,0,0]);
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    facet(target,[lip[i],lip[j],at(...outline[j],-.005),at(...outline[i],-.005)],graphite,[s,0,0]);
+  }
+  for(const z of [.585,.675,.765]){
+    carBar(target,at(z,.357,.024),at(z+.064,.429+(z-.585)*.32,.024),[s,0,0],.014,.013,graphite);
   }
 }
 
@@ -155,9 +170,9 @@ function sportsBody(B,L,col){
     carBar(B,[s*.613,.80,1.843],[s*.613,.998,1.993],[s,0,0],.09,.037,TRIM);
     B.loft([[1.837,.964,1.016,.016],[2.082,.966,1.068,.016],[2.145,.985,1.091,.012]],dark,{x:s*.884,seg:8});
     const ind=s<0?LR.indL:LR.indR;
-    const led=(a,b,colour)=>carBar(L,[s*a[0],a[1],a[2]],[s*b[0],b[1],b[2]],[0,0,-1],.016,.009,colour);
     // Sweep the lamps around the wings and turn up the outer end of the running light.
-    const lens=(x,y)=>[s*x,y,-2.245+.061*((x-.393)/.46)**2];
+    const lens=(x,y,off=0)=>[s*x,y,-2.252+.028*((x-.393)/.46)**2-off];
+    const led=(a,b,colour)=>carBar(L,lens(...a,.007),lens(...b,.007),[0,0,-1],.016,.009,colour);
     for(const [a,b] of [[.393,.626],[.626,.853]]){
       const bottom=x=>lens(x,.42+.084*(x-.393));
       const top=x=>lens(x,.548+.095*(x-.393));
@@ -176,14 +191,13 @@ function sportsBody(B,L,col){
       B.tube(s*x,y,z-.012,s*x,y,z-.015,.032,.029,0x222d37,12);
       L.tube(s*x,y,z-.015,s*x,y,z-.017,.022,.02,0xdbeeff,12);
     }
-    led([.404,.538,-2.252],[.626,.56,-2.237],0xe1f5ff);
-    led([.626,.56,-2.237],[.842,.579,-2.192],0xe1f5ff);
-    lampRole(L,ind,()=>led([.832,.48,-2.198],[.842,.566,-2.195],AMBER));
+    led([.404,.538],[.626,.56],0xe1f5ff);
+    led([.626,.56],[.842,.579],0xe1f5ff);
+    lampRole(L,ind,()=>led([.832,.48],[.842,.566],AMBER));
     // Intake fins, sill extensions and rear diffuser.
     B.box(s*.781,.269,-2.196,.166,.132,.058,TRIM);
     for(const h of [.302,.352])B.box(s*.781,h,-2.231,.153,.013,.026,graphite);
-    B.box(s*1.011,.212,.166,.046,.041,1.943,graphite);
-    for(const z of [.688,.792,.896])sideSeam(B,s,[[z,.477],[z+.052,.606]],graphite,.022);
+    B.box(s*1.011,.212,0,.046,.041,1.958,graphite);
     for(const x of [.224,.383,.693])B.box(s*x,.174,2.193,.022,.093,.179,graphite);
     B.tube(s*.54,.236,2.09,s*.54,.236,2.319,.074,.07,CHROME,16);
     B.tube(s*.54,.236,2.319,s*.54,.236,2.322,.057,.055,0x090b0e,16);
@@ -204,8 +218,10 @@ function vanBody(B,L,col){
       B.box(s*.869,h,2.532,.133,.074,.038,graphite);
       B.cyl(s*.887,h-.014,2.554,.025,.102,0x606973,8);
     }
-    B.box(s*1.025,.51,.22,.039,.124,2.089,TRIM);
-    B.box(s*1.029,.615,.22,.041,.008,2.089,0x72777e);
+    for(const [a,b] of [[-.78,-.622],[-.598,.898],[.922,1.265]]){
+      B.box(s*1.025,.51,(a+b)/2,.039,.124,b-a,TRIM);
+      B.box(s*1.029,.615,(a+b)/2,.041,.008,b-a,0x72777e);
+    }
     B.box(s*1.01,1.183,1.527,.025,.044,1.194,TRIM);
     B.box(s*1.023,1.211,1.527,.012,.012,1.186,bright);
     for(const [mid,w] of [[.15,1.21],[1.658,1.147]]){
@@ -223,4 +239,4 @@ function vanBody(B,L,col){
   B.box(0,.229,2.576,1.436,.077,.299,TRIM);
   for(let i=-5;i<=5;i++)B.box(i*.12,.304,2.678,.016,.008,.089,graphite);
 }
-export {roadWheel,rearLamp,roadsterBody,sportsBody,vanBody};
+export {sportsIntake,roadWheel,rearLamp,roadsterBody,sportsBody,vanBody};

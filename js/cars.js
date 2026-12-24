@@ -14,7 +14,8 @@ import {HW_ALL,HW_LANE2,HW_LANES,HW_T,HW_TOP,linkAt,linkPt,linkW} from './highwa
 import {trXingStop} from './trains.js';
 import {MT_ST} from './metro.js';
 import {obbDist} from './collision.js';
-import {roadWheel,roadsterBody,sportsBody,vanBody} from './bodywork.js';
+import {skinPanel,wrapBumper} from './carcontours.js';
+import {roadWheel,roadsterBody,sportsBody,sportsIntake,vanBody} from './bodywork.js';
 import {trimFinish} from './cabintrim.js';
 import {AMBER,CAB,CAR_FADE,CSHADOW_SEE,LR,carFadeMat,carGlassMat,carGrille,carParts,carShadowAdd,carShadowDone,lampRole,
   lampUnit,sideSeam,updateCarLamps,wheelModel,wheelModelLo} from './carparts.js';
@@ -35,7 +36,7 @@ const carBody=(B,secs,col,o)=>{const O={nT:4,nB:10,tumble:0.9,...o};B._body={sec
 // a loft that's part of the car's outside: drawn, and kept in B._lofts so the parts can lie on it (js/carparts.js)
 // (xo: a pair, either side of the middle: wings bulging over the front wheels of a low car)
 const carShell=(B,secs,col,o,xo)=>{const O={nT:4,nB:10,tumble:0.9,...o};(B._lofts||(B._lofts=[])).push({secs,nT:O.nT,nB:O.nB,t:O.tumble,xo});
-  if(!B.lo&&detailed('vehicles'))O.seg=24;
+  if(B.panels)O.seg=32;
   // The occupied cabin needs a recess in the main shell. Wait for the
   // window positions before emitting it. Surface queries keep the outer profile.
   if(B.pilot&&B._lofts.length===1){
@@ -48,8 +49,8 @@ const carShell=(B,secs,col,o,xo)=>{const O={nT:4,nB:10,tumble:0.9,...o};(B._loft
       }
       rings.sort((a,b)=>a[0]-b[0]);
       const start=B.p.length;
-      B.loft(rings,col,{...O,skipFace:(k,i,n)=>
-        rings[k][0]>=front&&rings[k+1][0]<=rear&&i>=n/8&&i<3*n/8});
+      skinPanel(B,()=>B.loft(rings,col,{...O,skipFace:(k,i,n)=>
+        rings[k][0]>=front&&rings[k+1][0]<=rear&&i>=n/8&&i<3*n/8}));
       // Retain the exact edge of the cut for the inner door sill. The
       // opposite side mirrors the same points at 3n/8 around each ring.
       if(B.liveScreen){
@@ -63,7 +64,7 @@ const carShell=(B,secs,col,o,xo)=>{const O={nT:4,nB:10,tumble:0.9,...o};(B._loft
     };
     return;
   }
-  for(const x of xo?[-xo,xo]:[0])B.loft(secs,col,{...O,x,...(B.lo?{seg:6}:{})});};
+  for(const x of xo?[-xo,xo]:[0])skinPanel(B,()=>B.loft(secs,col,{...O,x,...(B.lo?{seg:6}:{})}));};
 // the glasshouse (carGlass): flat glass panels like a real car's, each its own face so each catches the light its
 // own way: the windscreen, a side window each side (split by the B pillar, and a D pillar on an estate), the rear
 // window; a roof slab on top, and pillars as straight bars along the edges where two panels meet. g: zf/zr where the
@@ -159,6 +160,7 @@ function carLamps(L,zf,zr,yf,yr,x,o={}){const hf=o.hf||0.13,hr=o.hr||0.15,wf=o.w
 // a bumper: a moulded bar across the car at z (its middle), y (its middle) and w half wide, its face rounded, wrapping
 // back round the corners (short pieces along the sides, back metres long); r: half its height and depth
 function carBumper(B,z,y,w,col=BUMP,r=0.1,back=0.18){const f=Math.sign(z);if(B.lo){B.box(0,y-r,z,w*2,r*2,r*2,col);return;}
+  if(B.panels)return wrapBumper(B,z,y,w,col,r,back);
   const h=r*1.1,zo=z+f*r,zi=z-f*r*0.6,S=[[zo,y-h*0.72,y+h*0.72,w-0.09],[zo-f*0.035,y-h,y+h,w-0.02],[zi,y-h,y+h,w]];
   B.loft(f<0?S:S.reverse(),col,{nT:6,nB:6,seg:16,dark:0.7});
   for(const sx of [-1,1]){const P=[[z,y-h*0.98,y+h*0.98,0.045],[z-f*back,y-h*0.85,y+h*0.85,0.035]];B.loft(f<0?P:P.reverse(),col,{x:sx*(w-0.035),nT:6,nB:6,seg:8,dark:0.7});}}
@@ -187,9 +189,10 @@ function carDetails(B,col,o){const {mw,my,mz,gz,gy,gw,gh=0.16,sl}=o;if(B.lo)retu
     for(const s of [-1,1])carBar(B,[0,mid-.018,gz-.071],[s*.032,mid+.016,gz-.071],[0,0,-1],.01,.007,CHROME);
   }
   if(gz!==undefined){B.box(0,gy,gz,gw,gh,0.06,TRIM);carGrille(B,gz-0.03,gy,gw,gh,o.gk||0);}
-  if(sl)for(const sx of [-1,1])B.box(sx*(sl[0]),0.22,sl[1],0.06,0.1,sl[2],TRIM);}
+  if(B.panels)B.sillTrim=sl;
+  else if(sl)for(const sx of [-1,1])B.box(sx*(sl[0]),0.22,sl[1],0.06,0.1,sl[2],TRIM);}
 const CAR_TYPES={
-  sedan:{name:'Sedan',top:34,accel:12,steer:1,grip:1,hw:1,hl:2.25,wr:0.37,wx:0.95,wz:1.38,pitch:1,cam:0,hy:0.68,ty:0.76,build(B,L,col){
+  sedan:{name:'Sedan',top:34,accel:12,steer:1,grip:1,hw:1,hl:2.25,wr:0.37,wx:0.95,wz:1.38,pitch:1,cam:0,hy:0.68,ty:0.76,build(B,L,col,detail){
     // a three-box saloon: a long level bonnet, the cabin in the middle under a low roof, a proper boot; a squarish nose
     // and tail; bumpers in the body colour with a dark strip along them
     carBody(B,[[-2.28,0.34,0.8,0.86],[-2.22,0.25,0.86,0.96],[-2.02,0.22,0.89,1],[-1.2,0.22,0.93,1],[-0.85,0.22,0.95,1],[0.6,0.22,0.97,1],[1.6,0.22,0.98,1],[2.08,0.24,0.97,0.99],[2.22,0.3,0.94,0.95],[2.28,0.38,0.91,0.87]],col,{nT:5,tumble:0.92});
@@ -208,7 +211,7 @@ const CAR_TYPES={
     lampUnit(L,true,0.61,0.6,-2.275,0.5,0.17,0.07,true);lampUnit(L,false,0.6,0.64,2.285,0.52,0.2,0.07,true);
     for(const sx of [-1,1]){B.box(sx*0.61,0.58,-2.262,0.55,0.21,0.06,TRIM);B.box(sx*0.6,0.62,2.262,0.57,0.24,0.06,TRIM);}
     carDetails(B,col,{mw:0.87,my:1.0,mz:-0.72,gz:-2.25,gy:0.58,gw:0.66,gh:0.17,sl:[0.99,0.2,2.4]});
-    carParts(B,L,col,this,{doors:[-0.9,0.36,0.93],bonnet:[-2.17,-0.98],boot:[1.56,2.17],pf:[-2.36,0.45],pr:[2.286,0.56],aerial:1});}},
+    carParts(B,L,col,this,{doors:[-0.9,0.36,0.93],detail,bonnet:[-2.17,-0.98],boot:[1.56,2.17],pf:[-2.36,0.45],pr:[2.286,0.56],aerial:1});}},
   hatch:{name:'Hatchback',top:29.2,accel:11,steer:1.15,grip:1,hw:0.93,hl:1.9,wr:0.33,wx:0.86,wz:1.15,pitch:1.12,cam:-0.5,hy:0.68,ty:0.76,build(B,L,col){
     // a crisp hatch: square nose, flat bonnet, the cabin over most of it with a near-upright tailgate, lamps at the
     // corners below the back window
@@ -223,7 +226,7 @@ const CAR_TYPES={
   sports:{name:'Sports',top:41,accel:17,steer:1.1,grip:1.25,hw:0.98,hl:2.2,wr:0.34,wx:0.97,wz:1.42,pitch:1.2,cam:0,hy:0.48,ty:0.62,
     seatZ:.183,bucket:{floor:.23,cushion:.29,wheelY:.754,fit:.86},build(B,L,col){
     carBody(B,[[-2.22,0.3,0.52,0.82],[-2.08,0.22,0.6,0.95],[-1.6,0.2,0.68,0.98],[-0.7,0.2,0.74,0.98],[0.5,0.2,0.82,1],[1.45,0.2,0.86,1],[2.0,0.22,0.86,0.97],[2.2,0.28,0.82,0.9],[2.24,0.36,0.76,0.78]],col,{tumble:0.85});
-    carShell(B,[[-2.08,0.3,0.6,0.1],[-1.95,0.25,0.74,0.19],[-1.42,0.22,0.84,0.23],[-0.95,0.22,0.79,0.22],[-0.6,0.24,0.74,0.1]],col,{nT:3,nB:6,tumble:0.8},0.76);  // the front wings
+    carShell(B,[[-2.08,0.3,0.6,0.1],[-1.95,0.25,0.74,0.19],[-1.42,0.22,0.84,0.23],[-0.95,0.22,0.79,0.22],[-0.6,0.24,B.panels?.64:.74,0.1]],col,{nT:3,nB:6,tumble:0.8},0.76);  // the front wings
     carGlass(B,col,{zf:-0.85,zr:1.65,rf:-0.15,rr:0.75,yr:1.16,wr:0.64});
     const fitted=!B.lo&&detailed('vehicles');
     if(fitted)sportsBody(B,L,col);
@@ -238,9 +241,10 @@ const CAR_TYPES={
       for(const sx of [-1,1])B.box(sx*0.62,0.42,-2.18,0.46,0.13,0.06,TRIM);
     }
     B.box(0,0.56,2.236,1.5,0.16,0.04,TRIM);lampUnit(L,false,0.5,0.58,2.252,0.5,0.1,0.04,true);
-    for(const sx of [-1,1])sideSeam(B,sx,[[0.5,0.5],[0.98,0.6]],TRIM,0.15);  // air intakes in front of the back wheels
+    if(B.panels)wrapBumper(B,-2.136,.335,.936,col,.082,.15);
+    else for(const sx of [-1,1])sideSeam(B,sx,[[0.5,0.5],[0.98,0.6]],TRIM,0.15);  // air intakes in front of the back wheels
     carDetails(B,col,{mw:0.84,my:0.84,mz:-0.55,sl:[0.98,0.2,2.3]});carGrille(B,-2.22,0.24,1.4,0.14,1);
-    carParts(B,L,col,this,{doors:[-0.97,0.97],bonnet:[-2.08,-0.9],boot:[1.7,2.12],pf:[-2.228,0.45],pr:[2.246,0.45],ex:fitted?false:[0.45,0.22],crease:false});}},
+    carParts(B,L,col,this,{doors:[-0.97,0.97],detail:fitted?sportsIntake:null,bonnet:[-2.08,-0.9],boot:[1.7,2.12],pf:[-2.228,0.45],pr:[2.246,0.45],ex:fitted?false:[0.45,0.22],crease:false});}},
   van:{name:'Van',seatZ:-1.27,cushion:.9,top:26.4,accel:7.5,steer:0.85,grip:0.85,hw:1.03,hl:2.5,wr:0.38,wx:0.97,wz:1.75,pitch:0.8,cam:1.5,hy:0.85,ty:1.1,build(B,L,col){
     carBody(B,[[-2.52,0.4,0.88,0.92],[-2.4,0.3,1.06,1.02],[-1.9,0.28,1.15,1.03],[2.35,0.28,1.15,1.03],[2.52,0.34,1.12,0.98]],col,{nT:6});
     // Keep the original glass measurements for the actor's boarding path.
@@ -283,7 +287,7 @@ const CAR_TYPES={
   pickup:{name:'Pickup',seatZ:-.578,top:30.5,accel:9,steer:0.9,grip:0.95,hw:1.03,hl:2.5,wr:0.38,wx:0.98,wz:1.7,pitch:0.85,cam:1,hy:0.85,ty:0.95,build(B,L,col){
     carBody(B,[[-2.52,0.42,0.9,0.92],[-2.4,0.32,1.06,1.02],[-1.9,0.3,1.13,1.03],[-0.15,0.3,1.16,1.03],[0.05,0.3,1.16,1.03]],col,{nT:6});B._flat=[[0.04,2.5,1.0,0.3,1.16]];  // (the load bed's sides, for the parts)
     carGlass(B,col,{zf:-1.6,zr:0.04,rf:-1.05,rr:-0.02,yr:1.94,wr:0.86});
-    B.box(0,0.3,1.27,2.0,0.86,2.46,col);B.box(0,1.14,1.27,1.8,0.02,2.3,0x3a3a3a);for(const sx of [-1,1])B.box(sx*0.96,1.15,1.27,0.12,0.06,2.46,shade(col,0.85));  // the load bed
+    skinPanel(B,()=>B.box(0,0.3,1.27,2.0,0.86,2.46,col));B.box(0,1.14,1.27,1.8,0.02,2.3,0x3a3a3a);for(const sx of [-1,1])B.box(sx*0.96,1.15,1.27,0.12,0.06,2.46,shade(col,0.85));  // the load bed
     carBumper(B,-2.5,0.4,1.02,CHROME,0.12);carBumper(B,2.52,0.4,1.0,CHROME,0.12);carLamps(L,-2.42,2.51,0.8,0.86,0.72,{noHead:1,hr:0.3,wr:0.18,xr:0.9});
     lampUnit(L,true,0.74,0.66,-2.54,0.34,0.18,0.06,true);for(const sx of [-1,1])B.box(sx*0.74,0.64,-2.525,0.4,0.23,0.05,CHROME);  // head lamps in chrome surrounds
     carDetails(B,col,{mw:0.98,my:1.4,mz:-1.25,gz:-2.5,gy:0.6,gw:1.0,gh:0.3,sl:[1.03,-0.9,1.6]});
@@ -295,7 +299,13 @@ const CAR_TYPES={
     carGlass(B,col,{zf:-0.92,zr:2.5,rf:-0.62,rr:2.4,yr:2.04,wr:0.9,bz:0.42,dz:1.66,cw:0.2});
     B.blob(0,1.32,-1.72,0.86,0.15,1.5,col,{seg:8,rings:4,n:4});  // the bulge down the bonnet
     for(const sx of [-1,1])B.box(sx*1.06,0.32,0,0.08,0.26,2.15,TRIM);  // sills (round plastic arches: carParts' lips)
-    B.box(0,0.28,-2.56,2.14,0.36,0.16,TRIM);B.box(0,0.28,2.55,2.14,0.36,0.16,TRIM);B.box(0,0.2,-2.5,1.2,0.12,0.24,0x3a3d44);  // bumpers, a skid plate
+    if(B.panels){
+      wrapBumper(B,-2.46,.46,1.07,TRIM,.18,.14);
+      wrapBumper(B,2.45,.46,1.07,TRIM,.18,.14);
+    }else{
+      B.box(0,0.28,-2.56,2.14,0.36,0.16,TRIM);B.box(0,0.28,2.55,2.14,0.36,0.16,TRIM);
+    }
+    B.box(0,0.2,-2.5,1.2,0.12,0.24,0x3a3d44);  // bumpers, a skid plate
     // the grille, tall and upright, between square lamps in dark housings
     B.box(0,0.72,-2.57,1.12,0.46,0.04,TRIM);carGrille(B,-2.59,0.72,1.12,0.46,0);for(const y of [0.84,0.98,1.1])B.box(0,y,-2.594,1.06,0.035,0.02,CHROME);
     lampUnit(L,true,0.78,0.96,-2.605,0.38,0.22,0.06,true);for(const sx of [-1,1])B.box(sx*0.78,0.94,-2.588,0.42,0.26,0.05,TRIM);
@@ -349,7 +359,11 @@ const CAR_TYPES={
     // round headlamps like eyes on the front of the bonnet, chrome rims; a little grille below like a smile
     for(const sx of [-1,1]){B.tube(sx*0.5,0.66,-1.24,sx*0.5,0.68,-1.36,0.17,0.15,CHROME,10);L.blob(sx*0.5,0.53,-1.38,0.26,0.27,0.1,HEAD,{seg:10,rings:4,dark:1});}
     B.box(0,0.4,-1.41,0.56,0.08,0.05,TRIM);B.box(0,0.5,-1.42,0.34,0.05,0.04,CHROME);
-    for(const sx of [-1,1])B.box(sx*0.795,0.5,0,0.025,0.05,1.9,CHROME);lampUnit(L,false,0.56,0.58,1.37,0.14,0.3,0.1);  // the side strip, tall round tail lamps
+    for(const sx of [-1,1]){
+      if(B.panels)sideSeam(B,sx,[[-.48,.5],[.48,.5]],CHROME,.018);
+      else B.box(sx*0.795,0.5,0,0.025,0.05,1.9,CHROME);
+    }
+    lampUnit(L,false,0.56,0.58,1.37,0.14,0.3,0.1);  // the side strip, tall round tail lamps
     for(const sx of [-1,1])lampRole(L,sx<0?LR.indL:LR.indR,()=>L.blob(sx*0.48,0.41,-1.41,0.13,0.06,0.06,AMBER,{seg:6,rings:3,dark:1}));  // front indicators
     carBumper(B,-1.38,0.3,0.76,CHROME,0.07,0.12);carBumper(B,1.4,0.32,0.76,CHROME,0.07,0.12);  // chrome, like its trim
     carDetails(B,top,{mw:0.72,my:1.0,mz:-0.62,sl:[0.8,0.05,1.5]});carGrille(B,-1.435,0.4,0.56,0.08,1);
@@ -425,6 +439,7 @@ const CAR_GEO=new Map();
 // a driver if open is 'd', the recessed cabin if 'p' or the active car with moving wipers if 'w')
 function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col+(lo?'|lo':'')+(rider?'|r':'')+(open?'|o'+open:'');let g=CAR_GEO.get(key);
   if(!g){const T=CAR_TYPES[type],B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;
+    if(!lo&&!T.bike&&type!=='bus'&&detailed('vehicles'))B.panels=[];
     if(!T.bike&&detailed('vehicles'))B.glossOf=c=>c===col?paintGloss:carGloss(c);
     if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.driver=open==='d';
       B.liveScreen=open==='w';

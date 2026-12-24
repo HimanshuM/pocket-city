@@ -27,6 +27,60 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Body contours and wheel openings
+
+[Compare 55 exterior views](../screenshots/fidelity/sculpt/index.html) of
+11 vehicles on Market Street. Start with the [sports car’s front wheel](../screenshots/fidelity/sculpt/sportsWheel.png),
+the [sedan from the side](../screenshots/fidelity/sculpt/sedanSide.png)
+and the [bumper corner](../screenshots/fidelity/sculpt/sedanCorner.png).
+
+With `visuals=vehicles` or `visuals=all`, nearby cars have openings cut
+into their painted shells. Each arch has a recessed liner and a rolled
+edge that follows the available space under the bonnet. The bumpers
+wrap around the corners. The door creases, handle pockets, taxi checks
+and sports car intakes follow the same panels when the doors swing.
+The van retains its fixed doors. The trim now breaks at the sliding door.
+The shared meshes are built once per model, colour and detail variant.
+Distant cars, bikes and buses keep their existing models.
+
+### Market Street compared with `c5b53b1`
+
+Build the reference in a separate directory. Run
+`SCULPT=1 PREVIOUS_URL=file:///path/to/reference/dist/index.html node tools/visual-fleet.js`
+and then `SCULPT=1 node tools/visual-fleet.js`. This recreates the local
+gallery and checks the 55 exterior and 11 driver cameras. All four wheel
+centres per car, vehicle dimensions, 28 door hinge and hand targets, and
+low-detail index counts matched. The checks also cover finite vertex
+data, valid indices and lamp channels. Each detailed body gained
+1,650 to 2,580 triangles. No external art or new textures were needed.
+
+For a shorter timing run, add `BENCH=1` to both commands after generating
+the gallery. Chromium rendered the fixed front view of the sports car on
+AMD Radeon Graphics at 1152 × 648. Each sample includes a one-pixel GPU
+readback. The table uses 70 frames after 10 warmups, so the slowest frame
+gives only a rough estimate of the 1% low. Body memory counts uploaded
+vertex and index data for one shared mesh. Driver allocations and total
+GPU memory are unavailable.
+
+| Sports car exterior | Previous | Updated |
+|---|---:|---:|
+| Mean frame time | 27.06 ms | 27.89 ms |
+| Average FPS | 36.95 | 35.86 |
+| Approximate 1% low FPS | 32.57 | 29.76 |
+| Draw calls | 286 | 286 |
+| Frame triangles | 1,706,966 | 1,714,706 |
+| Textures | 49 | 49 |
+| Body buffers | 620,376 bytes | 731,512 bytes |
+| Main script on disk | 3,952,485 bytes | 3,958,266 bytes |
+| Page load to game ready | 15.55 s | 15.76 s |
+
+The full gallery run also measured a small slowdown, from 38.01 to
+36.20 FPS. These short runs cover a stationary car. Driving through
+dense traffic still needs a separate test. Some low side views show
+the road covering part of the rear tyre in both builds. Wheel placement
+and suspension were left unchanged. A follow-up should check ground
+contact on sloped roads and at kerbs.
+
 ## Vehicle interiors and bodywork
 
 [Compare 66 views on Market Street](../screenshots/fidelity/bodywork/index.html).

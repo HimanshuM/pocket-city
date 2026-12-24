@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {carMat} from './textures.js';
 import {detailed} from './visuals.js';
+import {doorFinish} from './carcontours.js';
 import {doorPanel} from './cabindetail.js';
 import {GB} from './geometry.js';
 import {carGlassMat,carSideAt,secAt} from './carparts.js';
@@ -20,7 +21,7 @@ import {GLASS,TRIM,carBar,carGloss,paintGloss,facet,v3} from './cars.js';
    the door stays shut. No draw calls otherwise; three while one is open. */
 const DOOR_A=1.15,DOOR_IN=0x2a2422,DOOR_GEO=new Map();
 const doorGloss=col=>c=>c===col?paintGloss:c===GLASS?0.85:0.06;
-function carDoorParts(B,col,D,ys,yb){const G=B._glass,out=[];if(D.length<2)return out;
+function carDoorParts(B,col,D,ys,yb,p,T){const G=B._glass,out=[];if(D.length<2)return out;
   for(const sx of [-1,1])for(let i=0;i+1<D.length;i++){const zA=D[i]+0.006,zB=D[i+1]-0.006,NZ=7,NY=6,yt=yb-0.006,P=[];let minW=9;
     for(let j=0;j<=NZ;j++){const z=zA+(zB-zA)*j/NZ,y0=ys(z)+0.004,row=[];
       for(let k=0;k<=NY;k++){const y=y0+(yt-y0)*k/NY,q=carSideAt(B,sx,z,y,0.003);if(!q){row.length=0;break;}row.push(q);minW=Math.min(minW,Math.abs(q.p[0]));}
@@ -33,7 +34,8 @@ function carDoorParts(B,col,D,ys,yb){const G=B._glass,out=[];if(D.length<2)retur
       facet(Dg,[a.p,b.p,c.p,d.p],col,n);facet(Dg,[inner(a),inner(b),inner(c),inner(d)],DOOR_IN,[-sx,0,0]);}  // the skin, and the trim inside
     for(let k=0;k<NY;k++){for(const [j,dz] of [[0,-1],[NZ,1]]){const a=P[j][k],d=P[j][k+1];facet(Dg,[a.p,d.p,inner(d),inner(a)],col,[0,0,dz]);}}  // its front and back edges
     for(let j=0;j<NZ;j++){const a=P[j][0],b=P[j+1][0],c=P[j][NY],d=P[j+1][NY];facet(Dg,[a.p,b.p,inner(b),inner(a)],col,[0,-1,0]);facet(Dg,[c.p,d.p,inner(d),inner(c)],col,[0,1,0]);}  // bottom, top
-    {const a=carSideAt(B,sx,zB-0.29,yb-0.1,0),b=carSideAt(B,sx,zB-0.11,yb-0.1,0);if(a&&b)carBar(Dg,a.p,b.p,a.n,0.038,0.04,TRIM);}  // the handle
+    if(detailed('vehicles'))doorFinish(B,Dg,sx,T,p,yb,col,i);
+    else{const a=carSideAt(B,sx,zB-0.29,yb-0.1,0),b=carSideAt(B,sx,zB-0.11,yb-0.1,0);if(a&&b)carBar(Dg,a.p,b.p,a.n,0.038,0.04,TRIM);}  // the handle
     // Inner door card, padded armrest and a recessed grab handle.
     // Keep the hand target in hinge space so it turns with the paint.
     const length=zB-zA,midZ=zA+length*.48,h=yb-yBot;

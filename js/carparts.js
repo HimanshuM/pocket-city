@@ -1,4 +1,5 @@
 /* ---------- car parts ---------- */
+import {sideContours,wheelWells} from './carcontours.js';
 import {rearLamp} from './bodywork.js';
 import {buildMirrors} from './mirrorparts.js';
 import {cabinRoof,trimFinish} from './cabintrim.js';
@@ -92,10 +93,10 @@ function ridge(B,inner,crest,outer,col){const n=Math.min(inner.length,crest.leng
   for(let i=0;i<n-1;i++){for(const [P,Q] of [[inner,crest],[crest,outer]]){const a=P[i],b=P[i+1],c=Q[i+1],d=Q[i];if(!a||!b||!c||!d)continue;
     facet(B,[a.p,b.p,c.p,d.p],col,v3.norm(v3.add(a.n,c.n)));}}}
 // a shut line on a side, through (z, y) points
-const sideSeam=(B,sx,zy,col,w=0.017)=>surfStrip(B,resample(zy).map(([z,y])=>carSideAt(B,sx,z,y,0.004)),w,col);
-const topSeam=(B,xz,col,w=0.017)=>surfStrip(B,resample(xz).map(([x,z])=>carTopAt(B,x,z,0.004)),w,col);
+const sideSeam=(B,sx,zy,col,w=B.panels?.01:.017)=>surfStrip(B,resample(zy,B.panels?.04:.06).map(([z,y])=>carSideAt(B,sx,z,y,0.004)),w,col);
+const topSeam=(B,xz,col,w=B.panels?.009:.017)=>surfStrip(B,resample(xz).map(([x,z])=>carTopAt(B,x,z,0.004)),w,col);
 // a shut line on a flat end of the car (the tail at z, facing f: 1 back, -1 front), through (x, y) points
-function endSeam(B,z,f,xy,col,w=0.014){const n=[0,0,f];surfStrip(B,resample(xy).map(([x,y])=>({p:[x,y,z+f*0.004],n})),w,col);}
+function endSeam(B,z,f,xy,col,w=B.panels?.01:.014){const n=[0,0,f];surfStrip(B,resample(xy).map(([x,y])=>({p:[x,y,z+f*0.004],n})),w,col);}
 
 /* a number plate (the atlas's row: front white, rear yellow) on a flat face at z facing f, its middle at height y */
 function carPlate(B,z,y,f,row){const w=0.25,h=0.058,zz=z+f*0.006,P=[[-w*f,y-h,zz],[w*f,y-h,zz],[w*f,y+h,zz],[-w*f,y+h,zz]];
@@ -105,7 +106,7 @@ function carPlate(B,z,y,f,row){const w=0.25,h=0.058,zz=z+f*0.006,P=[[-w*f,y-h,zz
 function carGrille(B,z,y,w,h,kind=0){const zz=z-0.004,P=[[w/2,y,zz],[-w/2,y,zz],[-w/2,y+h,zz],[w/2,y+h,zz]];
   B.tquad(P,[0,0,-1],0xffffff,atlasUv(128,kind*64,256,kind*64+64));}
 
-/* the parts. p: {doors: shut lines' z along the side (front edge, [B pillar], back edge), bonnet: [z0, z1] (nose,
+/* the parts. p: {detail: optional exterior geometry for each door, doors: shut lines' z along the side (front edge, [B pillar], back edge), bonnet: [z0, z1] (nose,
    cowl) or false, boot: [z0, z1] across the top (a saloon's boot lid), gate: true for a tailgate's lines on the back,
    pf/pr: the front and rear plates' [z, y], ex: false for no exhaust (else [x, y]), aerial, fuel: false, lip: the arch
    lips' colour (false: none), hc: door handles' colour, crease: false for none; for odd shapes (a van): lines (side
@@ -113,38 +114,30 @@ function carGrille(B,z,y,w,h,kind=0){const zz=z-0.004,P=[[w/2,y,zz],[-w/2,y,zz],
    not the main body's end} */
 function carParts(B,L,col,T,p){if(B.lo)return;if(B.open)carCabin(B,col,T);
   if(B.mirrors&&!B.wantDoors)buildMirrors(B);
-  const seam=shade(col,0.28),G=B._glass,yb=G?G.yb:secAt(B,0)[1]-0.02,S=B._lofts[0].secs,nose=S[0][0],tail=p.tail??S[S.length-1][0];
+  const seam=B.panels?0x16181c:shade(col,0.28),G=B._glass,yb=G?G.yb:secAt(B,0)[1]-0.02,S=B._lofts[0].secs,nose=S[0][0],tail=p.tail??S[S.length-1][0];
   const ra=T.wr+0.075,ybot=z=>secAt(B,z)[0]+0.03,ytop=z=>{let t=secAt(B,z)[1];for(const Lf of B._lofts)if(Lf.xo){const S=Lf.secs;if(z>S[0][0]&&z<S[S.length-1][0])t=Math.max(t,carTopY(B,z,Lf.xo+0.12)??t);}return t-0.07;},seamCol=p.seam??seam;
   // wheel arches: a dark well round each wheel, and a lip flaring out round its edge (squashed under a low bonnet)
-  for(const zc of [-T.wz,T.wz])for(const sx of [-1,1]){
+  if(B.panels)wheelWells(B,T,col,p);
+  else if(!B.wantDoors)for(const zc of [-T.wz,T.wz])for(const sx of [-1,1]){
     const path=(r,n=14)=>{const pts=[[zc+r,ybot(zc+r)]];for(let i=0;i<=n;i++){const a=i/n*Math.PI,z=zc+r*Math.cos(a);pts.push([z,Math.min(T.wr+r*Math.sin(a),ytop(z))]);}pts.push([zc-r,ybot(zc-r)]);return pts;};
-    const follow=detailed('vehicles');
-    const lip=path(ra),hubY=(T.wr+ybot(zc))/2;
-    const mid=carSideAt(B,sx,zc,hubY,.003);
-    let well=lip.map(([z,y])=>carSideAt(B,sx,z,y,follow ? .008 : .003));
-    // A single triangle fan sinks into a curved wing above the tyre.
-    // Follow the shell across the exposed outer band of the wheel well.
-    if(follow){
-      const band=t=>lip.map(([z,y])=>carSideAt(B,sx,zc+(z-zc)*t,hubY+(y-hubY)*t,.009));
-      const inner=band(.66);
-      ridge(B,inner,band(.87),well,0x0b0b0d);
-      well=inner;
-    }
+    const well=path(ra).map(([z,y])=>carSideAt(B,sx,z,y,.003)),mid=carSideAt(B,sx,zc,(T.wr+ybot(zc))/2,.003);
     if(mid)for(let i=0;i<well.length;i++){const a=well[i],b=well[(i+1)%well.length];if(a&&b)facet(B,[mid.p,a.p,b.p],0x0b0b0d,mid.n);}
     if(p.lip!==false){const lc=p.lip||col,on=(r,off)=>path(r).map(([z,y])=>carSideAt(B,sx,z,y,off));
       ridge(B,on(ra-0.005,0.004),on(ra+0.03,p.lipH||0.026),on(ra+0.075,0.003),lc);}}
   // the doors: shut lines down from the belt to the sill and along the bottom, a handle near each door's back edge
   const D=p.doors||[],ys=z=>Math.max(ybot(z)+0.08,p.sill||0);
-  if(B.wantDoors){B._doors=carDoorParts(B,col,D,ys,yb);return;}  // (only the doors, as parts that open: js/cardoors.js)
+  if(B.wantDoors){B._doors=carDoorParts(B,col,D,ys,yb,p,T);return;}  // (only the doors, as parts that open: js/cardoors.js)
   for(const sx of [-1,1]){
     for(const z of D)sideSeam(B,sx,[[z,yb-0.02],[z,ys(z)]],seamCol);
     if(D.length>1)sideSeam(B,sx,[[D[0],ys(D[0])],[D[D.length-1],ys(D[D.length-1])]],seamCol);
     for(const L of p.lines||[])sideSeam(B,sx,L,seamCol);
-    const hs=(p.handles||[]).slice();for(let i=0;i<D.length-1;i++)hs.push([D[i+1]-0.2,yb-0.1]);
-    for(const [z,y] of hs){const a=carSideAt(B,sx,z-0.09,y,0),b=carSideAt(B,sx,z+0.09,y,0);if(a&&b)carBar(B,a.p,b.p,a.n,0.038,0.04,p.hc??TRIM);}
-    // a crease along the side between the arches: a soft ridge catching the light
-    if(p.crease!==false){const yc=p.creaseY??(yb-0.16),z0=-T.wz+ra+0.1,z1=T.wz-ra-0.1,on=(dy,off)=>resample([[z0,yc+dy],[z1,yc+dy]],0.25).map(([z,y])=>carSideAt(B,sx,z,y,off));
-      ridge(B,on(-0.035,0.002),on(0,0.012),on(0.03,0.002),col);}
+    if(B.panels)sideContours(B,sx,T,p,yb,col);
+    else{
+      const hs=(p.handles||[]).slice();for(let i=0;i<D.length-1;i++)hs.push([D[i+1]-0.2,yb-0.1]);
+      for(const [z,y] of hs){const a=carSideAt(B,sx,z-0.09,y,0),b=carSideAt(B,sx,z+0.09,y,0);if(a&&b)carBar(B,a.p,b.p,a.n,0.038,0.04,p.hc??TRIM);}
+      if(p.crease!==false){const yc=p.creaseY??(yb-0.16),z0=-T.wz+ra+0.1,z1=T.wz-ra-0.1,on=(dy,off)=>resample([[z0,yc+dy],[z1,yc+dy]],0.25).map(([z,y])=>carSideAt(B,sx,z,y,off));
+        ridge(B,on(-0.035,0.002),on(0,0.012),on(0.03,0.002),col);}
+    }
     // a side indicator repeater on the front wing, behind the arch (on the light mesh)
     const ri=carSideAt(B,sx,-T.wz+ra+0.12,Math.min(T.wr+ra-0.02,ytop(-T.wz+ra+0.12)),0.004);
     if(ri)lampRole(L,sx<0?LR.indL:LR.indR,()=>L.blob(ri.p[0],ri.p[1]-0.02,ri.p[2],0.03,0.04,0.1,AMBER,{seg:6,rings:3,dark:1}));}
