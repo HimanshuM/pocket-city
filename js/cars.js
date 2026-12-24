@@ -14,7 +14,8 @@ import {HW_ALL,HW_LANE2,HW_LANES,HW_T,HW_TOP,linkAt,linkPt,linkW} from './highwa
 import {trXingStop} from './trains.js';
 import {MT_ST} from './metro.js';
 import {obbDist} from './collision.js';
-import {AMBER,CAR_FADE,CSHADOW_SEE,LR,carFadeMat,carGlassMat,carGrille,carParts,carShadowAdd,carShadowDone,lampRole,
+import {trimFinish} from './cabintrim.js';
+import {AMBER,CAB,CAR_FADE,CSHADOW_SEE,LR,carFadeMat,carGlassMat,carGrille,carParts,carShadowAdd,carShadowDone,lampRole,
   lampUnit,sideSeam,updateCarLamps,wheelModel,wheelModelLo} from './carparts.js';
 import {BIKE_MIX,BIKE_SHARE,BIKE_STAND,BUSES,CAYT,DAMAGED,TAXI_COL,bikeBody,bikeLean,bikeRider,busChooseNext,busDrive,busTurned,
   carHorn,dmgGeo,dmgRepair,hasSignals,helmDone,helmOn,helmPut,lookScenes,lookSlow,peds,player,signalAt,taxiChooseNext,
@@ -326,7 +327,11 @@ const CAR_TYPES={
   city:{name:'City car',top:24.5,accel:9,steer:1.3,grip:1.05,hw:0.8,hl:1.4,wr:0.28,wx:0.72,wz:0.88,pitch:1.3,cam:-1,hy:0.66,ty:0.72,build(B,L,col){
     const top=col===0xf2f2f2||col===0xf2b33d?0x2b2d33:0xf4f4f0;  // a two-tone roof (dark on a light car)
     carBody(B,[[-1.43,0.32,0.6,0.58],[-1.37,0.25,0.72,0.73],[-1.18,0.2,0.82,0.79],[-0.75,0.2,0.9,0.8],[0.5,0.2,0.95,0.8],[1.18,0.21,0.96,0.79],[1.37,0.27,0.93,0.73],[1.44,0.36,0.86,0.6]],col,{nT:3,tumble:0.92});
-    carGlass(B,col,{zf:-0.9,zr:1.38,rf:-0.35,rr:1.15,yr:1.53,wr:0.62,bz:0.45,roof:top});
+    // The bonnet and tail roll in sharply at the top. Seat the glass on
+    // the wider shoulder below them so the doors clear both front seats.
+    const compact=detailed('vehicles')||detailed('npc')||B.pilot;
+    carGlass(B,col,{zf:-0.9,zr:compact?1.28:1.38,rf:-0.35,rr:1.15,yr:1.53,wr:0.62,bz:0.45,roof:top,
+      belt:compact ? .72 : undefined,doorDepth:compact ? .044 : undefined});
     // round headlamps like eyes on the front of the bonnet, chrome rims; a little grille below like a smile
     for(const sx of [-1,1]){B.tube(sx*0.5,0.66,-1.24,sx*0.5,0.68,-1.36,0.17,0.15,CHROME,10);L.blob(sx*0.5,0.53,-1.38,0.26,0.27,0.1,HEAD,{seg:10,rings:4,dark:1});}
     B.box(0,0.4,-1.41,0.56,0.08,0.05,TRIM);B.box(0,0.5,-1.42,0.34,0.05,0.04,CHROME);
@@ -344,17 +349,21 @@ const CAR_TYPES={
       const floor=this.bucket.floor;
       B.box(0,floor-.04,.15,1.45,.04,1.4,0x2a2422);
       B.box(0,floor,.15,.18,.345,1.4,TRIM);
-      B.box(0,.592,.33,.145,.034,.354,0x533b30);
-      B.tube(0,.579,.012,0,.73,-.016,.023,.018,0x55585e,7);
-      B.blob(0,.694,-.016,.067,.062,.069,TRIM,{seg:8,rings:4});
+      if(!B.liveScreen){
+        B.box(0,.592,.33,.145,.034,.354,0x533b30);
+        B.tube(0,.579,.012,0,.73,-.016,.023,.018,0x55585e,7);
+        B.blob(0,.694,-.016,.067,.062,.069,TRIM,{seg:8,rings:4});
+      }
       for(const side of [-1,1]){
         B.box(0,floor,side<0?-.47:.78,1.45,.8-floor,.1,TRIM);
         B.box(side*.696,floor,.15,.06,.81-floor,1.4,0x2a2422);
         B.tube(side*.724,.718,-.36,side*.815,.86,-.34,.046,.035,col,8);
         B.box(side*.36,floor,.49,.41,.17,.4,TRIM);
+        const seatStart=B.uv.length;
         B.blob(side*.37,this.bucket.cushion-.085,.42,.49,.085,.52,0x82513a,{seg:12,rings:4,n:4});
         B.blob(side*.37,.42,.69,.49,.625,.19,0x82513a,{seg:12,rings:6,n:4});
         B.blob(side*.37,1.015,.708,.311,.192,.16,0x613826,{seg:12,rings:4,n:3});
+        if(B.liveScreen)trimFinish(B,seatStart,8);
       }
     }else{
       B.box(0,.78,.15,1.45,.03,1.4,0x2a2422);
@@ -461,6 +470,8 @@ function updateWheels(dt,F){
     else for(let i=0;i<4;i++){_we.set(c.spin,i<2?c.wsteer:0,0);_wq.setFromEuler(_we);_wp.set(i%2?T.wx:-T.wx,T.wr,i<2?-T.wz:T.wz);put();}};  // front pair first (cars face -z)
   traffic.forEach(add);freeCars.forEach(add);if(player.car)add(player.car);
   updateWindscreen(dt);
+  const car=player.car;
+  CAB.u.selector.value=!car||car.eng||car.ign>0?0:car.rev||car.v<-.3?-1:1;
   for(const ch of chunks.values())ch.parked.forEach(add);
   wheels.count=n;wheelsLo.count=m;carShadowDone();helmDone();wheels.instanceMatrix.needsUpdate=true;wheelsLo.instanceMatrix.needsUpdate=true;
 }

@@ -291,8 +291,9 @@ const propMat=new THREE.MeshLambertMaterial({vertexColors:true});
 const carMat=new THREE.MeshLambertMaterial({vertexColors:true});
 // (a face with uv.x >= 2 takes its colour from the car atlas, CAR_ATLAS in js/carparts.js: number plates, grilles)
 carMat.onBeforeCompile=sh=>{const u=skyMat.uniforms;Object.assign(sh.uniforms,{carTop:u.top,carHor:u.hor,carSunDir:u.sunDir,carGlow:u.glow,carAtlas:{value:CAR_ATLAS}},REFL.u,CAB.u,MIR.cu);
-  sh.vertexShader='varying float vGloss;varying vec2 vCarUv;uniform vec3 carSunDir;uniform vec4 cabA['+CAB_MAX+'],cabB['+CAB_MAX+'],cabC['+CAB_MAX+'];varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;\n'+sh.vertexShader
+  sh.vertexShader='varying float vGloss;varying vec2 vCarUv;uniform vec3 carSunDir;uniform float selector;uniform vec4 cabA['+CAB_MAX+'],cabB['+CAB_MAX+'],cabC['+CAB_MAX+'];varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;\n'+sh.vertexShader
   .replace('#include <begin_vertex>',`#include <begin_vertex>
+if(uv.x < -13.5)transformed.z+=selector*.036;
 vGloss=uv.x>1.5?0.14:uv.x;vCarUv=uv;
 float cabinId=uv.y;
 if(uv.x<0.0){
@@ -304,7 +305,7 @@ vCabS=normalize(vec3(dot(cabW,modelMatrix[0].xyz),dot(cabW,modelMatrix[1].xyz),d
 float cabT=0.0;if(abs(vGloss-${CABIN_U.toFixed(3)})<0.004){int ci=int(cabinId+0.5);vCA=cabA[ci];vCB=cabB[ci];vCC=cabC[ci];
   cabT=vCabS.y>0.02?clamp((vCB.z-transformed.y)/vCabS.y,0.0,4.0)+0.15:0.0;}`)
   .replace('#include <shadowmap_vertex>','#ifdef USE_SHADOWMAP\nworldPosition.xyz+=cabW*cabT;  // (the cabin: read the shadow where the sun gets in)\n#endif\n#include <shadowmap_vertex>');
-  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform float cabNight;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;uniform sampler2D mcTex;uniform float mcOn;uniform vec3 mcN;uniform vec4 mcA;uniform vec2 mcB,mcRes;\n'+REFL_GLSL+
+  sh.fragmentShader='varying float vGloss;varying vec2 vCarUv;uniform sampler2D carAtlas;uniform float cabNight;uniform float selector;uniform vec3 carTop;uniform vec3 carHor;uniform vec3 carSunDir;uniform vec3 carGlow;varying vec3 vCabP,vCabS;varying vec4 vCA,vCB,vCC;uniform sampler2D mcTex;uniform float mcOn;uniform vec3 mcN;uniform vec4 mcA;uniform vec2 mcB,mcRes;\n'+REFL_GLSL+
   // how much sun reaches cabin point P (car type's glasshouse A, B, C: see CAB in js/carparts.js), s = toward the sun
   'float cabSun(vec3 P,vec3 s,vec4 A,vec4 B,vec4 C){if(s.y<0.02)return 0.0;float m=1.0,e=0.03;'+
   'if(P.y<A.x){vec3 Q=P+s*((A.x-P.y)/s.y);m*=(1.0-smoothstep(A.y-e,A.y+e,abs(Q.x)))*smoothstep(A.z-e,A.z+e,Q.z)*(1.0-smoothstep(A.w-e,A.w+e,Q.z));}'+
@@ -340,8 +341,43 @@ float cabT=0.0;if(abs(vGloss-${CABIN_U.toFixed(3)})<0.004){int ci=int(cabinId+0.
 #endif
   // (the cabin: CABIN_AMB of the sky's light, the sun only where it gets in: CAB in js/carparts.js)
   if(cab>0.5)outgoingLight+=lcLight(reflectedLight.directDiffuse*cabSun(vCabP,vCabS,vCA,vCB,vCC),reflectedLight.indirectDiffuse*${CABIN_AMB.toFixed(3)},diffuseColor.rgb)-lcLight(reflectedLight.directDiffuse,reflectedLight.indirectDiffuse,diffuseColor.rgb);
-  // Soft fill inside the cabin. Keep the roadster's open-air lighting.
-  if(vCarUv.x < -6.5){
+  // The selector and upholstery share the driven body's existing material.
+  if(vCarUv.x < -7.5){
+    float part=-vCarUv.x;
+    float daylight=1.-cabNight;
+    float gleam=pow(max(0.,dot(cn,cv)),9.);
+    vec3 fill=mix(vec3(.058,.095,.135),vec3(.33,.35,.37),daylight);
+    outgoingLight+=diffuseColor.rgb*fill;
+    if(part>11.5&&part<13.5){
+      bool selected=part<12.5?selector>.5:selector<-.5;
+      vec3 led=part<12.5?vec3(.34,1.,.78):vec3(1.,.46,.24);
+      outgoingLight=selected?led:vec3(.37,.4,.43);
+    }else if(part>10.5){
+      outgoingLight+=diffuseColor.rgb*(.16+gleam*.36)*(.38+.62*daylight);
+    }else if(part>9.75){
+      // Webbing only shows its fine weave at arm's length.
+      float threads=sin(dot(vCabP,vec3(1960.,-1410.,750.)));
+      outgoingLight*=.88+.085*threads*(1.-smoothstep(.24,.65,distance(vNlW,cameraPosition)));
+    }else{
+      vec3 q=fract(floor(vCabP*1120.)*.1031);
+      q+=dot(q,q.yzx+33.33);
+      float detail=1.-smoothstep(.4,1.28,distance(vNlW,cameraPosition));
+      outgoingLight*=1.+(fract((q.x+q.y)*q.z)-.5)*.19*detail;
+      outgoingLight+=vec3(.065,.073,.083)*(fr+.29*gleam)*daylight;
+      if(part>8.5){
+        // Unroll the centre pad in metres. Carry the same stitch pitch
+        // across the seat base and back, independent of car dimensions.
+        float x=abs(abs(vCabP.x)-.37),d=part-9.;
+        float holes=length(fract(vec2(x,d)*111.)-.5);
+        outgoingLight*=1.-.43*(1.-smoothstep(.10,.24,holes))*detail;
+        float seam=abs(x-.121);
+        outgoingLight*=.56+.44*smoothstep(.001,.005,seam);
+        float thread=(1.-smoothstep(.0006,.0017,seam))*(1.-smoothstep(.25,.41,abs(fract(d*88.)-.5)));
+        outgoingLight+=vec3(.53,.42,.29)*thread*detail*(.24+.76*daylight);
+      }
+    }
+  }else if(vCarUv.x < -6.5){
+    // Soft fill inside the cabin. Keep the roadster's open-air lighting.
     outgoingLight+=diffuseColor.rgb*(.26+.15*fr)*(1.-.92*cabNight)*step(vCarUv.y,30.);
   }else if(vCarUv.x < -5.5){
     vec3 q=fract(floor(vCabP*1480.)*.1031);

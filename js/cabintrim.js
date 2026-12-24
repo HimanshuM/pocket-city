@@ -2,7 +2,7 @@
 import {shade} from './util.js';
 import {carBar,facet} from './index.js';
 
-// Reserve two finishes alongside the dashboard's negative U values.
+// Negative U selects the interior finish in the car shader.
 // Keep V as the body lighting index, with 31 for the open roadster.
 function trimFinish(B,start,kind){
   for(let i=start;i<B.uv.length;i+=2){
@@ -95,7 +95,8 @@ function doorTrim(B,s,x,base,z,h,len){
       if(Math.max(a[0],b[0])<wb-.066)continue;
       facet(B,[outer(a),outer(b),inner(b),inner(a)],graphite,[0,1,0]);
     }
-    B.box(s*(wb-.06),yb-.007,g.zf+span/2,.088,.013,span,graphite);
+    const depth=Math.abs(s*wb-x)-.013;
+    B.box(x+s*(depth/2-.003),yb-.007,g.zf+span/2,depth,.013,span,graphite);
     B.box(s*(wb-.022),yb+.004,g.zf+span/2,.018,.009,span,0x0b1015);
   }
   // Padded shoulder on the window sill, with a fine metal return.
@@ -139,4 +140,4 @@ function glovebox(B,w,y,z,trim){
   patch(x-.036,x+.036,.037,.002,.005,0x626970);
   trimFinish(B,start,7);
 }
-export {cabinRoof,doorTrim,glovebox};
+export {cabinRoof,doorTrim,glovebox,trimFinish};

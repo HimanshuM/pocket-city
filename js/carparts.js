@@ -1,6 +1,7 @@
 /* ---------- car parts ---------- */
 import {buildMirrors} from './mirrorparts.js';
-import {cabinRoof} from './cabintrim.js';
+import {cabinRoof,trimFinish} from './cabintrim.js';
+import {frontBelts,frontSeat} from './cabinseats.js';
 import {cabinArt,dashboard,doorPanel,seatInserts} from './cabindetail.js';
 import {detailed} from './visuals.js';
 import * as THREE from 'three';
@@ -256,7 +257,7 @@ const CABIN_DARK=[0x26272c,0x1c1d21],CABIN_TAN=[0x8c7c68,0x5e5346];
    (the vertex shader moves the point there), so a building shading the car shades the cabin too, without the car's
    own roof's coarse, jagged shadow. */
 const CABIN_U=0.03,CABIN_AMB=0.45,CAB_MAX=24;
-const CAB={n:0,u:{cabNight:{value:0},cabA:{value:[]},cabB:{value:[]},cabC:{value:[]}}};
+const CAB={n:0,u:{cabNight:{value:0},selector:{value:0},cabA:{value:[]},cabB:{value:[]},cabC:{value:[]}}};
 for(let i=0;i<CAB_MAX;i++)for(const k of ['cabA','cabB','cabC'])CAB.u[k].value.push(new THREE.Vector4(0,-9,0,0));
 function cabId(B,T){if(T._cab!=null)return T._cab;if(CAB.n>=CAB_MAX)return 0;const {g,yb,wb}=B._glass,i=CAB.n++;
   CAB.u.cabA.value[i].set(yb,wb,g.zf,g.zr);CAB.u.cabB.value[i].set(g.rf,g.rr,g.yr,g.wr);CAB.u.cabC.value[i].set(g.bz??-99,g.dz??-99,0,0);return T._cab=i;}
@@ -316,9 +317,10 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
       B.box(0,.764,1.114,2*wb-.04,.043,.964,sc);
     }
     for(const s of [-1,1]){
-      B.box(s*(wb-.045),floor,z,.1,h,d,tc);
+      const depth=g.doorDepth??.1;
+      B.box(s*(wb+.005-depth/2),floor,z,depth,h,d,tc);
       const len=Math.min(1.01,front-zf-.065);
-      const inside=s*(wb-.101);
+      const inside=s*(wb-depth-.001);
       doorPanel(B,s,inside,floor+.04,front-len*.46,h-.045,len);
       if(!B.liveScreen)B.box(inside-s*.025,floor+h*.54,front-.293,.063,.048,.448,TRIM);
       B.box(0,floor,z+s*(d/2-.035),2*wb,h,.07,tc);
@@ -326,20 +328,25 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
   }else for(let i=0;i<N;i++){const z0=zf+(g.zr-zf)*i/N,z1=zf+(g.zr-zf)*(i+1)/N,w=wb-0.01;facet(B,[[-w,top(z0),z0],[w,top(z0),z0],[w,top(z1),z1],[-w,top(z1),z1]],tc,[0,1,0]);}
   // the seats: a rounded back and a headrest each, as tall as there's room for under the roof
   const seat=(x,z,w)=>{const y=top(z),hs=Math.min(0.6,yr-y-0.1);if(hs<0.15)return;
+    const start=B.uv.length,upholster=B.liveScreen&&w<.5;
     if(B.pilot){
       B.blob(x,cushion-.12,z-.17,w,.12,.49,sc,{seg:10,rings:4,n:4});
-      if(w<.5)seatInserts(B,x,z,cushion,w,sc,!!T.bucket);
+      if(w<.5&&!B.liveScreen)seatInserts(B,x,z,cushion,w,sc,!!T.bucket);
       if(cushion>floor+.09)B.box(x,floor,z-.17,w*.82,cushion-floor-.08,.36,tc);
     }
     if(T.bucket&&B.pilot){
-      B.blob(x,cushion-.04,z+.048,w,.645,.142,sc,{seg:12,rings:5,n:3});
+      B.blob(x,cushion-.04,z+.048,w,.645,.142,sc,{seg:12,rings:B.liveScreen?6:5,n:3});
       B.blob(x,.865,z+.06,.255,.178,.114,sc,{seg:10,rings:4,n:3});
     }else if(B.pilot){
-      B.blob(x,cushion-.05,z+.043,w,.685,.155,sc,{seg:8,rings:4,n:3.4});
+      B.blob(x,cushion-.05,z+.043,w,.685,.155,sc,{seg:upholster?12:8,rings:upholster?6:4,n:3.4});
       for(const s of [-1,1])B.cyl(x+s*.073,cushion+.61,z+.055,.009,.082,0x77797c,5);
-      B.blob(x,cushion+.665,z+.068,.266,.169,.135,sc,{seg:8,rings:4,n:3.4});
+      B.blob(x,cushion+.665,z+.068,.266,.169,.135,sc,{seg:upholster?12:8,rings:upholster?6:4,n:3.4});
     }else{
       B.blob(x,y-0.3,z,w,hs*0.78+0.3,0.17,sc,{seg:8,rings:4,n:3});B.blob(x,y+hs*0.74,z+0.02,Math.min(0.26,w*0.6),hs*0.26,0.12,sc,{seg:8,rings:3,n:2.6});
+    }
+    if(upholster){
+      trimFinish(B,start,8);
+      frontSeat(B,x,z,cushion,w,sc,!!T.bucket);
     }};
   for(const sx of [-1,1])seat(sx*0.37,B.pilot?front:zs,0.46);
   if(g.bz!=null&&rr-rf>0.9){
@@ -355,6 +362,7 @@ function carCabin0(B,col,T){const G=B._glass;if(!G||B.lo)return;const {g,yb,wb}=
   const lean=-0.28,hy=Math.min(top(zs)-0.42,anchor.yr-2.05*DRV_S*Math.cos(lean)+PP.hip[1]*DRV_S-0.06),hz=zs-0.16,ride={hy,hz,foot:[hy-0.3,hz-0.8],bar:[wy+0.08,wz+0.1],lean};
   B._drv={x:-.37,ride,seat:driverSeat(B,T,ride,cushion,floor,front-.16)};
   B._drv.seat.dashWidth=wb-.039;
+  if(B.liveScreen)frontBelts(B,B._drv.seat,T.bucket?.fit??1);
   if(B.pilot)dashboard(B,B._drv.seat,zf+.106,sc);
   if(B.driver||B.pilot&&B.empty)carDriver(B,ride,col,T);}
 // an open car (no glass: the roadster) builds its own seats and wheel; T.cockpit says where: seat [y, z] (the top of its
@@ -366,8 +374,10 @@ function carCockpit(B,col,T){const [sy,sz]=T.cockpit.seat,[wy,wz]=T.cockpit.whee
   B._drv.seat.dashWidth=.705;
   if(B.pilot){
     dashboard(B,B._drv.seat,-.523,0x82513a,true);
+    if(B.liveScreen)frontBelts(B,B._drv.seat,T.bucket.fit);
     for(const s of [-1,1]){
-      seatInserts(B,s*.37,.626,T.bucket.cushion,.49,0x82513a,false);
+      const insert=B.liveScreen?frontSeat:seatInserts;
+      insert(B,s*.37,.626,T.bucket.cushion,.49,0x82513a,false);
       doorPanel(B,s,s*.661,.306,.054,.458,.916);
     }
   }

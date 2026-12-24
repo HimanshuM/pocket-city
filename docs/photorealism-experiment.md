@@ -27,6 +27,60 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Seats, belts and centre console
+
+[Compare all eleven cabins](../screenshots/fidelity/seating/index.html)
+or see the [driver’s view](../screenshots/fidelity/seating/console.png),
+[seat belt](../screenshots/fidelity/seating/sedanBelt.png) and
+[city car seat](../screenshots/fidelity/seating/citySeat.png).
+In the [experimental game](../dist/experiment.html), use **E** to get in
+and **V** to select Driver. Look down and right. The lever moves back
+and **D** lights up green in Drive. Select Reverse and the lever moves
+forward to the amber **R**. Both lights go out during ignition.
+
+The front seats have raised side supports, stitched seams, perforated
+centre panels and buckles. The driver's shoulder and lap belt follows
+the seated pose, with a shorter path in the sports car. The other belt
+hangs beside the passenger seat. The belts appear when the detailed
+player is seated. There is no fastening animation or change to driving.
+The city car's window bases now meet the wider part of its curved body.
+Thinner door linings leave room for both cushions.
+
+`js/cabinseats.js` builds the new parts into the driven car's body mesh.
+The car shader draws the stitching and moves the selector using the same
+gear state as the dashboard. No extra textures or external files are needed.
+
+### Market Street compared with `220db42`
+
+Build both versions separately. Run `SEATS=1 node tools/visual-trim.js`
+with `PREVIOUS_URL` set to the older build's `dist/index.html` file URL,
+then repeat without `PREVIOUS_URL`. The test matches the camera position,
+rotation, field of view and time of day across 48 views. It checks the
+gear indicator state, removal of the belt and selector after exit, and
+parked body buffer sizes. The upholstery, belt and selector close-ups use
+inspection cameras. The forward, passenger and looking-down views use
+the normal Driver camera.
+
+| Sedan at 1152 × 648 in Chromium on AMD Radeon Graphics | Previous | Updated |
+|---|---:|---:|
+| Draw calls facing forward | 371 | 371 |
+| Frame triangles facing forward | 2,033,684 | 2,046,320 |
+| Textures | 49 | 49 |
+| Body mesh triangles | 6,127 | 9,286 |
+| Body mesh buffer bytes | 402,578 | 567,964 |
+| Mean frame time during the belt close-up | 28.98 ms | 28.99 ms |
+| Average FPS | 34.50 | 34.50 |
+| Approximate 1% low FPS | 24.10 | 23.42 |
+| Time to ready scene | 15.74 s | 15.87 s |
+
+The timing rows come from a separate run of the sedan sequence for
+each build. After 36 frames of steering, the test measures 84 frames
+with the camera held still and a one-pixel GPU readback each frame.
+The slowest frame gives the approximate 1% low. These short runs
+don't measure driving through changing scenery. The parked body
+buffers stayed the same size except for the city car, which shrank
+by 1,504 bytes after the rear window moved forward.
+
 ## Cabin trim
 
 [Look around the cabin](../screenshots/fidelity/cabin-trim/index.html)

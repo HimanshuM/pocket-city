@@ -2,6 +2,7 @@
    the car or the swinging door, so they use the existing draw calls. */
 import {shade} from './util.js';
 import {doorTrim,glovebox} from './cabintrim.js';
+import {centreConsole} from './cabinseats.js';
 import {atlasUv,facet} from './index.js';  // files loaded later
 
 function cabinArt(g,needles=true){
@@ -145,7 +146,8 @@ function dashboard(B,seat,nose,trim,roadster=false){
   panel(dashPanel(...climate),[256,192,512,256]);
   if(B.liveScreen)glovebox(B,w,y,z,trim);
   else B.box(.37,y-.126,z+.02,.115,.019,.015,metal);
-  if(!roadster){
+  if(B.liveScreen)centreConsole(B,seat,trim);
+  else if(!roadster){
     const h=top+.117;
     B.box(0,seat.floor,hz-.215,.208,h-seat.floor,.695,dark);
     B.box(0,h,hz-.196,.169,.012,.267,metal);
