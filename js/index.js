@@ -58,6 +58,7 @@ export * from './mirrorparts.js';
 export * from './carcontours.js';
 export * from './bodywork.js';
 export * from './carparts.js';
+export * from './wheelcontact.js';
 export * from './cars.js';
 export * from './signals.js';
 export * from './people.js';

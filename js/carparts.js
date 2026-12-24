@@ -470,9 +470,11 @@ const carShadows=(()=>{const N=64,cv=document.createElement('canvas');cv.width=c
   m.layers.enable(TRAFFIC_LAYER);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.renderOrder=1;m.count=0;scene.add(m);return m;})();
 const _csm=new THREE.Matrix4(),_csp=new THREE.Vector3(),_csq=new THREE.Quaternion(),_css=new THREE.Vector3(),_csy=new THREE.Vector3(0,1,0);
 let _csn=0;
-function carShadowAdd(c){if(_csn>=CSHADOW_MAX||!c.obj.visible)return;const o=c.obj.position,T=c.T;
+function carShadowAdd(c,fit){if(_csn>=CSHADOW_MAX||!c.obj.visible)return;const o=c.obj.position,T=c.T;
   const y=c===player.car&&c.vy?groundY(o.x,o.z,o.y,true):o.y;  // (your car in the air: the shadow stays on the ground)
-  _csp.set(o.x,y+0.025,o.z);if(T.bike||c.vy)_csq.setFromAxisAngle(_csy,c.obj.rotation.y);else _csq.copy(c.obj.quaternion);
+  _csp.set(o.x,y+0.025+(fit?fit.offset:0),o.z);
+  if(T.bike||c.vy)_csq.setFromAxisAngle(_csy,c.obj.rotation.y);
+  else _csq.copy(fit?fit.rotation:c.obj.quaternion);
   _css.set(T.hw*2+(T.bike?0.7:0.9),1,T.hl*2+1.0);carShadows.setMatrixAt(_csn++,_csm.compose(_csp,_csq,_css));}
 function carShadowDone(){carShadows.count=_csn;carShadows.instanceMatrix.needsUpdate=true;_csn=0;}
 export {CAR_ATLAS,atlasUv,LR,AMBER,REVW,lampRole,loftW,rawW,carW,secAt,carSideAt,carTopY,carTopAt,resample,surfStrip,

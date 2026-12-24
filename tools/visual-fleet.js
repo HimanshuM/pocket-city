@@ -28,7 +28,7 @@ try{
       const F=focus();setCam(3);c.v=12;
       for(let i=0;i<20;i++)updateAudio(.05,{y:1});
       drawMap(F);
-      const point=(x,y,z)=>c.rig.localToWorld(camera.position.clone().set(x,y,z));
+      const point=(x,y,z)=>c.obj.localToWorld(camera.position.clone().set(x,y,z));
       const draw=(view,day=.41,measure=false)=>{
         const inside=view==='Driver'||view==='Night'||view==='Trim';
         setCam(inside?3:1);
@@ -59,6 +59,13 @@ try{
         const {calls,triangles}=renderer.info.render;
         const key=type+view;
         views[key]={calls,triangles,textures:renderer.info.memory.textures,eye:camera.position.toArray(),q:camera.quaternion.toArray(),fov:camera.fov,day};
+        // Keep exterior shots fixed in the world. The driver follows the
+        // sprung body, so compare the eye and view direction in cabin space.
+        if(inside){
+          const eye=c.rig.worldToLocal(camera.position.clone());
+          const q=c.rig.getWorldQuaternion(camera.quaternion.clone()).invert().multiply(camera.quaternion);
+          views[key].cabin=[...eye.toArray(),...q.toArray()];
+        }
         if(sculpt&&view==='Front'){
           const body=c.rig.children[0].geometry;
           views[key].bodyBytes=[body.index,...Object.values(body.attributes)]
@@ -103,7 +110,7 @@ try{
       const matrix=c.obj.matrix.clone(),centres=[];
       for(const batch of batches)for(let i=0;i<batch.count;i++){
         batch.getMatrixAt(i,matrix);
-        const centre=c.obj.worldToLocal(camera.position.clone().setFromMatrixPosition(matrix));
+        const centre=c.rig.parent.worldToLocal(camera.position.clone().setFromMatrixPosition(matrix));
         if(Math.abs(centre.y-c.T.wr)<.001&&Math.abs(Math.abs(centre.z)-c.T.wz)<.001&&
           Math.abs(Math.abs(centre.x)-c.T.wx)<.001)centres.push(centre);
       }
@@ -119,7 +126,10 @@ try{
   if(!previous){
     const old=JSON.parse(readFileSync(base+'before/report.json'));
     for(const [key,v] of Object.entries(stats.views)){
-      for(const field of ['eye','q','fov','day'])assert.deepEqual(v[field],old.views[key][field],key+' '+field);
+      const ref=old.views[key];
+      for(const field of ['fov','day'])assert.equal(v[field],ref[field],key+' '+field);
+      if(v.cabin&&ref.cabin)assert.ok(v.cabin.every((n,i)=>Math.abs(n-ref.cabin[i])<1e-7),key+' cabin');
+      else for(const field of ['eye','q'])assert.deepEqual(v[field],ref[field],key+' '+field);
     }
     if(sculpt)for(const type of Object.keys(stats.fit))assert.deepEqual(stats.fit[type],old.fit[type],type+' fit');
     if(!bench)await gallery(page,stats);

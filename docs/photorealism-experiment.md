@@ -27,6 +27,53 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Wheel contact
+
+[See the sedan on Market Street](../screenshots/fidelity/wheels/comparison.png)
+or [compare the hill, kerb and level road](../screenshots/fidelity/wheels/index.html).
+The road rises about 8 cm per metre here. A stationary sedan used to sit
+level at its centre, leaving the front tyres about 11 cm above the asphalt
+and burying the rear tyres by about the same amount.
+
+With `visuals=vehicles` or `visuals=all`, nearby cars sample the ground at
+each tyre. The body, cabin, wheels and soft shadow follow the resulting
+slope. Each wheel has up to 45 mm of extra travel for uneven surfaces.
+The renderer accounts for the tilt already supplied by the driving code
+and keeps the existing suspension, collisions and steering. Stationary
+cars reuse the samples. The correction fades between 40 and 50 m and
+is disabled in the air. Bikes, buses and baked scenery are unchanged.
+
+### Market Street compared with `fcbd381`
+
+Run `PREVIOUS_URL=file:///path/to/reference/dist/index.html node tools/visual-wheel-contact.js`
+against a separate reference build, then run `node tools/visual-wheel-contact.js`
+with the new build in `dist`. The test matches eight exterior views and
+measures the distance from each rendered hub to the local ground plane
+minus the tyre radius. The table shows the largest absolute error across
+all 11 car models, rounded to 0.1 mm.
+
+| Surface | Previous | Updated |
+|---|---:|---:|
+| Market Street facing either way | 140.6 mm | 0.0 mm |
+| Two wheels on the kerb | 289.1 mm | 1.9 mm |
+| One wheel on the kerb | 258.0 mm | 1.0 mm |
+| Nearly level street | 0.6 mm | 0.0 mm |
+
+A separate 52-position replay varied the sedan's steering, spin and
+existing pitch along the hill. Its maximum error fell from 111.1 mm
+to 0.2 mm. These samples test the centre of each tread. They cannot
+detect clipping at its outer edge or model a tyre flexing over a sharp
+step. Large drops and very steep ground retain the simulation's pose.
+
+Chromium on AMD Radeon Graphics rendered the fixed 1152 × 648 sedan
+view in 28.23 ms before and 28.60 ms after (35.43 and 34.97 FPS).
+The slowest frame of 70 after 10 warmups gave approximate 1% lows of
+26.60 and 27.93 FPS. Both runs included a one-pixel readback and used
+277 draw calls, 1,728,232 triangles and 49 textures. The correction adds
+no mesh buffers or textures. Total GPU memory was unavailable. The main
+script grew by 1,332 bytes. Page load to ready took 16.03 and 16.40 s.
+These short runs do not measure moving traffic in a busy city.
+
 ## Body contours and wheel openings
 
 [Compare 55 exterior views](../screenshots/fidelity/sculpt/index.html) of
@@ -76,10 +123,8 @@ GPU memory are unavailable.
 
 The full gallery run also measured a small slowdown, from 38.01 to
 36.20 FPS. These short runs cover a stationary car. Driving through
-dense traffic still needs a separate test. Some low side views show
-the road covering part of the rear tyre in both builds. Wheel placement
-and suspension were left unchanged. A follow-up should check ground
-contact on sloped roads and at kerbs.
+dense traffic still needs a separate test. The rear tyre clipping in
+these earlier captures is addressed in the wheel contact pass above.
 
 ## Vehicle interiors and bodywork
 
