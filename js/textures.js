@@ -337,6 +337,15 @@ float cabT=0.0;if(abs(vGloss-${CABIN_U.toFixed(3)})<0.004){int ci=int(cabinId+0.
   // glancing angle, and its reflection is added on top (divided by how much it hides, since the blend multiplies by it)
   float ga=clamp(${CAR_TINT.toFixed(3)}+0.6*fr,0.0,1.0);diffuseColor.a=ga;outgoingLight+=(env*k+spc)/ga;
 #else
+  if(abs(vCarUv.x-.113)<.001){
+    // A broad tinted reflection underneath a narrower clear coat. Reuse
+    // the existing sky and street sample, fading the extra coat with range.
+    float nearPaint=1.-smoothstep(9.,35.,distance(cameraPosition,vNlW));
+    float coat=nearPaint*(.05+.12*fr);
+    k+=coat*(1.-k);
+    spc+=nearPaint*carGlow*diffuseColor.rgb*(.24*pow(sp,13.));
+    outgoingLight+=nearPaint*diffuseColor.rgb*sky*.095*smoothstep(-.5,.65,rf.y);
+  }
   outgoingLight=mix(outgoingLight,env,k)+spc;
 #endif
   // (the cabin: CABIN_AMB of the sky's light, the sun only where it gets in: CAB in js/carparts.js)

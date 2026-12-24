@@ -51,7 +51,7 @@ try{
       }
     }
     const specs={};
-    show(wheels);
+    (window.wheelBatches??[wheels]).forEach(show);
     for(const [type,side,pass] of [['sedan',-1],['sedan',1],['sedan',1,true],['roadster',-1],
       ...Object.keys(CAR_TYPES).filter(t=>!['bus','sedan','roadster'].includes(t)&&!CAR_TYPES[t].bike).map(t=>[t,-1])]){
       const c=makeCar(0x305778,type);

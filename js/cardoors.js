@@ -4,7 +4,7 @@ import {detailed} from './visuals.js';
 import {doorPanel} from './cabindetail.js';
 import {GB} from './geometry.js';
 import {carGlassMat,carSideAt,secAt} from './carparts.js';
-import {GLASS,TRIM,carBar,carGloss,facet,v3} from './cars.js';
+import {GLASS,TRIM,carBar,carGloss,paintGloss,facet,v3} from './cars.js';
 /* ---------- doors that open (the car you or someone else is getting into or out of) ----------
    A car's doors are only shut lines painted on its body, so a door that opens is made the first time a car of that type
    and colour needs one (carDoors: the type built again with B.wantDoors, so carParts hands its doors' measures to
@@ -19,7 +19,7 @@ import {GLASS,TRIM,carBar,carGloss,facet,v3} from './cars.js';
    door isn't drawn under the swinging one. Only on the open model (within CAR_IN of the camera: c.gm showing); further away
    the door stays shut. No draw calls otherwise; three while one is open. */
 const DOOR_A=1.15,DOOR_IN=0x2a2422,DOOR_GEO=new Map();
-const doorGloss=col=>c=>c===col?0.1:c===GLASS?0.85:0.06;
+const doorGloss=col=>c=>c===col?paintGloss:c===GLASS?0.85:0.06;
 function carDoorParts(B,col,D,ys,yb){const G=B._glass,out=[];if(D.length<2)return out;
   for(const sx of [-1,1])for(let i=0;i+1<D.length;i++){const zA=D[i]+0.006,zB=D[i+1]-0.006,NZ=7,NY=6,yt=yb-0.006,P=[];let minW=9;
     for(let j=0;j<=NZ;j++){const z=zA+(zB-zA)*j/NZ,y0=ys(z)+0.004,row=[];

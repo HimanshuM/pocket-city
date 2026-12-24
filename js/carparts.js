@@ -1,4 +1,5 @@
 /* ---------- car parts ---------- */
+import {rearLamp} from './bodywork.js';
 import {buildMirrors} from './mirrorparts.js';
 import {cabinRoof,trimFinish} from './cabintrim.js';
 import {frontBelts,frontSeat} from './cabinseats.js';
@@ -117,7 +118,18 @@ function carParts(B,L,col,T,p){if(B.lo)return;if(B.open)carCabin(B,col,T);
   // wheel arches: a dark well round each wheel, and a lip flaring out round its edge (squashed under a low bonnet)
   for(const zc of [-T.wz,T.wz])for(const sx of [-1,1]){
     const path=(r,n=14)=>{const pts=[[zc+r,ybot(zc+r)]];for(let i=0;i<=n;i++){const a=i/n*Math.PI,z=zc+r*Math.cos(a);pts.push([z,Math.min(T.wr+r*Math.sin(a),ytop(z))]);}pts.push([zc-r,ybot(zc-r)]);return pts;};
-    const well=path(ra).map(([z,y])=>carSideAt(B,sx,z,y,0.003)),mid=carSideAt(B,sx,zc,(T.wr+ybot(zc))/2,0.003);
+    const follow=detailed('vehicles');
+    const lip=path(ra),hubY=(T.wr+ybot(zc))/2;
+    const mid=carSideAt(B,sx,zc,hubY,.003);
+    let well=lip.map(([z,y])=>carSideAt(B,sx,z,y,follow ? .008 : .003));
+    // A single triangle fan sinks into a curved wing above the tyre.
+    // Follow the shell across the exposed outer band of the wheel well.
+    if(follow){
+      const band=t=>lip.map(([z,y])=>carSideAt(B,sx,zc+(z-zc)*t,hubY+(y-hubY)*t,.009));
+      const inner=band(.66);
+      ridge(B,inner,band(.87),well,0x0b0b0d);
+      well=inner;
+    }
     if(mid)for(let i=0;i<well.length;i++){const a=well[i],b=well[(i+1)%well.length];if(a&&b)facet(B,[mid.p,a.p,b.p],0x0b0b0d,mid.n);}
     if(p.lip!==false){const lc=p.lip||col,on=(r,off)=>path(r).map(([z,y])=>carSideAt(B,sx,z,y,off));
       ridge(B,on(ra-0.005,0.004),on(ra+0.03,p.lipH||0.026),on(ra+0.075,0.003),lc);}}
@@ -164,7 +176,9 @@ function carParts(B,L,col,T,p){if(B.lo)return;if(B.open)carCabin(B,col,T);
 function lampUnit(L,head,x,y,z,w,h,d,box){
   const put=(sx,cx,cy,cw,ch,c,role)=>lampRole(L,role,()=>box?L.box(sx*cx,cy,z,cw,ch,d,c):L.blob(sx*cx,cy,z,cw,ch,d,c,{seg:6,rings:3,dark:1}));
   for(const sx of [-1,1]){const ind=sx<0?LR.indL:LR.indR;
-    if(head&&box&&!L.lo&&detailed('vehicles')){
+    if(!head&&!L.lo&&detailed('vehicles')){
+      rearLamp(L,x,y,z,w,h,d,ind,sx);
+    }else if(head&&box&&!L.lo&&detailed('vehicles')){
       const zz=z-d*.5,cy=y+h*.51;
       L.box(sx*x,y,z,w,h,d,0x20272c);
       L.box(sx*x,y+h*.89,zz,w,.014,.016,0xc8d8e3);

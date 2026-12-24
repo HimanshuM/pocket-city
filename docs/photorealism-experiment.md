@@ -27,6 +27,82 @@ The visual flags only apply to the current URL. They never enter the save.
 In the developer console, `pocketCity.forest()` and `pocketCity.summit()` jump to Lone Peak.
 The [performance comparison](visual-performance.md) covers the 13 original views.
 
+## Vehicle interiors and bodywork
+
+[Compare 66 views on Market Street](../screenshots/fidelity/bodywork/index.html).
+Choose a car and angle from the menu. The rear views show the brakes,
+hazard lights and reversing lamps together. In the [experimental game](../dist/experiment.html),
+walk round a parked vehicle, press **E** to get in and **V** to reach
+Driver. Turn the wheel and look right across the dashboard.
+
+- The [sports car](../screenshots/fidelity/bodywork/sportsDriver.png)
+  has a flat-bottom wheel, red stitching, matching gauge rims and dark
+  upholstery. The [exterior](../screenshots/fidelity/bodywork/sportsFront.png)
+  has flush bonnet stripes, swept lights, intake fins, a tapered wing,
+  twin exhausts and a rear diffuser.
+- The [roadster](../screenshots/fidelity/bodywork/roadsterDriver.png)
+  has cream dials, a leather wheel with polished spokes, wood grain and
+  round vents. [Round lamps and a chrome grille](../screenshots/fidelity/bodywork/roadsterFront.png)
+  follow the nose. Separate round lenses sit either side of the rear plate.
+- The [van](../screenshots/fidelity/bodywork/vanDriver.png) has a broad
+  wheel hub, squared dial surrounds, amber scales and a divided dash tray.
+  The [rear doors](../screenshots/fidelity/bodywork/vanRear.png) have
+  individual window seals, hinges, a latch, a step and a high brake lamp.
+  These fittings are decorative.
+
+The other cars share combinations of these parts. The city car and hatch
+have teal accents, the pickup shares the van’s tray and the SUV has a
+wider console. The sedan and wagon use a wood finish. The muscle car has
+classic dials and the taxi has yellow accents. The map, speed, RPM, gear
+and indicators keep using the same live data. The steering check samples
+21 positions on each model. The grip centres remain 166 mm from the hub.
+
+Nearby cars use three shared wheel designs. Distant wheels and bikes keep
+their existing geometry. Each visible design adds a batch, so the cost
+depends on the mix of vehicles in view. The wheel wells follow the curve of
+the body, and the clear coat on painted panels reuses the existing sky and
+street reflections. The new parts use no external art or extra textures.
+
+### Market Street compared with `8241735`
+
+Build each version in a separate folder. Run `node tools/visual-fleet.js`
+with `PREVIOUS_URL` set to the previous build’s `dist/index.html` file URL,
+then run it again without the variable. The check compares position, rotation,
+field of view and time of day for each pair. It also checks wheel locations,
+lamp channels, dashboard visibility and finite geometry coordinates.
+
+For timing alone, set `BENCH=1` on each command. The following results
+come from separate, consecutive runs of the sports car on AMD Radeon
+Graphics at 1152 × 648 in Chromium. Each fixed view uses 70 frames after
+10 warmup frames with a one-pixel readback. The slowest frame is the
+approximate 1% low. The comparison excludes image encoding.
+
+| Sports car on Market Street | Previous | Updated |
+|---|---:|---:|
+| Driver draw calls | 371 | 371 |
+| Driver frame triangles | 2,043,868 | 2,065,056 |
+| Driver textures | 49 | 49 |
+| Driver mean frame time | 106.02 ms | 111.58 ms |
+| Driver average FPS | 9.43 | 8.96 |
+| Driver approximate 1% low FPS | 7.66 | 6.41 |
+| Exterior draw calls | 301 | 301 |
+| Exterior frame triangles | 1,708,638 | 1,721,688 |
+| Exterior textures | 51 | 51 |
+| Exterior mean frame time | 95.90 ms | 100.27 ms |
+| Exterior average FPS | 10.43 | 9.97 |
+| Exterior approximate 1% low FPS | 7.56 | 8.10 |
+| Time to ready scene | 34.02 s | 38.38 s |
+
+GPU utilisation was 98–99% even between browser runs. The updated
+build measured about 5% slower in these two short tests. The earlier
+baseline alone reached 24 FPS inside and 26 FPS outside, so these runs
+cannot establish typical driving performance or isolate the cost of
+the new parts. A quieter session is needed for that measurement.
+Across the 66 views, texture counts matched everywhere. Draw calls
+matched in 65 views. The angled sports dashboard view recorded 27
+more calls. Mirror refreshes are timed and can vary between captures.
+The bundled script grew by 11,766 bytes.
+
 ## Seats, belts and centre console
 
 [Compare all eleven cabins](../screenshots/fidelity/seating/index.html)

@@ -55,6 +55,7 @@ export * from './cabintrim.js';
 export * from './cabinseats.js';
 export * from './cabindetail.js';
 export * from './mirrorparts.js';
+export * from './bodywork.js';
 export * from './carparts.js';
 export * from './cars.js';
 export * from './signals.js';

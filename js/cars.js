@@ -14,6 +14,7 @@ import {HW_ALL,HW_LANE2,HW_LANES,HW_T,HW_TOP,linkAt,linkPt,linkW} from './highwa
 import {trXingStop} from './trains.js';
 import {MT_ST} from './metro.js';
 import {obbDist} from './collision.js';
+import {roadWheel,roadsterBody,sportsBody,vanBody} from './bodywork.js';
 import {trimFinish} from './cabintrim.js';
 import {AMBER,CAB,CAR_FADE,CSHADOW_SEE,LR,carFadeMat,carGlassMat,carGrille,carParts,carShadowAdd,carShadowDone,lampRole,
   lampUnit,sideSeam,updateCarLamps,wheelModel,wheelModelLo} from './carparts.js';
@@ -178,7 +179,12 @@ function carDetails(B,col,o){const {mw,my,mz,gz,gy,gw,gh=0.16,sl}=o;if(B.lo)retu
   if(detailed('vehicles')&&gz!==undefined){
     for(const edge of [gy,gy+gh])B.box(0,edge-.012,gz-.035,gw+.033,.024,.019,CHROME);
     for(let i=1;i<4;i++)B.box(0,gy+gh*i/4,gz-.041,gw,.012,.014,0x56616a);
-    B.tube(0,gy+gh/2,gz-.042,0,gy+gh/2,gz-.067,.05,.044,CHROME,12);
+    const mid=gy+gh/2;
+    // Frame the slats and set a dark enamel medallion into the centre.
+    for(const s of [-1,1])B.box(s*gw/2,gy,gz-.038,.019,gh,.019,CHROME);
+    B.tube(0,mid,gz-.042,0,mid,gz-.065,.059,.053,CHROME,20);
+    B.tube(0,mid,gz-.065,0,mid,gz-.069,.044,.042,0x0c141e,20);
+    for(const s of [-1,1])carBar(B,[0,mid-.018,gz-.071],[s*.032,mid+.016,gz-.071],[0,0,-1],.01,.007,CHROME);
   }
   if(gz!==undefined){B.box(0,gy,gz,gw,gh,0.06,TRIM);carGrille(B,gz-0.03,gy,gw,gh,o.gk||0);}
   if(sl)for(const sx of [-1,1])B.box(sx*(sl[0]),0.22,sl[1],0.06,0.1,sl[2],TRIM);}
@@ -219,15 +225,22 @@ const CAR_TYPES={
     carBody(B,[[-2.22,0.3,0.52,0.82],[-2.08,0.22,0.6,0.95],[-1.6,0.2,0.68,0.98],[-0.7,0.2,0.74,0.98],[0.5,0.2,0.82,1],[1.45,0.2,0.86,1],[2.0,0.22,0.86,0.97],[2.2,0.28,0.82,0.9],[2.24,0.36,0.76,0.78]],col,{tumble:0.85});
     carShell(B,[[-2.08,0.3,0.6,0.1],[-1.95,0.25,0.74,0.19],[-1.42,0.22,0.84,0.23],[-0.95,0.22,0.79,0.22],[-0.6,0.24,0.74,0.1]],col,{nT:3,nB:6,tumble:0.8},0.76);  // the front wings
     carGlass(B,col,{zf:-0.85,zr:1.65,rf:-0.15,rr:0.75,yr:1.16,wr:0.64});
-    for(const sx of [-1,1])B.loft([[-2.04,0.58,0.62,0.06],[-1.9,0.6,0.67,0.07],[-0.82,0.66,0.775,0.07]],0xf4f4f0,{x:sx*0.14,seg:8});  // bonnet stripes
-    for(const sx of [-1,1])B.box(sx*0.6,0.82,1.95,0.08,0.2,0.1,BUMP);B.box(0,1.0,1.98,1.86,0.06,0.42,col);  // spoiler
+    const fitted=!B.lo&&detailed('vehicles');
+    if(fitted)sportsBody(B,L,col);
+    else{
+      for(const sx of [-1,1])B.loft([[-2.04,0.58,0.62,0.06],[-1.9,0.6,0.67,0.07],[-0.82,0.66,0.775,0.07]],0xf4f4f0,{x:sx*0.14,seg:8});  // bonnet stripes
+      for(const sx of [-1,1])B.box(sx*0.6,0.82,1.95,0.08,0.2,0.1,BUMP);B.box(0,1.0,1.98,1.86,0.06,0.42,col);  // spoiler
+    }
     B.box(0,0.24,-2.18,1.4,0.14,0.08,TRIM);carBumper(B,2.21,0.32,0.94,shade(col,0.92),0.08);
     // slim wide head lamps in dark housings at the nose's corners; a tail-light bar across a dark panel
-    lampUnit(L,true,0.62,0.44,-2.19,0.42,0.09,0.06,true);for(const sx of [-1,1])B.box(sx*0.62,0.42,-2.18,0.46,0.13,0.06,TRIM);
+    if(!fitted){
+      lampUnit(L,true,0.62,0.44,-2.19,0.42,0.09,0.06,true);
+      for(const sx of [-1,1])B.box(sx*0.62,0.42,-2.18,0.46,0.13,0.06,TRIM);
+    }
     B.box(0,0.56,2.236,1.5,0.16,0.04,TRIM);lampUnit(L,false,0.5,0.58,2.252,0.5,0.1,0.04,true);
     for(const sx of [-1,1])sideSeam(B,sx,[[0.5,0.5],[0.98,0.6]],TRIM,0.15);  // air intakes in front of the back wheels
     carDetails(B,col,{mw:0.84,my:0.84,mz:-0.55,sl:[0.98,0.2,2.3]});carGrille(B,-2.22,0.24,1.4,0.14,1);
-    carParts(B,L,col,this,{doors:[-0.97,0.97],bonnet:[-2.08,-0.9],boot:[1.7,2.12],pf:[-2.228,0.45],pr:[2.246,0.45],ex:[0.45,0.22],crease:false});}},
+    carParts(B,L,col,this,{doors:[-0.97,0.97],bonnet:[-2.08,-0.9],boot:[1.7,2.12],pf:[-2.228,0.45],pr:[2.246,0.45],ex:fitted?false:[0.45,0.22],crease:false});}},
   van:{name:'Van',seatZ:-1.27,cushion:.9,top:26.4,accel:7.5,steer:0.85,grip:0.85,hw:1.03,hl:2.5,wr:0.38,wx:0.97,wz:1.75,pitch:0.8,cam:1.5,hy:0.85,ty:1.1,build(B,L,col){
     carBody(B,[[-2.52,0.4,0.88,0.92],[-2.4,0.3,1.06,1.02],[-1.9,0.28,1.15,1.03],[2.35,0.28,1.15,1.03],[2.52,0.34,1.12,0.98]],col,{nT:6});
     // Keep the original glass measurements for the actor's boarding path.
@@ -253,7 +266,8 @@ const CAR_TYPES={
       carGlass(B,col,cab);
       for(const sx of [-1,1])B.box(sx,1.4,-1.25,.04,.62,.6,GLASS);
     }
-    B.box(0,1.45,2.535,1.6,.6,.03,GLASS);
+    if(!B.lo&&detailed('vehicles'))vanBody(B,L,col);
+    else B.box(0,1.45,2.535,1.6,.6,.03,GLASS);
     carBumper(B,-2.5,0.38,1.02);carBumper(B,2.52,0.38,1.02);carLamps(L,-2.42,2.5,0.78,1.0,0.72,{noHead:1,hr:0.42,wr:0.22,xr:0.88});
     lampUnit(L,true,0.68,0.66,-2.535,0.42,0.18,0.06,true);for(const sx of [-1,1])B.box(sx*0.68,0.64,-2.52,0.46,0.22,0.05,TRIM);  // head lamps in dark housings
     carDetails(B,col,{mw:1.0,my:1.5,mz:fitted?-2.06:-1.6,gz:-2.5,gy:0.62,gw:0.9,gh:0.22,sl:[1.03,0.1,3]});
@@ -382,7 +396,9 @@ const CAR_TYPES={
       for(const i of [1,2,3])B.tube(...corners[i],...corners[(i+1)%4],.027,.027,TRIM,7);
     }else B.loft([[-0.62,0.8,0.86,0.78],[-0.45,0.8,1.18,0.76]],GLASS,{nT:3,tumble:0.9,seg:12,dark:1});  // windscreen
     for(const sx of [-1,1])B.loft([[0.95,0.8,0.98,0.22],[1.6,0.78,0.88,0.16]],col,{x:sx*0.36,seg:8});  // humps behind the seats
-    carBumper(B,-1.99,0.3,0.88,BUMP,0.08);carBumper(B,2.0,0.32,0.86,BUMP,0.08);carLamps(L,-1.94,1.98,0.5,0.64,0.6,{hf:0.1,wf:0.36,hr:0.1,wr:0.36});
+    carBumper(B,-1.99,0.3,0.88,BUMP,0.08);carBumper(B,2.0,0.32,0.86,BUMP,0.08);
+    if(!B.lo&&detailed('vehicles'))roadsterBody(B,L);
+    else carLamps(L,-1.94,1.98,0.5,0.64,0.6,{hf:0.1,wf:0.36,hr:0.1,wr:0.36});
     carDetails(B,col,{mw:0.84,my:0.86,mz:-0.35,sl:[0.92,0.1,1.9]});
     carParts(B,L,col,this,{doors:[-0.86,0.3],bonnet:[-1.88,-0.68],boot:[1.62,1.9],pf:[-2.075,0.3],pr:[2.006,0.5]});}},
 };
@@ -399,6 +415,8 @@ const townCar=(r,rider)=>{const c=makeCar(pick(TOWN_COLS,r),townCarType(r),rider
 const townAt=(x,z)=>!!(cityAt(Math.floor(x/CH),Math.floor(z/CH))||{}).town;
 const townFits=c=>TOWN_MIX.includes(c.type)||c.type==='scooter'||c.type==='bus';
 // how shiny a part of a car is, from its colour (carMat in js/textures.js): glass, chrome, dark plastic and rubber, paint
+// Tag painted panels separately from dark plastic, trim and upholstery.
+const paintGloss=detailed('vehicles') ? .113 : .1;
 const carGloss=c=>c===GLASS?0.85:c===CHROME?0.6:c===TRIM||c===BUMP||c===0x16181c||c===0x3a3a3a||c===0x2a2422||c===0x15171a?0.06:0.1;
 // every car of the same type and colour shares one model (body and lights), made the first time it's needed
 const CAR_GEO=new Map();
@@ -407,6 +425,7 @@ const CAR_GEO=new Map();
 // a driver if open is 'd', the recessed cabin if 'p' or the active car with moving wipers if 'w')
 function carGeo(type,col,lo=false,rider=false,open=false){const key=type+'|'+col+(lo?'|lo':'')+(rider?'|r':'')+(open?'|o'+open:'');let g=CAR_GEO.get(key);
   if(!g){const T=CAR_TYPES[type],B=new GB(),L=new GB();B.glossOf=carGloss;B.lo=lo;L.lo=lo;if(lo)B.minSize=0.5;
+    if(!T.bike&&detailed('vehicles'))B.glossOf=c=>c===col?paintGloss:carGloss(c);
     if(open){B.gl=new GB();B.gl.glossOf=carGloss;B.glCol=GLASS;B.open=true;B.driver=open==='d';
       B.liveScreen=open==='w';
       if(B.liveScreen)B.cabinType=type;
@@ -437,13 +456,21 @@ function makeCar(col,type='sedan',rider=false){
   return {T,type,col,rider:ridden,obj,rig,h:0,v:0,vl:0,steer:0,src:null,spin:0,wsteer:0,sy:0,svy:0,pa:0,pw:0,marks:[null,null]};
 }
 
-/* wheels: every car's wheels are drawn together as two instanced meshes (the detailed wheel near the camera, a plain
-   one further off), so the whole city's wheels cost two draw calls. Each frame updateWheels places 4 wheels per
-   nearby car, spinning with speed and steering at the front. It also picks each car's body: the detailed model near
-   the camera (CAR_NEAR), the low-detail one (carGeo's lo, as baked into scenery) beyond. */
+/* Distant wheels share the inexpensive mesh. Nearby cars share one
+   instanced mesh per rim design. Motorbikes retain their narrow tyres.
+   All batches share the same total instance limit. */
 const WHEEL_R=0.35,WMAX=1024,WHEEL_NEAR=40,CAR_NEAR=70,CAR_IN=28;  // the wheel model's radius; each car type scales it to its own wr
 const wheels=new THREE.InstancedMesh(wheelModel(WHEEL_R),propMat,WMAX),wheelsLo=new THREE.InstancedMesh(wheelModelLo(WHEEL_R),propMat,WMAX);  // (the models: js/carparts.js)
-for(const w of [wheels,wheelsLo]){w.layers.enable(TRAFFIC_LAYER);w.instanceMatrix.setUsage(THREE.DynamicDrawUsage);w.frustumCulled=false;w.castShadow=true;w.receiveShadow=true;w.count=0;scene.add(w);}
+const rimBatches=detailed('vehicles')?['alloy','sport','steel'].map(style=>
+  new THREE.InstancedMesh(roadWheel(WHEEL_R,style),propMat,WMAX)):[];
+const wheelBatches=[wheels,wheelsLo,...rimBatches];
+function nearWheels(c){
+  if(!rimBatches.length||c.T.bike)return wheels;
+  if(c.type==='van'||c.type==='pickup')return rimBatches[2];
+  if(c.type==='sports'||c.type==='roadster'||c.type==='muscle')return rimBatches[1];
+  return rimBatches[0];
+}
+for(const w of wheelBatches){w.layers.enable(TRAFFIC_LAYER);w.instanceMatrix.setUsage(THREE.DynamicDrawUsage);w.frustumCulled=false;w.castShadow=true;w.receiveShadow=true;w.count=0;scene.add(w);}
 const _wm=new THREE.Matrix4(),_wq=new THREE.Quaternion(),_we=new THREE.Euler(0,0,0,'YXZ'),_wp=new THREE.Vector3(),_ws=new THREE.Vector3(1,1,1),_ms=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
 /* tyre marks: dark strips laid behind the rear wheels while sliding. One instanced mesh holds the latest
    MARKS strips; when it is full the oldest strip is reused. */
@@ -462,11 +489,13 @@ function layTyreMarks(c,sliding){
 }
 function updateWheels(dt,F){
   updateOccupants(traffic,camera,OPT.preset);
-  let n=0,m=0;const cp=camera.position;
+  for(const w of wheelBatches)w.count=0;
+  let total=0;const cp=camera.position;
   const add=c=>{const o=c.obj,d2=(o.position.x-cp.x)**2+(o.position.z-cp.z)**2;carLod(c,Math.sqrt(d2));
-    if(n+m>WMAX-4||Math.abs(o.position.x-F.x)>170||Math.abs(o.position.z-F.z)>170)return;  // far cars are hidden by fog anyway
-    updateCarLamps(c,dt);if(d2<CSHADOW_SEE*CSHADOW_SEE)carShadowAdd(c);const T=c.T,k=T.wr/WHEEL_R,near=d2<WHEEL_NEAR*WHEEL_NEAR,W=near?wheels:wheelsLo;c.spin=(c.spin-c.v*dt/T.wr)%(Math.PI*2);o.updateMatrix();_ws.set(T.ww||1,k,k);if(helmOn(c))helmPut(c);  // (a helmet on its seat: js/bikes.js)
-    const put=()=>W.setMatrixAt(near?n++:m++,_wm.compose(_wp,_wq,_ws).premultiply(o.matrix));
+    if(total>WMAX-4||Math.abs(o.position.x-F.x)>170||Math.abs(o.position.z-F.z)>170)return;  // far cars are hidden by fog anyway
+    updateCarLamps(c,dt);if(d2<CSHADOW_SEE*CSHADOW_SEE)carShadowAdd(c);const T=c.T,k=T.wr/WHEEL_R,near=d2<WHEEL_NEAR*WHEEL_NEAR,W=near?nearWheels(c):wheelsLo;c.spin=(c.spin-c.v*dt/T.wr)%(Math.PI*2);o.updateMatrix();_ws.set(T.ww||1,k,k);if(helmOn(c))helmPut(c);  // (a helmet on its seat: js/bikes.js)
+    total+=T.bike?2:4;
+    const put=()=>W.setMatrixAt(W.count++,_wm.compose(_wp,_wq,_ws).premultiply(o.matrix));
     if(T.bike)for(let i=0;i<2;i++){_we.set(c.spin,i?0:c.wsteer,0);_wq.setFromEuler(_we);if(!i&&c.wh){const f=wheelieFront(T,c.wh);_wp.set(0,f[0],f[1]);}else _wp.set(0,T.wr,i?T.wz:-T.wz);put();}  // (a bike: two thin ones in the middle)
     else for(let i=0;i<4;i++){_we.set(c.spin,i<2?c.wsteer:0,0);_wq.setFromEuler(_we);_wp.set(i%2?T.wx:-T.wx,T.wr,i<2?-T.wz:T.wz);put();}};  // front pair first (cars face -z)
   traffic.forEach(add);freeCars.forEach(add);if(player.car)add(player.car);
@@ -474,7 +503,11 @@ function updateWheels(dt,F){
   const car=player.car;
   CAB.u.selector.value=!car||car.eng||car.ign>0?0:car.rev||car.v<-.3?-1:1;
   for(const ch of chunks.values())ch.parked.forEach(add);
-  wheels.count=n;wheelsLo.count=m;carShadowDone();helmDone();wheels.instanceMatrix.needsUpdate=true;wheelsLo.instanceMatrix.needsUpdate=true;
+  carShadowDone();helmDone();
+  for(const w of wheelBatches){
+    w.visible=w.count>0;
+    if(w.count)w.instanceMatrix.needsUpdate=true;
+  }
 }
 // a car's body by its distance d from the camera: within CAR_IN the open model, its cabin seen through glass of its
 // own (traffic with a driver), then the detailed model, beyond CAR_NEAR the low-detail one; within CAR_FADE either
@@ -732,8 +765,8 @@ function updateTraffic(dt,F){
   for(let i=freeCars.length-1;i>=0;i--){const c=freeCars[i];if(Math.hypot(c.obj.position.x-F.x,c.obj.position.z-F.z)>460){disposeCar(c);freeCars.splice(i,1);}}
 }
 export {traffic,freeCars,GLASS,BUMP,HEAD,TAIL,CHROME,TRIM,carLights,carBody,carShell,v3,facet,carBar,bodySec,bodyW,
-  carGlass,carLamps,carBumper,carDetails,CAR_TYPES,CAR_MIX,pickCarType,carGloss,CAR_GEO,carGeo,bakeCar,sceneryCarType,
-  makeCar,WHEEL_R,WMAX,WHEEL_NEAR,CAR_NEAR,CAR_IN,wheels,wheelsLo,_wm,_wq,_we,_wp,_ws,_ms,_up,MARKS,tyreMarks,markNext,
+  carGlass,carLamps,carBumper,carDetails,CAR_TYPES,CAR_MIX,pickCarType,carGloss,paintGloss,CAR_GEO,carGeo,bakeCar,sceneryCarType,
+  makeCar,WHEEL_R,WMAX,WHEEL_NEAR,CAR_NEAR,CAR_IN,wheels,wheelsLo,wheelBatches,_wm,_wq,_we,_wp,_ws,_ms,_up,MARKS,tyreMarks,markNext,
   layTyreMarks,updateWheels,carLod,placeCar,disposeCar,detach,tPose,_tp,legLen,turnGeom,chooseNext,tStartTurn,roadPt,
   bzPt,pathAhead,spawnTraffic,spawnOnHighway,oncomingClear,_hlc,hwLaneClear,_near,_ppl,_cross,_pa,youAreQueued,
   firstHit,updateTraffic,TOWN_MIX,TOWN_COLS,townCarType,townCar,townAt,townFits,trafficCar};

@@ -30,7 +30,7 @@ try{
     renderer.shadowMap.enabled=false;renderer.setClearColor(0x98b2c0);
     renderer.info.autoReset=false;
     const show=o=>{if(o.isMesh&&!o.userData.originalBody)o.layers.set(6);};
-    [wheels,wheelsLo,carShadows].forEach(show);
+    [...(window.wheelBatches??[wheels,wheelsLo]),carShadows].forEach(show);
     const ground=groundY(0,0,0);
     const floor=crowdPart(B=>B.box(0,ground-.06,0,60,.06,60,0x696a6d),1);
     floor.count=1;floor.setMatrixAt(0,m.g.matrix.clone().identity());show(floor);

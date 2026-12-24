@@ -46,7 +46,7 @@ try{
       const mapBytes=[...maps].reduce((n,t)=>n+t.image.width*t.image.height*4*(t.generateMipmaps?4/3:1),0);
       return {meshBytes,mapBytes};
     };
-    [wheels,wheelsLo,carShadows].forEach(show);
+    [...(window.wheelBatches??[wheels,wheelsLo]),carShadows].forEach(show);
     const ground=groundY(0,0,0);
     const floor=crowdPart(B=>B.box(0,ground-.06,0,60,.06,60,0x696a6d),1);
     floor.count=1;floor.setMatrixAt(0,m.g.matrix.clone().identity());show(floor);
